@@ -1,5 +1,7 @@
 # BAC evidence index
 
+**Hardware migration, 2026-11-19:** [Curated recovery instructions](hardware-migration-2026-11-19/README.md) preserve useful plans, decisions, tools and exact published-evidence mappings without bulk scratch data. The [oracle scope decision is now approved](hardware-migration-2026-11-19/ORACLE-APPROVAL.md); implementation remains paused until John directs resumption. This is durability work only, not new package qualification.
+
 **PAUSED — user quota request after R175.** Finish only the in-flight WIP28 checkpoint; no further implementation or qualification until John resumes. PW04 and final acceptance gates remain open.
 
 ## 2026-11-14 — WIP28: paused after learner history and native runner verification

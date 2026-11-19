@@ -1,0 +1,702 @@
+[
+  {
+    "path": "src/townlet/config/brain_config.py",
+    "lines": 568,
+    "sha256": "6c041ed40de507dfed81dc4b3a58cbb728d446228f6fd831ee115348aa559079"
+  },
+  {
+    "path": "src/townlet/config/training_v2_config.py",
+    "lines": 443,
+    "sha256": "d103aafbfe4e7fd4e957b71fd0651c6b6d8bebb98de4581d9d53e2356907ca68"
+  },
+  {
+    "path": "src/townlet/config/bac_options.py",
+    "lines": 243,
+    "sha256": "1de08a7cc36c49772254d8b9dc2d8adf3cac76533eecba5c36568745bc48c8f1"
+  },
+  {
+    "path": "tests/test_townlet/regressions/bac/test_options.py",
+    "lines": 219,
+    "sha256": "1b36cce6095aff8bbccf77164fdbe0a5cfbdebf799ecde450036e9fb3511e200"
+  },
+  {
+    "path": "tests/test_townlet/unit/agent/test_recurrent_token_qnetwork.py",
+    "lines": 72,
+    "sha256": "cfe1b821ded9c815404f721424600c675d88620e9cfc1969c4af34b5559f6ab5"
+  },
+  {
+    "path": "docs/remediation/bac/options.md",
+    "lines": 118,
+    "sha256": "f36b745b34f8a1a22cfa8a96affa103935030a299c0edb9f30e907aea6f2ef5b"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/actions.yaml",
+    "lines": 21,
+    "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/brain.yaml",
+    "lines": 43,
+    "sha256": "e42a0728383b667ee550134a87dd9ba9de46dddf2e047415d7b472f80c4a6687"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/effects.yaml",
+    "lines": 3,
+    "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/environment.yaml",
+    "lines": 102,
+    "sha256": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/experiment.yaml",
+    "lines": 8,
+    "sha256": "d0e0d0116cbc4d0231907712dc4c63965f9864668c129d67924a89b6853dfef3"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/items.yaml",
+    "lines": 5,
+    "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L0_0_minimal/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L0_0_minimal/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L0_0_minimal/curriculum.yaml",
+    "lines": 11,
+    "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L0_0_minimal/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L0_0_minimal/training.yaml",
+    "lines": 109,
+    "sha256": "41633dc9ab8899d0632c2e236d50064fe827e45cd30dfb9639911f1722aae199"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L0_5_dual_resource/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L0_5_dual_resource/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L0_5_dual_resource/curriculum.yaml",
+    "lines": 11,
+    "sha256": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L0_5_dual_resource/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L0_5_dual_resource/training.yaml",
+    "lines": 84,
+    "sha256": "06d00ea1a3e712512f80897cb78efce52e5a4b3549af59050313ef7c7e764cf8"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L1_full_observability/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L1_full_observability/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L1_full_observability/curriculum.yaml",
+    "lines": 7,
+    "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L1_full_observability/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L1_full_observability/training.yaml",
+    "lines": 84,
+    "sha256": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L2_partial_observability/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L2_partial_observability/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L2_partial_observability/curriculum.yaml",
+    "lines": 12,
+    "sha256": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L2_partial_observability/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L2_partial_observability/training.yaml",
+    "lines": 84,
+    "sha256": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L3_temporal_mechanics/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L3_temporal_mechanics/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L3_temporal_mechanics/curriculum.yaml",
+    "lines": 13,
+    "sha256": "51bc9217952ee8df8e90ea368d6a14093604f504234fdad65e56f3a7999d649f"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L3_temporal_mechanics/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/levels/L3_temporal_mechanics/training.yaml",
+    "lines": 84,
+    "sha256": "fbaa4a9952f6553e4b9fee794c13c52ed1d5129f40106e1d0fbc7e6d137fda5b"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/stratum.yaml",
+    "lines": 21,
+    "sha256": "740d99ed47564a8e8825cae83c1c03601715dc7d1ea70dbb458162bed165a545"
+  },
+  {
+    "path": "configs/test/bac_remediation/dueling/variables.yaml",
+    "lines": 21,
+    "sha256": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/actions.yaml",
+    "lines": 21,
+    "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/brain.yaml",
+    "lines": 29,
+    "sha256": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/effects.yaml",
+    "lines": 3,
+    "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/environment.yaml",
+    "lines": 102,
+    "sha256": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/experiment.yaml",
+    "lines": 8,
+    "sha256": "d0e0d0116cbc4d0231907712dc4c63965f9864668c129d67924a89b6853dfef3"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/items.yaml",
+    "lines": 5,
+    "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L0_0_minimal/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L0_0_minimal/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L0_0_minimal/curriculum.yaml",
+    "lines": 11,
+    "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L0_0_minimal/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L0_0_minimal/training.yaml",
+    "lines": 97,
+    "sha256": "4109817ed43252540990eb1c7ac48cd0a02b66348c1ca2754cb31d568d30c522"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L0_5_dual_resource/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L0_5_dual_resource/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L0_5_dual_resource/curriculum.yaml",
+    "lines": 11,
+    "sha256": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L0_5_dual_resource/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L0_5_dual_resource/training.yaml",
+    "lines": 84,
+    "sha256": "06d00ea1a3e712512f80897cb78efce52e5a4b3549af59050313ef7c7e764cf8"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L1_full_observability/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L1_full_observability/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L1_full_observability/curriculum.yaml",
+    "lines": 7,
+    "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L1_full_observability/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L1_full_observability/training.yaml",
+    "lines": 84,
+    "sha256": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L2_partial_observability/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L2_partial_observability/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L2_partial_observability/curriculum.yaml",
+    "lines": 12,
+    "sha256": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L2_partial_observability/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L2_partial_observability/training.yaml",
+    "lines": 84,
+    "sha256": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L3_temporal_mechanics/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L3_temporal_mechanics/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L3_temporal_mechanics/curriculum.yaml",
+    "lines": 13,
+    "sha256": "51bc9217952ee8df8e90ea368d6a14093604f504234fdad65e56f3a7999d649f"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L3_temporal_mechanics/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/levels/L3_temporal_mechanics/training.yaml",
+    "lines": 84,
+    "sha256": "fbaa4a9952f6553e4b9fee794c13c52ed1d5129f40106e1d0fbc7e6d137fda5b"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/stratum.yaml",
+    "lines": 21,
+    "sha256": "740d99ed47564a8e8825cae83c1c03601715dc7d1ea70dbb458162bed165a545"
+  },
+  {
+    "path": "configs/test/bac_remediation/feedforward/variables.yaml",
+    "lines": 21,
+    "sha256": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
+  },
+  {
+    "path": "configs/test/bac_remediation/options/modes-0.yaml",
+    "lines": 27,
+    "sha256": "c8aeed268cfe6c15cb55948b852812d0c4df1d766d7986e9a66aeafe5a3a26a6"
+  },
+  {
+    "path": "configs/test/bac_remediation/options/modes-1.yaml",
+    "lines": 39,
+    "sha256": "f163ee2053e7f028e7b3daff3d561674fb264c2138d5e9d148018e7c902d75c3"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/actions.yaml",
+    "lines": 21,
+    "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/brain.yaml",
+    "lines": 42,
+    "sha256": "ebcb22321b5fc26843794f81fa472270bb2418768a19397be84b52deec459582"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/effects.yaml",
+    "lines": 3,
+    "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/environment.yaml",
+    "lines": 102,
+    "sha256": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/experiment.yaml",
+    "lines": 8,
+    "sha256": "d0e0d0116cbc4d0231907712dc4c63965f9864668c129d67924a89b6853dfef3"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/items.yaml",
+    "lines": 5,
+    "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L0_0_minimal/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L0_0_minimal/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L0_0_minimal/curriculum.yaml",
+    "lines": 11,
+    "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L0_0_minimal/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L0_0_minimal/training.yaml",
+    "lines": 109,
+    "sha256": "d810fd43dc0421d4b15486d3e79929e7b1d74db72239ace414be0d7a34ed07fa"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L0_5_dual_resource/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L0_5_dual_resource/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L0_5_dual_resource/curriculum.yaml",
+    "lines": 11,
+    "sha256": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L0_5_dual_resource/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L0_5_dual_resource/training.yaml",
+    "lines": 84,
+    "sha256": "06d00ea1a3e712512f80897cb78efce52e5a4b3549af59050313ef7c7e764cf8"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L1_full_observability/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L1_full_observability/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L1_full_observability/curriculum.yaml",
+    "lines": 7,
+    "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L1_full_observability/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L1_full_observability/training.yaml",
+    "lines": 84,
+    "sha256": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L2_partial_observability/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L2_partial_observability/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L2_partial_observability/curriculum.yaml",
+    "lines": 12,
+    "sha256": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L2_partial_observability/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L2_partial_observability/training.yaml",
+    "lines": 84,
+    "sha256": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L3_temporal_mechanics/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L3_temporal_mechanics/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L3_temporal_mechanics/curriculum.yaml",
+    "lines": 13,
+    "sha256": "51bc9217952ee8df8e90ea368d6a14093604f504234fdad65e56f3a7999d649f"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L3_temporal_mechanics/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/levels/L3_temporal_mechanics/training.yaml",
+    "lines": 84,
+    "sha256": "fbaa4a9952f6553e4b9fee794c13c52ed1d5129f40106e1d0fbc7e6d137fda5b"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/stratum.yaml",
+    "lines": 21,
+    "sha256": "740d99ed47564a8e8825cae83c1c03601715dc7d1ea70dbb458162bed165a545"
+  },
+  {
+    "path": "configs/test/bac_remediation/recurrent/variables.yaml",
+    "lines": 21,
+    "sha256": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/actions.yaml",
+    "lines": 21,
+    "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/brain.yaml",
+    "lines": 36,
+    "sha256": "cd92facf400260f2566a9437b403e62c67aaa6c2979ea5c48930e906d845642c"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/effects.yaml",
+    "lines": 3,
+    "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/environment.yaml",
+    "lines": 102,
+    "sha256": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/experiment.yaml",
+    "lines": 8,
+    "sha256": "d0e0d0116cbc4d0231907712dc4c63965f9864668c129d67924a89b6853dfef3"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/items.yaml",
+    "lines": 5,
+    "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L0_0_minimal/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L0_0_minimal/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L0_0_minimal/curriculum.yaml",
+    "lines": 11,
+    "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L0_0_minimal/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L0_0_minimal/training.yaml",
+    "lines": 97,
+    "sha256": "4d0a6e595e92d74684d38f8e19dd81a76ce3b13786c72a68edb5faa8fee17f70"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L0_5_dual_resource/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L0_5_dual_resource/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L0_5_dual_resource/curriculum.yaml",
+    "lines": 11,
+    "sha256": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L0_5_dual_resource/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L0_5_dual_resource/training.yaml",
+    "lines": 84,
+    "sha256": "06d00ea1a3e712512f80897cb78efce52e5a4b3549af59050313ef7c7e764cf8"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L1_full_observability/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L1_full_observability/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L1_full_observability/curriculum.yaml",
+    "lines": 7,
+    "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L1_full_observability/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L1_full_observability/training.yaml",
+    "lines": 84,
+    "sha256": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L2_partial_observability/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L2_partial_observability/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L2_partial_observability/curriculum.yaml",
+    "lines": 12,
+    "sha256": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L2_partial_observability/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L2_partial_observability/training.yaml",
+    "lines": 84,
+    "sha256": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L3_temporal_mechanics/affordances.yaml",
+    "lines": 318,
+    "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L3_temporal_mechanics/bars.yaml",
+    "lines": 144,
+    "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L3_temporal_mechanics/curriculum.yaml",
+    "lines": 13,
+    "sha256": "51bc9217952ee8df8e90ea368d6a14093604f504234fdad65e56f3a7999d649f"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L3_temporal_mechanics/drive.yaml",
+    "lines": 49,
+    "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/levels/L3_temporal_mechanics/training.yaml",
+    "lines": 84,
+    "sha256": "fbaa4a9952f6553e4b9fee794c13c52ed1d5129f40106e1d0fbc7e6d137fda5b"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/stratum.yaml",
+    "lines": 21,
+    "sha256": "740d99ed47564a8e8825cae83c1c03601715dc7d1ea70dbb458162bed165a545"
+  },
+  {
+    "path": "configs/test/bac_remediation/token_set/variables.yaml",
+    "lines": 21,
+    "sha256": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
+  }
+]
