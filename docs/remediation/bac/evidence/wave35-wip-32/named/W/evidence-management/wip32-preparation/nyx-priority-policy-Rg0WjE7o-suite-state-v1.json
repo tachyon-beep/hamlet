@@ -1,0 +1,206 @@
+{
+  "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "observed_at": "2026-11-27T19:45:40.061014+00:00",
+  "source": {
+    "bytes": 234990,
+    "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/candidate.json",
+    "root": "R",
+    "sha256": "2d96c6853f68fea16cd2b34de0e8dc5a0c245c31ce0d6a405cd9a170af3c9bb8"
+  },
+  "suites": {
+    "broad": {
+      "counts": {
+        "failed": 1,
+        "passed": 11463,
+        "skipped": 28
+      },
+      "end": {
+        "bytes": 61,
+        "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/broad-end.json",
+        "root": "R",
+        "sha256": "af69a6b2ba398523b35e4965363e5e578c759359a540df9e227dbdc28c7cc68a"
+      },
+      "junit": {
+        "bytes": 1986396,
+        "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/broad.xml",
+        "root": "R",
+        "sha256": "452522f6921c3df23e792d9261d0d078372c08bc16f049bb63dc51dbe2b9bf4f"
+      },
+      "start": {
+        "bytes": 823,
+        "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/broad-start.json",
+        "root": "R",
+        "sha256": "eec83ca0d1802cc462756a303cef45ea05affd6a3a94c2dd5ae6188fb58bdfd0"
+      },
+      "status": "terminal process recorded",
+      "verifier": {
+        "bytes": 2008,
+        "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/broad-process-verification.json",
+        "root": "R",
+        "sha256": "c4122f2d7bd3d713594a130e209d2a7ce9eeff33719d219c770e3c26cd6ba6b8"
+      }
+    },
+    "cold": {
+      "launcher_exit": 0,
+      "per_job": [
+        {
+          "name": "scope-cpu",
+          "verifier_exit": 1
+        },
+        {
+          "name": "private-bank",
+          "verifier_exit": 1
+        },
+        {
+          "name": "oracle-cpu",
+          "verifier_exit": 1
+        },
+        {
+          "name": "native-runners",
+          "verifier_exit": 1
+        },
+        {
+          "name": "custody",
+          "verifier_exit": 1
+        },
+        {
+          "name": "outcomes",
+          "verifier_exit": 1
+        },
+        {
+          "name": "lanes",
+          "verifier_exit": 1
+        },
+        {
+          "name": "direct-consumers",
+          "verifier_exit": 1
+        },
+        {
+          "name": "direct-checkpoints",
+          "verifier_exit": 1
+        },
+        {
+          "name": "adam-rnd",
+          "verifier_exit": 1
+        },
+        {
+          "name": "adam-adaptive",
+          "verifier_exit": 1
+        },
+        {
+          "name": "adam-icm",
+          "verifier_exit": 1
+        },
+        {
+          "name": "adam-q_factory",
+          "verifier_exit": 1
+        },
+        {
+          "name": "stochastic_instance_hook_is_detected_and_removed",
+          "verifier_exit": 1
+        },
+        {
+          "name": "sparse_cpu_adam_refusal_preserves_global_rng",
+          "verifier_exit": 1
+        }
+      ],
+      "total_jobs": 15
+    },
+    "standing-cpu": {
+      "status": "no process start receipt in named candidate directory at freeze",
+      "terminal": null
+    },
+    "static_exit_by_check": {
+      "black-package": {
+        "exit_code": 0,
+        "log": {
+          "bytes": 58,
+          "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/ci-static/black-package.log",
+          "root": "R",
+          "sha256": "f028c62f8d054f385f560ac6122a3cd9d36224aa0d1fa437bf3c867a4d357f7b"
+        },
+        "process": {
+          "bytes": 686,
+          "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/ci-static/black-package.json",
+          "root": "R",
+          "sha256": "15bf2a5dfce201f60f049e27124b395e1a5868f13cf74d0a8660f4eaf0fa0ffa"
+        }
+      },
+      "compiler": {
+        "exit_code": 0,
+        "log": {
+          "bytes": 5291,
+          "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/ci-static/compiler.log",
+          "root": "R",
+          "sha256": "efd02baa2af980dd7a7f59bf94a6dbc24517ec59995cf5bc79e419725ae5d7c5"
+        },
+        "process": {
+          "bytes": 673,
+          "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/ci-static/compiler.json",
+          "root": "R",
+          "sha256": "c7a7255ad358057283dfc1207ded2cbabe7f941a1b7cebb675fe444793a0079c"
+        }
+      },
+      "defaults": {
+        "exit_code": 0,
+        "log": {
+          "bytes": 958,
+          "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/ci-static/defaults.log",
+          "root": "R",
+          "sha256": "79a5d1f96645c3eb206ef709397216496ac013abdf5b09ff32d84814ab18f5f6"
+        },
+        "process": {
+          "bytes": 781,
+          "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/ci-static/defaults.json",
+          "root": "R",
+          "sha256": "e4e95476f1f38453d6babc0e52df4f2601edf29e4d97b68c68452d5875ce6b6a"
+        }
+      },
+      "expression-doc": {
+        "exit_code": 0,
+        "log": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/ci-static/expression-doc.log",
+          "root": "R",
+          "sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf"
+        },
+        "process": {
+          "bytes": 696,
+          "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/ci-static/expression-doc.json",
+          "root": "R",
+          "sha256": "c82b0baa6f891bb9d878293b1ee843b75cf71c61cb05738926afa3d932cac298"
+        }
+      },
+      "mypy": {
+        "exit_code": 0,
+        "log": {
+          "bytes": 843,
+          "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/ci-static/mypy.log",
+          "root": "R",
+          "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605"
+        },
+        "process": {
+          "bytes": 677,
+          "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/ci-static/mypy.json",
+          "root": "R",
+          "sha256": "6f54a857911261198b9e920fa31f6ed84f2154ecc2301ab05ca5197de0ccbe76"
+        }
+      },
+      "ruff": {
+        "exit_code": 0,
+        "log": {
+          "bytes": 19,
+          "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/ci-static/ruff.log",
+          "root": "R",
+          "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+        },
+        "process": {
+          "bytes": 652,
+          "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/ci-static/ruff.json",
+          "root": "R",
+          "sha256": "3ed649ac4f1b005e4bc4399bbdfc49844a066262c6509ee66cc489431afce7d8"
+        }
+      }
+    }
+  }
+}

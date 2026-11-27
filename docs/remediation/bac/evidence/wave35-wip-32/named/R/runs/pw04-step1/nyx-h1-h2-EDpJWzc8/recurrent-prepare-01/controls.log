@@ -1,0 +1,167 @@
+FFFFFF....                                                               [100%]
+=================================== FAILURES ===================================
+_ test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_serialized-False] _
+
+prioritized = False, route = 'prepare_serialized'
+
+    @pytest.mark.parametrize("prioritized", [False, True])
+    @pytest.mark.parametrize("route", ["prepare_serialized", "prepare_for_mode", "materialize_validated"])
+    def test_nonempty_retained_restore_is_the_only_destination_allocation(prioritized, route):
+        owner = _sequence_qualified(prioritized=prioritized)
+        owner.device = torch.device("cuda")
+        empty = owner.serialize()
+    
+        def plan(state):
+            if route == "materialize_validated":
+                return owner._device_plan(route, (owner.validate_serialized(state, expected_obs_dim=1),), {"lineage": None}, admitted=True)
+            kwargs = {"lineage": None, "expected_obs_dim": 1}
+            if route == "prepare_for_mode":
+                kwargs["requested_mode"] = "auto"
+            return owner._device_plan(route, (MappingProxyType(state),), kwargs, admitted=True)
+    
+>       assert plan(empty) == (None, ())
+E       AssertionError: assert (device(type='cuda'), ()) == (None, ())
+E         
+E         At index 0 diff: device(type='cuda') != None
+E         Use -v to get more diff
+
+tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py:25: AssertionError
+_ test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_serialized-True] _
+
+prioritized = True, route = 'prepare_serialized'
+
+    @pytest.mark.parametrize("prioritized", [False, True])
+    @pytest.mark.parametrize("route", ["prepare_serialized", "prepare_for_mode", "materialize_validated"])
+    def test_nonempty_retained_restore_is_the_only_destination_allocation(prioritized, route):
+        owner = _sequence_qualified(prioritized=prioritized)
+        owner.device = torch.device("cuda")
+        empty = owner.serialize()
+    
+        def plan(state):
+            if route == "materialize_validated":
+                return owner._device_plan(route, (owner.validate_serialized(state, expected_obs_dim=1),), {"lineage": None}, admitted=True)
+            kwargs = {"lineage": None, "expected_obs_dim": 1}
+            if route == "prepare_for_mode":
+                kwargs["requested_mode"] = "auto"
+            return owner._device_plan(route, (MappingProxyType(state),), kwargs, admitted=True)
+    
+>       assert plan(empty) == (None, ())
+E       AssertionError: assert (device(type='cuda'), ()) == (None, ())
+E         
+E         At index 0 diff: device(type='cuda') != None
+E         Use -v to get more diff
+
+tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py:25: AssertionError
+_ test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_for_mode-False] _
+
+prioritized = False, route = 'prepare_for_mode'
+
+    @pytest.mark.parametrize("prioritized", [False, True])
+    @pytest.mark.parametrize("route", ["prepare_serialized", "prepare_for_mode", "materialize_validated"])
+    def test_nonempty_retained_restore_is_the_only_destination_allocation(prioritized, route):
+        owner = _sequence_qualified(prioritized=prioritized)
+        owner.device = torch.device("cuda")
+        empty = owner.serialize()
+    
+        def plan(state):
+            if route == "materialize_validated":
+                return owner._device_plan(route, (owner.validate_serialized(state, expected_obs_dim=1),), {"lineage": None}, admitted=True)
+            kwargs = {"lineage": None, "expected_obs_dim": 1}
+            if route == "prepare_for_mode":
+                kwargs["requested_mode"] = "auto"
+            return owner._device_plan(route, (MappingProxyType(state),), kwargs, admitted=True)
+    
+>       assert plan(empty) == (None, ())
+E       AssertionError: assert (device(type='cuda'), ()) == (None, ())
+E         
+E         At index 0 diff: device(type='cuda') != None
+E         Use -v to get more diff
+
+tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py:25: AssertionError
+_ test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_for_mode-True] _
+
+prioritized = True, route = 'prepare_for_mode'
+
+    @pytest.mark.parametrize("prioritized", [False, True])
+    @pytest.mark.parametrize("route", ["prepare_serialized", "prepare_for_mode", "materialize_validated"])
+    def test_nonempty_retained_restore_is_the_only_destination_allocation(prioritized, route):
+        owner = _sequence_qualified(prioritized=prioritized)
+        owner.device = torch.device("cuda")
+        empty = owner.serialize()
+    
+        def plan(state):
+            if route == "materialize_validated":
+                return owner._device_plan(route, (owner.validate_serialized(state, expected_obs_dim=1),), {"lineage": None}, admitted=True)
+            kwargs = {"lineage": None, "expected_obs_dim": 1}
+            if route == "prepare_for_mode":
+                kwargs["requested_mode"] = "auto"
+            return owner._device_plan(route, (MappingProxyType(state),), kwargs, admitted=True)
+    
+>       assert plan(empty) == (None, ())
+E       AssertionError: assert (device(type='cuda'), ()) == (None, ())
+E         
+E         At index 0 diff: device(type='cuda') != None
+E         Use -v to get more diff
+
+tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py:25: AssertionError
+_ test_nonempty_retained_restore_is_the_only_destination_allocation[materialize_validated-False] _
+
+prioritized = False, route = 'materialize_validated'
+
+    @pytest.mark.parametrize("prioritized", [False, True])
+    @pytest.mark.parametrize("route", ["prepare_serialized", "prepare_for_mode", "materialize_validated"])
+    def test_nonempty_retained_restore_is_the_only_destination_allocation(prioritized, route):
+        owner = _sequence_qualified(prioritized=prioritized)
+        owner.device = torch.device("cuda")
+        empty = owner.serialize()
+    
+        def plan(state):
+            if route == "materialize_validated":
+                return owner._device_plan(route, (owner.validate_serialized(state, expected_obs_dim=1),), {"lineage": None}, admitted=True)
+            kwargs = {"lineage": None, "expected_obs_dim": 1}
+            if route == "prepare_for_mode":
+                kwargs["requested_mode"] = "auto"
+            return owner._device_plan(route, (MappingProxyType(state),), kwargs, admitted=True)
+    
+>       assert plan(empty) == (None, ())
+E       AssertionError: assert (device(type='cuda'), ()) == (None, ())
+E         
+E         At index 0 diff: device(type='cuda') != None
+E         Use -v to get more diff
+
+tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py:25: AssertionError
+_ test_nonempty_retained_restore_is_the_only_destination_allocation[materialize_validated-True] _
+
+prioritized = True, route = 'materialize_validated'
+
+    @pytest.mark.parametrize("prioritized", [False, True])
+    @pytest.mark.parametrize("route", ["prepare_serialized", "prepare_for_mode", "materialize_validated"])
+    def test_nonempty_retained_restore_is_the_only_destination_allocation(prioritized, route):
+        owner = _sequence_qualified(prioritized=prioritized)
+        owner.device = torch.device("cuda")
+        empty = owner.serialize()
+    
+        def plan(state):
+            if route == "materialize_validated":
+                return owner._device_plan(route, (owner.validate_serialized(state, expected_obs_dim=1),), {"lineage": None}, admitted=True)
+            kwargs = {"lineage": None, "expected_obs_dim": 1}
+            if route == "prepare_for_mode":
+                kwargs["requested_mode"] = "auto"
+            return owner._device_plan(route, (MappingProxyType(state),), kwargs, admitted=True)
+    
+>       assert plan(empty) == (None, ())
+E       AssertionError: assert (device(type='cuda'), ()) == (None, ())
+E         
+E         At index 0 diff: device(type='cuda') != None
+E         Use -v to get more diff
+
+tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py:25: AssertionError
+- generated xml file: /home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-01/controls.xml -
+=========================== short test summary info ============================
+FAILED tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py::test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_serialized-False]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py::test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_serialized-True]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py::test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_for_mode-False]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py::test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_for_mode-True]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py::test_nonempty_retained_restore_is_the_only_destination_allocation[materialize_validated-False]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py::test_nonempty_retained_restore_is_the_only_destination_allocation[materialize_validated-True]
+6 failed, 4 passed in 0.18s

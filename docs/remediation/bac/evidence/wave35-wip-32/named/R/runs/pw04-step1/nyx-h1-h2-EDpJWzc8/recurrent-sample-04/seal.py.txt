@@ -1,0 +1,70 @@
+"""Verify this repair's exact delta, failing and passing controls, and physical preservation."""
+from pathlib import Path
+import hashlib, json, os, subprocess
+import xml.etree.ElementTree as ET
+
+p=Path(__file__).resolve().parent
+d=p.parent
+old=d/'recurrent-sample-03'
+base=d/'recurrent-store-02'
+refs={}
+def ref(path):
+    raw=path.read_bytes()
+    sha=hashlib.sha256(raw).hexdigest()
+    refs[str(path.relative_to(d))]={'bytes':len(raw),'sha256':sha}
+    return sha
+def obj(path):
+    ref(path)
+    return json.loads(path.read_bytes())
+def suite(case):
+    f=p/(case+'.xml')
+    ref(f);ref(f.with_suffix('.log'))
+    rows=ET.parse(f).findall('.//testcase')
+    assert all(n.find('error') is n.find('skipped') is None for n in rows)
+    return {'cases':len(rows),'passed':sum(n.find('failure') is None for n in rows),'failures':{n.attrib['name']:n.find('failure').attrib['message'] for n in rows if n.find('failure') is not None}}
+parent=obj(old/'candidate.json')
+review=obj(old/'astra-review.json')
+target=obj(p/'candidate.json')
+assert ref(old/'review-subject.json')==review['subject_sha256']=='5fc1bfaac3ef66e37418160939309c030b809b78ab60dccad72ecde746d31ff0'
+assert review['decision']=='request_repair_before_integration'
+assert target['candidate_tree']=='6a541357eedacb40350a4ca4ade795331e52b1be' and parent['candidate_tree']=='1b4d6f4fe953943e16940dca389a9899542764b1'
+names=['src/townlet/training/sequential_replay_buffer.py','tests/test_townlet/regressions/bac/test_recurrent_sample_device.py']
+assert set(names)=={name for name,digest in target['source_files'].items() if parent['source_files'].get(name)!=digest}
+alternates=[]
+def collect(folder):
+    folder=folder.resolve()
+    if folder in alternates:return
+    alternates.append(folder)
+    links=folder/'info/alternates'
+    if links.exists():
+        for name in links.read_text().splitlines():collect(folder/name)
+collect(base/'source/.git/objects')
+alternates.append(old/'objects')
+env=dict(os.environ,GIT_INDEX_FILE=str(p/'index'),GIT_OBJECT_DIRECTORY=str(p/'objects'),GIT_ALTERNATE_OBJECT_DIRECTORIES=os.pathsep.join(map(str,reversed(alternates))))
+def git(*args):return subprocess.check_output(['git','-C',str(base/'source'),*args],env=env)
+for name in names:
+    f=p/'source'/name
+    assert ref(f)==target['source_files'][name] and git('show',target['candidate_tree']+':'+name)==f.read_bytes()
+assert git('diff','--binary',parent['candidate_tree'],target['candidate_tree'])==(p/'repair.patch').read_bytes()
+assert git('diff','--binary',target['base_tree'],target['candidate_tree'])==(p/'sample.patch').read_bytes()
+suites={k:suite(k) for k in ('red-focus','focus','cpu')}
+red=suites['red-focus']
+assert red['cases']==12 and red['passed']==8 and len(red['failures'])==4
+for name,message in red['failures'].items():
+    calls=9 if '[planner-' in name else 27
+    assert name.startswith('test_refused_sample_arguments_never_compare_caller_metaclasses') and f'({calls}, False)' in message
+assert suites['focus']['cases']==suites['focus']['passed']==15 and suites['cpu']['cases']==suites['cpu']['passed']==1389
+for name in ('seal.py','tree.py','repair.patch','sample.patch','test.sh','physical.py','physical.sh','physical.log','mypy.log','black.log','ruff.log'):ref(p/name)
+assert 'no issues found' in (p/'mypy.log').read_text() and 'would be left unchanged' in (p/'black.log').read_text() and 'All checks passed' in (p/'ruff.log').read_text()
+physical={}
+for f in sorted((p/'physical').glob('*.json')):
+    r=obj(f); o=obj(old/'physical'/f.name)
+    assert r['tree']==target['candidate_tree'] and r['probe']==ref(p/'physical.py') and r['manifest']==ref(p/'candidate.json') and r['source']==target['source_files'][names[0]]
+    assert all(r[key]==o[key] for key in ('case','completed','quarantined','poisoned','member','currency_delta','uuids'))
+    physical[f.stem]=dict(pid=r['pid'],completed=r['completed'],quarantined=r['quarantined'])
+assert len(physical)==len({r['pid'] for r in physical.values()})==12
+result=dict(reviewed_tree=parent['candidate_tree'],target_tree=target['candidate_tree'],base_tree=target['base_tree'],scope='Replace metaclass equality with identity-only count admission, and test real ambient Python RNG / zero callbacks on both planners and public routes.',changed=names,whole_file_lines=sum(len((p/'source'/name).read_text().splitlines()) for name in names),suites=suites,physical=physical,references=refs,
+            cpu_selection=obj(old/'review-subject.json')['cpu_selection'],
+            limits=['CPU/focus suites overlap. Physical suite is nonexclusive; non-native cold selection uses a populated CPU owner and explicit selector change. No genuine public cold constructor check, package acceptance or rollback claim.'])
+with (p/'review-subject.json').open('x') as f:json.dump(result,f,indent=2,sort_keys=True);f.write('\n')
+print(ref(p/'review-subject.json'))

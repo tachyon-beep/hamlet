@@ -1,0 +1,16 @@
+import json
+from types import MappingProxyType
+import torch
+from test_replay_rng_custody import _sequence_qualified
+from test_sequence_history import old_state
+from townlet.training import historical_checkpoint as history
+src=_sequence_qualified(prioritized=False)
+src.clear()
+src.device=torch.device('cuda')
+wire=src.serialize()
+_,legacy=old_state(True)
+record=history._record(history.archive_standalone_replay(legacy))
+record["original_state"]=MappingProxyType(record["original_state"])
+wire["historical_archives"]=[record]
+target,devices=src._device_plan("prepare_serialized",(wire,),{"expected_obs_dim":None,"lineage":None},admitted=True)
+print(json.dumps(dict(target=str(target),devices=devices)))

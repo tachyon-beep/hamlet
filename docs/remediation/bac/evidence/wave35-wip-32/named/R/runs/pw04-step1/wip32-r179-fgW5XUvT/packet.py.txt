@@ -1,0 +1,111 @@
+from pathlib import Path
+import importlib.util,json,os,re,sys
+from collections import Counter
+from run import stage,r,source_dir,w,q,live_w,write,read,cp,digest,source,now
+p=stage.parent
+old=p/"nyx-store-decorator-Nf3c19dr"
+gpu=p/"nyx-sample-signature-3RAjslP0"
+b6=p/"nyx-all-device-observer-LPlvJg5y"
+latest=source_dir
+owners=p/"nyx-h1-h2-EDpJWzc8"
+previous=p/"wip31-r178-38ofy7c2"
+tree=lambda d:read(d/"candidate.json")["candidate_tree"]
+roots={"W":w,"Q":q,"R":r}
+chain=r/"docs/remediation/bac/evidence/checkpoint-chain.json"
+tool_src=live_w/"evidence-management/bac_checkpoint_contract.py"
+s=importlib.util.spec_from_file_location("selector",tool_src)
+tool=importlib.util.module_from_spec(s)
+s.loader.exec_module(tool)
+mp=w/"wave35/r179-candidate.json"
+work=w/"evidence-management/wip32-preparation"
+def ref(f):
+    f=f.resolve(strict=True)
+    for k,t in roots.items():
+        if f.is_relative_to(t):return {"root":k,"path":str(f.relative_to(t)),"bytes":f.stat().st_size,"sha256":digest(f)}
+    raise ValueError(f)
+def path(x):return roots[x["root"]]/x["path"]
+def exact(f,x):
+    a=ref(f)
+    assert x["sha256"]==a["sha256"] and x.get("bytes",a["bytes"])==a["bytes"],(f,x)
+    return a
+def links(data):
+    if isinstance(data,dict):
+        if isinstance(data.get("path"),str) and re.fullmatch("[0-9a-f]{64}",str(data.get("sha256",""))):yield data
+        for v in data.values():yield from links(v)
+    if isinstance(data,list):
+        for v in data:yield from links(v)
+def onehop(files):
+    added=[]
+    excluded=[]
+    for f in files:
+        if f.suffix!=".json":continue
+        for item in links(read(f)):
+            name=item["path"]
+            options=[Path(name)] if Path(name).is_absolute() else [f.parent/name,f.parent.parent/name,f.parent/"source"/name,r/name,p/name]
+            found=next((v for v in options if v.is_file() and digest(v)==item["sha256"]),None)
+            if not found:raise ValueError((f,name))
+            binding=exact(found,item)
+            if found.name.startswith("ffmpeg-linux-"):
+                excluded.append(dict(binding,reason="Third-party standalone executable for the separate optional video observation. Bytes were rehashed; this checkpoint makes no video component claim."))
+            else:added.append(found)
+    return added,excluded
+def components(n,ct,scope,initial,expand=()):
+    more,ex=onehop(expand)
+    inputs=sorted(set(f.resolve() for f in [*initial,*expand,*more]))
+    obj={"candidate_tree":ct,"scope":scope,"named_inputs":[ref(f) for f in inputs],"external_or_out_of_scope":ex}
+    f=work/(n+".json")
+    if f.exists():assert read(f)==obj,f
+    else:write(f,obj)
+    return dict(ref(f),scope=scope,candidate_tree=ct)
+def files(d):
+    return sorted(x for x in d.iterdir() if x.is_file() and not x.is_symlink())
+def subtree_files(d):
+    if not d.is_dir():return []
+    return sorted(f for f in d.rglob("*") if f.is_file() and not f.is_symlink() and "__pycache__" not in f.parts and len(f.relative_to(d).parts)<5 and f.suffix in (".json",".log",".xml",".py",".csv",".sh",".txt",".patch",".md"))
+def component_dir(d,scope,extras=(),whitelist=None):
+    ff=[f for f in files(d) if f.suffix in (".json",".log",".xml",".py",".patch",".sh",".md",".txt")]
+    if whitelist is not None:ff=[f for f in ff if f.name in whitelist]
+    else:ff=[f for f in ff if f.name!="broad.log"]
+    raw=ff+[f for n in extras for f in subtree_files(d/n)]
+    bound=[f for f in ff if f.name in ("astra-review.json","review-subject.json","integration-subject.json","component-reconciliation.json","component-postflight.json","identity.json")]
+    return components(d.name,tree(d),scope,raw,bound)
+def static_components():
+    work.mkdir(exist_ok=True)
+    cs=[]
+    for family,maximum in (("sample",4),("restore",3),("prepare",4)):
+        for i in range(1,maximum+1):
+            d=owners/f"recurrent-{family}-{i:02d}"
+            decision=read(d/"astra-review.json") if (d/"astra-review.json").is_file() else {}
+            disposition=decision.get("decision",decision.get("verdict","original trial without component approval"))
+            cs.append(component_dir(d,f"Historical {family} attempt {i}, including original source-specific result and refusals. Recorded review disposition: {disposition}. Scope ends at the adopted ordinary component.",
+                                    ("red","failure","physical","history-green","history-red","chain","native","integration")))
+    for n,scope,extra in [
+      ("nyx-sample-integrated-w0NJQucV","Initial integrated recurrent sample source and defaults receipt.",()),
+      ("nyx-recurrent-defaults-u4JRDGnO","Independently reviewed recurrent defaults repair and own-source owner checks.",()),
+      ("nyx-all-device-completion-Fz2si3LW","H10 initial completion across multiple devices including red body/clean exception controls and their physical observations.",()),
+      ("nyx-all-device-observer-LPlvJg5y","Reviewed H10 exception-observer repair. Body cleanup, reentry failures and successful controls are distinct. No hardware lease.",()),
+      ("nyx-install-integrated-retry-n4IKix32","Ordinary restore/install integration freeze and preceding unsucceeded staging attempt retained under its own path.",()),
+      ("nyx-sample-signature-3RAjslP0","b790 sample signature integration, initial and retried physical samples, refused signature cases and actual ordinary install controls.",("physical","physical-02")),
+      ("nyx-prepare-integrated-uexwoGof","Adopted ordinary prepared path integration, distinct from newer unmerged validation, prepared-transfer and constructor experiments.",()),
+      ("nyx-recurrent-archives-SInFKTiA","Reviewed bounded recurrent archives source, initial attempt, red/green, CPU and actual device controls.",("attempt-01","red","green")),
+      ("nyx-archives-integrated-q4kAWShb","Integrated ordinary archived replay checkpoint component.",()),
+      ("nyx-sequence-priorities-ll4OZkCX","Initial recurrent-priorities work with independent refusal for retained actions callbacks and physical controls.",("red","green","placement")),
+      ("nyx-priority-geometry-95PTTMaH","Second recurrent-priorities attempt and independent rejection of policy callbacks before scope. Separate actual red and green controls.",("red","green","placement"))]:
+        cs.append(component_dir(p/n,scope,extra))
+    approved=components("ef135-priority-owner",tree(latest),"Exact approved two-path cumulative recurrent priority policy repair. Includes older red reproducer, 203-case CPU owner result, scoped reviewer decision and native physical controls on its own source.",
+        [latest/n for n in ("candidate.json","identity.json","repair.patch","defaults.log","black.log","mypy.log","red.log","red.xml","owner.log","owner.xml","dependency-locality.json")]+subtree_files(latest/"green")+subtree_files(latest/"placement"),[latest/"astra-review.json"])
+    cs.append(approved)
+    cold=gpu/"cold-constructor"; report=read(cold/"fresh-component.json")
+    assert report["counts"]=={"passed":18,"failed":8} and len(report["rows"])==26
+    casepaths=sorted((cold/"attempt-01").glob("*.json"));assert len(casepaths)>=26
+    cs.append(components("b790-cold-constructor-matrix",tree(gpu),"All 26 b790 source-specific fresh constructor cases. Eighteen passed and eight failed; all eight cold recurrent CUDA constructions across both selector spellings and store/prepare remain failed on this source.",
+        files(cold)+subtree_files(cold/"attempt-01"),[cold/"fresh-component.json"]))
+    before=p/"nyx-all-device-completion-Fz2si3LW"; mis=p/"nyx-install-integrated-Y9OWiehh"; after=b6
+    cs.append(components("freeze-helper-original-and-restored",tree(before),"Restored H10 predecessor helper patch and index identity after the misdirected successor attempt. Both native indexes independently compared entry-for-entry with their corresponding Git trees. The original large derived Git indexes are retained at their original paths.",
+        [stage/"restore_proof.py",stage/"freeze-helper-restoration.json",after/"freeze-recovery.json",after/"misdirected-source-tree",after/"misdirected-repair.patch",before/"repair.patch",before/"source-tree",before/"freeze.py",after/"freeze.py"]))
+    cs.append(components("ordinary-install-staging-attempt",tree(p/"nyx-install-integrated-retry-n4IKix32"),"Preserved earlier integration staging helper and patch from the original path; the distinct retry supplies the known tree. No earlier test or qualifying result is attributed.",[mis/"integrate.py",mis/"repair.patch"]))
+    return cs
+if __name__=="__main__":
+    cs=static_components()
+    write(stage/"settled-components.json",cs)
+    print(len(cs),sum(len(read(path(c))["named_inputs"]) for c in cs))

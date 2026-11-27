@@ -1,0 +1,51 @@
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import threading
+from unittest.mock import patch
+
+import torch
+from townlet.exploration import rng_custody
+
+src=Path.cwd(); out=Path(sys.argv[1]); expected=sys.argv[2]; scenario=sys.argv[3]
+manifest=json.loads((src.parent/'candidate.json').read_bytes())
+assert Path(rng_custody.__file__).resolve()==src/'src/townlet/exploration/rng_custody.py'
+assert hashlib.sha256(Path(rng_custody.__file__).read_bytes()).hexdigest()==manifest['source_files']['src/townlet/exploration/rng_custody.py']
+class Owner: pass
+assert torch.cuda.device_count()==2
+data=[torch.ones(17,device=f'cuda:{i}') for i in range(2)]
+identities=[str(torch.cuda.get_device_properties(i).uuid) for i in range(2)]
+assert len(set(identities))==2
+owner=Owner();domain=rng_custody.process_rng_domain()
+member=domain.register(owner=owner,cuda_devices=(0,1),entrypoints=frozenset({'ordinary'}))
+invocation=domain.device_invocation(participant=member,operation_kind='ordinary',lineage=None,cuda_devices=(0,1))
+sync=torch.cuda.synchronize
+primary=RuntimeError('controlled body failure')
+faults=[RuntimeError(f'controlled failure after real completion on GPU {i}') for i in range(2)]
+calls=[];events=[];observed=[]
+def sync_then_fail(i):
+    sync(i);calls.append(i);assert events[i].query()
+    raise faults[i]
+returned=False
+try:
+    with patch.object(torch.cuda,'synchronize',sync_then_fail):
+        with invocation:
+            for i,tensor in enumerate(data):
+                with torch.cuda.device(i):
+                    tensor.add_(4)
+                    event=torch.cuda.Event();event.record();events.append(event)
+            if scenario=='body':raise primary
+        returned=True
+except BaseException as e:
+    observed=list(e.exceptions) if isinstance(e,BaseExceptionGroup) else [e]
+indices=[0,1] if expected=='both' else [0]
+targets=([primary] if scenario=='body' else [])+[faults[i] for i in indices]
+assert not returned and calls==indices and len(observed)==len(targets)
+assert all(a is b for a,b in zip(observed,targets,strict=True))
+assert invocation.completion_failed() and domain._poison is faults[0]
+try:
+    with domain.operation(participant=member,operation_kind='ordinary',lineage=None):raise AssertionError('poisoned work admitted')
+except RuntimeError as error:assert 'poisoned' in str(error)
+with out.open('x') as f:json.dump(dict(tree=manifest['candidate_tree'],pid=os.getpid(),scenario=scenario,devices=identities,attempted=calls,events_recorded=len(events),exception_order=[str(e) for e in observed],first_poison=str(domain._poison),failed_completion=True,source=str(src),interpreter=sys.executable,probe_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()),f,indent=2)

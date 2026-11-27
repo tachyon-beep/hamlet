@@ -1,0 +1,823 @@
+{
+  "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 8087,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/run-seven-isolated-poison.py",
+      "root": "R",
+      "sha256": "5b74a7f0f1a393829079579aa64ee663bb8f58ef363680c24ecd457eb40c4f24"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-distinct/c1-poison-body-distinct/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 3181,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-distinct/c1-poison-body-distinct/parent-c1-body_distinct.json",
+      "root": "R",
+      "sha256": "d575219c66b357a8cb64c7824cb61ae7e89b0bb8897c6a59ad3195ca05f7c3ad"
+    },
+    {
+      "bytes": 654,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-distinct/c1-poison-body-distinct-custody.json",
+      "root": "R",
+      "sha256": "c8203a977d03844872c890b171cd133ddfb01984428bbc15e82c7e55c43cd981"
+    },
+    {
+      "bytes": 1133,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-distinct/c1-poison-body-distinct-result.json",
+      "root": "R",
+      "sha256": "b225e27e7d7d92f1a56533c386e9dce55f9a20d714ab617a3ee3cedbda7f5ce1"
+    },
+    {
+      "bytes": 631,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-distinct/c1-poison-body-distinct.log",
+      "root": "R",
+      "sha256": "f591b0345a17c6df5f9b0394c6833522b811639e914f282dc034adc9c902410a"
+    },
+    {
+      "bytes": 1394,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-distinct/root-poison-witness-verification.json",
+      "root": "R",
+      "sha256": "6f0f6a3ddd131c095ed06526654cff5001360a0f9d35b75b9e915f606a76e88b"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-distinct/root-postflight.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 654,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-distinct/root-postflight.stdout",
+      "root": "R",
+      "sha256": "c8203a977d03844872c890b171cd133ddfb01984428bbc15e82c7e55c43cd981"
+    },
+    {
+      "bytes": 927,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-distinct-outer.json",
+      "root": "R",
+      "sha256": "c611a841af83b7d084b114949b6ac65cf4484dfcd92867404834ff26b21e0370"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-distinct-outer.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1055,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-distinct-outer.stdout",
+      "root": "R",
+      "sha256": "b21876afc1240ef2ae6bdfecbabb2240313abc7ec12d7151b732dd41c1f701de"
+    },
+    {
+      "bytes": 877,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-distinct-spec.json",
+      "root": "R",
+      "sha256": "099f8a37d90a8b0f897661baab106863c721cf46fad49c00bc5560c527a40062"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-same/c1-poison-body-same/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 3155,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-same/c1-poison-body-same/parent-c1-body_same.json",
+      "root": "R",
+      "sha256": "46cb906ab4d98d27dbd7c04fc4ecd804085c5f13aa5aaab9ed2b8f471aa2eafb"
+    },
+    {
+      "bytes": 649,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-same/c1-poison-body-same-custody.json",
+      "root": "R",
+      "sha256": "29256ac3acf92ce1afa517c82155040a5ebba71598af1064844e94dc96993af2"
+    },
+    {
+      "bytes": 1112,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-same/c1-poison-body-same-result.json",
+      "root": "R",
+      "sha256": "2d053b43422510ebac4676ec989c6ef3dc717d6043043e5c17126e670ec019ae"
+    },
+    {
+      "bytes": 631,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-same/c1-poison-body-same.log",
+      "root": "R",
+      "sha256": "ce593f80e878858a82e8d90992fcdfb00444881bae943eafa10fc9ced9bc7b2d"
+    },
+    {
+      "bytes": 1365,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-same/root-poison-witness-verification.json",
+      "root": "R",
+      "sha256": "e13cb3f1f2d712f67d008874b875830c3aa8f46b7ecfb2b5060107e2e63f0856"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-same/root-postflight.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 649,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-same/root-postflight.stdout",
+      "root": "R",
+      "sha256": "29256ac3acf92ce1afa517c82155040a5ebba71598af1064844e94dc96993af2"
+    },
+    {
+      "bytes": 910,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-same-outer.json",
+      "root": "R",
+      "sha256": "295132a9f8ae7934a7fb82d79bed508f89cbf2c1cc68e8d014e8c614371ecd91"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-same-outer.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1034,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-same-outer.stdout",
+      "root": "R",
+      "sha256": "907494473bfee33fadca0e4df7f15611a051e0bcde3eb51e37964795aecc9a7a"
+    },
+    {
+      "bytes": 861,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-body-same-spec.json",
+      "root": "R",
+      "sha256": "af3c36bb63fa8f4cfc25226e2e5a4ea9783781028dab01b7f47129fa1bdb674b"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-false-parent-true/c1-poison-child-false-parent-true/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 3298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-false-parent-true/c1-poison-child-false-parent-true/parent-c1-child_false_parent_true.json",
+      "root": "R",
+      "sha256": "605d385cb206997c2bf3bcbcab95e41cfb3056867d53f501f92b5727faf3b35f"
+    },
+    {
+      "bytes": 662,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-false-parent-true/c1-poison-child-false-parent-true-custody.json",
+      "root": "R",
+      "sha256": "7d492f2b26b240f9210987ffdb01018ea0704e3d036038951789d2e6f3686f20"
+    },
+    {
+      "bytes": 1169,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-false-parent-true/c1-poison-child-false-parent-true-result.json",
+      "root": "R",
+      "sha256": "9a850a3a95ebd40356b82f916dc2036e6bdf30eec94270e62ee4feff2a01d54c"
+    },
+    {
+      "bytes": 631,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-false-parent-true/c1-poison-child-false-parent-true.log",
+      "root": "R",
+      "sha256": "ce593f80e878858a82e8d90992fcdfb00444881bae943eafa10fc9ced9bc7b2d"
+    },
+    {
+      "bytes": 1465,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-false-parent-true/root-poison-witness-verification.json",
+      "root": "R",
+      "sha256": "310263be37e5c1eebf7c437191e5957550466857637d2ecb31a6e7ce01f59b52"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-false-parent-true/root-postflight.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 662,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-false-parent-true/root-postflight.stdout",
+      "root": "R",
+      "sha256": "7d492f2b26b240f9210987ffdb01018ea0704e3d036038951789d2e6f3686f20"
+    },
+    {
+      "bytes": 968,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-false-parent-true-outer.json",
+      "root": "R",
+      "sha256": "eeccbaf49d8822756b4c7f8ad9f143a4578443b867e6253f83310445893e2bff"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-false-parent-true-outer.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1091,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-false-parent-true-outer.stdout",
+      "root": "R",
+      "sha256": "2365b0c5193ec99cd76b250118583244b121ab08717608ad8ce9a85987c3248b"
+    },
+    {
+      "bytes": 905,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-false-parent-true-spec.json",
+      "root": "R",
+      "sha256": "3aa9ee0ee76d103a079c67a744947c2607602afe39c5da7a99260363beec5262"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-true-parent-false/c1-poison-child-true-parent-false/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 3232,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-true-parent-false/c1-poison-child-true-parent-false/parent-c1-child_true_parent_false.json",
+      "root": "R",
+      "sha256": "14c71e0338221fa46b10de6afff36021b6a60867e1b53d077ef0df90893cc290"
+    },
+    {
+      "bytes": 664,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-true-parent-false/c1-poison-child-true-parent-false-custody.json",
+      "root": "R",
+      "sha256": "54bfc3216db9129706b2cb134ac6479a47bfac4618ea3e7e0d7bbedee1a89353"
+    },
+    {
+      "bytes": 1174,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-true-parent-false/c1-poison-child-true-parent-false-result.json",
+      "root": "R",
+      "sha256": "e404721f40d4e1bb198b0bb287712e00d9f295a83b401da3e87c511b7c58f3d3"
+    },
+    {
+      "bytes": 631,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-true-parent-false/c1-poison-child-true-parent-false.log",
+      "root": "R",
+      "sha256": "36e96e29b001c5e2bfff2962396123e9137b1114220278134f48e0b2b6eb3a36"
+    },
+    {
+      "bytes": 1465,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-true-parent-false/root-poison-witness-verification.json",
+      "root": "R",
+      "sha256": "e6c97da6747ced6d8749493ab3cf9a131eb68e665410c1acd397c4765df89f06"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-true-parent-false/root-postflight.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 664,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-true-parent-false/root-postflight.stdout",
+      "root": "R",
+      "sha256": "54bfc3216db9129706b2cb134ac6479a47bfac4618ea3e7e0d7bbedee1a89353"
+    },
+    {
+      "bytes": 968,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-true-parent-false-outer.json",
+      "root": "R",
+      "sha256": "895b486d7abbc1af0b61974b5fef40bfa5900ee1945d0eab70ee113cf40f9c54"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-true-parent-false-outer.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1096,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-true-parent-false-outer.stdout",
+      "root": "R",
+      "sha256": "244c56328130b75202f3039b5cc67d01f02fae782da7661ad9f20ddee278f114"
+    },
+    {
+      "bytes": 908,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-child-true-parent-false-spec.json",
+      "root": "R",
+      "sha256": "f156e5250be066de6a2962047061ec582f619cfbea19b2de45950c3157373df5"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-diagnostic-completion/c1-poison-diagnostic-completion/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 3522,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-diagnostic-completion/c1-poison-diagnostic-completion/parent-c1-diagnostic_completion.json",
+      "root": "R",
+      "sha256": "37d53ba5a88065e3a1ad4d65f83db94c8f545b98fcc6541dd73ab969681114cb"
+    },
+    {
+      "bytes": 662,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-diagnostic-completion/c1-poison-diagnostic-completion-custody.json",
+      "root": "R",
+      "sha256": "26203df32e720d9a8ac75f89af22ba46e8abeeea5d0fd4242bc2de93f9e2191b"
+    },
+    {
+      "bytes": 1185,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-diagnostic-completion/c1-poison-diagnostic-completion-result.json",
+      "root": "R",
+      "sha256": "f3717f6f19a690d29e3969ef1b00408ed7b8ca160f04cc832fdcef333acc0dc3"
+    },
+    {
+      "bytes": 631,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-diagnostic-completion/c1-poison-diagnostic-completion.log",
+      "root": "R",
+      "sha256": "d28118e02da409bb5679af44b83140c89e39103a1786501c5a463fd4e1f603a7"
+    },
+    {
+      "bytes": 1451,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-diagnostic-completion/root-poison-witness-verification.json",
+      "root": "R",
+      "sha256": "b386cf4124ed78cd531348c6e62fdaeb302d31d150d87c31b0202a95b0caad58"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-diagnostic-completion/root-postflight.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 662,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-diagnostic-completion/root-postflight.stdout",
+      "root": "R",
+      "sha256": "26203df32e720d9a8ac75f89af22ba46e8abeeea5d0fd4242bc2de93f9e2191b"
+    },
+    {
+      "bytes": 960,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-diagnostic-completion-outer.json",
+      "root": "R",
+      "sha256": "7971e0c4338831d78eef35ee0734c2c60fe3f233d777ea26b3a6fda8748e12b4"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-diagnostic-completion-outer.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1107,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-diagnostic-completion-outer.stdout",
+      "root": "R",
+      "sha256": "2a97b3cb08cf76790a19db62dab030bb245474741ae4acdc676cf338c69f82e2"
+    },
+    {
+      "bytes": 921,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-diagnostic-completion-spec.json",
+      "root": "R",
+      "sha256": "ef33c5493da6ed48c0df36b79b1fb43158df79304a20f45eb353a224eed85baf"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-generic-diagnostic-completion/c1-poison-generic-diagnostic-completion/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 3231,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-generic-diagnostic-completion/c1-poison-generic-diagnostic-completion/parent-c1-generic_diagnostic_completion.json",
+      "root": "R",
+      "sha256": "45f664b8793df9c15a7075a6a12573bdf05146040f2f5714cb1ca9ebe1e5d7d0"
+    },
+    {
+      "bytes": 670,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-generic-diagnostic-completion/c1-poison-generic-diagnostic-completion-custody.json",
+      "root": "R",
+      "sha256": "59ffb5c85203d885a4a048a86389f779d1dc003ee3c0eee98177f46871ab9ff7"
+    },
+    {
+      "bytes": 1192,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-generic-diagnostic-completion/c1-poison-generic-diagnostic-completion-result.json",
+      "root": "R",
+      "sha256": "b2020a380282a006cb928a1d1bc4f427bfb2bc95187a34aef4e7eaf18ce32260"
+    },
+    {
+      "bytes": 631,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-generic-diagnostic-completion/c1-poison-generic-diagnostic-completion.log",
+      "root": "R",
+      "sha256": "a8f2fd3fc45de725f1e3ff7e6c07fdcb9d0c0ba5d6fba18c17ec5cb65f4b4067"
+    },
+    {
+      "bytes": 1507,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-generic-diagnostic-completion/root-poison-witness-verification.json",
+      "root": "R",
+      "sha256": "3622f485cb9432bedc34ef52d88fcfe454b4a8d09214ee11dd41069bd8f7738a"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-generic-diagnostic-completion/root-postflight.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 670,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-generic-diagnostic-completion/root-postflight.stdout",
+      "root": "R",
+      "sha256": "59ffb5c85203d885a4a048a86389f779d1dc003ee3c0eee98177f46871ab9ff7"
+    },
+    {
+      "bytes": 992,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-generic-diagnostic-completion-outer.json",
+      "root": "R",
+      "sha256": "069828e7d402d5991d5492801aee6d9e6a896a0017083d638d377fe4c6ca28a0"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-generic-diagnostic-completion-outer.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1114,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-generic-diagnostic-completion-outer.stdout",
+      "root": "R",
+      "sha256": "0fdad5869aecd5659b56f49a3e75261f2a5c236b88cd1e964008c4d64c8a60e5"
+    },
+    {
+      "bytes": 920,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-generic-diagnostic-completion-spec.json",
+      "root": "R",
+      "sha256": "232b570cf413af1952252bdcee7afa8bec033bc03833ad973327ce8d2c55ef43"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion/c1-poison-install-completion/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 3224,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion/c1-poison-install-completion/parent-c1-install_completion.json",
+      "root": "R",
+      "sha256": "d70047c5c58d668d53f44448d2879ad8e707bfc032699618e19e5e836dc36432"
+    },
+    {
+      "bytes": 659,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion/c1-poison-install-completion-custody.json",
+      "root": "R",
+      "sha256": "bfca0ee39cfc47a6fd92041ae758131bd9f78fcea29b217453c20940f8442c81"
+    },
+    {
+      "bytes": 1162,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion/c1-poison-install-completion-result.json",
+      "root": "R",
+      "sha256": "60a0d27b0dc8f105229bd8352348e55e1ad3ee172cf5a73808731972cf309fcb"
+    },
+    {
+      "bytes": 631,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion/c1-poison-install-completion.log",
+      "root": "R",
+      "sha256": "a0aa540cf273c497b6cbe8f26cf231ebaa49e57d96ced3f031c0e0643e28c7c1"
+    },
+    {
+      "bytes": 1430,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion/root-poison-witness-verification.json",
+      "root": "R",
+      "sha256": "1b67bcddd96bd3e4f089d6f637fa10b56120ccc387edbc8c157bf1d2e6ceebe9"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion/root-postflight.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 659,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion/root-postflight.stdout",
+      "root": "R",
+      "sha256": "bfca0ee39cfc47a6fd92041ae758131bd9f78fcea29b217453c20940f8442c81"
+    },
+    {
+      "bytes": 948,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion-outer.json",
+      "root": "R",
+      "sha256": "aba4d4f9aed606774b5dc3b92bc8d95b9dec27585dc10f49546a46f0f732fad2"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion-outer.stderr",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1084,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion-outer.stdout",
+      "root": "R",
+      "sha256": "c9f76667015ca955fb24229c7bafe8a3019dc042f805845b7af44685a4fbe7fd"
+    },
+    {
+      "bytes": 901,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion-spec.json",
+      "root": "R",
+      "sha256": "57399f0b555cb4a9d70be61277f487da9f665f7b02113fb980640dd4d27c7994"
+    },
+    {
+      "bytes": 657,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/summary.json",
+      "root": "R",
+      "sha256": "bdd8e4b11fec02ba8c455e6b19fab594f6459adc862fc668ee36dd04f0f5c29f"
+    },
+    {
+      "bytes": 447,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison-launch.log",
+      "root": "R",
+      "sha256": "ef026ad7b11326d82ce2b74554ac49254e64cc22ef80b82a2d1529bc8d3bb3b2"
+    },
+    {
+      "bytes": 276,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/identity.json",
+      "root": "R",
+      "sha256": "b571eff98449705394e3de08f6bf03ad1c84d570cb439156bbc61cb2b9c7de40"
+    },
+    {
+      "bytes": 1118,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/launch.log",
+      "root": "R",
+      "sha256": "37bdef3538e022bb853e190dd580c5fb4e291d398938691ae40bfba443c3d3cc"
+    },
+    {
+      "bytes": 199476,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/authored-two-five/capture.json",
+      "root": "R",
+      "sha256": "210b53ff6fd09ef0e6e31afb865be610696ba54b467eeab820a18cefc0bc9b24"
+    },
+    {
+      "bytes": 841,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/authored-two-five/command.json",
+      "root": "R",
+      "sha256": "6064c957636186f3a7b2c96e15eb2e0d059ab92f27642225eaa836f674dc37cd"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/authored-two-five/stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/authored-two-five/stdout.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 36995,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/authored-two-five-result.json",
+      "root": "R",
+      "sha256": "4a625f07cf130b2534dbdfc62d2905eb413971ac87781912f8ce95f971a40a38"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/authored-two-five.stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 271,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/authored-two-five.stdout.log",
+      "root": "R",
+      "sha256": "15768d54c59765efabe75154401fc61537ff9fbb88836c7675838bf9928c301e"
+    },
+    {
+      "bytes": 171077,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/budget-six/capture.json",
+      "root": "R",
+      "sha256": "b02d072f7e7480640e8dc9165f32440320c2495282ea055598cb8286399618cc"
+    },
+    {
+      "bytes": 827,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/budget-six/command.json",
+      "root": "R",
+      "sha256": "09973b85d3f5f64cea22f1d156a1d54c92a4307f8806eb0f5db4c82bbda5ed77"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/budget-six/stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/budget-six/stdout.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 37049,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/budget-six-result.json",
+      "root": "R",
+      "sha256": "1456487cc18da2fd732a26b3c4496dca7ceaba0d108cb2bbb446dcd852288127"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/budget-six.stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 257,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/budget-six.stdout.log",
+      "root": "R",
+      "sha256": "2bbaa13b732a43d369d96cec71c2f1f57128356dbde4753485f362d47614c9f3"
+    },
+    {
+      "bytes": 164644,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/death-at-lifespan/capture.json",
+      "root": "R",
+      "sha256": "eea0337be28aaf81cf80c2cc105038896939c5cbb9b925ed6a8523dd1ebfa12e"
+    },
+    {
+      "bytes": 841,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/death-at-lifespan/command.json",
+      "root": "R",
+      "sha256": "53aa7da6b05a1864fc8b6ae5950ee489902eaa031049fa1055de296fe39adda8"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/death-at-lifespan/stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/death-at-lifespan/stdout.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 35065,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/death-at-lifespan-result.json",
+      "root": "R",
+      "sha256": "37c9a42d8dba58b22e570590d8b21c2c9eda0bf7cec4add63e634acc35a3079b"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/death-at-lifespan.stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 271,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/death-at-lifespan.stdout.log",
+      "root": "R",
+      "sha256": "50e211611e2eee577e56c2bbe48751b6c58b35fc26d94f9bdf5e00ae5103798e"
+    },
+    {
+      "bytes": 175,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/environment.json",
+      "root": "R",
+      "sha256": "d2f59b0b3cd697cab8fc6b08457567e881432945ee61c9dee6d9d6629dd2291a"
+    },
+    {
+      "bytes": 165804,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/healthy-retirement/capture.json",
+      "root": "R",
+      "sha256": "fdc9b8b2022122ffc571247495614f30606bdd73f1187231c94e69ab1c3d38f8"
+    },
+    {
+      "bytes": 843,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/healthy-retirement/command.json",
+      "root": "R",
+      "sha256": "0e6d502e0ede4538373d9b4bf0348a0087529fc854ff042e048b144033b7ebc0"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/healthy-retirement/stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/healthy-retirement/stdout.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 35070,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/healthy-retirement-result.json",
+      "root": "R",
+      "sha256": "2954d7108bcdc7851480d0e69ec56a9b55e0c25900a301dabf1bac52e7b010e4"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/healthy-retirement.stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 273,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/healthy-retirement.stdout.log",
+      "root": "R",
+      "sha256": "2cc00618f3c1f043aa74f2d7efd9bffc7bf32618ac26c157032834c33cbcbf62"
+    },
+    {
+      "bytes": 164254,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/passive-two-five/capture.json",
+      "root": "R",
+      "sha256": "748e87b3cf9738b590666fba5664f9f891c04fde8e6d92f01d8d512218a1276b"
+    },
+    {
+      "bytes": 839,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/passive-two-five/command.json",
+      "root": "R",
+      "sha256": "4b2cdc58f76d63a02e4aa430469bea607b1361d6dcecc7a3df53784c536772ad"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/passive-two-five/stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/passive-two-five/stdout.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 35059,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/passive-two-five-result.json",
+      "root": "R",
+      "sha256": "205c2309443e41931da7b7c8082e7cd98eb88257a2ab23e38edadfbd314d4848"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/passive-two-five.stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 269,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/passive-two-five.stdout.log",
+      "root": "R",
+      "sha256": "06eb9e8a3c3864fb28d03acc6bcaf4c60b4547a1a72649b7552d4af5807705bd"
+    },
+    {
+      "bytes": 11565,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/postflight.json",
+      "root": "R",
+      "sha256": "3b862bf6bc2e24ef980219190ac0894fae1f68959130404b0700ae367e62786f"
+    },
+    {
+      "bytes": 9896,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/preflight.json",
+      "root": "R",
+      "sha256": "a4961877bbf7b1283f9903bdce034bb5adc41f49995e84ad73ca670d6484f000"
+    },
+    {
+      "bytes": 13674,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/readings-verifier.py",
+      "root": "R",
+      "sha256": "7e826216fb5eee868f0ad10498e2957cb4f96bfc004230c8379e86a24b338f2d"
+    },
+    {
+      "bytes": 354164,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/two-episodes-reset/capture.json",
+      "root": "R",
+      "sha256": "27ab9bd560560f660404a4d8f5b85f93029a11f571f59f3add27ec8b0e5337cf"
+    },
+    {
+      "bytes": 843,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/two-episodes-reset/command.json",
+      "root": "R",
+      "sha256": "89f3810fdd36baacede3f397c4fa4c8b095c6163e5ffe26c40288c4bc449e746"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/two-episodes-reset/stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/two-episodes-reset/stdout.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 37232,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/two-episodes-reset-result.json",
+      "root": "R",
+      "sha256": "6e18540541de12e57f2df9187f5cde051269ea0b4cfd4a6ad007464985c1b84c"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/two-episodes-reset.stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 274,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/recipes/two-episodes-reset.stdout.log",
+      "root": "R",
+      "sha256": "dc28f7e85a9e1f2da6d004397162e8e09a94714d5023d6a93e10c9b1c6322bb9"
+    },
+    {
+      "bytes": 6392,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/run-lanes.py",
+      "root": "R",
+      "sha256": "3f9d300ddee730e785090f0c65570d21be1abff49395617760497d362a26bbf3"
+    }
+  ],
+  "scope": "All six standalone episode recipes verified against effective authored configuration. Prior validator rejects the changed effective drive config in every case. Seven separately isolated parent-poison scenarios verified process evidence and passed. Each result is limited to its own run."
+}

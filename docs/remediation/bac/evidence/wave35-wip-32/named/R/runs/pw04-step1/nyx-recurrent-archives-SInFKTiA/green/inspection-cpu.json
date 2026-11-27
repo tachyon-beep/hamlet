@@ -1,0 +1,35 @@
+{
+  "tree": "7aaa4fbe97f558d0c8561de08049e5905ec4b29d",
+  "manifest": "c6000fbf93c3d9983f40d392f6250d3bee58e325f2b68b79524d28ebaf4ecc2d",
+  "probe": "84e20a39ca71d3ae4b27efde872ee9662a3415c8330a642ac031336ebad154a4",
+  "family": "inspection",
+  "case": "cpu",
+  "role": "green",
+  "completed": [],
+  "returned": true,
+  "device": "cpu",
+  "origin_healthy": true,
+  "domain_poisoned": true,
+  "ambient_before": [
+    "f9ad9aed9897da8afcad30eff8743350907caae911a260c2f4119b1a383e1953",
+    "6e2199fd71ccd8cc3a6448aa423daf9ef7526057680b6631367dda8c1ed0c9d8",
+    "f9cb33c38484cd1141609d8e5122a41170f525f92f627f9dd5ea9a0e4911bb01",
+    "c08d3c4c950c7a65b90ee036b79c4a3f48bffad3531b227ec57c2f5198bac8e4",
+    "efc8276adac83844d5dcee368f36571ef433dca5c819cfc9add471b60841f2c5"
+  ],
+  "ambient_after": [
+    "f9ad9aed9897da8afcad30eff8743350907caae911a260c2f4119b1a383e1953",
+    "6e2199fd71ccd8cc3a6448aa423daf9ef7526057680b6631367dda8c1ed0c9d8",
+    "f9cb33c38484cd1141609d8e5122a41170f525f92f627f9dd5ea9a0e4911bb01",
+    "c08d3c4c950c7a65b90ee036b79c4a3f48bffad3531b227ec57c2f5198bac8e4",
+    "efc8276adac83844d5dcee368f36571ef433dca5c819cfc9add471b60841f2c5"
+  ],
+  "owned_priority_preserved": true,
+  "pid": 1366160,
+  "birth": "124346273",
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "uuids": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ]
+}

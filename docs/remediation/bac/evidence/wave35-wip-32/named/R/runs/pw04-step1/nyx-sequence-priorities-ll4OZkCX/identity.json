@@ -1,0 +1,13 @@
+{
+  "parent": "a3422e7414e86df54f58ef826f6363e874d5d537",
+  "tree": "db37930fb837b7538c9f56fb91359e4117a403b8",
+  "patch_sha256": "1cdf9e70edfed790e4584f2e9cd4b020250b5252a150bf98e83ba894b153d734",
+  "manifest": "ab34384e9e23f5c359bf3fbaff23d02b14acbda4bea2de95ff33e0dee45e3213",
+  "changed": [
+    "src/townlet/training/sequential_replay_buffer.py",
+    "src/townlet/exploration/rng_custody.py",
+    "tests/test_townlet/regressions/bac/test_recurrent_per.py",
+    "tests/test_townlet/regressions/bac/test_rng_cuda_admission.py",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py"
+  ]
+}

@@ -1,0 +1,66 @@
+diff --git a/src/townlet/training/sequential_replay_buffer.py b/src/townlet/training/sequential_replay_buffer.py
+index 65bb066a5..c3a84f2ba 100644
+--- a/src/townlet/training/sequential_replay_buffer.py
++++ b/src/townlet/training/sequential_replay_buffer.py
+@@ -1978,9 +1978,8 @@ class SequentialReplayBuffer(ReplayCustody):
+             sampling=receipt,
+         )
+ 
+-    @staticmethod
+     def _priority_update_sources(
+-        unit_ids: object, td_errors: object, *, loss_mask: object
++        self, unit_ids: object, td_errors: object, *, loss_mask: object
+     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+         for value in (unit_ids, td_errors, loss_mask):
+             if type(value) is not torch.Tensor or object.__getattribute__(value, "__dict__"):
+@@ -2004,6 +2003,27 @@ class SequentialReplayBuffer(ReplayCustody):
+             or loss_mask.device != td_errors.device
+         ):
+             raise ValueError("priority loss_mask must be bool[B,W] on the TD error device")
++        # Window construction reads action lengths, never action values. Validate
++        # their concrete owners before __len__ can dispatch to caller code.
++        if type(self.episodes) is not deque:
++            raise ValueError("priority updates require concrete retained action storage")
++        lengths = []
++        for episode in self.episodes:
++            if type(episode) is not dict or any(type(key) is not str for key in episode) or "actions" not in episode:
++                raise ValueError("priority updates require concrete retained action rows")
++            actions = episode["actions"]
++            if type(actions) is not torch.Tensor or object.__getattribute__(actions, "__dict__") or actions.is_nested or actions.ndim != 1:
++                raise ValueError("priority updates require a plain retained action vector")
++            lengths.append(actions.shape[0])
++        state = self._priority
++        assert state is not None
++        policy, _ = self._configuration()
++        for domain in state.domains:
++            window_count = sum(lengths)
++            if policy.sequence_mode == "fixed_full":
++                window_count = sum(max(0, length - domain.sequence_length + 1) for length in lengths)
++            if len(domain.unit_ids) != window_count:
++                raise ValueError("priority unit population differs from retained action geometry")
+         return unit_ids, td_errors, loss_mask
+ 
+     @replay_local(mutation=True, ordinary_serialization=False)
+diff --git a/tests/test_townlet/regressions/bac/test_recurrent_per.py b/tests/test_townlet/regressions/bac/test_recurrent_per.py
+index 94a0d61d9..51ef49396 100644
+--- a/tests/test_townlet/regressions/bac/test_recurrent_per.py
++++ b/tests/test_townlet/regressions/bac/test_recurrent_per.py
+@@ -699,3 +699,18 @@ def test_priority_update_inventories_only_inputs_reached_by_the_cpu_copies():
+     assert owner._replay_inventory("update_priorities", (ids, hostile), {"loss_mask": mask}) == (None, ())
+     with pytest.raises(ValueError, match="plain tensors"):
+         owner.update_priorities(ids, hostile, loss_mask=mask)
++
++
++def test_priority_update_rejects_retained_action_callbacks_before_reading_window_lengths():
++    owner = _per()
++    _store(owner, 3)
++    owner.sample_batch(_request(owner, 2), lineage=None)
++    ids, errors, mask = _updates(owner, 2, [3.0, 4.0, 5.0])
++
++    class CallbackActions(torch.Tensor):
++        def __len__(self):
++            raise AssertionError("unclassified length callback")
++
++    owner.episodes[0]["actions"] = owner.episodes[0]["actions"].as_subclass(CallbackActions)
++    with pytest.raises(ValueError, match="retained action"):
++        owner.update_priorities(ids, errors, loss_mask=mask)

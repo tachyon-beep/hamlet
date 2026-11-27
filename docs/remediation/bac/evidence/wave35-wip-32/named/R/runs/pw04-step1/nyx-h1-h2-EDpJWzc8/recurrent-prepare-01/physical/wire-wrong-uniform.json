@@ -1,0 +1,22 @@
+{
+  "tree": "5db3d6a7cce831d2b75a8e81f61e9a2887405e27",
+  "source": "c5025d189756d80cebce8a93092136d2be67e80b0a5d1e28e15ea5d684ad18c4",
+  "probe": "9046e19516ba1e687a85743083064a37b241294355f8a4d963046e4e3f7e2f54",
+  "role": "green",
+  "route": "wire",
+  "mode": "wrong",
+  "family": "uniform",
+  "completed": [],
+  "staged": [],
+  "rows": null,
+  "initialized_before": true,
+  "initialized_after": true,
+  "pid": 1319463,
+  "birth": "124250716",
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "torch": "2.11.0+cu130",
+  "uuids": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ]
+}

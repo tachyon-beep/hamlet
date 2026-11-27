@@ -1,0 +1,22 @@
+{
+  "tree": "a3422e7414e86df54f58ef826f6363e874d5d537",
+  "source": "455d7e8e031aa37226883db57656283665cd589062ac75efb1c575f9e53dde51",
+  "probe": "31d9a81bc0e0e479e0b5b970fc5046e280058f82f8c383f0ece78fba88abf70e",
+  "role": "green",
+  "route": "archive",
+  "mode": "empty",
+  "family": "priority",
+  "completed": [],
+  "staged": [],
+  "rows": null,
+  "initialized_before": false,
+  "initialized_after": false,
+  "pid": 1342540,
+  "birth": "124302246",
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "torch": "2.11.0+cu130",
+  "uuids": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ]
+}

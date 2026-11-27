@@ -1,0 +1,10 @@
+{
+  "parent": "db37930fb837b7538c9f56fb91359e4117a403b8",
+  "tree": "cba0f0032bfe1354ca7a2b1abae02345924c2550",
+  "patch_sha256": "fd9b1c84861f7fd4d0d6c3bf6a9f029718645fa2b5d22eb44989a5fd9109b784",
+  "manifest": "f046a72f119922440bbaa37a65aaf2a86f55810100b7a505fac35152a28ad9bb",
+  "changed": [
+    "src/townlet/training/sequential_replay_buffer.py",
+    "tests/test_townlet/regressions/bac/test_recurrent_per.py"
+  ]
+}

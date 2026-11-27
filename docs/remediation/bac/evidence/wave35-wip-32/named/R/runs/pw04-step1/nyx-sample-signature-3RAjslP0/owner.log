@@ -1,0 +1,16 @@
+/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+bringing up nodes...
+bringing up nodes...
+
+.............................................................            [100%]
+- generated xml file: /home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/owner.xml -
+61 passed in 3.10s

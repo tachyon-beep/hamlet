@@ -1,0 +1,89 @@
+"""Exercise actual CUDA completion through both public recurrent sampling methods."""
+from pathlib import Path
+from unittest.mock import patch
+import hashlib, json, os, sys
+import numpy as np
+import torch
+from townlet.exploration.rng_custody import process_rng_domain
+from townlet.training import sequential_replay_buffer as seq
+from test_replay_rng_custody import _episode, _options, _sequence_request
+
+role, case = sys.argv[1:]
+packet=Path(__file__).resolve().parent
+source=packet/'source' if role=='green' else packet.parent/'recurrent-store-02/source'
+manifest=json.loads((source.parent/'candidate.json').read_bytes())
+def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+name='src/townlet/training/sequential_replay_buffer.py'
+assert Path(seq.__file__).resolve()==(source/name).resolve() and sha(source/name)==manifest['source_files'][name]
+route, mode, family=case.split('-')
+assert route in ('sample_batch','sample_sequences') and mode in ('warm','cold','mixed','refuse','failure','exhaust','exhaustgpu')
+assert family in ('uniform','priority')
+assert not torch.cuda.is_initialized()
+if mode not in ('cold','exhaust'):
+    torch.cuda.init()
+    torch.cuda.set_device(0)
+device=torch.device('cpu' if mode in ('cold','exhaust','exhaustgpu') else 'cuda:1')
+opts=dict(options=_options(),action_dim=2,legality_mode='captured')
+if family=='uniform':
+    owner=seq.SequentialReplayBuffer.for_replay(8,device,**opts)
+else:
+    owner=seq.SequentialReplayBuffer.for_prioritized_replay(8,device,**opts,alpha=.6,beta=.4,beta_annealing=False,beta_vector_tick_horizon=100,current_vector_tick=0,rng=np.random.default_rng(911),origin='authored')
+peer=seq.SequentialReplayBuffer.for_replay(8,torch.device('cpu'),**opts)
+if mode!='refuse':
+    owner.store_captured_episode(_episode(),next_action_masks=torch.ones(3,2,dtype=torch.bool),legality_recorded=torch.ones(3,dtype=torch.bool))
+if mode.startswith('exhaust'):
+    state=owner.serialize()
+    state["priority_state"]["next_unit_id"]=(1<<63)-1
+    owner.load_from_serialized(state,lineage=None)
+    owner.device=torch.device('cuda:1')
+    if mode=='exhaustgpu':
+        owner.episodes[0]['transition_ids']=owner.episodes[0]['transition_ids'].to('cuda:0')
+if mode=='cold':
+    owner.device=torch.device('cuda')   # Explicit isolation seam, not public cold construction.
+if mode in ('mixed','failure'):
+    # The owner exposes its episodes. Model a retained source on a different physical device.
+    owner.episodes[0]['rewards']=owner.episodes[0]['rewards'].to('cuda:0')
+dom=process_rng_domain()
+real=torch.cuda.synchronize
+failure=RuntimeError('controlled failure after real synchronization')
+calls=[]
+def sync(index):
+    real(index);calls.append(index)
+    if mode=='failure' and index==0: raise failure
+def sample(target):
+    if route=='sample_batch': return target.sample_batch(_sequence_request(),lineage=None)
+    return target.sample_sequences(1,2,lineage=None)
+entry=dom._currency
+with patch.object(torch.cuda,'synchronize',sync):
+    try: batch=sample(owner)
+    except ValueError as err:
+        assert mode=='refuse' or (mode.startswith('exhaust') and 'stable unit identity range exhausted' in str(err)); batch=None
+    except RuntimeError as err:
+        assert mode=='failure' and err is failure; batch=None
+    exit_currency=dom._currency
+expected=([0,1] if mode in ('mixed','failure') else [] if mode=='refuse' else [0 if mode=='cold' else 1]) if role=='green' else ([] if mode=='cold' else [1])
+if role=="green" and mode=="failure": expected=[0]  # Core invocation stops at the first failed completion.
+if mode.startswith('exhaust'):
+    expected=[0] if role=='green' and mode=='exhaustgpu' else []
+    if mode=='exhaust': assert not torch.cuda.is_initialized()
+assert calls==expected,(calls,expected)
+if mode=='failure' and role=='green':
+    assert dom.status()[2]
+    try: owner.clear()
+    except RuntimeError as error: assert 'quarantined' in str(error)
+    else: raise AssertionError('owner not quarantined')
+    try: sample(peer)
+    except RuntimeError as error: assert 'poison' in str(error).lower()
+    else: raise AssertionError('domain not poisoned')
+if batch is None:
+    assert mode in ('refuse','failure','exhaust','exhaustgpu')
+    values=None
+else:
+    obs=batch.observations if route=='sample_batch' else batch['observations']
+    mask=batch.legality_recorded if route=='sample_batch' else batch['mask']
+    values=obs.flatten().tolist()
+    assert values in ([1.,2.],[2.,3.]) and mask.all() and mask.device==torch.device('cuda:0' if mode=='cold' else 'cuda:1')
+record=dict(tree=manifest['candidate_tree'],manifest=sha(source.parent/'candidate.json'),source=sha(source/name),probe=sha(Path(__file__)),case=case,role=role,pid=os.getpid(),birth=Path('/proc/self/stat').read_text().rsplit(')',1)[1].split()[19],boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),torch=torch.__version__,uuids=[str(torch.cuda.get_device_properties(i).uuid) for i in (0,1)],completed=calls,rows=values,currency_delta=exit_currency-entry,member=list(dom._members[owner.rng_participant].cuda_devices),quarantined=not owner._replay_healthy,poisoned=dom.status()[2])
+dest=packet/('physical' if role=='green' else 'red')/(case+'.json')
+with dest.open('x') as f:json.dump(record,f,indent=2)
+print(case,calls,values)

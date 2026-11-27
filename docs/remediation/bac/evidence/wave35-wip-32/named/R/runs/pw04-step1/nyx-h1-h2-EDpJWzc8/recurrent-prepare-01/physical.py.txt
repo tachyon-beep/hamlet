@@ -1,0 +1,60 @@
+"""Fresh-process ordinary preparation probes with real source/destination devices."""
+from pathlib import Path
+from unittest.mock import patch
+import hashlib,json,os,sys
+import torch
+from townlet.training import sequential_replay_buffer as seq
+from test_replay_rng_custody import _sequence_qualified
+role, route, mode, family=sys.argv[1:]
+p=Path(__file__).resolve().parent
+source=(p if role=='green' else p.parent/'recurrent-restore-03')/'source'
+name='src/townlet/training/sequential_replay_buffer.py'
+def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+manifest=json.loads((source.parent/'candidate.json').read_bytes())
+assert Path(seq.__file__).resolve()==(source/name).resolve() and sha(source/name)==manifest['source_files'][name]
+assert not torch.cuda.is_initialized()
+src=_sequence_qualified(prioritized=family=='priority')
+owner=_sequence_qualified(prioritized=family=='priority')
+owner.clear()
+if mode=='empty':src.clear()
+raw=src.serialize()
+if mode in ('mixed','wrong','prefix'):
+    for episode in raw['episodes']:
+        for field,value in episode.items():
+            if type(value) is torch.Tensor: episode[field]=value.to('cuda:1')
+    torch.cuda.set_device(0)
+    if mode=='prefix':
+        # Finite row values and IDs are read before the incorrect row-total refusal.
+        raw['num_transitions']+=1
+if route=='dto':
+    value=src.validate_serialized(raw,expected_obs_dim=1)
+else:value=raw
+owner.device=torch.device('cuda')   # Isolate producer from eager construction.
+real=torch.cuda.synchronize;done=[]
+def synchronize(index):
+    real(index);done.append(index)
+initial=torch.cuda.is_initialized()
+with patch.object(torch.cuda,'synchronize',synchronize):
+    try:
+        if route=='dto':handle=owner.materialize_validated(value,lineage=None)
+        elif route=='wire':handle=owner.prepare_serialized(value,expected_obs_dim=7 if mode=='wrong' else 1,lineage=None)
+        elif route=='archive':handle=owner.prepare_archived_import((),expected_obs_dim=1,lineage=None)
+        else:handle=owner.prepare_for_mode(value,expected_obs_dim=1,requested_mode='auto',lineage=None)
+    except ValueError:
+        assert mode in ('wrong','prefix');handle=None
+assert (handle is None)==(mode in ('wrong','prefix'))
+heated=torch.cuda.is_initialized()
+expected=([0,1] if mode=='mixed' else [1] if mode=='prefix' else [0] if mode=='cold' else []) if role=='green' else []
+assert done==expected,(done,expected)
+if mode=='empty':assert not heated
+rows=None;indices=[]
+if handle is not None:
+    staged=owner._prepared_payload(handle)
+    if staged.episodes:
+        obs=staged.episodes[0]['observations']
+        indices=[obs.device.index]
+        rows=obs.flatten().tolist()
+        assert indices==[0] and rows==[1.,2.,3.]
+record=dict(tree=manifest['candidate_tree'],source=sha(source/name),probe=sha(Path(__file__)),role=role,route=route,mode=mode,family=family,completed=done,staged=indices,rows=rows,initialized_before=initial,initialized_after=heated,pid=os.getpid(),birth=Path('/proc/self/stat').read_text().rsplit(')',1)[1].split()[19],boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),torch=torch.__version__,uuids=[str(torch.cuda.get_device_properties(i).uuid) for i in (0,1)])
+with (p/('physical' if role=='green' else 'red')/(route+'-'+mode+'-'+family+'.json')).open('x') as f:json.dump(record,f,indent=2)
+print(role,route,mode,family,done,indices,flush=True)

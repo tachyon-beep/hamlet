@@ -1,0 +1,33 @@
+from packet import *
+import hashlib,subprocess
+before=p/"nyx-all-device-completion-Fz2si3LW"
+after=b6
+proof=read(after/"freeze-recovery.json")
+def inventory(d,index):
+    raw=subprocess.check_output(["git","ls-files","--stage","-z"],cwd=d/"source",env=dict(os.environ,GIT_INDEX_FILE=str(index)))
+    rows=[]
+    for line in raw.split(bytes([0])):
+        if not line:continue
+        modeobj,pathname=line.split(b"\t",1)
+        mode,h,stage_number=modeobj.split()
+        assert stage_number==b"0"
+        rows.append((mode,h,pathname))
+    return rows
+def observed_tree(d,t):
+    raw=subprocess.check_output(["git","ls-tree","-r","-z",t],cwd=d/"source")
+    rows=[]
+    for line in raw.split(bytes([0])):
+        if not line:continue
+        modeobj,pathname=line.split(b"\t",1)
+        mode,kind,h=modeobj.split()
+        rows.append((mode,h,pathname))
+    return rows
+def verify(d,index,marker):
+    rows=inventory(d,index); t=marker.read_text().strip()
+    assert rows==observed_tree(d,t)
+    return {"tree":t,"git_entries":len(rows),"index_sha256":digest(index),"index_bytes":index.stat().st_size,"marker":ref(marker),"index_scope":"Native Git index bytes rehashed and complete mode/object/path entries independently compared to the exact tree. Index is derived, large transient working state; preserve original provenance in place."}
+ok=verify(before,before/"parent.index",before/"source-tree")
+bad=verify(after,after/"misdirected-parent.index",after/"misdirected-source-tree")
+assert ok["tree"]==proof["verified_predecessor_tree"] and digest(before/"repair.patch")==proof["recovered_patch_sha256"]
+write(stage/"freeze-helper-restoration.json",{"observed":now(),"original":ref(after/"freeze-recovery.json"),"restored":ok,"misdirected":bad,"restored_patch":ref(before/"repair.patch"),"misdirected_patch":ref(after/"misdirected-repair.patch"),"scope":"Compared both independently in place. No checkout, Git index mutation or large copy."})
+print(ok["tree"],bad["tree"])

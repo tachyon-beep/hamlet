@@ -1,0 +1,163 @@
+{
+  "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 729,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/astra-review.json",
+      "root": "R",
+      "sha256": "7f16466af42ac773db8fa3ecd9ac49c7cab924c54fe13fa8d79eed2da85e28cf"
+    },
+    {
+      "bytes": 47,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/black.log",
+      "root": "R",
+      "sha256": "7a55b4457b0193aa92cd83153593aed78e11dbf649419e33eba5040089c4c198"
+    },
+    {
+      "bytes": 234990,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/candidate.json",
+      "root": "R",
+      "sha256": "2d96c6853f68fea16cd2b34de0e8dc5a0c245c31ce0d6a405cd9a170af3c9bb8"
+    },
+    {
+      "bytes": 903,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/defaults.log",
+      "root": "R",
+      "sha256": "e77462094a36cbb12fa38e9330df8835eeef61c1c7c28bd84045c8078ce5de00"
+    },
+    {
+      "bytes": 327,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/dependency-locality.json",
+      "root": "R",
+      "sha256": "8a610ccfd2ffe35e6f4d5babd146842f7f270e3353497c98be86c00a432e2c53"
+    },
+    {
+      "bytes": 405,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/green/fault.json",
+      "root": "R",
+      "sha256": "d62cbfba21ff47cbc77a21f2c21d1d2fff0a7845c05041fc87f4b50d43313789"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/green/fault.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 418,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/green/invalid.json",
+      "root": "R",
+      "sha256": "fb4459c0e1de485673ac0ac84794cfbd60cbb2ef2b68f053756a83dd53763b92"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/green/invalid.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 376,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/green/normal.json",
+      "root": "R",
+      "sha256": "9e62de0696f3eede4d14c1849aef0c8377784cc77022e1a6581ffaf2ea10e26f"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/green/normal.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 420,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/identity.json",
+      "root": "R",
+      "sha256": "2da4536158ce7d08b30faf193d348a6376204c79e3c4e181a070e7506c82f54d"
+    },
+    {
+      "bytes": 843,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/mypy.log",
+      "root": "R",
+      "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605"
+    },
+    {
+      "bytes": 2126,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/owner.log",
+      "root": "R",
+      "sha256": "380485fb7f56d361a92d676747988c5179dc369acafb0618652183b414e6bf4c"
+    },
+    {
+      "bytes": 38232,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/owner.xml",
+      "root": "R",
+      "sha256": "25dfb984ed3075cf50693ae25b4078e13d5a4423124c1b2a1c2ea72c0edbd1a2"
+    },
+    {
+      "bytes": 435,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/placement/cpu.json",
+      "root": "R",
+      "sha256": "66c69367c27624eae595eb558f76d06a0a8fca9e7310eda7bd650aa02213c484"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/placement/cpu.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 452,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/placement/errors-only.json",
+      "root": "R",
+      "sha256": "da73be7642aa2b730e755b688582dd9c8a87cc48bdb39ff0debf7b7650949463"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/placement/errors-only.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 449,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/placement/ids-only.json",
+      "root": "R",
+      "sha256": "6b4153fc871290bf412a726e4858445ca86d6d405f9d856328edb701363cd5d3"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/placement/ids-only.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 453,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/placement/mixed.json",
+      "root": "R",
+      "sha256": "9e0404f3fee46688c6accd929b1a4f329063d1454c6e88fa28f6644bc36f582a"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/placement/mixed.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2985,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/red.log",
+      "root": "R",
+      "sha256": "6bdf7401f28565bd16d73954d09e971e4a2af6911b85f7b1d004af1ed22b9d3d"
+    },
+    {
+      "bytes": 2906,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/red.xml",
+      "root": "R",
+      "sha256": "c47132a1ac37878c307b15a14bdea18609f1045b3ba9a6addb5b9cad80ae7310"
+    },
+    {
+      "bytes": 4348,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/repair.patch",
+      "root": "R",
+      "sha256": "519928a9dc8d2cf227f26188dc7967cae3864ea6e3f5a8d60468a6ea9a29489c"
+    }
+  ],
+  "scope": "Exact approved two-path cumulative recurrent priority policy repair. Includes older red reproducer, 203-case CPU owner result, scoped reviewer decision and native physical controls on its own source."
+}

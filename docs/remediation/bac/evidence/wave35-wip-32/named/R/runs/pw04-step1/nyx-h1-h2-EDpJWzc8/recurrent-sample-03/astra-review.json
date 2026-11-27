@@ -1,0 +1,16 @@
+{
+  "reviewer": "independent Astra",
+  "decision": "request_repair_before_integration",
+  "subject_sha256": "5fc1bfaac3ef66e37418160939309c030b809b78ab60dccad72ecde746d31ff0",
+  "subject_bytes": 18269,
+  "target_tree": "1b4d6f4fe953943e16940dca389a9899542764b1",
+  "scope": "Public recurrent sampling; production/test review bounded to the three listed paths. Exact delta and three Git blobs verified, all 69 evidence references matched length and SHA-256.",
+  "finding": {
+    "location": "SequentialReplayBuffer._check_sequence_counts",
+    "effect": "Tuple membership on type(count) invokes a caller-defined metaclass equality method before the concrete integer check rejects. This permits ambient RNG mutation in the planning pass on a refused call.",
+    "independent_reproduction": "CPU _sequence_direct() owner. Define class M(type) with __eq__(cls,other) appending the comparison to a list, calling random.random(), and returning False. Define X(metaclass=M). Independent _device_plan('sample_sequences',(X(),1),{'lineage':None},admitted=True) returned (None,()) after nine metaclass calls. Public sample_sequences(X(),1,lineage=None) raised the expected ValueError after 27 comparisons and changed random.getstate(). No private mutation of owner or request.",
+    "repair": "Compare allowed count classes by identity only. Add public and planning controls with callback-bearing metaclasses, asserting zero callbacks and unchanged ambient RNG on rejection."
+  },
+  "other_controls": "Independent focused run on the sealed source: 9 passed including concurrency waits and exhaustion. Parsed CPU 1383 passed, focus 9 passed, old-tree selection 6 failed. Inspected 12 new raw physical cases. Both mixed routes completed [0,1], warm indexed paths [1], not-ready routes [], priority exhaustion [] or [0] according to endpoint-ID placement, delegated failure [0] with origin quarantine. Concurrency controls establish tested peer wait/acquisition, not universal ordering.",
+  "limitations": "Cold-selection physical controls change the selector on a populated CPU owner; public cold CUDA construction remains unresolved. Independent repro CPU only. No formal host, package or rollback qualification."
+}

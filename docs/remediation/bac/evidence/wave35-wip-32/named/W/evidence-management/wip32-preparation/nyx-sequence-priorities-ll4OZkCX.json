@@ -1,0 +1,247 @@
+{
+  "candidate_tree": "db37930fb837b7538c9f56fb91359e4117a403b8",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 2043,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/admission.log",
+      "root": "R",
+      "sha256": "8c4392d5619b5d3d27cf2136649cf435555019ea9c80ea9bdb2851e27472bb8a"
+    },
+    {
+      "bytes": 16067,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/admission.xml",
+      "root": "R",
+      "sha256": "ff550acca258398105da92f767501c491d858afb3c3c44aef23dd355ce2ca335"
+    },
+    {
+      "bytes": 990,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/astra-review.json",
+      "root": "R",
+      "sha256": "7fb9596bda935e0075d64bfe29560253a272aeef9b3da47f434c105295697c9d"
+    },
+    {
+      "bytes": 234998,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/candidate.json",
+      "root": "R",
+      "sha256": "ab34384e9e23f5c359bf3fbaff23d02b14acbda4bea2de95ff33e0dee45e3213"
+    },
+    {
+      "bytes": 903,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/defaults.log",
+      "root": "R",
+      "sha256": "e77462094a36cbb12fa38e9330df8835eeef61c1c7c28bd84045c8078ce5de00"
+    },
+    {
+      "bytes": 19,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/dependencies.log",
+      "root": "R",
+      "sha256": "7165e955575aa7308ce2ef17fb29f2233b2d036eede5b58bdd7c87c7934f21d3"
+    },
+    {
+      "bytes": 327,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/dependency-locality.json",
+      "root": "R",
+      "sha256": "5f566fc60c20472966350fec4292200b76a606fb2b30bd326edfb54122e4809c"
+    },
+    {
+      "bytes": 105,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/format.log",
+      "root": "R",
+      "sha256": "c91f32c090bdbc95ecf351a1bc5b9d64460b5be9590f0e199b9936bb8bcbf258"
+    },
+    {
+      "bytes": 41,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/freeze.log",
+      "root": "R",
+      "sha256": "145822d3be46b4e496cb1effa09d2081d763e1dcc23d682bb750e76c36b619a3"
+    },
+    {
+      "bytes": 2438,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/freeze.py",
+      "root": "R",
+      "sha256": "2d0093093ef6a4c3454baddacca3fd08b3dedca2dbd8f27b56b1cdb07140fa77"
+    },
+    {
+      "bytes": 405,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/green/fault.json",
+      "root": "R",
+      "sha256": "b24865b5331726b1215ae817d487f26c4fa7e7b7037023d0a4ebd1c58120745e"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/green/fault.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 418,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/green/invalid.json",
+      "root": "R",
+      "sha256": "6e70a95c752c6d7bbcb8ab36d739536f0941709a5a9e066e9b1c8592010d4148"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/green/invalid.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 376,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/green/normal.json",
+      "root": "R",
+      "sha256": "d08df6c1e59705383883b2dd980ec4dc876c44e962fbdd001c1656c76e9152af"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/green/normal.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 608,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/identity.json",
+      "root": "R",
+      "sha256": "96320e741bfa0f1d5896c37c5d29f0e21a25f568f29ee757ff6bde7969952c6c"
+    },
+    {
+      "bytes": 1351,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/local-dependencies.py",
+      "root": "R",
+      "sha256": "e3f5dfb276f6f8e6cfc4751fe0f39961d42d3e641bb834efdfe9df0bac298cb2"
+    },
+    {
+      "bytes": 843,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/mypy.log",
+      "root": "R",
+      "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605"
+    },
+    {
+      "bytes": 2110,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/owner.log",
+      "root": "R",
+      "sha256": "9ffc2b5880cae00615c956f3d3e8887109c9514920744f404899fa533cb860bb"
+    },
+    {
+      "bytes": 37374,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/owner.xml",
+      "root": "R",
+      "sha256": "065f8b0cad44ab9984ed34cd2300ad0451154cc9f37016e764d4c091c380ebf0"
+    },
+    {
+      "bytes": 1979,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/physical.py",
+      "root": "R",
+      "sha256": "ed9dfbdc0c14d87cf81f354f69d71a6e98fcafdb1843dfacaf4649c69a307f42"
+    },
+    {
+      "bytes": 435,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/placement/cpu.json",
+      "root": "R",
+      "sha256": "a496c855493236c0912cdcbfbb01d3e05da93adb091d47168eba51069770c1d4"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/placement/cpu.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 452,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/placement/errors-only.json",
+      "root": "R",
+      "sha256": "d83554f852e87541b2d023c884c48021f30949b886d1f31593eb74c208e00471"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/placement/errors-only.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 449,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/placement/ids-only.json",
+      "root": "R",
+      "sha256": "c932be7289a47628d41ab1f83f163abda2eb9d9ebe841f581525d15b7d776206"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/placement/ids-only.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 453,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/placement/mixed.json",
+      "root": "R",
+      "sha256": "30cc53bcdba28ecde8f817acfcd4f869c69fd4438387b7d87d6f04455b840fb1"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/placement/mixed.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2348,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/placement.py",
+      "root": "R",
+      "sha256": "05517fbbce688a20257a841376c2734c5f40812f3061b9f948d3e5f4db66803a"
+    },
+    {
+      "bytes": 359,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/red/fault.json",
+      "root": "R",
+      "sha256": "0b4af218b59d5e360b3693adb0602a301899871500e2e26f0f20f8b152af35af"
+    },
+    {
+      "bytes": 220,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/red/fault.log",
+      "root": "R",
+      "sha256": "b6021178f71f666cc2fcccf05502bd14874e1cfae01e79e0a325b39b8b88aac2"
+    },
+    {
+      "bytes": 418,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/red/invalid.json",
+      "root": "R",
+      "sha256": "62cb20cad6b4c3c882db09ba8c1c7133f3ae0584f93101a27cee842e9608ec46"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/red/invalid.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 360,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/red/normal.json",
+      "root": "R",
+      "sha256": "1ec10d5760eec8df91129ab0daadcc60acc960fa9f2a03a6eed094897e2e6ec8"
+    },
+    {
+      "bytes": 220,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/red/normal.log",
+      "root": "R",
+      "sha256": "b6021178f71f666cc2fcccf05502bd14874e1cfae01e79e0a325b39b8b88aac2"
+    },
+    {
+      "bytes": 13085,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/repair.patch",
+      "root": "R",
+      "sha256": "1cdf9e70edfed790e4584f2e9cd4b020250b5252a150bf98e83ba894b153d734"
+    },
+    {
+      "bytes": 19,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/ruff.log",
+      "root": "R",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "bytes": 2478,
+      "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/uv-sync.log",
+      "root": "R",
+      "sha256": "faa430b98109a3365db0982689eda670f47e94a1bc8aa261bdf1962c8aafc232"
+    }
+  ],
+  "scope": "Initial recurrent-priorities work with independent refusal for retained actions callbacks and physical controls."
+}

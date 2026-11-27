@@ -1,0 +1,71 @@
+diff --git a/src/townlet/exploration/rng_custody.py b/src/townlet/exploration/rng_custody.py
+index 66f785563..d0dfbd791 100644
+--- a/src/townlet/exploration/rng_custody.py
++++ b/src/townlet/exploration/rng_custody.py
+@@ -549,22 +549,28 @@ class AmbientRNGDomain:
+         return record
+ 
+     @staticmethod
+-    def _complete(devices: tuple[int, ...]) -> None:
++    def _complete(devices: tuple[int, ...]) -> list[BaseException]:
+         # Empty CPU inventory never accesses a CUDA attribute or availability API.
++        errors: list[BaseException] = []
+         for index in devices:
+-            torch.cuda.synchronize(index)
++            try:
++                torch.cuda.synchronize(index)
++            except BaseException as error:
++                errors.append(error)
++        return errors
+ 
+     def _finish(
+         self, operation: RNGOperation, devices: tuple[int, ...], failures: list[BaseException], completion: _Invocation | None
+     ) -> None:
+         try:
+-            self._complete(devices)
++            errors = self._complete(devices)
+         except BaseException as error:
+-            self.poison(operation=operation, error=error)
+-            failures.append(error)
+-        else:
+-            if completion is not None:
+-                completion.failed_completion = False
++            errors = [error]
++        if errors:
++            self.poison(operation=operation, error=errors[0])
++            failures.extend(errors)
++        elif completion is not None:
++            completion.failed_completion = False
+         failures.extend(self._authenticate(operation).reported)
+ 
+     @staticmethod
+diff --git a/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py b/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py
+index 954da112f..ebc1a204e 100644
+--- a/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py
++++ b/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py
+@@ -1380,6 +1380,7 @@ def assert_ambient_unchanged(before: tuple[Any, Any, torch.Tensor]) -> None:
+ 
+ INVOCATION_CASES = (
+     "invocation_same_error",
++    "invocation_multiple_completion_errors",
+     "invocation_child_failure",
+     "invocation_parent_failure",
+     "invocation_reported_failure",
+@@ -1438,6 +1439,17 @@ def invocation_case(case: str, domain: Any, cuda: CUDASeam) -> dict[str, Any] |
+                 receipts.append(invocation)
+         assert syncs(cuda) == [0, 0]
+         assert [receipt.completion_failed() for receipt in receipts] == [False, True]
++    elif case == "invocation_multiple_completion_errors":
++        second = RuntimeError("last device completion failed")
++        cuda.sync_errors.update({0: cleanup, 2: second})
++        invocation = factory(participant=members[0], operation_kind="ordinary", lineage=None, cuda_devices=(0, 1, 2))
++        with owners[0].lock:
++            with pytest.raises(BaseExceptionGroup) as raised:
++                with invocation:
++                    raise primary
++            assert syncs(cuda) == [0, 1, 2]
++            assert raised.value.exceptions == (primary, cleanup, second)
++            assert invocation.completion_failed() and domain._poison is cleanup
+     elif case == "invocation_child_failure":
+         failures = [0]
+ 

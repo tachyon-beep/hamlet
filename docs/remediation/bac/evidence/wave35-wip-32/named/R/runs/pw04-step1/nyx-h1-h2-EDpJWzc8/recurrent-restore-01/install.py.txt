@@ -1,0 +1,47 @@
+from pathlib import Path
+p=Path(__file__).parent/'source/src/townlet/training/sequential_replay_buffer.py';s=p.read_text()
+start=s.index('        with self._domain_operation("install", lineage) as lease:');end=s.index('    def _replay_children',start)
+block=s[start:end]
+body=block.split('            with self._owner_operation(mutation=False):\n',1)[1]
+body=''.join(line[4:] if line.startswith('    ') else line for line in body.splitlines(keepends=True))
+head=body.index('            if not isinstance(candidate, PreparedReplay):')
+tail=body.index('            archives = self._merge_archives(',head)
+checks=body[head:tail]
+checks=''.join(line[4:] if line.startswith('    ') else line for line in checks.splitlines(keepends=True))
+checks=checks.replace('        if not isinstance(candidate, PreparedReplay):','        if type(candidate) is not PreparedReplay:')
+body='''            material = self._installable_material(candidate)
+            self._validate_replay(candidate, lease)
+'''+body[tail:]
+body=body.replace('self._own_fragment(episode, device=self.device) for episode in material.episodes', 'self._own_fragment(episode, device=episode["observations"].device) for episode in material.episodes')
+s=s[:start]+'''        with self._device_operation("install", lineage, "load_prepared", (candidate,), {}, mutation=False) as lease:
+'''+body+'''    def _installable_material(self, candidate: object) -> _PreparedSequenceState:
+'''+checks+'''        return material
+
+'''+s[end:]
+i=s.index('    def _replay_inventory(')
+s=s[:i]+'''    def _device_plan(
+        self, route: str, args: tuple[object, ...], kwargs: Mapping[str, object], *, admitted: bool
+    ) -> tuple[torch.device | None, tuple[int, ...]]:
+        # Ordinary installation consumes one authenticated handle. Unselected
+        # staging records belong to preflight and cannot make this read touch a GPU.
+        return super()._device_plan(route, args, kwargs, admitted=admitted and route != "load_prepared")
+
+'''+s[i:]
+i=s.index('        # The shared admitted plan adds every still-live authenticated payload.')
+s=s[:i]+'''        if route == "load_prepared":
+            try:
+                material = self._installable_material(self._replay_argument(args, kwargs, 0, "candidate"))
+            except ValueError:
+                return None, ()
+            _require_plain_payload(material.episodes)
+            _require_plain_archives(material.archives)
+            return None, (material.episodes, self._historical_archives, material.archives)
+'''+s[i:]
+# The issuance check before the body performs any data work still supplies a typed artifact to the currentness guard.
+s=s.replace('''            material = self._installable_material(candidate)
+            self._validate_replay(candidate, lease)''','''            material = self._installable_material(candidate)
+            handle = cast(PreparedReplay, candidate)
+            self._validate_replay(handle, lease)''',1)
+i=s.index('            handle = cast(PreparedReplay, candidate)');j=s.index('    def _installable_material',i)
+s=s[:i]+s[i:j].replace('self._validate_replay(candidate, lease)','self._validate_replay(handle, lease)').replace('self._publish_replay(candidate, publish)','self._publish_replay(handle, publish)')+s[j:]
+p.write_text(s)

@@ -1,0 +1,259 @@
+{
+  "candidate_tree": "682e5bff4a22209c04f2f8a29d460c458e52c85c",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 56,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/black.log",
+      "root": "R",
+      "sha256": "b9cf511501d306d2bd8355ccb165c8ddc0a6fdd62d7c72c4a7b1795cf8934c8c"
+    },
+    {
+      "bytes": 140612,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/candidate.json",
+      "root": "R",
+      "sha256": "a1c0b3ab717c1b03aeef819f0362bd5dfaca3b9e488c98eb5ce78b8edbcc339c"
+    },
+    {
+      "bytes": 531,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/chain/domain-priority.json",
+      "root": "R",
+      "sha256": "415708ab2a065168baf730100928fc23c548bfc9e9fcfa8f7cacf272e0e5a8de"
+    },
+    {
+      "bytes": 26,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/chain.log",
+      "root": "R",
+      "sha256": "5ebd2be6d3ccfa6be769324b30ee556e5b38cfad68b35cf63e07096f41019975"
+    },
+    {
+      "bytes": 2345,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/chain.py",
+      "root": "R",
+      "sha256": "00a543f2e37600deeed8d6f2dbf81c98c1db4384ae9b42c8c7877820665c807e"
+    },
+    {
+      "bytes": 382,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/chain.sh",
+      "root": "R",
+      "sha256": "4c00a10325953c619e3ead37cac8fc91d65687ddb0805005c674b5c4dd1ca41c"
+    },
+    {
+      "bytes": 1754,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/cpu.log",
+      "root": "R",
+      "sha256": "409b68e74e9558d15cc0a3b4b8f0c86647628e6ad7441b8dab31cc05f137d13d"
+    },
+    {
+      "bytes": 242202,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/cpu.xml",
+      "root": "R",
+      "sha256": "eb67325561356ca9022571fe1c1fc778ef5f97d4e6c1af0b304bf1053a049c16"
+    },
+    {
+      "bytes": 627,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/history-green/archive.json",
+      "root": "R",
+      "sha256": "217331db2292e460f1b09748cbd35c9fe43ce2942383b0687bbc966afc1a9607"
+    },
+    {
+      "bytes": 646,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/history-green/inspection.json",
+      "root": "R",
+      "sha256": "6996f2b6d6e45a92f1a684acac2f771915086961cfccfca4307675d218c0e70f"
+    },
+    {
+      "bytes": 626,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/history-green/legacy.json",
+      "root": "R",
+      "sha256": "d8abe024e19bea14332b56a1b298efcfbd2e6db5205f96b98cc70c6b86ed07fb"
+    },
+    {
+      "bytes": 626,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/history-green/refuse.json",
+      "root": "R",
+      "sha256": "70f70bc0b9183d383b27927c5b4d9415772113c9de3005bb96141063f1e16852"
+    },
+    {
+      "bytes": 89,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/history.log",
+      "root": "R",
+      "sha256": "93e4d71c6f467aae85e1ffd5e8c34920776a0f496ad39adc9450fd557daa0a46"
+    },
+    {
+      "bytes": 2897,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/history.py",
+      "root": "R",
+      "sha256": "d0845685241445d30fa9238d87b8cdb2428b7ab8d8d4f6e6229109b0b1930ef7"
+    },
+    {
+      "bytes": 557,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/history.sh",
+      "root": "R",
+      "sha256": "5a2d2da76e148d87e364d28fc424f8a6c7d681fd2cdc4201832e5f081cce5a08"
+    },
+    {
+      "bytes": 1771,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/integration/build.py",
+      "root": "R",
+      "sha256": "658759d450747c06e2514338dae49433315175e0d9b8912ae294b60ffc819df9"
+    },
+    {
+      "bytes": 707,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/integration/manifest.json",
+      "root": "R",
+      "sha256": "d7b18d19d3737395e2697a3026eed025025984434cedab8db718d856246fa57e"
+    },
+    {
+      "bytes": 36302,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/integration/primary.patch",
+      "root": "R",
+      "sha256": "d36c058083a458485a84e2eeab78a37267552ef1f5ca4bbd23be01e924713816"
+    },
+    {
+      "bytes": 42,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/mypy.log",
+      "root": "R",
+      "sha256": "5d4b6d285b77932e3d08212c3b4974d0a803f98ec60408ac6ccf6a063fa6c19e"
+    },
+    {
+      "bytes": 635,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical/archive-empty-priority.json",
+      "root": "R",
+      "sha256": "e972fab7f9f22ed294fa257b05e12cf3aacc1d017c848958c6b052214ecc415d"
+    },
+    {
+      "bytes": 631,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical/dto-empty-priority.json",
+      "root": "R",
+      "sha256": "786dd0153c546733574f43534776885c8c9dffe154da390dde05c61d2e4b91cb"
+    },
+    {
+      "bytes": 680,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical/dto-mixed-uniform.json",
+      "root": "R",
+      "sha256": "f2dbf5aeb0f432eab6f0e962caea7c7eba57fc8f8d79bdd3490284afa9824a97"
+    },
+    {
+      "bytes": 682,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical/mode-mixed-priority.json",
+      "root": "R",
+      "sha256": "7b81fcaa0731a7d0a7212ffb094de85f07566f66b79d039ccf0c9f7d88f60c22"
+    },
+    {
+      "bytes": 675,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical/wire-cold-priority.json",
+      "root": "R",
+      "sha256": "e2024001de3bddfa77014a86f7f0358c1e20e5e87c71fb95bb89fe2394d8339c"
+    },
+    {
+      "bytes": 674,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical/wire-cold-uniform.json",
+      "root": "R",
+      "sha256": "6f211f81f15971292745663151e57378f2d805f677a25699eac7001cf18aa874"
+    },
+    {
+      "bytes": 631,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical/wire-empty-uniform.json",
+      "root": "R",
+      "sha256": "48ff3011f769008458abda89ef571ddacd74be06ff03ac4f1416aeadb8ba3c53"
+    },
+    {
+      "bytes": 682,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical/wire-mixed-priority.json",
+      "root": "R",
+      "sha256": "ee187c3d05580a603f47ca59a1c5dd15a662bdbacddb884125fcee2915aff318"
+    },
+    {
+      "bytes": 639,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical/wire-prefix-uniform.json",
+      "root": "R",
+      "sha256": "1480a7483751199e687b1ae5ade9ccd943b47d43ed3a0e4fa603353ecfc441e6"
+    },
+    {
+      "bytes": 629,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical/wire-wrong-uniform.json",
+      "root": "R",
+      "sha256": "1d0e440ee79fda173330acb999582a878528b234910adbf65bc888722f42cdc3"
+    },
+    {
+      "bytes": 191,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical-all.sh",
+      "root": "R",
+      "sha256": "e4b26f4e1cb1eef42e23f5e052426f814177eb610ec7605fcb1a90f40b396186"
+    },
+    {
+      "bytes": 335,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical.log",
+      "root": "R",
+      "sha256": "890e721d35283f628ade954f74174f7be16035aecb37abfd0928ba0e1ef41bb0"
+    },
+    {
+      "bytes": 3408,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical.py",
+      "root": "R",
+      "sha256": "9046e19516ba1e687a85743083064a37b241294355f8a4d963046e4e3f7e2f54"
+    },
+    {
+      "bytes": 789,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/physical.sh",
+      "root": "R",
+      "sha256": "866a1b6633fab99ea696e9dad7bec335d5ebf6df89be902cf4cddde706587bb3"
+    },
+    {
+      "bytes": 39254,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/prepare.patch",
+      "root": "R",
+      "sha256": "e9c5be430c44284352eb7773ab5f1871b8f7fd8dac4f8c59aa5aa4e945b58787"
+    },
+    {
+      "bytes": 507,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/readonly-green.json",
+      "root": "R",
+      "sha256": "22973ba4e2b83e1e2c5790180e17d93d09ba009bb838cdf771871e67fa8de647"
+    },
+    {
+      "bytes": 15,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/readonly.log",
+      "root": "R",
+      "sha256": "6b25fa15704936a3bac971916a2ac1d9aa12bb45f7c64ab4f3b25760a31629c7"
+    },
+    {
+      "bytes": 2001,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/readonly.py",
+      "root": "R",
+      "sha256": "ef2e3e0252c09dacc811f5e05f9100457b3176d5c63af0593f207eb8cc395e4b"
+    },
+    {
+      "bytes": 490,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/readonly.sh",
+      "root": "R",
+      "sha256": "f276df1302a69bbcf80011ca09392225091e724744b9aa9697898ccafefbf917"
+    },
+    {
+      "bytes": 19,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/ruff.log",
+      "root": "R",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "bytes": 5050,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/seal.py",
+      "root": "R",
+      "sha256": "469037d6caef4c470aa5fe0d21aa94e7c0cdcb0ed9a70f5e9b3d4515cb62c0fe"
+    },
+    {
+      "bytes": 496,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/test.sh",
+      "root": "R",
+      "sha256": "93fa63e0264c9048ec2439d594a82c191c2279403b7157d96f04f8c145bb1778"
+    },
+    {
+      "bytes": 1664,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/tree.py",
+      "root": "R",
+      "sha256": "88ceb61bccdf3700c1dfd6b3ede8f30c1da5ec0671c0a740fdef45674d789fe2"
+    }
+  ],
+  "scope": "Historical prepare attempt 3, including original source-specific result and refusals. Recorded review disposition: original trial without component approval. Scope ends at the adopted ordinary component."
+}

@@ -1,0 +1,26 @@
+{
+  "tree": "604c9114104249113c3bbdc299e5bdf8b7381864",
+  "source": "07fce7d4149cb2f1b9046a82ccafff142996e5b4f4c12756163df94cd3a9595f",
+  "probe": "e8a42ef6bd89cd32cadf4a84a3dc234a876bff9d8176c0f0d5c2945bc2494375",
+  "role": "green",
+  "mode": "switch",
+  "family": "priority",
+  "uuid": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "prepared_device": 1,
+  "current": 0,
+  "installed": 1,
+  "completed": [
+    1
+  ],
+  "rows": [
+    1.0,
+    2.0,
+    3.0
+  ],
+  "pid": 1316703,
+  "birth": "124235676",
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14"
+}

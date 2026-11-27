@@ -1,0 +1,19 @@
+{
+  "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 2199,
+      "path": "runs/pw04-step1/wip32-r179-fgW5XUvT/attempts.py",
+      "root": "R",
+      "sha256": "232e197d4876f1fdbf7ff4623acb38c6ef6560840ee26902b08cfcd88cf0142a"
+    },
+    {
+      "bytes": 60627,
+      "path": "runs/pw04-step1/wip32-r179-fgW5XUvT/retained-first-exceptions.json",
+      "root": "R",
+      "sha256": "feeac4a4c927b056570083797192528513a8a067da2c2ffc512771f6aafbe9e0"
+    }
+  ],
+  "scope": "Original selected JUnit attempts and each affected node ID; first printed Python exception in selected logs where available. A printed exception alone cannot establish the process failed. Distinct files from overlapping selections remain separate; no aggregate pass total."
+}

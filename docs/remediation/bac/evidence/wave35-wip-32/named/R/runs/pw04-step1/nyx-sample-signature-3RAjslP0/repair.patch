@@ -1,0 +1,14 @@
+diff --git a/src/townlet/training/sequential_replay_buffer.py b/src/townlet/training/sequential_replay_buffer.py
+index 0f2307055..5cc4e3fb6 100644
+--- a/src/townlet/training/sequential_replay_buffer.py
++++ b/src/townlet/training/sequential_replay_buffer.py
+@@ -1054,7 +1054,8 @@ class SequentialReplayBuffer(ReplayCustody):
+     def _sequence_sample_inventory(
+         self, route: str, args: tuple[object, ...], kwargs: Mapping[str, object]
+     ) -> tuple[torch.device | None, tuple[object, ...]]:
+-        names = ("request",) if route == "sample_batch" else ("batch_size", "seq_len")
++        signatures = {"sample_batch": ("request",), "sample_sequences": ("batch_size", "seq_len")}
++        names = signatures[route]
+         if len(args) > len(names) or set(kwargs) != {"lineage", *names[len(args) :]}:
+             return None, ()
+         if route == "sample_sequences":

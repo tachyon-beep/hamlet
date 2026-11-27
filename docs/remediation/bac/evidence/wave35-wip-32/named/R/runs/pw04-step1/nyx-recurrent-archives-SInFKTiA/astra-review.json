@@ -1,0 +1,11 @@
+{
+  "tree": "7aaa4fbe97f558d0c8561de08049e5905ec4b29d",
+  "review_subject": "eae46c169d32f44761f49fe7d513a1d6d2f047dea55a8058e8bd0d325f6f3be7",
+  "decision": "pass bounded archive getter",
+  "checks": [
+    "Verified all indexed artifact digests",
+    "Independent property ownership, ignored destination, and unchanged revision test",
+    "Hostile original_state dict subclass rejected before items callback"
+  ],
+  "scope": "CPU independent probes and producer physical evidence, no host exclusivity"
+}

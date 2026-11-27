@@ -1,0 +1,8 @@
+red archive [] []
+red legacy [] []
+red refuse [] []
+red inspection [] [0]
+green archive [1] []
+green legacy [1] []
+green refuse [1] []
+green inspection [0, 1] [0]

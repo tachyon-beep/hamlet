@@ -1,0 +1,175 @@
+{
+  "candidate_tree": "cba0f0032bfe1354ca7a2b1abae02345924c2550",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 993,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/astra-review.json",
+      "root": "R",
+      "sha256": "4bb0d19bbbabd6d12d93bd4293779bde58ba218271d6a976c54d229a64b715bf"
+    },
+    {
+      "bytes": 136,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/black.log",
+      "root": "R",
+      "sha256": "468ed10d0bbc492a4009ffdae8711308b446641fb30a4b49f9aa825f41b5428b"
+    },
+    {
+      "bytes": 234994,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/candidate.json",
+      "root": "R",
+      "sha256": "f046a72f119922440bbaa37a65aaf2a86f55810100b7a505fac35152a28ad9bb"
+    },
+    {
+      "bytes": 903,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/defaults.log",
+      "root": "R",
+      "sha256": "e77462094a36cbb12fa38e9330df8835eeef61c1c7c28bd84045c8078ce5de00"
+    },
+    {
+      "bytes": 41,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/freeze.log",
+      "root": "R",
+      "sha256": "c1bc843a3016dac5f1479f4cf9a70ea4153ae50296f0b190ec54aaaa6ffc0a73"
+    },
+    {
+      "bytes": 2438,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/freeze.py",
+      "root": "R",
+      "sha256": "2d0093093ef6a4c3454baddacca3fd08b3dedca2dbd8f27b56b1cdb07140fa77"
+    },
+    {
+      "bytes": 405,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/green/fault.json",
+      "root": "R",
+      "sha256": "a4a3de3fb682d0356df7bc38d3cfa94e15976c6758881e05d03955161fe4e687"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/green/fault.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 418,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/green/invalid.json",
+      "root": "R",
+      "sha256": "1120727dcd56054a049d6799732d36910ed2fd36d63f8a86e89cc6a68e367898"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/green/invalid.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 376,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/green/normal.json",
+      "root": "R",
+      "sha256": "2901b5c06dbfe110e91b335144c6f1008de4de03c10b3ddb68315643a268a065"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/green/normal.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 420,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/identity.json",
+      "root": "R",
+      "sha256": "62566d3c9cf1a9811a06703a13a549784b4ca4514d0b28627a504943117e5967"
+    },
+    {
+      "bytes": 843,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/mypy.log",
+      "root": "R",
+      "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605"
+    },
+    {
+      "bytes": 2129,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/owner.log",
+      "root": "R",
+      "sha256": "f1f1687ab7898755e83c36eaf6d33e51619b3492f63cd26cafb5a589c915b3d7"
+    },
+    {
+      "bytes": 37542,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/owner.xml",
+      "root": "R",
+      "sha256": "c472fd0f883f8a36e1ecdd508ff85c10c51d31493108d17258611a00c54a64c5"
+    },
+    {
+      "bytes": 435,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/placement/cpu.json",
+      "root": "R",
+      "sha256": "0fc14a62e7dbf1f6537263439c21b877fcb59c8100dcd02665c97b61f11f29c7"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/placement/cpu.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 452,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/placement/errors-only.json",
+      "root": "R",
+      "sha256": "73fa8fb36414826743e6d48695362387ca9ae10353eb1db049b804116fe53951"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/placement/errors-only.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 449,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/placement/ids-only.json",
+      "root": "R",
+      "sha256": "10f432740bc757f617248a28209de08d432a6bf46777bcb4a0c53aa74337cb3e"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/placement/ids-only.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 453,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/placement/mixed.json",
+      "root": "R",
+      "sha256": "b92461ea74888d6989d0a0d27b530780fab02e8ed13f7fae61f85eff52ac288f"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/placement/mixed.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2283,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/red.log",
+      "root": "R",
+      "sha256": "db1c6a957ec7b25e4e042e50a924128ed691e6baecd70f34cb7db1177065ee37"
+    },
+    {
+      "bytes": 2192,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/red.xml",
+      "root": "R",
+      "sha256": "30470388c63d664c190c0ae76c4bcfb8b753f061c1321aac984aff86e3479005"
+    },
+    {
+      "bytes": 3736,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/repair.patch",
+      "root": "R",
+      "sha256": "fd9b1c84861f7fd4d0d6c3bf6a9f029718645fa2b5d22eb44989a5fd9109b784"
+    },
+    {
+      "bytes": 19,
+      "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/ruff.log",
+      "root": "R",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    }
+  ],
+  "scope": "Second recurrent-priorities attempt and independent rejection of policy callbacks before scope. Separate actual red and green controls."
+}

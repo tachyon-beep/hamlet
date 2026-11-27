@@ -1,0 +1,22 @@
+{
+  "job": "lanes",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "exit_code": 0,
+  "counts": {
+    "passed": 161,
+    "skipped": 0,
+    "xfailed": 0,
+    "xpassed": 0,
+    "warnings": 0
+  },
+  "wall_seconds": 105.63628030684777,
+  "source_guards": 1047,
+  "process_identities": 1,
+  "config_digests": 573,
+  "protected_artifacts": 13,
+  "worktree_registry_records": 1,
+  "worktrees_available": 1,
+  "source_index_import_threads_fixture_custody": "PASS",
+  "scope": "Only this named executable evidence; no package release or whole-BAC completion implied"
+}

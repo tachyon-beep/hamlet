@@ -1,0 +1,25 @@
+{
+  "root": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source",
+  "manifest": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/candidate.json",
+  "workers": 1,
+  "output": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion",
+  "jobs": [
+    {
+      "name": "c1-poison-install-completion",
+      "args": [
+        "-m",
+        "pytest",
+        "tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py::test_install_completion_failure_cannot_restore_healthy_latch",
+        "--no-cov",
+        "-p",
+        "no:cacheprovider",
+        "-p",
+        "no:benchmark",
+        "-p",
+        "bac_source_identity",
+        "-q",
+        "--basetemp=/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/seven-poison/c1-poison-install-completion-scratch"
+      ]
+    }
+  ]
+}

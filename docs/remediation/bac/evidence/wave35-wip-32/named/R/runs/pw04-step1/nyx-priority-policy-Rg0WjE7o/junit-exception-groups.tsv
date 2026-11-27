@@ -1,0 +1,2 @@
+count	first_exception	example_class	example_test
+1	ValueError: Cannot load sequential checkpoint with invalid format_version; supported format_version values are 5, 6 and 7	tests.test_townlet.unit.training.test_sequential_replay_buffer.TestCompactSequentialReplayCheckpointABI	test_unsupported_version4_refuses_without_mutation

@@ -1,0 +1,14 @@
+{
+  "tree": "db37930fb837b7538c9f56fb91359e4117a403b8",
+  "identity_sha256": "96320e741bfa0f1d5896c37c5d29f0e21a25f568f29ee757ff6bde7969952c6c",
+  "decision": "reject retained actions callback",
+  "scope": "Independent CPU probes and inspection of owner hardware evidence",
+  "normal": "verified all three outputs against [2,4,8]+epsilon",
+  "invalid_dtype": {
+    "revision_before": 2,
+    "revision_after": 3,
+    "interpretation": "existing mutation-attempt revision semantics"
+  },
+  "counterexample": "Assign owner.episodes[0][\"actions\"] its Tensor.as_subclass(Action), where Action.__len__ records invocation and forwards. With plain CPU update inputs owner.update_priorities succeeds and calls Action.__len__ once in _windows outside a CUDA gate. This allows unplanned callback work.",
+  "remedy": "Validate the exact plain container, row and actions objects actually used for metadata length before calling _windows; keep unrelated retained devices out of completion inventory."
+}

@@ -1,0 +1,13 @@
+tests/test_townlet/regressions/bac/test_native_sequential_replay_data.py
+tests/test_townlet/regressions/bac/test_post_poison_serialization.py
+tests/test_townlet/regressions/bac/test_recurrent_install_device.py
+tests/test_townlet/regressions/bac/test_recurrent_per.py
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py
+tests/test_townlet/regressions/bac/test_recurrent_replay_rng_custody.py
+tests/test_townlet/regressions/bac/test_recurrent_sample_device.py
+tests/test_townlet/regressions/bac/test_replay_cuda_activation.py
+tests/test_townlet/regressions/bac/test_replay_cuda_producer.py
+tests/test_townlet/regressions/bac/test_replay_rng_custody.py
+tests/test_townlet/regressions/bac/test_rng_cuda_admission.py
+tests/test_townlet/regressions/bac/test_sequence_history.py
+tests/test_townlet/regressions/bac/test_sequence_inspection_native.py

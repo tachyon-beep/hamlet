@@ -1,0 +1,623 @@
+{
+  "baseline_inventory": {
+    "bytes": 2755978,
+    "path": "evidence-management/inventory-v2.json",
+    "root": "W",
+    "sha256": "778eb89176aced5619cb4978bca1585b79d574676967674be800c64770056129"
+  },
+  "catalog": [
+    {
+      "checkpoint_id": "wave35-wip-13",
+      "format": "wip13-artifacts-v1",
+      "interval": [
+        55,
+        58
+      ],
+      "manifest": {
+        "bytes": 81982,
+        "path": "docs/remediation/bac/evidence/wave35-wip-13.json",
+        "sha256": "f05ca336a4c96c9c36c17ca2edd0c5778937f719f8bc4fadcfabfe2ea9c45cdb"
+      },
+      "selection_plan": {
+        "bytes": 146067,
+        "path": "docs/remediation/bac/evidence/wave35-wip-13/selection-plan.json",
+        "sha256": "53a9ba0d26a8b2bf95553d8684c4b3af0433bbede21eec71b828064e1c4a428b"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-14",
+      "format": "incremental-v2",
+      "interval": [
+        59,
+        72
+      ],
+      "manifest": {
+        "bytes": 619867,
+        "path": "docs/remediation/bac/evidence/wave35-wip-14.json",
+        "sha256": "c0e8fadafe6f3b4bd7d401c02eec4a645ee7f670fd0f7efcf35b0685f0b9201a"
+      },
+      "selection_plan": {
+        "bytes": 763830,
+        "path": "docs/remediation/bac/evidence/wave35-wip-14/selection-plan.json",
+        "sha256": "2195ce33e7a08039434f3018e5e426b3924a6564e1211181b249040c79ef8ea8"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-15",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        73,
+        81
+      ],
+      "manifest": {
+        "bytes": 372697,
+        "path": "docs/remediation/bac/evidence/wave35-wip-15.json",
+        "sha256": "fe3d07654f97441e88135c1c8c68a370e223fff1625178d2f38cffe2c9453890"
+      },
+      "selection_plan": {
+        "bytes": 442172,
+        "path": "docs/remediation/bac/evidence/wave35-wip-15/selection-plan.json",
+        "sha256": "8e3c5de089fdd68688b9dbd69133b0d05186294312acfbb398301ee42ecf6e15"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-16",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        82,
+        85
+      ],
+      "manifest": {
+        "bytes": 227482,
+        "path": "docs/remediation/bac/evidence/wave35-wip-16.json",
+        "sha256": "53106d24e0660e3f24c8cfa8d3a7fc095e39fc29c9466a4c807b5f55979883ec"
+      },
+      "selection_plan": {
+        "bytes": 270542,
+        "path": "docs/remediation/bac/evidence/wave35-wip-16/selection-plan.json",
+        "sha256": "81df9d15bc175cc9a52ed6b448ce165ae5c12eb1c4741146b7ad3e6c94e903cb"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-17",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        86,
+        89
+      ],
+      "manifest": {
+        "bytes": 527701,
+        "path": "docs/remediation/bac/evidence/wave35-wip-17.json",
+        "sha256": "200b1696604ce4f9388c99fec22b3afa8c0edcfb95ee438632a339530d0f9226"
+      },
+      "selection_plan": {
+        "bytes": 648628,
+        "path": "docs/remediation/bac/evidence/wave35-wip-17/selection-plan.json",
+        "sha256": "5a01cc361f55d978e7b3808095fc4a61a1ce6c4b0229b863caf9e5dc598b09e6"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-18",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        90,
+        98
+      ],
+      "manifest": {
+        "bytes": 361683,
+        "path": "docs/remediation/bac/evidence/wave35-wip-18.json",
+        "sha256": "4601cca3040c0c9fab0f79714bc58d2509d8144649464d0a2b2a2d13e667cfae"
+      },
+      "selection_plan": {
+        "bytes": 430051,
+        "path": "docs/remediation/bac/evidence/wave35-wip-18/selection-plan.json",
+        "sha256": "193ddece376797d277675a5190610c2f742b7da8a01425c37a9e1057372afac8"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-19",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        99,
+        108
+      ],
+      "manifest": {
+        "bytes": 998690,
+        "path": "docs/remediation/bac/evidence/wave35-wip-19.json",
+        "sha256": "7f03a92f589227f68ee87064fd153dac3d961a8bfe3e1565323ecf318076c24b"
+      },
+      "selection_plan": {
+        "bytes": 1269940,
+        "path": "docs/remediation/bac/evidence/wave35-wip-19/selection-plan.json",
+        "sha256": "9b470996d63ff2d5473188592d2a6cba74ab7f4897691cb1b54cd35d868763dc"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-20",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        109,
+        113
+      ],
+      "manifest": {
+        "bytes": 1382890,
+        "path": "docs/remediation/bac/evidence/wave35-wip-20.json",
+        "sha256": "3ff2feabefcb14c370960810eaaeb7296382de455e902a19757056b8672c74bd"
+      },
+      "selection_plan": {
+        "bytes": 1691458,
+        "path": "docs/remediation/bac/evidence/wave35-wip-20/selection-plan.json",
+        "sha256": "e1244dc1a12b3dec2c744dd891f9d891147cd4d5992c1cc648da4b5dafafaffe"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-21",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        114,
+        116
+      ],
+      "manifest": {
+        "bytes": 787084,
+        "path": "docs/remediation/bac/evidence/wave35-wip-21.json",
+        "sha256": "3f7894548379233e0134a232d08656c2323ed33a806c09c468e8848619e4b310"
+      },
+      "selection_plan": {
+        "bytes": 944085,
+        "path": "docs/remediation/bac/evidence/wave35-wip-21/selection-plan.json",
+        "sha256": "ccc0333a3ea4f91b4c64c5b83765e5bbfe61ac8a2d9e27a7f510d0b494765550"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-22",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        117,
+        122
+      ],
+      "manifest": {
+        "bytes": 9380436,
+        "path": "docs/remediation/bac/evidence/wave35-wip-22.json",
+        "sha256": "760ce17502da0729b3c30b01e6f17844b17c9c97bd61db38c1ed82aeb085ffe0"
+      },
+      "selection_plan": {
+        "bytes": 9563368,
+        "path": "docs/remediation/bac/evidence/wave35-wip-22/selection-plan.json",
+        "sha256": "c72f3ae22d3a149db3835bcc249c508266ac0d949e0d403df124315dae3cf42a"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-23",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        123,
+        133
+      ],
+      "manifest": {
+        "bytes": 3041023,
+        "path": "docs/remediation/bac/evidence/wave35-wip-23.json",
+        "sha256": "fe91dedc49b445e10eb4c70d4805d65d2a03cbf5991d6b411a2cd633df94399b"
+      },
+      "selection_plan": {
+        "bytes": 3150170,
+        "path": "docs/remediation/bac/evidence/wave35-wip-23/selection-plan.json",
+        "sha256": "4ee47a3634582b595678048fc88f07c4c2b13ec63073677843ff711a89122c91"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-24",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        134,
+        145
+      ],
+      "manifest": {
+        "bytes": 85192298,
+        "path": "docs/remediation/bac/evidence/wave35-wip-24.json",
+        "sha256": "9afafa9a66289b5a766aacfea2a95c43517c78b8661d764aa0c9f0292da74d83"
+      },
+      "selection_plan": {
+        "bytes": 85280637,
+        "path": "docs/remediation/bac/evidence/wave35-wip-24/selection-plan.json",
+        "sha256": "1d7180158b15d17aa132c46080e0a2141bcb12d2f85b3d0829c20564d3552265"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-25",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        146,
+        148
+      ],
+      "manifest": {
+        "bytes": 55362771,
+        "path": "docs/remediation/bac/evidence/wave35-wip-25.json",
+        "sha256": "b6a246fdb0737c802972412e8b61590ea1fe0ea3af8857899e725ac0061aa5f7"
+      },
+      "selection_plan": {
+        "bytes": 55394433,
+        "path": "docs/remediation/bac/evidence/wave35-wip-25/selection-plan.json",
+        "sha256": "07def2ecd35cba56f4b9528774ee15377086211332d2db5214d013823ae2b34c"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-26",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        149,
+        160
+      ],
+      "manifest": {
+        "bytes": 494434,
+        "path": "docs/remediation/bac/evidence/wave35-wip-26.json",
+        "sha256": "5e778dd2efe4b620419ef0ed5a29634c0c5309a2fe68e07477b5279ec97e2ad7"
+      },
+      "selection_plan": {
+        "bytes": 594877,
+        "path": "docs/remediation/bac/evidence/wave35-wip-26/selection-plan.json",
+        "sha256": "58a3bded28863d17e7c545895cab64806f2f5a1d2f73e26a0617bfae763607a4"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-27",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        161,
+        168
+      ],
+      "manifest": {
+        "bytes": 414668,
+        "path": "docs/remediation/bac/evidence/wave35-wip-27.json",
+        "sha256": "1cfd47ec73853d0e5c4401453f29e3e60bad06db09b0010c26e06bb59990294e"
+      },
+      "selection_plan": {
+        "bytes": 490121,
+        "path": "docs/remediation/bac/evidence/wave35-wip-27/selection-plan.json",
+        "sha256": "08dd3dd2fa8e502ed309d238bc940561d67e1bef3277b01417df577303f1020d"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-28",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        169,
+        175
+      ],
+      "manifest": {
+        "bytes": 284714,
+        "path": "docs/remediation/bac/evidence/wave35-wip-28.json",
+        "sha256": "5f8c6f62489fcbe33390ce71fe24c252d58202a20bb003cd47afc6dce60a52b3"
+      },
+      "selection_plan": {
+        "bytes": 327500,
+        "path": "docs/remediation/bac/evidence/wave35-wip-28/selection-plan.json",
+        "sha256": "7df717b9b5f31ece6e2060791cc96d48e7a0c79e3ab19cc9ba876e02b78ac975"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-29",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        176,
+        176
+      ],
+      "manifest": {
+        "bytes": 796802,
+        "path": "docs/remediation/bac/evidence/wave35-wip-29.json",
+        "sha256": "300af166cdf470b7e9f823ef4ae069249f15134634accda630f83b413591a556"
+      },
+      "selection_plan": {
+        "bytes": 963671,
+        "path": "docs/remediation/bac/evidence/wave35-wip-29/selection-plan.json",
+        "sha256": "4e3f03cdf023e2b6ee2f6418a2ecfd8946f3a262e7ce61a067bed4e623bb086c"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-30",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        177,
+        177
+      ],
+      "manifest": {
+        "bytes": 343125,
+        "path": "docs/remediation/bac/evidence/wave35-wip-30.json",
+        "sha256": "f3c1193a7d961c0e886ac1639b59e11c14f984e290b6e3639c2b8a3fcffc6924"
+      },
+      "selection_plan": {
+        "bytes": 342738,
+        "path": "docs/remediation/bac/evidence/wave35-wip-30/selection-plan.json",
+        "sha256": "900ae19a06ff7757176398a469aa865dccbe6d944bc968b2718367660ef9a605"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-31",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        178,
+        178
+      ],
+      "manifest": {
+        "bytes": 686614,
+        "path": "docs/remediation/bac/evidence/wave35-wip-31.json",
+        "sha256": "301f01b9a50e6d2b1722269c856ae0fb5e4c217fce30d725da44c84f802de3b7"
+      },
+      "selection_plan": {
+        "bytes": 685885,
+        "path": "docs/remediation/bac/evidence/wave35-wip-31/selection-plan.json",
+        "sha256": "a810d604a544d5793294798a5077e9f12b9dc551537cfa6f44035cbac8195c05"
+      }
+    }
+  ],
+  "checkpoint_id": "wave35-wip-32",
+  "interval_start": 179,
+  "required_components": [
+    {
+      "bytes": 9684,
+      "candidate_tree": "4a80f231e2a096b2fa0f95a0c6a1d4e13bbbc4dc",
+      "path": "evidence-management/wip32-preparation/recurrent-sample-01.json",
+      "root": "W",
+      "scope": "Historical sample attempt 1, including original source-specific result and refusals. Recorded review disposition: original trial without component approval. Scope ends at the adopted ordinary component.",
+      "sha256": "a7a32b1f0b5b1d5c8f1f962481d6a85da1ee758c07e4c0e0aa80077a0cb5d7be"
+    },
+    {
+      "bytes": 7714,
+      "candidate_tree": "212495e8ceeded0870341c8d1ac6192ed0a33989",
+      "path": "evidence-management/wip32-preparation/recurrent-sample-02.json",
+      "root": "W",
+      "scope": "Historical sample attempt 2, including original source-specific result and refusals. Recorded review disposition: original trial without component approval. Scope ends at the adopted ordinary component.",
+      "sha256": "38c69e94daceaee9afc8b12af87ac4204d956e0e798ef390c50aa40601bf39fb"
+    },
+    {
+      "bytes": 10678,
+      "candidate_tree": "1b4d6f4fe953943e16940dca389a9899542764b1",
+      "path": "evidence-management/wip32-preparation/recurrent-sample-03.json",
+      "root": "W",
+      "scope": "Historical sample attempt 3, including original source-specific result and refusals. Recorded review disposition: request_repair_before_integration. Scope ends at the adopted ordinary component.",
+      "sha256": "00e1e9cbdf4d03c0a248f3986acd549debabff27109718270c16e5d0d72ee772"
+    },
+    {
+      "bytes": 7720,
+      "candidate_tree": "6a541357eedacb40350a4ca4ade795331e52b1be",
+      "path": "evidence-management/wip32-preparation/recurrent-sample-04.json",
+      "root": "W",
+      "scope": "Historical sample attempt 4, including original source-specific result and refusals. Recorded review disposition: approve_bounded_integration. Scope ends at the adopted ordinary component.",
+      "sha256": "2bbc113d1d5c51a0a618348fe047532acb8fdd8b27fb37db71c28927b6f1ae38"
+    },
+    {
+      "bytes": 5317,
+      "candidate_tree": "6950edeb032e925235329a8f5242f5227c7a395e",
+      "path": "evidence-management/wip32-preparation/recurrent-restore-01.json",
+      "root": "W",
+      "scope": "Historical restore attempt 1, including original source-specific result and refusals. Recorded review disposition: original trial without component approval. Scope ends at the adopted ordinary component.",
+      "sha256": "492aa0a6e9c3aa83048e51d7a6999f13f7090a23e2fb78bfb8f887feefe3e9fc"
+    },
+    {
+      "bytes": 5960,
+      "candidate_tree": "ef539754ea32f2d35f666745b0ab931441cfedca",
+      "path": "evidence-management/wip32-preparation/recurrent-restore-02.json",
+      "root": "W",
+      "scope": "Historical restore attempt 2, including original source-specific result and refusals. Recorded review disposition: original trial without component approval. Scope ends at the adopted ordinary component.",
+      "sha256": "0e0b53fbdedb89e4d358dfd7c6c54815039a036812d1e52e1337125f2c64cf6a"
+    },
+    {
+      "bytes": 6633,
+      "candidate_tree": "604c9114104249113c3bbdc299e5bdf8b7381864",
+      "path": "evidence-management/wip32-preparation/recurrent-restore-03.json",
+      "root": "W",
+      "scope": "Historical restore attempt 3, including original source-specific result and refusals. Recorded review disposition: approve_bounded_integration. Scope ends at the adopted ordinary component.",
+      "sha256": "6a20038a942f680fc2c8071f3b438a863b8659666c0fe6915df2d5ee893abd83"
+    },
+    {
+      "bytes": 12966,
+      "candidate_tree": "5db3d6a7cce831d2b75a8e81f61e9a2887405e27",
+      "path": "evidence-management/wip32-preparation/recurrent-prepare-01.json",
+      "root": "W",
+      "scope": "Historical prepare attempt 1, including original source-specific result and refusals. Recorded review disposition: original trial without component approval. Scope ends at the adopted ordinary component.",
+      "sha256": "7e445584f168644a878be59307b104a29c5d6dcfebc5a3202e668bfe2a2a1e32"
+    },
+    {
+      "bytes": 9665,
+      "candidate_tree": "03b2ee4126b367e1e020b621f4eca87354143a94",
+      "path": "evidence-management/wip32-preparation/recurrent-prepare-02.json",
+      "root": "W",
+      "scope": "Historical prepare attempt 2, including original source-specific result and refusals. Recorded review disposition: original trial without component approval. Scope ends at the adopted ordinary component.",
+      "sha256": "c2735e745ae374a7171b2c41ab24773f74884600c67a697238e3b8fa19440406"
+    },
+    {
+      "bytes": 9904,
+      "candidate_tree": "682e5bff4a22209c04f2f8a29d460c458e52c85c",
+      "path": "evidence-management/wip32-preparation/recurrent-prepare-03.json",
+      "root": "W",
+      "scope": "Historical prepare attempt 3, including original source-specific result and refusals. Recorded review disposition: original trial without component approval. Scope ends at the adopted ordinary component.",
+      "sha256": "5d1de12572c44c8989139c11e4452885d81975ad8abc176786bf3787511dca97"
+    },
+    {
+      "bytes": 16054,
+      "candidate_tree": "a3422e7414e86df54f58ef826f6363e874d5d537",
+      "path": "evidence-management/wip32-preparation/recurrent-prepare-04.json",
+      "root": "W",
+      "scope": "Historical prepare attempt 4, including original source-specific result and refusals. Recorded review disposition: approve_bounded_integration. Scope ends at the adopted ordinary component.",
+      "sha256": "619bd7f895dee379b59a58df8470de61fdbd7117262ae019fa4cd8d6113cb4e0"
+    },
+    {
+      "bytes": 1274,
+      "candidate_tree": "62d19e0618fb1ded9c57c32ccfaf3e05c4f6949e",
+      "path": "evidence-management/wip32-preparation/nyx-sample-integrated-w0NJQucV.json",
+      "root": "W",
+      "scope": "Initial integrated recurrent sample source and defaults receipt.",
+      "sha256": "07b7b06b9a969fd5eaa969b54be893cf21d91bb8f12d2623cee8f3a4b4e370f4"
+    },
+    {
+      "bytes": 2138,
+      "candidate_tree": "9bbf155e2803643e842ad0ae1d9332597d6a9ce7",
+      "path": "evidence-management/wip32-preparation/nyx-recurrent-defaults-u4JRDGnO.json",
+      "root": "W",
+      "scope": "Independently reviewed recurrent defaults repair and own-source owner checks.",
+      "sha256": "4c444e53d1d54d6c6430663ee4847955534e67cd083e0c1abc17905df65875be"
+    },
+    {
+      "bytes": 3330,
+      "candidate_tree": "0aae0dc42cabef339fa5330dfba48f4032fb546a",
+      "path": "evidence-management/wip32-preparation/nyx-all-device-completion-Fz2si3LW.json",
+      "root": "W",
+      "scope": "H10 initial completion across multiple devices including red body/clean exception controls and their physical observations.",
+      "sha256": "f5463839fe8a2ce1145e8d39a1e31770143fb73693ad6cf51835f64eaea19c2b"
+    },
+    {
+      "bytes": 6187,
+      "candidate_tree": "c0fff459562cb5e08484b7541a7f9deb72a89889",
+      "path": "evidence-management/wip32-preparation/nyx-all-device-observer-LPlvJg5y.json",
+      "root": "W",
+      "scope": "Reviewed H10 exception-observer repair. Body cleanup, reentry failures and successful controls are distinct. No hardware lease.",
+      "sha256": "8a4066342362941dd1bd9c004bdae391d7ada4a7bee9b49a2ebce320c1013fb5"
+    },
+    {
+      "bytes": 1355,
+      "candidate_tree": "c6760b385897283eb304906b256127f9aa98e959",
+      "path": "evidence-management/wip32-preparation/nyx-install-integrated-retry-n4IKix32.json",
+      "root": "W",
+      "scope": "Ordinary restore/install integration freeze and preceding unsucceeded staging attempt retained under its own path.",
+      "sha256": "eb7f6b0d32fd51142b9e77dd7a4b95576415d0a6e6f6d63b239c60d6ebbd7eaf"
+    },
+    {
+      "bytes": 11873,
+      "candidate_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+      "path": "evidence-management/wip32-preparation/nyx-sample-signature-3RAjslP0.json",
+      "root": "W",
+      "scope": "b790 sample signature integration, initial and retried physical samples, refused signature cases and actual ordinary install controls.",
+      "sha256": "d62a4043c1e65742bf89431ecff0b470ff4fc8413de2c4c87c685deafa444346"
+    },
+    {
+      "bytes": 1342,
+      "candidate_tree": "a3422e7414e86df54f58ef826f6363e874d5d537",
+      "path": "evidence-management/wip32-preparation/nyx-prepare-integrated-uexwoGof.json",
+      "root": "W",
+      "scope": "Adopted ordinary prepared path integration, distinct from newer unmerged validation, prepared-transfer and constructor experiments.",
+      "sha256": "8717486536537668cb6b7f9b2c2161438b5bd5c9869fed752b10b0d1d8af661f"
+    },
+    {
+      "bytes": 8169,
+      "candidate_tree": "7aaa4fbe97f558d0c8561de08049e5905ec4b29d",
+      "path": "evidence-management/wip32-preparation/nyx-recurrent-archives-SInFKTiA.json",
+      "root": "W",
+      "scope": "Reviewed bounded recurrent archives source, initial attempt, red/green, CPU and actual device controls.",
+      "sha256": "565c60b039f3f47f2f46b20f46af7eef0a2ff60de6d0c2b124cc99aee36e6974"
+    },
+    {
+      "bytes": 1695,
+      "candidate_tree": "be7de0ba69bc6e259a9e1f15796b3ca5f4d6f2eb",
+      "path": "evidence-management/wip32-preparation/nyx-archives-integrated-q4kAWShb.json",
+      "root": "W",
+      "scope": "Integrated ordinary archived replay checkpoint component.",
+      "sha256": "57dc6c2ff9266aa9b387575ad342c6ce83c74646ffa2997b0ebb4b8ca4dd9aac"
+    },
+    {
+      "bytes": 8937,
+      "candidate_tree": "db37930fb837b7538c9f56fb91359e4117a403b8",
+      "path": "evidence-management/wip32-preparation/nyx-sequence-priorities-ll4OZkCX.json",
+      "root": "W",
+      "scope": "Initial recurrent-priorities work with independent refusal for retained actions callbacks and physical controls.",
+      "sha256": "29456a69336c6d94a64315bd8d0e45c03d624c56ba788810111e8784d394b860"
+    },
+    {
+      "bytes": 6282,
+      "candidate_tree": "cba0f0032bfe1354ca7a2b1abae02345924c2550",
+      "path": "evidence-management/wip32-preparation/nyx-priority-geometry-95PTTMaH.json",
+      "root": "W",
+      "scope": "Second recurrent-priorities attempt and independent rejection of policy callbacks before scope. Separate actual red and green controls.",
+      "sha256": "2061cefa1417142ac2e6e541b885d45c8d76f1be2b6bbaa06da749056a42891f"
+    },
+    {
+      "bytes": 5891,
+      "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+      "path": "evidence-management/wip32-preparation/ef135-priority-owner.json",
+      "root": "W",
+      "scope": "Exact approved two-path cumulative recurrent priority policy repair. Includes older red reproducer, 203-case CPU owner result, scoped reviewer decision and native physical controls on its own source.",
+      "sha256": "f87351ca6df8c1f99d09ed7d61b34c564433776883073379b77aeae2882645f8"
+    },
+    {
+      "bytes": 15198,
+      "candidate_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+      "path": "evidence-management/wip32-preparation/b790-cold-constructor-matrix.json",
+      "root": "W",
+      "scope": "All 26 b790 source-specific fresh constructor cases. Eighteen passed and eight failed; all eight cold recurrent CUDA constructions across both selector spellings and store/prepare remain failed on this source.",
+      "sha256": "2c35c6e2c011a6cf899a31ac0032bb1ef1dc6eeb3ba343b0ae0ec9ea4083c534"
+    },
+    {
+      "bytes": 2365,
+      "candidate_tree": "0aae0dc42cabef339fa5330dfba48f4032fb546a",
+      "path": "evidence-management/wip32-preparation/freeze-helper-original-and-restored.json",
+      "root": "W",
+      "scope": "Restored H10 predecessor helper patch and index identity after the misdirected successor attempt. Both native indexes independently compared entry-for-entry with their corresponding Git trees. The original large derived Git indexes are retained at their original paths.",
+      "sha256": "43f2f220d25f6b9bd76794d680f202482a8f2ecad4a9bc720bcc7f85f946e62a"
+    },
+    {
+      "bytes": 743,
+      "candidate_tree": "c6760b385897283eb304906b256127f9aa98e959",
+      "path": "evidence-management/wip32-preparation/ordinary-install-staging-attempt.json",
+      "root": "W",
+      "scope": "Preserved earlier integration staging helper and patch from the original path; the distinct retry supplies the known tree. No earlier test or qualifying result is attributed.",
+      "sha256": "003cd73949d80c11fee7e0a932599838ff68eda03c7beab906fa2f3cd092071c"
+    },
+    {
+      "bytes": 834,
+      "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+      "path": "evidence-management/wip32-preparation/retained-first-exceptions.json",
+      "root": "W",
+      "scope": "Original selected JUnit attempts and each affected node ID; first printed Python exception in selected logs where available. A printed exception alone cannot establish the process failed. Distinct files from overlapping selections remain separate; no aggregate pass total.",
+      "sha256": "9705b204fc03e47e5cc90fb6c9e116022ccf8b63a36042f6d619337ee0a8757e"
+    },
+    {
+      "bytes": 5914,
+      "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+      "path": "evidence-management/wip32-preparation/current-named-and-process-controls.json",
+      "root": "W",
+      "scope": "Exact ef135 named and standalone executions available at selection time. Overlapping JUnit suites retain their own counts and origins.",
+      "sha256": "f1722ae734d1677c32b1ee1011e4738d5e03b4a6fe3bc0beb06bc91f69759bc5"
+    },
+    {
+      "bytes": 1125,
+      "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+      "path": "evidence-management/wip32-preparation/source-root-sparse.json",
+      "root": "W",
+      "scope": "Exact-source preflight rehashed the protected paths; all recorded skip-worktree paths have the historical evidence prefix. Source identity and guarded runtime scope are retained.",
+      "sha256": "6fdad467bf351fbd3adc078f27e50c70af1f1e3991f47df5372fac925931c717"
+    },
+    {
+      "bytes": 34495,
+      "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+      "path": "evidence-management/wip32-preparation/cold-and-serial-retry.json",
+      "root": "W",
+      "scope": "First cold execution completed but all 15 independent custody verifications refused the truncated registry. Separate corrected manifest restores the original registry terminator. All 15 fresh verifications passed on the same product tree. Six serial Adam processes separately passed, each collecting one case.",
+      "sha256": "c06195096d3ebdc723d76be6848cebdc9784dc02e86d655027f85dda0b2a9aec"
+    },
+    {
+      "bytes": 36069,
+      "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+      "path": "evidence-management/wip32-preparation/standalone-lanes-and-poison.json",
+      "root": "W",
+      "scope": "All six standalone episode recipes verified against effective authored configuration. Prior validator rejects the changed effective drive config in every case. Seven separately isolated parent-poison scenarios verified process evidence and passed. Each result is limited to its own run.",
+      "sha256": "cbd3236e42832d9dc2f945442e452849c38ecb2d49309f7e242738182443d73e"
+    },
+    {
+      "bytes": 4291,
+      "candidate_tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+      "path": "evidence-management/wip32-preparation/nyx-store-decorator-Nf3c19dr-suite-capture.json",
+      "root": "W",
+      "scope": "Source-specific CPU checkpoint status at freeze. Only completed, witnessed runs supply terminal counts. CPU selections overlap.",
+      "sha256": "f201dfbc0f06d407162a739501e0c465f4893ffba2936e5ede49fffb7e1f4bfa"
+    },
+    {
+      "bytes": 23520,
+      "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+      "path": "evidence-management/wip32-preparation/nyx-priority-policy-Rg0WjE7o-suite-capture.json",
+      "root": "W",
+      "scope": "Source-specific CPU checkpoint status at freeze. Only completed, witnessed runs supply terminal counts. CPU selections overlap.",
+      "sha256": "ffe04d4b3178a9bda3c5285bfa63ccf366f70fb25986bacd6a8bcf45ab4d1c61"
+    }
+  ],
+  "schema": "bac-checkpoint-selection-contract-v1",
+  "series": "wave35",
+  "terminal_round": 179
+}

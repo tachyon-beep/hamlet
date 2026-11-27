@@ -1,0 +1,29 @@
+{
+  "name": "stochastic_instance_hook_is_detected_and_removed",
+  "exit_code": 0,
+  "seconds": 4.0941072618588805,
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "bac_source_identity",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/stochastic_instance_hook_is_detected_and_removed-scratch",
+    "-m",
+    "not gpu and not perf",
+    "tests/test_townlet/regressions/bac/test_cpu_adam_rng_profile.py::test_stochastic_instance_hook_is_detected_and_removed"
+  ],
+  "log": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold/stochastic_instance_hook_is_detected_and_removed.log",
+  "sha256": "31f2b12d852981175b117bcecb0662b3991c4d27286072f1b4554ac21ab115c7",
+  "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest_sha256": "2d96c6853f68fea16cd2b34de0e8dc5a0c245c31ce0d6a405cd9a170af3c9bb8",
+  "harness_sha256": "e84c648244050b4980728d2c64421473c3b21a21a0b5ee09826e97a3b40e78d2"
+}

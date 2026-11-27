@@ -1,0 +1,48 @@
+{
+  "misdirected": {
+    "git_entries": 140317,
+    "index_bytes": 35535038,
+    "index_scope": "Native Git index bytes rehashed and complete mode/object/path entries independently compared to the exact tree. Index is derived, large transient working state; preserve original provenance in place.",
+    "index_sha256": "75917079e50709c937fe5d4b506729b1a87e79c9004132a6b8c77f0a87283182",
+    "marker": {
+      "bytes": 41,
+      "path": "runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/misdirected-source-tree",
+      "root": "R",
+      "sha256": "be32e636716b9751659a1fb79d3d1e254eeec1cff2fd03eee83d436576082b95"
+    },
+    "tree": "c0fff459562cb5e08484b7541a7f9deb72a89889"
+  },
+  "misdirected_patch": {
+    "bytes": 7540,
+    "path": "runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/misdirected-repair.patch",
+    "root": "R",
+    "sha256": "693d8bb7299d023b939fb6cfa0ba5d1199215c4e85459085592471f20e47391a"
+  },
+  "observed": "2026-11-27T19:19:12.127343+00:00",
+  "original": {
+    "bytes": 483,
+    "path": "runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/freeze-recovery.json",
+    "root": "R",
+    "sha256": "ca53f227e5b2ce3e752f5685e41c5c7154698453e62978cd2d7570b55553c4b9"
+  },
+  "restored": {
+    "git_entries": 140316,
+    "index_bytes": 35534902,
+    "index_scope": "Native Git index bytes rehashed and complete mode/object/path entries independently compared to the exact tree. Index is derived, large transient working state; preserve original provenance in place.",
+    "index_sha256": "c944723a3e88bbc331595807b1f7c99b3583213a13d17a7451d4cb7c5c1d5e11",
+    "marker": {
+      "bytes": 41,
+      "path": "runs/pw04-step1/nyx-all-device-completion-Fz2si3LW/source-tree",
+      "root": "R",
+      "sha256": "3361fb87553905ec8590eac9aa6d7a275dea9eab6ed11916f8c25a6e3de286a7"
+    },
+    "tree": "0aae0dc42cabef339fa5330dfba48f4032fb546a"
+  },
+  "restored_patch": {
+    "bytes": 3247,
+    "path": "runs/pw04-step1/nyx-all-device-completion-Fz2si3LW/repair.patch",
+    "root": "R",
+    "sha256": "3cc133d703efdd023fd0671e2f3c2710f7b12debdc766d3df1a40b6546d87b33"
+  },
+  "scope": "Compared both independently in place. No checkout, Git index mutation or large copy."
+}

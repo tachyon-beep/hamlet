@@ -1,0 +1,605 @@
+diff --git a/src/townlet/training/sequential_replay_buffer.py b/src/townlet/training/sequential_replay_buffer.py
+index 57a217d21..54d748db7 100644
+--- a/src/townlet/training/sequential_replay_buffer.py
++++ b/src/townlet/training/sequential_replay_buffer.py
+@@ -40,10 +40,11 @@ from townlet.training.replay_contract import (
+     ReplayRequest,
+     SamplingReceipt,
+     StagedReplayData,
++    _ReplayPrefixStopError,
++    replay_device_prepare,
+     replay_device_sample,
+     replay_local,
+     replay_mutation,
+-    replay_prepare,
+     replay_read,
+ )
+ 
+@@ -259,6 +260,14 @@ def _require_plain_archives(archives: object) -> None:
+         if type(archive) is not history.HistoricalReplayArchive:
+             raise ValueError("sequence archive must be a concrete HistoricalReplayArchive")
+         # Public record access clones immediately and can dispatch a foreign tensor.
++        if (
++            any(
++                type(object.__getattribute__(archive, name)) is not str
++                for name in ("source_digest", "reward_semantics", "approval_reference")
++            )
++            or type(object.__getattribute__(archive, "archived_row_count")) is not int
++        ):
++            raise ValueError("sequence archive requires concrete scalar identity, count, and policy fields")
+         for field in fields(history.HistoricalReplayArchive):
+             _require_plain_payload(object.__getattribute__(archive, field.name))
+ 
+@@ -271,10 +280,17 @@ def _require_priority_material(state: _PriorityState) -> None:
+     _require_plain_payload((state.beta, state.current_vector_tick, state.max_priority, state.next_unit_id, state.initialization))
+     if type(state.rng) is not np.random.Generator or not any(type(state.rng.bit_generator) is family for family in _RNG_FAMILIES.values()):
+         raise ValueError("recurrent replay requires a concrete portable priority generator")
++    if type(state.initialization) is not dict and type(state.initialization) is not MappingProxyType:
++        raise ValueError("priority initialization must be a concrete mapping")
+     for domain in state.domains:
+         if type(domain) is not _PriorityDomain or type(domain.priorities) is not np.ndarray or domain.priorities.dtype != np.float64:
+             raise ValueError("recurrent replay requires concrete numeric priority domains")
+-        _require_plain_payload((domain.sequence_length, domain.window_keys, domain.unit_ids))
++        if type(domain.sequence_length) is not int or type(domain.window_keys) is not tuple or type(domain.unit_ids) is not tuple:
++            raise ValueError("recurrent priority requires concrete integer domain metadata")
++        if any(type(value) is not int for value in domain.unit_ids) or any(
++            type(key) is not tuple or len(key) != 3 or any(type(value) is not int for value in key) for key in domain.window_keys
++        ):
++            raise ValueError("recurrent priority requires integer unit IDs and endpoint triples")
+ 
+ 
+ class SequentialReplayBuffer(ReplayCustody):
+@@ -663,15 +679,15 @@ class SequentialReplayBuffer(ReplayCustody):
+ 
+     @staticmethod
+     def _require_int(value: object, field: str, *, minimum: int, maximum: int) -> int:
+-        if isinstance(value, bool) or not isinstance(value, int):
+-            raise ValueError(f"Sequential checkpoint {field} must be an integer; got {value!r}. Regenerate the checkpoint.")
++        if type(value) is not int:
++            raise ValueError(f"Sequential checkpoint {field} must be an integer. Regenerate the checkpoint.")
+         if not minimum <= value <= maximum:
+             raise ValueError(f"Sequential checkpoint {field}={value} is outside [{minimum}, {maximum}]. Regenerate the checkpoint.")
+         return value
+ 
+     @staticmethod
+     def _require_tensor(
+-        episode: Mapping[str, Any], field: str, *, dtype: torch.dtype, shape: tuple[int, ...], prefix: ReplayPrefix | None = None
++        episode: Mapping[str, Any], field: str, *, dtype: torch.dtype, shape: tuple[int, ...], prefix: ReplayPrefix | None
+     ) -> torch.Tensor:
+         value = episode[field]
+         if not isinstance(value, torch.Tensor):
+@@ -696,21 +712,19 @@ class SequentialReplayBuffer(ReplayCustody):
+         state: Mapping[str, Any],
+         *,
+         expected_obs_dim: int | None,
++        prefix: ReplayPrefix,
+     ) -> _ValidatedSequentialState:
+         if not isinstance(state, Mapping):
+             raise ValueError(f"Sequential replay checkpoint payload must be a mapping; got {type(state).__name__}.")
+         format_version = state.get("format_version")
+         if type(format_version) is not int or format_version != _LEGACY_VERSION:
+             raise ValueError(
+-                f"Cannot load sequential buffer checkpoint with format_version {format_version!r}; "
++                "Cannot load sequential buffer checkpoint with invalid format_version; "
+                 f"the exact legacy format_version is {_LEGACY_VERSION}. Regenerate the checkpoint."
+             )
+         replay_kind = state.get("replay_kind")
+-        if replay_kind != SEQUENTIAL_REPLAY_BUFFER_KIND:
+-            raise ValueError(
+-                f"Sequential checkpoint replay_kind is {replay_kind!r}; expected {SEQUENTIAL_REPLAY_BUFFER_KIND!r}. "
+-                "Regenerate the checkpoint."
+-            )
++        if type(replay_kind) is not str or replay_kind != SEQUENTIAL_REPLAY_BUFFER_KIND:
++            raise ValueError(f"Sequential checkpoint replay_kind must be {SEQUENTIAL_REPLAY_BUFFER_KIND!r}. " "Regenerate the checkpoint.")
+         state_keys = set(state)
+         if state_keys != _LEGACY_STATE_KEYS:
+             missing = sorted(_LEGACY_STATE_KEYS - state_keys)
+@@ -768,11 +782,13 @@ class SequentialReplayBuffer(ReplayCustody):
+                     "Regenerate the checkpoint."
+                 )
+ 
+-            observations = self._require_tensor(episode_state, "observations", dtype=torch.float32, shape=(seq_len, obs_dim))
+-            actions = self._require_tensor(episode_state, "actions", dtype=torch.int64, shape=(seq_len,))
+-            rewards = self._require_tensor(episode_state, "rewards", dtype=torch.float32, shape=(seq_len,))
+-            dones = self._require_tensor(episode_state, "dones", dtype=torch.bool, shape=(seq_len,))
+-            next_observations = self._require_tensor(episode_state, "next_observations", dtype=torch.float32, shape=(seq_len, obs_dim))
++            observations = self._require_tensor(episode_state, "observations", dtype=torch.float32, shape=(seq_len, obs_dim), prefix=prefix)
++            actions = self._require_tensor(episode_state, "actions", dtype=torch.int64, shape=(seq_len,), prefix=prefix)
++            rewards = self._require_tensor(episode_state, "rewards", dtype=torch.float32, shape=(seq_len,), prefix=prefix)
++            dones = self._require_tensor(episode_state, "dones", dtype=torch.bool, shape=(seq_len,), prefix=prefix)
++            next_observations = self._require_tensor(
++                episode_state, "next_observations", dtype=torch.float32, shape=(seq_len, obs_dim), prefix=prefix
++            )
+             episode: Episode = {
+                 "observations": observations,
+                 "actions": actions,
+@@ -783,7 +799,9 @@ class SequentialReplayBuffer(ReplayCustody):
+             for component_key in _COMPONENT_EPISODE_KEYS:
+                 component = episode_state[component_key]
+                 if component is not None:
+-                    component_tensor = self._require_tensor(episode_state, component_key, dtype=torch.float32, shape=(seq_len,))
++                    component_tensor = self._require_tensor(
++                        episode_state, component_key, dtype=torch.float32, shape=(seq_len,), prefix=prefix
++                    )
+                     episode[component_key] = component_tensor
+             validated_episodes.append(episode)
+             observed_transitions += seq_len
+@@ -793,25 +811,41 @@ class SequentialReplayBuffer(ReplayCustody):
+                 f"Sequential checkpoint num_transitions is {num_transitions}; episode lengths total {observed_transitions}. "
+                 "Regenerate the checkpoint."
+             )
+-        return _ValidatedLegacyState(num_transitions, tuple(validated_episodes), capacity, history._clone(state))
++        prefix.values.append(state)
++        return _ValidatedLegacyState(
++            num_transitions, tuple(validated_episodes), capacity, state if prefix.planning else history._clone(state)
++        )
+ 
+-    def _validated_transport(self, state: _ValidatedSequentialState) -> Mapping[str, Any]:
++    def _validated_transport(self, state: _ValidatedSequentialState, *, prefix: ReplayPrefix) -> Mapping[str, Any]:
+         """Own the DTO's selected material without treating prior checks as authority."""
+         if not any(type(state) is kind for kind in (_ValidatedLegacyState, _ValidatedInspectionState, _ValidatedCapturedState)):
+             raise ValueError("Sequential materialization requires a concrete validated state")
+         _require_plain_payload((state.capacity, state.num_transitions, state.episodes))
+-        if state.capacity != self.capacity:
++        if type(state.capacity) is not int or state.capacity != self.capacity or type(state.episodes) is not tuple:
+             raise ValueError("Sequential materialization requires validated state with matching target capacity")
+         if isinstance(state, _ValidatedLegacyState):
+             _require_plain_payload(state.original_state)
+-            original = history._clone(state.original_state)
++            prefix.values.append(state.original_state)
++            original = state.original_state if prefix.planning else history._clone(state.original_state)
+             if not isinstance(original, Mapping):
+                 raise ValueError("Sequential archival material must contain its original transport mapping")
+             return original
+         if not isinstance(state, (_ValidatedInspectionState, _ValidatedCapturedState)):
+             raise ValueError("Sequential materialization requires validated replay state")
+         _require_plain_archives(state.archives)
+-        episodes = [history._clone(episode) for episode in state.episodes]
++        prefix.values.append(state.episodes)
++        if prefix.planning:
++            episodes = [dict(episode) if isinstance(episode, Mapping) else episode for episode in state.episodes]
++        else:
++            episodes = [history._clone(episode) for episode in state.episodes]
++
++        def archive_record(archive: history.HistoricalReplayArchive) -> dict[str, Any]:
++            if not prefix.planning:
++                return history._record(archive)
++            values = {field.name: object.__getattribute__(archive, field.name) for field in fields(history.HistoricalReplayArchive)}
++            prefix.values.append(values)
++            return values
++
+         if isinstance(state, _ValidatedInspectionState):
+             # Legacy validation omits absent optional components from its row
+             # DTOs; the exact transport encodes their absence explicitly.
+@@ -830,7 +864,7 @@ class SequentialReplayBuffer(ReplayCustody):
+                     "num_transitions": state.num_transitions,
+                     "episodes": episodes,
+                 },
+-                "historical_archives": [history._record(archive) for archive in state.archives],
++                "historical_archives": [archive_record(archive) for archive in state.archives],
+             }
+         _require_plain_payload((state.action_dim, state.legality_mode, state.next_episode_id, state.next_transition_id))
+         policy = self._resolved_options(state.replay_options)
+@@ -847,7 +881,7 @@ class SequentialReplayBuffer(ReplayCustody):
+             "next_episode_id": state.next_episode_id,
+             "next_transition_id": state.next_transition_id,
+             "episodes": episodes,
+-            "historical_archives": [history._record(archive) for archive in state.archives],
++            "historical_archives": [archive_record(archive) for archive in state.archives],
+         }
+         if state.priority is not None:
+             transport["format_version"] = SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
+@@ -863,7 +897,7 @@ class SequentialReplayBuffer(ReplayCustody):
+         if isinstance(state, _ValidatedInspectionState):
+             if self._configured:
+                 raise HistoricalLegalityUnavailable("inspection transport requires the unconfigured two-argument inspection route")
+-            transport = deque(self._own_fragment(episode, device=self.device) for episode in state.episodes)
++            transport = deque(self._own_fragment(episode, device=self._effective_replay_device) for episode in state.episodes)
+             width = None
+             if transport:
+                 width = transport[0]["observations"].shape[1]
+@@ -887,7 +921,7 @@ class SequentialReplayBuffer(ReplayCustody):
+         self._check_captured_compatibility(state.action_dim, state.legality_mode, state.replay_options, state.priority)
+         episodes: deque[Episode] = deque()
+         for episode in state.episodes:
+-            episodes.append(self._own_fragment(episode, device=self.device))
++            episodes.append(self._own_fragment(episode, device=self._effective_replay_device))
+         width = None
+         if episodes:
+             width = episodes[0]["observations"].shape[1]
+@@ -917,22 +951,22 @@ class SequentialReplayBuffer(ReplayCustody):
+         *,
+         expected_obs_dim: int | None,
+     ) -> _SequentialRestoreCandidate:
+-        validated = self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
++        validated = self._validate_serialized(state, expected_obs_dim=expected_obs_dim, prefix=ReplayPrefix(planning=False))
+         return self._materialize_serialized(validated)
+ 
+     @replay_read
+     def validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ValidatedSequentialState:
+         """Own exact5/inspection/current6/7 data, including read-only views over plain dictionaries."""
+-        return self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
++        return self._validate_serialized(state, expected_obs_dim=expected_obs_dim, prefix=ReplayPrefix(planning=False))
+ 
+-    @replay_prepare
++    @replay_device_prepare
+     def materialize_validated(self, state: _ValidatedSequentialState, *, lineage: RNGOperation | None) -> object:
+         """Revalidate owned DTO bytes against the current destination before issuance."""
+-        owned = self._validated_transport(state)
+-        validated = self._validate_serialized(owned, expected_obs_dim=None)
++        owned = self._validated_transport(state, prefix=ReplayPrefix(planning=False))
++        validated = self._validate_serialized(owned, expected_obs_dim=None, prefix=ReplayPrefix(planning=False))
+         return self._materialize_serialized(validated)
+ 
+-    @replay_prepare
++    @replay_device_prepare
+     def prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None, lineage: RNGOperation | None) -> object:
+         """Validate a plain dictionary or read-only view and materialize its one installation candidate."""
+         return self._prepare_serialized(state, expected_obs_dim=expected_obs_dim)
+@@ -997,7 +1031,14 @@ class SequentialReplayBuffer(ReplayCustody):
+     ) -> tuple[torch.device | None, tuple[int, ...]]:
+         # Ordinary installation consumes one authenticated handle. Unselected
+         # staging records belong to preflight and cannot make this read touch a GPU.
+-        return super()._device_plan(route, args, kwargs, admitted=admitted and route != "load_prepared")
++        return super()._device_plan(
++            route,
++            args,
++            kwargs,
++            admitted=admitted
++            and route
++            not in ("load_prepared", "prepare_for_mode", "prepare_serialized", "materialize_validated", "prepare_archived_import"),
++        )
+ 
+     def _replay_inventory(
+         self, route: str, args: tuple[object, ...], kwargs: Mapping[str, object]
+@@ -1009,6 +1050,8 @@ class SequentialReplayBuffer(ReplayCustody):
+             return None, retained
+         if route in ("store_episode", "store_captured_episode"):
+             return self._store_inventory(route, args, kwargs)
++        if route in ("prepare_serialized", "prepare_for_mode", "materialize_validated", "prepare_archived_import"):
++            return self._prepare_inventory(route, args, kwargs)
+         if route == "load_prepared":
+             try:
+                 selected_material = self._installable_material(self._replay_argument(args, kwargs, 0, "candidate"))
+@@ -1038,6 +1081,47 @@ class SequentialReplayBuffer(ReplayCustody):
+             return None, retained
+         raise ValueError("Unsupported sequential replay device route")
+ 
++    def _prepare_inventory(
++        self, route: str, args: tuple[object, ...], kwargs: Mapping[str, object]
++    ) -> tuple[torch.device | None, tuple[object, ...]]:
++        field = "archives" if route == "prepare_archived_import" else "state"
++        keywords = {"lineage"}
++        if route != "materialize_validated":
++            keywords.add("expected_obs_dim")
++        if route == "prepare_for_mode":
++            keywords.add("requested_mode")
++        if len(args) > 1 or set(kwargs) != (keywords if args else keywords | {field}):
++            return None, ()
++        value = self._replay_argument(args, kwargs, 0, field)
++        width = cast(int | None, kwargs.get("expected_obs_dim"))
++        mode = kwargs.get("requested_mode", "auto")
++        prefix = ReplayPrefix(planning=True)
++        try:
++            if route == "prepare_archived_import":
++                self._configuration()
++                _require_plain_archives(value)
++                if width is not None:
++                    self._require_int(width, "expected_obs_dim", minimum=1, maximum=_MAX_ID)
++                if width is not None and self.episodes and self.episodes[0]["observations"].shape[1] != width:
++                    return None, ()
++                return None, (self._historical_archives, value)
++            if type(mode) is not str or mode not in ("auto", "recorded_full_resume", "archived_history_fresh_episode", "inference"):
++                return None, ()
++            if route == "materialize_validated":
++                value = self._validated_transport(cast(_ValidatedSequentialState, value), prefix=prefix)
++            validated = self._validate_serialized(cast(Mapping[str, Any], value), expected_obs_dim=width, prefix=prefix)
++            if isinstance(validated, _ValidatedCapturedState) and mode == "archived_history_fresh_episode":
++                return None, tuple(prefix.values)
++            if isinstance(validated, (_ValidatedLegacyState, _ValidatedInspectionState)) and mode == "recorded_full_resume":
++                return None, tuple(prefix.values)
++            prefix.values.append(self._historical_archives)
++            target = self.device if validated.episodes and not isinstance(validated, _ValidatedLegacyState) else None
++            return target, tuple(prefix.values)
++        except (ValueError, _ReplayPrefixStopError):
++            if prefix.unknown:
++                return self.device, (*prefix.values, value, self._historical_archives)
++            return None, tuple(prefix.values)
++
+     @staticmethod
+     def _check_sequence_counts(batch_size: int, seq_len: int) -> None:
+         integer_types = (int, np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64)
+@@ -1098,7 +1182,9 @@ class SequentialReplayBuffer(ReplayCustody):
+     def _store_inventory(
+         self, route: str, args: tuple[object, ...], kwargs: Mapping[str, object]
+     ) -> tuple[torch.device | None, tuple[object, ...]]:
+-        keys = {"episode"} if route == "store_episode" else {"episode", "next_action_masks", "legality_recorded"}
++        keys = {"episode"}
++        if route != "store_episode":
++            keys.update(("next_action_masks", "legality_recorded"))
+         if len(args) > 1 or (args and "episode" in kwargs) or set(kwargs) - keys or set(kwargs) | ({"episode"} if args else set()) != keys:
+             return None, ()  # Python refuses the call before entering the producer body.
+         episode = cast(Episode, self._replay_argument(args, kwargs, 0, "episode"))
+@@ -1236,6 +1322,8 @@ class SequentialReplayBuffer(ReplayCustody):
+         if isinstance(value, Mapping):
+             if set(value) != set(ReplayOptions.model_fields):
+                 raise ValueError("replay_options must contain every resolved replay field exactly")
++            if any(type(item) is not str for item in value.values()):
++                raise ValueError("qualified replay requires fully resolved string replay_options")
+             result = ReplayOptions.model_validate(dict(value))
+         else:
+             raise ValueError("replay_options must be fully resolved ReplayOptions or its exact mapping")
+@@ -1989,7 +2077,9 @@ class SequentialReplayBuffer(ReplayCustody):
+             raise ValueError(f"priority {field} requires a finite Python float in [{minimum},{maximum}]")
+         return value
+ 
+-    def _validate_priority(self, payload: object, episodes: tuple[Episode, ...], policy: ReplayOptions) -> _PriorityState:
++    def _validate_priority(
++        self, payload: object, episodes: tuple[Episode, ...], policy: ReplayOptions, *, prefix: ReplayPrefix
++    ) -> _PriorityState:
+         if not isinstance(payload, Mapping) or set(payload) != _PRIORITY_KEYS:
+             raise ValueError("Sequential priority_state key set mismatch")
+         if type(payload["priority_state_version"]) is not int or payload["priority_state_version"] != 1:
+@@ -2023,12 +2113,12 @@ class SequentialReplayBuffer(ReplayCustody):
+             raise ValueError("priority initialization must be an exact provenance mapping")
+         if any(type(key) is not str for key in initialization) or type(initialization.get("kind")) is not str:
+             raise ValueError("priority initialization requires exact string keys/kind")
+-        if dict(initialization) != {"kind": "explicit_factory"}:
++        if set(initialization) != {"kind"} or initialization["kind"] != "explicit_factory":
+             expected = {"kind": "captured6_active_adapter", "source_replay_kind": "sequential", "source_format_version": 6}
+             if (
+-                dict(initialization) != expected
+-                or type(initialization.get("source_format_version")) is not int
++                type(initialization.get("source_format_version")) is not int
+                 or type(initialization.get("source_replay_kind")) is not str
++                or dict(initialization) != expected
+             ):
+                 raise ValueError("priority initialization provenance is unsupported")
+         rng = self._decode_rng(payload["rng"])
+@@ -2046,13 +2136,17 @@ class SequentialReplayBuffer(ReplayCustody):
+             if type(length) is not int or length <= last_length:
+                 raise ValueError("priority sequence lengths must be positive unique ordered exact integers")
+             windows = self._windows(episodes, length, policy.sequence_mode)
+-            keys = tuple(self._window_key(window) for window in windows)
+-            size = len(keys)
+-            key_tensor = self._require_tensor(record, "window_keys", dtype=torch.int64, shape=(size, 3))
+-            ids = self._require_tensor(record, "unit_ids", dtype=torch.int64, shape=(size,))
+-            priorities = self._require_tensor(record, "priorities", dtype=torch.float64, shape=(size,))
++            prefix.values.extend(episode["transition_ids"] for episode, _, _ in windows)
++            keys = () if prefix.planning else tuple(self._window_key(window) for window in windows)
++            size = len(windows)
++            key_tensor = self._require_tensor(record, "window_keys", dtype=torch.int64, shape=(size, 3), prefix=prefix)
++            ids = self._require_tensor(record, "unit_ids", dtype=torch.int64, shape=(size,), prefix=prefix)
++            priorities = self._require_tensor(record, "priorities", dtype=torch.float64, shape=(size,), prefix=prefix)
+             if any(item.device != torch.device("cpu") for item in (key_tensor, ids, priorities)):
+                 raise ValueError("priority domain tensors must be owned CPU transport")
++            if prefix.planning:
++                last_length = length
++                continue
+             actual_keys = tuple(tuple(row) for row in key_tensor.tolist())
+             if actual_keys != keys:
+                 raise ValueError("priority domain window_keys do not equal the complete canonical context population")
+@@ -2094,7 +2188,7 @@ class SequentialReplayBuffer(ReplayCustody):
+         original = owned.original_state
+         capacity = self._require_int(original["capacity"], "archive.capacity", minimum=1, maximum=_MAX_ID)
+         validator = _SequentialArchiveValidator(capacity, torch.device("cpu"))
+-        validator._validate_serialized(original, expected_obs_dim=expected_obs_dim)
++        validator._validate_serialized(original, expected_obs_dim=expected_obs_dim, prefix=ReplayPrefix(planning=False))
+         return owned
+ 
+     @property
+@@ -2147,7 +2241,7 @@ class SequentialReplayBuffer(ReplayCustody):
+             self._empty_priority(),
+         )
+ 
+-    @replay_prepare
++    @replay_device_prepare
+     def prepare_archived_import(
+         self,
+         archives: tuple[history.HistoricalReplayArchive, ...],
+@@ -2161,12 +2255,16 @@ class SequentialReplayBuffer(ReplayCustody):
+             self._require_int(expected_obs_dim, "expected_obs_dim", minimum=1, maximum=_MAX_ID)
+         return self._empty_prepared(self._merge_archives(archives, expected_obs_dim=expected_obs_dim))
+ 
+-    def _validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ValidatedSequentialState:
++    def _validate_serialized(
++        self, state: Mapping[str, Any], *, expected_obs_dim: int | None, prefix: ReplayPrefix
++    ) -> _ValidatedSequentialState:
++        if expected_obs_dim is not None:
++            self._require_int(expected_obs_dim, "expected_obs_dim", minimum=1, maximum=_MAX_ID)
+         _require_plain_payload(state)
+         if not isinstance(state, Mapping):
+             raise ValueError("Sequential replay checkpoint payload must be a mapping")
+         if set(state) & _INSPECTION_MARKERS:
+-            return self._validate_inspection(state, expected_obs_dim=expected_obs_dim)
++            return self._validate_inspection(state, expected_obs_dim=expected_obs_dim, prefix=prefix)
+         version = state.get("format_version")
+         if type(version) is not int or version not in (
+             _LEGACY_VERSION,
+@@ -2174,11 +2272,11 @@ class SequentialReplayBuffer(ReplayCustody):
+             SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
+         ):
+             raise ValueError(
+-                f"Cannot load sequential checkpoint with format_version {version!r}; supported format_version values are 5, 6 and 7"
++                "Cannot load sequential checkpoint with invalid format_version; supported format_version values are 5, 6 and 7"
+             )
+         if version == _LEGACY_VERSION:
+-            return self._validate_legacy_serialized(state, expected_obs_dim=expected_obs_dim)
+-        if state.get("replay_kind") != SEQUENTIAL_REPLAY_BUFFER_KIND:
++            return self._validate_legacy_serialized(state, expected_obs_dim=expected_obs_dim, prefix=prefix)
++        if type(state.get("replay_kind")) is not str or state.get("replay_kind") != SEQUENTIAL_REPLAY_BUFFER_KIND:
+             raise ValueError("Sequential checkpoint replay_kind must be sequential")
+         expected_keys = SEQUENTIAL_REPLAY_BUFFER_STATE_KEYS
+         if version == SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION:
+@@ -2223,7 +2321,7 @@ class SequentialReplayBuffer(ReplayCustody):
+                 action_dim=action_dim,
+                 legality_mode=mode,
+                 expected_obs_dim=width,
+-                prefix=ReplayPrefix(planning=False),
++                prefix=prefix,
+                 adapter=False,
+             )
+             length = len(rows["actions"])
+@@ -2235,14 +2333,22 @@ class SequentialReplayBuffer(ReplayCustody):
+                 raise ValueError("Sequential fragment bounds or episode identity ordering are inconsistent")
+             if policy.retention_mode == "whole_episode" and (offset != 0 or length != original_length):
+                 raise ValueError("whole_episode retention cannot claim partial fragments")
+-            ids = self._require_tensor(record, "transition_ids", dtype=torch.int64, shape=(length,))
+-            if ids.device != rows["observations"].device or bool((ids < 0).any()) or bool((ids[1:] <= ids[:-1]).any()):
++            ids = self._require_tensor(record, "transition_ids", dtype=torch.int64, shape=(length,), prefix=prefix)
++            if ids.device != rows["observations"].device:
+                 raise ValueError("Sequential transition_ids must be ordered nonnegative int64 real-row IDs")
+-            first, last = int(ids[0]), int(ids[-1])
+-            if first <= last_transition or last >= next_transition:
+-                raise ValueError("Sequential transition IDs overlap or exceed their persisted next-ID counter")
++            prefix.require(
++                lambda: not bool((ids < 0).any()) and not bool((ids[1:] <= ids[:-1]).any()),
++                "Sequential transition_ids must be ordered nonnegative int64 real-row IDs",
++                (ids,),
++            )
++            last = last_transition
++            if not prefix.planning:
++                first, last = int(ids[0]), int(ids[-1])
++                if first <= last_transition or last >= next_transition:
++                    raise ValueError("Sequential transition IDs overlap or exceed their persisted next-ID counter")
+             rows.update(episode_id=episode_id, start_offset=offset, original_length=original_length, transition_ids=ids)
+-            episodes.append(self._own_fragment(rows, device=rows["observations"].device))
++            prefix.values.append(rows)
++            episodes.append(rows if prefix.planning else self._own_fragment(rows, device=rows["observations"].device))
+             total += length
+             last_episode, last_transition = episode_id, last
+         if total != count:
+@@ -2250,17 +2356,20 @@ class SequentialReplayBuffer(ReplayCustody):
+         if not isinstance(state["historical_archives"], list):
+             raise ValueError("Sequential checkpoint historical_archives must be a list")
+         archives = tuple(
+-            self._own_archive(history._archive_from_state(record), expected_obs_dim=width) for record in state["historical_archives"]
++            prefix.archive(record, lambda: self._own_archive(history._archive_from_state(record), expected_obs_dim=width))
++            for record in state["historical_archives"]
+         )
+         priority = None
+         if version == SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION:
+-            priority = self._validate_priority(state["priority_state"], tuple(episodes), policy)
++            priority = self._validate_priority(state["priority_state"], tuple(episodes), policy, prefix=prefix)
+         self._check_captured_compatibility(action_dim, mode, policy, priority)
+         return _ValidatedCapturedState(
+             count, tuple(episodes), capacity, action_dim, mode, policy, next_episode, next_transition, archives, priority
+         )
+ 
+-    def _validate_inspection(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ValidatedInspectionState:
++    def _validate_inspection(
++        self, state: Mapping[str, Any], *, expected_obs_dim: int | None, prefix: ReplayPrefix
++    ) -> _ValidatedInspectionState:
+         if set(state) != _INSPECTION_KEYS:
+             raise ValueError("Sequential inspection envelope key set mismatch")
+         if type(state["inspection_kind"]) is not str or state["inspection_kind"] != _INSPECTION_KIND:
+@@ -2271,18 +2380,23 @@ class SequentialReplayBuffer(ReplayCustody):
+             raise HistoricalLegalityUnavailable(
+                 "inspection envelope cannot downgrade captured replay; use the two-argument inspection route"
+             )
+-        legacy = self._validate_legacy_serialized(state["legacy_transport"], expected_obs_dim=expected_obs_dim)
++        legacy = self._validate_legacy_serialized(state["legacy_transport"], expected_obs_dim=expected_obs_dim, prefix=prefix)
+         if not isinstance(state["historical_archives"], list):
+             raise ValueError("Sequential inspection historical_archives must be a list")
+         width = expected_obs_dim
+         if legacy.episodes:
+             width = legacy.episodes[0]["observations"].shape[1]
++        if prefix.planning:
++            for record in state["historical_archives"]:
++                prefix.archive(record, lambda: None)
++            prefix.values.extend((self._historical_archives, legacy.episodes))
++            return _ValidatedInspectionState(legacy.num_transitions, legacy.episodes, legacy.capacity, ())
+         incoming = tuple(history._archive_from_state(record) for record in state["historical_archives"])
+         archives = self._merge_archives(incoming, expected_obs_dim=width)
+         episodes = tuple(self._own_fragment(episode, device=episode["observations"].device) for episode in legacy.episodes)
+         return _ValidatedInspectionState(legacy.num_transitions, episodes, legacy.capacity, archives)
+ 
+-    @replay_prepare
++    @replay_device_prepare
+     def prepare_for_mode(
+         self,
+         state: Mapping[str, Any],
+@@ -2291,9 +2405,14 @@ class SequentialReplayBuffer(ReplayCustody):
+         requested_mode: history.AccessMode,
+         lineage: RNGOperation | None,
+     ) -> object:
+-        if requested_mode not in ("auto", "recorded_full_resume", "archived_history_fresh_episode", "inference"):
++        if type(requested_mode) is not str or requested_mode not in (
++            "auto",
++            "recorded_full_resume",
++            "archived_history_fresh_episode",
++            "inference",
++        ):
+             raise ValueError("requested_mode is unsupported")
+-        validated = self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
++        validated = self._validate_serialized(state, expected_obs_dim=expected_obs_dim, prefix=ReplayPrefix(planning=False))
+         if isinstance(validated, _ValidatedLegacyState) and requested_mode == "recorded_full_resume":
+             raise HistoricalLegalityUnavailable("missing historical successor masks; use approved archived_history_fresh_episode")
+         if isinstance(validated, _ValidatedInspectionState) and requested_mode == "recorded_full_resume":
+diff --git a/tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py b/tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py
+new file mode 100644
+index 000000000..12a8ca760
+--- /dev/null
++++ b/tests/test_townlet/regressions/bac/test_recurrent_prepare_device.py
+@@ -0,0 +1,61 @@
++"""Ordinary preparation plans reached sources and allocates only active restore rows."""
++
++from types import MappingProxyType
++
++import pytest
++import torch
++from test_replay_rng_custody import _sequence_qualified
++
++
++@pytest.mark.parametrize("prioritized", [False, True])
++@pytest.mark.parametrize("route", ["prepare_serialized", "prepare_for_mode", "materialize_validated"])
++def test_nonempty_retained_restore_is_the_only_destination_allocation(prioritized, route):
++    owner = _sequence_qualified(prioritized=prioritized)
++    owner.clear()
++    owner.device = torch.device("cuda")
++    empty = owner.serialize()
++
++    def plan(state):
++        if route == "materialize_validated":
++            return owner._device_plan(route, (owner.validate_serialized(state, expected_obs_dim=1),), {"lineage": None}, admitted=True)
++        kwargs = {"lineage": None, "expected_obs_dim": 1}
++        if route == "prepare_for_mode":
++            kwargs["requested_mode"] = "auto"
++        return owner._device_plan(route, (MappingProxyType(state),), kwargs, admitted=True)
++
++    assert plan(empty) == (None, ())
++    src = _sequence_qualified(prioritized=prioritized)
++    assert plan(src.serialize()) == (torch.device("cuda"), ())
++
++
++@pytest.mark.parametrize("argument", ["mode", "width", "dto", "archive"])
++def test_preparation_rejects_foreign_values_before_python_hooks(argument):
++    owner = _sequence_qualified(prioritized=False)
++    empty = owner.serialize()
++    calls = []
++
++    class Meta(type):
++        def __eq__(cls, other):
++            calls.append("metaclass equality")
++            return False
++
++    class Foreign(metaclass=Meta):
++        def __repr__(self):
++            calls.append("repr")
++            return "<foreign>"
++
++        def __eq__(self, other):
++            calls.append("argument equality")
++            return False
++
++    value = Foreign()
++    with pytest.raises(ValueError):
++        if argument == "mode":
++            owner.prepare_for_mode(empty, expected_obs_dim=None, requested_mode=value, lineage=None)
++        elif argument == "width":
++            owner.prepare_serialized(empty, expected_obs_dim=value, lineage=None)
++        elif argument == "dto":
++            owner.materialize_validated(value, lineage=None)
++        else:
++            owner.prepare_archived_import((value,), expected_obs_dim=None, lineage=None)
++    assert calls == []

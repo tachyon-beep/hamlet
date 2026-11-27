@@ -1,0 +1,33 @@
+"""Freeze a bounded delta over the selected parent, with every primary-source digest checked."""
+import hashlib,json,os,subprocess,sys
+from pathlib import Path
+d=Path(__file__).resolve().parent
+b=Path(sys.argv[1]).resolve();names=sys.argv[2:]
+assert len(names)==len(set(names))
+assert not any((d/n).exists() for n in ('repair.patch','source-tree','source','parent.index','candidate.json','identity.json'))
+sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+def run(*args,cwd=None,env=None):
+ return subprocess.check_output(args,cwd=cwd,env=env,text=True).strip()
+m=json.loads((b/'candidate.json').read_text().replace(str(b),str(d)))
+patch=b''
+for name in names:
+ res=subprocess.run(['git','diff','--no-index','--binary',str(b/'source'/name),name],capture_output=True)
+ assert res.returncode==1
+ patch+=res.stdout.replace(b'a'+str(b/'source'/name).encode(),('a/'+name).encode())
+(d/'repair.patch').write_bytes(patch)
+index=dict(os.environ,GIT_INDEX_FILE=str(d/'parent.index'))
+def git(*args):
+ return run('git','-C',str(b/'source'),*args,env=index)
+parent=m['candidate_tree'];git('read-tree',parent);git('apply','--cached',str(d/'repair.patch'))
+tree=git('write-tree');(d/'source-tree').write_text(tree+'\n')
+src=d/'source'
+run('git','clone','--quiet','--shared','--no-checkout',str(b/'source'),str(src))
+for args in (['sparse-checkout','init','--no-cone'],['sparse-checkout','set','--no-cone','/*','!/docs/remediation/bac/evidence/wave*/'],['checkout','--quiet','--detach',m['base_commit']],['read-tree','--reset','-u',tree]):
+ run('git',*args,cwd=src)
+m['worktree_registry']=run('git','worktree','list','--porcelain',cwd=src)
+for n in names:m['source_files'][n]=sha(src/n)
+for k in ('source_files','configs','artifacts'):
+ for n,h in m[k].items():assert sha(src/n)==h and sha(Path(n))==h,n
+m['candidate_tree']=tree;(d/'candidate.json').write_text(json.dumps(m,indent=2)+'\n')
+(d/'identity.json').write_text(json.dumps(dict(parent=parent,tree=tree,patch_sha256=sha(d/'repair.patch'),manifest=sha(d/'candidate.json'),changed=names),indent=2)+'\n')
+print(tree)

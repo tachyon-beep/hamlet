@@ -1,0 +1,8 @@
+{
+  "deduplicated": 21497,
+  "copied": 1,
+  "checked_bytes": 5005080597,
+  "sorted_path_digest": "33d5ba9c484a6f29034f95ce5cff06fd1b201d3e77c494d8d6539c9729cc1b61",
+  "prior": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr",
+  "lock_sha256": "98b07642f47eea90f79c96c00a85bfed9ae209958de3aa9bcd729a3f077f1aa8"
+}

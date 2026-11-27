@@ -2,7 +2,7 @@
 
 ## Current recovery status
 
-BAC recovery is active on Nyx. Of the 66 original packages, 28 are qualified and 38 remain. PW04 is on hold. WIP31 records the R178 checks on candidate `8d457a189cd27aee5f55960b032ae5f9ccf78ed7` and preserves the source identity of each earlier component. [WIP31 checkpoint](evidence/wave35-wip-31.json) · [Evidence index](EVIDENCE-INDEX.md)
+BAC recovery is active on Nyx. Of the 66 original packages, 28 are qualified and 38 remain. PW04 is on hold. WIP32 records the R179 checks on candidate ef135eec0bbd57c3fc234dac4d7e5cf4d7461766. Its broad CPU suite had one failure in the unsupported replay version diagnostic. [WIP32 checkpoint](evidence/wave35-wip-32.json) · [Evidence index](EVIDENCE-INDEX.md)
 
 ## Historical November handoff
 

@@ -1,0 +1,67 @@
+{
+  "start": "2026-11-27T19:17:40.917305+00:00",
+  "end": "2026-11-27T19:22:01.597234+00:00",
+  "launcher_exit": 0,
+  "jobs": [
+    {
+      "name": "scope-cpu",
+      "verifier_exit": 1
+    },
+    {
+      "name": "private-bank",
+      "verifier_exit": 1
+    },
+    {
+      "name": "oracle-cpu",
+      "verifier_exit": 1
+    },
+    {
+      "name": "native-runners",
+      "verifier_exit": 1
+    },
+    {
+      "name": "custody",
+      "verifier_exit": 1
+    },
+    {
+      "name": "outcomes",
+      "verifier_exit": 1
+    },
+    {
+      "name": "lanes",
+      "verifier_exit": 1
+    },
+    {
+      "name": "direct-consumers",
+      "verifier_exit": 1
+    },
+    {
+      "name": "direct-checkpoints",
+      "verifier_exit": 1
+    },
+    {
+      "name": "adam-rnd",
+      "verifier_exit": 1
+    },
+    {
+      "name": "adam-adaptive",
+      "verifier_exit": 1
+    },
+    {
+      "name": "adam-icm",
+      "verifier_exit": 1
+    },
+    {
+      "name": "adam-q_factory",
+      "verifier_exit": 1
+    },
+    {
+      "name": "stochastic_instance_hook_is_detected_and_removed",
+      "verifier_exit": 1
+    },
+    {
+      "name": "sparse_cpu_adam_refusal_preserves_global_rng",
+      "verifier_exit": 1
+    }
+  ]
+}

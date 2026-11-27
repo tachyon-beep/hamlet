@@ -1,0 +1,165 @@
+......FF.FF.                                                             [100%]
+=================================== FAILURES ===================================
+_ test_refused_sample_arguments_never_compare_caller_metaclasses[planner-batch_size] _
+
+argument = 'batch_size', boundary = 'planner'
+
+    @pytest.mark.parametrize("argument", ["batch_size", "seq_len", "request"])
+    @pytest.mark.parametrize("boundary", ["planner", "public"])
+    def test_refused_sample_arguments_never_compare_caller_metaclasses(argument, boundary):
+        comparisons = []
+    
+        class CallerMeta(type):
+            def __eq__(cls, other):
+                comparisons.append(other)
+                random.random()
+                return False
+    
+        class CallerValue(metaclass=CallerMeta):
+            pass
+    
+        value = CallerValue()
+        owner = _sequence_qualified(prioritized=False)
+        route = "sample_batch" if argument == "request" else "sample_sequences"
+        args = {"request": (value,), "batch_size": (value, 1), "seq_len": (1, value)}[argument]
+        before = random.getstate()
+        try:
+            if boundary == "planner":
+                assert owner._device_plan(route, args, {"lineage": None}, admitted=True) == (None, ())
+            else:
+                with pytest.raises(ValueError, match="concrete integers|requires ReplayRequest"):
+                    getattr(owner, route)(*args, lineage=None)
+            after = random.getstate()
+        finally:
+            random.setstate(before)
+>       assert (len(comparisons), after == before) == (0, True)
+E       assert (9, False) == (0, True)
+E         
+E         At index 0 diff: 9 != 0
+E         Use -v to get more diff
+
+../../recurrent-sample-04/source/tests/test_townlet/regressions/bac/test_recurrent_sample_device.py:84: AssertionError
+_ test_refused_sample_arguments_never_compare_caller_metaclasses[planner-seq_len] _
+
+argument = 'seq_len', boundary = 'planner'
+
+    @pytest.mark.parametrize("argument", ["batch_size", "seq_len", "request"])
+    @pytest.mark.parametrize("boundary", ["planner", "public"])
+    def test_refused_sample_arguments_never_compare_caller_metaclasses(argument, boundary):
+        comparisons = []
+    
+        class CallerMeta(type):
+            def __eq__(cls, other):
+                comparisons.append(other)
+                random.random()
+                return False
+    
+        class CallerValue(metaclass=CallerMeta):
+            pass
+    
+        value = CallerValue()
+        owner = _sequence_qualified(prioritized=False)
+        route = "sample_batch" if argument == "request" else "sample_sequences"
+        args = {"request": (value,), "batch_size": (value, 1), "seq_len": (1, value)}[argument]
+        before = random.getstate()
+        try:
+            if boundary == "planner":
+                assert owner._device_plan(route, args, {"lineage": None}, admitted=True) == (None, ())
+            else:
+                with pytest.raises(ValueError, match="concrete integers|requires ReplayRequest"):
+                    getattr(owner, route)(*args, lineage=None)
+            after = random.getstate()
+        finally:
+            random.setstate(before)
+>       assert (len(comparisons), after == before) == (0, True)
+E       assert (9, False) == (0, True)
+E         
+E         At index 0 diff: 9 != 0
+E         Use -v to get more diff
+
+../../recurrent-sample-04/source/tests/test_townlet/regressions/bac/test_recurrent_sample_device.py:84: AssertionError
+_ test_refused_sample_arguments_never_compare_caller_metaclasses[public-batch_size] _
+
+argument = 'batch_size', boundary = 'public'
+
+    @pytest.mark.parametrize("argument", ["batch_size", "seq_len", "request"])
+    @pytest.mark.parametrize("boundary", ["planner", "public"])
+    def test_refused_sample_arguments_never_compare_caller_metaclasses(argument, boundary):
+        comparisons = []
+    
+        class CallerMeta(type):
+            def __eq__(cls, other):
+                comparisons.append(other)
+                random.random()
+                return False
+    
+        class CallerValue(metaclass=CallerMeta):
+            pass
+    
+        value = CallerValue()
+        owner = _sequence_qualified(prioritized=False)
+        route = "sample_batch" if argument == "request" else "sample_sequences"
+        args = {"request": (value,), "batch_size": (value, 1), "seq_len": (1, value)}[argument]
+        before = random.getstate()
+        try:
+            if boundary == "planner":
+                assert owner._device_plan(route, args, {"lineage": None}, admitted=True) == (None, ())
+            else:
+                with pytest.raises(ValueError, match="concrete integers|requires ReplayRequest"):
+                    getattr(owner, route)(*args, lineage=None)
+            after = random.getstate()
+        finally:
+            random.setstate(before)
+>       assert (len(comparisons), after == before) == (0, True)
+E       assert (27, False) == (0, True)
+E         
+E         At index 0 diff: 27 != 0
+E         Use -v to get more diff
+
+../../recurrent-sample-04/source/tests/test_townlet/regressions/bac/test_recurrent_sample_device.py:84: AssertionError
+_ test_refused_sample_arguments_never_compare_caller_metaclasses[public-seq_len] _
+
+argument = 'seq_len', boundary = 'public'
+
+    @pytest.mark.parametrize("argument", ["batch_size", "seq_len", "request"])
+    @pytest.mark.parametrize("boundary", ["planner", "public"])
+    def test_refused_sample_arguments_never_compare_caller_metaclasses(argument, boundary):
+        comparisons = []
+    
+        class CallerMeta(type):
+            def __eq__(cls, other):
+                comparisons.append(other)
+                random.random()
+                return False
+    
+        class CallerValue(metaclass=CallerMeta):
+            pass
+    
+        value = CallerValue()
+        owner = _sequence_qualified(prioritized=False)
+        route = "sample_batch" if argument == "request" else "sample_sequences"
+        args = {"request": (value,), "batch_size": (value, 1), "seq_len": (1, value)}[argument]
+        before = random.getstate()
+        try:
+            if boundary == "planner":
+                assert owner._device_plan(route, args, {"lineage": None}, admitted=True) == (None, ())
+            else:
+                with pytest.raises(ValueError, match="concrete integers|requires ReplayRequest"):
+                    getattr(owner, route)(*args, lineage=None)
+            after = random.getstate()
+        finally:
+            random.setstate(before)
+>       assert (len(comparisons), after == before) == (0, True)
+E       assert (27, False) == (0, True)
+E         
+E         At index 0 diff: 27 != 0
+E         Use -v to get more diff
+
+../../recurrent-sample-04/source/tests/test_townlet/regressions/bac/test_recurrent_sample_device.py:84: AssertionError
+- generated xml file: /home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-04/red-focus.xml -
+=========================== short test summary info ============================
+FAILED ::test_refused_sample_arguments_never_compare_caller_metaclasses[planner-batch_size]
+FAILED ::test_refused_sample_arguments_never_compare_caller_metaclasses[planner-seq_len]
+FAILED ::test_refused_sample_arguments_never_compare_caller_metaclasses[public-batch_size]
+FAILED ::test_refused_sample_arguments_never_compare_caller_metaclasses[public-seq_len]
+4 failed, 8 passed in 0.23s

@@ -1,0 +1,27 @@
+Traceback (most recent call last):
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py", line 161, in <module>
+    else:h1()
+         ~~^^
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py", line 77, in h1
+    owner=build(torch.device(selector))
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py", line 57, in build
+    if family=='sequence': return SequentialReplayBuffer.for_replay(8,device,options=opts,action_dim=2,legality_mode='captured')
+                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/src/townlet/training/sequential_replay_buffer.py", line 1264, in for_replay
+    result = cls(capacity, device)
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/src/townlet/training/sequential_replay_buffer.py", line 331, in __init__
+    self._init_custody(device)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/src/townlet/training/replay_contract.py", line 351, in _init_custody
+    self._initialize_custody(device, devices)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/src/townlet/training/replay_contract.py", line 365, in _initialize_custody
+    self._replay_participant = process_rng_domain().register(
+                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        owner=self, cuda_devices=cuda_devices, entrypoints=frozenset({"sample", "prepare", "install"})
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/src/townlet/exploration/rng_custody.py", line 495, in register
+    raise ValueError("Initialize explicitly declared RNG devices before registration")
+ValueError: Initialize explicitly declared RNG devices before registration

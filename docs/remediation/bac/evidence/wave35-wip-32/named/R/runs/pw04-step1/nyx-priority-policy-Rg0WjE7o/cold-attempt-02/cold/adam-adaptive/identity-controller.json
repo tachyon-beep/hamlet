@@ -1,0 +1,8 @@
+{
+  "sha": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "module": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source/src/townlet/__init__.py",
+  "worker": "controller",
+  "torch": "2.11.0+cu130",
+  "threads": 1
+}

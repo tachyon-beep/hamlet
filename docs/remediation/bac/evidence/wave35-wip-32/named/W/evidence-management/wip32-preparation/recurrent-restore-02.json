@@ -1,0 +1,157 @@
+{
+  "candidate_tree": "ef539754ea32f2d35f666745b0ab931441cfedca",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 56,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/black.log",
+      "root": "R",
+      "sha256": "b9cf511501d306d2bd8355ccb165c8ddc0a6fdd62d7c72c4a7b1795cf8934c8c"
+    },
+    {
+      "bytes": 140469,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/candidate.json",
+      "root": "R",
+      "sha256": "2ef99d84335bfebe74e3aae8a64146c06c247b9bee0c6d41f2db5c1611d55cbd"
+    },
+    {
+      "bytes": 1754,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/cpu.log",
+      "root": "R",
+      "sha256": "f125a1eac8719702d280b8d380b337140a40952068063bb689f0ccdbb6095d8a"
+    },
+    {
+      "bytes": 240100,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/cpu.xml",
+      "root": "R",
+      "sha256": "2174a4150565431267d63c7e03f2d5872ec45458756d3daf57ac0fe5ddc49b6c"
+    },
+    {
+      "bytes": 206,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/focus.log",
+      "root": "R",
+      "sha256": "3b2148acb8f998d78d98030c546a3ae74a0a7941016ced3275c706990dde17d8"
+    },
+    {
+      "bytes": 605,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/focus.xml",
+      "root": "R",
+      "sha256": "08cc6f7e7830fe03a773a4b0a95473c376bfc9bc66cb08f54301627870e3a768"
+    },
+    {
+      "bytes": 10632,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/install.patch",
+      "root": "R",
+      "sha256": "1bc0758e3e0fcb73a7d59c5082961f16210362b0bfbfa5ff9376c7a71671c120"
+    },
+    {
+      "bytes": 3278,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/install.py",
+      "root": "R",
+      "sha256": "29a5619a254232782e8de19c2971be3599c84f085b0e2a8e4699fd8665670135"
+    },
+    {
+      "bytes": 232,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/mypy.log",
+      "root": "R",
+      "sha256": "3737d767e22d4bd2354915efa8424274cf7bf920275b8aa72276aba96e4285a7"
+    },
+    {
+      "bytes": 571,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/physical/foreign-priority.json",
+      "root": "R",
+      "sha256": "d79772b44b4ffbd12622ac0d41c3bd193a42a23a0b71bcf3b2ecb2426cb29a14"
+    },
+    {
+      "bytes": 570,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/physical/foreign-uniform.json",
+      "root": "R",
+      "sha256": "30e23b44135433f9a90bd3ba2bfaed4440f83377dfb0fa8dc9eca9ec9737338a"
+    },
+    {
+      "bytes": 603,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/physical/switch-priority.json",
+      "root": "R",
+      "sha256": "bdf4230887847a27fb692513e6bb6ddd4ed99350d75b58b379f0884187ccced8"
+    },
+    {
+      "bytes": 602,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/physical/switch-uniform.json",
+      "root": "R",
+      "sha256": "e43f33be8bbc2381ab0930a6d80cfdb54830bb4681ef1ab58fa657fcbc7119e0"
+    },
+    {
+      "bytes": 186,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/physical.log",
+      "root": "R",
+      "sha256": "dfb32f5b2bee3dd40b86394d71ff2e328bced69faba693119a8042df3a91d6db"
+    },
+    {
+      "bytes": 2932,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/physical.py",
+      "root": "R",
+      "sha256": "e8a42ef6bd89cd32cadf4a84a3dc234a876bff9d8176c0f0d5c2945bc2494375"
+    },
+    {
+      "bytes": 603,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/physical.sh",
+      "root": "R",
+      "sha256": "56147d9c57e54d645ecdb4affa43e94be05d953bc896ae29895a28f387f84c97"
+    },
+    {
+      "bytes": 578,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/red/foreign-priority.json",
+      "root": "R",
+      "sha256": "f7ef2de60c9f83aa547c8221e23b3696d50283cb9814a7479947fdc5b9119d85"
+    },
+    {
+      "bytes": 577,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/red/foreign-uniform.json",
+      "root": "R",
+      "sha256": "8b7f9dac0ddc0de4c358fc0e808a713b28b0b1fb7aee78da5c6f379b3b0f50fc"
+    },
+    {
+      "bytes": 601,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/red/switch-priority.json",
+      "root": "R",
+      "sha256": "e25888a8dc8fc25c1c989803a276b4a8c21ac7d21c35323cd98a956e1666adce"
+    },
+    {
+      "bytes": 600,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/red/switch-uniform.json",
+      "root": "R",
+      "sha256": "7294547f4f33fd0cd21e399fd3a072271a987d752b33a3be4a10353f6ed51549"
+    },
+    {
+      "bytes": 4337,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/red-focus.log",
+      "root": "R",
+      "sha256": "6a77b3825643d1dceca7d40474814cf37e0a74d1a3c27424ef42645b7ae1ca32"
+    },
+    {
+      "bytes": 4396,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/red-focus.xml",
+      "root": "R",
+      "sha256": "16825a91487357e1b7275e0913072c8fd0b942118c0cacd7c8857987a8b7a22f"
+    },
+    {
+      "bytes": 19,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/ruff.log",
+      "root": "R",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "bytes": 495,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/test.sh",
+      "root": "R",
+      "sha256": "955901292330ed066c75d9204d29a823c64f28256615b7efd463f21dfb54e503"
+    },
+    {
+      "bytes": 1615,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/tree.py",
+      "root": "R",
+      "sha256": "f4dc4531392eb38548e13bc3021a7d838d8bfd9ad88237b1002e0e45dedc2ee3"
+    }
+  ],
+  "scope": "Historical restore attempt 2, including original source-specific result and refusals. Recorded review disposition: original trial without component approval. Scope ends at the adopted ordinary component."
+}

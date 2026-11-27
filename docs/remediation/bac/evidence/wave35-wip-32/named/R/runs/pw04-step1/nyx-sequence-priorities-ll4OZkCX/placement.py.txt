@@ -1,0 +1,49 @@
+import hashlib, json, os, sys
+from pathlib import Path
+from unittest.mock import patch
+import torch
+from townlet.training import sequential_replay_buffer as replay
+from townlet.exploration.rng_custody import process_rng_domain
+from test_recurrent_per import _per, _store, _request, _updates
+
+packet, mode, path = sys.argv[1:]
+manifest = json.loads((Path(packet) / 'candidate.json').read_bytes())
+src = Path(replay.__file__).resolve()
+assert src == Path(packet) / 'source/src/townlet/training/sequential_replay_buffer.py'
+assert hashlib.sha256(src.read_bytes()).hexdigest() == manifest['source_files']['src/townlet/training/sequential_replay_buffer.py']
+owner = _per()
+_store(owner, 4)
+owner.sample_batch(_request(owner, 2), lineage=None)
+ids, errors, mask = _updates(owner, 2, [2., 3., 4., 5.])
+reference = _per()
+_store(reference, 4)
+reference.sample_batch(_request(reference, 2), lineage=None)
+reference.update_priorities(ids, errors, loss_mask=mask)
+if mode in ('ids-only','mixed'):
+    ids = ids.to('cuda:1')
+if mode in ('errors-only','mixed'):
+    errors, mask = errors.to('cuda:0'), mask.to('cuda:0')
+sync = torch.cuda.synchronize
+attempted = []
+fault = RuntimeError('fault after real synchronization')
+def observe(index):
+    sync(index)
+    attempted.append(index)
+    if mode == 'fault' and index == 0:
+        raise fault
+error = None
+try:
+    with patch.object(torch.cuda, 'synchronize', observe):
+        owner.update_priorities(ids, errors, loss_mask=mask)
+except (ValueError, RuntimeError) as exc:
+    error = str(exc)
+result = dict(tree=manifest['candidate_tree'], mode=mode, attempted=attempted, error=error, owner_healthy=owner._replay_healthy,
+              poisoned=process_rng_domain().status()[2], pid=os.getpid(), uuids=[str(torch.cuda.get_device_properties(i).uuid) for i in (0,1)],
+              probe=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
+from test_recurrent_per import _domain
+actual, expected = _domain(owner,2), _domain(reference,2)
+torch.testing.assert_close(actual['priorities'], expected['priorities'], rtol=0, atol=0)
+assert torch.equal(actual['unit_ids'], expected['unit_ids'])
+result['priorities'] = actual['priorities'].tolist()
+assert attempted == {'cpu':[], 'ids-only':[1], 'errors-only':[0], 'mixed':[0,1]}[mode] and error is None
+with Path(path).open('x') as f:json.dump(result,f,indent=2)

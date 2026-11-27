@@ -1,0 +1,16 @@
+from pathlib import Path
+import torch
+from test_replay_rng_custody import _sequence_qualified, _sequence_request
+owner=_sequence_qualified(prioritized=True)
+state=owner.serialize()
+state["priority_state"]["next_unit_id"]=(1<<63)-1
+owner.load_from_serialized(state,lineage=None)
+owner.device=torch.device("cuda:1")
+request=_sequence_request()
+print("plan:", owner._device_plan("sample_batch",(request,),{"lineage":None},admitted=True),flush=True)
+owner.device=torch.device("cpu")
+try: owner.sample_batch(request,lineage=None)
+except ValueError as error:
+    assert 'stable unit identity range exhausted' in str(error)
+    print("public semantic refusal:", error)
+else: raise AssertionError("expected identity exhaustion")

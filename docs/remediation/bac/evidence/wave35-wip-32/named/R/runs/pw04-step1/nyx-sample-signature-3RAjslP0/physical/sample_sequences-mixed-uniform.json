@@ -1,0 +1,31 @@
+{
+  "tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+  "manifest": "63902e6dbfc7184a4c81f7fbc09bfc750e70a9aa6c855d0d6385bf3e392e1de8",
+  "source": "bec7f7bc8ef1f5f4c48fab9c0942f9e236d7aae3ed27f3bb7971461885c22f41",
+  "probe": "d24987e0a69740fd0aab31e1aaafd7c811fbbc9017ef7c62c3b30e9b9b77bd53",
+  "case": "sample_sequences-mixed-uniform",
+  "role": "green",
+  "pid": 1339940,
+  "birth": "124296957",
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "torch": "2.11.0+cu130",
+  "uuids": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "completed": [
+    0,
+    1
+  ],
+  "rows": [
+    2.0,
+    3.0
+  ],
+  "currency_delta": 2,
+  "member": [
+    0,
+    1
+  ],
+  "quarantined": false,
+  "poisoned": false
+}

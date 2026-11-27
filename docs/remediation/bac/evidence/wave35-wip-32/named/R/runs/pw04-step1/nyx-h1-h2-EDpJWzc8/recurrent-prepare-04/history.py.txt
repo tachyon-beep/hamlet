@@ -1,0 +1,51 @@
+import hashlib,json,os,sys
+from pathlib import Path
+from unittest.mock import patch
+import torch
+from townlet.training import historical_checkpoint as history, sequential_replay_buffer as seq
+from test_sequence_history import old_state
+from test_replay_rng_custody import _options
+role,mode=sys.argv[1:]
+p=Path(__file__).resolve().parent
+source=(p if role=='green' else p.parent.parent/'nyx-sample-signature-3RAjslP0')/'source'
+name='src/townlet/training/sequential_replay_buffer.py'
+def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+manifest=json.loads((source.parent/'candidate.json').read_bytes())
+assert Path(seq.__file__).resolve()==(source/name).resolve() and sha(source/name)==manifest['source_files'][name]
+torch.cuda.init();torch.cuda.set_device(0)
+_,old=old_state(True)
+for row in old['episodes']:
+ for k,v in row.items():
+    if type(v) is torch.Tensor:row[k]=v.to('cuda:1')
+if mode=='inspection':
+    owner=seq.SequentialReplayBuffer(10,torch.device('cpu'))
+else:
+    owner=seq.SequentialReplayBuffer.for_replay(10,torch.device('cpu'),options=_options(),action_dim=2,legality_mode='captured')
+owner.device=torch.device('cuda')
+archive=history.archive_standalone_replay(old)
+if mode=='inspection':
+    public=dict(inspection_kind='sequential_replay_inspection',inspection_version=1,legacy_transport=old,historical_archives=[history._record(archive)])
+else:public=old
+real=torch.cuda.synchronize;done=[]
+def sync(index):
+    real(index);done.append(index)
+with patch.object(torch.cuda,'synchronize',sync):
+    if mode=='archive':
+        handle=owner.prepare_archived_import((archive,),expected_obs_dim=2,lineage=None)
+    elif mode=='refuse':
+        try:owner.prepare_for_mode(public,expected_obs_dim=2,requested_mode='recorded_full_resume',lineage=None)
+        except ValueError:pass
+        else:raise AssertionError('historical full resume accepted')
+        handle=None
+    else:
+        handle=owner.prepare_serialized(public,expected_obs_dim=2,lineage=None)
+indices=[]
+if handle is not None:
+    state=owner._prepared_payload(handle)
+    indices=[row['observations'].device.index for row in state.episodes]
+    assert indices==([0] if mode=='inspection' else [])
+    assert len(state.archives)==1 and state.archives[0].source_digest==archive.source_digest
+assert done==(([0,1] if mode=='inspection' else [1]) if role=='green' else []),done
+rec=dict(tree=manifest['candidate_tree'],source=sha(source/name),probe=sha(Path(__file__)),role=role,mode=mode,completed=done,staged=indices,archive_digest=archive.source_digest,pid=os.getpid(),birth=Path('/proc/self/stat').read_text().rsplit(')',1)[1].split()[19],boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),torch=torch.__version__,uuids=[str(torch.cuda.get_device_properties(i).uuid) for i in (0,1)])
+with (p/('history-'+role)/(mode+'.json')).open('x') as f:json.dump(rec,f,indent=2)
+print(role,mode,done,indices)

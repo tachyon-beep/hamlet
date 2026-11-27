@@ -1,0 +1,17 @@
+{
+  "tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "mode": "fault",
+  "attempted": [
+    0,
+    1
+  ],
+  "error": "fault after real synchronization",
+  "owner_healthy": false,
+  "poisoned": true,
+  "pid": 1377407,
+  "uuids": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "probe": "ed9dfbdc0c14d87cf81f354f69d71a6e98fcafdb1843dfacaf4649c69a307f42"
+}

@@ -1,0 +1,64 @@
+{
+  "candidate": {
+    "path": "/home/john/hamlet/runs/pw04-step1/wip32-r179-fgW5XUvT/work/wave35/r179-candidate.json",
+    "bytes": 234990,
+    "sha256": "2d96c6853f68fea16cd2b34de0e8dc5a0c245c31ce0d6a405cd9a170af3c9bb8"
+  },
+  "review_subject": {
+    "path": "/home/john/hamlet/runs/pw04-step1/wip32-r179-fgW5XUvT/work/wave35/WIP32-QUALIFICATION-SUBJECT-v1.json",
+    "bytes": 375142,
+    "sha256": "141c01c5d4759a69c875cca1491d7bee3827154a4df401beec00f67b3c4aebb9"
+  },
+  "contract": {
+    "path": "/home/john/hamlet/runs/pw04-step1/wip32-r179-fgW5XUvT/work/wave35/WIP32-CHECKPOINT-CONTRACT-v1.json",
+    "bytes": 27441,
+    "sha256": "b1ee9f64950c6331a98992eec1b8a0ac4375a9ad4487352b760ffd7e4390c3cc"
+  },
+  "input_groups": {
+    "source_files": 1047,
+    "configs": 573,
+    "artifacts": 13
+  },
+  "cpu": [
+    {
+      "tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+      "broad": {
+        "passed": 11427,
+        "skipped": 28
+      },
+      "coverage": 89.34829765160804,
+      "broad_xml": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/broad.xml",
+        "bytes": 1977239,
+        "sha256": "1290b26a70edab754fe8a98a767cda7d7f21c796bede82ff086ddfa570fdc711"
+      },
+      "standing": {
+        "passed": 11433,
+        "skipped": 38
+      },
+      "shared": 11455,
+      "shared_outcome_changes": 0,
+      "standing_xml": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/result.xml",
+        "bytes": 1982287,
+        "sha256": "796669373f6aa9a1c8a42d6aa4adb442ad07f651022fab5982e850643f7da1ad"
+      }
+    },
+    {
+      "tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+      "broad": {
+        "passed": 11463,
+        "skipped": 28,
+        "failure": 1
+      },
+      "coverage": 89.34575235667835,
+      "broad_xml": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/broad.xml",
+        "bytes": 1986396,
+        "sha256": "452522f6921c3df23e792d9261d0d078372c08bc16f049bb63dc51dbe2b9bf4f"
+      }
+    }
+  ],
+  "validated_pre_review_inputs": 1225,
+  "scope": "Coordinator verification of frozen input bytes and source-specific CPU evidence."
+}

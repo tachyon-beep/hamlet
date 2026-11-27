@@ -1,0 +1,10 @@
+{
+  "parent": "9bbf155e2803643e842ad0ae1d9332597d6a9ce7",
+  "tree": "0aae0dc42cabef339fa5330dfba48f4032fb546a",
+  "patch_sha256": "3cc133d703efdd023fd0671e2f3c2710f7b12debdc766d3df1a40b6546d87b33",
+  "manifest": "44f2fdfc454cb13a7821ba2e78f79801c44ae7211204b4f75b78c32f4807d5da",
+  "changed": [
+    "src/townlet/exploration/rng_custody.py",
+    "tests/test_townlet/regressions/bac/test_rng_cuda_admission.py"
+  ]
+}

@@ -1,0 +1,829 @@
+{
+  "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/adam-adaptive-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/adam-icm-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/adam-q_factory-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/adam-rnd-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 643,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/adam-adaptive-verify.log",
+      "root": "R",
+      "sha256": "791129c88f6d75ae634b8fda550aba8eefe9fe9b78a2f6511beddda1e5ce22c1"
+    },
+    {
+      "bytes": 639,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/adam-icm-verify.log",
+      "root": "R",
+      "sha256": "f3ef3aae097d70afd4aba6c6340f6ce0bfd4e8630b0591f82cfdacbe2bbaa80e"
+    },
+    {
+      "bytes": 645,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/adam-q_factory-verify.log",
+      "root": "R",
+      "sha256": "914cc04a3a2bf5ac92a1158b7f6ec11aa79808b739df6242ad0850b238ec9761"
+    },
+    {
+      "bytes": 639,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/adam-rnd-verify.log",
+      "root": "R",
+      "sha256": "85469e540f6f375c488a17b21d80d23555313a5e6634e838fd8d14d50938289d"
+    },
+    {
+      "bytes": 234994,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/candidate.json",
+      "root": "R",
+      "sha256": "6aecdc566cdff41465373e460e0ecfa00d5f3417d7dc867d929e3006cb1e28b3"
+    },
+    {
+      "bytes": 1724,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/check-cold.py",
+      "root": "R",
+      "sha256": "89e9534957ff512115c342c458f6c7ab14d2352e826d13e3952782b0744f19b9"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-adaptive/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 643,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-adaptive-custody.json",
+      "root": "R",
+      "sha256": "791129c88f6d75ae634b8fda550aba8eefe9fe9b78a2f6511beddda1e5ce22c1"
+    },
+    {
+      "bytes": 1135,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-adaptive-result.json",
+      "root": "R",
+      "sha256": "93a834fe5747e7c6f5a3c1765d8db7c4475b9ac8eb57a8f3c2cfa2588ef6fc3f"
+    },
+    {
+      "bytes": 98,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-adaptive.log",
+      "root": "R",
+      "sha256": "5e3abe1410e15df540f2b4903e34bd7afe69b059b8897bbbb779f25917dd5472"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-icm/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 639,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-icm-custody.json",
+      "root": "R",
+      "sha256": "f3ef3aae097d70afd4aba6c6340f6ce0bfd4e8630b0591f82cfdacbe2bbaa80e"
+    },
+    {
+      "bytes": 1116,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-icm-result.json",
+      "root": "R",
+      "sha256": "7d47fe3219c3d78516e1d0eeba727653e60a35309610df33e47827c99f5d8a7f"
+    },
+    {
+      "bytes": 98,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-icm.log",
+      "root": "R",
+      "sha256": "31f2b12d852981175b117bcecb0662b3991c4d27286072f1b4554ac21ab115c7"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-q_factory/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 645,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-q_factory-custody.json",
+      "root": "R",
+      "sha256": "914cc04a3a2bf5ac92a1158b7f6ec11aa79808b739df6242ad0850b238ec9761"
+    },
+    {
+      "bytes": 1140,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-q_factory-result.json",
+      "root": "R",
+      "sha256": "faf2e2344f76cd4353652871114e496c95c1b853a0b2804c3caf0fe7292630a7"
+    },
+    {
+      "bytes": 98,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-q_factory.log",
+      "root": "R",
+      "sha256": "6262a8e2e6f2ad2d2de112173e9d549955762f82a7ab80d9fb2f247e0426b472"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-rnd/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 639,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-rnd-custody.json",
+      "root": "R",
+      "sha256": "85469e540f6f375c488a17b21d80d23555313a5e6634e838fd8d14d50938289d"
+    },
+    {
+      "bytes": 1116,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-rnd-result.json",
+      "root": "R",
+      "sha256": "60e4f522b419812fe0572790df27fb4105a90d72f8177ef0f18751cacc2ee8ca"
+    },
+    {
+      "bytes": 98,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/adam-rnd.log",
+      "root": "R",
+      "sha256": "cea56812b2feed537d72f533dcd9bbebe462ea81cec364b5fd190dfe7346f2cf"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 291,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody/identity-gw0.json",
+      "root": "R",
+      "sha256": "29b60773d56089def1d0b772ab2ea3c2f1e4b6aa3159ef4b027803b5d5605f23"
+    },
+    {
+      "bytes": 291,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody/identity-gw1.json",
+      "root": "R",
+      "sha256": "201e34c23ca68bd22a33392d0e4f44857b40041243f54a3e343b95cd2b5b56c4"
+    },
+    {
+      "bytes": 291,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody/identity-gw2.json",
+      "root": "R",
+      "sha256": "d73c2d912a6d67fa7a6c12caa6ad8e7f21bb46c31eeaef8fe1f5912e3ac2913c"
+    },
+    {
+      "bytes": 291,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody/identity-gw3.json",
+      "root": "R",
+      "sha256": "a963aa03d1f1d342942e9ef3014cf7fd1492da84d4c5813b4b02fd11f7927503"
+    },
+    {
+      "bytes": 838,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody/spawn-identity-bank_install_poison_completion.json",
+      "root": "R",
+      "sha256": "191aca3aea25b1d0ad6792e0ba0ff2fc09079ac72824f2bcd4e5f913b3b18125"
+    },
+    {
+      "bytes": 835,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody/spawn-identity-bank_restore_poison_cleanup.json",
+      "root": "R",
+      "sha256": "0015a7b4dd55d4078eed95783d4cd6ce2556d1a58de05ad8f5f8cc489dbb0587"
+    },
+    {
+      "bytes": 838,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody/spawn-identity-bank_restore_poison_completion.json",
+      "root": "R",
+      "sha256": "c2e2e518ac1798c72a7a90f5d437287b1144537abacafab69d32b4be878e076d"
+    },
+    {
+      "bytes": 834,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody/spawn-identity-bank_restore_poison_setter.json",
+      "root": "R",
+      "sha256": "57a7abcd1413a2edaf088e923cb9bea0c3b06dad2469a85581231840ad0d0823"
+    },
+    {
+      "bytes": 217,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody/spawn-observation-bank_install_poison_completion.json",
+      "root": "R",
+      "sha256": "49cf6404e2ae5d05c8b317cb9cbea0e9c2f7e2db971bebdce89f0691692ad319"
+    },
+    {
+      "bytes": 214,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody/spawn-observation-bank_restore_poison_cleanup.json",
+      "root": "R",
+      "sha256": "e6bef62653c813480b1e97329dcd03a4f6667772d2650a346f8d7537f4db7635"
+    },
+    {
+      "bytes": 217,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody/spawn-observation-bank_restore_poison_completion.json",
+      "root": "R",
+      "sha256": "ce3372ed479963447f8cead8e85baed882ddddeccde4745d65f99899c647d0bd"
+    },
+    {
+      "bytes": 213,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody/spawn-observation-bank_restore_poison_setter.json",
+      "root": "R",
+      "sha256": "bd5b60ba02040db81f2713381946f50fcde7c6816d7e6045caf9c3e23762c767"
+    },
+    {
+      "bytes": 640,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody-custody.json",
+      "root": "R",
+      "sha256": "67675f5b240361f2119dcdcf043c36a26ceffa2400dad227203e581ed590da68"
+    },
+    {
+      "bytes": 1325,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody-result.json",
+      "root": "R",
+      "sha256": "523031b816bc5cb0fa5b7ae7debdb3e65d897b055989cc5327939b91cef5ebf7"
+    },
+    {
+      "bytes": 555,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/custody.log",
+      "root": "R",
+      "sha256": "04fec8011ee8870d8e8a48e29da1f3a7b33df41f2470a35d52abdc9cddeb24b3"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/direct-checkpoints/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 649,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/direct-checkpoints-custody.json",
+      "root": "R",
+      "sha256": "b4ada45ee2498e7b8c528226da92541dd8d3a1709b0125294d2847ccdeb8c1e0"
+    },
+    {
+      "bytes": 1560,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/direct-checkpoints-result.json",
+      "root": "R",
+      "sha256": "f675ea52d46652b6e01abb76e35bb7faebb40b363fbfff62c54a1c2ac938109c"
+    },
+    {
+      "bytes": 98,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/direct-checkpoints.log",
+      "root": "R",
+      "sha256": "c2a5285fdeedf79fa600f6db9741f5a65ed9e2ef5f029156220272592613ffe1"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/direct-consumers/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 648,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/direct-consumers-custody.json",
+      "root": "R",
+      "sha256": "f4f5ff3a8c07df3e928ce082d5e7b2f47678610f78d0d7c22171418bce8b25c1"
+    },
+    {
+      "bytes": 1761,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/direct-consumers-result.json",
+      "root": "R",
+      "sha256": "e9e098a88718e5a612833b1d4511ee235b8f226e3f01a2611c94ff236fdce7d2"
+    },
+    {
+      "bytes": 100,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/direct-consumers.log",
+      "root": "R",
+      "sha256": "f16708da628339b85874fa951f209964783660d5357735dec303870a47ce3cf0"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/lanes/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 639,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/lanes-custody.json",
+      "root": "R",
+      "sha256": "2266878070c0214d4eccaede20a03087a27096f18c192ae9fad4bcab9456d5e9"
+    },
+    {
+      "bytes": 1474,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/lanes-result.json",
+      "root": "R",
+      "sha256": "3f9b656f0f28ac88d28bbb13a1881e70cff42eae1dbad9d141935682095a9479"
+    },
+    {
+      "bytes": 272,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/lanes.log",
+      "root": "R",
+      "sha256": "76f9e0ea391857c9da5d099e4337a3c27bec40f634af657219f0ea785a39d6c1"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/native-runners/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 291,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/native-runners/identity-gw0.json",
+      "root": "R",
+      "sha256": "29b60773d56089def1d0b772ab2ea3c2f1e4b6aa3159ef4b027803b5d5605f23"
+    },
+    {
+      "bytes": 291,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/native-runners/identity-gw1.json",
+      "root": "R",
+      "sha256": "201e34c23ca68bd22a33392d0e4f44857b40041243f54a3e343b95cd2b5b56c4"
+    },
+    {
+      "bytes": 291,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/native-runners/identity-gw2.json",
+      "root": "R",
+      "sha256": "d73c2d912a6d67fa7a6c12caa6ad8e7f21bb46c31eeaef8fe1f5912e3ac2913c"
+    },
+    {
+      "bytes": 291,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/native-runners/identity-gw3.json",
+      "root": "R",
+      "sha256": "a963aa03d1f1d342942e9ef3014cf7fd1492da84d4c5813b4b02fd11f7927503"
+    },
+    {
+      "bytes": 646,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/native-runners-custody.json",
+      "root": "R",
+      "sha256": "c606c2070cd46f4155efc17d1dbec04a36769fb66faabd583725a495a2524476"
+    },
+    {
+      "bytes": 2082,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/native-runners-result.json",
+      "root": "R",
+      "sha256": "2f589e55ee58c2347fed8a7bbc2f5a3de6c40d8227240a4a89fb390b9dba5971"
+    },
+    {
+      "bytes": 714,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/native-runners.log",
+      "root": "R",
+      "sha256": "7fe7d1940bb58ae90af5cb22c51f0ffca12ae571ef95b1fbc7bea31331983242"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/oracle-cpu/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 643,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/oracle-cpu-custody.json",
+      "root": "R",
+      "sha256": "faecded3b9c7057aa267887801dd05a0e7265ae7524b1bb0ef3a4a1998969c3b"
+    },
+    {
+      "bytes": 1353,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/oracle-cpu-result.json",
+      "root": "R",
+      "sha256": "4bbd15fec0348fe21346ddde44d717f4806852cb20261ac60aa190bef9a45115"
+    },
+    {
+      "bytes": 100,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/oracle-cpu.log",
+      "root": "R",
+      "sha256": "4fc80aa9e15fd6d252d7ce83cbf5d966b1f64cd019a18677c845a305c8a1e709"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/outcomes/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 641,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/outcomes-custody.json",
+      "root": "R",
+      "sha256": "d282eb7d819a2a2bff95a2c083013dc3077e27712f0ee074becd9cecfda2128d"
+    },
+    {
+      "bytes": 1128,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/outcomes-result.json",
+      "root": "R",
+      "sha256": "ceb7cd90ee0cdb7b3da28760dd85c1850c60af3234ee76601c1edf81e06dfc67"
+    },
+    {
+      "bytes": 100,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/outcomes.log",
+      "root": "R",
+      "sha256": "f2b896b1e75c9281d4316f5ff9719229ac79d0cf22c9e9d84029fdad08bea070"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/private-bank/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 645,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/private-bank-custody.json",
+      "root": "R",
+      "sha256": "0cb6688c4e91aca774959934be730ffed9432d1d9cea8d7c619ce0371909163b"
+    },
+    {
+      "bytes": 1071,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/private-bank-result.json",
+      "root": "R",
+      "sha256": "67611a75c918d435436064bbdbe1e109da4a1d38bb874611c7c6b53f10c4db86"
+    },
+    {
+      "bytes": 180,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/private-bank.log",
+      "root": "R",
+      "sha256": "213ae29f9272134046507403786ae68bca6e7c29e99a2370ccfb716591ae5d82"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/scope-cpu/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 291,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/scope-cpu/identity-gw0.json",
+      "root": "R",
+      "sha256": "29b60773d56089def1d0b772ab2ea3c2f1e4b6aa3159ef4b027803b5d5605f23"
+    },
+    {
+      "bytes": 291,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/scope-cpu/identity-gw1.json",
+      "root": "R",
+      "sha256": "201e34c23ca68bd22a33392d0e4f44857b40041243f54a3e343b95cd2b5b56c4"
+    },
+    {
+      "bytes": 291,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/scope-cpu/identity-gw2.json",
+      "root": "R",
+      "sha256": "d73c2d912a6d67fa7a6c12caa6ad8e7f21bb46c31eeaef8fe1f5912e3ac2913c"
+    },
+    {
+      "bytes": 291,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/scope-cpu/identity-gw3.json",
+      "root": "R",
+      "sha256": "a963aa03d1f1d342942e9ef3014cf7fd1492da84d4c5813b4b02fd11f7927503"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/scope-cpu-custody.json",
+      "root": "R",
+      "sha256": "f72850dfbc84c6f1cceb9eaa399aa8c4aaf733801910bc29f5d7801b5d0249fc"
+    },
+    {
+      "bytes": 1387,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/scope-cpu-result.json",
+      "root": "R",
+      "sha256": "bede645acc063f1e23b84c6f8e5ca2e9ed0bcbc1f89e0cfe6cf718c9e8e3016c"
+    },
+    {
+      "bytes": 704,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/scope-cpu.log",
+      "root": "R",
+      "sha256": "41f9a49c2c74efb19df3147c48b9a87eabc447645efa500f026a7b17593a559b"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/sparse_cpu_adam_refusal_preserves_global_rng/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 675,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/sparse_cpu_adam_refusal_preserves_global_rng-custody.json",
+      "root": "R",
+      "sha256": "51a4337fe34d51c787bbbc525b52c853f7fd4243b500c091bc8dc76881eb7d67"
+    },
+    {
+      "bytes": 1222,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/sparse_cpu_adam_refusal_preserves_global_rng-result.json",
+      "root": "R",
+      "sha256": "156b62ce848e4f7e52629c214f24312504477ef5a48704e814d804074f0f6c19"
+    },
+    {
+      "bytes": 958,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/sparse_cpu_adam_refusal_preserves_global_rng.log",
+      "root": "R",
+      "sha256": "ea10ef48292e21982bf76fea714d0ecaed900c8c3045f686a0c2fb0efecd3b5c"
+    },
+    {
+      "bytes": 298,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/stochastic_instance_hook_is_detected_and_removed/identity-controller.json",
+      "root": "R",
+      "sha256": "11e72e74909c9e57792ab7642f8311b662d0f7c1d96f7d7d46d81becd090b105"
+    },
+    {
+      "bytes": 678,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/stochastic_instance_hook_is_detected_and_removed-custody.json",
+      "root": "R",
+      "sha256": "0a724f387fa27271bbb1bd5febb2c204ed2b4638c9fd378c7aac65aca9549deb"
+    },
+    {
+      "bytes": 1237,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/stochastic_instance_hook_is_detected_and_removed-result.json",
+      "root": "R",
+      "sha256": "01728203a1660387d516be8da40032fcd6cd078f7b4bf4535835014d620c013d"
+    },
+    {
+      "bytes": 98,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/stochastic_instance_hook_is_detected_and_removed.log",
+      "root": "R",
+      "sha256": "31f2b12d852981175b117bcecb0662b3991c4d27286072f1b4554ac21ab115c7"
+    },
+    {
+      "bytes": 18541,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold-launch.log",
+      "root": "R",
+      "sha256": "4efe885b7ebace577af392a58d62b97e74d4f1f9d2c68c37de515a9c382fa648"
+    },
+    {
+      "bytes": 12181,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold-spec.json",
+      "root": "R",
+      "sha256": "2f696d386d0196bd92d928e5bcf90a74ad52b6ebf67a9305539f513fe8b61409"
+    },
+    {
+      "bytes": 4638,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold-summary.json",
+      "root": "R",
+      "sha256": "5da1a8b0edd698693b372a17544c4caf36e805d965f582d0421d3c1b08da6f21"
+    },
+    {
+      "bytes": 640,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/custody-verify.log",
+      "root": "R",
+      "sha256": "67675f5b240361f2119dcdcf043c36a26ceffa2400dad227203e581ed590da68"
+    },
+    {
+      "bytes": 649,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/direct-checkpoints-verify.log",
+      "root": "R",
+      "sha256": "b4ada45ee2498e7b8c528226da92541dd8d3a1709b0125294d2847ccdeb8c1e0"
+    },
+    {
+      "bytes": 648,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/direct-consumers-verify.log",
+      "root": "R",
+      "sha256": "f4f5ff3a8c07df3e928ce082d5e7b2f47678610f78d0d7c22171418bce8b25c1"
+    },
+    {
+      "bytes": 639,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/lanes-verify.log",
+      "root": "R",
+      "sha256": "2266878070c0214d4eccaede20a03087a27096f18c192ae9fad4bcab9456d5e9"
+    },
+    {
+      "bytes": 646,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/native-runners-verify.log",
+      "root": "R",
+      "sha256": "c606c2070cd46f4155efc17d1dbec04a36769fb66faabd583725a495a2524476"
+    },
+    {
+      "bytes": 643,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/oracle-cpu-verify.log",
+      "root": "R",
+      "sha256": "faecded3b9c7057aa267887801dd05a0e7265ae7524b1bb0ef3a4a1998969c3b"
+    },
+    {
+      "bytes": 641,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/outcomes-verify.log",
+      "root": "R",
+      "sha256": "d282eb7d819a2a2bff95a2c083013dc3077e27712f0ee074becd9cecfda2128d"
+    },
+    {
+      "bytes": 645,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/private-bank-verify.log",
+      "root": "R",
+      "sha256": "0cb6688c4e91aca774959934be730ffed9432d1d9cea8d7c619ce0371909163b"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/scope-cpu-verify.log",
+      "root": "R",
+      "sha256": "f72850dfbc84c6f1cceb9eaa399aa8c4aaf733801910bc29f5d7801b5d0249fc"
+    },
+    {
+      "bytes": 413,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/adam-adaptive.identity.json",
+      "root": "R",
+      "sha256": "68ae723f1988af177b0fa9b73609dbeda332fd2777ba67c231d8845471610225"
+    },
+    {
+      "bytes": 1418,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/adam-adaptive.log",
+      "root": "R",
+      "sha256": "54252b823cc8a85a6bc2332c013165a51f02c056816e1c50ac8c03ee3858cc53"
+    },
+    {
+      "bytes": 401,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/adam-adaptive.xml",
+      "root": "R",
+      "sha256": "98b4ed08363cf1790cb3e5108f63c3ad80097018c4ea149a6bea27be1c79ef92"
+    },
+    {
+      "bytes": 413,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/adam-icm.identity.json",
+      "root": "R",
+      "sha256": "0ddf161bc183f7614e7ddb78018f00d21809718a968c1a17271edf77c6d223bd"
+    },
+    {
+      "bytes": 1404,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/adam-icm.log",
+      "root": "R",
+      "sha256": "eb163c27ebe225e8024ec633d79b54aa5b9dd2c773948195b484c38f7961424f"
+    },
+    {
+      "bytes": 396,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/adam-icm.xml",
+      "root": "R",
+      "sha256": "1853fed2b9960d464328c06e666e9f624e90af6c08e742ded21a87f55f7d1dec"
+    },
+    {
+      "bytes": 413,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/adam-q_factory.identity.json",
+      "root": "R",
+      "sha256": "67d6a8561b63fc35d9afbefea60c946561925daab88c0f65f259e91f94467de2"
+    },
+    {
+      "bytes": 1424,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/adam-q_factory.log",
+      "root": "R",
+      "sha256": "6a59b107a260268de4e6d9ba860eea683923b12d357c733af3e60fb27706fc27"
+    },
+    {
+      "bytes": 402,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/adam-q_factory.xml",
+      "root": "R",
+      "sha256": "8588069ca91644e84a4d2c06ec8b53bd4e4f682be5ae8e1c095ecc64bd1a5b76"
+    },
+    {
+      "bytes": 413,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/adam-rnd.identity.json",
+      "root": "R",
+      "sha256": "741da35438787d1d724a0577a780f20be7ad5bed505b6784aabafa1d40b2fb79"
+    },
+    {
+      "bytes": 1403,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/adam-rnd.log",
+      "root": "R",
+      "sha256": "9747793072843b9e330b6ed7f080ef8e67e50502005f4f4d26086aa74e12f7d8"
+    },
+    {
+      "bytes": 396,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/adam-rnd.xml",
+      "root": "R",
+      "sha256": "14521c2c5d574c305ff6817a2305711a445f64a19dba419583f5a5ad65edb77e"
+    },
+    {
+      "bytes": 713,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/adam_identity.py",
+      "root": "R",
+      "sha256": "2c95b03766f106625a0a04e99e3eb6ed87342eb0e95e04490632374c631088fb"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/run.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 3277,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/run.py",
+      "root": "R",
+      "sha256": "468bb49791eb68cb791519d6bc7225d2aca4f9a79f3738c86b4d6714302bc0e0"
+    },
+    {
+      "bytes": 413,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/sparse_cpu_adam_refusal_preserves_global_rng.identity.json",
+      "root": "R",
+      "sha256": "6c5e78fe885110eba1a022145c106cd6398e5896af8f3cf35fb724bc2317548d"
+    },
+    {
+      "bytes": 2004,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/sparse_cpu_adam_refusal_preserves_global_rng.log",
+      "root": "R",
+      "sha256": "e0c1a008a257c3108b163d834b84c0c9e87f36e3bb504a9694dbbeb106acc69f"
+    },
+    {
+      "bytes": 394,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/sparse_cpu_adam_refusal_preserves_global_rng.xml",
+      "root": "R",
+      "sha256": "8d8e32205a962b6acd1bfd924fdbc5f815a83eaf5dc23de1ef4551583eee41c6"
+    },
+    {
+      "bytes": 413,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/stochastic_instance_hook_is_detected_and_removed.identity.json",
+      "root": "R",
+      "sha256": "5e75ee36eef426adc6c1e159ccc683290c03e9035919b69ff7c25ff40abc5adb"
+    },
+    {
+      "bytes": 1542,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/stochastic_instance_hook_is_detected_and_removed.log",
+      "root": "R",
+      "sha256": "e42beb464ce41abec75bf31f8c18bb51f3458ed95c9251760d27b35d643bcd1e"
+    },
+    {
+      "bytes": 398,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/stochastic_instance_hook_is_detected_and_removed.xml",
+      "root": "R",
+      "sha256": "a73b909bd69fbf5b7e21dbaef4c2f6cabe0874bc2f6f0b22796132d50cf651ba"
+    },
+    {
+      "bytes": 18513,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/serial-adam-observations/summary.json",
+      "root": "R",
+      "sha256": "904552fbab3899877df72fd67874e211e97373485dbc24d2cf698c7fbf368708"
+    },
+    {
+      "bytes": 675,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/sparse_cpu_adam_refusal_preserves_global_rng-verify.log",
+      "root": "R",
+      "sha256": "51a4337fe34d51c787bbbc525b52c853f7fd4243b500c091bc8dc76881eb7d67"
+    },
+    {
+      "bytes": 678,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/stochastic_instance_hook_is_detected_and_removed-verify.log",
+      "root": "R",
+      "sha256": "0a724f387fa27271bbb1bd5febb2c204ed2b4638c9fd378c7aac65aca9549deb"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/custody-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/direct-checkpoints-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/direct-consumers-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/lanes-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/native-runners-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/oracle-cpu-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/outcomes-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/private-bank-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/scope-cpu-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/sparse_cpu_adam_refusal_preserves_global_rng-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    },
+    {
+      "bytes": 378,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/stochastic_instance_hook_is_detected_and_removed-verify.log",
+      "root": "R",
+      "sha256": "38e22b0ef5212e08f82a886418891e54f4b68c7fe6a18ff994b91cf651724cca"
+    }
+  ],
+  "scope": "First cold execution completed but all 15 independent custody verifications refused the truncated registry. Separate corrected manifest restores the original registry terminator. All 15 fresh verifications passed on the same product tree. Six serial Adam processes separately passed, each collecting one case."
+}

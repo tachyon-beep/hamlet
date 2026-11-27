@@ -1,0 +1,20 @@
+{
+  "tree": "682e5bff4a22209c04f2f8a29d460c458e52c85c",
+  "source": "1b6150e5d7fcf3a411342d1385aedf392584087d9e6aa205666569550c1613cc",
+  "probe": "d0845685241445d30fa9238d87b8cdb2428b7ab8d8d4f6e6229109b0b1930ef7",
+  "role": "green",
+  "mode": "archive",
+  "completed": [
+    1
+  ],
+  "staged": [],
+  "archive_digest": "state-sha256:v1:159c8912671d871550080ec56e8cb7c5db0d8ab862421db279b247530ab05955",
+  "pid": 1327171,
+  "birth": "124279247",
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "torch": "2.11.0+cu130",
+  "uuids": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ]
+}

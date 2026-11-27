@@ -1,5 +1,11 @@
 # BAC evidence index
 
+## 2026-11-28 — WIP32 on Nyx
+
+**PW04 remains on hold.** R179 broad CPU on ef135eec recorded 11,463 passed, 1 failed or errored, 28 skipped and 89.35% coverage. The single failure was the unsupported version-4 replay diagnostic. The corrected cold run passed all 15 independent verifications. Six separate CPU Adam processes passed. All six static guards passed, including defaults at 600/600. The predecessor 8d457a1 standing CPU suite completed with 11,433 passed and 38 skipped. Seven formal CUDA duties and PW04 remain open. [WIP32 record](evidence/wave35-wip-32.json) · [Terminal receipt](evidence/wave35-wip-32/checkpoint-receipt.json)
+
+Four focused recurrent priority cases passed. The first cold attempt completed all jobs, but each independent verifier rejected its source registry record. The retry used a corrected manifest for the same product tree. BAC has qualified 28 of 66 original packages. [Selection plan](evidence/wave35-wip-32/selection-plan.json)
+
 ## 2026-11-28 — WIP31 on Nyx
 
 **PW04 remains on hold.** The R178 candidate `8d457a189cd27aee5f55960b032ae5f9ccf78ed7` passed 11,427 broad CPU tests with 28 skipped and 89.35% branch-inclusive coverage. All 15 cold jobs passed independent verification. The defaults guard recorded 602 allowed occurrences against a ceiling of 600. The standing CPU run was in progress at the freeze. [WIP31 record](evidence/wave35-wip-31.json) · [Terminal receipt](evidence/wave35-wip-31/checkpoint-receipt.json)

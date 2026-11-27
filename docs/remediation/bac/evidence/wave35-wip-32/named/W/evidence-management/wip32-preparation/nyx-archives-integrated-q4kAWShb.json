@@ -1,0 +1,49 @@
+{
+  "candidate_tree": "be7de0ba69bc6e259a9e1f15796b3ca5f4d6f2eb",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 234998,
+      "path": "runs/pw04-step1/nyx-archives-integrated-q4kAWShb/candidate.json",
+      "root": "R",
+      "sha256": "1616a0f39ca9177ece471c0ad4a63a5048dd49c54f69bf409d1f025c6d784fbb"
+    },
+    {
+      "bytes": 216,
+      "path": "runs/pw04-step1/nyx-archives-integrated-q4kAWShb/combine.log",
+      "root": "R",
+      "sha256": "39b17fe5071a380d5dd2144deb8f0dae6fc494402139b47adc58e877e88c56a4"
+    },
+    {
+      "bytes": 1327,
+      "path": "runs/pw04-step1/nyx-archives-integrated-q4kAWShb/combine.py",
+      "root": "R",
+      "sha256": "e2cd6c5b1091f543eba3ef999fe50a4c55b48410afe9404da5dc7813ad759033"
+    },
+    {
+      "bytes": 41,
+      "path": "runs/pw04-step1/nyx-archives-integrated-q4kAWShb/freeze.log",
+      "root": "R",
+      "sha256": "3f5e1897e9b3b7d9f706da6588bf321b19fea4b15a2d16de61c79040105588f3"
+    },
+    {
+      "bytes": 2438,
+      "path": "runs/pw04-step1/nyx-archives-integrated-q4kAWShb/freeze.py",
+      "root": "R",
+      "sha256": "2d0093093ef6a4c3454baddacca3fd08b3dedca2dbd8f27b56b1cdb07140fa77"
+    },
+    {
+      "bytes": 544,
+      "path": "runs/pw04-step1/nyx-archives-integrated-q4kAWShb/identity.json",
+      "root": "R",
+      "sha256": "362c12d486c9b4c1ae8caaea3319d96fbe4e5ab67643b07769d47391fe407726"
+    },
+    {
+      "bytes": 7156,
+      "path": "runs/pw04-step1/nyx-archives-integrated-q4kAWShb/repair.patch",
+      "root": "R",
+      "sha256": "a1abd0469616d60f6976f2dad90cc7706b31439d78c0c1fd53b4f70c17e2eab4"
+    }
+  ],
+  "scope": "Integrated ordinary archived replay checkpoint component."
+}

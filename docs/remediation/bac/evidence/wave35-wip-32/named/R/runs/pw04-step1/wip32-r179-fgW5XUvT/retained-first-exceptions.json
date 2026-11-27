@@ -1,0 +1,1598 @@
+{
+  "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "records": [
+    {
+      "component_tree": "4a80f231e2a096b2fa0f95a0c6a1d4e13bbbc4dc",
+      "first_printed_exception": [
+        "AssertionError",
+        "direct replay did not enter its genuine domain operation"
+      ],
+      "source": {
+        "bytes": 7117,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-01/cpu.log",
+        "root": "R",
+        "sha256": "936a2ac3e6de82ea3973927f135bb13c0b093a41d3c751227abfc6cdf9b2adff"
+      }
+    },
+    {
+      "component_tree": "4a80f231e2a096b2fa0f95a0c6a1d4e13bbbc4dc",
+      "junit_cases": 1382,
+      "junit_failures": [
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_replay_rng_custody",
+          "first_exception": [
+            "AssertionError",
+            "direct replay did not enter its genuine domain operation"
+          ],
+          "message": "AssertionError: direct replay did not enter its genuine domain operation\nassert False\n +  where False = wait(3)\n +    where wait = <threading.Event at 0x72e9f1b0e750: unset>.wait",
+          "name": "test_direct_ambient_sample_waits_for_registered_peer[recurrent]",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 243659,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-01/cpu.xml",
+        "root": "R",
+        "sha256": "f30259232934acd1dbaa38c809e298e5f1a1d4a19d53fa118b1c1a73bd799de7"
+      }
+    },
+    {
+      "component_tree": "4a80f231e2a096b2fa0f95a0c6a1d4e13bbbc4dc",
+      "junit_cases": 5,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 1134,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-01/focus.xml",
+        "root": "R",
+        "sha256": "063f979d7149d2642274d1600176b27877970b898771497fc5334dca23297d5c"
+      }
+    },
+    {
+      "component_tree": "4a80f231e2a096b2fa0f95a0c6a1d4e13bbbc4dc",
+      "first_printed_exception": [
+        "AssertionError",
+        "([0], [0, 1])"
+      ],
+      "source": {
+        "bytes": 1063,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-01/physical.log",
+        "root": "R",
+        "sha256": "16fa1c12375bb1fd2925107d048c9287b0fbeecb10fa71f84f5422010328bde1"
+      }
+    },
+    {
+      "component_tree": "4a80f231e2a096b2fa0f95a0c6a1d4e13bbbc4dc",
+      "first_printed_exception": [
+        "ValueError",
+        "Unsupported sequential replay device route"
+      ],
+      "source": {
+        "bytes": 17329,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-01/red-final.log",
+        "root": "R",
+        "sha256": "859d90c036bf98d850508b966c1cc0bfbefb2d6b09d1ca5c1151c66d0b87682a"
+      }
+    },
+    {
+      "component_tree": "4a80f231e2a096b2fa0f95a0c6a1d4e13bbbc4dc",
+      "junit_cases": 5,
+      "junit_failures": [
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_public_sample_selects_target_only_when_ready[False-sample_sequences]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_public_sample_selects_target_only_when_ready[False-sample_batch]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_public_sample_selects_target_only_when_ready[True-sample_sequences]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_public_sample_selects_target_only_when_ready[True-sample_batch]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_sequence_planner_rejects_opaque_request_fields_before_callbacks",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 17498,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-01/red-final.xml",
+        "root": "R",
+        "sha256": "c58a626fcfb293c6b94580b9009d51b7a93ffbed05d92131f1b0b48d510f1cbd"
+      }
+    },
+    {
+      "component_tree": "4a80f231e2a096b2fa0f95a0c6a1d4e13bbbc4dc",
+      "first_printed_exception": [
+        "ValueError",
+        "Unsupported sequential replay device route"
+      ],
+      "source": {
+        "bytes": 17323,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-01/red.log",
+        "root": "R",
+        "sha256": "4bbfd26c3efa6b83496e0592891797c3d43ac1abab75f100bebbd92c6ea30d46"
+      }
+    },
+    {
+      "component_tree": "4a80f231e2a096b2fa0f95a0c6a1d4e13bbbc4dc",
+      "junit_cases": 5,
+      "junit_failures": [
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_public_sample_selects_target_only_when_ready[False-sample_sequences]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_public_sample_selects_target_only_when_ready[False-sample_batch]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_public_sample_selects_target_only_when_ready[True-sample_sequences]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_public_sample_selects_target_only_when_ready[True-sample_batch]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_sequence_planner_rejects_opaque_request_fields_before_callbacks",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 17498,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-01/red.xml",
+        "root": "R",
+        "sha256": "9d239d42b00f2108a86bd268998b3ed4a4e8afeafabf28c0c84b64210469a38e"
+      }
+    },
+    {
+      "component_tree": "212495e8ceeded0870341c8d1ac6192ed0a33989",
+      "junit_cases": 1382,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 238419,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-02/cpu.xml",
+        "root": "R",
+        "sha256": "3a08eca2fa888836f3b30ad790deb2f9483511ff93aeda741839fd6a72fdb686"
+      }
+    },
+    {
+      "component_tree": "1b4d6f4fe953943e16940dca389a9899542764b1",
+      "junit_cases": 1383,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 238603,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-03/cpu.xml",
+        "root": "R",
+        "sha256": "29aa4f085c1d7c9b678cb6bb1703a1d4e32a01ce4a0804e84038fe2dcb81d9df"
+      }
+    },
+    {
+      "component_tree": "1b4d6f4fe953943e16940dca389a9899542764b1",
+      "junit_cases": 9,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 1808,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-03/focus.xml",
+        "root": "R",
+        "sha256": "04ee8f0a431002b8bd29a6eb1d92f9b0a4946b439188f78de68ec5701e9ea23c"
+      }
+    },
+    {
+      "component_tree": "1b4d6f4fe953943e16940dca389a9899542764b1",
+      "first_printed_exception": [
+        "ValueError",
+        "Unsupported sequential replay device route"
+      ],
+      "source": {
+        "bytes": 20639,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-03/red-final.log",
+        "root": "R",
+        "sha256": "039dca0263ccf7ef6230410bc2b3f45e4abc053acc4e193cbb7d5fcddc8e0a61"
+      }
+    },
+    {
+      "component_tree": "1b4d6f4fe953943e16940dca389a9899542764b1",
+      "junit_cases": 6,
+      "junit_failures": [
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_public_sample_selects_target_only_when_ready[False-sample_sequences]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_public_sample_selects_target_only_when_ready[False-sample_batch]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_public_sample_selects_target_only_when_ready[True-sample_sequences]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_public_sample_selects_target_only_when_ready[True-sample_batch]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_sequence_planner_rejects_opaque_request_fields_before_callbacks",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_restored_priority_identity_exhaustion_refuses_before_allocating_output",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 20871,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-03/red-final.xml",
+        "root": "R",
+        "sha256": "582c202be598a987e894163ee1960112f705a165e852f005970066afd5a7f097"
+      }
+    },
+    {
+      "component_tree": "6a541357eedacb40350a4ca4ade795331e52b1be",
+      "junit_cases": 1389,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 239734,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-04/cpu.xml",
+        "root": "R",
+        "sha256": "6348c6cee50e9a67ada6519b0f7658ad678fc126d05931acb8061f52028428c9"
+      }
+    },
+    {
+      "component_tree": "6a541357eedacb40350a4ca4ade795331e52b1be",
+      "junit_cases": 15,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 2940,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-04/focus.xml",
+        "root": "R",
+        "sha256": "0aad57cdefe949402477621fcf9d9571075acf2c709df6285f05f5b7b87fff87"
+      }
+    },
+    {
+      "component_tree": "6a541357eedacb40350a4ca4ade795331e52b1be",
+      "junit_cases": 12,
+      "junit_failures": [
+        {
+          "classname": "",
+          "first_exception": null,
+          "message": "assert (9, False) == (0, True)\n  \n  At index 0 diff: 9 != 0\n  Use -v to get more diff",
+          "name": "test_refused_sample_arguments_never_compare_caller_metaclasses[planner-batch_size]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": null,
+          "message": "assert (9, False) == (0, True)\n  \n  At index 0 diff: 9 != 0\n  Use -v to get more diff",
+          "name": "test_refused_sample_arguments_never_compare_caller_metaclasses[planner-seq_len]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": null,
+          "message": "assert (27, False) == (0, True)\n  \n  At index 0 diff: 27 != 0\n  Use -v to get more diff",
+          "name": "test_refused_sample_arguments_never_compare_caller_metaclasses[public-batch_size]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": null,
+          "message": "assert (27, False) == (0, True)\n  \n  At index 0 diff: 27 != 0\n  Use -v to get more diff",
+          "name": "test_refused_sample_arguments_never_compare_caller_metaclasses[public-seq_len]",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 8570,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-sample-04/red-focus.xml",
+        "root": "R",
+        "sha256": "568d0359bf7d5c2b605059d3c416b2331615d96f4b0eebb8f74b3a4179511108"
+      }
+    },
+    {
+      "component_tree": "6950edeb032e925235329a8f5242f5227c7a395e",
+      "junit_cases": 1384,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 238787,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-01/cpu.xml",
+        "root": "R",
+        "sha256": "3a10363513eaed7cd46ae5ddae7ca72f7f8dad6a026b1673d40a9439c5a9a0a2"
+      }
+    },
+    {
+      "component_tree": "6950edeb032e925235329a8f5242f5227c7a395e",
+      "junit_cases": 63,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 11191,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-01/focus.xml",
+        "root": "R",
+        "sha256": "82ebfda48cd5a2d8e330adc851992b13340fe74a5955555b3c114a0262f804ef"
+      }
+    },
+    {
+      "component_tree": "6950edeb032e925235329a8f5242f5227c7a395e",
+      "junit_cases": 1,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 423,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-01/install-focus.xml",
+        "root": "R",
+        "sha256": "7a4d8a6b23ef6744528be79a9250246149c5cff95154814a815b3d79dde304c2"
+      }
+    },
+    {
+      "component_tree": "ef539754ea32f2d35f666745b0ab931441cfedca",
+      "junit_cases": 1391,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 240100,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/cpu.xml",
+        "root": "R",
+        "sha256": "2174a4150565431267d63c7e03f2d5872ec45458756d3daf57ac0fe5ddc49b6c"
+      }
+    },
+    {
+      "component_tree": "ef539754ea32f2d35f666745b0ab931441cfedca",
+      "junit_cases": 2,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 605,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/focus.xml",
+        "root": "R",
+        "sha256": "08cc6f7e7830fe03a773a4b0a95473c376bfc9bc66cb08f54301627870e3a768"
+      }
+    },
+    {
+      "component_tree": "ef539754ea32f2d35f666745b0ab931441cfedca",
+      "first_printed_exception": [
+        "AssertionError",
+        "assert device(type='cuda') == device(type='cpu')"
+      ],
+      "source": {
+        "bytes": 4337,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/red-focus.log",
+        "root": "R",
+        "sha256": "6a77b3825643d1dceca7d40474814cf37e0a74d1a3c27424ef42645b7ae1ca32"
+      }
+    },
+    {
+      "component_tree": "ef539754ea32f2d35f666745b0ab931441cfedca",
+      "junit_cases": 2,
+      "junit_failures": [
+        {
+          "classname": "",
+          "first_exception": [
+            "AssertionError",
+            "assert device(type='cuda') == device(type='cpu')"
+          ],
+          "message": "AssertionError: assert device(type='cuda') == device(type='cpu')\n +  where device(type='cpu') = tensor([[1.],\\n        [2.],\\n        [3.]]).device",
+          "name": "test_install_uses_materialized_storage_without_resolving_a_new_destination",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "AssertionError",
+            "assert not ['__class__']"
+          ],
+          "message": "AssertionError: assert not ['__class__']",
+          "name": "test_foreign_install_refuses_before_caller_metaclass_or_handle_callbacks",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 4396,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-02/red-focus.xml",
+        "root": "R",
+        "sha256": "16825a91487357e1b7275e0913072c8fd0b942118c0cacd7c8857987a8b7a22f"
+      }
+    },
+    {
+      "component_tree": "604c9114104249113c3bbdc299e5bdf8b7381864",
+      "junit_cases": 1391,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 240100,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/cpu.xml",
+        "root": "R",
+        "sha256": "1ad9be2774a86df8675332cc73ff74f9ec63897656cc06eecbdb001fae2ac4e1"
+      }
+    },
+    {
+      "component_tree": "5db3d6a7cce831d2b75a8e81f61e9a2887405e27",
+      "junit_cases": 10,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 2148,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-01/controls-retry.xml",
+        "root": "R",
+        "sha256": "5cb1e6daa2e3a25a8a04c75d2895378f49311e47ad3e806c4846c473a1c2f740"
+      }
+    },
+    {
+      "component_tree": "5db3d6a7cce831d2b75a8e81f61e9a2887405e27",
+      "first_printed_exception": [
+        "AssertionError",
+        "assert (device(type='cuda'), ()) == (None, ())"
+      ],
+      "source": {
+        "bytes": 9330,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-01/controls.log",
+        "root": "R",
+        "sha256": "d37b54fe54a65843bcfc326ca4f679a7436c3936c79f52b7a86487c51371f6db"
+      }
+    },
+    {
+      "component_tree": "5db3d6a7cce831d2b75a8e81f61e9a2887405e27",
+      "junit_cases": 10,
+      "junit_failures": [
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_recurrent_prepare_device",
+          "first_exception": [
+            "AssertionError",
+            "assert (device(type='cuda'), ()) == (None, ())"
+          ],
+          "message": "AssertionError: assert (device(type='cuda'), ()) == (None, ())\n  \n  At index 0 diff: device(type='cuda') != None\n  Use -v to get more diff",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_serialized-False]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_recurrent_prepare_device",
+          "first_exception": [
+            "AssertionError",
+            "assert (device(type='cuda'), ()) == (None, ())"
+          ],
+          "message": "AssertionError: assert (device(type='cuda'), ()) == (None, ())\n  \n  At index 0 diff: device(type='cuda') != None\n  Use -v to get more diff",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_serialized-True]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_recurrent_prepare_device",
+          "first_exception": [
+            "AssertionError",
+            "assert (device(type='cuda'), ()) == (None, ())"
+          ],
+          "message": "AssertionError: assert (device(type='cuda'), ()) == (None, ())\n  \n  At index 0 diff: device(type='cuda') != None\n  Use -v to get more diff",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_for_mode-False]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_recurrent_prepare_device",
+          "first_exception": [
+            "AssertionError",
+            "assert (device(type='cuda'), ()) == (None, ())"
+          ],
+          "message": "AssertionError: assert (device(type='cuda'), ()) == (None, ())\n  \n  At index 0 diff: device(type='cuda') != None\n  Use -v to get more diff",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_for_mode-True]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_recurrent_prepare_device",
+          "first_exception": [
+            "AssertionError",
+            "assert (device(type='cuda'), ()) == (None, ())"
+          ],
+          "message": "AssertionError: assert (device(type='cuda'), ()) == (None, ())\n  \n  At index 0 diff: device(type='cuda') != None\n  Use -v to get more diff",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[materialize_validated-False]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_recurrent_prepare_device",
+          "first_exception": [
+            "AssertionError",
+            "assert (device(type='cuda'), ()) == (None, ())"
+          ],
+          "message": "AssertionError: assert (device(type='cuda'), ()) == (None, ())\n  \n  At index 0 diff: device(type='cuda') != None\n  Use -v to get more diff",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[materialize_validated-True]",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 10655,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-01/controls.xml",
+        "root": "R",
+        "sha256": "35bba2395d99a455887272c4efb75acec511410f2789102d60603f2662be9169"
+      }
+    },
+    {
+      "component_tree": "5db3d6a7cce831d2b75a8e81f61e9a2887405e27",
+      "junit_cases": 1401,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 242008,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-01/cpu.xml",
+        "root": "R",
+        "sha256": "d5490fe859291f7508dbb3894a914fc365b65b060476eb05bb93e8a674ae70e3"
+      }
+    },
+    {
+      "component_tree": "5db3d6a7cce831d2b75a8e81f61e9a2887405e27",
+      "junit_cases": 264,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 46765,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-01/focus.xml",
+        "root": "R",
+        "sha256": "a0841fc99472d467775afd23f7fcbcf82dcd71fe03ecf040f3d1e4c3dc18dd8a"
+      }
+    },
+    {
+      "component_tree": "5db3d6a7cce831d2b75a8e81f61e9a2887405e27",
+      "first_printed_exception": [
+        "ValueError",
+        "Unsupported sequential replay device route"
+      ],
+      "source": {
+        "bytes": 34184,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-01/red-controls.log",
+        "root": "R",
+        "sha256": "51e87882d496c55f51582a59c7f5e6b646c1ef6c6c0075ce21c1ce578ca8ae75"
+      }
+    },
+    {
+      "component_tree": "5db3d6a7cce831d2b75a8e81f61e9a2887405e27",
+      "junit_cases": 10,
+      "junit_failures": [
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_serialized-False]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_serialized-True]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_for_mode-False]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_for_mode-True]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[materialize_validated-False]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[materialize_validated-True]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "AssertionError",
+            "assert ['argument eq...ent equality'] == []"
+          ],
+          "message": "AssertionError: assert ['argument eq...ent equality'] == []\n  \n  Left contains 4 more items, first extra item: 'argument equality'\n  Use -v to get more diff",
+          "name": "test_preparation_rejects_foreign_values_before_python_hooks[mode]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "AssertionError",
+            "assert ['argument equality'] == []"
+          ],
+          "message": "AssertionError: assert ['argument equality'] == []\n  \n  Left contains one more item: 'argument equality'\n  Use -v to get more diff",
+          "name": "test_preparation_rejects_foreign_values_before_python_hooks[width]",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 34846,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-01/red-controls.xml",
+        "root": "R",
+        "sha256": "6e387ad286f37449a008c4b292e6ab4b98dcc93e28a6d586e8715c3d05edde4e"
+      }
+    },
+    {
+      "component_tree": "03b2ee4126b367e1e020b621f4eca87354143a94",
+      "junit_cases": 1402,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 242202,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-02/cpu.xml",
+        "root": "R",
+        "sha256": "2d0400b7bfac9424cf1b8fb4b0a6ef13c812c304e15df4d18ea4c6c381bc21c8"
+      }
+    },
+    {
+      "component_tree": "03b2ee4126b367e1e020b621f4eca87354143a94",
+      "junit_cases": 11,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 2342,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-02/focus.xml",
+        "root": "R",
+        "sha256": "a84102626dd2b17c1f964f47779f306e279c006e3131fcac21482f5bdd4e0eba"
+      }
+    },
+    {
+      "component_tree": "03b2ee4126b367e1e020b621f4eca87354143a94",
+      "first_printed_exception": [
+        "ValueError",
+        "Unsupported sequential replay device route"
+      ],
+      "source": {
+        "bytes": 38615,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-02/red-control.log",
+        "root": "R",
+        "sha256": "12aa2a65662ada9c75ba99cf60f54967816037a3a8056b790e4757029a6d2b2a"
+      }
+    },
+    {
+      "component_tree": "03b2ee4126b367e1e020b621f4eca87354143a94",
+      "junit_cases": 11,
+      "junit_failures": [
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_serialized-False]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_serialized-True]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_for_mode-False]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_for_mode-True]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[materialize_validated-False]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[materialize_validated-True]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "AssertionError",
+            "assert ['argument eq...ent equality'] == []"
+          ],
+          "message": "AssertionError: assert ['argument eq...ent equality'] == []\n  \n  Left contains 4 more items, first extra item: 'argument equality'\n  Use -v to get more diff",
+          "name": "test_preparation_rejects_foreign_values_before_python_hooks[mode]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "AssertionError",
+            "assert ['argument equality'] == []"
+          ],
+          "message": "AssertionError: assert ['argument equality'] == []\n  \n  Left contains one more item: 'argument equality'\n  Use -v to get more diff",
+          "name": "test_preparation_rejects_foreign_values_before_python_hooks[width]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_empty_checkpoint_with_read_only_archived_rows_never_requests_active_row_storage",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 39327,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-02/red-control.xml",
+        "root": "R",
+        "sha256": "69cb39bcab2df6f4215e3878c03f115f2bd3ab01b381d5ae607cb85e94759200"
+      }
+    },
+    {
+      "component_tree": "682e5bff4a22209c04f2f8a29d460c458e52c85c",
+      "junit_cases": 1402,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 242202,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-03/cpu.xml",
+        "root": "R",
+        "sha256": "eb67325561356ca9022571fe1c1fc778ef5f97d4e6c1af0b304bf1053a049c16"
+      }
+    },
+    {
+      "component_tree": "a3422e7414e86df54f58ef826f6363e874d5d537",
+      "junit_cases": 1406,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 242882,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-04/cpu.xml",
+        "root": "R",
+        "sha256": "5cd7c04927314f8c6903332d2a072eb3dd8ea2ed3a339e80a6c119ebf28001f2"
+      }
+    },
+    {
+      "component_tree": "a3422e7414e86df54f58ef826f6363e874d5d537",
+      "junit_cases": 11,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 2342,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-04/focus.xml",
+        "root": "R",
+        "sha256": "62a05eff926fea51ddb45ab90a7efff63b3f5e91c7b158d9355e8aae5112c1e0"
+      }
+    },
+    {
+      "component_tree": "a3422e7414e86df54f58ef826f6363e874d5d537",
+      "first_printed_exception": [
+        "ValueError",
+        "Unsupported sequential replay device route"
+      ],
+      "source": {
+        "bytes": 38900,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-04/red-control.log",
+        "root": "R",
+        "sha256": "d4d7a9ef4cd87114cf55ffcca587e921dbc664c102f1caa30a9c22a758237f1f"
+      }
+    },
+    {
+      "component_tree": "a3422e7414e86df54f58ef826f6363e874d5d537",
+      "junit_cases": 11,
+      "junit_failures": [
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_serialized-False]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_serialized-True]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_for_mode-False]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[prepare_for_mode-True]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[materialize_validated-False]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_nonempty_retained_restore_is_the_only_destination_allocation[materialize_validated-True]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "AssertionError",
+            "assert ['argument eq...ent equality'] == []"
+          ],
+          "message": "AssertionError: assert ['argument eq...ent equality'] == []\n  \n  Left contains 4 more items, first extra item: 'argument equality'\n  Use -v to get more diff",
+          "name": "test_preparation_rejects_foreign_values_before_python_hooks[mode]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "AssertionError",
+            "assert ['argument equality'] == []"
+          ],
+          "message": "AssertionError: assert ['argument equality'] == []\n  \n  Left contains one more item: 'argument equality'\n  Use -v to get more diff",
+          "name": "test_preparation_rejects_foreign_values_before_python_hooks[width]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "",
+          "first_exception": [
+            "ValueError",
+            "Unsupported sequential replay device route"
+          ],
+          "message": "ValueError: Unsupported sequential replay device route",
+          "name": "test_empty_checkpoint_with_read_only_archived_rows_never_requests_active_row_storage",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 39612,
+        "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-prepare-04/red-control.xml",
+        "root": "R",
+        "sha256": "97e6f6796a0a98ee0f91f34e647570e5e6ca4a89e4b11a07c0936f2d42fd9b16"
+      }
+    },
+    {
+      "component_tree": "9bbf155e2803643e842ad0ae1d9332597d6a9ce7",
+      "junit_cases": 266,
+      "junit_failures": [],
+      "junit_skipped": 10,
+      "source": {
+        "bytes": 49662,
+        "path": "runs/pw04-step1/nyx-recurrent-defaults-u4JRDGnO/owner.xml",
+        "root": "R",
+        "sha256": "732e6f3ff98049fe672111f99bee8f92821f62bac4f118d23cca9a659b396227"
+      }
+    },
+    {
+      "component_tree": "9bbf155e2803643e842ad0ae1d9332597d6a9ce7",
+      "junit_cases": 8,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 1749,
+        "path": "runs/pw04-step1/nyx-recurrent-defaults-u4JRDGnO/store.xml",
+        "root": "R",
+        "sha256": "c9f798f0c6efcd15c4049d8c5a73c5a75a7ba3511a43f6ea9a1a6aeb949278ca"
+      }
+    },
+    {
+      "component_tree": "0aae0dc42cabef339fa5330dfba48f4032fb546a",
+      "junit_cases": 16,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 2801,
+        "path": "runs/pw04-step1/nyx-all-device-completion-Fz2si3LW/green.xml",
+        "root": "R",
+        "sha256": "b304cd4a4e32a52bcaeaf242d45a7e01c511cd03f9d72c9c88bccc70e3c02d26"
+      }
+    },
+    {
+      "component_tree": "0aae0dc42cabef339fa5330dfba48f4032fb546a",
+      "first_printed_exception": [
+        "AssertionError",
+        "assert 1 == 0"
+      ],
+      "source": {
+        "bytes": 2612,
+        "path": "runs/pw04-step1/nyx-all-device-completion-Fz2si3LW/red.log",
+        "root": "R",
+        "sha256": "63fb8f37a81a2214f566b710712eda485bb5e7af97c2f7dfbcb85a10dabc241c"
+      }
+    },
+    {
+      "component_tree": "0aae0dc42cabef339fa5330dfba48f4032fb546a",
+      "junit_cases": 1,
+      "junit_failures": [
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_rng_cuda_admission",
+          "first_exception": [
+            "AssertionError",
+            "assert 1 == 0"
+          ],
+          "message": "AssertionError: assert 1 == 0\n +  where 1 = <SpawnProcess name='cuda_core_invocation_multiple_completion_errors' pid=36 parent=6 stopped exitcode=1>.exitcode",
+          "name": "test_isolated_poison_protocol[invocation_multiple_completion_errors]",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 1537,
+        "path": "runs/pw04-step1/nyx-all-device-completion-Fz2si3LW/red.xml",
+        "root": "R",
+        "sha256": "c4bf447d2aabf0babf1477af8cca2bece3d499af67558a913ebd393fd8a38f71"
+      }
+    },
+    {
+      "component_tree": "c0fff459562cb5e08484b7541a7f9deb72a89889",
+      "first_printed_exception": [
+        "FileNotFoundError",
+        "[Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/source/.venv/bin/python'"
+      ],
+      "source": {
+        "bytes": 51477,
+        "path": "runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/green.log",
+        "root": "R",
+        "sha256": "03c96c20a6fc9c65950286277514bede1f656ea7410c14dbef73fa0f09fea271"
+      }
+    },
+    {
+      "component_tree": "c0fff459562cb5e08484b7541a7f9deb72a89889",
+      "junit_cases": 540,
+      "junit_failures": [
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_rng_cuda_admission",
+          "first_exception": [
+            "FileNotFoundError",
+            "[Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/source/.venv/bin/python'"
+          ],
+          "message": "FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/source/.venv/bin/python'",
+          "name": "test_fresh_process_canonical_import_order[core]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_rng_cuda_admission",
+          "first_exception": [
+            "FileNotFoundError",
+            "[Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/source/.venv/bin/python'"
+          ],
+          "message": "FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/source/.venv/bin/python'",
+          "name": "test_fresh_process_canonical_import_order[flat]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_rng_cuda_admission",
+          "first_exception": [
+            "FileNotFoundError",
+            "[Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/source/.venv/bin/python'"
+          ],
+          "message": "FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/source/.venv/bin/python'",
+          "name": "test_fresh_process_canonical_import_order[per]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_rng_cuda_admission",
+          "first_exception": [
+            "FileNotFoundError",
+            "[Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/source/.venv/bin/python'"
+          ],
+          "message": "FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/source/.venv/bin/python'",
+          "name": "test_cold_import_probe_faults[preloaded]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_rng_cuda_admission",
+          "first_exception": [
+            "FileNotFoundError",
+            "[Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/source/.venv/bin/python'"
+          ],
+          "message": "FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/source/.venv/bin/python'",
+          "name": "test_cold_import_probe_faults[cuda_touch]",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 7,
+      "source": {
+        "bytes": 144311,
+        "path": "runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/green.xml",
+        "root": "R",
+        "sha256": "1bd78a900bf08a14a6154eb35ed8edaf2f113fa2574f731c14efbdea2eebea48"
+      }
+    },
+    {
+      "component_tree": "c0fff459562cb5e08484b7541a7f9deb72a89889",
+      "first_printed_exception": [
+        "AssertionError",
+        "assert 1 == 0"
+      ],
+      "source": {
+        "bytes": 5903,
+        "path": "runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/red.log",
+        "root": "R",
+        "sha256": "ff7503b44c80cc9c094a209b0e0c4f7e374d4a1dcdb27615bdf11726dc90f673"
+      }
+    },
+    {
+      "component_tree": "c0fff459562cb5e08484b7541a7f9deb72a89889",
+      "junit_cases": 2,
+      "junit_failures": [
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_rng_cuda_admission",
+          "first_exception": [
+            "AssertionError",
+            "assert 1 == 0"
+          ],
+          "message": "AssertionError: assert 1 == 0\n +  where 1 = <SpawnProcess name='cuda_core_invocation_observed_completion_errors' pid=36 parent=6 stopped exitcode=1>.exitcode",
+          "name": "test_isolated_poison_protocol[invocation_observed_completion_errors]",
+          "outcome": "failure"
+        },
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_rng_cuda_admission",
+          "first_exception": [
+            "AssertionError",
+            "assert 1 == 0"
+          ],
+          "message": "AssertionError: assert 1 == 0\n +  where 1 = <SpawnProcess name='cuda_core_invocation_observed_group_error' pid=37 parent=6 stopped exitcode=1>.exitcode",
+          "name": "test_isolated_poison_protocol[invocation_observed_group_error]",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 2811,
+        "path": "runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/red.xml",
+        "root": "R",
+        "sha256": "62080a34c2ff65b96e46520aa605328a0a4fa92b7d424b3c58aa2ab75a92b129"
+      }
+    },
+    {
+      "component_tree": "c0fff459562cb5e08484b7541a7f9deb72a89889",
+      "first_printed_exception": [
+        "AssertionError",
+        "assert 1 == 0"
+      ],
+      "source": {
+        "bytes": 2620,
+        "path": "runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/reentry-red.log",
+        "root": "R",
+        "sha256": "1add98adc3a5260bb123ef736a967596749a4a033249000b7a058ddbc37e20db"
+      }
+    },
+    {
+      "component_tree": "c0fff459562cb5e08484b7541a7f9deb72a89889",
+      "junit_cases": 1,
+      "junit_failures": [
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_rng_cuda_admission",
+          "first_exception": [
+            "AssertionError",
+            "assert 1 == 0"
+          ],
+          "message": "AssertionError: assert 1 == 0\n +  where 1 = <SpawnProcess name='cuda_core_invocation_remaining_device_reentry' pid=35 parent=5 stopped exitcode=1>.exitcode",
+          "name": "test_isolated_poison_protocol[invocation_remaining_device_reentry]",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 1529,
+        "path": "runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/reentry-red.xml",
+        "root": "R",
+        "sha256": "86a7255746ea1c8ef9969b996be9e950dc7d29f19f2b2722c967bcbe318c4b12"
+      }
+    },
+    {
+      "component_tree": "c0fff459562cb5e08484b7541a7f9deb72a89889",
+      "junit_cases": 540,
+      "junit_failures": [],
+      "junit_skipped": 7,
+      "source": {
+        "bytes": 95993,
+        "path": "runs/pw04-step1/nyx-all-device-observer-LPlvJg5y/second.xml",
+        "root": "R",
+        "sha256": "27541705b048e2e92bc7e9d3eb7f4a9a99b0e9d36bf392e4acf85466eef45aaa"
+      }
+    },
+    {
+      "component_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+      "junit_cases": 1405,
+      "junit_failures": [],
+      "junit_skipped": 10,
+      "source": {
+        "bytes": 244979,
+        "path": "runs/pw04-step1/nyx-sample-signature-3RAjslP0/owner-full.xml",
+        "root": "R",
+        "sha256": "3f868d24125e3d7f79394f1efeff2ad78eae717f30389f71d057fd3308100bd9"
+      }
+    },
+    {
+      "component_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+      "junit_cases": 61,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 12331,
+        "path": "runs/pw04-step1/nyx-sample-signature-3RAjslP0/owner.xml",
+        "root": "R",
+        "sha256": "e649fa52a6ba8f118d6300600cb3fd5e7e38b0dc663d0f46928f0f8c0a0aa9c0"
+      }
+    },
+    {
+      "component_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+      "first_printed_exception": [
+        "AssertionError",
+        "([0, 1], [0])"
+      ],
+      "source": {
+        "bytes": 636,
+        "path": "runs/pw04-step1/nyx-sample-signature-3RAjslP0/sample-physical.log",
+        "root": "R",
+        "sha256": "c23cd90991b64d288017c8b6e2d80919a71dcdd231767b53e114cfb935a31920"
+      }
+    },
+    {
+      "component_tree": "7aaa4fbe97f558d0c8561de08049e5905ec4b29d",
+      "first_printed_exception": [
+        "TypeError",
+        "replay_local() missing 1 required keyword-only argument: 'ordinary_serialization'"
+      ],
+      "source": {
+        "bytes": 10638,
+        "path": "runs/pw04-step1/nyx-recurrent-archives-SInFKTiA/attempt-01/cpu.log",
+        "root": "R",
+        "sha256": "260e88d53f5c1dc39baf72024962a4fd2340430837cdc204892c0276ff5964b7"
+      }
+    },
+    {
+      "component_tree": "7aaa4fbe97f558d0c8561de08049e5905ec4b29d",
+      "junit_cases": 335,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 58851,
+        "path": "runs/pw04-step1/nyx-recurrent-archives-SInFKTiA/cpu.xml",
+        "root": "R",
+        "sha256": "562ac9dda5e75a5382c9466b53ea29fb9dcc3252cbaadedb7c7b42ebdea50f2e"
+      }
+    },
+    {
+      "component_tree": "db37930fb837b7538c9f56fb91359e4117a403b8",
+      "junit_cases": 98,
+      "junit_failures": [],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 16067,
+        "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/admission.xml",
+        "root": "R",
+        "sha256": "ff550acca258398105da92f767501c491d858afb3c3c44aef23dd355ce2ca335"
+      }
+    },
+    {
+      "component_tree": "db37930fb837b7538c9f56fb91359e4117a403b8",
+      "junit_cases": 198,
+      "junit_failures": [],
+      "junit_skipped": 8,
+      "source": {
+        "bytes": 37374,
+        "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/owner.xml",
+        "root": "R",
+        "sha256": "065f8b0cad44ab9984ed34cd2300ad0451154cc9f37016e764d4c091c380ebf0"
+      }
+    },
+    {
+      "component_tree": "db37930fb837b7538c9f56fb91359e4117a403b8",
+      "first_printed_exception": [
+        "AssertionError",
+        ""
+      ],
+      "source": {
+        "bytes": 220,
+        "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/red/fault.log",
+        "root": "R",
+        "sha256": "b6021178f71f666cc2fcccf05502bd14874e1cfae01e79e0a325b39b8b88aac2"
+      }
+    },
+    {
+      "component_tree": "db37930fb837b7538c9f56fb91359e4117a403b8",
+      "first_printed_exception": [
+        "AssertionError",
+        ""
+      ],
+      "source": {
+        "bytes": 220,
+        "path": "runs/pw04-step1/nyx-sequence-priorities-ll4OZkCX/red/normal.log",
+        "root": "R",
+        "sha256": "b6021178f71f666cc2fcccf05502bd14874e1cfae01e79e0a325b39b8b88aac2"
+      }
+    },
+    {
+      "component_tree": "cba0f0032bfe1354ca7a2b1abae02345924c2550",
+      "junit_cases": 199,
+      "junit_failures": [],
+      "junit_skipped": 8,
+      "source": {
+        "bytes": 37542,
+        "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/owner.xml",
+        "root": "R",
+        "sha256": "c472fd0f883f8a36e1ecdd508ff85c10c51d31493108d17258611a00c54a64c5"
+      }
+    },
+    {
+      "component_tree": "cba0f0032bfe1354ca7a2b1abae02345924c2550",
+      "first_printed_exception": [
+        "AssertionError",
+        "unclassified length callback"
+      ],
+      "source": {
+        "bytes": 2283,
+        "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/red.log",
+        "root": "R",
+        "sha256": "db1c6a957ec7b25e4e042e50a924128ed691e6baecd70f34cb7db1177065ee37"
+      }
+    },
+    {
+      "component_tree": "cba0f0032bfe1354ca7a2b1abae02345924c2550",
+      "junit_cases": 1,
+      "junit_failures": [
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_recurrent_per",
+          "first_exception": [
+            "AssertionError",
+            "unclassified length callback"
+          ],
+          "message": "AssertionError: unclassified length callback",
+          "name": "test_priority_update_rejects_retained_action_callbacks_before_reading_window_lengths",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 2192,
+        "path": "runs/pw04-step1/nyx-priority-geometry-95PTTMaH/red.xml",
+        "root": "R",
+        "sha256": "30470388c63d664c190c0ae76c4bcfb8b753f061c1321aac984aff86e3479005"
+      }
+    },
+    {
+      "component_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+      "junit_cases": 203,
+      "junit_failures": [],
+      "junit_skipped": 8,
+      "source": {
+        "bytes": 38232,
+        "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/owner.xml",
+        "root": "R",
+        "sha256": "25dfb984ed3075cf50693ae25b4078e13d5a4423124c1b2a1c2ea72c0edbd1a2"
+      }
+    },
+    {
+      "component_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+      "first_printed_exception": [
+        "AssertionError",
+        "unclassified policy comparison"
+      ],
+      "source": {
+        "bytes": 2985,
+        "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/red.log",
+        "root": "R",
+        "sha256": "6bdf7401f28565bd16d73954d09e971e4a2af6911b85f7b1d004af1ed22b9d3d"
+      }
+    },
+    {
+      "component_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+      "junit_cases": 1,
+      "junit_failures": [
+        {
+          "classname": "tests.test_townlet.regressions.bac.test_recurrent_per",
+          "first_exception": [
+            "AssertionError",
+            "unclassified policy comparison"
+          ],
+          "message": "AssertionError: unclassified policy comparison",
+          "name": "test_priority_update_rejects_replaced_policy_without_comparing_its_fields",
+          "outcome": "failure"
+        }
+      ],
+      "junit_skipped": 0,
+      "source": {
+        "bytes": 2906,
+        "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/red.xml",
+        "root": "R",
+        "sha256": "c47132a1ac37878c307b15a14bdea18609f1045b3ba9a6addb5b9cad80ae7310"
+      }
+    },
+    {
+      "component_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+      "first_printed_exception": [
+        "ValueError",
+        "CUDA replay custody requires an explicit initialized device index"
+      ],
+      "source": {
+        "bytes": 1436,
+        "path": "runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda-prepare.log",
+        "root": "R",
+        "sha256": "c8d708497eb990b92fcaa55bc6335b739e9ae261e95bfae5510b18293474ce7d"
+      }
+    },
+    {
+      "component_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+      "first_printed_exception": [
+        "ValueError",
+        "CUDA replay custody requires an explicit initialized device index"
+      ],
+      "source": {
+        "bytes": 1436,
+        "path": "runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda-store.log",
+        "root": "R",
+        "sha256": "c8d708497eb990b92fcaa55bc6335b739e9ae261e95bfae5510b18293474ce7d"
+      }
+    },
+    {
+      "component_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+      "first_printed_exception": [
+        "ValueError",
+        "Initialize explicitly declared RNG devices before registration"
+      ],
+      "source": {
+        "bytes": 2160,
+        "path": "runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda1-prepare.log",
+        "root": "R",
+        "sha256": "4b6836e2317c1e865629e6aa71fa26abdf31b32e9f92675473772ea3595386a8"
+      }
+    },
+    {
+      "component_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+      "first_printed_exception": [
+        "ValueError",
+        "Initialize explicitly declared RNG devices before registration"
+      ],
+      "source": {
+        "bytes": 2160,
+        "path": "runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda1-store.log",
+        "root": "R",
+        "sha256": "4b6836e2317c1e865629e6aa71fa26abdf31b32e9f92675473772ea3595386a8"
+      }
+    },
+    {
+      "component_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+      "first_printed_exception": [
+        "ValueError",
+        "CUDA replay custody requires an explicit initialized device index"
+      ],
+      "source": {
+        "bytes": 1976,
+        "path": "runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda-prepare.log",
+        "root": "R",
+        "sha256": "62f22f1c11598344a2d095408712fd1a020b9fe47958098b30db2532d0508cf8"
+      }
+    },
+    {
+      "component_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+      "first_printed_exception": [
+        "ValueError",
+        "CUDA replay custody requires an explicit initialized device index"
+      ],
+      "source": {
+        "bytes": 1976,
+        "path": "runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda-store.log",
+        "root": "R",
+        "sha256": "62f22f1c11598344a2d095408712fd1a020b9fe47958098b30db2532d0508cf8"
+      }
+    },
+    {
+      "component_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+      "first_printed_exception": [
+        "ValueError",
+        "Initialize explicitly declared RNG devices before registration"
+      ],
+      "source": {
+        "bytes": 2700,
+        "path": "runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda1-prepare.log",
+        "root": "R",
+        "sha256": "4e2a1369c039cce2a2c5182322e8529a54058d75d14cdd74ed3e145b4b21e8b8"
+      }
+    },
+    {
+      "component_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+      "first_printed_exception": [
+        "ValueError",
+        "Initialize explicitly declared RNG devices before registration"
+      ],
+      "source": {
+        "bytes": 2700,
+        "path": "runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda1-store.log",
+        "root": "R",
+        "sha256": "4e2a1369c039cce2a2c5182322e8529a54058d75d14cdd74ed3e145b4b21e8b8"
+      }
+    }
+  ],
+  "scope": "Original selected JUnit attempts and each affected node ID; first printed Python exception in selected logs where available. A printed exception alone cannot establish the process failed. Distinct files from overlapping selections remain separate; no aggregate pass total."
+}

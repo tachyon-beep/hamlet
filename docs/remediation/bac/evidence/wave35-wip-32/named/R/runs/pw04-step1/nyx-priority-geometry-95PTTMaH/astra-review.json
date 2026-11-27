@@ -1,0 +1,29 @@
+{
+  "tree": "cba0f0032bfe1354ca7a2b1abae02345924c2550",
+  "identity_sha256": "62566d3c9cf1a9811a06703a13a549784b4ca4514d0b28627a504943117e5967",
+  "decision": "reject public policy callback before scope",
+  "evidence": "3 focused priority_update tests passed, including prior retained action callback. Independent CPU script replaced public owner.replay_options with owner.replay_options.model_copy(update={\"sequence_mode\": Mode(owner.replay_options.sequence_mode)}). Mode subclasses str; __eq__ logged (operand, scope held) and forwarded. Public update returned successfully.",
+  "callback_observations": [
+    [
+      "fixed_full",
+      false
+    ],
+    [
+      "fixed_full",
+      true
+    ],
+    [
+      "fixed_full",
+      true
+    ],
+    [
+      "fixed_full",
+      true
+    ],
+    [
+      "fixed_full",
+      true
+    ]
+  ],
+  "scope": "Public attribute replacement after construction; ordinary construction validates and owns ReplayOptions. Private state tampering outside scope."
+}

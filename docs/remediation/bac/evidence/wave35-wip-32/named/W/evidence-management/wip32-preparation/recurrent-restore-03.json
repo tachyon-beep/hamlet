@@ -1,0 +1,175 @@
+{
+  "candidate_tree": "604c9114104249113c3bbdc299e5bdf8b7381864",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 1815,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/astra-review.json",
+      "root": "R",
+      "sha256": "d76403081543f8ee14da673681d922f29ebe29308e61d7087842d283faacc6c2"
+    },
+    {
+      "bytes": 56,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/black.log",
+      "root": "R",
+      "sha256": "b9cf511501d306d2bd8355ccb165c8ddc0a6fdd62d7c72c4a7b1795cf8934c8c"
+    },
+    {
+      "bytes": 140469,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/candidate.json",
+      "root": "R",
+      "sha256": "e4c920e944ca6ad1483d0eb71a96548c13abfe49ef11ac9152fca695d20ae707"
+    },
+    {
+      "bytes": 1754,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/cpu.log",
+      "root": "R",
+      "sha256": "d4631b54ffe6695b7bfab667e6d8737fc445f64936da9179bbba7f1b322f4300"
+    },
+    {
+      "bytes": 240100,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/cpu.xml",
+      "root": "R",
+      "sha256": "1ad9be2774a86df8675332cc73ff74f9ec63897656cc06eecbdb001fae2ac4e1"
+    },
+    {
+      "bytes": 520,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/failure/priority.json",
+      "root": "R",
+      "sha256": "b8a05ffcaa523b0adff767cde9dc280825b477e0dd1ce496753b1b8ba3d4ab89"
+    },
+    {
+      "bytes": 519,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/failure/uniform.json",
+      "root": "R",
+      "sha256": "9fab9bb057f9dbecb0eec9cec2017a7df122c311dd8bc74f95af2582137ca43f"
+    },
+    {
+      "bytes": 25,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/failure.log",
+      "root": "R",
+      "sha256": "0fb04883ce71e62145cc7c8e5faeeac7aafec21df1b4c212f0c5ebe804947e77"
+    },
+    {
+      "bytes": 2895,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/failure.py",
+      "root": "R",
+      "sha256": "4e66712f185b727a12746f6c4d95dbc36e7eb03bea8f2d64c658c541de49557d"
+    },
+    {
+      "bytes": 441,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/failure.sh",
+      "root": "R",
+      "sha256": "01a32104c540a51a01c85ff2c34ba2260527040732b440c783c8f12c2de340d7"
+    },
+    {
+      "bytes": 10677,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/install.patch",
+      "root": "R",
+      "sha256": "29e0127c3df915712a0a4c224002f10355d56089db3149fb586de8ae9a0cfced"
+    },
+    {
+      "bytes": 42,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/mypy.log",
+      "root": "R",
+      "sha256": "5d4b6d285b77932e3d08212c3b4974d0a803f98ec60408ac6ccf6a063fa6c19e"
+    },
+    {
+      "bytes": 571,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/physical/foreign-priority.json",
+      "root": "R",
+      "sha256": "91adcaf407bbc79ddda7e958fafd2b30b2ffba97d3c9e803d0612828368a24a5"
+    },
+    {
+      "bytes": 570,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/physical/foreign-uniform.json",
+      "root": "R",
+      "sha256": "6358d8dde086637cc584e3d3f929c9e8e8564336d9bc1ad1007aa65faf99878d"
+    },
+    {
+      "bytes": 603,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/physical/switch-priority.json",
+      "root": "R",
+      "sha256": "a6c7cebc6e25d319f71d48389abe7310a22061af57a708385245436c17ee8f5b"
+    },
+    {
+      "bytes": 602,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/physical/switch-uniform.json",
+      "root": "R",
+      "sha256": "91cdd23877c2bbea5016d576397c2781fd4b62f4daafe52a6816483106fd6843"
+    },
+    {
+      "bytes": 186,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/physical.log",
+      "root": "R",
+      "sha256": "dfb32f5b2bee3dd40b86394d71ff2e328bced69faba693119a8042df3a91d6db"
+    },
+    {
+      "bytes": 2932,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/physical.py",
+      "root": "R",
+      "sha256": "e8a42ef6bd89cd32cadf4a84a3dc234a876bff9d8176c0f0d5c2945bc2494375"
+    },
+    {
+      "bytes": 603,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/physical.sh",
+      "root": "R",
+      "sha256": "56147d9c57e54d645ecdb4affa43e94be05d953bc896ae29895a28f387f84c97"
+    },
+    {
+      "bytes": 578,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/red/foreign-priority.json",
+      "root": "R",
+      "sha256": "08718640eb6a0681fa2314470313fdb232b0ecd6e4fc52fc9d48f27091853cef"
+    },
+    {
+      "bytes": 577,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/red/foreign-uniform.json",
+      "root": "R",
+      "sha256": "952ed36723bf7d186b6ae4e72d989f79b5ce9b190d3f681205b845ed158077f4"
+    },
+    {
+      "bytes": 601,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/red/switch-priority.json",
+      "root": "R",
+      "sha256": "82ab9150f9454f50f202d66b12bfea6ddb0213cb8a71701caf281fd9d2c680fe"
+    },
+    {
+      "bytes": 600,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/red/switch-uniform.json",
+      "root": "R",
+      "sha256": "c4ffc1e47e1d3443096cee13db690f67249cec103c3612769e6b8e2e44a48a50"
+    },
+    {
+      "bytes": 7641,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/review-subject.json",
+      "root": "R",
+      "sha256": "7e9636c1403adf8a84729ee834083205f40fef82bb0b007ea9df4d15c7531020"
+    },
+    {
+      "bytes": 19,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/ruff.log",
+      "root": "R",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "bytes": 3365,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/seal.py",
+      "root": "R",
+      "sha256": "50774df525b39bff1bc3e7941e89ec4051af8bda98737a8240aef50acb79b3e6"
+    },
+    {
+      "bytes": 495,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/test.sh",
+      "root": "R",
+      "sha256": "955901292330ed066c75d9204d29a823c64f28256615b7efd463f21dfb54e503"
+    },
+    {
+      "bytes": 1615,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-restore-03/tree.py",
+      "root": "R",
+      "sha256": "f4dc4531392eb38548e13bc3021a7d838d8bfd9ad88237b1002e0e45dedc2ee3"
+    }
+  ],
+  "scope": "Historical restore attempt 3, including original source-specific result and refusals. Recorded review disposition: approve_bounded_integration. Scope ends at the adopted ordinary component."
+}

@@ -1,0 +1,35 @@
+{
+  "tree": "7aaa4fbe97f558d0c8561de08049e5905ec4b29d",
+  "manifest": "c6000fbf93c3d9983f40d392f6250d3bee58e325f2b68b79524d28ebaf4ecc2d",
+  "probe": "84e20a39ca71d3ae4b27efde872ee9662a3415c8330a642ac031336ebad154a4",
+  "family": "uniform",
+  "case": "poison",
+  "role": "green",
+  "completed": [],
+  "returned": false,
+  "device": "cuda:1",
+  "origin_healthy": true,
+  "domain_poisoned": true,
+  "ambient_before": [
+    "94515ae00e5999c4cf6b3eca78f7a74661ba60089fcf30b0b07e3f8c0ae84ca4",
+    "c4b8dc09876ab147e78c9be2b1a7573caa6f8308ef133f66425817267dc98064",
+    "974a110f6820c13c19064126a13ce4942ea77fdd2a5c18082e584a3bf785803c",
+    "61a84c5192e14e0b0b7cf2a98d5f2eb3792c63bd8ee4da109b6a67d68b41e347",
+    "7a1ff1eb7686f8b73885097bffa6588cf271becf6defffb3e5415371624bfb41"
+  ],
+  "ambient_after": [
+    "94515ae00e5999c4cf6b3eca78f7a74661ba60089fcf30b0b07e3f8c0ae84ca4",
+    "c4b8dc09876ab147e78c9be2b1a7573caa6f8308ef133f66425817267dc98064",
+    "974a110f6820c13c19064126a13ce4942ea77fdd2a5c18082e584a3bf785803c",
+    "61a84c5192e14e0b0b7cf2a98d5f2eb3792c63bd8ee4da109b6a67d68b41e347",
+    "7a1ff1eb7686f8b73885097bffa6588cf271becf6defffb3e5415371624bfb41"
+  ],
+  "owned_priority_preserved": true,
+  "pid": 1365255,
+  "birth": "124344488",
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "uuids": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ]
+}

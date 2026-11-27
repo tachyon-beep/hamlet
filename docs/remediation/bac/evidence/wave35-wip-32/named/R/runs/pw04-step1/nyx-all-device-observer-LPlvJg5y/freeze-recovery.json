@@ -1,0 +1,5 @@
+{
+  "reason": "Initial successor invocation used the predecessor helper path. The clone refused the occupied destination before modifying its source. Reconstructed the predecessor patch from its frozen source and verified the original recorded digest. Restored its tree marker/index. Both attempts preserved.",
+  "recovered_patch_sha256": "3cc133d703efdd023fd0671e2f3c2710f7b12debdc766d3df1a40b6546d87b33",
+  "verified_predecessor_tree": "0aae0dc42cabef339fa5330dfba48f4032fb546a"
+}

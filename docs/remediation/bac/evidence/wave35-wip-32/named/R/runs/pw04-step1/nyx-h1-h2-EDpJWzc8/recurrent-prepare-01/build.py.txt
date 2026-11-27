@@ -1,0 +1,101 @@
+from pathlib import Path
+p=Path(__file__).resolve().parent
+file='src/townlet/training/sequential_replay_buffer.py'
+s=(p.parent/'recurrent-restore-02/source'/file).read_text()
+s=s.replace('    HistoricalLegalityUnavailable,','    HistoricalLegalityUnavailable,\n    _ReplayPrefixStopError,').replace('    replay_device_sample,','    replay_device_prepare,\n    replay_device_sample,').replace('    replay_prepare,\n','').replace('@replay_prepare','@replay_device_prepare')
+s=s.replace('if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f"Sequential checkpoint {field} must be an integer; got {value!r}. Regenerate the checkpoint.")','if type(value) is not int:\n            raise ValueError(f"Sequential checkpoint {field} must be an integer. Regenerate the checkpoint.")')
+s=s.replace('            result = ReplayOptions.model_validate(dict(value))','            if any(type(item) is not str for item in value.values()):\n                raise ValueError("qualified replay requires fully resolved string replay_options")\n            result = ReplayOptions.model_validate(dict(value))')
+s=s.replace('if requested_mode not in ("auto",','if type(requested_mode) is not str or requested_mode not in ("auto",')
+s=s.replace('if state.get("replay_kind") != SEQUENTIAL_REPLAY_BUFFER_KIND:', 'if type(state.get("replay_kind")) is not str or state.get("replay_kind") != SEQUENTIAL_REPLAY_BUFFER_KIND:')
+s=s.replace('if replay_kind != SEQUENTIAL_REPLAY_BUFFER_KIND:', 'if type(replay_kind) is not str or replay_kind != SEQUENTIAL_REPLAY_BUFFER_KIND:').replace('f"Sequential checkpoint replay_kind is {replay_kind!r}; expected {SEQUENTIAL_REPLAY_BUFFER_KIND!r}. "', 'f"Sequential checkpoint replay_kind must be {SEQUENTIAL_REPLAY_BUFFER_KIND!r}. "')
+s=s.replace('f"Cannot load sequential checkpoint with format_version {version!r}; supported format_version values are 5, 6 and 7"', '"Cannot load sequential checkpoint with invalid format_version; supported format_version values are 5, 6 and 7"')
+s=s.replace('f"Cannot load sequential buffer checkpoint with format_version {format_version!r}; "', '"Cannot load sequential buffer checkpoint with invalid format_version; "')
+s=s.replace('if dict(initialization) != {"kind": "explicit_factory"}:', 'if set(initialization) != {"kind"} or initialization["kind"] != "explicit_factory":')
+s=s.replace('dict(initialization) != expected\n                or type(initialization.get("source_format_version")) is not int\n                or type(initialization.get("source_replay_kind")) is not str','type(initialization.get("source_format_version")) is not int\n                or type(initialization.get("source_replay_kind")) is not str\n                or dict(initialization) != expected')
+s=s.replace('    def _validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None)', '    def _validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None, prefix: ReplayPrefix)')
+s=s.replace('        _require_plain_payload(state)\n        if not isinstance(state, Mapping):','        if expected_obs_dim is not None:\n            self._require_int(expected_obs_dim, "expected_obs_dim", minimum=1, maximum=_MAX_ID)\n        _require_plain_payload(state)\n        if not isinstance(state, Mapping):')
+s=s.replace('self._validate_serialized(state, expected_obs_dim=expected_obs_dim)', 'self._validate_serialized(state, expected_obs_dim=expected_obs_dim, prefix=ReplayPrefix(planning=False))').replace('self._validate_serialized(owned, expected_obs_dim=None)','self._validate_serialized(owned, expected_obs_dim=None, prefix=ReplayPrefix(planning=False))').replace('validator._validate_serialized(original, expected_obs_dim=expected_obs_dim)','validator._validate_serialized(original, expected_obs_dim=expected_obs_dim, prefix=ReplayPrefix(planning=False))')
+s=s.replace('self._validate_inspection(state, expected_obs_dim=expected_obs_dim)','self._validate_inspection(state, expected_obs_dim=expected_obs_dim, prefix=prefix)').replace('self._validate_legacy_serialized(state, expected_obs_dim=expected_obs_dim)','self._validate_legacy_serialized(state, expected_obs_dim=expected_obs_dim, prefix=prefix)').replace('self._validate_legacy_serialized(state["legacy_transport"], expected_obs_dim=expected_obs_dim)','self._validate_legacy_serialized(state["legacy_transport"], expected_obs_dim=expected_obs_dim, prefix=prefix)')
+start=s.index('    def _validate_legacy_serialized');end=s.index('    def _validated_transport',start)
+part=s[start:end].replace('        expected_obs_dim: int | None,','        expected_obs_dim: int | None,\n        prefix: ReplayPrefix,').replace('shape=(seq_len, obs_dim))','shape=(seq_len, obs_dim), prefix=prefix)').replace('shape=(seq_len,))','shape=(seq_len,), prefix=prefix)').replace('        return _ValidatedLegacyState(num_transitions, tuple(validated_episodes), capacity, history._clone(state))','        prefix.values.append(state)\n        return _ValidatedLegacyState(num_transitions, tuple(validated_episodes), capacity, state if prefix.planning else history._clone(state))')
+s=s[:start]+part+s[end:]
+start=s.index('    def _validate_serialized');end=s.index('    def _validate_inspection',start)
+part=s[start:end].replace('prefix=ReplayPrefix(planning=False),','prefix=prefix,').replace('or bool((ids < 0).any()) or bool((ids[1:] <= ids[:-1]).any())','').replace('if ids.device != rows["observations"].device :','if ids.device != rows["observations"].device:').replace('            first, last = int(ids[0]), int(ids[-1])\n            if first <= last_transition or last >= next_transition:\n                raise ValueError("Sequential transition IDs overlap or exceed their persisted next-ID counter")','''            prefix.require(lambda: not bool((ids < 0).any()) and not bool((ids[1:] <= ids[:-1]).any()), "Sequential transition_ids must be ordered nonnegative int64 real-row IDs", (ids,))
+            last = last_transition
+            if not prefix.planning:
+                first, last = int(ids[0]), int(ids[-1])
+                if first <= last_transition or last >= next_transition:
+                    raise ValueError("Sequential transition IDs overlap or exceed their persisted next-ID counter")''').replace('            episodes.append(self._own_fragment(rows, device=rows["observations"].device))','            prefix.values.append(rows)\n            episodes.append(rows if prefix.planning else self._own_fragment(rows, device=rows["observations"].device))').replace('self._own_archive(history._archive_from_state(record), expected_obs_dim=width) for record','prefix.archive(record, lambda: self._own_archive(history._archive_from_state(record), expected_obs_dim=width)) for record').replace('tuple(episodes), policy)','tuple(episodes), policy, prefix=prefix)')
+s=s[:start]+part+s[end:]
+s=s.replace('def _validate_inspection(self, state: Mapping[str, Any], *, expected_obs_dim: int | None)', 'def _validate_inspection(self, state: Mapping[str, Any], *, expected_obs_dim: int | None, prefix: ReplayPrefix)')
+s=s.replace('        incoming = tuple(history._archive_from_state(record) for record in state["historical_archives"])','''        if prefix.planning:
+            for record in state["historical_archives"]:
+                prefix.archive(record, lambda: None)
+            prefix.values.extend((self._historical_archives, legacy.episodes))
+            return _ValidatedInspectionState(legacy.num_transitions, legacy.episodes, legacy.capacity, ())
+        incoming = tuple(history._archive_from_state(record) for record in state["historical_archives"])''')
+s=s.replace('def _validate_priority(self, payload: object, episodes: tuple[Episode, ...], policy: ReplayOptions)', 'def _validate_priority(self, payload: object, episodes: tuple[Episode, ...], policy: ReplayOptions, *, prefix: ReplayPrefix)')
+s=s.replace('            keys = tuple(self._window_key(window) for window in windows)\n            size = len(keys)','            prefix.values.extend(episode["transition_ids"] for episode, _, _ in windows)\n            keys = () if prefix.planning else tuple(self._window_key(window) for window in windows)\n            size = len(windows)').replace('shape=(size,))\n            if any(item.device', 'shape=(size,), prefix=prefix)\n            if any(item.device').replace('            actual_keys = tuple(tuple(row) for row in key_tensor.tolist())','            if prefix.planning:\n                last_length = length\n                continue\n            actual_keys = tuple(tuple(row) for row in key_tensor.tolist())')
+s=s.replace('    def _validated_transport(self, state: _ValidatedSequentialState)', '    def _validated_transport(self, state: _ValidatedSequentialState, *, prefix: ReplayPrefix)').replace('            original = history._clone(state.original_state)','            prefix.values.append(state.original_state)\n            original = state.original_state if prefix.planning else history._clone(state.original_state)').replace('        episodes = [history._clone(episode) for episode in state.episodes]','''        prefix.values.append(state.episodes)
+        episodes = [dict(episode) if prefix.planning and isinstance(episode, Mapping) else episode for episode in state.episodes] if prefix.planning else [history._clone(episode) for episode in state.episodes]
+
+        def archive_record(archive: history.HistoricalReplayArchive) -> dict[str, Any]:
+            if not prefix.planning:
+                return history._record(archive)
+            values = {field.name: object.__getattribute__(archive, field.name) for field in fields(history.HistoricalReplayArchive)}
+            prefix.values.append(values)
+            return values
+''')
+start=s.index('    def _validated_transport');end=s.index('    def _materialize_serialized',start)
+part=s[start:end].replace('history._record(archive) for archive in state.archives','archive_record(archive) for archive in state.archives').replace('        if state.capacity != self.capacity:', '        if type(state.capacity) is not int or state.capacity != self.capacity or type(state.episodes) is not tuple:')
+s=s[:start]+part+s[end:]
+s=s.replace('self._validated_transport(state)','self._validated_transport(state, prefix=ReplayPrefix(planning=False))')
+start=s.index('    def _materialize_serialized');end=s.index('    def _prepare_serialized',start)
+s=s[:start]+s[start:end].replace('device=self.device','device=self._effective_replay_device')+s[end:]
+s=s.replace('admitted=admitted and route != "load_prepared"','admitted=admitted and route not in ("load_prepared", "prepare_for_mode", "prepare_serialized", "materialize_validated", "prepare_archived_import")')
+i=s.index('        if route == "load_prepared":')
+s=s[:i]+'''        if route in ("prepare_serialized", "prepare_for_mode", "materialize_validated", "prepare_archived_import"):
+            return self._prepare_inventory(route, args, kwargs)
+'''+s[i:]
+i=s.index('    @staticmethod\n    def _check_sequence_counts')
+s=s[:i]+'''    def _prepare_inventory(self, route: str, args: tuple[object, ...], kwargs: Mapping[str, object]) -> tuple[torch.device | None, tuple[object, ...]]:
+        field = "archives" if route == "prepare_archived_import" else "state"
+        keywords = {"lineage"}
+        if route != "materialize_validated":
+            keywords.add("expected_obs_dim")
+        if route == "prepare_for_mode":
+            keywords.add("requested_mode")
+        if len(args) > 1 or set(kwargs) != (keywords if args else keywords | {field}):
+            return None, ()
+        value = self._replay_argument(args, kwargs, 0, field)
+        width = cast(int | None, kwargs.get("expected_obs_dim"))
+        mode = kwargs.get("requested_mode", "auto")
+        prefix = ReplayPrefix(planning=True)
+        try:
+            if route == "prepare_archived_import":
+                self._configuration()
+                _require_plain_archives(value)
+                if width is not None:
+                    self._require_int(width, "expected_obs_dim", minimum=1, maximum=_MAX_ID)
+                if width is not None and self.episodes and self.episodes[0]["observations"].shape[1] != width:
+                    return None, ()
+                return None, (self._historical_archives, value)
+            if type(mode) is not str or mode not in ("auto", "recorded_full_resume", "archived_history_fresh_episode", "inference"):
+                return None, ()
+            if route == "materialize_validated":
+                value = self._validated_transport(cast(_ValidatedSequentialState, value), prefix=prefix)
+            validated = self._validate_serialized(cast(Mapping[str, Any], value), expected_obs_dim=width, prefix=prefix)
+            if isinstance(validated, _ValidatedCapturedState) and mode == "archived_history_fresh_episode":
+                return None, tuple(prefix.values)
+            if isinstance(validated, (_ValidatedLegacyState, _ValidatedInspectionState)) and mode == "recorded_full_resume":
+                return None, tuple(prefix.values)
+            prefix.values.append(self._historical_archives)
+            target = self.device if validated.episodes and not isinstance(validated, _ValidatedLegacyState) else None
+            return target, tuple(prefix.values)
+        except (ValueError, _ReplayPrefixStopError):
+            if prefix.unknown:
+                return self.device, (*prefix.values, value, self._historical_archives)
+            return None, tuple(prefix.values)
+
+'''+s[i:]
+(p/'source'/file).write_text(s)

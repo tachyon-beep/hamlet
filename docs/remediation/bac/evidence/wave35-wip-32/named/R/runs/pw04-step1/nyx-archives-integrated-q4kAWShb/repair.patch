@@ -1,0 +1,114 @@
+diff --git a/src/townlet/exploration/rng_custody.py b/src/townlet/exploration/rng_custody.py
+index cac4ce8bc..31db05ffd 100644
+--- a/src/townlet/exploration/rng_custody.py
++++ b/src/townlet/exploration/rng_custody.py
+@@ -155,6 +155,7 @@ class _LocalCUDADescriptor:
+ SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA = object.__new__(LocalCUDAContract)
+ SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA = object.__new__(LocalCUDAContract)
+ SEQUENTIAL_REPLAY_BUFFER_STORE_CAPTURED_EPISODE_CUDA = object.__new__(LocalCUDAContract)
++SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA = object.__new__(LocalCUDAContract)
+ SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA = object.__new__(LocalCUDAContract)
+ REPLAY_BUFFER_PUSH_CUDA = object.__new__(LocalCUDAContract)
+ REPLAY_BUFFER_PUSH_RECORDED_CUDA = object.__new__(LocalCUDAContract)
+@@ -204,6 +205,14 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
+             True,
+             False,
+         ),
++        SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA: _LocalCUDADescriptor(
++            "sequence",
++            "historical_archives",
++            "none",
++            "Clone and validate retained historical archives on their concrete source devices.",
++            True,
++            False,
++        ),
+         SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA: _LocalCUDADescriptor(
+             "sequence",
+             "serialize",
+diff --git a/src/townlet/training/sequential_replay_buffer.py b/src/townlet/training/sequential_replay_buffer.py
+index c3a84f2ba..ce2b7af7c 100644
+--- a/src/townlet/training/sequential_replay_buffer.py
++++ b/src/townlet/training/sequential_replay_buffer.py
+@@ -312,6 +312,7 @@ class SequentialReplayBuffer(ReplayCustody):
+ 
+     _local_cuda_contracts = MappingProxyType(
+         {
++            "historical_archives": "SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA",
+             "serialize": "SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA",
+             "update_priorities": "SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA",
+             "store_episode": "SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA",
+@@ -1055,6 +1056,9 @@ class SequentialReplayBuffer(ReplayCustody):
+                 # The public method reports argument errors under its mutation scope.
+                 return None, ()
+             return None, sources
++        if route == "historical_archives":
++            _require_plain_archives(self._historical_archives)
++            return None, (self._historical_archives,)
+         _require_plain_payload(self.episodes)
+         _require_plain_archives(self._historical_archives)
+         retained: tuple[object, ...] = (self.episodes, self._historical_archives)
+@@ -2242,7 +2246,7 @@ class SequentialReplayBuffer(ReplayCustody):
+         return owned
+ 
+     @property
+-    @replay_read
++    @replay_local(mutation=False, ordinary_serialization=False)
+     def historical_archives(self) -> tuple[history.HistoricalReplayArchive, ...]:
+         return tuple(self._own_archive(archive, expected_obs_dim=None) for archive in self._historical_archives)
+ 
+diff --git a/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py b/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py
+index fe18b0faa..7d0cd2db5 100644
+--- a/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py
++++ b/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py
+@@ -32,6 +32,7 @@ _ROUTES = (
+     ("sequence", "update_priorities", "SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA", "tensor", torch.Tensor),
+     ("sequence", "store_episode", "SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA", "mapping", Mapping),
+     ("sequence", "store_captured_episode", "SEQUENTIAL_REPLAY_BUFFER_STORE_CAPTURED_EPISODE_CUDA", "mapping", Mapping),
++    ("sequence", "historical_archives", "SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA", "none", type(None)),
+     ("sequence", "serialize", "SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA", "none", type(None)),
+     ("flat", "push", "REPLAY_BUFFER_PUSH_CUDA", "tensor", torch.Tensor),
+     ("flat", "push_recorded", "REPLAY_BUFFER_PUSH_RECORDED_CUDA", "tensor", torch.Tensor),
+@@ -918,3 +919,23 @@ def test_recurrent_store_plain_and_read_only_episode_mappings(family: str) -> No
+     rows["observations"].zero_()
+     copies = owner.serialize()["episodes"]
+     assert len(copies) == 2 and all(torch.equal(row["observations"], expected) for row in copies)
++
++
++def test_recurrent_archive_property_plans_only_its_owned_history() -> None:
++    from test_sequence_history import old_state
++
++    from townlet.training.historical_checkpoint import archive_standalone_replay
++
++    owner, state = old_state(True)
++    archive = archive_standalone_replay(state)
++    owner.load_from_serialized(state, lineage=None)
++    owner.device = torch.device("cuda")
++    selected, inputs = owner._replay_inventory("historical_archives", (), {})
++    assert selected is None and len(inputs) == 1 and inputs[0] is owner._historical_archives
++    version = owner._replay_revision
++    first, second = owner.historical_archives[0], owner.historical_archives[0]
++    assert first.source_digest == second.source_digest == archive.source_digest
++    original = object.__getattribute__(first, "original_state")
++    original["episodes"][0]["observations"].zero_()
++    assert bool(second.original_state["episodes"][0]["observations"].any())
++    assert owner._replay_revision == version
+diff --git a/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py b/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py
+index e1c9f919a..9c334aed2 100644
+--- a/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py
++++ b/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py
+@@ -243,6 +243,7 @@ def test_public_required_signatures_and_empty_manifest(domain: Any, monkeypatch:
+         "SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA": ("sequence", "update_priorities", "tensor"),
+         "SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA": ("sequence", "store_episode", "mapping"),
+         "SEQUENTIAL_REPLAY_BUFFER_STORE_CAPTURED_EPISODE_CUDA": ("sequence", "store_captured_episode", "mapping"),
++        "SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA": ("sequence", "historical_archives", "none"),
+         "SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA": ("sequence", "serialize", "none"),
+         "REPLAY_BUFFER_PUSH_CUDA": ("flat", "push", "tensor"),
+         "REPLAY_BUFFER_PUSH_RECORDED_CUDA": ("flat", "push_recorded", "tensor"),
+@@ -2647,6 +2648,7 @@ rows = [
+     ("SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA", "sequence", "update_priorities", "tensor"),
+     ("SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA", "sequence", "store_episode", "mapping"),
+     ("SEQUENTIAL_REPLAY_BUFFER_STORE_CAPTURED_EPISODE_CUDA", "sequence", "store_captured_episode", "mapping"),
++    ("SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA", "sequence", "historical_archives", "none"),
+     ("SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA", "sequence", "serialize", "none"),
+     ("REPLAY_BUFFER_PUSH_CUDA", "flat", "push", "tensor"),
+     ("REPLAY_BUFFER_PUSH_RECORDED_CUDA", "flat", "push_recorded", "tensor"),

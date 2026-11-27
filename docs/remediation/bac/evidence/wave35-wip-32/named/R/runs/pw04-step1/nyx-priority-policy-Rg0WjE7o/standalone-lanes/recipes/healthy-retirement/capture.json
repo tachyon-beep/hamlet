@@ -1,0 +1,8176 @@
+{
+  "schema": "episode-lanes.capture.v1",
+  "manifest": {
+    "source_root": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source",
+    "revision": "cdc3710b63132920d65a2e9d92e8414f6424b016",
+    "source_sha256": "2518abd59084381203afc27e4fa91eb506337bf6fecd0c4046c36d5d1952d339",
+    "source_stamp": {
+      "revision": "cdc3710b63132920d65a2e9d92e8414f6424b016",
+      "source_sha256": "2518abd59084381203afc27e4fa91eb506337bf6fecd0c4046c36d5d1952d339"
+    },
+    "imported_modules": {
+      "townlet": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/__init__.py",
+      "townlet.vfs.vtc_kernels": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/vtc_kernels.py",
+      "townlet.vfs.access_policy": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/access_policy.py",
+      "townlet.vfs.semantic_type": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/semantic_type.py",
+      "townlet.vfs.schema": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/schema.py",
+      "townlet.config.base": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/base.py",
+      "townlet.numeric": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/numeric.py",
+      "townlet.config.effects_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/effects_config.py",
+      "townlet.config.interaction_type": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/interaction_type.py",
+      "townlet.config.affordances_v2_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/affordances_v2_config.py",
+      "townlet.config.items_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/items_config.py",
+      "townlet.vfs.storage_dtype": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/storage_dtype.py",
+      "townlet.world.expression.ast_nodes": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/world/expression/ast_nodes.py",
+      "townlet.world.expression.history": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/world/expression/history.py",
+      "townlet.world.expression.references": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/world/expression/references.py",
+      "townlet.world.expression.context": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/world/expression/context.py",
+      "townlet.world.expression.evaluator": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/world/expression/evaluator.py",
+      "townlet.world.expression.parser": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/world/expression/parser.py",
+      "townlet.world.expression.functions": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/world/expression/functions.py",
+      "townlet.world.expression.type_checker": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/world/expression/type_checker.py",
+      "townlet.world.expression": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/world/expression/__init__.py",
+      "townlet.world.types.primitive": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/world/types/primitive.py",
+      "townlet.world.types": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/world/types/__init__.py",
+      "townlet.world": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/world/__init__.py",
+      "townlet.config.variables_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/variables_config.py",
+      "townlet.vfs.history": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/history.py",
+      "townlet.vfs.namespace": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/namespace.py",
+      "townlet.vfs.profiles": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/profiles.py",
+      "townlet.vfs.transition_graph": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/transition_graph.py",
+      "townlet.vfs.schema_hashes": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/schema_hashes.py",
+      "townlet.vfs.registry": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/registry.py",
+      "townlet.vfs.random_draws": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/random_draws.py",
+      "townlet.vfs.vtc": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/vtc.py",
+      "townlet.vfs": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/__init__.py",
+      "townlet.config.actions_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/actions_config.py",
+      "townlet.config.bars_v2_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/bars_v2_config.py",
+      "townlet.config.curriculum_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/curriculum_config.py",
+      "townlet.config.curriculum": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/curriculum.py",
+      "townlet.config.environment_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/environment_config.py",
+      "townlet.config.experiment_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/experiment_config.py",
+      "townlet.config.stratum_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/stratum_config.py",
+      "townlet.config.bac_options": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/bac_options.py",
+      "townlet.config.training_v2_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/training_v2_config.py",
+      "townlet.config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/__init__.py",
+      "townlet.config.world_roster": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/world_roster.py",
+      "townlet.determinism": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/determinism.py",
+      "townlet.environment": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/__init__.py",
+      "townlet.config.drive_as_code": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/drive_as_code.py",
+      "townlet.config.exploration_policy": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/exploration_policy.py",
+      "townlet.universe.dto.action_metadata": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/dto/action_metadata.py",
+      "townlet.universe.dto.affordance_metadata": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/dto/affordance_metadata.py",
+      "townlet.universe.dto.meter_metadata": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/dto/meter_metadata.py",
+      "townlet.universe.dto.universe_metadata": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/dto/universe_metadata.py",
+      "townlet.universe.dto": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/dto/__init__.py",
+      "townlet.universe": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/__init__.py",
+      "townlet.environment.env_factory": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/env_factory.py",
+      "townlet.environment.action_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/action_config.py",
+      "townlet.environment.action_builder": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/action_builder.py",
+      "townlet.environment.action_executor": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/action_executor.py",
+      "townlet.environment.action_labels": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/action_labels.py",
+      "townlet.environment.action_mask_builder": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/action_mask_builder.py",
+      "townlet.effects.schema": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/effects/schema.py",
+      "townlet.effects.compiler": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/effects/compiler.py",
+      "townlet.effects.collections": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/effects/collections.py",
+      "townlet.effects.parser": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/effects/parser.py",
+      "townlet.effects.catalog": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/effects/catalog.py",
+      "townlet.effects.context": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/effects/context.py",
+      "townlet.effects.executor": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/effects/executor.py",
+      "townlet.effects.admission": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/effects/admission.py",
+      "townlet.effects.manager": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/effects/manager.py",
+      "townlet.effects": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/effects/__init__.py",
+      "townlet.environment.null_managers": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/null_managers.py",
+      "townlet.environment.affordance_engine": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/affordance_engine.py",
+      "townlet.environment.dac_engine": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/dac_engine.py",
+      "townlet.environment.manual_physical": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/manual_physical.py",
+      "townlet.substrate.base": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/substrate/base.py",
+      "townlet.substrate.aspatial": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/substrate/aspatial.py",
+      "townlet.substrate.continuous": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/substrate/continuous.py",
+      "townlet.substrate.continuousnd": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/substrate/continuousnd.py",
+      "townlet.substrate.grid2d": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/substrate/grid2d.py",
+      "townlet.substrate.grid3d": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/substrate/grid3d.py",
+      "townlet.substrate.gridnd": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/substrate/gridnd.py",
+      "townlet.substrate.factory": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/substrate/factory.py",
+      "townlet.substrate": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/substrate/__init__.py",
+      "townlet.effects.affordance_identity": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/effects/affordance_identity.py",
+      "townlet.universe.error_codes": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/error_codes.py",
+      "townlet.universe.dto.token_spec": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/dto/token_spec.py",
+      "townlet.environment.token_publishers": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/token_publishers.py",
+      "townlet.environment.observation_encoder": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/observation_encoder.py",
+      "townlet.exploration": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/__init__.py",
+      "townlet.exploration.rng_custody": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/rng_custody.py",
+      "townlet.environment.parent_custody": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/parent_custody.py",
+      "townlet.environment.reward_calculator": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/reward_calculator.py",
+      "townlet.items.action_handlers": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/items/action_handlers.py",
+      "townlet.items.instance": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/items/instance.py",
+      "townlet.items.inventory": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/items/inventory.py",
+      "townlet.items.manager": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/items/manager.py",
+      "townlet.items": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/items/__init__.py",
+      "townlet.vfs.evaluator": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/evaluator.py",
+      "townlet.vfs.transition_schedule": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/vfs/transition_schedule.py",
+      "townlet.environment.vectorized_env": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/vectorized_env.py",
+      "townlet.population": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/population/__init__.py",
+      "townlet.agent": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/agent/__init__.py",
+      "townlet.config.brain_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/brain_config.py",
+      "townlet.agent.loss_factory": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/agent/loss_factory.py",
+      "townlet.agent.token_input": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/agent/token_input.py",
+      "townlet.agent.networks": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/agent/networks.py",
+      "townlet.agent.network_factory": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/agent/network_factory.py",
+      "townlet.agent.optimizer_factory": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/agent/optimizer_factory.py",
+      "townlet.curriculum": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/curriculum/__init__.py",
+      "townlet.training": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/training/__init__.py",
+      "townlet.training.episode": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/training/episode.py",
+      "townlet.training.state": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/training/state.py",
+      "townlet.curriculum.base": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/curriculum/base.py",
+      "townlet.exploration.action_selection": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/action_selection.py",
+      "townlet.population.base": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/population/base.py",
+      "townlet.population.runtime_registry": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/population/runtime_registry.py",
+      "townlet.config.effective_run": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/effective_run.py",
+      "townlet.config.presentation_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/presentation_config.py",
+      "townlet.universe.optimization": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/optimization.py",
+      "townlet.universe.token_hashes": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/token_hashes.py",
+      "townlet.universe.compiled": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/compiled.py",
+      "townlet.training.checkpoint_utils": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/training/checkpoint_utils.py",
+      "townlet.training.clock_ledger": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/training/clock_ledger.py",
+      "townlet.training.replay_contract": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/training/replay_contract.py",
+      "townlet.training.historical_checkpoint": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/training/historical_checkpoint.py",
+      "townlet.training.per_sampling": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/training/per_sampling.py",
+      "townlet.training.prioritized_replay_buffer": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/training/prioritized_replay_buffer.py",
+      "townlet.training.q_targets": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/training/q_targets.py",
+      "townlet.training.replay_buffer": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/training/replay_buffer.py",
+      "townlet.training.sequential_replay_buffer": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/training/sequential_replay_buffer.py",
+      "townlet.population.vectorized": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/population/vectorized.py",
+      "townlet.universe.errors": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/errors.py",
+      "townlet.universe.source_map": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/source_map.py",
+      "townlet.universe.stages": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/stages.py",
+      "townlet.universe.declarations": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/declarations.py",
+      "townlet.config.transition_rules_config": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/config/transition_rules_config.py",
+      "townlet.universe.raw_configs_v21": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/raw_configs_v21.py",
+      "townlet.universe.compilers": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/compilers/__init__.py",
+      "townlet.universe.compilers.actions": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/compilers/actions.py",
+      "townlet.universe.compilers.effects": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/compilers/effects.py",
+      "townlet.universe.compilers.metadata": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/compilers/metadata.py",
+      "townlet.universe.compilers.observation": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/compilers/observation.py",
+      "townlet.universe.compilers.optimization": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/compilers/optimization.py",
+      "townlet.universe.compilers.vfs": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/compilers/vfs.py",
+      "townlet.universe.loaders": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/loaders/__init__.py",
+      "townlet.universe.loaders.preflight": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/loaders/preflight.py",
+      "townlet.universe.pipeline": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/pipeline.py",
+      "townlet.universe.validation": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/validation/__init__.py",
+      "townlet.universe.validation.feasibility": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/validation/feasibility.py",
+      "townlet.universe.validation.limits": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/validation/limits.py",
+      "townlet.universe.symbol_table": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/symbol_table.py",
+      "townlet.universe.validation.references": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/validation/references.py",
+      "townlet.environment.substrate_action_validator": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/environment/substrate_action_validator.py",
+      "townlet.universe.validation.semantics": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/validation/semantics.py",
+      "townlet.universe.compiler": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/compiler.py",
+      "townlet.universe.validation.static_access": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/universe/validation/static_access.py",
+      "townlet.effects.scheduler": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/effects/scheduler.py",
+      "townlet.curriculum.adversarial": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/curriculum/adversarial.py",
+      "townlet.curriculum.static": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/curriculum/static.py",
+      "townlet.curriculum.factory": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/curriculum/factory.py",
+      "townlet.exploration.world_curiosity_state": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/world_curiosity_state.py",
+      "townlet.exploration.curiosity_checkpoint": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/curiosity_checkpoint.py",
+      "townlet.exploration.base": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/base.py",
+      "townlet.exploration.rnd": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/rnd.py",
+      "townlet.exploration.adaptive_intrinsic": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/adaptive_intrinsic.py",
+      "townlet.exploration.epsilon_greedy": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/epsilon_greedy.py",
+      "townlet.exploration.count_based": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/count_based.py",
+      "townlet.exploration.icm": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/icm.py",
+      "townlet.exploration.provider_factory": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/provider_factory.py",
+      "townlet.exploration.parent_custody": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/parent_custody.py",
+      "townlet.exploration.scoped_curiosity": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standalone-lanes/source/src/townlet/exploration/scoped_curiosity.py"
+    },
+    "config_inventory": {
+      "authored": {
+        "actions.yaml": "cecb2673d71738c76486f849d4a93f8747cbb958c96b9f07dc0eccd190a4a484",
+        "brain.yaml": "45fd26add306fc29a9ea0b913172e0ed636cf14ad5117bf44b03226011ff22a5",
+        "effects.yaml": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688",
+        "environment.yaml": "dbeab4158d34406cb59da7aeb2b68cd53bce8dea0691cc4c22989bd6947447a4",
+        "experiment.yaml": "5ac85a4c4b82b3c70e0302e34dcbf64baa3e861127aa5425c8f98468cd848105",
+        "items.yaml": "b7e8de3f8a153e7293b713ba81be3a318724d3688ac67df29bd622a302aadd26",
+        "levels/L0_test/affordances.yaml": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c",
+        "levels/L0_test/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
+        "levels/L0_test/curriculum.yaml": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8",
+        "levels/L0_test/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
+        "levels/L0_test/training.yaml": "65e26fec1cb0697806c2767274becbb9cc7af54f3bea0e67ccb0e91934e47674",
+        "stratum.yaml": "9848f77098f4faa2d934dc8284ae37e47b33d34e6fc909187b2fb87b5c7022a8",
+        "variables.yaml": "753a2b8a27eb7a9dc582f1f6c97617302d6c4c20e695f3cfd299f819ddd1cb31"
+      },
+      "effective": {
+        "actions.yaml": "cecb2673d71738c76486f849d4a93f8747cbb958c96b9f07dc0eccd190a4a484",
+        "brain.yaml": "45fd26add306fc29a9ea0b913172e0ed636cf14ad5117bf44b03226011ff22a5",
+        "effects.yaml": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688",
+        "environment.yaml": "dbeab4158d34406cb59da7aeb2b68cd53bce8dea0691cc4c22989bd6947447a4",
+        "experiment.yaml": "5ac85a4c4b82b3c70e0302e34dcbf64baa3e861127aa5425c8f98468cd848105",
+        "items.yaml": "b7e8de3f8a153e7293b713ba81be3a318724d3688ac67df29bd622a302aadd26",
+        "levels/L0_test/affordances.yaml": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c",
+        "levels/L0_test/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
+        "levels/L0_test/curriculum.yaml": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8",
+        "levels/L0_test/drive.yaml": "f9fb9baff939a9fceb8db4d06914b8819a711ef931120fdcf2e69d94b35d2dc6",
+        "levels/L0_test/training.yaml": "7e19dc1d2d4a56ede12dd300920cdb77a986da1a9cffb2de14eefd2180eff7dd",
+        "stratum.yaml": "9848f77098f4faa2d934dc8284ae37e47b33d34e6fc909187b2fb87b5c7022a8",
+        "variables.yaml": "753a2b8a27eb7a9dc582f1f6c97617302d6c4c20e695f3cfd299f819ddd1cb31"
+      }
+    },
+    "config_sha256": "f2991530607e72927dd928ed90edc1c5889ba6d86701da7475f582b3f0b789cd",
+    "instrument_sha256": "6715e906574b6f939f1c8002ae59cd20a619f0740bd00a8d71814777450da3fb",
+    "recipe": "healthy-retirement",
+    "recipe_version": 1,
+    "seed": 42,
+    "device": "cpu",
+    "actions": [
+      [
+        5,
+        5
+      ],
+      [
+        5,
+        5
+      ],
+      [
+        5,
+        5
+      ],
+      [
+        5,
+        5
+      ],
+      [
+        5,
+        5
+      ]
+    ],
+    "action_sha256": "942c824ef3467f91fd53702a2e1a015050c9c1a63513eb9de2e756d664cd40f6",
+    "measured_fields": [
+      "actions",
+      "active_on_entry",
+      "dones",
+      "eligible_observation",
+      "extrinsic",
+      "global_tick",
+      "initial_energy",
+      "intrinsic",
+      "intrinsic_weight",
+      "ledger_active",
+      "ledger_counts",
+      "ledger_live_transitions",
+      "ledger_terminal",
+      "ledger_terminal_counts",
+      "meters",
+      "newly_retired",
+      "newly_terminal",
+      "observations",
+      "reset_counts",
+      "reset_dones",
+      "reset_global_tick",
+      "reset_meters",
+      "reset_observations",
+      "rewards",
+      "shaping",
+      "step_counts",
+      "time_of_day"
+    ]
+  },
+  "readings": [
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        0,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        0,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        0,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        105
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        0,
+        0,
+        "value"
+      ],
+      "value": [
+        1.0,
+        0.4285714328289032,
+        0.2857142984867096,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.5,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        0.1428571492433548,
+        0.5714285969734192,
+        -0.2857142984867096,
+        0.2857142984867096,
+        1.0,
+        0.2857142984867096,
+        1.0,
+        -0.1428571492433548,
+        0.7142857313156128,
+        1.0,
+        0.0,
+        0.0,
+        -0.4285714328289032,
+        -0.2857142984867096,
+        1.0,
+        0.5714285969734192,
+        0.0,
+        0.1428571492433548,
+        -0.2857142984867096,
+        1.0,
+        0.0,
+        0.2857142984867096,
+        -0.4285714328289032,
+        0.0,
+        1.0,
+        1.0,
+        0.7142857313156128,
+        0.5714285969734192,
+        0.4285714328289032,
+        1.0,
+        0.0,
+        0.1428571492433548,
+        -0.4285714328289032,
+        -0.1428571492433548,
+        1.0,
+        0.2857142984867096,
+        0.5714285969734192,
+        -0.1428571492433548,
+        0.2857142984867096,
+        1.0,
+        0.0,
+        0.4285714328289032,
+        -0.4285714328289032,
+        0.1428571492433548,
+        1.0,
+        0.1428571492433548,
+        0.1428571492433548,
+        -0.2857142984867096,
+        -0.1428571492433548,
+        1.0,
+        0.1428571492433548,
+        1.0,
+        -0.2857142984867096,
+        0.7142857313156128,
+        1.0,
+        0.4285714328289032,
+        0.7142857313156128,
+        0.0,
+        0.4285714328289032,
+        1.0,
+        0.7142857313156128,
+        1.0,
+        0.2857142984867096,
+        0.7142857313156128,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        0.4285714328289032,
+        0.5714285969734192,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        0,
+        0,
+        "sha256"
+      ],
+      "value": "04de0dc9cb81b2a493e81d24aa6b387e32a9049f36a65ac3988d5e1886bb57e8"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        0,
+        1,
+        "value"
+      ],
+      "value": [
+        1.0,
+        0.8571428656578064,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.5,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        0.1428571492433548,
+        0.5714285969734192,
+        -0.7142857313156128,
+        -0.4285714328289032,
+        1.0,
+        0.2857142984867096,
+        1.0,
+        -0.5714285969734192,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        -0.8571428656578064,
+        -1.0,
+        1.0,
+        0.5714285969734192,
+        0.0,
+        -0.2857142984867096,
+        -1.0,
+        1.0,
+        0.0,
+        0.2857142984867096,
+        -0.8571428656578064,
+        -0.7142857313156128,
+        1.0,
+        1.0,
+        0.7142857313156128,
+        0.1428571492433548,
+        -0.2857142984867096,
+        1.0,
+        0.0,
+        0.1428571492433548,
+        -0.8571428656578064,
+        -0.8571428656578064,
+        1.0,
+        0.2857142984867096,
+        0.5714285969734192,
+        -0.5714285969734192,
+        -0.4285714328289032,
+        1.0,
+        0.0,
+        0.4285714328289032,
+        -0.8571428656578064,
+        -0.5714285969734192,
+        1.0,
+        0.1428571492433548,
+        0.1428571492433548,
+        -0.7142857313156128,
+        -0.8571428656578064,
+        1.0,
+        0.1428571492433548,
+        1.0,
+        -0.7142857313156128,
+        0.0,
+        1.0,
+        0.4285714328289032,
+        0.7142857313156128,
+        -0.4285714328289032,
+        -0.2857142984867096,
+        1.0,
+        0.7142857313156128,
+        1.0,
+        -0.1428571492433548,
+        0.0,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        0.0,
+        -0.1428571492433548,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        0,
+        1,
+        "sha256"
+      ],
+      "value": "e379439a8a3e8719be8da5da6294ce467d118e404077e476d8ee901264c27bf6"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        0,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        0,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        0,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        8
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        0,
+        0,
+        "value"
+      ],
+      "value": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.0,
+        0.5,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        0,
+        0,
+        "sha256"
+      ],
+      "value": "5c6550d00599bed01ed45a59458ad2158888833d500891c350bf36631795a89c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        0,
+        1,
+        "value"
+      ],
+      "value": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.0,
+        0.5,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        0,
+        1,
+        "sha256"
+      ],
+      "value": "5c6550d00599bed01ed45a59458ad2158888833d500891c350bf36631795a89c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        0,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        0,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        0,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        0,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        0,
+        0,
+        "sha256"
+      ],
+      "value": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        0,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        0,
+        1,
+        "sha256"
+      ],
+      "value": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        0,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        0,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        0,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        0,
+        0,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        0,
+        0,
+        "sha256"
+      ],
+      "value": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        0,
+        1,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        0,
+        1,
+        "sha256"
+      ],
+      "value": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_global_tick",
+        0,
+        -1,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "initial_energy",
+        0,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "initial_energy",
+        0,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "initial_energy",
+        0,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "initial_energy",
+        0,
+        0,
+        "value"
+      ],
+      "value": 1.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "initial_energy",
+        0,
+        1,
+        "value"
+      ],
+      "value": 1.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        1,
+        0,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        1,
+        0,
+        "sha256"
+      ],
+      "value": "f13ee6ed54ea2aae9fc49a9faeb5da6e8ddef0e12ed5d30d35a624ae813e0485"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        1,
+        1,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        1,
+        1,
+        "sha256"
+      ],
+      "value": "f13ee6ed54ea2aae9fc49a9faeb5da6e8ddef0e12ed5d30d35a624ae813e0485"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        105
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        1,
+        0,
+        "value"
+      ],
+      "value": [
+        1.0,
+        0.4285714328289032,
+        0.2857142984867096,
+        0.0,
+        0.0,
+        1.0,
+        0.9900000095367432,
+        0.0,
+        1.0,
+        0.9950000047683716,
+        0.0,
+        1.0,
+        0.9919999837875366,
+        0.0,
+        1.0,
+        0.996999979019165,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.49799999594688416,
+        0.0,
+        1.0,
+        0.9959999918937683,
+        0.0,
+        1.0,
+        0.9940000176429749,
+        0.0,
+        1.0,
+        0.1428571492433548,
+        0.5714285969734192,
+        -0.2857142984867096,
+        0.2857142984867096,
+        1.0,
+        0.2857142984867096,
+        1.0,
+        -0.1428571492433548,
+        0.7142857313156128,
+        1.0,
+        0.0,
+        0.0,
+        -0.4285714328289032,
+        -0.2857142984867096,
+        1.0,
+        0.5714285969734192,
+        0.0,
+        0.1428571492433548,
+        -0.2857142984867096,
+        1.0,
+        0.0,
+        0.2857142984867096,
+        -0.4285714328289032,
+        0.0,
+        1.0,
+        1.0,
+        0.7142857313156128,
+        0.5714285969734192,
+        0.4285714328289032,
+        1.0,
+        0.0,
+        0.1428571492433548,
+        -0.4285714328289032,
+        -0.1428571492433548,
+        1.0,
+        0.2857142984867096,
+        0.5714285969734192,
+        -0.1428571492433548,
+        0.2857142984867096,
+        1.0,
+        0.0,
+        0.4285714328289032,
+        -0.4285714328289032,
+        0.1428571492433548,
+        1.0,
+        0.1428571492433548,
+        0.1428571492433548,
+        -0.2857142984867096,
+        -0.1428571492433548,
+        1.0,
+        0.1428571492433548,
+        1.0,
+        -0.2857142984867096,
+        0.7142857313156128,
+        1.0,
+        0.4285714328289032,
+        0.7142857313156128,
+        0.0,
+        0.4285714328289032,
+        1.0,
+        0.7142857313156128,
+        1.0,
+        0.2857142984867096,
+        0.7142857313156128,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        0.4285714328289032,
+        0.5714285969734192,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        1,
+        0,
+        "sha256"
+      ],
+      "value": "ea48e9618f22173bf7471aa0fc664649e968d43341f98f82d18e501e10cb99ad"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        1,
+        1,
+        "value"
+      ],
+      "value": [
+        1.0,
+        0.8571428656578064,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.9900000095367432,
+        0.0,
+        1.0,
+        0.9950000047683716,
+        0.0,
+        1.0,
+        0.9919999837875366,
+        0.0,
+        1.0,
+        0.996999979019165,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.49799999594688416,
+        0.0,
+        1.0,
+        0.9959999918937683,
+        0.0,
+        1.0,
+        0.9940000176429749,
+        0.0,
+        1.0,
+        0.1428571492433548,
+        0.5714285969734192,
+        -0.7142857313156128,
+        -0.4285714328289032,
+        1.0,
+        0.2857142984867096,
+        1.0,
+        -0.5714285969734192,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        -0.8571428656578064,
+        -1.0,
+        1.0,
+        0.5714285969734192,
+        0.0,
+        -0.2857142984867096,
+        -1.0,
+        1.0,
+        0.0,
+        0.2857142984867096,
+        -0.8571428656578064,
+        -0.7142857313156128,
+        1.0,
+        1.0,
+        0.7142857313156128,
+        0.1428571492433548,
+        -0.2857142984867096,
+        1.0,
+        0.0,
+        0.1428571492433548,
+        -0.8571428656578064,
+        -0.8571428656578064,
+        1.0,
+        0.2857142984867096,
+        0.5714285969734192,
+        -0.5714285969734192,
+        -0.4285714328289032,
+        1.0,
+        0.0,
+        0.4285714328289032,
+        -0.8571428656578064,
+        -0.5714285969734192,
+        1.0,
+        0.1428571492433548,
+        0.1428571492433548,
+        -0.7142857313156128,
+        -0.8571428656578064,
+        1.0,
+        0.1428571492433548,
+        1.0,
+        -0.7142857313156128,
+        0.0,
+        1.0,
+        0.4285714328289032,
+        0.7142857313156128,
+        -0.4285714328289032,
+        -0.2857142984867096,
+        1.0,
+        0.7142857313156128,
+        1.0,
+        -0.1428571492433548,
+        0.0,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        0.0,
+        -0.1428571492433548,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        1,
+        1,
+        "sha256"
+      ],
+      "value": "634050fc20bdeccff79937d86a5dea92d2a103da6b4f8545f23e6d50858be537"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        8
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        1,
+        0,
+        "value"
+      ],
+      "value": [
+        0.9900000095367432,
+        0.9950000047683716,
+        0.9919999837875366,
+        0.996999979019165,
+        0.0,
+        0.49799999594688416,
+        0.9959999918937683,
+        0.9940000176429749
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        1,
+        0,
+        "sha256"
+      ],
+      "value": "46207ccb4cdf458e45005a8adf6c2a882ec6280595f70d809392c3a3ece8a3ff"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        1,
+        1,
+        "value"
+      ],
+      "value": [
+        0.9900000095367432,
+        0.9950000047683716,
+        0.9919999837875366,
+        0.996999979019165,
+        0.0,
+        0.49799999594688416,
+        0.9959999918937683,
+        0.9940000176429749
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        1,
+        1,
+        "sha256"
+      ],
+      "value": "46207ccb4cdf458e45005a8adf6c2a882ec6280595f70d809392c3a3ece8a3ff"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        1,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        1,
+        0,
+        "sha256"
+      ],
+      "value": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        1,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        1,
+        1,
+        "sha256"
+      ],
+      "value": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        1,
+        0,
+        "value"
+      ],
+      "value": 1.0068432092666626
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        1,
+        0,
+        "sha256"
+      ],
+      "value": "3d6a482b733a47541e2cd3bae4559cf1cbaac89fb1ea7a664cf77074172e6cd4"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        1,
+        1,
+        "value"
+      ],
+      "value": 1.002500057220459
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        1,
+        1,
+        "sha256"
+      ],
+      "value": "2ed2038c6a6950d1c4c8d68e99438dd1cf37802a8ff434a080adfb0d251408cb"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        1,
+        0,
+        "value"
+      ],
+      "value": 1
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        1,
+        1,
+        "value"
+      ],
+      "value": 1
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        1,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        1,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        1,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        1,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        1,
+        0,
+        "value"
+      ],
+      "value": 1
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        1,
+        1,
+        "value"
+      ],
+      "value": 1
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        1,
+        0,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        1,
+        1,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        1,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        1,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        1,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        1,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        1,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        1,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        1,
+        0,
+        "value"
+      ],
+      "value": 1.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        1,
+        0,
+        "sha256"
+      ],
+      "value": "e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        1,
+        1,
+        "value"
+      ],
+      "value": 1.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        1,
+        1,
+        "sha256"
+      ],
+      "value": "e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        1,
+        0,
+        "value"
+      ],
+      "value": 1.002500057220459
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        1,
+        0,
+        "sha256"
+      ],
+      "value": "2ed2038c6a6950d1c4c8d68e99438dd1cf37802a8ff434a080adfb0d251408cb"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        1,
+        1,
+        "value"
+      ],
+      "value": 1.002500057220459
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        1,
+        1,
+        "sha256"
+      ],
+      "value": "2ed2038c6a6950d1c4c8d68e99438dd1cf37802a8ff434a080adfb0d251408cb"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        1,
+        0,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        1,
+        0,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        1,
+        1,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        1,
+        1,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        1,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        1,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        1,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        1,
+        0,
+        "value"
+      ],
+      "value": 0.004343145992606878
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        1,
+        0,
+        "sha256"
+      ],
+      "value": "04d9338aaae05f039565bd413b05d6e2d37d99e77a57f079a97d7fd14b7c86b0"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        1,
+        1,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        1,
+        1,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "eligible_observation",
+        1,
+        0,
+        "value"
+      ],
+      "value": "04de0dc9cb81b2a493e81d24aa6b387e32a9049f36a65ac3988d5e1886bb57e8"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "eligible_observation",
+        1,
+        1,
+        "value"
+      ],
+      "value": "e379439a8a3e8719be8da5da6294ce467d118e404077e476d8ee901264c27bf6"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "global_tick",
+        1,
+        -1,
+        "value"
+      ],
+      "value": 1
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "time_of_day",
+        1,
+        -1,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_live_transitions",
+        1,
+        -1,
+        "value"
+      ],
+      "value": 2
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        2,
+        0,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        2,
+        0,
+        "sha256"
+      ],
+      "value": "f13ee6ed54ea2aae9fc49a9faeb5da6e8ddef0e12ed5d30d35a624ae813e0485"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        2,
+        1,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        2,
+        1,
+        "sha256"
+      ],
+      "value": "f13ee6ed54ea2aae9fc49a9faeb5da6e8ddef0e12ed5d30d35a624ae813e0485"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        105
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        2,
+        0,
+        "value"
+      ],
+      "value": [
+        1.0,
+        0.4285714328289032,
+        0.2857142984867096,
+        0.0,
+        0.0,
+        1.0,
+        0.9800000190734863,
+        0.0,
+        1.0,
+        0.9900000095367432,
+        0.0,
+        1.0,
+        0.9839999675750732,
+        0.0,
+        1.0,
+        0.9939999580383301,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.4959999918937683,
+        0.0,
+        1.0,
+        0.9919999837875366,
+        0.0,
+        1.0,
+        0.9880000352859497,
+        0.0,
+        1.0,
+        0.1428571492433548,
+        0.5714285969734192,
+        -0.2857142984867096,
+        0.2857142984867096,
+        1.0,
+        0.2857142984867096,
+        1.0,
+        -0.1428571492433548,
+        0.7142857313156128,
+        1.0,
+        0.0,
+        0.0,
+        -0.4285714328289032,
+        -0.2857142984867096,
+        1.0,
+        0.5714285969734192,
+        0.0,
+        0.1428571492433548,
+        -0.2857142984867096,
+        1.0,
+        0.0,
+        0.2857142984867096,
+        -0.4285714328289032,
+        0.0,
+        1.0,
+        1.0,
+        0.7142857313156128,
+        0.5714285969734192,
+        0.4285714328289032,
+        1.0,
+        0.0,
+        0.1428571492433548,
+        -0.4285714328289032,
+        -0.1428571492433548,
+        1.0,
+        0.2857142984867096,
+        0.5714285969734192,
+        -0.1428571492433548,
+        0.2857142984867096,
+        1.0,
+        0.0,
+        0.4285714328289032,
+        -0.4285714328289032,
+        0.1428571492433548,
+        1.0,
+        0.1428571492433548,
+        0.1428571492433548,
+        -0.2857142984867096,
+        -0.1428571492433548,
+        1.0,
+        0.1428571492433548,
+        1.0,
+        -0.2857142984867096,
+        0.7142857313156128,
+        1.0,
+        0.4285714328289032,
+        0.7142857313156128,
+        0.0,
+        0.4285714328289032,
+        1.0,
+        0.7142857313156128,
+        1.0,
+        0.2857142984867096,
+        0.7142857313156128,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        0.4285714328289032,
+        0.5714285969734192,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        2,
+        0,
+        "sha256"
+      ],
+      "value": "c04b25c66dd16ff292426f682c78351eadede879767cf3258f88cbcd8095906e"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        2,
+        1,
+        "value"
+      ],
+      "value": [
+        1.0,
+        0.8571428656578064,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.9800000190734863,
+        0.0,
+        1.0,
+        0.9900000095367432,
+        0.0,
+        1.0,
+        0.9839999675750732,
+        0.0,
+        1.0,
+        0.9939999580383301,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.4959999918937683,
+        0.0,
+        1.0,
+        0.9919999837875366,
+        0.0,
+        1.0,
+        0.9880000352859497,
+        0.0,
+        1.0,
+        0.1428571492433548,
+        0.5714285969734192,
+        -0.7142857313156128,
+        -0.4285714328289032,
+        1.0,
+        0.2857142984867096,
+        1.0,
+        -0.5714285969734192,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        -0.8571428656578064,
+        -1.0,
+        1.0,
+        0.5714285969734192,
+        0.0,
+        -0.2857142984867096,
+        -1.0,
+        1.0,
+        0.0,
+        0.2857142984867096,
+        -0.8571428656578064,
+        -0.7142857313156128,
+        1.0,
+        1.0,
+        0.7142857313156128,
+        0.1428571492433548,
+        -0.2857142984867096,
+        1.0,
+        0.0,
+        0.1428571492433548,
+        -0.8571428656578064,
+        -0.8571428656578064,
+        1.0,
+        0.2857142984867096,
+        0.5714285969734192,
+        -0.5714285969734192,
+        -0.4285714328289032,
+        1.0,
+        0.0,
+        0.4285714328289032,
+        -0.8571428656578064,
+        -0.5714285969734192,
+        1.0,
+        0.1428571492433548,
+        0.1428571492433548,
+        -0.7142857313156128,
+        -0.8571428656578064,
+        1.0,
+        0.1428571492433548,
+        1.0,
+        -0.7142857313156128,
+        0.0,
+        1.0,
+        0.4285714328289032,
+        0.7142857313156128,
+        -0.4285714328289032,
+        -0.2857142984867096,
+        1.0,
+        0.7142857313156128,
+        1.0,
+        -0.1428571492433548,
+        0.0,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        0.0,
+        -0.1428571492433548,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        2,
+        1,
+        "sha256"
+      ],
+      "value": "c531d5b15a302f7f915ad33d2637b159fc3920e9ce80ac33aa47ddf05e65627f"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        8
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        2,
+        0,
+        "value"
+      ],
+      "value": [
+        0.9800000190734863,
+        0.9900000095367432,
+        0.9839999675750732,
+        0.9939999580383301,
+        0.0,
+        0.4959999918937683,
+        0.9919999837875366,
+        0.9880000352859497
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        2,
+        0,
+        "sha256"
+      ],
+      "value": "01ffd0b2fd3a555ceed8dbfa9a90d547949678dd5e7b3288a412155230d37984"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        2,
+        1,
+        "value"
+      ],
+      "value": [
+        0.9800000190734863,
+        0.9900000095367432,
+        0.9839999675750732,
+        0.9939999580383301,
+        0.0,
+        0.4959999918937683,
+        0.9919999837875366,
+        0.9880000352859497
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        2,
+        1,
+        "sha256"
+      ],
+      "value": "01ffd0b2fd3a555ceed8dbfa9a90d547949678dd5e7b3288a412155230d37984"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        2,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        2,
+        0,
+        "sha256"
+      ],
+      "value": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        2,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        2,
+        1,
+        "sha256"
+      ],
+      "value": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        2,
+        0,
+        "value"
+      ],
+      "value": 0.9993431568145752
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        2,
+        0,
+        "sha256"
+      ],
+      "value": "7faa88d440532255fc09ff9f18ec04c6a4a07d52745bb14eda5827145006923b"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        2,
+        1,
+        "value"
+      ],
+      "value": 0.9950000047683716
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        2,
+        1,
+        "sha256"
+      ],
+      "value": "87e2f7bf058af2e1864bb8d20622940396484f1d8fab1da5e3c63ae693a4914a"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        2,
+        0,
+        "value"
+      ],
+      "value": 2
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        2,
+        1,
+        "value"
+      ],
+      "value": 2
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        2,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        2,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        2,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        2,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        2,
+        0,
+        "value"
+      ],
+      "value": 2
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        2,
+        1,
+        "value"
+      ],
+      "value": 2
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        2,
+        0,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        2,
+        1,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        2,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        2,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        2,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        2,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        2,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        2,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        2,
+        0,
+        "value"
+      ],
+      "value": 1.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        2,
+        0,
+        "sha256"
+      ],
+      "value": "e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        2,
+        1,
+        "value"
+      ],
+      "value": 1.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        2,
+        1,
+        "sha256"
+      ],
+      "value": "e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        2,
+        0,
+        "value"
+      ],
+      "value": 0.9950000047683716
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        2,
+        0,
+        "sha256"
+      ],
+      "value": "87e2f7bf058af2e1864bb8d20622940396484f1d8fab1da5e3c63ae693a4914a"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        2,
+        1,
+        "value"
+      ],
+      "value": 0.9950000047683716
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        2,
+        1,
+        "sha256"
+      ],
+      "value": "87e2f7bf058af2e1864bb8d20622940396484f1d8fab1da5e3c63ae693a4914a"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        2,
+        0,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        2,
+        0,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        2,
+        1,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        2,
+        1,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        2,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        2,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        2,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        2,
+        0,
+        "value"
+      ],
+      "value": 0.004343145992606878
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        2,
+        0,
+        "sha256"
+      ],
+      "value": "04d9338aaae05f039565bd413b05d6e2d37d99e77a57f079a97d7fd14b7c86b0"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        2,
+        1,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        2,
+        1,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "eligible_observation",
+        2,
+        0,
+        "value"
+      ],
+      "value": "ea48e9618f22173bf7471aa0fc664649e968d43341f98f82d18e501e10cb99ad"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "eligible_observation",
+        2,
+        1,
+        "value"
+      ],
+      "value": "634050fc20bdeccff79937d86a5dea92d2a103da6b4f8545f23e6d50858be537"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "global_tick",
+        2,
+        -1,
+        "value"
+      ],
+      "value": 2
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "time_of_day",
+        2,
+        -1,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_live_transitions",
+        2,
+        -1,
+        "value"
+      ],
+      "value": 4
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        3,
+        0,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        3,
+        0,
+        "sha256"
+      ],
+      "value": "f13ee6ed54ea2aae9fc49a9faeb5da6e8ddef0e12ed5d30d35a624ae813e0485"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        3,
+        1,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        3,
+        1,
+        "sha256"
+      ],
+      "value": "f13ee6ed54ea2aae9fc49a9faeb5da6e8ddef0e12ed5d30d35a624ae813e0485"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        105
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        3,
+        0,
+        "value"
+      ],
+      "value": [
+        1.0,
+        0.4285714328289032,
+        0.2857142984867096,
+        0.0,
+        0.0,
+        1.0,
+        0.9700000286102295,
+        0.0,
+        1.0,
+        0.9850000143051147,
+        0.0,
+        1.0,
+        0.9759999513626099,
+        0.0,
+        1.0,
+        0.9909999370574951,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.49399998784065247,
+        0.0,
+        1.0,
+        0.9879999756813049,
+        0.0,
+        1.0,
+        0.9820000529289246,
+        0.0,
+        1.0,
+        0.1428571492433548,
+        0.5714285969734192,
+        -0.2857142984867096,
+        0.2857142984867096,
+        1.0,
+        0.2857142984867096,
+        1.0,
+        -0.1428571492433548,
+        0.7142857313156128,
+        1.0,
+        0.0,
+        0.0,
+        -0.4285714328289032,
+        -0.2857142984867096,
+        1.0,
+        0.5714285969734192,
+        0.0,
+        0.1428571492433548,
+        -0.2857142984867096,
+        1.0,
+        0.0,
+        0.2857142984867096,
+        -0.4285714328289032,
+        0.0,
+        1.0,
+        1.0,
+        0.7142857313156128,
+        0.5714285969734192,
+        0.4285714328289032,
+        1.0,
+        0.0,
+        0.1428571492433548,
+        -0.4285714328289032,
+        -0.1428571492433548,
+        1.0,
+        0.2857142984867096,
+        0.5714285969734192,
+        -0.1428571492433548,
+        0.2857142984867096,
+        1.0,
+        0.0,
+        0.4285714328289032,
+        -0.4285714328289032,
+        0.1428571492433548,
+        1.0,
+        0.1428571492433548,
+        0.1428571492433548,
+        -0.2857142984867096,
+        -0.1428571492433548,
+        1.0,
+        0.1428571492433548,
+        1.0,
+        -0.2857142984867096,
+        0.7142857313156128,
+        1.0,
+        0.4285714328289032,
+        0.7142857313156128,
+        0.0,
+        0.4285714328289032,
+        1.0,
+        0.7142857313156128,
+        1.0,
+        0.2857142984867096,
+        0.7142857313156128,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        0.4285714328289032,
+        0.5714285969734192,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        3,
+        0,
+        "sha256"
+      ],
+      "value": "7e63b38462c0b2ffacc2bd7880b07507126f9152fdfc5c34db1a6b5d79bdca65"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        3,
+        1,
+        "value"
+      ],
+      "value": [
+        1.0,
+        0.8571428656578064,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.9700000286102295,
+        0.0,
+        1.0,
+        0.9850000143051147,
+        0.0,
+        1.0,
+        0.9759999513626099,
+        0.0,
+        1.0,
+        0.9909999370574951,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.49399998784065247,
+        0.0,
+        1.0,
+        0.9879999756813049,
+        0.0,
+        1.0,
+        0.9820000529289246,
+        0.0,
+        1.0,
+        0.1428571492433548,
+        0.5714285969734192,
+        -0.7142857313156128,
+        -0.4285714328289032,
+        1.0,
+        0.2857142984867096,
+        1.0,
+        -0.5714285969734192,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        -0.8571428656578064,
+        -1.0,
+        1.0,
+        0.5714285969734192,
+        0.0,
+        -0.2857142984867096,
+        -1.0,
+        1.0,
+        0.0,
+        0.2857142984867096,
+        -0.8571428656578064,
+        -0.7142857313156128,
+        1.0,
+        1.0,
+        0.7142857313156128,
+        0.1428571492433548,
+        -0.2857142984867096,
+        1.0,
+        0.0,
+        0.1428571492433548,
+        -0.8571428656578064,
+        -0.8571428656578064,
+        1.0,
+        0.2857142984867096,
+        0.5714285969734192,
+        -0.5714285969734192,
+        -0.4285714328289032,
+        1.0,
+        0.0,
+        0.4285714328289032,
+        -0.8571428656578064,
+        -0.5714285969734192,
+        1.0,
+        0.1428571492433548,
+        0.1428571492433548,
+        -0.7142857313156128,
+        -0.8571428656578064,
+        1.0,
+        0.1428571492433548,
+        1.0,
+        -0.7142857313156128,
+        0.0,
+        1.0,
+        0.4285714328289032,
+        0.7142857313156128,
+        -0.4285714328289032,
+        -0.2857142984867096,
+        1.0,
+        0.7142857313156128,
+        1.0,
+        -0.1428571492433548,
+        0.0,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        0.0,
+        -0.1428571492433548,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        3,
+        1,
+        "sha256"
+      ],
+      "value": "1441e8aeb2946ec15d45e6a1805ac620774a408d39e90cd27c39ce55844c88a8"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        8
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        3,
+        0,
+        "value"
+      ],
+      "value": [
+        0.9700000286102295,
+        0.9850000143051147,
+        0.9759999513626099,
+        0.9909999370574951,
+        0.0,
+        0.49399998784065247,
+        0.9879999756813049,
+        0.9820000529289246
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        3,
+        0,
+        "sha256"
+      ],
+      "value": "7c0b016817b09102dc999b25ff6a4210de958700e4eb3f60dc3efb7028b82181"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        3,
+        1,
+        "value"
+      ],
+      "value": [
+        0.9700000286102295,
+        0.9850000143051147,
+        0.9759999513626099,
+        0.9909999370574951,
+        0.0,
+        0.49399998784065247,
+        0.9879999756813049,
+        0.9820000529289246
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        3,
+        1,
+        "sha256"
+      ],
+      "value": "7c0b016817b09102dc999b25ff6a4210de958700e4eb3f60dc3efb7028b82181"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        3,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        3,
+        0,
+        "sha256"
+      ],
+      "value": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        3,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        3,
+        1,
+        "sha256"
+      ],
+      "value": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        3,
+        0,
+        "value"
+      ],
+      "value": 0.9918431639671326
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        3,
+        0,
+        "sha256"
+      ],
+      "value": "631c256be6a6f1c219a6809589326688d81940bbf9c4ef6922f49bf5e093cd98"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        3,
+        1,
+        "value"
+      ],
+      "value": 0.987500011920929
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        3,
+        1,
+        "sha256"
+      ],
+      "value": "1d107d7eaa2bea65ca78c4057d803a355abffe8f50c21c215abad6e7ef941c7f"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        3,
+        0,
+        "value"
+      ],
+      "value": 3
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        3,
+        1,
+        "value"
+      ],
+      "value": 3
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        3,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        3,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        3,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        3,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        3,
+        0,
+        "value"
+      ],
+      "value": 3
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        3,
+        1,
+        "value"
+      ],
+      "value": 3
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        3,
+        0,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        3,
+        1,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        3,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        3,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        3,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        3,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        3,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        3,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        3,
+        0,
+        "value"
+      ],
+      "value": 1.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        3,
+        0,
+        "sha256"
+      ],
+      "value": "e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        3,
+        1,
+        "value"
+      ],
+      "value": 1.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        3,
+        1,
+        "sha256"
+      ],
+      "value": "e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        3,
+        0,
+        "value"
+      ],
+      "value": 0.987500011920929
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        3,
+        0,
+        "sha256"
+      ],
+      "value": "1d107d7eaa2bea65ca78c4057d803a355abffe8f50c21c215abad6e7ef941c7f"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        3,
+        1,
+        "value"
+      ],
+      "value": 0.987500011920929
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        3,
+        1,
+        "sha256"
+      ],
+      "value": "1d107d7eaa2bea65ca78c4057d803a355abffe8f50c21c215abad6e7ef941c7f"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        3,
+        0,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        3,
+        0,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        3,
+        1,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        3,
+        1,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        3,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        3,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        3,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        3,
+        0,
+        "value"
+      ],
+      "value": 0.004343145992606878
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        3,
+        0,
+        "sha256"
+      ],
+      "value": "04d9338aaae05f039565bd413b05d6e2d37d99e77a57f079a97d7fd14b7c86b0"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        3,
+        1,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        3,
+        1,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "eligible_observation",
+        3,
+        0,
+        "value"
+      ],
+      "value": "c04b25c66dd16ff292426f682c78351eadede879767cf3258f88cbcd8095906e"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "eligible_observation",
+        3,
+        1,
+        "value"
+      ],
+      "value": "c531d5b15a302f7f915ad33d2637b159fc3920e9ce80ac33aa47ddf05e65627f"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "global_tick",
+        3,
+        -1,
+        "value"
+      ],
+      "value": 3
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "time_of_day",
+        3,
+        -1,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_live_transitions",
+        3,
+        -1,
+        "value"
+      ],
+      "value": 6
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        4,
+        0,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        4,
+        0,
+        "sha256"
+      ],
+      "value": "f13ee6ed54ea2aae9fc49a9faeb5da6e8ddef0e12ed5d30d35a624ae813e0485"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        4,
+        1,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        4,
+        1,
+        "sha256"
+      ],
+      "value": "f13ee6ed54ea2aae9fc49a9faeb5da6e8ddef0e12ed5d30d35a624ae813e0485"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        105
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        4,
+        0,
+        "value"
+      ],
+      "value": [
+        1.0,
+        0.4285714328289032,
+        0.2857142984867096,
+        0.0,
+        0.0,
+        1.0,
+        0.9600000381469727,
+        0.0,
+        1.0,
+        0.9800000190734863,
+        0.0,
+        1.0,
+        0.9679999351501465,
+        0.0,
+        1.0,
+        0.9879999160766602,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.4919999837875366,
+        0.0,
+        1.0,
+        0.9839999675750732,
+        0.0,
+        1.0,
+        0.9760000705718994,
+        0.0,
+        1.0,
+        0.1428571492433548,
+        0.5714285969734192,
+        -0.2857142984867096,
+        0.2857142984867096,
+        1.0,
+        0.2857142984867096,
+        1.0,
+        -0.1428571492433548,
+        0.7142857313156128,
+        1.0,
+        0.0,
+        0.0,
+        -0.4285714328289032,
+        -0.2857142984867096,
+        1.0,
+        0.5714285969734192,
+        0.0,
+        0.1428571492433548,
+        -0.2857142984867096,
+        1.0,
+        0.0,
+        0.2857142984867096,
+        -0.4285714328289032,
+        0.0,
+        1.0,
+        1.0,
+        0.7142857313156128,
+        0.5714285969734192,
+        0.4285714328289032,
+        1.0,
+        0.0,
+        0.1428571492433548,
+        -0.4285714328289032,
+        -0.1428571492433548,
+        1.0,
+        0.2857142984867096,
+        0.5714285969734192,
+        -0.1428571492433548,
+        0.2857142984867096,
+        1.0,
+        0.0,
+        0.4285714328289032,
+        -0.4285714328289032,
+        0.1428571492433548,
+        1.0,
+        0.1428571492433548,
+        0.1428571492433548,
+        -0.2857142984867096,
+        -0.1428571492433548,
+        1.0,
+        0.1428571492433548,
+        1.0,
+        -0.2857142984867096,
+        0.7142857313156128,
+        1.0,
+        0.4285714328289032,
+        0.7142857313156128,
+        0.0,
+        0.4285714328289032,
+        1.0,
+        0.7142857313156128,
+        1.0,
+        0.2857142984867096,
+        0.7142857313156128,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        0.4285714328289032,
+        0.5714285969734192,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        4,
+        0,
+        "sha256"
+      ],
+      "value": "373b747e32b4f7fffffd57e1ab56007f871bfa43eeb4e4bec2522fee70829cb6"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        4,
+        1,
+        "value"
+      ],
+      "value": [
+        1.0,
+        0.8571428656578064,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.9600000381469727,
+        0.0,
+        1.0,
+        0.9800000190734863,
+        0.0,
+        1.0,
+        0.9679999351501465,
+        0.0,
+        1.0,
+        0.9879999160766602,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.4919999837875366,
+        0.0,
+        1.0,
+        0.9839999675750732,
+        0.0,
+        1.0,
+        0.9760000705718994,
+        0.0,
+        1.0,
+        0.1428571492433548,
+        0.5714285969734192,
+        -0.7142857313156128,
+        -0.4285714328289032,
+        1.0,
+        0.2857142984867096,
+        1.0,
+        -0.5714285969734192,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        -0.8571428656578064,
+        -1.0,
+        1.0,
+        0.5714285969734192,
+        0.0,
+        -0.2857142984867096,
+        -1.0,
+        1.0,
+        0.0,
+        0.2857142984867096,
+        -0.8571428656578064,
+        -0.7142857313156128,
+        1.0,
+        1.0,
+        0.7142857313156128,
+        0.1428571492433548,
+        -0.2857142984867096,
+        1.0,
+        0.0,
+        0.1428571492433548,
+        -0.8571428656578064,
+        -0.8571428656578064,
+        1.0,
+        0.2857142984867096,
+        0.5714285969734192,
+        -0.5714285969734192,
+        -0.4285714328289032,
+        1.0,
+        0.0,
+        0.4285714328289032,
+        -0.8571428656578064,
+        -0.5714285969734192,
+        1.0,
+        0.1428571492433548,
+        0.1428571492433548,
+        -0.7142857313156128,
+        -0.8571428656578064,
+        1.0,
+        0.1428571492433548,
+        1.0,
+        -0.7142857313156128,
+        0.0,
+        1.0,
+        0.4285714328289032,
+        0.7142857313156128,
+        -0.4285714328289032,
+        -0.2857142984867096,
+        1.0,
+        0.7142857313156128,
+        1.0,
+        -0.1428571492433548,
+        0.0,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        0.0,
+        -0.1428571492433548,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        4,
+        1,
+        "sha256"
+      ],
+      "value": "13ae973a0f50977916c1ca336a74d9652f83a4027d514a5be32c3e22cc98550e"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        8
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        4,
+        0,
+        "value"
+      ],
+      "value": [
+        0.9600000381469727,
+        0.9800000190734863,
+        0.9679999351501465,
+        0.9879999160766602,
+        0.0,
+        0.4919999837875366,
+        0.9839999675750732,
+        0.9760000705718994
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        4,
+        0,
+        "sha256"
+      ],
+      "value": "6d790ee7059f1987e42294004f4ef3db53ebce5f8951bc3535eae9263f6e3879"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        4,
+        1,
+        "value"
+      ],
+      "value": [
+        0.9600000381469727,
+        0.9800000190734863,
+        0.9679999351501465,
+        0.9879999160766602,
+        0.0,
+        0.4919999837875366,
+        0.9839999675750732,
+        0.9760000705718994
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        4,
+        1,
+        "sha256"
+      ],
+      "value": "6d790ee7059f1987e42294004f4ef3db53ebce5f8951bc3535eae9263f6e3879"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        4,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        4,
+        0,
+        "sha256"
+      ],
+      "value": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        4,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        4,
+        1,
+        "sha256"
+      ],
+      "value": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        4,
+        0,
+        "value"
+      ],
+      "value": 0.9843431711196899
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        4,
+        0,
+        "sha256"
+      ],
+      "value": "3f13f756446a65ec6d4687e38b6d019097b3da70d5e0003a185c78ce88a52ef4"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        4,
+        1,
+        "value"
+      ],
+      "value": 0.9800000190734863
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        4,
+        1,
+        "sha256"
+      ],
+      "value": "6cd00ccbb89fc4145ef09d9250e8fcb9c61e06567d5cd499cb136cc0d35a4441"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        4,
+        0,
+        "value"
+      ],
+      "value": 4
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        4,
+        1,
+        "value"
+      ],
+      "value": 4
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        4,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        4,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        4,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        4,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        4,
+        0,
+        "value"
+      ],
+      "value": 4
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        4,
+        1,
+        "value"
+      ],
+      "value": 4
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        4,
+        0,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        4,
+        1,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        4,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        4,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        4,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        4,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        4,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        4,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        4,
+        0,
+        "value"
+      ],
+      "value": 1.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        4,
+        0,
+        "sha256"
+      ],
+      "value": "e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        4,
+        1,
+        "value"
+      ],
+      "value": 1.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        4,
+        1,
+        "sha256"
+      ],
+      "value": "e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        4,
+        0,
+        "value"
+      ],
+      "value": 0.9800000190734863
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        4,
+        0,
+        "sha256"
+      ],
+      "value": "6cd00ccbb89fc4145ef09d9250e8fcb9c61e06567d5cd499cb136cc0d35a4441"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        4,
+        1,
+        "value"
+      ],
+      "value": 0.9800000190734863
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        4,
+        1,
+        "sha256"
+      ],
+      "value": "6cd00ccbb89fc4145ef09d9250e8fcb9c61e06567d5cd499cb136cc0d35a4441"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        4,
+        0,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        4,
+        0,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        4,
+        1,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        4,
+        1,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        4,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        4,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        4,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        4,
+        0,
+        "value"
+      ],
+      "value": 0.004343145992606878
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        4,
+        0,
+        "sha256"
+      ],
+      "value": "04d9338aaae05f039565bd413b05d6e2d37d99e77a57f079a97d7fd14b7c86b0"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        4,
+        1,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        4,
+        1,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "eligible_observation",
+        4,
+        0,
+        "value"
+      ],
+      "value": "7e63b38462c0b2ffacc2bd7880b07507126f9152fdfc5c34db1a6b5d79bdca65"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "eligible_observation",
+        4,
+        1,
+        "value"
+      ],
+      "value": "1441e8aeb2946ec15d45e6a1805ac620774a408d39e90cd27c39ce55844c88a8"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "global_tick",
+        4,
+        -1,
+        "value"
+      ],
+      "value": 4
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "time_of_day",
+        4,
+        -1,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_live_transitions",
+        4,
+        -1,
+        "value"
+      ],
+      "value": 8
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        5,
+        0,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        5,
+        0,
+        "sha256"
+      ],
+      "value": "f13ee6ed54ea2aae9fc49a9faeb5da6e8ddef0e12ed5d30d35a624ae813e0485"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        5,
+        1,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "actions",
+        5,
+        1,
+        "sha256"
+      ],
+      "value": "f13ee6ed54ea2aae9fc49a9faeb5da6e8ddef0e12ed5d30d35a624ae813e0485"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        105
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        5,
+        0,
+        "value"
+      ],
+      "value": [
+        1.0,
+        0.4285714328289032,
+        0.2857142984867096,
+        0.0,
+        0.0,
+        1.0,
+        0.9500000476837158,
+        0.0,
+        1.0,
+        0.9750000238418579,
+        0.0,
+        1.0,
+        0.9599999189376831,
+        0.0,
+        1.0,
+        0.9849998950958252,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.4899999797344208,
+        0.0,
+        1.0,
+        0.9799999594688416,
+        0.0,
+        1.0,
+        0.9700000882148743,
+        0.0,
+        1.0,
+        0.1428571492433548,
+        0.5714285969734192,
+        -0.2857142984867096,
+        0.2857142984867096,
+        1.0,
+        0.2857142984867096,
+        1.0,
+        -0.1428571492433548,
+        0.7142857313156128,
+        1.0,
+        0.0,
+        0.0,
+        -0.4285714328289032,
+        -0.2857142984867096,
+        1.0,
+        0.5714285969734192,
+        0.0,
+        0.1428571492433548,
+        -0.2857142984867096,
+        1.0,
+        0.0,
+        0.2857142984867096,
+        -0.4285714328289032,
+        0.0,
+        1.0,
+        1.0,
+        0.7142857313156128,
+        0.5714285969734192,
+        0.4285714328289032,
+        1.0,
+        0.0,
+        0.1428571492433548,
+        -0.4285714328289032,
+        -0.1428571492433548,
+        1.0,
+        0.2857142984867096,
+        0.5714285969734192,
+        -0.1428571492433548,
+        0.2857142984867096,
+        1.0,
+        0.0,
+        0.4285714328289032,
+        -0.4285714328289032,
+        0.1428571492433548,
+        1.0,
+        0.1428571492433548,
+        0.1428571492433548,
+        -0.2857142984867096,
+        -0.1428571492433548,
+        1.0,
+        0.1428571492433548,
+        1.0,
+        -0.2857142984867096,
+        0.7142857313156128,
+        1.0,
+        0.4285714328289032,
+        0.7142857313156128,
+        0.0,
+        0.4285714328289032,
+        1.0,
+        0.7142857313156128,
+        1.0,
+        0.2857142984867096,
+        0.7142857313156128,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        0.4285714328289032,
+        0.5714285969734192,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        5,
+        0,
+        "sha256"
+      ],
+      "value": "d94894d12deb9fc7b610232d45012311435305fa532474d1bd880cf3986e1dce"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        5,
+        1,
+        "value"
+      ],
+      "value": [
+        1.0,
+        0.8571428656578064,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.9500000476837158,
+        0.0,
+        1.0,
+        0.9750000238418579,
+        0.0,
+        1.0,
+        0.9599999189376831,
+        0.0,
+        1.0,
+        0.9849998950958252,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.4899999797344208,
+        0.0,
+        1.0,
+        0.9799999594688416,
+        0.0,
+        1.0,
+        0.9700000882148743,
+        0.0,
+        1.0,
+        0.1428571492433548,
+        0.5714285969734192,
+        -0.7142857313156128,
+        -0.4285714328289032,
+        1.0,
+        0.2857142984867096,
+        1.0,
+        -0.5714285969734192,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        -0.8571428656578064,
+        -1.0,
+        1.0,
+        0.5714285969734192,
+        0.0,
+        -0.2857142984867096,
+        -1.0,
+        1.0,
+        0.0,
+        0.2857142984867096,
+        -0.8571428656578064,
+        -0.7142857313156128,
+        1.0,
+        1.0,
+        0.7142857313156128,
+        0.1428571492433548,
+        -0.2857142984867096,
+        1.0,
+        0.0,
+        0.1428571492433548,
+        -0.8571428656578064,
+        -0.8571428656578064,
+        1.0,
+        0.2857142984867096,
+        0.5714285969734192,
+        -0.5714285969734192,
+        -0.4285714328289032,
+        1.0,
+        0.0,
+        0.4285714328289032,
+        -0.8571428656578064,
+        -0.5714285969734192,
+        1.0,
+        0.1428571492433548,
+        0.1428571492433548,
+        -0.7142857313156128,
+        -0.8571428656578064,
+        1.0,
+        0.1428571492433548,
+        1.0,
+        -0.7142857313156128,
+        0.0,
+        1.0,
+        0.4285714328289032,
+        0.7142857313156128,
+        -0.4285714328289032,
+        -0.2857142984867096,
+        1.0,
+        0.7142857313156128,
+        1.0,
+        -0.1428571492433548,
+        0.0,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        0.0,
+        -0.1428571492433548,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "observations",
+        5,
+        1,
+        "sha256"
+      ],
+      "value": "35935f92d56a9f90030a3588727257d5167f627abfadd26b45d23470a24cbc8b"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        8
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        5,
+        0,
+        "value"
+      ],
+      "value": [
+        0.9500000476837158,
+        0.9750000238418579,
+        0.9599999189376831,
+        0.9849998950958252,
+        0.0,
+        0.4899999797344208,
+        0.9799999594688416,
+        0.9700000882148743
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        5,
+        0,
+        "sha256"
+      ],
+      "value": "0434088343629070c4ae42d72d97faa24dd27a9928ae0c5e23194b7b02ccfdfc"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        5,
+        1,
+        "value"
+      ],
+      "value": [
+        0.9500000476837158,
+        0.9750000238418579,
+        0.9599999189376831,
+        0.9849998950958252,
+        0.0,
+        0.4899999797344208,
+        0.9799999594688416,
+        0.9700000882148743
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "meters",
+        5,
+        1,
+        "sha256"
+      ],
+      "value": "0434088343629070c4ae42d72d97faa24dd27a9928ae0c5e23194b7b02ccfdfc"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        5,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        5,
+        0,
+        "sha256"
+      ],
+      "value": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        5,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "dones",
+        5,
+        1,
+        "sha256"
+      ],
+      "value": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        5,
+        0,
+        "value"
+      ],
+      "value": 1.9768431186676025
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        5,
+        0,
+        "sha256"
+      ],
+      "value": "9b05e0dc4dc1fbb754ffdfa6807ead1c18f29d773f7f1cd3635a42914d396382"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        5,
+        1,
+        "value"
+      ],
+      "value": 1.9725000858306885
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "rewards",
+        5,
+        1,
+        "sha256"
+      ],
+      "value": "32e3e58fe9b91e233cfddd81e4d411293ba379bdff5ff9edf5cf3561b55f39a9"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        5,
+        0,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "step_counts",
+        5,
+        1,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        5,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_active",
+        5,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        5,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal",
+        5,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        5,
+        0,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_counts",
+        5,
+        1,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        5,
+        0,
+        "value"
+      ],
+      "value": 1
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_terminal_counts",
+        5,
+        1,
+        "value"
+      ],
+      "value": 1
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        5,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "active_on_entry",
+        5,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        5,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_terminal",
+        5,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        5,
+        0,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "newly_retired",
+        5,
+        1,
+        "value"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        5,
+        0,
+        "value"
+      ],
+      "value": 1.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        5,
+        0,
+        "sha256"
+      ],
+      "value": "e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        5,
+        1,
+        "value"
+      ],
+      "value": 1.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic_weight",
+        5,
+        1,
+        "sha256"
+      ],
+      "value": "e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        5,
+        0,
+        "value"
+      ],
+      "value": 1.9725000858306885
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        5,
+        0,
+        "sha256"
+      ],
+      "value": "32e3e58fe9b91e233cfddd81e4d411293ba379bdff5ff9edf5cf3561b55f39a9"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        5,
+        1,
+        "value"
+      ],
+      "value": 1.9725000858306885
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "extrinsic",
+        5,
+        1,
+        "sha256"
+      ],
+      "value": "32e3e58fe9b91e233cfddd81e4d411293ba379bdff5ff9edf5cf3561b55f39a9"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        5,
+        0,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        5,
+        0,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        5,
+        1,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "intrinsic",
+        5,
+        1,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        5,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        5,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        5,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        5,
+        0,
+        "value"
+      ],
+      "value": 0.004343145992606878
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        5,
+        0,
+        "sha256"
+      ],
+      "value": "04d9338aaae05f039565bd413b05d6e2d37d99e77a57f079a97d7fd14b7c86b0"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        5,
+        1,
+        "value"
+      ],
+      "value": 0.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "shaping",
+        5,
+        1,
+        "sha256"
+      ],
+      "value": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "eligible_observation",
+        5,
+        0,
+        "value"
+      ],
+      "value": "373b747e32b4f7fffffd57e1ab56007f871bfa43eeb4e4bec2522fee70829cb6"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "eligible_observation",
+        5,
+        1,
+        "value"
+      ],
+      "value": "13ae973a0f50977916c1ca336a74d9652f83a4027d514a5be32c3e22cc98550e"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "global_tick",
+        5,
+        -1,
+        "value"
+      ],
+      "value": 5
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "time_of_day",
+        5,
+        -1,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "ledger_live_transitions",
+        5,
+        -1,
+        "value"
+      ],
+      "value": 10
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        100,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        100,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        100,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        105
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        100,
+        0,
+        "value"
+      ],
+      "value": [
+        1.0,
+        0.1428571492433548,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.5,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        0.2857142984867096,
+        0.0,
+        0.1428571492433548,
+        0.0,
+        1.0,
+        0.8571428656578064,
+        0.2857142984867096,
+        0.7142857313156128,
+        0.2857142984867096,
+        1.0,
+        0.2857142984867096,
+        0.4285714328289032,
+        0.1428571492433548,
+        0.4285714328289032,
+        1.0,
+        0.4285714328289032,
+        0.0,
+        0.2857142984867096,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        0.8571428656578064,
+        0.0,
+        1.0,
+        0.8571428656578064,
+        0.1428571492433548,
+        0.7142857313156128,
+        0.1428571492433548,
+        1.0,
+        0.4285714328289032,
+        0.8571428656578064,
+        0.2857142984867096,
+        0.8571428656578064,
+        1.0,
+        0.0,
+        0.8571428656578064,
+        -0.1428571492433548,
+        0.8571428656578064,
+        1.0,
+        0.0,
+        0.7142857313156128,
+        -0.1428571492433548,
+        0.7142857313156128,
+        1.0,
+        1.0,
+        0.1428571492433548,
+        0.8571428656578064,
+        0.1428571492433548,
+        1.0,
+        1.0,
+        0.2857142984867096,
+        0.8571428656578064,
+        0.2857142984867096,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        0.7142857313156128,
+        0.8571428656578064,
+        1.0,
+        0.1428571492433548,
+        0.4285714328289032,
+        0.0,
+        0.4285714328289032,
+        1.0,
+        1.0,
+        1.0,
+        0.8571428656578064,
+        1.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        100,
+        0,
+        "sha256"
+      ],
+      "value": "603e253c7c6c635e748b8322f6eeed426b0e780257f0da98bb551d28d143217a"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        100,
+        1,
+        "value"
+      ],
+      "value": [
+        1.0,
+        1.0,
+        0.4285714328289032,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.5,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        0.2857142984867096,
+        0.0,
+        -0.7142857313156128,
+        -0.4285714328289032,
+        1.0,
+        0.8571428656578064,
+        0.2857142984867096,
+        -0.1428571492433548,
+        -0.1428571492433548,
+        1.0,
+        0.2857142984867096,
+        0.4285714328289032,
+        -0.7142857313156128,
+        0.0,
+        1.0,
+        0.4285714328289032,
+        0.0,
+        -0.5714285969734192,
+        -0.4285714328289032,
+        1.0,
+        1.0,
+        0.0,
+        0.0,
+        -0.4285714328289032,
+        1.0,
+        0.8571428656578064,
+        0.1428571492433548,
+        -0.1428571492433548,
+        -0.2857142984867096,
+        1.0,
+        0.4285714328289032,
+        0.8571428656578064,
+        -0.5714285969734192,
+        0.4285714328289032,
+        1.0,
+        0.0,
+        0.8571428656578064,
+        -1.0,
+        0.4285714328289032,
+        1.0,
+        0.0,
+        0.7142857313156128,
+        -1.0,
+        0.2857142984867096,
+        1.0,
+        1.0,
+        0.1428571492433548,
+        0.0,
+        -0.2857142984867096,
+        1.0,
+        1.0,
+        0.2857142984867096,
+        0.0,
+        -0.1428571492433548,
+        1.0,
+        0.8571428656578064,
+        0.8571428656578064,
+        -0.1428571492433548,
+        0.4285714328289032,
+        1.0,
+        0.1428571492433548,
+        0.4285714328289032,
+        -0.8571428656578064,
+        0.0,
+        1.0,
+        1.0,
+        1.0,
+        0.0,
+        0.5714285969734192,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_observations",
+        100,
+        1,
+        "sha256"
+      ],
+      "value": "8adafa84c053387904cdbd95e394b47b8feeb6f89b85ea4d7623cef2095ffa5e"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        100,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        100,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        100,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2,
+        8
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        100,
+        0,
+        "value"
+      ],
+      "value": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.0,
+        0.5,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        100,
+        0,
+        "sha256"
+      ],
+      "value": "5c6550d00599bed01ed45a59458ad2158888833d500891c350bf36631795a89c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        100,
+        1,
+        "value"
+      ],
+      "value": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.0,
+        0.5,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_meters",
+        100,
+        1,
+        "sha256"
+      ],
+      "value": "5c6550d00599bed01ed45a59458ad2158888833d500891c350bf36631795a89c"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        100,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        100,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.bool"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        100,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        100,
+        0,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        100,
+        0,
+        "sha256"
+      ],
+      "value": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        100,
+        1,
+        "value"
+      ],
+      "value": false
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_dones",
+        100,
+        1,
+        "sha256"
+      ],
+      "value": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        100,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        100,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.int64"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        100,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        100,
+        0,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        100,
+        0,
+        "sha256"
+      ],
+      "value": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        100,
+        1,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_counts",
+        100,
+        1,
+        "sha256"
+      ],
+      "value": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "reset_global_tick",
+        100,
+        -1,
+        "value"
+      ],
+      "value": 0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "initial_energy",
+        100,
+        -1,
+        "present"
+      ],
+      "value": true
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "initial_energy",
+        100,
+        -1,
+        "dtype"
+      ],
+      "value": "torch.float32"
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "initial_energy",
+        100,
+        -1,
+        "shape"
+      ],
+      "value": [
+        2
+      ]
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "initial_energy",
+        100,
+        0,
+        "value"
+      ],
+      "value": 1.0
+    },
+    {
+      "key": [
+        "healthy-retirement",
+        "initial_energy",
+        100,
+        1,
+        "value"
+      ],
+      "value": 1.0
+    }
+  ],
+  "contract": {
+    "qualified": true,
+    "errors": []
+  }
+}

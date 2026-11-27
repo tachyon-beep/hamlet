@@ -1,0 +1,79 @@
+diff --git a/src/townlet/training/sequential_replay_buffer.py b/src/townlet/training/sequential_replay_buffer.py
+index ce2b7af7c..0a2c12b80 100644
+--- a/src/townlet/training/sequential_replay_buffer.py
++++ b/src/townlet/training/sequential_replay_buffer.py
+@@ -1051,7 +1051,7 @@ class SequentialReplayBuffer(ReplayCustody):
+             if self._priority is None:
+                 return None, ()
+             try:
+-                sources = self._priority_update_sources(*args, **kwargs)
++                _, sources = self._priority_update_inputs(*args, **kwargs)
+             except (TypeError, ValueError):
+                 # The public method reports argument errors under its mutation scope.
+                 return None, ()
+@@ -1982,9 +1982,9 @@ class SequentialReplayBuffer(ReplayCustody):
+             sampling=receipt,
+         )
+ 
+-    def _priority_update_sources(
++    def _priority_update_inputs(
+         self, unit_ids: object, td_errors: object, *, loss_mask: object
+-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
++    ) -> tuple[ReplayOptions, tuple[torch.Tensor, torch.Tensor, torch.Tensor]]:
+         for value in (unit_ids, td_errors, loss_mask):
+             if type(value) is not torch.Tensor or object.__getattribute__(value, "__dict__"):
+                 raise ValueError("priority updates require plain tensors without instance overrides")
+@@ -2021,14 +2021,18 @@ class SequentialReplayBuffer(ReplayCustody):
+             lengths.append(actions.shape[0])
+         state = self._priority
+         assert state is not None
+-        policy, _ = self._configuration()
++        _require_priority_material(state)
++        stored_policy, _ = self._configuration()
++        if type(stored_policy) is not ReplayOptions:
++            raise ValueError("priority updates require a resolved replay policy")
++        policy = self._resolved_options(stored_policy)
+         for domain in state.domains:
+             window_count = sum(lengths)
+             if policy.sequence_mode == "fixed_full":
+                 window_count = sum(max(0, length - domain.sequence_length + 1) for length in lengths)
+             if len(domain.unit_ids) != window_count:
+                 raise ValueError("priority unit population differs from retained action geometry")
+-        return unit_ids, td_errors, loss_mask
++        return policy, (unit_ids, td_errors, loss_mask)
+ 
+     @replay_local(mutation=True, ordinary_serialization=False)
+     def update_priorities(self, unit_ids: torch.Tensor, td_errors: torch.Tensor, *, loss_mask: torch.Tensor) -> None:
+@@ -2036,8 +2040,7 @@ class SequentialReplayBuffer(ReplayCustody):
+         state = self._priority
+         if state is None:
+             raise ValueError("update_priorities requires explicitly prioritized sequence replay")
+-        self._priority_update_sources(unit_ids, td_errors, loss_mask=loss_mask)
+-        policy, _ = self._configuration()
++        policy, _ = self._priority_update_inputs(unit_ids, td_errors, loss_mask=loss_mask)
+         lookup: dict[int, tuple[int, int]] = {}
+         assert policy.sequence_mode is not None
+         for domain in state.domains:
+diff --git a/tests/test_townlet/regressions/bac/test_recurrent_per.py b/tests/test_townlet/regressions/bac/test_recurrent_per.py
+index 51ef49396..dc274f784 100644
+--- a/tests/test_townlet/regressions/bac/test_recurrent_per.py
++++ b/tests/test_townlet/regressions/bac/test_recurrent_per.py
+@@ -714,3 +714,18 @@ def test_priority_update_rejects_retained_action_callbacks_before_reading_window
+     owner.episodes[0]["actions"] = owner.episodes[0]["actions"].as_subclass(CallbackActions)
+     with pytest.raises(ValueError, match="retained action"):
+         owner.update_priorities(ids, errors, loss_mask=mask)
++
++
++def test_priority_update_rejects_replaced_policy_without_comparing_its_fields():
++    owner = _per()
++    _store(owner, 3)
++    owner.sample_batch(_request(owner, 2), lineage=None)
++    ids, errors, mask = _updates(owner, 2, [3.0, 4.0, 5.0])
++
++    class CallbackMode(str):
++        def __eq__(self, other):
++            raise AssertionError("unclassified policy comparison")
++
++    owner.replay_options = owner.replay_options.model_copy(update={"sequence_mode": CallbackMode("fixed_full")})
++    with pytest.raises(ValueError):
++        owner.update_priorities(ids, errors, loss_mask=mask)

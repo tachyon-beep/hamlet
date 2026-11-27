@@ -1,0 +1,31 @@
+{
+  "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 327,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/dependency-locality.json",
+      "root": "R",
+      "sha256": "8a610ccfd2ffe35e6f4d5babd146842f7f270e3353497c98be86c00a432e2c53"
+    },
+    {
+      "bytes": 374,
+      "path": "runs/pw04-step1/wip32-r179-fgW5XUvT/sparse-paths.json",
+      "root": "R",
+      "sha256": "d132b5ac0c41ab024176f957bb9e012d64361afe362d9c786b6a3838697eb7b5"
+    },
+    {
+      "bytes": 234990,
+      "path": "wave35/r179-candidate.json",
+      "root": "W",
+      "sha256": "2d96c6853f68fea16cd2b34de0e8dc5a0c245c31ce0d6a405cd9a170af3c9bb8"
+    },
+    {
+      "bytes": 3062,
+      "path": "wave35/r179-fixture-resource-preflight.json",
+      "root": "W",
+      "sha256": "3bda9a89c72cd4b30cdd2699428ee674c88068f154be76d883014bfd983b225c"
+    }
+  ],
+  "scope": "Exact-source preflight rehashed the protected paths; all recorded skip-worktree paths have the historical evidence prefix. Source identity and guarded runtime scope are retained."
+}

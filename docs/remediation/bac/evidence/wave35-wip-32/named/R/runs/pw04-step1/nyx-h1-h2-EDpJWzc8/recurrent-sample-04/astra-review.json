@@ -1,0 +1,12 @@
+{
+  "reviewer": "independent Astra",
+  "decision": "approve_bounded_integration",
+  "subject_sha256": "ae308f84ae4080b29e737ad7417289825531c270af843c2932c938f30f4b48d0",
+  "subject_bytes": 11789,
+  "target_tree": "6a541357eedacb40350a4ca4ade795331e52b1be",
+  "scope": "Healthy public sample_sequences/sample_batch and callback-free refusal. Exact two-file successor delta and corresponding Git blobs verified against reviewed packet 03. All 47 referenced digests and lengths matched.",
+  "assessment": "Count guard now compares type identities only, preserving the same built-in and NumPy integer allowlist. Independently verified malicious metaclass equality was never invoked on either count during planning or public sampling; Python RNG state matched exactly. Valid np.int32 counts subsequently sampled the expected [1,1,1] observation shape.",
+  "tests": "Independent targeted run: 15 passed, including public and planner refusals, peer waiting and exhaustion. Parsed candidate CPU 1389 passed, focus 15 passed, predecessor focused 4 failed and 8 passed. Counts overlap.",
+  "physical": "Inspected 12 supplied green runs: mixed routes [0,1], warm indexed [1], cold selector-change seams [0], unavailable [], and exhausted priority [] or [0] depending on endpoint IDs. Physical completion failure stopped on the first failed GPU, leaving the second GPU unattempted. Origin quarantine does not establish all-device completion or rollback. No independent reviewer-host GPU execution.",
+  "limits": "H10 multi-device completion on failure is open for separate repair. Native public cold CUDA construction, exclusive-host and package qualification are outside this disposition."
+}

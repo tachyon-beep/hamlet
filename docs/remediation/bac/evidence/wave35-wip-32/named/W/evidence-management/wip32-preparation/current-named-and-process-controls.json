@@ -1,0 +1,151 @@
+{
+  "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 918,
+      "path": "docs/remediation/bac/evidence/wave20-wip-01/qualification/wave20-r0-red/red-result.json",
+      "root": "R",
+      "sha256": "1e4ad6999a97fcb0507a44315817563e7818d3b819a3ce6ff7c71791651957c5"
+    },
+    {
+      "bytes": 362352,
+      "path": "docs/remediation/bac/evidence/wave20-wip-01/qualification/wave20-r0-red/red.log",
+      "root": "R",
+      "sha256": "b7b24787d4dffb46092e9ec1f4bf90cafc2743dd70e1d8a60a25fe02910303c0"
+    },
+    {
+      "bytes": 1292,
+      "path": "docs/remediation/bac/evidence/wave35-wip-26/named/Q/wave35-r155-runner-progress-run-attempt-1/runner-progress-result.json",
+      "root": "R",
+      "sha256": "822bb10dbd9439b3dbcd399eddb9bcd4414ad67d5dffe7735a1feacea5fc4722"
+    },
+    {
+      "bytes": 1281,
+      "path": "docs/remediation/bac/evidence/wave35-wip-26/named/Q/wave35-r155-runner-progress-run-attempt-1/runner-progress.log",
+      "root": "R",
+      "sha256": "af081c003840a3984bb06b8c0154b93f1d6ed91bea7dac8d6f02da570e9c6140"
+    },
+    {
+      "bytes": 234990,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/candidate.json",
+      "root": "R",
+      "sha256": "2d96c6853f68fea16cd2b34de0e8dc5a0c245c31ce0d6a405cd9a170af3c9bb8"
+    },
+    {
+      "bytes": 1177,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cpu-perf/execution.json",
+      "root": "R",
+      "sha256": "d0aa44d8cc83efddce38be9e231689ffb4ea130c319a6439874ff6d3028c412e"
+    },
+    {
+      "bytes": 961,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cpu-perf/log",
+      "root": "R",
+      "sha256": "4658fb349b3cb3aa7669e4e98ed043d0791f473e9794035a259b4e68ae87c58f"
+    },
+    {
+      "bytes": 399,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cpu-perf/result.xml",
+      "root": "R",
+      "sha256": "837f7a45a6089ecc102ec2a815cbbd1c958f7d309355a64eb70d04dc8913d05c"
+    },
+    {
+      "bytes": 1132,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/local-service/execution.json",
+      "root": "R",
+      "sha256": "152c7ee0fc805fbf0fd7f781ad3765b6cfe973f644a12774f70bc705f8e60a67"
+    },
+    {
+      "bytes": 1260,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/local-service/log",
+      "root": "R",
+      "sha256": "2c0887d41f872c6f8c35e1c587ad7e7a99ff941dd13cc7e9686b675ec9efcfe2"
+    },
+    {
+      "bytes": 46243,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/local-service/result.xml",
+      "root": "R",
+      "sha256": "a609f159f1c428f2d25757c490e98fc2f9d76937c50206029e2b3f410c374215"
+    },
+    {
+      "bytes": 6495,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/named-pw04-red-green.json",
+      "root": "R",
+      "sha256": "569229d23779313c42c1e521c9fc0a1a5dadc3c6816943eaf933426c1bf874c6"
+    },
+    {
+      "bytes": 1340,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/oracle-current/execution.json",
+      "root": "R",
+      "sha256": "ab03538cc5e61abd634775d7b2a9aad861872cb86e9d60ccff254fc6c7385d50"
+    },
+    {
+      "bytes": 2141,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/oracle-current/log",
+      "root": "R",
+      "sha256": "a4e8666757b403821c241a0bd87c1c8ec752ac21bc387d9893eb9f64f22ab4d8"
+    },
+    {
+      "bytes": 39840,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/oracle-current/result.xml",
+      "root": "R",
+      "sha256": "26e26957dc2c6965f0087bb57446961d44d7f4888d0fa7ebc2e304e8f739d293"
+    },
+    {
+      "bytes": 15852,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/owner-criterion-cases.json",
+      "root": "R",
+      "sha256": "46a90531e6950e7a4c4ceccbb16a4b336aa1e0eb783419a60efd57b8fcc94ad5"
+    },
+    {
+      "bytes": 713,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/serial-adam-observations/adam_identity.py",
+      "root": "R",
+      "sha256": "2c95b03766f106625a0a04e99e3eb6ed87342eb0e95e04490632374c631088fb"
+    },
+    {
+      "bytes": 1039,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/serial-adam-observations/after-cold.log",
+      "root": "R",
+      "sha256": "299ddfa7b814df405752cb052e99fae0f80a7f953d60394ede095996e2f16f9c"
+    },
+    {
+      "bytes": 1039,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/serial-adam-observations/outcomes.log",
+      "root": "R",
+      "sha256": "299ddfa7b814df405752cb052e99fae0f80a7f953d60394ede095996e2f16f9c"
+    },
+    {
+      "bytes": 3228,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/serial-adam-observations/run.py",
+      "root": "R",
+      "sha256": "62fb7eca012abbfeb6fc317644a3ab5c70e924d7aa988682b486ff2ca3c965a4"
+    },
+    {
+      "bytes": 267467,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source/docs/remediation/bac/evidence/wave20-wip-01.json",
+      "root": "R",
+      "sha256": "0b146ad94c0958edb90f3c25471c26772dfb8c7a1e18dfc1e8530b660a71ac4f"
+    },
+    {
+      "bytes": 494434,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source/docs/remediation/bac/evidence/wave35-wip-26.json",
+      "root": "R",
+      "sha256": "5e778dd2efe4b620419ef0ed5a29634c0c5309a2fe68e07477b5279ec97e2ad7"
+    },
+    {
+      "bytes": 28911,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md",
+      "root": "R",
+      "sha256": "ff490a070d39d47f688be9c624fac4543d7d9359a87513f5ddbe0bb5ffaa8a70"
+    },
+    {
+      "bytes": 6231,
+      "path": "runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/named-pw04-red-green.json",
+      "root": "R",
+      "sha256": "26c9d35fd5a28a914db7a8b3437fa81833a1a31237cf1ec5864ae75eb14a299b"
+    }
+  ],
+  "scope": "Exact ef135 named and standalone executions available at selection time. Overlapping JUnit suites retain their own counts and origins."
+}

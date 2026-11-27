@@ -1,0 +1,45 @@
+from pathlib import Path
+from unittest.mock import patch
+import hashlib,json,os,sys
+import numpy as np
+import torch
+from townlet.training import sequential_replay_buffer as seq
+from townlet.exploration.rng_custody import process_rng_domain
+from test_replay_rng_custody import _sequence_request, _sequence_qualified
+mode=sys.argv[1]
+p=Path(__file__).resolve().parent
+source=p/'source';name='src/townlet/training/sequential_replay_buffer.py'
+def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+manifest=json.loads((p/'candidate.json').read_bytes())
+assert Path(seq.__file__).resolve()==(source/name).resolve() and sha(source/name)==manifest['source_files'][name]
+src=_sequence_qualified(prioritized=True)
+owner=_sequence_qualified(prioritized=True)
+owner.clear();owner.device=torch.device('cuda')
+src.sample_batch(_sequence_request(),lineage=None)
+raw=src.serialize()
+assert len(raw['priority_state']['domains'])==1
+for ep in raw['episodes']:
+    for k,v in ep.items():
+        if type(v) is torch.Tensor:ep[k]=v.to('cuda:1')
+torch.cuda.set_device(0)
+dto=src.validate_serialized(raw,expected_obs_dim=1)
+calls=[]
+real=torch.cuda.synchronize
+def sync(index):
+    real(index);calls.append(index)
+with patch.object(torch.cuda,'synchronize',sync):
+    handle=owner.materialize_validated(dto,lineage=None)
+    assert calls==[0,1]
+    torch.cuda.set_device(1)
+    owner.load_prepared(handle,lineage=None)
+assert calls==[0,1,0]
+assert owner.episodes[0]['observations'].device.index==0
+saved=owner.serialize()
+for field in ('window_keys','priorities','unit_ids'):
+    assert torch.equal(saved['priority_state']['domains'][0][field],raw['priority_state']['domains'][0][field])
+assert saved['priority_state']['rng']==raw['priority_state']['rng']
+members=list(process_rng_domain()._members[owner.rng_participant].cuda_devices)
+assert members==[0,1]
+result=dict(tree=manifest['candidate_tree'],source=sha(source/name),probe=sha(Path(__file__)),completed=calls,member=members,installed=0,pid=os.getpid(),birth=Path('/proc/self/stat').read_text().rsplit(')',1)[1].split()[19],boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),torch=torch.__version__,uuids=[str(torch.cuda.get_device_properties(i).uuid) for i in (0,1)])
+with (p/'chain'/('domain-'+mode+'.json')).open('x') as f:json.dump(result,f,indent=2)
+print(mode,calls,members)

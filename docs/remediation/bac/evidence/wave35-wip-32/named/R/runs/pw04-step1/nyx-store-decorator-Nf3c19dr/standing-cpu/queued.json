@@ -1,0 +1,23 @@
+{
+  "tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+  "manifest_sha256": "e6a2bf1fdff8e506dacf0585dfd4a3eb58366a9b655e272c4e6b819f84ac9271",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "tests",
+    "-q",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-n",
+    "4",
+    "--dist",
+    "worksteal",
+    "-p",
+    "pw04_process_probe",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/result.xml",
+    "--tb=short"
+  ],
+  "queued": "2026-11-27T19:12:43.101409+00:00"
+}

@@ -1,0 +1,98 @@
+"""Materialize the independently reviewed R179 navigation and publication record."""
+from datetime import UTC, datetime
+from pathlib import Path
+import hashlib
+import json
+import os
+import subprocess
+import tempfile
+
+stage=Path(__file__).resolve().parent
+r=stage.parents[2]
+e=r/'docs/remediation/bac/evidence'
+a=e/'wave35-wip-32'
+index=e.parent/'EVIDENCE-INDEX.md'
+chain=e/'checkpoint-chain.json'
+mfile=a.with_suffix('.json')
+planfile=stage/'WIP32-SELECTION-PLAN-v1.json'
+review=stage/'work/wave35/WIP32-INDEPENDENT-TERMINAL-REVIEW-v1.json'
+subject=stage/'work/wave35/WIP32-QUALIFICATION-SUBJECT-v1.json'
+def read(p):return json.loads(p.read_bytes())
+def digest(p):
+    with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def ref(p):return dict(path=str(p.relative_to(r)),bytes=p.stat().st_size,sha256=digest(p))
+def save(p,b):
+    if isinstance(b,dict): b=(json.dumps(b,indent=2)+'\n').encode()
+    with p.open('xb') as f:f.write(b)
+def checked_replace(p,old,new):
+    assert p.read_bytes()==old
+    with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as f:f.write(new)
+    os.chmod(f.name,p.stat().st_mode&0o777)
+    os.replace(f.name,p)
+def copy(p,name):
+    dest=a/name
+    save(dest,p.read_bytes())
+    assert digest(dest)==digest(p)
+    return ref(dest)
+pl=read(planfile); ass=read(stage/'assembly-report.json')
+original=chain.read_bytes(); nav=index.read_bytes(); c=json.loads(original)
+assert c['entries'][-1]['id']=='wave35-wip-31' and digest(chain)==ass['chain_prior_sha256']==pl['chain']['sha256']
+assert digest(planfile)==ass['selection_plan_sha256']
+assert pl['objects']==ass['objects'] and pl['inputs']==ass['inputs']
+metrics=pl['metrics']
+assert metrics['input_paths']==len(pl['inputs']) and metrics['unique_objects']==len(pl['objects'])
+assert metrics['new_objects']==sum(obj['action']=='copy-new' for obj in pl['objects'].values())
+assert metrics['new_objects']+metrics['reused_objects']==metrics['unique_objects']
+for h,o in pl['objects'].items():
+    p=r/o['path']
+    assert p.resolve()==p and p.stat().st_size==o['bytes'] and digest(p)==h,p
+for row in pl['inputs']:
+    p=Path(row['original'])
+    assert digest(p)==row['sha256'] and p.stat().st_size==row['bytes']
+s=read(subject); receipt=read(a/'checkpoint-receipt.json')
+import sys
+assert digest(review)==sys.argv[1] and len(sys.argv)==2
+assert {k for k in s.keys()|receipt.keys() if s.get(k)!=receipt.get(k)}=={'schema','status','review_subject','reviews'}
+assert digest(subject)==receipt['review_subject']['sha256']
+assert digest(review)==receipt['reviews'][0]['sha256']
+assert 'HOLD' in read(review)['disposition'].upper() and 'PW04' in read(review)['disposition']
+assert s['package_accounting']==dict(qualified=28,remaining=38,total=66)
+assert nav.startswith(b'# BAC evidence index\n\n') and b'WIP32 on Nyx' not in nav
+status='Independent PW04 HOLD. Bounded WIP32 evidence publication.'
+cur=read(stage.parent/'nyx-priority-policy-Rg0WjE7o/broad-reconciliation.json')
+previous=read(stage.parent/'nyx-store-decorator-Nf3c19dr/standing-cpu/reconciliation.json')
+assert cur['tree']==pl['candidate_tree']=='ef135eec0bbd57c3fc234dac4d7e5cf4d7461766'
+totals=cur['counts']
+failed=totals.get('failure',0)+totals.get('error',0)
+summary=(f"R179 broad CPU on ef135eec recorded {totals['passed']:,} passed, {failed} failed or errored, "
+         f"{totals['skipped']} skipped and {cur['coverage']['percent_covered']:.2f}% coverage. The single failure was the unsupported version-4 replay diagnostic. "
+         "The corrected cold run passed all 15 independent verifications. Six separate CPU Adam processes passed. "
+         "All six static guards passed, including defaults at 600/600. "
+         f"The predecessor 8d457a1 standing CPU suite completed with {previous['counts']['passed']:,} passed and {previous['counts']['skipped']} skipped. "
+         "Seven formal CUDA duties and PW04 remain open.")
+
+record={k:pl[k] for k in ('checkpoint_id','series','interval','contract','catalog','required_components','review_subject','candidate_manifest','receipt','base_commit','candidate_tree','execution_subtrees','inputs','objects')}
+record.update(schema='bac-checkpoint-publication-v1',round=179,previous_record=pl['previous_checkpoint'],selection_plan=copy(planfile,'selection-plan.json'),assembly_report=copy(stage/'assembly-report.json','assembly-report.json'),independent_final_seal_comparison=copy(stage/'independent-final-seal.json','independent-final-seal-comparison.json'),root_verification=copy(stage/'root-source-guard.json','root-source-and-capture-verification.json'),publication_helper=copy(Path(__file__),'root-publication-helper.py.txt'),prepared_at_utc=datetime.now(UTC).isoformat(),status=status,package_accounting=s['package_accounting'],metrics=pl['metrics'],summary=summary,metadata_limitations=s['required_next'],publication=dict(scope='Local evidence record',branch=subprocess.check_output(['git','branch','--show-current'],cwd=r,text=True).strip(),remote_publication=None))
+save(mfile,record)
+entry=dict(id=pl['checkpoint_id'],manifest=ref(mfile),previous_record=record['previous_record'],previous_catalog_entry='wave35-wip-31',identity=dict(evidence_base_commit=pl['base_commit'],evidence_candidate_tree=pl['candidate_tree'],execution_subtrees=pl['execution_subtrees']),status=status,packet=summary,round=179,receipt_pointer='#/receipt',package_accounting=s['package_accounting'],qualified_progress='28 qualified / 38 remaining / 66 original packages',selection_plan=record['selection_plan'],publication='Local evidence record. New-source remote CI remains open.')
+c['entries'].append(entry)
+c['current_checkpoint']={**ref(mfile),'candidate_tree':pl['candidate_tree'],'publication':entry['publication']}
+c['current_local_candidate']=pl['candidate_tree']
+lead=b'# BAC evidence index\n\n'
+delta=(f"## 2026-11-28 — WIP32 on Nyx\n\n**PW04 remains on hold.** {summary} "
+       "[WIP32 record](evidence/wave35-wip-32.json) · [Terminal receipt](evidence/wave35-wip-32/checkpoint-receipt.json)\n\n"
+       "Four focused recurrent priority cases passed. The first cold attempt completed all jobs, but each independent verifier rejected its source registry record. "
+       "The retry used a corrected manifest for the same product tree. BAC has qualified 28 of 66 original packages. [Selection plan](evidence/wave35-wip-32/selection-plan.json)\n\n")
+checked_replace(chain,original,(json.dumps(c,indent=2)+'\n').encode())
+checked_replace(index,nav,lead+delta.encode()+nav[len(lead):])
+stat=e.parent/'STATUS.md'
+old=stat.read_bytes()
+assert hashlib.sha256(old).hexdigest()=='6fecd9185208293b671e4bcf66158cf0009d9341b14bf8cc41c0005ccbf39a23'
+start=old.index(b'BAC recovery is active on Nyx.')
+end=old.index(b'\n\n',start)
+intro=('BAC recovery is active on Nyx. Of the 66 original packages, 28 are qualified and 38 remain. PW04 is on hold. '
+       'WIP32 records the R179 checks on candidate '+pl['candidate_tree']+'. Its broad CPU suite had one failure in the unsupported replay version diagnostic. '
+       '[WIP32 checkpoint](evidence/wave35-wip-32.json) · [Evidence index](EVIDENCE-INDEX.md)').encode()
+checked_replace(stat,old,old[:start]+intro+old[end:])
+assert read(chain)['current_checkpoint']['sha256']==digest(mfile)
+print(ref(mfile))

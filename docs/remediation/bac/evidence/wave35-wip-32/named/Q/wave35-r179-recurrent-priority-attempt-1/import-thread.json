@@ -1,0 +1,34 @@
+{
+  "pid": 30,
+  "ppid": 2,
+  "birth_ticks": "124406126",
+  "tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "source_paths": {
+    "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source/src/townlet/__init__.py": "802316b1b3acf1050d09751438d90c55ea11466a35a233fbbd2c1574c89ff80b",
+    "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source/src/townlet/training/sequential_replay_buffer.py": "7a46dcd682b2eb9bec14dc5038b578755e24e13724a50c6f9b2835ebe55db7e1"
+  },
+  "python": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source/.venv/bin/python",
+  "torch": "2.11.0+cu130",
+  "threads": 1,
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source",
+  "argv": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source/.venv/lib/python3.13/site-packages/pytest/__main__.py",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/wip32-r179-fgW5XUvT/tmp",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/wip32-r179-fgW5XUvT/qualification/wave35-r179-recurrent-priority-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_recurrent_per.py::test_multiple_domain_priority_update_is_one_atomic_operation",
+    "tests/test_townlet/regressions/bac/test_recurrent_per.py::test_priority_update_inventories_only_inputs_reached_by_the_cpu_copies",
+    "tests/test_townlet/regressions/bac/test_recurrent_per.py::test_priority_update_rejects_retained_action_callbacks_before_reading_window_lengths",
+    "tests/test_townlet/regressions/bac/test_recurrent_per.py::test_priority_update_rejects_replaced_policy_without_comparing_its_fields"
+  ],
+  "passed_exit": 0,
+  "collected": 4
+}

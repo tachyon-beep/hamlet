@@ -1,0 +1,37 @@
+{
+  "candidate_tree": "62d19e0618fb1ded9c57c32ccfaf3e05c4f6949e",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 234558,
+      "path": "runs/pw04-step1/nyx-sample-integrated-w0NJQucV/candidate.json",
+      "root": "R",
+      "sha256": "38345d4c1e7b6740f75f5001723510e0b2002e721ade23cea7fdb3883c88301a"
+    },
+    {
+      "bytes": 1082,
+      "path": "runs/pw04-step1/nyx-sample-integrated-w0NJQucV/defaults.log",
+      "root": "R",
+      "sha256": "355526b491941fa03a47bdff755f67184c0d4e459a27a27d53ceb716b9bebc10"
+    },
+    {
+      "bytes": 490,
+      "path": "runs/pw04-step1/nyx-sample-integrated-w0NJQucV/identity.json",
+      "root": "R",
+      "sha256": "a532e202a5331664c8f5bb341c7809e11c3f856c3208b02022141ec377838caf"
+    },
+    {
+      "bytes": 2050,
+      "path": "runs/pw04-step1/nyx-sample-integrated-w0NJQucV/integrate.py",
+      "root": "R",
+      "sha256": "98880e632e020ce56f8a74f91d8d4c16c98ad155866698889978707062975710"
+    },
+    {
+      "bytes": 20474,
+      "path": "runs/pw04-step1/nyx-sample-integrated-w0NJQucV/repair.patch",
+      "root": "R",
+      "sha256": "55e1b3a8718f8a218d3eb7afc0ab16d414b1285ed4651aa565b044bb4495a8ad"
+    }
+  ],
+  "scope": "Initial integrated recurrent sample source and defaults receipt."
+}

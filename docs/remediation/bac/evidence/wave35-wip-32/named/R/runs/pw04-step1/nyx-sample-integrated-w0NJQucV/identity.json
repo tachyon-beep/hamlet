@@ -1,0 +1,11 @@
+{
+  "parent": "0aae0dc42cabef339fa5330dfba48f4032fb546a",
+  "tree": "62d19e0618fb1ded9c57c32ccfaf3e05c4f6949e",
+  "delta": "55e1b3a8718f8a218d3eb7afc0ab16d414b1285ed4651aa565b044bb4495a8ad",
+  "paths": [
+    "src/townlet/training/sequential_replay_buffer.py",
+    "tests/test_townlet/regressions/bac/test_recurrent_sample_device.py",
+    "tests/test_townlet/regressions/bac/test_replay_rng_custody.py"
+  ],
+  "manifest": "38345d4c1e7b6740f75f5001723510e0b2002e721ade23cea7fdb3883c88301a"
+}

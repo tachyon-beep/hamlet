@@ -1,0 +1,708 @@
+{
+  "tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+  "rows": [
+    {
+      "name": "flat-cpu-store",
+      "pid": 1352992,
+      "birth": "124320231",
+      "exit": 0,
+      "start": 1795806213980919042,
+      "end": 1795806215571710701,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cpu-store.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "flat",
+        "cpu",
+        "store",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cpu-store.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cpu-store.json",
+        "bytes": 4955,
+        "sha256": "cc45f7a7fcd5052fc8ef50f2ab90299da9777c5ecadb9c959c4e6279e87aad8f"
+      }
+    },
+    {
+      "name": "flat-cpu-prepare",
+      "pid": 1353079,
+      "birth": "124320390",
+      "exit": 0,
+      "start": 1795806215572141548,
+      "end": 1795806217168623787,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cpu-prepare.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "flat",
+        "cpu",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cpu-prepare.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cpu-prepare.json",
+        "bytes": 4610,
+        "sha256": "81ada8020abfd95b7b7e9790b45bb7f72679bcf91cec34c49a216b783a062771"
+      }
+    },
+    {
+      "name": "flat-cuda-store",
+      "pid": 1353086,
+      "birth": "124320550",
+      "exit": 0,
+      "start": 1795806217168961770,
+      "end": 1795806219012886235,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cuda-store.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "flat",
+        "cuda",
+        "store",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cuda-store.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cuda-store.json",
+        "bytes": 8254,
+        "sha256": "04f1d44a9dfd7a403982a06e01b6afe3296db7323167a50722b682381b0fdd16"
+      }
+    },
+    {
+      "name": "flat-cuda-prepare",
+      "pid": 1353126,
+      "birth": "124320734",
+      "exit": 0,
+      "start": 1795806219013172852,
+      "end": 1795806220670897958,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cuda-prepare.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "flat",
+        "cuda",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cuda-prepare.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cuda-prepare.json",
+        "bytes": 7316,
+        "sha256": "cdd2e7159ed337247788a5ade3d26f415eae25460103a494e9c69143f7049495"
+      }
+    },
+    {
+      "name": "flat-cuda1-store",
+      "pid": 1353307,
+      "birth": "124320900",
+      "exit": 0,
+      "start": 1795806220671282358,
+      "end": 1795806222495213512,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cuda1-store.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "flat",
+        "cuda:1",
+        "store",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cuda1-store.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cuda1-store.json",
+        "bytes": 8026,
+        "sha256": "12a6af23efd3548ca896084f4194a80ab8f7b1052ecf5e8000a08c328181b01f"
+      }
+    },
+    {
+      "name": "flat-cuda1-prepare",
+      "pid": 1353361,
+      "birth": "124321082",
+      "exit": 0,
+      "start": 1795806222495500920,
+      "end": 1795806224508715932,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cuda1-prepare.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "flat",
+        "cuda:1",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cuda1-prepare.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/flat-cuda1-prepare.json",
+        "bytes": 7165,
+        "sha256": "a766189bbd01f997c1dcc4c7a452912c7231558dbd977408d4ebf7b252a0c543"
+      }
+    },
+    {
+      "name": "per-cpu-store",
+      "pid": 1353427,
+      "birth": "124321284",
+      "exit": 0,
+      "start": 1795806224509111432,
+      "end": 1795806226024853753,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cpu-store.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "per",
+        "cpu",
+        "store",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cpu-store.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cpu-store.json",
+        "bytes": 4953,
+        "sha256": "4dac1211ef918f87ee5486094b064257f4027b6589362490ee480b6becc5a6c2"
+      }
+    },
+    {
+      "name": "per-cpu-prepare",
+      "pid": 1353482,
+      "birth": "124321435",
+      "exit": 0,
+      "start": 1795806226025165778,
+      "end": 1795806227325088547,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cpu-prepare.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "per",
+        "cpu",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cpu-prepare.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cpu-prepare.json",
+        "bytes": 4608,
+        "sha256": "b14416ce3c10201191c576d8db2bfe49276620e702cc2e3c7b1216c377fe08dd"
+      }
+    },
+    {
+      "name": "per-cuda-store",
+      "pid": 1353518,
+      "birth": "124321565",
+      "exit": 0,
+      "start": 1795806227325424075,
+      "end": 1795806229307759504,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cuda-store.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "per",
+        "cuda",
+        "store",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cuda-store.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cuda-store.json",
+        "bytes": 8254,
+        "sha256": "a41a812d22239fe3734a65b9ea125933e51e15a06e7a422ec47c11f40a78d7a4"
+      }
+    },
+    {
+      "name": "per-cuda-prepare",
+      "pid": 1353555,
+      "birth": "124321763",
+      "exit": 0,
+      "start": 1795806229308103399,
+      "end": 1795806231209701635,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cuda-prepare.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "per",
+        "cuda",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cuda-prepare.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cuda-prepare.json",
+        "bytes": 7316,
+        "sha256": "296a7b58e60a592f7639e4b419eef2b277e23929ef4b22cb09d02aeff38930e7"
+      }
+    },
+    {
+      "name": "per-cuda1-store",
+      "pid": 1353570,
+      "birth": "124321954",
+      "exit": 0,
+      "start": 1795806231210025992,
+      "end": 1795806232995855177,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cuda1-store.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "per",
+        "cuda:1",
+        "store",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cuda1-store.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cuda1-store.json",
+        "bytes": 8025,
+        "sha256": "a0786ae71911802dc6dc1d35d4541c7b72dda9f811ad71e8a4771137f532c390"
+      }
+    },
+    {
+      "name": "per-cuda1-prepare",
+      "pid": 1353585,
+      "birth": "124322132",
+      "exit": 0,
+      "start": 1795806232996166510,
+      "end": 1795806234978452676,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cuda1-prepare.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "per",
+        "cuda:1",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cuda1-prepare.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/per-cuda1-prepare.json",
+        "bytes": 7164,
+        "sha256": "035aa457cf3d684a3a6035f822d8da5f7e17a8e2a6935d161ef15b335009b679"
+      }
+    },
+    {
+      "name": "sequence-cpu-store",
+      "pid": 1353660,
+      "birth": "124322331",
+      "exit": 0,
+      "start": 1795806234978719266,
+      "end": 1795806236362379507,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cpu-store.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "sequence",
+        "cpu",
+        "store",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cpu-store.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cpu-store.json",
+        "bytes": 4846,
+        "sha256": "9bdfec3d6ce946b58bacbcc0a27e871d0d318276f5df67c51bd4ca8b37da91bf"
+      }
+    },
+    {
+      "name": "sequence-cpu-prepare",
+      "pid": 1353663,
+      "birth": "124322469",
+      "exit": 0,
+      "start": 1795806236362631609,
+      "end": 1795806237773909894,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cpu-prepare.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "sequence",
+        "cpu",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cpu-prepare.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cpu-prepare.json",
+        "bytes": 4582,
+        "sha256": "dfb05caabe02eda2f20bdb322b5767c79a81e3509a5ed27918ffd493c2ef64c8"
+      }
+    },
+    {
+      "name": "sequence-cuda-store",
+      "pid": 1353681,
+      "birth": "124322610",
+      "exit": 1,
+      "start": 1795806237774141949,
+      "end": 1795806239132219319,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda-store.log",
+        "bytes": 1436,
+        "sha256": "c8d708497eb990b92fcaa55bc6335b739e9ae261e95bfae5510b18293474ce7d"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "sequence",
+        "cuda",
+        "store",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda-store.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda-store.json",
+        "bytes": 5214,
+        "sha256": "1e9aa2bffe189564f9341c4712b51fad54f065b4a299ce364aaacd4644f79680"
+      }
+    },
+    {
+      "name": "sequence-cuda-prepare",
+      "pid": 1353727,
+      "birth": "124322746",
+      "exit": 1,
+      "start": 1795806239132505886,
+      "end": 1795806240493199488,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda-prepare.log",
+        "bytes": 1436,
+        "sha256": "c8d708497eb990b92fcaa55bc6335b739e9ae261e95bfae5510b18293474ce7d"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "sequence",
+        "cuda",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda-prepare.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda-prepare.json",
+        "bytes": 5216,
+        "sha256": "d748e378f2df226769d8e15007b2b9aa91a6c08773519237b9ffed8aa850efd2"
+      }
+    },
+    {
+      "name": "sequence-cuda1-store",
+      "pid": 1353773,
+      "birth": "124322882",
+      "exit": 1,
+      "start": 1795806240493535357,
+      "end": 1795806241841957663,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda1-store.log",
+        "bytes": 2160,
+        "sha256": "4b6836e2317c1e865629e6aa71fa26abdf31b32e9f92675473772ea3595386a8"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "sequence",
+        "cuda:1",
+        "store",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda1-store.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda1-store.json",
+        "bytes": 6006,
+        "sha256": "aeedd09ef96b1b35564444636cf13e7d5a4c8d6245cab2cc9bf899a97a72688a"
+      }
+    },
+    {
+      "name": "sequence-cuda1-prepare",
+      "pid": 1353791,
+      "birth": "124323017",
+      "exit": 1,
+      "start": 1795806241842290546,
+      "end": 1795806243246342614,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda1-prepare.log",
+        "bytes": 2160,
+        "sha256": "4b6836e2317c1e865629e6aa71fa26abdf31b32e9f92675473772ea3595386a8"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "sequence",
+        "cuda:1",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda1-prepare.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-cuda1-prepare.json",
+        "bytes": 6008,
+        "sha256": "791d8f9a8061c62b1a57f4fe5d03aed5d988db5721bb42f713d85ab12fcd187a"
+      }
+    },
+    {
+      "name": "sequence-per-cpu-store",
+      "pid": 1353822,
+      "birth": "124323157",
+      "exit": 0,
+      "start": 1795806243246689624,
+      "end": 1795806244632191195,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cpu-store.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "sequence-per",
+        "cpu",
+        "store",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cpu-store.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cpu-store.json",
+        "bytes": 4850,
+        "sha256": "602bd71465bdf7625d29b751e86d0b756d15b7ebd6b5f0b861197ea72cb6b4d3"
+      }
+    },
+    {
+      "name": "sequence-per-cpu-prepare",
+      "pid": 1353825,
+      "birth": "124323296",
+      "exit": 0,
+      "start": 1795806244632514601,
+      "end": 1795806245988073404,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cpu-prepare.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "sequence-per",
+        "cpu",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cpu-prepare.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cpu-prepare.json",
+        "bytes": 4586,
+        "sha256": "9e919a91baf36b7f79894b42702b7bb20855551ce98833a7f58d0898b75efed0"
+      }
+    },
+    {
+      "name": "sequence-per-cuda-store",
+      "pid": 1353832,
+      "birth": "124323431",
+      "exit": 1,
+      "start": 1795806245988387633,
+      "end": 1795806247375421874,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda-store.log",
+        "bytes": 1976,
+        "sha256": "62f22f1c11598344a2d095408712fd1a020b9fe47958098b30db2532d0508cf8"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "sequence-per",
+        "cuda",
+        "store",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda-store.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda-store.json",
+        "bytes": 5762,
+        "sha256": "201bf356ebd0f6b0ed15e2c93c63d3fc81d22d885e87a51f788824c1c210c34c"
+      }
+    },
+    {
+      "name": "sequence-per-cuda-prepare",
+      "pid": 1353876,
+      "birth": "124323570",
+      "exit": 1,
+      "start": 1795806247375739409,
+      "end": 1795806248878605711,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda-prepare.log",
+        "bytes": 1976,
+        "sha256": "62f22f1c11598344a2d095408712fd1a020b9fe47958098b30db2532d0508cf8"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "sequence-per",
+        "cuda",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda-prepare.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda-prepare.json",
+        "bytes": 5764,
+        "sha256": "031ef8c14764203a5a76f2a7ba590094ae9d6cd45972c3ff7c10b5701b2d3278"
+      }
+    },
+    {
+      "name": "sequence-per-cuda1-store",
+      "pid": 1353968,
+      "birth": "124323721",
+      "exit": 1,
+      "start": 1795806248878969302,
+      "end": 1795806250354054537,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda1-store.log",
+        "bytes": 2700,
+        "sha256": "4e2a1369c039cce2a2c5182322e8529a54058d75d14cdd74ed3e145b4b21e8b8"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "sequence-per",
+        "cuda:1",
+        "store",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda1-store.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda1-store.json",
+        "bytes": 6554,
+        "sha256": "c3cb2498c062d9c4bf6798d35b67acbaabe9d3452c778b6c0c731b61de0d6df4"
+      }
+    },
+    {
+      "name": "sequence-per-cuda1-prepare",
+      "pid": 1354400,
+      "birth": "124323868",
+      "exit": 1,
+      "start": 1795806250354367453,
+      "end": 1795806251820314730,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda1-prepare.log",
+        "bytes": 2700,
+        "sha256": "4e2a1369c039cce2a2c5182322e8529a54058d75d14cdd74ed3e145b4b21e8b8"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "sequence-per",
+        "cuda:1",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda1-prepare.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/sequence-per-cuda1-prepare.json",
+        "bytes": 6556,
+        "sha256": "c576d79cc2d8cf86266df50a772937fa7e0b9ef918e4d353afa81294d28842e1"
+      }
+    },
+    {
+      "name": "core-cuda1-fresh",
+      "pid": 1354450,
+      "birth": "124324015",
+      "exit": 0,
+      "start": 1795806251820585087,
+      "end": 1795806253486974091,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/core-cuda1-fresh.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "core",
+        "cuda:1",
+        "fresh",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/core-cuda1-fresh.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/core-cuda1-fresh.json",
+        "bytes": 6654,
+        "sha256": "2a09becc7a5853040c60c43c2ff4db65884d31100c607a89ccd0bcfc1eb59998"
+      }
+    },
+    {
+      "name": "core-cuda1-already-initialized",
+      "pid": 1354528,
+      "birth": "124324181",
+      "exit": 0,
+      "start": 1795806253487333143,
+      "end": 1795806255330274717,
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/core-cuda1-already-initialized.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "cmd": [
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/.venv/bin/python",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py",
+        "core",
+        "cuda:1",
+        "already-initialized",
+        "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/core-cuda1-already-initialized.json"
+      ],
+      "record": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/attempt-01/core-cuda1-already-initialized.json",
+        "bytes": 6559,
+        "sha256": "1a2e7f10f6796a7fd2a48bac32719280218d909f0c8da53823e9420788e8020e"
+      }
+    }
+  ],
+  "scope": "Nonexclusive real-device component observations, fresh serial subprocess per case; formal P4 duty pending."
+}

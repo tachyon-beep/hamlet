@@ -1,0 +1,16 @@
+{
+  "tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "manifest_sha256": "2d96c6853f68fea16cd2b34de0e8dc5a0c245c31ce0d6a405cd9a170af3c9bb8",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source/.venv/bin/mypy",
+    "src/townlet",
+    "--show-error-codes"
+  ],
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source",
+  "start": "2026-11-27T19:19:13.894780+00:00",
+  "end": "2026-11-27T19:19:36.185879+00:00",
+  "pid": 141,
+  "exit_code": 0,
+  "log_sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605",
+  "template_sha256": "1b9e1d10cd8de81f9cb5a168148e34f53243fd5d44d84f0f338b79ad426e1b6f"
+}

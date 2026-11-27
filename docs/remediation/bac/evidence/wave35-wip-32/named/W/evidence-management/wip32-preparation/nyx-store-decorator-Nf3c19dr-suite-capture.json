@@ -1,0 +1,115 @@
+{
+  "candidate_tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 234342,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/candidate.json",
+      "root": "R",
+      "sha256": "e6a2bf1fdff8e506dacf0585dfd4a3eb58366a9b655e272c4e6b819f84ac9271"
+    },
+    {
+      "bytes": 1380,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/check-source.py",
+      "root": "R",
+      "sha256": "b5ed5efdd69d2a1c7a7ce4b1ade67ff82213cc346087c493c6cab1a8f179d7d2"
+    },
+    {
+      "bytes": 651,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/controller.json",
+      "root": "R",
+      "sha256": "f12e0504517b3427d54f898ddc765ad976d05a20fee4707c061a49ba34db49f2"
+    },
+    {
+      "bytes": 250,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/end.json",
+      "root": "R",
+      "sha256": "8ddb2ef1715d6e48abb055e0628899f4848b3eae53a353e7788007e023887e4a"
+    },
+    {
+      "bytes": 644,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/gw0.json",
+      "root": "R",
+      "sha256": "607402d41c3fe78fe9326d628cf5c15dd17f7efbeeb6b0e76bb346cbcdb9c815"
+    },
+    {
+      "bytes": 644,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/gw1.json",
+      "root": "R",
+      "sha256": "827b56a818cce1bd5254b76ab756b6f60bb99bf9989f2ab8f7165cdc4544d34c"
+    },
+    {
+      "bytes": 644,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/gw2.json",
+      "root": "R",
+      "sha256": "3f225ee0a284d8255b6686315be39573faa82f1299d493becbdcc1307379d59e"
+    },
+    {
+      "bytes": 644,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/gw3.json",
+      "root": "R",
+      "sha256": "e5f587828f826b14be2ece50fa5ae28605ac16d5a2360d767d6559a074d3805d"
+    },
+    {
+      "bytes": 20240,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/log",
+      "root": "R",
+      "sha256": "b13b01a332cf581d41b0154cd7868b4e84a74953bd61065c143fe6c72241e3ff"
+    },
+    {
+      "bytes": 1230,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/pw04_process_probe.py",
+      "root": "R",
+      "sha256": "bc579d7d8c2c1c95338844db512526177346f18ca98dfd9e99d68a8ad2499bf0"
+    },
+    {
+      "bytes": 609,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/queued.json",
+      "root": "R",
+      "sha256": "30e7b79b9feaf9e829d91f55ac72c08422d62866aa6bfdb156561cceeb46cdf9"
+    },
+    {
+      "bytes": 6880,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/reconciliation.json",
+      "root": "R",
+      "sha256": "4b650de6ffe7b20e04268c6aa3d6cdce65c9bf42de3c001b34227133126bcaa6"
+    },
+    {
+      "bytes": 1982287,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/result.xml",
+      "root": "R",
+      "sha256": "796669373f6aa9a1c8a42d6aa4adb442ad07f651022fab5982e850643f7da1ad"
+    },
+    {
+      "bytes": 1456,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/run.py",
+      "root": "R",
+      "sha256": "04e5df24c89a6dda8c250a725dd3ee26c08e37c31a37b15baafc9016359e5031"
+    },
+    {
+      "bytes": 454,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/source-postflight.json",
+      "root": "R",
+      "sha256": "6dbdde9923e9f168ae808b92ca8842c182de314137b8c13d19ce232fed32fc2b"
+    },
+    {
+      "bytes": 1004,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/start.json",
+      "root": "R",
+      "sha256": "90e3f008cb778d4df1b62174cb64b678e0f6c95158dbeddd9e2d4b43164c7fc9"
+    },
+    {
+      "bytes": 3704,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standing-cpu/verify.py",
+      "root": "R",
+      "sha256": "fa68a5ae1e38633744bf58ff76c52f118e4fb7a3461b513bcaece1718addbee9"
+    },
+    {
+      "bytes": 1480,
+      "path": "evidence-management/wip32-preparation/nyx-store-decorator-Nf3c19dr-suite-state-v1.json",
+      "root": "W",
+      "sha256": "fa829991f7594cb4b7b354552f1d8cfa8e40c5067f99cb59a71f654828370507"
+    }
+  ],
+  "scope": "Source-specific CPU checkpoint status at freeze. Only completed, witnessed runs supply terminal counts. CPU selections overlap."
+}

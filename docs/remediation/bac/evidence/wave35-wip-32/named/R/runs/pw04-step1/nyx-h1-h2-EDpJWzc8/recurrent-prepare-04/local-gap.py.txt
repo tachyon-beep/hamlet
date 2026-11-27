@@ -1,0 +1,31 @@
+"""Counterexample for the still-separate public local checkpoint validation route."""
+from pathlib import Path
+from unittest.mock import patch
+import hashlib,json,os
+import torch
+from torch.utils._python_dispatch import TorchDispatchMode
+from townlet.training import sequential_replay_buffer as seq
+from test_replay_rng_custody import _sequence_qualified
+p=Path(__file__).resolve().parent
+source=p/'source';name='src/townlet/training/sequential_replay_buffer.py'
+def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+manifest=json.loads((p/'candidate.json').read_bytes())
+assert Path(seq.__file__).resolve()==(source/name).resolve() and sha(source/name)==manifest['source_files'][name]
+owner=_sequence_qualified(prioritized=False);wire=owner.serialize()
+for row in wire['episodes']:
+ for k,v in row.items():
+    if type(v) is torch.Tensor:row[k]=v.to('cuda:1')
+class Observe(TorchDispatchMode):
+ def __torch_dispatch__(self,func,types,args=(),kwargs=None):
+    if any(type(t) is torch.Tensor and t.device.index==1 for t in args):ops.append(str(func))
+    return func(*args,**(kwargs or {}))
+ops=[];completed=[];real=torch.cuda.synchronize
+def sync(index):real(index);completed.append(index)
+with Observe(),patch.object(torch.cuda,'synchronize',sync):
+ dto=owner.validate_serialized(wire,expected_obs_dim=1)
+assert dto.episodes[0]['observations'].device.index==1 and 'aten.clone.default' in ops and not completed
+# Observe after owner release so the measurement does not leave pending work uncompleted.
+real(1)
+record=dict(tree=manifest['candidate_tree'],source=sha(source/name),probe=sha(Path(__file__)),route='validate_serialized',completed_in_route=completed,distinct_gpu_ops=sorted(set(ops)),gpu_operation_count=len(ops),dto_device=1,process=os.getpid(),birth=Path('/proc/self/stat').read_text().rsplit(')',1)[1].split()[19],boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),torch=torch.__version__,gpu=str(torch.cuda.get_device_properties(1).uuid))
+with (p/'local-gap.json').open('x') as f:json.dump(record,f,indent=2)
+print(len(ops),completed)

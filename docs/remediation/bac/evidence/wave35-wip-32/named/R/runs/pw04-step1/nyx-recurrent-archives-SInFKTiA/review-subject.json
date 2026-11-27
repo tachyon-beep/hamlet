@@ -1,0 +1,173 @@
+{
+  "parent": "a3422e7414e86df54f58ef826f6363e874d5d537",
+  "target_tree": "7aaa4fbe97f558d0c8561de08049e5905ec4b29d",
+  "changed": [
+    "src/townlet/exploration/rng_custody.py",
+    "src/townlet/training/sequential_replay_buffer.py",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+    "tests/test_townlet/regressions/bac/test_rng_cuda_admission.py"
+  ],
+  "scope": "Only the public recurrent historical_archives property. Healthy-only local GPU descriptor; CPU/no-work reads preserve currentness. No shared edits or package/host claim.",
+  "cpu": {
+    "tests": 335,
+    "skipped": 0,
+    "errors": 0,
+    "failures": 0
+  },
+  "physical": "Three baseline plus fourteen candidate fresh processes. Uniform, prioritized and inspection reads of physically installed archive data changed [] to [1]. Each family passed a read-only ownership check, CPU-after-poison access, GPU-after-poison refusal, and an injected fault after real ordinal-1 completion with originating quarantine/common poison. Separate uniform/prioritized cases retained legitimate live and staged GPU1 rows, poisoned the domain and returned empty archives without gate entry or completion.",
+  "retained": "First candidate import refused because the replay_local ordinary_serialization argument was missing. Candidate and failing log retained under attempt-01. Corrected candidate explicitly passes False. Physical tests are nonexclusive and do not exercise native cold CUDA construction. No local validate_serialized, update_priorities, H10 or package qualification.",
+  "artifacts": {
+    "archives.patch": {
+      "bytes": 10398,
+      "sha256": "5c6b16c45f16f24a5efe28029f369849f13a033b9e7bef958e4ff8f9c2c051ab"
+    },
+    "attempt-01/archives.patch": {
+      "bytes": 10368,
+      "sha256": "485b4fcedc359ba28427c7591977a3ec004c0f34e16cc5d977037825e9de8f5a"
+    },
+    "attempt-01/candidate.json": {
+      "bytes": 140612,
+      "sha256": "2291934b8756e1a399aa4b9aa48406be743813d1338752ec616f42b6e2770826"
+    },
+    "attempt-01/cpu.log": {
+      "bytes": 10638,
+      "sha256": "260e88d53f5c1dc39baf72024962a4fd2340430837cdc204892c0276ff5964b7"
+    },
+    "black.log": {
+      "bytes": 56,
+      "sha256": "26a5fd9505f2b5608a20c4fed4b4c4795e0783d03b72ade02a6af34dae8ad086"
+    },
+    "candidate.json": {
+      "bytes": 140612,
+      "sha256": "c6000fbf93c3d9983f40d392f6250d3bee58e325f2b68b79524d28ebaf4ecc2d"
+    },
+    "cpu.log": {
+      "bytes": 533,
+      "sha256": "f7c1249f6642ebe4db23edec07d87cabd7083f84433fb6f941806d6f7033d62e"
+    },
+    "cpu.sh": {
+      "bytes": 585,
+      "sha256": "510104a7c79dd07ad1fe2ad97a09dd565f8f378f568dae68b7e0495970dab8bb"
+    },
+    "cpu.xml": {
+      "bytes": 58851,
+      "sha256": "562ac9dda5e75a5382c9466b53ea29fb9dcc3252cbaadedb7c7b42ebdea50f2e"
+    },
+    "green/inspection-cpu.json": {
+      "bytes": 1394,
+      "sha256": "5132e5348e76b5108cc74c486cda4e42b85033650c4ae2e5a9afaff79a55ed47"
+    },
+    "green/inspection-fault.json": {
+      "bytes": 1410,
+      "sha256": "ac7c9dbead6ff7bb905e0807597ebd90c108984c39ef5f70e58a2e09934c466c"
+    },
+    "green/inspection-poison.json": {
+      "bytes": 1401,
+      "sha256": "5a1c22eb55cad6d1faea02436d742a55c2ca178b7804a806f5e2c9c971bf3556"
+    },
+    "green/inspection-read.json": {
+      "bytes": 1408,
+      "sha256": "d9819c295415efa483b8953e41c787d042c93fe4410b30f62e9aedc9b5257a83"
+    },
+    "green/priority-cpu.json": {
+      "bytes": 1392,
+      "sha256": "49e1ed3144fc7594c5025cdedf5db3debd3348ae6b07cb7bb9931a22676844e2"
+    },
+    "green/priority-fault.json": {
+      "bytes": 1408,
+      "sha256": "40696a7866fa56a53fe9774f24fc6bf32b03f942a1ce54796e05e0e4c1821db2"
+    },
+    "green/priority-poison.json": {
+      "bytes": 1399,
+      "sha256": "d97e5e13724575b482472f712324281bae5d71bfc484881507dadfa7d11b239e"
+    },
+    "green/priority-read.json": {
+      "bytes": 1406,
+      "sha256": "888c389d8203fd85253cf6cc75313bbff8fcab193df6c4802f4a5894a648c41d"
+    },
+    "green/priority-unrelated.json": {
+      "bytes": 567,
+      "sha256": "a3024d95428a9d89fd522f0df11586a95463430f33fb66b6456612d6850d0fe5"
+    },
+    "green/uniform-cpu.json": {
+      "bytes": 1391,
+      "sha256": "316f7e5ae980bd89ca260fd1837a8512d19be6e586b66e99882decbb8ce27c2a"
+    },
+    "green/uniform-fault.json": {
+      "bytes": 1407,
+      "sha256": "96bf1f3e3f6762d68bb38fbc26c35fc8e3ef5446a765b15fdb7b2dc9afec2589"
+    },
+    "green/uniform-poison.json": {
+      "bytes": 1398,
+      "sha256": "d46c453059bee1b7f653968b1d22cc3f1b67ae13d583fdc52eb85fee9e234f63"
+    },
+    "green/uniform-read.json": {
+      "bytes": 1405,
+      "sha256": "4d61c180e5fd8965859a98db53107307b2641e27795faaf32e78b2330b28ab47"
+    },
+    "green/uniform-unrelated.json": {
+      "bytes": 566,
+      "sha256": "f53f28a8924124ef1bed169d3115f62a4819b1edf79bc4b32447446a379e6c5c"
+    },
+    "mypy.log": {
+      "bytes": 43,
+      "sha256": "f9b031e5c45aa702cd4fef028d465551cb20a2c4698e0913c7b00766b20ac4d8"
+    },
+    "physical.py": {
+      "bytes": 5207,
+      "sha256": "84e20a39ca71d3ae4b27efde872ee9662a3415c8330a642ac031336ebad154a4"
+    },
+    "physical.sh": {
+      "bytes": 671,
+      "sha256": "5b18822b4c1e2c16b14f11b8e08cbcb78ee0b322eae437b4c6b4c85d2aeeacfe"
+    },
+    "red/inspection-read.json": {
+      "bytes": 1397,
+      "sha256": "9eb9ac7f6f994305f0934fd47c93bc47d24162b70bdc6511112f7ebae16ddb1c"
+    },
+    "red/priority-read.json": {
+      "bytes": 1395,
+      "sha256": "cbf772cd33f789437fff904f49efbec7da85346bd7feaa2fdca4b0001fc7ea8a"
+    },
+    "red/uniform-read.json": {
+      "bytes": 1394,
+      "sha256": "4a5e42126a4fe87b592fcc3efd2927220580c2a7b16de78be5da75edd625fd92"
+    },
+    "ruff.log": {
+      "bytes": 19,
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    "seal.py": {
+      "bytes": 2512,
+      "sha256": "e2fadf1c5ef359f0f1470c750c7e70ff05ae0b36010bd6a218ff5eea998466c2"
+    },
+    "source/src/townlet/exploration/rng_custody.py": {
+      "bytes": 54089,
+      "sha256": "a0039cb25daa4b95da890fca5c248ec37e4f55067fbdbeacb964f46bf2a9fb6a"
+    },
+    "source/src/townlet/training/sequential_replay_buffer.py": {
+      "bytes": 131216,
+      "sha256": "303a507437148c5b2ca500c3ab4807cfc04342468d6b68d04e6b6b889fabf73b"
+    },
+    "source/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py": {
+      "bytes": 45994,
+      "sha256": "7e1c59ae9bf2a04d1411fd91d12d8d3f36d0a9fe3719032d84b4a984f18d7177"
+    },
+    "source/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py": {
+      "bytes": 138362,
+      "sha256": "738ecef7caf6289711a315b6c741cadac2065f7ab2fab53ee785523e31f2ee40"
+    },
+    "tree.py": {
+      "bytes": 1702,
+      "sha256": "133bb386c9fae637e98cb3967336282b086e69601d3156b9d20bf9fddc7753f9"
+    },
+    "unrelated.py": {
+      "bytes": 2280,
+      "sha256": "053d19b6bb7005806955dd716eb544a66a2fa41cd566ccd87ff529ae952b52dd"
+    },
+    "unrelated.sh": {
+      "bytes": 251,
+      "sha256": "5d9400eb2ba47bdb6775048ce1d43fdd525adf6e65195c32070e09e1f4fbb13c"
+    }
+  }
+}

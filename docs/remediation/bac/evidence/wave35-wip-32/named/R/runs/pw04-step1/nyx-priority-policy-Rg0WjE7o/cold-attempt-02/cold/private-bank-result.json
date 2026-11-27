@@ -1,0 +1,29 @@
+{
+  "name": "private-bank",
+  "exit_code": 0,
+  "seconds": 19.019618068123236,
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "bac_source_identity",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/private-bank-scratch",
+    "-m",
+    "not gpu and not perf",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py"
+  ],
+  "log": "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/cold-attempt-02/cold/private-bank.log",
+  "sha256": "213ae29f9272134046507403786ae68bca6e7c29e99a2370ccfb716591ae5d82",
+  "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest_sha256": "6aecdc566cdff41465373e460e0ecfa00d5f3417d7dc867d929e3006cb1e28b3",
+  "harness_sha256": "e84c648244050b4980728d2c64421473c3b21a21a0b5ee09826e97a3b40e78d2"
+}

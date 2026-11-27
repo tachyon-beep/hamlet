@@ -1,0 +1,37 @@
+{
+  "candidate_tree": "a3422e7414e86df54f58ef826f6363e874d5d537",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 234996,
+      "path": "runs/pw04-step1/nyx-prepare-integrated-uexwoGof/candidate.json",
+      "root": "R",
+      "sha256": "d589f374a5d71acfd52edd55479a268b19317bc00a90b1557e47fe305bed5c8c"
+    },
+    {
+      "bytes": 41,
+      "path": "runs/pw04-step1/nyx-prepare-integrated-uexwoGof/freeze.log",
+      "root": "R",
+      "sha256": "77eea50ce6cb7930dccfafe23f55ad4f6d29cd5931b2b555cbe97dec1c63d531"
+    },
+    {
+      "bytes": 422,
+      "path": "runs/pw04-step1/nyx-prepare-integrated-uexwoGof/identity.json",
+      "root": "R",
+      "sha256": "466f8f73f4d1bd78b07234892ec10bf703c2a00ca1d05b6472b174546d0a1a2a"
+    },
+    {
+      "bytes": 2424,
+      "path": "runs/pw04-step1/nyx-prepare-integrated-uexwoGof/integrate.py",
+      "root": "R",
+      "sha256": "02a7d4753a9e5c8ac7351a258ba80350852e2b7a1b1bd0b679507679d115c194"
+    },
+    {
+      "bytes": 38170,
+      "path": "runs/pw04-step1/nyx-prepare-integrated-uexwoGof/repair.patch",
+      "root": "R",
+      "sha256": "ab1eba624cb10dc9a665bb36947df514d6af5a3c29f72ff1ebf5e619474f506d"
+    }
+  ],
+  "scope": "Adopted ordinary prepared path integration, distinct from newer unmerged validation, prepared-transfer and constructor experiments."
+}

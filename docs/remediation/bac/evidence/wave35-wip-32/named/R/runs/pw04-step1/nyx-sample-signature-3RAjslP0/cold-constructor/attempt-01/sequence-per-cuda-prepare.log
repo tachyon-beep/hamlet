@@ -1,0 +1,19 @@
+Traceback (most recent call last):
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py", line 161, in <module>
+    else:h1()
+         ~~^^
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py", line 77, in h1
+    owner=build(torch.device(selector))
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/cold-constructor/owner.py", line 59, in build
+    return SequentialReplayBuffer.for_prioritized_replay(8,device,options=opts,action_dim=2,legality_mode='captured',alpha=0.6,beta=0.4,beta_annealing=False,beta_vector_tick_horizon=100,current_vector_tick=0,rng=np.random.default_rng(911),origin='authored')
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/src/townlet/training/sequential_replay_buffer.py", line 1414, in for_prioritized_replay
+    result = cls.for_replay(capacity, device, options=options, action_dim=action_dim, legality_mode=legality_mode)
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/src/townlet/training/sequential_replay_buffer.py", line 1264, in for_replay
+    result = cls(capacity, device)
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/src/townlet/training/sequential_replay_buffer.py", line 331, in __init__
+    self._init_custody(device)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "/home/john/hamlet/runs/pw04-step1/nyx-sample-signature-3RAjslP0/source/src/townlet/training/replay_contract.py", line 349, in _init_custody
+    raise ValueError("CUDA replay custody requires an explicit initialized device index")
+ValueError: CUDA replay custody requires an explicit initialized device index

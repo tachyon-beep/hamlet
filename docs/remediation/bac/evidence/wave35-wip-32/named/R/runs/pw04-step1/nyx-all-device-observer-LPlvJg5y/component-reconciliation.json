@@ -1,0 +1,68 @@
+{
+  "candidate_tree": "c0fff459562cb5e08484b7541a7f9deb72a89889",
+  "qualification_scope": "Component observations only. Hardware intervals were diagnostic.",
+  "attempts": {
+    "green.xml": {
+      "failure": 5,
+      "error": 0,
+      "skipped": 7,
+      "total": 540
+    },
+    "second.xml": {
+      "failure": 0,
+      "error": 0,
+      "skipped": 7,
+      "total": 540
+    }
+  },
+  "inputs": {
+    "identity.json": {
+      "bytes": 415,
+      "sha256": "cf650b97934c5422f8e144419e2e2cc789f4ce09adf94973f19d9dfd560bd0c8"
+    },
+    "freeze-recovery.json": {
+      "bytes": 483,
+      "sha256": "ca53f227e5b2ce3e752f5685e41c5c7154698453e62978cd2d7570b55553c4b9"
+    },
+    "astra-review.json": {
+      "bytes": 1200,
+      "sha256": "4e139fe835ecd318b0db06a30910f948fa624edfa931af8ce61c848e831fbc87"
+    },
+    "red.xml": {
+      "bytes": 2811,
+      "sha256": "62080a34c2ff65b96e46520aa605328a0a4fa92b7d424b3c58aa2ab75a92b129"
+    },
+    "reentry-red.xml": {
+      "bytes": 1529,
+      "sha256": "86a7255746ea1c8ef9969b996be9e950dc7d29f19f2b2722c967bcbe318c4b12"
+    },
+    "body-physical.json": {
+      "bytes": 816,
+      "sha256": "e81f2e7da29b0367744bc408f02fdbae2d443b19402d22a4ec8eeb6ae72c79d7"
+    },
+    "clean-physical.json": {
+      "bytes": 786,
+      "sha256": "788c98cccf1b5b7c2b44552af0f76331fd457de9c6203fea3041531068cea2dd"
+    },
+    "mypy.log": {
+      "bytes": 843,
+      "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605"
+    },
+    "dependency-locality.json": {
+      "bytes": 327,
+      "sha256": "0e991e8c72be641134c15bd44c900c6b5111ac5407c11b29b8ed51c27a791fef"
+    },
+    "green.xml": {
+      "bytes": 144311,
+      "sha256": "1bd78a900bf08a14a6154eb35ed8edaf2f113fa2574f731c14efbdea2eebea48"
+    },
+    "second.xml": {
+      "bytes": 95993,
+      "sha256": "27541705b048e2e92bc7e9d3eb7f4a9a99b0e9d36bf392e4acf85466eef45aaa"
+    }
+  },
+  "findings": [
+    "The first CPU selection had five missing-interpreter failures. The second used a candidate-local pinned environment.",
+    "A helper initially wrote freeze metadata to its predecessor directory. The recorded predecessor patch SHA and tree were verified after restoration. Both attempts are retained."
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "candidate_tree": "b7902c42ca0450707a337a1db9bf45716ffd0d76",
+  "qualification_scope": "Component observations only. Hardware intervals were diagnostic.",
+  "attempts": {
+    "owner.xml": {
+      "failure": 0,
+      "error": 0,
+      "skipped": 0,
+      "total": 61
+    }
+  },
+  "inputs": {
+    "identity.json": {
+      "bytes": 356,
+      "sha256": "0b0253f902c2e61899fd1ae6ee7b4f8b2d5b15e0e8d85c65c0078b03bf33077e"
+    },
+    "defaults.log": {
+      "bytes": 903,
+      "sha256": "e77462094a36cbb12fa38e9330df8835eeef61c1c7c28bd84045c8078ce5de00"
+    },
+    "black.log": {
+      "bytes": 55,
+      "sha256": "1a56c7cd8457fd05d978cfbd139d7bfd86e86acaa9b57668e718ef8bccc0cf48"
+    },
+    "ruff.log": {
+      "bytes": 19,
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    "mypy.log": {
+      "bytes": 843,
+      "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605"
+    },
+    "sample-physical.log": {
+      "bytes": 636,
+      "sha256": "c23cd90991b64d288017c8b6e2d80919a71dcdd231767b53e114cfb935a31920"
+    },
+    "sample-physical-02.log": {
+      "bytes": 508,
+      "sha256": "76facebcac71932a39dbcb5ac72179679cea43d09c64d5187aaf24511bb51154"
+    },
+    "sample-physical.py": {
+      "bytes": 5294,
+      "sha256": "d24987e0a69740fd0aab31e1aaafd7c811fbbc9017ef7c62c3b30e9b9b77bd53"
+    },
+    "sample-physical-02.py": {
+      "bytes": 5189,
+      "sha256": "e7811cf7f310d5cb53ab76479690718bbcad21986973e512f0b40cb13f3e4c42"
+    },
+    "install-physical.log": {
+      "bytes": 92,
+      "sha256": "e0e3433d4cf9a43f847d7c3875ce0701723783f55c103e7af3974d048370b71a"
+    },
+    "install-physical.py": {
+      "bytes": 2932,
+      "sha256": "e8a42ef6bd89cd32cadf4a84a3dc234a876bff9d8176c0f0d5c2945bc2494375"
+    },
+    "owner.xml": {
+      "bytes": 12331,
+      "sha256": "e649fa52a6ba8f118d6300600cb3fd5e7e38b0dc663d0f46928f0f8c0a0aa9c0"
+    },
+    "physical/foreign-priority.json": {
+      "bytes": 571,
+      "sha256": "72f9e0064716ec7407bd2d6d68500f6fd0dbc3a7ad98bfab60d569359429b4b3"
+    },
+    "physical/foreign-uniform.json": {
+      "bytes": 570,
+      "sha256": "8a2487442a9c0e4ee7b1efd6d5bcb2b392dcbc30298bce733ec92fc76a77c5a1"
+    },
+    "physical/sample_batch-cold-priority.json": {
+      "bytes": 735,
+      "sha256": "a26c6c8f29b5f2c514485db5eede5d47d3de1576c48d060de27b4d03ee40d66b"
+    },
+    "physical/sample_batch-mixed-priority.json": {
+      "bytes": 750,
+      "sha256": "1344295ee4f20e7cf298072abb1258a7375e29ab15ceb3ca05506bcc4de5fcfe"
+    },
+    "physical/sample_batch-refuse-uniform.json": {
+      "bytes": 709,
+      "sha256": "94eb8be71e5aef41deea0d0b1348a3169483d61c16951a55616ec6bd0d9b5aa2"
+    },
+    "physical/sample_batch-warm-priority.json": {
+      "bytes": 735,
+      "sha256": "a4f891414e35d0138f6cc19f29a7d6382e44c1988865d55fb113e3c163abb6a9"
+    },
+    "physical/sample_batch-warm-uniform.json": {
+      "bytes": 734,
+      "sha256": "d5dd781b7956a7a0c0bf90f56de2af24694621a77224e36c378c21510e400546"
+    },
+    "physical/sample_sequences-cold-uniform.json": {
+      "bytes": 738,
+      "sha256": "d80517dd379962b45d6c2a4148edb3c7a986a16e0ee82b5519025a3ea74d4853"
+    },
+    "physical/sample_sequences-mixed-uniform.json": {
+      "bytes": 753,
+      "sha256": "3d035f504f2785d2d33dde975cc7e148920de076ace9a75b2343f7f857190e1e"
+    },
+    "physical/sample_sequences-refuse-uniform.json": {
+      "bytes": 713,
+      "sha256": "7229e136b02b3850202680293a6a2fff3a0ad36ccd2378ad48093ff10bb4feb7"
+    },
+    "physical/sample_sequences-warm-uniform.json": {
+      "bytes": 738,
+      "sha256": "b4e02dc4811f513bce2d0b6a21adb2c375d9d94729c1897659870a5d5c37ac03"
+    },
+    "physical/switch-priority.json": {
+      "bytes": 603,
+      "sha256": "261d90df998ccf8a16d36bb4af30650d0696414937a8a03c07f1c5a062c73322"
+    },
+    "physical/switch-uniform.json": {
+      "bytes": 602,
+      "sha256": "c4c4e4d0f22685764cd3d42b6daecd60b2ca3cec7285a809d9b260ca69bba4a6"
+    },
+    "physical-02/sample_batch-cold-priority.json": {
+      "bytes": 735,
+      "sha256": "fe16ff07f9660101d327c33eb1dd42f73867cc41e5c8a0e54ebfc9c615a23662"
+    },
+    "physical-02/sample_batch-exhaust-priority.json": {
+      "bytes": 702,
+      "sha256": "ae1447a734f463628ed3efaebe5e48a345d94e573af7168d6872d760d72cd962"
+    },
+    "physical-02/sample_batch-exhaustgpu-priority.json": {
+      "bytes": 723,
+      "sha256": "47dbbe2554e743ebf955e889dde7a8a2f23fa23a9781726ecbc5336cd3aad261"
+    },
+    "physical-02/sample_batch-failure-priority.json": {
+      "bytes": 732,
+      "sha256": "6b28d945fc937b2ee25bda9a7fa0c37613b0b84c96990551825a659205eed45e"
+    },
+    "physical-02/sample_batch-mixed-priority.json": {
+      "bytes": 750,
+      "sha256": "e3d16ac1debfeebf78283f75bdde67de4a6e39eced4bbd83a812179507d9fd7f"
+    },
+    "physical-02/sample_batch-refuse-uniform.json": {
+      "bytes": 709,
+      "sha256": "a7e3e374e9efb4fa03448765548f10b94054b06b4f346a11be306cf7af22c9c2"
+    },
+    "physical-02/sample_batch-warm-priority.json": {
+      "bytes": 735,
+      "sha256": "a9dbe7363315b8cb5f47ac3d22b9c4a5e6b00cc746c569c81888d420fde6fbdd"
+    },
+    "physical-02/sample_batch-warm-uniform.json": {
+      "bytes": 734,
+      "sha256": "2e415e7755ec013679287644504f2d8f0fb78dfd0c42b6614903dbe6ba5ee02c"
+    },
+    "physical-02/sample_sequences-cold-uniform.json": {
+      "bytes": 738,
+      "sha256": "bfe218030d8a61cd7e0c1fb1f5f444fea8fc5f5cd886d423e5f20ba51e7e938b"
+    },
+    "physical-02/sample_sequences-mixed-uniform.json": {
+      "bytes": 753,
+      "sha256": "0b10341b0e9192ad4cecebe2a16563613a6cd0a754dc7fe11f9345887225e578"
+    },
+    "physical-02/sample_sequences-refuse-uniform.json": {
+      "bytes": 713,
+      "sha256": "3af4a50c930d679b4e28a3c1a9d3f50a3d14c2fc27f613bdbf34e453e3ccc3aa"
+    },
+    "physical-02/sample_sequences-warm-uniform.json": {
+      "bytes": 738,
+      "sha256": "4eac1f4dca943297b9aedfd6a4b2636989fc33eddcf919569d32a07174513c84"
+    }
+  },
+  "findings": [
+    "The prior diagnostic driver stopped at the first fault and expected GPU 1 to be skipped. The integrated code attempted both devices. The second driver requires both attempts, and retains quarantine and poison checks.",
+    "Four installation trials and twelve second-attempt sampling trials each have a separate observation."
+  ]
+}

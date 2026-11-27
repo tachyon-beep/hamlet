@@ -1,0 +1,16 @@
+{
+  "tree": "a3422e7414e86df54f58ef826f6363e874d5d537",
+  "source": "455d7e8e031aa37226883db57656283665cd589062ac75efb1c575f9e53dde51",
+  "probe": "ef2e3e0252c09dacc811f5e05f9100457b3176d5c63af0593f207eb8cc395e4b",
+  "role": "green",
+  "completed": [],
+  "initialized_after": false,
+  "pid": 1343479,
+  "birth": "124304073",
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "torch": "2.11.0+cu130",
+  "uuids": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ]
+}
