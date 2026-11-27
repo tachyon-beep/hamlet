@@ -18,6 +18,7 @@ import torch
 from tests.test_townlet.regressions.bac.test_world_episode_identity import (
     IDS,
     SEED,
+    _baseline_inputs,
     _env,
     _Run,
     _same,
@@ -84,7 +85,7 @@ def _pure_refusal(env, accepted):
 
 def test_actual_env_lifecycle_prerequisite_without_public_validator(compiled):
     """Independent fixture control: genuine INITIAL, acceptance and next entry."""
-    run = _Run(_env(compiled))
+    run = _Run(_env(compiled), **_baseline_inputs(compiled))
     initial = run.initial()
     assert initial["kind"] == "INITIAL"
     assert initial["accepted_bindings"] == []
@@ -117,7 +118,7 @@ def test_actual_env_lifecycle_prerequisite_without_public_validator(compiled):
 
 
 def test_public_authentication_accepts_real_token_repeatedly_without_reset(compiled):
-    run = _Run(_env(compiled))
+    run = _Run(_env(compiled), **_baseline_inputs(compiled))
     accepted = run.reset(1, retired_world_ids=())[1].accepted
     _pure_validation(run.env, accepted)
     run.step()
@@ -126,7 +127,7 @@ def test_public_authentication_accepts_real_token_repeatedly_without_reset(compi
 
 @pytest.mark.parametrize("kind", ["copy", "constructed", "duck", "none", "changed_case", "changed_unicode"])
 def test_public_authentication_refuses_unissued_identity_purely(compiled, kind):
-    run = _Run(_env(compiled))
+    run = _Run(_env(compiled), **_baseline_inputs(compiled))
     accepted = run.reset(1, retired_world_ids=())[1].accepted
     if kind == "copy":
         candidate = replace(accepted)
@@ -147,8 +148,8 @@ def test_public_authentication_refuses_unissued_identity_purely(compiled, kind):
 
 
 def test_public_authentication_refuses_foreign_env_with_same_public_identity(compiled):
-    run = _Run(_env(compiled))
-    foreign = _Run(_env(compiled))
+    run = _Run(_env(compiled), **_baseline_inputs(compiled))
+    foreign = _Run(_env(compiled), **_baseline_inputs(compiled))
     accepted = run.reset(1, retired_world_ids=())[1].accepted
     other = foreign.reset(1, retired_world_ids=())[1].accepted
     assert accepted.world_ids == other.world_ids
@@ -162,7 +163,7 @@ def test_public_authentication_refuses_foreign_env_with_same_public_identity(com
 
 
 def test_public_authentication_refuses_stale_token_after_valid_boundary_and_fresh_reset(compiled):
-    run = _Run(_env(compiled))
+    run = _Run(_env(compiled), **_baseline_inputs(compiled))
     old = run.reset(1, retired_world_ids=())[1].accepted
     run.step()
     _, closure, dispositions = run.close(1, run.env.world_ids)
@@ -184,7 +185,7 @@ def test_public_authentication_preserves_exact_case_and_unicode_ids(compiled, id
         training_seed=SEED,
         lane_world_ids=ids,
     )
-    run = _Run(env)
+    run = _Run(env, **_baseline_inputs(compiled))
     accepted = run.reset(1, retired_world_ids=())[1].accepted
     _pure_validation(env, accepted)
     assert accepted.world_ids == ids
@@ -194,7 +195,7 @@ def test_public_authentication_preserves_exact_case_and_unicode_ids(compiled, id
 
 
 def test_initial_has_no_accepted_token_to_authenticate(compiled):
-    run = _Run(_env(compiled))
+    run = _Run(_env(compiled), **_baseline_inputs(compiled))
     assert run.initial()["accepted_bindings"] == []
     _pure_refusal(run.env, None)
     _pure_refusal(run.env, WorldAcceptedEpisode(IDS, (0, 0), 1, object(), 0))
@@ -202,7 +203,7 @@ def test_initial_has_no_accepted_token_to_authenticate(compiled):
 
 
 def test_public_authentication_requires_explicit_keyword_argument(compiled):
-    run = _Run(_env(compiled))
+    run = _Run(_env(compiled), **_baseline_inputs(compiled))
     accepted = run.reset(1, retired_world_ids=())[1].accepted
     method = _validator(run.env)
     before = _snapshot(run.env)
@@ -214,7 +215,7 @@ def test_public_authentication_requires_explicit_keyword_argument(compiled):
 
 
 def test_identity_authentication_does_not_activate_or_release_phase_permissions(compiled):
-    run = _Run(_env(compiled))
+    run = _Run(_env(compiled), **_baseline_inputs(compiled))
     reservation = run.env.prepare_episode(batch_episode=1, release=run.release)
     receipt = run.env.reset(reservation=reservation)
     accepted = receipt.accepted
@@ -246,7 +247,7 @@ def test_identity_authentication_does_not_activate_or_release_phase_permissions(
 
 
 def test_identity_authentication_keeps_quarantine_and_physics_refusal(compiled):
-    run = _Run(_env(compiled))
+    run = _Run(_env(compiled), **_baseline_inputs(compiled))
     accepted = run.reset(1, retired_world_ids=())[1].accepted
     run.env.abandon_episode(accepted=accepted, reason="runtime_failure")
     assert run.env.world_phase == "quarantined"

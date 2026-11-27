@@ -526,7 +526,8 @@ def test_vectorized_uniform_normal_shapes_match_independent_domain_spec(device_n
     ).reshape(result_shape)
     assert actual.shape == normal.shape == result_shape
     assert actual.dtype == normal.dtype == torch.float32
-    assert actual.device == normal.device == device
+    expected_device = torch.device("cuda", torch.cuda.current_device()) if device.type == "cuda" else device
+    assert actual.device == normal.device == expected_device
     assert torch.equal(actual, expected)
     expected_normal = []
     for wid, seq in zip(ids, sequences):

@@ -30,6 +30,26 @@ Rules:
   `.oracle/<tag>`). Runs are reproducible: every pack declares
   `training.seed`, and `townlet.determinism.seed_all` is the single seeding door.
 
+## Running the current differential harness
+
+Select a driver for each side with `--old-driver` and `--new-driver`. Supply
+each reviewed SHA-256 with `--old-driver-sha256` or `--new-driver-sha256`,
+and name each driver's environment protocol with the matching
+`--old-driver-protocol` or `--new-driver-protocol` flag. Select
+`--scenario-policy legal-actions-exact-horizon-v1` and repeat `--world-id`
+for each authored lane in order. The report records the driver declarations,
+source roots, pack roots, and scenario.
+
+The scenario draws only from each active lane's legal actions. Scripted replay
+passes the old trace's vectors to the new side verbatim and fails if a vector
+is illegal in that side's predecessor state. A trace can finish on the last
+requested vector. An all-terminal state before any remaining vector fails the
+run.
+
+The previous tag's stock driver draws from the entire action vocabulary.
+A cross-version run of the current scenario requires a separately reviewed
+driver for the tagged environment that actually implements this scenario.
+
 ## Evidence at the tagged commit
 
 All checked at `4222a917` exactly — not at a nearby commit (the working tree that produced

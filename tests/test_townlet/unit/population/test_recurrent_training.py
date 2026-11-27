@@ -7,8 +7,9 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.integration.test_intrinsic_exploration import wait_steps
+from tests.test_townlet.regressions.test_episode_lane_population import make_lane_population, survival_history
 from townlet.curriculum.static import StaticCurriculum
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
 from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 from townlet.population.vectorized import VectorizedPopulation
 
@@ -386,46 +387,31 @@ class TestRecurrentTraining:
 class TestAdaptiveIntrinsicExplorationIntegration:
     """Test AdaptiveIntrinsicExploration integration."""
 
-    def test_adaptive_exploration_updates_on_episode_end(self, cpu_env_factory, cpu_device, minimal_brain_config):
-        """Episode end should trigger AdaptiveIntrinsicExploration update.
-
-        Coverage target: lines 318-322 (AdaptiveIntrinsicExploration integration)
-        """
-        env = cpu_env_factory(num_agents=1)
-
-        curriculum = StaticCurriculum(difficulty_level=0.5)
-
-        # Use AdaptiveIntrinsicExploration (not epsilon-greedy)
-        exploration = AdaptiveIntrinsicExploration(
-            obs_dim=env.observation_dim,  # Required parameter
-            embed_dim=32,
-            rnd_learning_rate=0.001,  # Correct parameter name
-            initial_intrinsic_weight=1.0,
-            variance_threshold=100.0,
-            survival_window=10,
-            device=env.device,
-        )
-
-        population = _make_population(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=["agent_0"],
-            brain_config=minimal_brain_config,
+    def test_adaptive_exploration_updates_on_episode_end(self, tmp_path):
+        parent = make_lane_population(
+            tmp_path / "pack",
+            mode="recurrent",
+            num_agents=1,
+            lifespan=20,
             batch_size=16,
+            sequence_length=1,
+            rnd_batch_size=16,
+            double_dqn=False,
         )
-
-        population.reset()
-
-        for _ in range(2):
-            population.step_population(env)
+        population = parent.population
+        assert population.is_recurrent
+        for state in wait_steps(parent, 2):
+            assert not state.dones.item()
         completion = population.flush_episode(0, reason="cap")
-        assert completion is not None
         assert completion.survival_time == 2
-        assert exploration.survival_history == [2]
         assert population.runtime_registry.get_survival_time(0) == 2
         assert population.flush_episode(0, reason="checkpoint") is None
-        assert exploration.survival_history == [2]
+        assert survival_history(parent) == []
+        outcomes = parent.complete()
+        assert survival_history(parent) == [2]
+        population.commit_episode_outcomes(outcomes)
+        parent.enter(1)
+        assert survival_history(parent) == [2]
 
 
 class TestSnapshotAndMetrics:

@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo import live_inference
 from townlet.demo.live_inference import LiveInferenceServer, build_agent_telemetry_payload
 from townlet.substrate.aspatial import AspatialSubstrate
@@ -34,6 +35,7 @@ def live_server(tmp_path: Path, test_config_pack_path: Path, noop_qvalue_log):
     checkpoint_dir = tmp_path / "ckpts"
     checkpoint_dir.mkdir()
     server = LiveInferenceServer(
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir=checkpoint_dir,
         port=9999,
         step_delay=0.01,
@@ -69,6 +71,7 @@ def test_live_inference_requires_explicit_level_name(tmp_path: Path, test_config
 
     with pytest.raises(ValueError, match="level_name is required"):
         LiveInferenceServer(
+            world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
             checkpoint_dir=checkpoint_dir,
             port=9999,
             step_delay=0.01,
@@ -84,6 +87,7 @@ def test_live_inference_requires_complete_replay_paths(tmp_path: Path, test_conf
 
     with pytest.raises(ValueError, match="db_path.*recordings_dir"):
         LiveInferenceServer(
+            world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
             checkpoint_dir=checkpoint_dir,
             port=9999,
             step_delay=0.01,
@@ -205,6 +209,7 @@ def test_declared_icons_and_formats_reach_the_payload(tmp_path: Path, test_confi
     checkpoint_dir = tmp_path / "ckpts"
     checkpoint_dir.mkdir()
     server = LiveInferenceServer(
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir=checkpoint_dir,
         port=9999,
         step_delay=0.01,

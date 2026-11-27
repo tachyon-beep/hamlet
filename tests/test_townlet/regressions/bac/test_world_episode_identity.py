@@ -379,7 +379,8 @@ class _Run:
         if context is None or prepared is not context["prepared"]:
             raise ValueError("component BANK restore has no actual parent preparation")
         _same(curiosity_state, context["runtime"]["bank"])
-        context["release"] = self.authority.restored(restore=prepared, boundary=context["boundary"])
+        if self.release is not None or self.env._world_phase != "fresh-bound":
+            raise ValueError("component BANK restore requires a pending ENV installation")
 
     def adopt_reset(self, reservation, reset, *, retired_world_ids):
         if reset.accepted is self.accepted:
@@ -801,7 +802,6 @@ def _restore(compiled, state, order, *, runtime_state, component_ledger, compone
         "runtime": deepcopy(runtime_state),
         "component": deepcopy(component_state),
         "ledger": component_ledger,
-        "release": None,
     }
     child = run.runtime.prepare_restore(
         state=runtime_state, mode=mode, accepted=None, parent_restore=prepared, validate_parent_restore=run.validate_parent_restore
@@ -810,8 +810,7 @@ def _restore(compiled, state, order, *, runtime_state, component_ledger, compone
     run.ledger = component_ledger
     run.component_commitment = run.restore_context["component"]["last_committed"]
     run.current_epsilons = run.runtime.epsilon_tensor(batch_size=run.env.num_agents, device=run.env.device)
-    release = run.restore_context["release"]
-    assert release is not None
+    release = run.authority.restored(restore=prepared, boundary=boundary)
     run.release = run.env.install_world_restore(prepared=prepared, release=release)
     assert run.env.install_world_restore(prepared=prepared, release=release) is run.release
     return run

@@ -471,6 +471,7 @@ class UnifiedServer:
 
             # Use the same checkpoint directory as training
             self.inference_server = LiveInferenceServer(
+                world_roster=self.world_roster,
                 checkpoint_dir=self.checkpoint_dir,
                 level_name=self.level_name,
                 port=self.inference_port,

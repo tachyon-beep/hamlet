@@ -292,7 +292,7 @@ def test_producer_projects_eligible_selector_and_captures_actual_full_population
         finally:
             population.exploration.select_actions = provider
 
-    def step(env, actions, depletion_multiplier=1.0):
+    def step(env, actions, depletion_multiplier=1.0, *, vector_step):
         eligible = ~env.dones.clone()
         assert actions.shape == (2,)
         assert torch.equal(eligible.cpu(), current["eligible"])
@@ -302,7 +302,7 @@ def test_producer_projects_eligible_selector_and_captures_actual_full_population
         end = env.action_space.get_action_by_name("END_LANE").id
         scheduled = torch.tensor([[wait, wait], [end, wait], [wait, wait], [wait, wait], [wait, end]][env.global_tick])
         assert torch.equal(actions[eligible].cpu(), scheduled[eligible.cpu()])
-        result = original_step(env, actions, depletion_multiplier)
+        result = original_step(env, actions, depletion_multiplier, vector_step=vector_step)
         observations, rewards, dones, info = result
         transported.append(
             (actions.detach().cpu().clone(), q_values, rewards.detach().cpu().clone(), copy.deepcopy(info["reward_components"]))
@@ -345,9 +345,9 @@ def test_producer_observes_real_recorded_admission_on_bound_replay(synthetic_ide
     eligible_rows = {}
     committed = {}
 
-    def step(env, actions, depletion_multiplier=1.0):
+    def step(env, actions, depletion_multiplier=1.0, *, vector_step):
         eligible = ~env.dones.clone()
-        result = original_step(env, actions, depletion_multiplier)
+        result = original_step(env, actions, depletion_multiplier, vector_step=vector_step)
         committed["masks"] = result[3]["successor_action_masks"][eligible].clone()
         return result
 
@@ -391,3 +391,39 @@ def test_producer_observes_real_recorded_admission_on_bound_replay(synthetic_ide
     assert value["contract"] == {"qualified": True, "errors": []}
     assert len(writes) == 7
     assert indexed[("authored-two-five", "replay_size", 5, -1, "value")] == 7
+
+
+@pytest.mark.parametrize("recipe", ["passive-two-five", "death-at-lifespan", "healthy-retirement"])
+def test_physical_recipe_uses_issued_steps_and_resets_same_environment(synthetic_identity_producer, monkeypatch, recipe):
+    from townlet.environment.manual_physical import ManualPhysicalSession
+    from townlet.environment.vectorized_env import VectorizedHamletEnv
+    from townlet.population.vectorized import VectorizedPopulation
+
+    reset, step = VectorizedHamletEnv.reset, ManualPhysicalSession.step
+    resets, ticks = [], []
+
+    def observe_reset(env, *, reservation):
+        record = reset(env, reservation=reservation)
+        resets.append((env, record.accepted.world_episode_seqs))
+        return record
+
+    def observe_step(session, **kwargs):
+        result = step(session, **kwargs)
+        ticks.append(result.physical_tick)
+        return result
+
+    def reject_training(*args, **kwargs):
+        pytest.fail("physical-only recipes cannot select from or write through a learner")
+
+    monkeypatch.setattr(VectorizedHamletEnv, "reset", observe_reset)
+    monkeypatch.setattr(ManualPhysicalSession, "step", observe_step)
+    monkeypatch.setattr(VectorizedPopulation, "for_training", reject_training)
+    value = synthetic_identity_producer(recipe)
+    assert value["contract"] == {"qualified": True, "errors": []}
+    readings = validate_capture(value)
+    assert resets[0][0] is resets[1][0]
+    assert [world_sequences for _, world_sequences in resets] == [(1, 1), (2, 2)]
+    assert ticks == [1, 2, 3, 4, 5]
+    if recipe == "passive-two-five":
+        for offset in (0, 100):
+            assert [readings[(recipe, "initial_energy", offset, lane, "value")] for lane in (0, 1)] == pytest.approx([0.015, 0.045])

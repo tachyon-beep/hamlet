@@ -21,12 +21,14 @@ from tests.test_townlet.regressions.bac.test_pw_scope_conversion import (
     BaCOptions,
     CuriosityBank,
     IntrinsicStrategyConfig,
-    Rig,
     TrainingV2Config,
     WorldCuriosityDescriptor,
     policy,
     resolve_exploration_policy,
     service,
+)
+from tests.test_townlet.regressions.bac.test_pw_scope_conversion import (
+    Rig as ScopeConversionRig,
 )
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment import manual_physical
@@ -37,6 +39,11 @@ from townlet.universe.compiler import UniverseCompiler
 @pytest.fixture(scope="module")
 def compiled():
     return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
+
+
+class Rig(ScopeConversionRig):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs, bind_manual=False)
 
 
 def bind(rig):

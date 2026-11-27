@@ -80,7 +80,7 @@ def test_none_bank_selected_scale_and_unchanged_retry(compiled, scope):
     rig = none_rig(compiled, scope)
     active = (True, False)
     native = {world: live(rig.bank, world)["native"] for world in IDS}
-    rig.begin(0)
+    rig.begin(0, initial_active=active)
     context, stamp, reward, receipts = rig.step(1, active)
     equal(reward.eligible, torch.tensor(active))
     assert tuple(event.world_id for event in reward.event_ids) == IDS
@@ -107,7 +107,7 @@ def test_none_bank_selected_scale_and_unchanged_retry(compiled, scope):
 def test_none_current_live_cache_restore_replays_and_continues(compiled, scope):
     """Roundtrip genuine current cache without normalizing or inventing service work."""
     rig = none_rig(compiled, scope)
-    rig.begin(0)
+    rig.begin(0, initial_active=(True, False))
     context, stamp, reward, receipts = rig.step(1, (True, False))
     assert_reward(reward, scope, (True, False))
     saved = rig.bank.checkpoint_state()
@@ -136,7 +136,7 @@ def test_none_current_live_cache_restore_replays_and_continues(compiled, scope):
 def test_none_current_completed_parent_restore_and_next_episode(compiled, scope):
     """Use actual accepted completion and actual ENV parent preparation in both scopes."""
     source = none_rig(compiled, scope)
-    source.begin(0)
+    source.begin(0, initial_active=(True, False))
     _, _, reward, receipts = source.step(1, (True, False))
     assert_reward(reward, scope, (True, False))
     assert_no_predictor_work(receipts)
@@ -146,6 +146,7 @@ def test_none_current_completed_parent_restore_and_next_episode(compiled, scope)
     assert_cache(saved, (True, False))
     target = Rig(compiled, source.bank.policy)
     target.prepare_parent(source)
+    before = target.bank.checkpoint_state()
     caller_state = deepcopy(saved)
     prepared = target.bank.prepare_restore(
         state=caller_state,
@@ -154,13 +155,23 @@ def test_none_current_completed_parent_restore_and_next_episode(compiled, scope)
         parent_restore=target.parent,
         validate_parent_restore=target.validate_parent,
     )
-    caller_state["step"]["reward"]["scales"].fill_(23)
     for view in target.views:
         view.clear()
+    with pytest.raises(ValueError, match="retained parent callback changed curiosity state"):
+        target.bank.install_restore(prepared=prepared)
+    equal(target.bank.checkpoint_state(), before)
+    prepared = target.bank.prepare_restore(
+        state=caller_state,
+        mode="completed_boundary",
+        accepted=None,
+        parent_restore=target.parent,
+        validate_parent_restore=target.validate_parent,
+    )
+    caller_state["step"]["reward"]["scales"].fill_(23)
     target.bank.install_restore(prepared=prepared)
     target.install_parent()
     equal(target.bank.checkpoint_state(), saved)
-    target.begin(1)
+    target.begin(1, initial_active=(True, False))
     context, stamp, current, current_receipts = target.step(2, (True, False))
     assert_reward(current, scope, (True, False))
     assert_no_predictor_work(current_receipts)
@@ -174,7 +185,7 @@ def test_none_current_completed_parent_restore_and_next_episode(compiled, scope)
 def test_none_invalid_current_cache_refuses_without_mutation_and_retries(compiled, scope, phase, fault):
     """Coherent nonzero scales must refuse; exact cache/schema validation stays strict."""
     source = none_rig(compiled, scope)
-    source.begin(0)
+    source.begin(0, initial_active=(True, False))
     context, stamp, reward, receipts = source.step(1, (True, False))
     assert_reward(reward, scope, (True, False))
     if phase == "completed_boundary":
@@ -226,7 +237,7 @@ def test_none_invalid_current_cache_refuses_without_mutation_and_retries(compile
     if phase == "live_episode":
         retry(target, context, stamp, reward, receipts)
     else:
-        target.begin(1)
+        target.begin(1, initial_active=(True, False))
     _, _, current, current_receipts = target.step(2, (True, False))
     assert_reward(current, scope, (True, False))
     assert_no_predictor_work(current_receipts)

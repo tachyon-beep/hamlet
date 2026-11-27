@@ -21,8 +21,8 @@ import torch
 import townlet
 from townlet.determinism import seed_all
 from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.oracle.harness import pack_drift, run_side
-from townlet.oracle.trace_io import RunParams, load_trace
+from townlet.oracle.harness import DriverArtifact, pack_drift, run_side
+from townlet.oracle.trace_io import HarnessError, RunParams, load_scenario_trace, load_trace, read_trace_scenario
 from townlet.universe.compiler import UniverseCompiler
 
 BASELINE_SOURCE = "599cad15706ac8824c3f8e38276da6440c4816a3"
@@ -211,6 +211,8 @@ def run_cpu(output: Path) -> tuple[list[dict[str, Any]], bool]:
     changes = []
     results = []
     failed = False
+    driver_path = ROOT / "src/townlet/oracle/driver.py"
+    driver = DriverArtifact(driver_path, hashlib.sha256(driver_path.read_bytes()).hexdigest(), "manual-physical-v1")
     for record in read_baseline("before-cpu-traces.json")["cells"]:
         params = RunParams(**record["params"])
         old_path = ROOT / record["file"]
@@ -224,9 +226,17 @@ def run_cpu(output: Path) -> tuple[list[dict[str, Any]], bool]:
             reading = {"dtype": str(array.dtype), "shape": list(array.shape), "sha256": hashlib.sha256(array.tobytes()).hexdigest()}
             if reading != record["streams"][name]:
                 raise ValueError(f"Before stream changed: {old_path}:{name}")
+        try:
+            scenario = read_trace_scenario(old_path)
+            load_scenario_trace(old_path, scenario)
+        except (ValueError, HarnessError) as exc:
+            results.append({"cell_id": record["cell_id"], "failure": str(exc)})
+            failed = True
+            continue
         new_path = output / f"{record['cell_id']}.npz"
         failure = run_side(
-            driver=ROOT / "src/townlet/oracle/driver.py",
+            driver=driver,
+            scenario=scenario,
             src=ROOT / "src",
             params=params,
             out=new_path,
@@ -238,7 +248,7 @@ def run_cpu(output: Path) -> tuple[list[dict[str, Any]], bool]:
             results.append({"cell_id": record["cell_id"], "failure": dataclasses.asdict(failure)})
             failed = True
             continue
-        new = load_trace(new_path)
+        new = load_scenario_trace(new_path, scenario)
         if new.params != old.params or new.code_root != str(ROOT / "src") or new.pack_root != str(ROOT):
             raise ValueError(f"After trace identity mismatch: {new_path}")
         stream_readings = {name: compare_stream(getattr(old, name), getattr(new, name)) for name in STREAMS}

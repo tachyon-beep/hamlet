@@ -5,6 +5,7 @@ Provides step-by-step visualization at human-watchable speed.
 """
 
 import asyncio
+import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -15,12 +16,15 @@ import torch
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
-from townlet.curriculum.adversarial import AdversarialCurriculum
+from townlet.config.exploration_policy import ExplorationRuntime, build_exploration
+from townlet.config.world_roster import WorldRosterDeclaration, canonical_bytes
+from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.factory import build_curriculum
 from townlet.demo.database import DemoDatabase
 from townlet.demo.presentation import build_meter_metadata, presentation_payload
-from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
+from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldReceiptIssuer
+from townlet.exploration.scoped_curiosity import CuriosityBank
+from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.recording.replay import ReplayManager
 from townlet.substrate.continuous import ContinuousSubstrate
@@ -73,12 +77,15 @@ class LiveInferenceServer:
         config_dir: Path | str | None = None,  # Config pack directory
         db_path: Path | str | None = None,  # Optional database path for replay
         recordings_dir: Path | str | None = None,  # Optional recordings directory for replay
+        *,
+        world_roster: WorldRosterDeclaration,
     ):
         """Initialize live inference server.
 
         Args:
             checkpoint_dir: Directory containing training checkpoints
             level_name: Which curriculum level to run. Required.
+            world_roster: Authored identities for the selected run.
             port: WebSocket port
             step_delay: Delay between steps in seconds (0.2 = 5 steps/sec)
             total_episodes: Expected total episodes for training run (for progress gauge)
@@ -86,6 +93,9 @@ class LiveInferenceServer:
             db_path: Optional database path for replay mode
             recordings_dir: Optional recordings directory for replay mode
         """
+        if not isinstance(world_roster, WorldRosterDeclaration):
+            raise ValueError("live inference requires an explicit world roster")
+        self.world_roster = world_roster
         self.checkpoint_dir = Path(checkpoint_dir)
         if level_name is None:
             raise ValueError("level_name is required for live inference; implicit default level selection is not supported.")
@@ -100,7 +110,10 @@ class LiveInferenceServer:
         self.compiler = UniverseCompiler()
         self.compiled_universe: CompiledUniverse | None = None
 
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        if torch.cuda.is_available():
+            self.device = torch.device("cuda", torch.cuda.current_device())
+        else:
+            self.device = torch.device("cpu")
         self.clients: set[WebSocket] = set()
 
         # Current checkpoint tracking
@@ -111,8 +124,9 @@ class LiveInferenceServer:
         # Environment and agent
         self.env: VectorizedHamletEnv | None = None
         self.population: VectorizedPopulation | None = None
-        self.curriculum: AdversarialCurriculum | None = None
-        self.exploration: AdaptiveIntrinsicExploration | None = None
+        self.curriculum: CurriculumManager | None = None
+        self.exploration: ExplorationRuntime | None = None
+        self.curiosity_bank: CuriosityBank | None = None
 
         # Episode state (live inference mode)
         self.is_running = False
@@ -303,96 +317,74 @@ class LiveInferenceServer:
 
         level_meta = self.compiled_universe.get_level(self.level_name)
 
-        # v2.1 training config DTOs
-        training_cfg = level_meta.training
-        population_cfg = training_cfg.population
-        exploration_cfg = training_cfg.exploration
-        intrinsic_cfg = training_cfg.intrinsic
-        loop_cfg = training_cfg.training_loop
-
-        # Derived runtime parameters
-        num_agents = population_cfg.size
-        curriculum_cfg = level_meta.curriculum.curriculum
-        partial_observability = curriculum_cfg.active_vision != "global"
-        vision_range = curriculum_cfg.vision_range
-        enable_temporal_mechanics = curriculum_cfg.active_temporal
-        enabled_affordances = training_cfg.enabled_affordances
-
-        logger.info(
-            "Environment config: substrate=%s, cells=%s, POMDP=%s, vision=%s, temporal=%s, affordances=%s",
-            self.compiled_universe.metadata.substrate_type,
-            self.compiled_universe.metadata.grid_cells,
-            partial_observability,
-            vision_range,
-            enable_temporal_mechanics,
-            enabled_affordances,
-        )
-
+        effective = self.compiled_universe.effective_run
+        training = effective.training
+        loop = training.training_loop
+        num_agents = training.population.size
+        world_ids = self.world_roster.world_ids
         self.env = VectorizedHamletEnv.from_universe(
             self.compiled_universe,
             level_name=self.level_name,
             num_agents=num_agents,
             device=self.device,
+            world_roster=self.world_roster,
+            training_seed=training.seed,
+            lane_world_ids=world_ids,
         )
+        self.curriculum = build_curriculum(
+            training,
+            curriculum_options=effective.options.curriculum,
+            static_policy=effective.static_policy,
+            device=self.device,
+        )
+
+        def issue_bank_receipts(bank: CuriosityBank) -> WorldReceiptIssuer:
+            self.curiosity_bank = bank
+            return WorldReceiptIssuer(owner=bank)
+
+        def validate_committed_batch(*, batch_episode: int, outcomes: tuple[Any, ...]) -> None:
+            if self.population is None:
+                raise RuntimeError("live exploration requires its population owner")
+            self.population.validate_committed_batch(batch_episode=batch_episode, outcomes=outcomes)
+
+        def validate_parent_cadence(*, cadence: Any, mode: str, accepted: Any, parent_restore: Any) -> None:
+            if self.population is None:
+                raise RuntimeError("live exploration requires its population owner")
+            self.population.validate_parent_cadence(cadence=cadence, mode=mode, accepted=accepted, parent_restore=parent_restore)
 
         obs_dim = level_meta.token_spec.total_dims
-
-        # Create curriculum (mirror training pipeline behavior)
-        self.curriculum = build_curriculum(
-            training_cfg,
-            max_steps_per_episode=loop_cfg.max_steps_per_episode,
+        self.exploration = build_exploration(
+            policy=effective.exploration,
+            descriptor=WorldCuriosityDescriptor.from_policy(
+                effective.exploration,
+                world_ids=world_ids,
+                observation_dim=obs_dim,
+                action_dim=self.env.action_dim,
+                training_seed=training.seed,
+            ),
             device=self.device,
+            validate_accepted_episode=self.env.validate_accepted_episode,
+            issuer_factory=issue_bank_receipts,
+            report_allocation=lambda estimate: logger.info("Live curiosity allocation estimate: %r", estimate),
+            validate_committed_batch=validate_committed_batch,
+            validate_parent_cadence=validate_parent_cadence,
         )
-
-        # Create exploration (for inference, configuration controls intrinsic behavior)
-        self.exploration = AdaptiveIntrinsicExploration(
-            obs_dim=obs_dim,
-            embed_dim=intrinsic_cfg.rnd.feature_dim,
-            rnd_learning_rate=intrinsic_cfg.rnd.learning_rate,
-            rnd_training_batch_size=training_cfg.replay_buffer.batch_size,
-            initial_intrinsic_weight=intrinsic_cfg.initial_weight,
-            min_intrinsic_weight=intrinsic_cfg.annealing.min_weight,
-            variance_threshold=intrinsic_cfg.annealing.threshold,
-            min_survival_fraction=intrinsic_cfg.min_survival_fraction,
-            max_episode_length=loop_cfg.max_steps_per_episode,
-            survival_window=intrinsic_cfg.survival_window,
-            decay_rate=intrinsic_cfg.annealing.decay_rate,
-            epsilon_start=exploration_cfg.epsilon_start,
-            epsilon_decay=exploration_cfg.epsilon_decay,
-            epsilon_min=exploration_cfg.epsilon_end,
-            device=self.device,
-        )
-
-        # Use the BrainConfig already loaded from brain.yaml at compile time.
-        from townlet.config.brain_config import apply_training_overrides
-
-        base_brain_config = self.compiled_universe.brain
-        logger.info(f"Brain config from brain.yaml: {base_brain_config.description}")
-
-        # Apply curriculum-level overrides from training.yaml to derive effective brain config
-        effective_brain_config = apply_training_overrides(base_brain_config, training_cfg)
-
-        # Create population (effective_brain_config provides network/optimizer/Q-learning parameters)
-        agent_ids = [f"agent_{i}" for i in range(num_agents)]
-        logger.info("Network architecture: %s (num_agents=%s)", base_brain_config.architecture.type, num_agents)
-        # observation_spec is now read directly from env (POP-005 simplification)
         self.population = VectorizedPopulation(
             env=self.env,
             curriculum=self.curriculum,
             exploration=self.exploration,
-            agent_ids=agent_ids,
+            agent_ids=[f"agent_{i}" for i in range(num_agents)],
             device=self.device,
             obs_dim=obs_dim,
             action_dim=self.env.action_dim,
-            train_frequency=loop_cfg.train_frequency,
-            batch_size=training_cfg.replay_buffer.batch_size,
-            sequence_length=loop_cfg.sequence_length,
-            max_grad_norm=loop_cfg.max_grad_norm,
-            brain_config=effective_brain_config,
-            max_episodes=None,  # Not used by live inference
-            max_steps_per_episode=None,  # Not used by live inference
+            train_frequency=loop.train_frequency,
+            batch_size=training.replay_buffer.batch_size,
+            sequence_length=loop.sequence_length,
+            max_grad_norm=loop.max_grad_norm,
+            brain_config=effective.effective_brain,
+            max_episodes=loop.max_episodes,
+            max_steps_per_episode=loop.max_steps_per_episode,
         )
-
         self.curriculum.initialize_population(num_agents)
 
     async def _check_and_load_checkpoint(self) -> bool:
@@ -1214,8 +1206,13 @@ def run_server(
     if level_name is None:
         raise ValueError("level_name is required for live inference. Provide the curriculum level to run.")
 
+    roster_bytes = (Path(checkpoint_dir).parent / "run-world-roster.json").read_bytes()
+    roster = WorldRosterDeclaration.from_dict(json.loads(roster_bytes))
+    if roster_bytes != canonical_bytes(roster.to_dict()) + b"\n":
+        raise ValueError("live inference requires the canonical authored run world roster")
     server = LiveInferenceServer(
         checkpoint_dir,
+        world_roster=roster,
         level_name=level_name,
         port=port,
         step_delay=step_delay,

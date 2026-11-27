@@ -6,7 +6,7 @@ inside _make: prerequisite controls collect/run before the missing entry RED.
 
 import hashlib
 import json
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from copy import copy, deepcopy
 from dataclasses import replace
 from pathlib import Path
@@ -27,7 +27,7 @@ FAMILIES = ("none", "count_based", "rnd", "adaptive_rnd", "icm")
 SCOPES = ("shared", "per_world")
 TRAINABLE = ("rnd", "adaptive_rnd", "icm")
 CLASSES = {
-    "none": "EpsilonGreedyExploration",
+    "none": "NoneExploration",
     "count_based": "CountExploration",
     "rnd": "RNDExploration",
     "adaptive_rnd": "AdaptiveIntrinsicExploration",
@@ -145,7 +145,7 @@ def _make(compiled, monkeypatch, family, scope, mode):
 
 
 def _begin(case, batch):
-    case.rig.begin(batch)
+    case.rig.begin(batch, initial_active=(True, False))
     # Rig supplied actual reset/activation. Exercise the facade's accepted retry.
     receipt = case.runtime.begin_episode(accepted=case.rig.accepted)
     assert receipt is case.runtime.begin_episode(accepted=case.rig.accepted)
@@ -276,7 +276,7 @@ def _train(case, monkeypatch, episodes):
 def test_runtime_fixture_prerequisite(compiled, family, scope):
     """Genuine controls do not look up any new RP name."""
     rig = fx.Rig(compiled, fx.policy(compiled, family, scope, "paced_fifo"))
-    rig.begin(0)
+    rig.begin(0, initial_active=(True, False))
     for tick in range(3):
         context, stamp, reward, receipts = rig.step(tick, (True, False))
     assert rig.accepted is not None and receipts
@@ -503,10 +503,17 @@ def test_current_runtime_completed_continuation(compiled, monkeypatch, family, s
     source_live = fx.live(source.rig.bank)
     saved = source.runtime.checkpoint_state()
     target = _make(compiled, monkeypatch, family, scope, "paced_fifo")
+    initial = target.runtime.checkpoint_state()
     prepared = _completed_prepare(target, source, saved)
     # Mutation of callback-retained views cannot rewrite privately prepared data.
     for view in target.rig.views:
         view["policy_identity"] = "changed external view"
+    with pytest.raises(ValueError, match="retained parent callback changed curiosity state"):
+        target.runtime.install_restore(prepared=prepared)
+    fx.equal(target.runtime.checkpoint_state(), initial)
+    caller_state = deepcopy(saved)
+    prepared = _completed_prepare(target, source, caller_state)
+    caller_state["bank"]["policy_identity"] = "changed caller checkpoint"
     target.runtime.install_restore(prepared=prepared)
     target.rig.install_parent()
     restored = fx.live(target.rig.bank)
@@ -519,15 +526,8 @@ def test_current_runtime_completed_continuation(compiled, monkeypatch, family, s
     assert target.parent.restore_calls
     _begin(target, source.rig.accepted.batch_episode + 1)
     before = fx.live(target.rig.bank)
-    observed = []
-    remove = None
-    if family in TRAINABLE:
-        observed, remove = fx.observe_training(target.rig.bank, family)
-    try:
+    with fx.observe_training(target.rig.bank, family) if family in TRAINABLE else nullcontext([]) as observed:
         _step(target, monkeypatch, 100, (True, False))
-    finally:
-        if remove is not None:
-            remove()
     after = fx.live(target.rig.bank)
     if family in TRAINABLE:
         old_counters, tail = fx.native_ledger(before["native"], family)
@@ -778,7 +778,8 @@ def test_live_install_retained_validator_rejects_runtime_cadence_reentry(compile
     target.gate.catch = catch
     if catch:
         target.runtime.install_restore(prepared=token)
-        assert target.gate.refusals == 1
+        # BANK authenticates the accepted token and then correlates its retained live checkpoint.
+        assert target.gate.refusals == 2
     else:
         with pytest.raises(REFUSAL):
             target.runtime.install_restore(prepared=token)
@@ -898,15 +899,12 @@ def test_adaptive_completion_changes_only_owned_history_once(compiled, monkeypat
     assert counters["admitted_rows"] == counters["consumed_rows"] == 10 and counters["dropped_rows"] == 0
     assert case.runtime.epsilon == original_epsilon
     _begin(case, 10)
-    observed, remove = fx.observe_training(case.rig.bank, "adaptive_rnd")
-    try:
+    with fx.observe_training(case.rig.bank, "adaptive_rnd") as observed:
         _, _, reward, _ = _step(case, monkeypatch, 10, (True, False))
         assert float(reward.scales[0]) == pytest.approx(weight)
         _, tail = fx.native_ledger(fx.live(case.rig.bank)["native"], "adaptive_rnd")
         assert len(tail) == 1
         _step(case, monkeypatch, 11, (True, False))
-    finally:
-        remove()
     continued = fx.live(case.rig.bank)
     next_counters, pending = fx.native_ledger(continued["native"], "adaptive_rnd")
     assert observed and next_counters["optimizer_updates"] == counters["optimizer_updates"] + 1 and len(pending) == 0

@@ -283,6 +283,7 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
             self.messages.append(copy.deepcopy(message))
 
     server = LiveInferenceServer(
+        world_roster=run.runner.world_roster,
         checkpoint_dir=run.runner.checkpoint_dir,
         level_name=LEVEL_NAME,
         port=8766,

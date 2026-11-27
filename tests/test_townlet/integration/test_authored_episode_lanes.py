@@ -3,25 +3,23 @@
 import torch
 
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
-    EPISODE_LANE_CONFIG,
     UNEQUAL_ENDINGS,
-    build_authored_population,
+    build_authored_parent,
     controlled_action_schedule,
+    copy_authored_config,
     observe_environment_steps,
 )
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 
 
-def _population():
-    return build_authored_population(
-        EPISODE_LANE_CONFIG,
-        num_agents=2,
-        exploration=EpsilonGreedyExploration(epsilon=0.0, epsilon_decay=1.0, epsilon_min=0.0),
-    )
+def _population(tmp_path):
+    config = copy_authored_config(tmp_path / "pack", lifespan=10, num_agents=2)
+    parent = build_authored_parent(config, ("lane-A", "lane-B"))
+    parent.enter()
+    return parent.population
 
 
-def test_authored_pack_compiles() -> None:
-    population = _population()
+def test_authored_pack_compiles(tmp_path) -> None:
+    population = _population(tmp_path)
     env = population.env
     assert env.universe.brain.architecture.type == "feedforward"
     assert population.brain_config.architecture.feedforward.hidden_layers == [256, 128]
@@ -52,8 +50,8 @@ def test_authored_pack_compiles() -> None:
     assert env.global_tick == 5
 
 
-def test_authored_population_survival_reports_the_seven_actual_transitions() -> None:
-    population = _population()
+def test_authored_population_survival_reports_the_seven_actual_transitions(tmp_path) -> None:
+    population = _population(tmp_path)
     env = population.env
     with controlled_action_schedule(population.exploration, env, UNEQUAL_ENDINGS), observe_environment_steps(env) as ticks:
         for _ in UNEQUAL_ENDINGS:

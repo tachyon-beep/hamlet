@@ -2,6 +2,7 @@
 
 import torch
 
+from tests.test_townlet.regressions.fixtures.episode_lanes import controlled_action_schedule, observe_environment_steps
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 
 LEVEL_NAME = "L0_test"
@@ -43,40 +44,19 @@ def test_dac_engine_compiles_all_levels(compile_universe, test_config_pack_path,
         assert hasattr(env, "dac_engine")
 
 
-def test_intrinsic_rewards_integration(compile_universe, test_config_pack_path, cpu_device):
-    """Intrinsic rewards from exploration module should flow into reward components."""
-    from townlet.exploration.rnd import RNDExploration
-
-    universe = compile_universe(test_config_pack_path)
-    env = VectorizedHamletEnv.from_universe(universe, level_name=LEVEL_NAME, num_agents=4, device=cpu_device)
-
-    obs = env.reset()
-    obs_dim = obs.shape[1]
-
-    exploration = RNDExploration(
-        obs_dim=obs_dim,
-        embed_dim=128,
-        learning_rate=1e-4,
-        training_batch_size=128,
-        epsilon_start=1.0,
-        epsilon_min=0.01,
-        epsilon_decay=0.995,
-        device=cpu_device,
-    )
-    env.set_exploration_module(exploration)
-
-    wait_id = _wait_action_id(env)
-    actions = torch.full((4,), wait_id, dtype=torch.long, device=cpu_device)
-    obs, rewards, _, _ = env.step(actions)
-
-    expected_intrinsic = exploration.compute_intrinsic_rewards(obs, update_stats=False)
-    assert torch.any(expected_intrinsic != 0.0), "RND should emit non-zero intrinsic rewards for novel states"
-
-    assert hasattr(env, "_last_reward_components"), "Reward components should be recorded for debugging"
-    components = env._last_reward_components
-    assert "intrinsic" in components
-    intrinsic_component = components["intrinsic"]
-    assert torch.any(intrinsic_component != 0.0), "Intrinsic component should propagate into reward calculation"
+def test_intrinsic_rewards_integration(rnd_training_parent):
+    """A real RND reward must propagate through the authored DAC on a WAIT step."""
+    rig = rnd_training_parent(num_agents=4, feature_dim=128, batch_size=128)
+    with controlled_action_schedule(rig.runtime, rig.env, [("WAIT",) * 4]), observe_environment_steps(rig.env) as ticks:
+        state = rig.population.step_population(rig.env)
+    components = ticks[0].info["reward_components"]
+    assert torch.any(components["intrinsic_raw"] != 0.0)
+    assert torch.any(components["intrinsic"] != 0.0)
+    torch.testing.assert_close(components["provider_intrinsic_raw"], state.intrinsic_rewards)
+    torch.testing.assert_close(components["runtime_intrinsic_scale"], torch.ones(4))
+    # The model_config drive authors a 0.1 base weight for this level.
+    torch.testing.assert_close(components["intrinsic"], state.intrinsic_rewards * 0.1 * ticks[0].info["intrinsic_weight"])
+    torch.testing.assert_close(state.rewards, components["extrinsic"] + components["intrinsic"] + components["shaping"])
 
 
 def test_affordance_history_tracking_last_action(compile_universe, test_config_pack_path, cpu_device):

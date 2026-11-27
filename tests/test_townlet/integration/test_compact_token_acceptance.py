@@ -13,8 +13,10 @@ import pytest
 import torch
 import torch.nn as nn
 import torch.nn.functional as F  # noqa: N812
+import yaml
 
 from tests.test_townlet.helpers.token_widths import fixed_width_for
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent
 from townlet.agent.network_factory import NetworkFactory
 from townlet.agent.token_input import TokenInputAssembler
 from townlet.config.bac_options import ReplayOptions
@@ -256,10 +258,17 @@ def test_substrate_hash_boundary(substrate_universes: dict[str, CompiledUniverse
 
 
 @pytest.fixture(scope="module")
-def l1_runtime(substrate_universes: dict[str, CompiledUniverse]) -> tuple[TokenSpec, int, torch.Tensor]:
-    universe = substrate_universes["grid2d"]
-    env = VectorizedHamletEnv(universe=universe, level_name="L1_full_observability", num_agents=4, device=CPU)
-    return env.token_spec, env.action_dim, env.reset()
+def l1_runtime(tmp_path_factory: pytest.TempPathFactory) -> tuple[TokenSpec, int, torch.Tensor]:
+    case = next(case for case in SUBSTRATE_CASES if case.key == "grid2d")
+    pack = tmp_path_factory.mktemp("compact-l1") / "pack"
+    shutil.copytree(case.config_path, pack, ignore=shutil.ignore_patterns(".compiled"))
+    path = pack / "levels" / case.level_name / "training.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["training"]["population"]["size"] = 4
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    rig = build_authored_parent(pack, tuple(f"compact-{n}" for n in range(4)), level_name=case.level_name)
+    rig.enter()
+    return rig.env.token_spec, rig.env.action_dim, rig.record.observation
 
 
 def _batch_256_observations(observations: torch.Tensor) -> torch.Tensor:
@@ -330,6 +339,8 @@ def test_batch_256_architecture_matrix(
         _train_network_once(network, batch, action_dim)
     elif architecture == "rnd":
         rnd = RNDExploration(
+            rng=None,
+            service_clock_unit="vector_tick",
             obs_dim=spec.total_dims,
             embed_dim=16,
             learning_rate=1e-3,

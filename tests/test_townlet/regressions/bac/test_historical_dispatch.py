@@ -97,6 +97,8 @@ def legacy_population(kind, level):
         epsilon_min=epsilon.epsilon_end,
         epsilon_decay=epsilon.epsilon_decay,
         device=device,
+        rng=None,
+        service_clock_unit="vector_tick",
     )
     return universe, env, curriculum, exploration, obs_dim, load_brain_config(DATA / f"{label}-pack")
 

@@ -908,9 +908,10 @@ class SequentialReplayBuffer(ReplayCustody):
         ):
             validate_native_population_data(plan=parent_plan, owner=self)
             self._configuration()
-            version = (
-                SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION if self._priority is None else SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
-            )
+            if self._priority is None:
+                version = SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION
+            else:
+                version = SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
             if not isinstance(state, Mapping) or type(state.get("format_version")) is not int or state["format_version"] != version:
                 raise ValueError("Native sequence restore requires the receiving owner's current uniform/prioritized format")
             material = self._prepare_serialized(state, expected_obs_dim=expected_obs_dim)

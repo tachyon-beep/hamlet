@@ -763,27 +763,31 @@ def _runtime_operation(method: Callable[..., Any]) -> Callable[..., Any]:
             _incorporate_bank_result,
             _runtime_call,
         )
+        from townlet.exploration.rng_custody import process_rng_domain
 
         cell = publication = None
         try:
-            with self._lock:
-                if method.__name__ == "install_restore":
-                    prepared = kwargs.get("prepared")
-                    if type(prepared) is PreparedExplorationRestore:
-                        publication = self._restores.get(prepared)
-                    if publication is not None:
-                        cell = _begin_installation(publication.outcome, self)
-                overlay = self._world_restore_context
-                if overlay is not None:
-                    permitted: tuple[str, ...]
-                    if overlay[1].operation == "prepare":
-                        permitted = ("prepare_restore", "prepare_private_initialization")
-                    else:
-                        permitted = ("install_restore",)
-                    _runtime_require(
-                        not self._world_restore_used and method.__name__ in permitted, "restore overlay permits one selected call"
-                    )
-                    self._world_restore_used = True
+            # Only restore calls have pre-admission bookkeeping. Ordinary calls
+            # resolve their retained scope and wait inside the normal domain gate.
+            if method.__name__ == "install_restore" or self._world_restore_context is not None:
+                with process_rng_domain()._installation_metadata(), self._lock:
+                    if method.__name__ == "install_restore":
+                        prepared = kwargs.get("prepared")
+                        if type(prepared) is PreparedExplorationRestore:
+                            publication = self._restores.get(prepared)
+                        if publication is not None:
+                            cell = _begin_installation(publication.outcome, self)
+                    overlay = self._world_restore_context
+                    if overlay is not None:
+                        permitted: tuple[str, ...]
+                        if overlay[1].operation == "prepare":
+                            permitted = ("prepare_restore", "prepare_private_initialization")
+                        else:
+                            permitted = ("install_restore",)
+                        _runtime_require(
+                            not self._world_restore_used and method.__name__ in permitted, "restore overlay permits one selected call"
+                        )
+                        self._world_restore_used = True
             with _runtime_call(self, method.__name__):
                 if self._operation_active:
                     raise RuntimeError("reentrant runtime operation")

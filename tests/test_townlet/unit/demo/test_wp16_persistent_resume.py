@@ -16,6 +16,7 @@ import torch
 import yaml
 
 from tests.test_townlet.regressions.fixtures.episode_lanes import LEVEL_NAME, compile_authored_environment, copy_authored_config
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.curriculum.static import StaticCurriculum
 from townlet.demo.runner import DemoRunner
 from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
@@ -86,7 +87,9 @@ def _author_pack(destination: Path, *, season_initial: float = 0.0) -> Path:
 
 def _population(pack: Path) -> VectorizedPopulation:
     env = compile_authored_environment(pack, num_agents=NUM_AGENTS)
-    exploration = AdaptiveIntrinsicExploration(obs_dim=env.observation_dim, rnd_training_batch_size=128, device=torch.device("cpu"))
+    exploration = AdaptiveIntrinsicExploration(
+        obs_dim=env.observation_dim, rnd_training_batch_size=128, device=torch.device("cpu"), rng=None, service_clock_unit="vector_tick"
+    )
     population = VectorizedPopulation(
         env=env,
         curriculum=StaticCurriculum(1.0),
@@ -216,6 +219,7 @@ def _server(pack: Path, checkpoint_dir: Path):
     from townlet.demo.live_inference import LiveInferenceServer
 
     server = LiveInferenceServer(
+        world_roster=WorldRosterDeclaration(tuple(f"authored-lane-{i}" for i in range(NUM_AGENTS))),
         checkpoint_dir=checkpoint_dir,
         level_name=LEVEL_NAME,
         port=8799,

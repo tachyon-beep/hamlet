@@ -7,14 +7,18 @@ Task 13c: Data Flow Integration Tests
 Focus: Trace data through complete pipelines to verify transformations
 """
 
+import shutil
 from pathlib import Path
 
+import pytest
 import torch
+import yaml
 
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent
 from townlet.curriculum.static import StaticCurriculum
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
 from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 from townlet.population.vectorized import VectorizedPopulation
+from townlet.training.replay_contract import ReplayRequest
 
 TRAIN_KWARGS = dict(train_frequency=1, batch_size=16, sequence_length=1, max_grad_norm=1.0)
 LEVEL_NAME = "L0_test"
@@ -157,6 +161,24 @@ class TestObservationPipeline:
 # =============================================================================
 
 
+@pytest.fixture
+def adaptive_reward_parent(tmp_path, test_config_pack_path):
+    pack = tmp_path / "pack"
+    shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
+    path = pack / "levels" / LEVEL_NAME / "training.yaml"
+    document = yaml.safe_load(path.read_text())
+    training = document["training"]
+    training["population"]["size"] = 1
+    training["intrinsic"].update(initial_weight=0.5, survival_window=50)
+    training["intrinsic"]["rnd"]["feature_dim"] = 64
+    training["replay_buffer"].update(capacity=100, batch_size=16, min_size=16)
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    rig = build_authored_parent(pack, ("reward-world",))
+    assert rig.bank.policy.strategy == "adaptive_rnd"
+    rig.enter()
+    return rig
+
+
 class TestRewardPipeline:
     """Test reward computation and combination pipeline.
 
@@ -212,138 +234,37 @@ class TestRewardPipeline:
             alive_rewards = agent_state.rewards[alive_agents]
             assert (alive_rewards > 0).all(), f"Alive agents should have positive rewards, got {alive_rewards}"
 
-    def test_exploration_intrinsic_reward_combined(self, cpu_device, test_config_pack_path, cpu_env_factory, minimal_brain_config):
-        """Verify intrinsic rewards are combined with extrinsic rewards.
+    def test_exploration_intrinsic_reward_combined(self, adaptive_reward_parent):
+        """RND novelty reaches the combined reward through the selected scale."""
+        rig = adaptive_reward_parent
+        novelty = []
+        for _ in range(11):
+            state = rig.population.step_population(rig.env)
+            components = state.info["reward_components"]
+            torch.testing.assert_close(state.intrinsic_rewards, components["provider_intrinsic_raw"])
+            torch.testing.assert_close(components["runtime_intrinsic_scale"], torch.full_like(state.rewards, 0.5))
+            assert torch.isfinite(state.rewards).all() and (state.intrinsic_rewards >= 0).all()
+            torch.testing.assert_close(state.rewards, components["extrinsic"] + components["intrinsic"] + components["shaping"])
+            novelty.append(state.intrinsic_rewards.item())
+        assert sum(novelty[1:]) > 0
 
-        This test validates the intrinsic reward pipeline:
-        - RND computes intrinsic rewards for observations
-        - Intrinsic rewards are non-negative (MSE property)
-        - Combined reward = extrinsic + (intrinsic * weight)
-        - Both components are accessible in agent state
-
-        Integration point: RND → AdaptiveIntrinsicExploration → VectorizedPopulation
-        """
-        env = cpu_env_factory(config_dir=test_config_pack_path, num_agents=1)
-
-        # Create adaptive intrinsic exploration with known weight
-        obs_dim = env.observation_dim
-        exploration = AdaptiveIntrinsicExploration(
-            obs_dim=obs_dim,
-            embed_dim=64,
-            initial_intrinsic_weight=0.5,  # 50% intrinsic weight for clear testing
-            variance_threshold=100.0,
-            survival_window=50,
-            device=cpu_device,
-        )
-
-        # Create population
-        curriculum = StaticCurriculum(difficulty_level=0.5)
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=["agent_0"],
-            device=cpu_device,
-            obs_dim=obs_dim,
-            brain_config=minimal_brain_config,
-            action_dim=env.action_dim,
-            **TRAIN_KWARGS,
-        )
-
-        # Reset and step
-        population.reset()
-        agent_state = population.step_population(env)
-
-        # Verify both reward components exist
-        assert hasattr(agent_state, "rewards"), "Agent state should have combined rewards"
-        assert hasattr(agent_state, "intrinsic_rewards"), "Agent state should have intrinsic rewards"
-
-        # Verify intrinsic rewards are non-negative (MSE property of RND)
-        intrinsic = agent_state.intrinsic_rewards[0].item()
-        assert intrinsic >= 0, f"Intrinsic reward should be non-negative (MSE), got {intrinsic}"
-
-        # Verify combined rewards include both components
-        combined = agent_state.rewards[0].item()
-        weight = exploration.get_intrinsic_weight()
-
-        # Behavioral assertion: Weight should be 0.5 as initialized
-        assert abs(weight - 0.5) < 1e-6, f"Intrinsic weight should be 0.5, got {weight}"
-
-        # Combined reward should be a valid float
-        assert isinstance(combined, float), "Combined reward should be a float"
-        assert torch.isfinite(torch.tensor(combined)), "Combined reward should be finite"
-
-        # Run multiple steps and verify intrinsic rewards vary (novelty detection)
-        intrinsic_rewards_collected = []
-        for _ in range(10):
-            agent_state = population.step_population(env)
-            intrinsic_rewards_collected.append(agent_state.intrinsic_rewards[0].item())
-
-        # At least some intrinsic rewards should be positive (RND detects novelty)
-        assert sum(intrinsic_rewards_collected) > 0, "RND should produce non-zero novelty rewards over 10 steps"
-
-    def test_combined_reward_stored_in_replay_buffer(self, cpu_device, test_config_pack_path, cpu_env_factory, minimal_brain_config):
-        """Verify combined rewards are stored in replay buffer (not separate rewards).
-
-        This test validates the replay buffer storage contract:
-        - Replay buffer stores COMBINED rewards for training
-        - No separate extrinsic/intrinsic storage (prevents double-counting)
-        - Training uses combined rewards from buffer
-
-        Integration point: VectorizedPopulation → ReplayBuffer.push()
-        """
-        # Create small environment
-        env = cpu_env_factory(config_dir=test_config_pack_path, num_agents=1)
-
-        # Create adaptive intrinsic exploration
-        obs_dim = env.observation_dim
-        exploration = AdaptiveIntrinsicExploration(
-            obs_dim=obs_dim,
-            embed_dim=64,
-            initial_intrinsic_weight=0.5,
-            variance_threshold=100.0,
-            survival_window=50,
-            device=cpu_device,
-        )
-
-        # Create population
-        curriculum = StaticCurriculum(difficulty_level=0.5)
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=["agent_0"],
-            device=cpu_device,
-            obs_dim=obs_dim,
-            brain_config=minimal_brain_config,
-            action_dim=env.action_dim,
-            **TRAIN_KWARGS,
-        )
-
-        # Reset and run 20 steps to fill buffer
-        population.reset()
+    def test_combined_reward_stored_in_replay_buffer(self, adaptive_reward_parent):
+        """Every sampled scalar target equals the combined reward emitted at its step."""
+        rig = adaptive_reward_parent
+        totals = []
         for _ in range(20):
-            agent_state = population.step_population(env)
-            if agent_state.dones[0]:
+            state = rig.population.step_population(rig.env)
+            totals.append(state.rewards.item())
+            if state.dones.item():
                 break
 
-        # Verify replay buffer has transitions
-        assert len(population.replay_buffer) >= 10, "Replay buffer should have at least 10 transitions"
-
-        # Sample from replay buffer
-        batch = population.replay_buffer.sample(batch_size=10)
-
-        # Verify batch contains 'rewards' key (combined rewards)
-        assert "rewards" in batch, "Replay buffer should store 'rewards' key"
-
-        # Verify rewards are combined (NOT separate)
-        assert "intrinsic_rewards" not in batch, "Replay buffer should NOT store separate intrinsic rewards"
-        assert "rewards_extrinsic" not in batch, "Replay buffer should NOT store separate extrinsic rewards"
-
-        # Verify rewards are tensors with correct shape
-        assert isinstance(batch["rewards"], torch.Tensor), "Rewards should be tensors"
-        assert batch["rewards"].shape[0] == 10, "Batch should have 10 samples"
-        assert torch.isfinite(batch["rewards"]).all(), "Rewards should be finite"
+        replay = rig.population.replay_buffer
+        assert replay.retained_transitions == len(totals) >= 10
+        batch = replay.sample_batch(ReplayRequest(10, 1, 10, "uniform_without_replacement", "feedforward", "transition"), lineage=None)
+        assert batch.rewards.shape == (10,) and torch.isfinite(batch.rewards).all()
+        torch.testing.assert_close(batch.rewards, torch.tensor(totals)[batch.unit_ids])
+        # Component diagnostics accompany the scalar target without a second intrinsic addition.
+        torch.testing.assert_close(batch.rewards, batch.rewards_extrinsic + batch.rewards_intrinsic + batch.rewards_shaping)
 
 
 # =============================================================================

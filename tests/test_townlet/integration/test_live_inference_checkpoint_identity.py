@@ -23,6 +23,7 @@ import pytest
 import torch
 import yaml
 
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
@@ -64,6 +65,7 @@ def _mutate_energy_passive(pack: Path) -> None:
 
 def _make_server(pack: Path, checkpoint_dir: Path) -> LiveInferenceServer:
     server = LiveInferenceServer(
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir=checkpoint_dir,
         level_name=LEVEL,
         port=8799,
@@ -370,6 +372,7 @@ def test_unified_server_raises_when_inference_server_never_starts(tmp_path: Path
 
     def _make_unified() -> UnifiedServer:
         return UnifiedServer(
+            world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
             config_dir=str(SOURCE_PACK),
             total_episodes=1,
             checkpoint_dir=str(tmp_path / "ckpts"),

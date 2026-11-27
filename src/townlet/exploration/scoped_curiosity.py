@@ -156,7 +156,7 @@ def _serialized(method: Callable[..., Any]) -> Callable[..., Any]:
             kind = "install"
         cell = None
         if kind == "install":
-            with self._lock:
+            with process_rng_domain()._installation_metadata(), self._lock:
                 cell = _begin_installation(self._restore_observation(kwargs.get("prepared")), self)
         try:
             with _bank_call(self, method.__name__):

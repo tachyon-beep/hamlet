@@ -12,11 +12,10 @@ from unittest.mock import patch
 import torch
 import yaml
 
-from townlet.config.brain_config import apply_training_overrides
-from townlet.curriculum.static import StaticCurriculum
+from tests.test_townlet.regressions.fixtures.training_parent import ParentFixture, make_configured_parent
+from townlet.config.exploration_policy import ExplorationRuntime
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.exploration.base import ExplorationStrategy
-from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.state import BatchedAgentState
 from townlet.universe.compiler import UniverseCompiler
 
@@ -45,39 +44,35 @@ def copy_authored_config(destination: Path, *, lifespan: int, num_agents: int) -
 def compile_authored_environment(config_dir: Path, *, num_agents: int) -> VectorizedHamletEnv:
     """Compile supported YAML without cache or runtime state injection."""
     universe = UniverseCompiler().compile(config_dir, primary_level=LEVEL_NAME, use_cache=False)
-    return VectorizedHamletEnv(universe=universe, level_name=LEVEL_NAME, num_agents=num_agents, device="cpu")
-
-
-def build_authored_population(config_dir: Path, *, num_agents: int, exploration: ExplorationStrategy) -> VectorizedPopulation:
-    """Build the normal population using the compiled brain and training overrides."""
-    env = compile_authored_environment(config_dir, num_agents=num_agents)
-    training = env.level.training
-    curriculum = StaticCurriculum(
-        difficulty_level=0.5,
-        reward_mode="shaped",
-        active_meters=["energy", "health", "satiation", "money", "mood", "social"],
-        depletion_multiplier=1.0,
+    ids = tuple(f"authored-lane-{i}" for i in range(num_agents))
+    return universe.create_environment(
+        num_agents=num_agents,
+        level_name=LEVEL_NAME,
+        device=torch.device("cpu"),
+        world_roster=WorldRosterDeclaration(ids),
+        training_seed=universe.get_level(LEVEL_NAME).training.seed,
+        lane_world_ids=ids,
     )
-    curriculum.initialize_population(num_agents)
-    population = VectorizedPopulation(
-        env=env,
-        curriculum=curriculum,
-        exploration=exploration,
-        agent_ids=[f"authored-lane-{i}" for i in range(num_agents)],
-        device=env.device,
-        brain_config=apply_training_overrides(env.universe.brain, training),
-        obs_dim=env.observation_dim,
-        train_frequency=training.training_loop.train_frequency,
+
+
+def build_authored_parent(config_dir: Path, worlds: tuple[str, ...], *, level_name: str = LEVEL_NAME) -> ParentFixture:
+    """Use selected authored learner, service policy, and replay cadence throughout."""
+    compiled = UniverseCompiler().compile(config_dir, primary_level=level_name, use_cache=False)
+    effective = compiled.effective_run
+    training = effective.training
+    loop = training.training_loop
+    return make_configured_parent(
+        compiled,
+        worlds,
+        effective.exploration,
+        train_frequency=loop.train_frequency,
         batch_size=training.replay_buffer.batch_size,
-        sequence_length=training.training_loop.sequence_length,
-        max_grad_norm=training.training_loop.max_grad_norm,
-        action_dim=env.action_dim,
-        tb_logger=None,
-        max_episodes=training.training_loop.max_episodes,
-        max_steps_per_episode=training.training_loop.max_steps_per_episode,
+        sequence_length=loop.sequence_length,
+        max_grad_norm=loop.max_grad_norm,
+        max_episodes=loop.max_episodes,
+        horizon=loop.max_steps_per_episode,
+        min_transitions=training.replay_buffer.min_size,
     )
-    population.reset()
-    return population
 
 
 def action_ids(env: VectorizedHamletEnv, names: Sequence[str]) -> torch.Tensor:
@@ -95,13 +90,16 @@ class SelectionWitness:
 
 @contextmanager
 def controlled_action_schedule(
-    exploration: ExplorationStrategy, env: VectorizedHamletEnv, schedule: Sequence[Sequence[str]]
+    exploration: ExplorationRuntime, env: VectorizedHamletEnv, schedule: Sequence[Sequence[str]]
 ) -> Iterator[SelectionWitness]:
     """Control only selection; population still calls the real network/exploration."""
     witness = SelectionWitness()
     stream = iter(schedule)
 
+    select_real = exploration.select_actions
+
     def select(q_values: torch.Tensor, agent_states: BatchedAgentState, action_masks: torch.Tensor | None) -> torch.Tensor:
+        select_real(q_values, agent_states, action_masks)
         eligible = torch.nonzero(~env.dones, as_tuple=False).flatten()
         count = eligible.numel()
         assert q_values.shape == (count, env.action_dim)
@@ -141,9 +139,9 @@ def observe_environment_steps(env: VectorizedHamletEnv) -> Iterator[list[LaneTic
     ticks: list[LaneTick] = []
     original_step = env.step
 
-    def step(actions: torch.Tensor, depletion_multiplier: float = 1.0):
+    def step(actions: torch.Tensor, depletion_multiplier: float, *, vector_step):
         previous = env.dones.clone()
-        result = original_step(actions, depletion_multiplier)
+        result = original_step(actions, depletion_multiplier, vector_step=vector_step)
         _, rewards, dones, info = result
         snapshot = {
             key: {name: value.clone() for name, value in item.items()} if isinstance(item, dict) else item.clone()

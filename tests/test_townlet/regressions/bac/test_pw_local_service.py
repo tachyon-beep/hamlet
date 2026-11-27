@@ -134,7 +134,7 @@ def _require_api(backend: Any) -> None:
 # Fixture construction uses the root-supplied finite public type receipt.
 @cache
 def _policy(kind: str, overflow: str, unit: str) -> ResolvedExplorationPolicy:
-    level = Path("/workspace/hamlet/configs/test/token_set_smoke/levels/L0_test")
+    level = Path(__file__).resolve().parents[4] / "configs/test/token_set_smoke/levels/L0_test"
     raw_training = yaml.safe_load((level / "training.yaml").read_text())["training"]
     raw_training["population"]["size"] = 2
     raw_training["replay_buffer"]["batch_size"] = 2

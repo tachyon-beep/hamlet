@@ -1,13 +1,13 @@
 """Actual BANK/runtime install observations, not runner or all-child qualification.
 
-The completion-poison test must run alone in a fresh pytest process. It poisons
-the real process domain deliberately; no private singleton or recovery is used.
+The completion-poison witness runs in a fresh child process.
 """
 
 from __future__ import annotations
 
 import copy
 import gc
+import multiprocessing
 import random
 import shutil
 import threading
@@ -39,7 +39,7 @@ IDS = ("outcome-A", "outcome-B", "outcome-C", "outcome-D", "outcome-E", "outcome
 
 
 @pytest.fixture(scope="module")
-def compiled(tmp_path_factory):
+def install_pack(tmp_path_factory):
     source = Path("configs/test/bac_remediation/feedforward")
     pack = tmp_path_factory.mktemp("install-outcomes") / "pack"
     shutil.copytree(source, pack, ignore=shutil.ignore_patterns(".compiled"))
@@ -50,7 +50,12 @@ def compiled(tmp_path_factory):
     training["training_loop"].update(max_episodes=2, max_steps_per_episode=20)
     training["intrinsic"]["rnd"]["feature_dim"] = 8
     path.write_text(yaml.safe_dump(document, sort_keys=False))
-    return UniverseCompiler().compile(pack, primary_level="L0_0_minimal", use_cache=False)
+    return pack
+
+
+@pytest.fixture(scope="module")
+def compiled(install_pack):
+    return UniverseCompiler().compile(install_pack, primary_level="L0_0_minimal", use_cache=False)
 
 
 def owners(compiled, scope="shared"):
@@ -645,8 +650,9 @@ def test_data_preflight_retires_partial_private_construction(compiled, monkeypat
     equal_native(runtime.checkpoint_state(), state)
 
 
-def test_bank_completion_failure_retains_published_outcome_poison(compiled, monkeypatch):
-    """Run this node alone: real failed completion poisons its fresh process."""
+def _bank_completion_failure(pack):
+    compiled = UniverseCompiler().compile(pack, primary_level="L0_0_minimal", use_cache=False)
+    monkeypatch = pytest.MonkeyPatch()
     _, bank, _ = owners(compiled)
     prepared = prepare(bank)
     outcome = bank.restore_installation_outcome(prepared=prepared)
@@ -670,3 +676,18 @@ def test_bank_completion_failure_retains_published_outcome_poison(compiled, monk
     assert bank._completion_uncertain and bank._publications == 1
     monkeypatch.setattr(domain, "admission", lambda **kwargs: pytest.fail("post-poison result opened admission"))
     assert outcome.read() is final
+
+
+def test_bank_completion_failure_retains_published_outcome_poison(install_pack):
+    domain = process_rng_domain()
+    before = domain.status()
+    child = multiprocessing.get_context("spawn").Process(target=_bank_completion_failure, args=(install_pack,))
+    child.start()
+    try:
+        child.join(timeout=120)
+        assert child.exitcode == 0
+    finally:
+        if child.is_alive():
+            child.kill()
+            child.join()
+    assert domain.status() == before

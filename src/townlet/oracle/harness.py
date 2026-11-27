@@ -1,9 +1,7 @@
 """Differential-harness orchestrator: oracle worktree vs working tree.
 
-Usage:
-    uv run python -m townlet.oracle.harness            # full CPU matrix
-    uv run python -m townlet.oracle.harness --cuda     # + CUDA cells
-    uv run python -m townlet.oracle.harness --cell default_curriculum:L1_full_observability
+Run `uv run python -m townlet.oracle.harness --help` for the required
+per-side driver declarations and scenario inputs.
 
 Verdict per cell: AGREE | DIVERGE | HASH_MISMATCH | OLD_SIDE_ERROR |
 NEW_SIDE_ERROR | SKIPPED | HARNESS_ERROR | DIVERGED_AS_REGISTERED |
@@ -43,6 +41,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import subprocess
@@ -55,7 +54,16 @@ import torch
 
 from townlet.oracle import ORACLE_TAG
 from townlet.oracle.matrix import Cell, default_cells
-from townlet.oracle.trace_io import CellVerdict, HarnessError, RunParams, Trace, compare_traces, load_trace
+from townlet.oracle.trace_io import (
+    LEGAL_ACTION_SCENARIO,
+    CellVerdict,
+    HarnessError,
+    RunParams,
+    Trace,
+    TraceScenario,
+    compare_traces,
+    load_scenario_trace,
+)
 
 _ADJUDICATION_NOTE = (
     "A cell passes only as AGREE, SKIPPED, or DIVERGED_AS_REGISTERED naming its "
@@ -80,6 +88,55 @@ _ADJUDICATION_NOTE = (
 # Kept small on purpose: enough of the old side's stderr tail to identify the
 # crash in report.json without embedding megabytes of traceback per cell.
 _STDERR_TAIL_CHARS = 2000
+
+# Read, verify and execute the same byte string in the selected interpreter.
+# A replacement between preflight and launch cannot run unapproved bytes.
+_DRIVER_ENTRYPOINT = """
+import hashlib
+import pathlib
+import sys
+import types
+
+path = pathlib.Path(sys.argv[1])
+expected = sys.argv[2]
+try:
+    source = path.read_bytes()
+except OSError as exc:
+    sys.stderr.write("Oracle driver pin: " + str(exc))
+    sys.exit(125)
+if hashlib.sha256(source).hexdigest() != expected:
+    sys.stderr.write("Oracle driver pin: digest mismatch for " + str(path))
+    sys.exit(125)
+sys.argv = [str(path), *sys.argv[3:]]
+main = types.ModuleType("__main__")
+main.__file__ = str(path)
+sys.modules["__main__"] = main
+exec(compile(source, str(path), "exec"), vars(main))
+"""
+
+
+@dataclass(frozen=True)
+class DriverArtifact:
+    """Reviewed driver bytes and their declared environment protocol."""
+
+    path: Path
+    sha256: str
+    protocol: str
+
+    def verified_path(self) -> Path:
+        if not self.protocol.strip():
+            raise HarnessError("oracle driver protocol must be named")
+        path = self.path.resolve()
+        try:
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError as exc:
+            raise HarnessError(f"oracle driver is unavailable at {path}") from exc
+        if digest != self.sha256:
+            raise HarnessError(f"oracle driver digest mismatch for {path}")
+        return path
+
+    def provenance(self) -> dict[str, str]:
+        return {"path": str(self.path.resolve()), "sha256": self.sha256, "protocol": self.protocol}
 
 
 def _git(repo_root: Path, *args: str) -> str:
@@ -182,6 +239,15 @@ def _pack_files(pack_dir: Path) -> dict[str, bytes]:
     return out
 
 
+def _pack_path(pack_root: Path, logical_pack: str) -> Path:
+    root = pack_root.resolve()
+    relative = Path(logical_pack)
+    path = (root / relative).resolve()
+    if relative.is_absolute() or path == root or not path.is_relative_to(root):
+        raise HarnessError(f"oracle pack {logical_pack!r} must resolve inside its declared root {root}")
+    return path
+
+
 def pack_drift(old_pack_root: Path, new_pack_root: Path, logical_pack: str) -> dict[str, list[str]]:
     """Byte-level delta between the pack as the OLD side reads it and as the NEW
     side reads it — the two roots the sides actually resolve, not
@@ -197,8 +263,8 @@ def pack_drift(old_pack_root: Path, new_pack_root: Path, logical_pack: str) -> d
     frozen pack that has rotted into a different universe still compiles, and
     then every cell AGREEs about nothing.
     """
-    frozen = _pack_files(old_pack_root / logical_pack)
-    live = _pack_files(new_pack_root / logical_pack)
+    frozen = _pack_files(_pack_path(old_pack_root, logical_pack))
+    live = _pack_files(_pack_path(new_pack_root, logical_pack))
     # No live pack means there is no drift question to answer — the run will
     # fail at compile with a far clearer message than a drift verdict, and
     # synthetic cells (unit tests) legitimately name packs that exist on
@@ -223,7 +289,15 @@ def pack_drift(old_pack_root: Path, new_pack_root: Path, logical_pack: str) -> d
 
 
 def run_side(
-    *, driver: Path, src: Path, params: RunParams, out: Path, repo_root: Path, pack_root: Path, actions: Path | None = None
+    *,
+    driver: DriverArtifact,
+    scenario: TraceScenario,
+    src: Path,
+    params: RunParams,
+    out: Path,
+    repo_root: Path,
+    pack_root: Path,
+    actions: Path | None = None,
 ) -> SideFailure | None:
     """Run the driver under one side's src AND its own pack root.
 
@@ -236,14 +310,23 @@ def run_side(
     replay verbatim (scripted mode, DIV-008) instead of drawing seeded-random
     actions — passed straight through to the driver's own `--actions`.
     """
+    out = out.absolute()
+    if os.path.lexists(out):
+        raise HarnessError(f"oracle trace destination already exists: {out}")
+    if len(scenario.world_ids) != params.num_agents:
+        raise HarnessError("oracle world ID count differs from requested agent count")
+    _pack_path(pack_root, params.pack)
     cmd = [
         sys.executable,
         "-P",  # do not prepend the script dir to sys.path (stdlib-shadowing guard)
-        str(driver),
+        "-c",
+        _DRIVER_ENTRYPOINT,
+        str(driver.verified_path()),
+        driver.sha256,
         "--pack",
         params.pack,
         "--pack-root",
-        str(pack_root),
+        str(pack_root.resolve()),
         "--level",
         params.level,
         "--num-agents",
@@ -256,11 +339,16 @@ def run_side(
         params.device,
         "--out",
         str(out),
+        "--scenario-policy",
+        scenario.policy,
     ]
+    cmd.extend(f"--world-id={world}" for world in scenario.world_ids)
     if actions is not None:
-        cmd += ["--actions", str(actions)]
-    env = {**os.environ, "PYTHONPATH": str(src)}
+        cmd += ["--actions", str(actions.resolve())]
+    env = {**os.environ, "PYTHONPATH": str(src.resolve())}
     result = subprocess.run(cmd, cwd=repo_root, env=env, capture_output=True, text=True)
+    if result.returncode == 125 and result.stderr.startswith("Oracle driver pin: "):
+        raise HarnessError(result.stderr)
     if result.returncode != 0:
         return SideFailure(kind="crashed", stderr=result.stderr)
     if not out.exists():
@@ -278,38 +366,30 @@ def run_side(
     return None
 
 
-def _validate_lone_trace(trace: Trace, cell: Cell) -> None:
-    """Sanity for the matched-divergence path, where there is no old trace to
-    compare against: the lone new trace must at least prove it is THIS cell's
-    run. A driver that ignored its argv (or wrote truncated arrays) would
-    otherwise certify the wrong experiment as a registered divergence."""
-    p = cell.params
-    if trace.params != p:
-        raise HarnessError(
-            f"lone new trace for cell {cell.cell_id} carries params {trace.params}, "
-            f"but the cell declared {p} — harness/driver bug, not a finding"
-        )
-    expected_shapes = {
-        "obs": (p.steps + 1, p.num_agents),
-        "rewards": (p.steps, p.num_agents),
-        "dones": (p.steps, p.num_agents),
-        "actions": (p.steps, p.num_agents),
-    }
-    actual_shapes = {
-        "obs": trace.obs.shape[:2],
-        "rewards": trace.rewards.shape,
-        "dones": trace.dones.shape,
-        "actions": trace.actions.shape,
-    }
-    if trace.obs.ndim != 3 or actual_shapes != expected_shapes:
-        raise HarnessError(
-            f"lone new trace for cell {cell.cell_id} has inconsistent array shape(s): "
-            f"{actual_shapes} vs declared params {p} — harness/driver bug, not a finding"
-        )
+def _read_side_trace(path: Path, scenario: TraceScenario, src: Path, pack_root: Path, cell: Cell) -> Trace:
+    trace = load_scenario_trace(path, scenario)
+    if trace.params != cell.params:
+        raise HarnessError(f"{path.name} carries params {trace.params}, but the cell declared {cell.params}")
+    if Path(trace.code_root).resolve() != src.resolve():
+        raise HarnessError(f"{path.name} reports code_root {trace.code_root!r}; expected {src}. Check PYTHONPATH injection.")
+    if Path(trace.pack_root).resolve() != pack_root.resolve():
+        raise HarnessError(f"{path.name} reports pack_root {trace.pack_root!r}; expected {pack_root}")
+    return trace
 
 
 def run_cell(
-    *, repo_root: Path, old_src: Path, old_pack_root: Path, new_src: Path, cell: Cell, run_dir: Path, run_cuda: bool, scripted: bool
+    *,
+    repo_root: Path,
+    old_src: Path,
+    old_pack_root: Path,
+    new_src: Path,
+    old_driver: DriverArtifact,
+    new_driver: DriverArtifact,
+    scenario: TraceScenario,
+    cell: Cell,
+    run_dir: Path,
+    run_cuda: bool,
+    scripted: bool,
 ) -> CellVerdict:
     """Adjudicate one cell: old side (old_src, old_pack_root) vs new side (new_src, repo_root).
 
@@ -342,7 +422,6 @@ def run_cell(
                 ),
             },
         )
-    driver = new_src / "townlet" / "oracle" / "driver.py"
     safe = cell.cell_id.replace(":", "_")
     old_out = run_dir / f"{safe}.old.npz"
     new_out = run_dir / f"{safe}.new.npz"
@@ -369,7 +448,9 @@ def run_cell(
             },
         )
 
-    old_failure = run_side(driver=driver, src=old_src, params=cell.params, out=old_out, repo_root=repo_root, pack_root=old_pack_root)
+    old_failure = run_side(
+        driver=old_driver, scenario=scenario, src=old_src, params=cell.params, out=old_out, repo_root=repo_root, pack_root=old_pack_root
+    )
     if old_failure is not None:
         # The registered shape (DIV-003 / PDR-0036) is "the oracle side fails
         # to produce a trace, crashing with the registered signature". Every
@@ -418,7 +499,9 @@ def run_cell(
         # sides crash, and the old side runs first — passing on the old crash
         # alone would certify a knockdown that never happened. The rebuild
         # must actually RUN and produce a valid trace to prove the divergence.
-        new_failure = run_side(driver=driver, src=new_src, params=cell.params, out=new_out, repo_root=repo_root, pack_root=new_pack_root)
+        new_failure = run_side(
+            driver=new_driver, scenario=scenario, src=new_src, params=cell.params, out=new_out, repo_root=repo_root, pack_root=new_pack_root
+        )
         if new_failure is not None:
             return CellVerdict(
                 kind="NEW_SIDE_ERROR",
@@ -435,17 +518,7 @@ def run_cell(
                     },
                 },
             )
-        new_trace = load_trace(new_out)
-        _validate_lone_trace(new_trace, cell)
-        # FIX 5 analog for the lone-trace path: the compare path proves
-        # injection by old != new code_root, but here no old trace exists, so
-        # the new trace must prove it ran the declared src root outright.
-        if Path(new_trace.code_root).resolve() != new_src.resolve():
-            raise HarnessError(
-                f"lone new trace for cell {cell.cell_id} reports code_root "
-                f"{new_trace.code_root!r}, but the declared new src is {new_src} — "
-                f"PYTHONPATH injection did not take effect on the new side"
-            )
+        new_trace = _read_side_trace(new_out, scenario, new_src, new_pack_root, cell)
         return CellVerdict(
             kind="DIVERGED_AS_REGISTERED",
             cell_id=cell.cell_id,
@@ -459,13 +532,14 @@ def run_cell(
             register_refs=(expected.register_ref,),
         )
 
+    old_trace = _read_side_trace(old_out, scenario, old_src, old_pack_root, cell)
     actions_file: Path | None = None
     if scripted:
-        old_trace = load_trace(old_out)
         actions_file = run_dir / f"{safe}.actions.npz"
         np.savez_compressed(actions_file, actions=old_trace.actions)
     new_failure = run_side(
-        driver=driver,
+        driver=new_driver,
+        scenario=scenario,
         src=new_src,
         params=cell.params,
         out=new_out,
@@ -482,25 +556,7 @@ def run_cell(
             }
         return CellVerdict(kind="NEW_SIDE_ERROR", cell_id=cell.cell_id, detail=detail)
 
-    if not scripted:
-        old_trace = load_trace(old_out)
-    new_trace = load_trace(new_out)
-
-    # PYTHONPATH injection guard (FIX 5): nothing else asserts the injection
-    # actually took effect. If it silently failed, both subprocesses would
-    # import the SAME working-tree townlet regardless of which src root was
-    # declared — every cell would trivially AGREE and the whole differential
-    # run's evidence would be a false AGREE. Gated on old_src != new_src so
-    # the deliberate self-comparison test (old_src == new_src) is unaffected.
-    if old_src != new_src and old_trace.code_root == new_trace.code_root:
-        return CellVerdict(
-            kind="HARNESS_ERROR",
-            cell_id=cell.cell_id,
-            detail={
-                "reason": "PYTHONPATH injection did not take effect — both sides ran the same code",
-                "code_root": old_trace.code_root,
-            },
-        )
+    new_trace = _read_side_trace(new_out, scenario, new_src, new_pack_root, cell)
 
     verdict = compare_traces(
         old_trace, new_trace, cell_id=cell.cell_id, hash_divergences=cell.hash_divergences, stream_divergence=cell.stream_divergence
@@ -531,7 +587,18 @@ def run_cell(
 
 
 def run_cell_safely(
-    *, repo_root: Path, old_src: Path, old_pack_root: Path, new_src: Path, cell: Cell, run_dir: Path, run_cuda: bool, scripted: bool
+    *,
+    repo_root: Path,
+    old_src: Path,
+    old_pack_root: Path,
+    new_src: Path,
+    old_driver: DriverArtifact,
+    new_driver: DriverArtifact,
+    scenario: TraceScenario,
+    cell: Cell,
+    run_dir: Path,
+    run_cuda: bool,
+    scripted: bool,
 ) -> CellVerdict:
     """run_cell, contained (FIX 4).
 
@@ -549,6 +616,9 @@ def run_cell_safely(
             old_src=old_src,
             old_pack_root=old_pack_root,
             new_src=new_src,
+            old_driver=old_driver,
+            new_driver=new_driver,
+            scenario=scenario,
             cell=cell,
             run_dir=run_dir,
             run_cuda=run_cuda,
@@ -625,21 +695,34 @@ def main(argv: list[str] | None = None) -> int:
         help="run only matching cells (pack dir name + level), repeatable",
     )
     parser.add_argument("--oracle-ref", default=ORACLE_TAG)
+    for side in ("old", "new"):
+        parser.add_argument(f"--{side}-driver", type=Path, required=True)
+        parser.add_argument(f"--{side}-driver-sha256", required=True)
+        parser.add_argument(f"--{side}-driver-protocol", required=True)
+    parser.add_argument("--scenario-policy", choices=(LEGAL_ACTION_SCENARIO,), required=True)
+    parser.add_argument("--world-id", action="append", required=True, help="authored world ID in lane order; repeat per lane")
     parser.add_argument(
         "--scripted",
         action="store_true",
         help="replay the old side's recorded actions into the new side on every cell (DIV-008 verification mode)",
     )
     args = parser.parse_args(argv)
+    old_driver = DriverArtifact(args.old_driver, args.old_driver_sha256, args.old_driver_protocol)
+    new_driver = DriverArtifact(args.new_driver, args.new_driver_sha256, args.new_driver_protocol)
+    scenario = TraceScenario(args.scenario_policy, tuple(args.world_id))
+    old_driver.verified_path()
+    new_driver.verified_path()
 
     repo_root = Path(__file__).resolve().parents[3]
-    worktree = ensure_worktree(repo_root, args.oracle_ref)
     cells = list(default_cells())
     if args.cell:
         wanted = set(args.cell)
         cells = [c for c in cells if ":".join(c.cell_id.split(":")[:2]) in wanted]
         if not cells:
             raise SystemExit(f"no matrix cell matches {sorted(wanted)}")
+    if any(cell.params.num_agents != len(scenario.world_ids) for cell in cells):
+        parser.error("--world-id count must equal num_agents for each selected cell")
+    worktree = ensure_worktree(repo_root, args.oracle_ref)
 
     run_id = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir = repo_root / "runs" / "differential" / run_id
@@ -655,6 +738,17 @@ def main(argv: list[str] | None = None) -> int:
     # other pre-flight failures — and it means new_dirty records the tree
     # the cells actually ran against.
     meta = _collect_run_meta(repo_root, args.oracle_ref, run_id)
+    meta["scenario"] = asdict(scenario)
+    meta["old_side"] = {
+        "driver": old_driver.provenance(),
+        "code_root": str(worktree / "src"),
+        "pack_root": str(repo_root / ORACLE_PACK_ROOT),
+    }
+    meta["new_side"] = {
+        "driver": new_driver.provenance(),
+        "code_root": str(repo_root / "src"),
+        "pack_root": str(repo_root),
+    }
 
     verdicts = []
     for cell in cells:
@@ -663,6 +757,9 @@ def main(argv: list[str] | None = None) -> int:
             old_src=worktree / "src",
             old_pack_root=repo_root / ORACLE_PACK_ROOT,  # the oracle side reads FROZEN inputs
             new_src=repo_root / "src",
+            old_driver=old_driver,
+            new_driver=new_driver,
+            scenario=scenario,
             cell=cell,
             run_dir=run_dir,
             run_cuda=args.cuda,

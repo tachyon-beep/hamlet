@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 import torch
 
+from tests.test_townlet.integration.test_intrinsic_exploration import make_intrinsic_parent, wait_steps
 from townlet.config.brain_config import (
     ArchitectureConfig,
     BrainConfig,
@@ -16,9 +17,7 @@ from townlet.config.brain_config import (
     ReplayConfig,
     ScheduleConfig,
 )
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
 from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
-from townlet.exploration.rnd import RNDExploration
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.state import RewardTensor
 
@@ -1597,64 +1596,43 @@ def test_device_mismatch_in_step_all_raises_runtime_error(
 
 
 class TestPopulationExplorationTelemetry:
-    """Telemetry is defined only for the three production exploration strategies."""
+    """The runtime publishes global epsilon and the scale applied to each lane."""
 
-    def test_exact_values_for_all_supported_strategies(
-        self,
-        basic_env,
-        adversarial_curriculum,
-        epsilon_greedy_exploration,
-        cpu_device,
-        minimal_brain_config,
-    ) -> None:
-        population = _make_population(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
-            device=cpu_device,
-            brain_config=minimal_brain_config,
+    @pytest.mark.parametrize(
+        ("strategy", "epsilon", "weight", "expected_scale"),
+        [
+            ("none", 0.31, 1.0, 0.0),
+            ("rnd", 0.27, 0.0, 0.0),
+            ("rnd", 0.27, 0.52, 0.52),
+            ("adaptive_rnd", 0.19, 0.43, 0.43),
+        ],
+    )
+    def test_exact_values_for_all_supported_strategies(self, tmp_path, strategy, epsilon, weight, expected_scale):
+        parent = make_intrinsic_parent(
+            tmp_path, weight=weight, horizon=10, feature_dim=32, predictor_batch=16, strategy=strategy, epsilon_start=epsilon
         )
+        (state,) = wait_steps(parent, 1)
+        (telemetry,) = parent.population.build_telemetry_snapshot()["agents"]
+        assert parent.runtime.epsilon == parent.population._get_current_epsilon_value() == epsilon
+        assert telemetry["epsilon"] == pytest.approx(epsilon)
+        assert state.info["reward_components"]["runtime_intrinsic_scale"].item() == pytest.approx(expected_scale)
+        assert telemetry["intrinsic_weight"] == pytest.approx(expected_scale)
+        if strategy == "none":
+            assert state.intrinsic_rewards.item() == 0.0
+        else:
+            assert state.intrinsic_rewards.item() > 0.0
 
-        epsilon_greedy_exploration.epsilon = 0.31
-        assert population._get_current_epsilon_value() == 0.31
-        assert population._get_current_intrinsic_weight_value() == 0.0
-
-        rnd = RNDExploration(obs_dim=basic_env.observation_dim, epsilon_start=0.27, device=cpu_device)
-        population.exploration = rnd
-        assert population._get_current_epsilon_value() == 0.27
-        assert population._get_current_intrinsic_weight_value() == 0.0
-
-        adaptive = AdaptiveIntrinsicExploration(
-            obs_dim=basic_env.observation_dim,
-            epsilon_start=0.19,
-            initial_intrinsic_weight=0.43,
-            device=cpu_device,
-        )
-        population.exploration = adaptive
-        assert population._get_current_epsilon_value() == 0.19
-        assert population._get_current_intrinsic_weight_value() == 0.43
-
-    def test_unsupported_strategy_refuses_instead_of_falling_back(
-        self,
-        basic_env,
-        adversarial_curriculum,
-        epsilon_greedy_exploration,
-        cpu_device,
-        minimal_brain_config,
-    ) -> None:
-        population = _make_population(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
-            device=cpu_device,
-            brain_config=minimal_brain_config,
-        )
-        population.exploration = object()  # type: ignore[assignment]
-
-        with pytest.raises(TypeError, match="Unsupported exploration strategy"):
-            population._get_current_epsilon_value()
-        with pytest.raises(TypeError, match="Unsupported exploration strategy"):
-            population._get_current_intrinsic_weight_value()
+    def test_unsupported_strategy_refuses_instead_of_falling_back(self, tmp_path):
+        parent = make_intrinsic_parent(tmp_path, weight=0.43, horizon=10, feature_dim=32, predictor_batch=16)
+        pop = parent.population
+        before = pop.clock_ledger
+        with pytest.raises(TypeError, match="requires the selected current ExplorationRuntime"):
+            _make_population(
+                env=parent.env, curriculum=pop.curriculum, exploration=object(), device=pop.device, brain_config=pop.brain_config
+            )
+        assert pop.exploration is parent.runtime and pop.clock_ledger == before
+        (state,) = wait_steps(parent, 1)
+        assert state.info["reward_components"]["runtime_intrinsic_scale"].item() == pytest.approx(0.43)
 
 
 class TestRewardComponentWiring:

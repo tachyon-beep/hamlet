@@ -23,8 +23,16 @@ import torch
 import townlet
 from townlet.determinism import seed_all
 from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.oracle.harness import run_side
-from townlet.oracle.trace_io import RunParams, Trace, load_trace
+from townlet.oracle.harness import DriverArtifact, run_side
+from townlet.oracle.trace_io import (
+    LEGAL_ACTION_SCENARIO,
+    RunParams,
+    Trace,
+    TraceScenario,
+    load_scenario_trace,
+    load_trace,
+    read_trace_scenario,
+)
 from townlet.universe.compiler import UniverseCompiler
 
 STREAMS = ("obs", "actions", "dones", "rewards")
@@ -276,10 +284,19 @@ def trace_record(path: Path, base: Path, cell_id: str, trace: Trace) -> dict[str
 
 
 def generate_trace(root: Path, output: Path, recipe: dict[str, Any], actions: Path | None) -> Trace:
+    params = RunParams(**recipe["params"])
+    if actions is None:
+        world_ids = tuple(f"epistemic-world-{lane}" for lane in range(params.num_agents))
+        scenario = TraceScenario(LEGAL_ACTION_SCENARIO, world_ids)
+    else:
+        scenario = read_trace_scenario(actions)
+        load_scenario_trace(actions, scenario)
+    driver_path = root / "src/townlet/oracle/driver.py"
     failure = run_side(
-        driver=root / "src/townlet/oracle/driver.py",
+        driver=DriverArtifact(driver_path, sha256(driver_path.read_bytes()), "manual-physical-v1"),
+        scenario=scenario,
         src=root / "src",
-        params=RunParams(**recipe["params"]),
+        params=params,
         out=output,
         repo_root=root,
         pack_root=root,
@@ -287,7 +304,7 @@ def generate_trace(root: Path, output: Path, recipe: dict[str, Any], actions: Pa
     )
     if failure is not None:
         raise RuntimeError(f"CPU trace failed {recipe['cell_id']}: {failure}")
-    trace = load_trace(output)
+    trace = load_scenario_trace(output, scenario)
     if dataclasses.asdict(trace.params) != recipe["params"] or trace.code_root != str(root / "src") or trace.pack_root != str(root):
         raise ValueError(f"CPU trace source identity mismatch: {output}")
     print(f"traced {recipe['cell_id']}", flush=True)
@@ -402,6 +419,9 @@ def load_before(root: Path, before: Path) -> tuple[dict[str, Any], dict[str, Any
 def compare(root: Path, before: Path, output: Path, attributions: Path) -> int:
     source = clean_source(root)
     manifest, baseline, trace_base = load_before(root, before)
+    for record in baseline["traces"]["cells"]:
+        path = trace_base / record["file"]
+        load_scenario_trace(path, read_trace_scenario(path))
     approvals = json.loads(attributions.read_text())["entries"]
     # Validate provenance against real ancestor commits before executing the bank.
     for entry in approvals:

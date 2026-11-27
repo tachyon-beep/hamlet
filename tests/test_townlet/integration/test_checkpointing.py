@@ -52,7 +52,7 @@ def test_runner_refuses_population_version_five_before_all_consumer_mutation(tmp
     from tests.test_townlet.regressions.test_episode_lane_population import make_lane_population
     from tests.test_townlet.unit.population.test_vectorized_population import _assert_recursive_state_equal
 
-    population = make_lane_population(
+    rig = make_lane_population(
         tmp_path / "pack",
         mode="standard",
         num_agents=2,
@@ -62,6 +62,7 @@ def test_runner_refuses_population_version_five_before_all_consumer_mutation(tmp
         rnd_batch_size=128,
         double_dqn=False,
     )
+    population = rig.population
     with DemoRunner(
         config_dir=tmp_path / "pack",
         db_path=tmp_path / "demo.db",
@@ -123,7 +124,7 @@ def test_current_checkpoint_closes_pending_lanes_once_and_resumes_fresh_episode(
     from tests.test_townlet.unit.population.test_vectorized_population import _assert_recursive_state_equal
     from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 
-    population = make_lane_population(
+    rig = make_lane_population(
         tmp_path / "pack",
         mode=mode,
         num_agents=2,
@@ -133,6 +134,7 @@ def test_current_checkpoint_closes_pending_lanes_once_and_resumes_fresh_episode(
         rnd_batch_size=128,
         double_dqn=False,
     )
+    population = rig.population
     with controlled_action_schedule(population.exploration, population.env, [("WAIT", "WAIT")]):
         population.step_population(population.env)
     with DemoRunner(
@@ -217,7 +219,9 @@ def test_current_checkpoint_closes_pending_lanes_once_and_resumes_fresh_episode(
                 assert torch.equal(episode["next_action_masks"].cpu(), successor_masks[agent_idx : agent_idx + 1].cpu())
 
     env = compile_authored_environment(tmp_path / "pack", num_agents=2)
-    exploration = AdaptiveIntrinsicExploration(obs_dim=env.observation_dim, rnd_training_batch_size=128, device=env.device)
+    exploration = AdaptiveIntrinsicExploration(
+        obs_dim=env.observation_dim, rnd_training_batch_size=128, device=env.device, rng=None, service_clock_unit="vector_tick"
+    )
     restored = VectorizedPopulation(
         env=env,
         curriculum=StaticCurriculum(1.0),
@@ -420,6 +424,8 @@ class TestPopulationCheckpointing:
         exploration = AdaptiveIntrinsicExploration(
             obs_dim=basic_env.observation_dim,
             device=cpu_device,
+            rng=None,
+            service_clock_unit="vector_tick",
         )
 
         population = VectorizedPopulation(
@@ -714,6 +720,8 @@ class TestExplorationCheckpointing:
             epsilon_min=0.05,
             epsilon_decay=0.99,
             device=cpu_device,
+            rng=None,
+            service_clock_unit="vector_tick",
         )
 
         # Get checkpoint state
@@ -750,11 +758,13 @@ class TestExplorationCheckpointing:
             epsilon_min=0.1,
             epsilon_decay=0.99,
             device=cpu_device,
+            rng=None,
+            service_clock_unit="vector_tick",
         )
 
         # Decay epsilon through multiple steps
         for _ in range(50):
-            exploration1.rnd.epsilon *= exploration1.rnd.epsilon_decay
+            exploration1.decay_epsilon()
 
         decayed_epsilon = exploration1.rnd.epsilon
         assert decayed_epsilon < 1.0, "Epsilon should have decayed"
@@ -770,6 +780,8 @@ class TestExplorationCheckpointing:
             epsilon_min=0.1,
             epsilon_decay=0.99,
             device=cpu_device,
+            rng=None,
+            service_clock_unit="vector_tick",
         )
 
         # Before load, epsilon should be fresh
@@ -826,6 +838,8 @@ class TestRunnerCheckpointing:
                 runner.exploration = AdaptiveIntrinsicExploration(
                     obs_dim=runner.env.observation_dim,
                     device=cpu_device,
+                    rng=None,
+                    service_clock_unit="vector_tick",
                 )
 
                 runner.population = VectorizedPopulation(
@@ -882,7 +896,9 @@ class TestRunnerCheckpointing:
                 runner1.env = env_builder(config_dir=config_dir, num_agents=1)
                 runner1.curriculum = AdversarialCurriculum(max_steps_per_episode=100)
                 _init_curriculum(runner1.curriculum, 1)
-                runner1.exploration = AdaptiveIntrinsicExploration(obs_dim=runner1.env.observation_dim, device=cpu_device)
+                runner1.exploration = AdaptiveIntrinsicExploration(
+                    obs_dim=runner1.env.observation_dim, device=cpu_device, rng=None, service_clock_unit="vector_tick"
+                )
                 runner1.population = VectorizedPopulation(
                     env=runner1.env,
                     curriculum=runner1.curriculum,
@@ -910,7 +926,9 @@ class TestRunnerCheckpointing:
                 runner2.env = env_builder(config_dir=config_dir, num_agents=1)
                 runner2.curriculum = AdversarialCurriculum(max_steps_per_episode=100)
                 _init_curriculum(runner2.curriculum, 1)
-                runner2.exploration = AdaptiveIntrinsicExploration(obs_dim=runner2.env.observation_dim, device=cpu_device)
+                runner2.exploration = AdaptiveIntrinsicExploration(
+                    obs_dim=runner2.env.observation_dim, device=cpu_device, rng=None, service_clock_unit="vector_tick"
+                )
                 runner2.population = VectorizedPopulation(
                     env=runner2.env,
                     curriculum=runner2.curriculum,
@@ -951,7 +969,9 @@ class TestRunnerCheckpointing:
                 runner1.env = env_builder(config_dir=config_dir, num_agents=1)
                 runner1.curriculum = AdversarialCurriculum(max_steps_per_episode=100)
                 _init_curriculum(runner1.curriculum, 1)
-                runner1.exploration = AdaptiveIntrinsicExploration(obs_dim=runner1.env.observation_dim, device=cpu_device)
+                runner1.exploration = AdaptiveIntrinsicExploration(
+                    obs_dim=runner1.env.observation_dim, device=cpu_device, rng=None, service_clock_unit="vector_tick"
+                )
                 runner1.population = VectorizedPopulation(
                     env=runner1.env,
                     curriculum=runner1.curriculum,
@@ -988,7 +1008,9 @@ class TestRunnerCheckpointing:
                 runner2.env = env_builder(config_dir=config_dir, num_agents=1)
                 runner2.curriculum = AdversarialCurriculum(max_steps_per_episode=100)
                 _init_curriculum(runner2.curriculum, 1)
-                runner2.exploration = AdaptiveIntrinsicExploration(obs_dim=runner2.env.observation_dim, device=cpu_device)
+                runner2.exploration = AdaptiveIntrinsicExploration(
+                    obs_dim=runner2.env.observation_dim, device=cpu_device, rng=None, service_clock_unit="vector_tick"
+                )
                 runner2.population = VectorizedPopulation(
                     env=runner2.env,
                     curriculum=runner2.curriculum,
@@ -1144,6 +1166,8 @@ class TestCheckpointRoundTrip:
         exploration = AdaptiveIntrinsicExploration(
             obs_dim=env.observation_dim,
             device=cpu_device,
+            rng=None,
+            service_clock_unit="vector_tick",
         )
 
         population = VectorizedPopulation(
@@ -1186,6 +1210,8 @@ class TestCheckpointRoundTrip:
         exploration2 = AdaptiveIntrinsicExploration(
             obs_dim=env2.observation_dim,
             device=cpu_device,
+            rng=None,
+            service_clock_unit="vector_tick",
         )
 
         population2 = VectorizedPopulation(

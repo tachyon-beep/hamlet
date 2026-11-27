@@ -405,10 +405,10 @@ def test_standalone_cadence_and_idle_cohort_gap_keep_public_guard(compiled: Any,
         refuse_peer("cadence")
         cadence(**kwargs)
 
-    def replacement(archived: bool) -> Any:
+    def replacement(archived: bool, *, disposable: Any) -> Any:
         assert rig.bank._entered is False
         refuse_peer("idle")
-        return cohort(archived)
+        return cohort(archived, disposable=disposable)
 
     monkeypatch.setattr(rig.runtime, "_validate_parent_cadence", cadence_callback)
     monkeypatch.setattr(rig.bank, "_replacement_cohort", replacement)
@@ -825,11 +825,11 @@ def test_child_false_outer_true_preserves_bank_health(compiled: Any, monkeypatch
     candidate = rig.candidate()
     prepared = rig.population.prepare_vector_step(**candidate)
     trace = CompletionTrace(rig, monkeypatch, "parent", error)
-    with rig.runtime.retain_parent_custody() as scope:
+    with rig.env.retain_parent_custody() as env_scope, rig.runtime.retain_parent_custody() as scope:
         invocation = controller.invocation()
         with pytest.raises(RuntimeError) as raised:
             with invocation as operation:
-                with scope.bind_operation(operation=operation):
+                with env_scope.bind_operation(operation=operation), scope.bind_operation(operation=operation):
                     _, _, _, info = rig.env.step(candidate["actions"], vector_step=prepared)
                     handoff = info["intrinsic_transition"]
                     rig.runtime.admit_and_service(context=handoff.context, stamp=handoff.stamp, accepted=handoff.accepted)

@@ -812,6 +812,8 @@ def _adaptive_snapshot_provider(pop, snapshot):
         epsilon_min=rnd["epsilon_min"],
         epsilon_decay=rnd["epsilon_decay"],
         device=CPU,
+        rng=None,
+        service_clock_unit="vector_tick",
     )
 
 
@@ -997,6 +999,8 @@ def _provider(pop, kind):
             epsilon_min=0.0,
             epsilon_decay=1.0,
             device=CPU,
+            rng=None,
+            service_clock_unit="vector_tick",
         )
     if kind == "adaptive_rnd":
         return AdaptiveIntrinsicExploration(
@@ -1015,6 +1019,8 @@ def _provider(pop, kind):
             epsilon_min=0.0,
             epsilon_decay=1.0,
             device=CPU,
+            rng=None,
+            service_clock_unit="vector_tick",
         )
     training = pop.env.level.training
     drive = IntrinsicStrategyConfig.model_validate(dict(strategy=kind, base_weight=0.0, apply_modifiers=[]))
@@ -1022,7 +1028,13 @@ def _provider(pop, kind):
     if kind == "count_based":
         return CountExploration(policy, **dict(policy.provider_parameters), device=CPU)
     return ICMExploration(
-        policy, obs_dim=pop.env.observation_dim, action_dim=pop.action_dim, **dict(policy.provider_parameters), device=CPU
+        policy,
+        obs_dim=pop.env.observation_dim,
+        action_dim=pop.action_dim,
+        **dict(policy.provider_parameters),
+        device=CPU,
+        rng=None,
+        service_clock_unit="vector_tick",
     )
 
 

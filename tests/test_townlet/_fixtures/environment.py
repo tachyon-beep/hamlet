@@ -161,13 +161,17 @@ def env_factory(
             target_universe = compile_universe(pack_path, primary_level=level_name)
 
         target_device = device_override if device_override is not None else device
-        target_level = level_name or (target_universe.available_levels[0] if target_universe.available_levels else None)
+        target_level = level_name or target_universe.available_levels[0]
+        world_ids = tuple(f"factory-world-{index}" for index in range(num_agents))
 
         return VectorizedHamletEnv.from_universe(
             target_universe,
             level_name=target_level,
             num_agents=num_agents,
             device=target_device,
+            world_roster=WorldRosterDeclaration(world_ids=world_ids),
+            training_seed=target_universe.get_level(target_level).training.seed,
+            lane_world_ids=world_ids,
         )
 
     return _build_env

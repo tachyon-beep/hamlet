@@ -700,6 +700,13 @@ class AmbientRNGDomain:
             raise error
 
     @contextmanager
+    def _installation_metadata(self) -> Iterator[None]:
+        """Order restore bookkeeping before the owner lock, including refused calls."""
+        self._check_pid()
+        with self._lock:
+            yield
+
+    @contextmanager
     def admission(self, *, lineage: RNGOperation | None) -> Iterator[RNGAdmission]:
         self._check_pid()
         self._not_busy()

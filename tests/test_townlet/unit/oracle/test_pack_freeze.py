@@ -14,16 +14,24 @@ unless the cell explicitly declares it.
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import pytest
 
 import townlet.oracle.harness as harness_mod
-from townlet.oracle.harness import ORACLE_PACK_ROOT, pack_drift, run_cell
+from townlet.oracle.harness import ORACLE_PACK_ROOT, DriverArtifact, pack_drift, run_cell
 from townlet.oracle.matrix import Cell, default_cells
-from townlet.oracle.trace_io import RunParams
+from townlet.oracle.trace_io import LEGAL_ACTION_SCENARIO, RunParams, TraceScenario
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
+
+
+def _driver_arguments(num_agents: int) -> dict[str, object]:
+    path = REPO_ROOT / "src" / "townlet" / "oracle" / "driver.py"
+    driver = DriverArtifact(path, hashlib.sha256(path.read_bytes()).hexdigest(), "manual-physical-v1")
+    scenario = TraceScenario(LEGAL_ACTION_SCENARIO, tuple(f"oracle-{lane}" for lane in range(num_agents)))
+    return {"old_driver": driver, "new_driver": driver, "scenario": scenario}
 
 
 def _matrix_packs() -> list[str]:
@@ -89,6 +97,7 @@ def test_undeclared_drift_fails_the_cell(monkeypatch: pytest.MonkeyPatch, tmp_pa
         old_src=tmp_path / "old",
         old_pack_root=tmp_path / ORACLE_PACK_ROOT,
         new_src=tmp_path / "new",
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=tmp_path,
         run_cuda=False,
@@ -107,7 +116,9 @@ def test_declared_drift_lets_the_cell_proceed(monkeypatch: pytest.MonkeyPatch, t
     monkeypatch.setattr(harness_mod, "pack_drift", lambda *_a, **_k: {"differing": ["environment.yaml"]})
     calls: list[str] = []
 
-    def fake_run_side(*, driver: Path, src: Path, params: RunParams, out: Path, repo_root: Path, pack_root: Path):
+    def fake_run_side(
+        *, driver: DriverArtifact, scenario: TraceScenario, src: Path, params: RunParams, out: Path, repo_root: Path, pack_root: Path
+    ):
         calls.append(str(pack_root))
         return harness_mod.SideFailure(kind="crashed", stderr="stop here — the cell got past the drift gate")
 
@@ -123,6 +134,7 @@ def test_declared_drift_lets_the_cell_proceed(monkeypatch: pytest.MonkeyPatch, t
         old_src=tmp_path / "old",
         old_pack_root=tmp_path / ORACLE_PACK_ROOT,
         new_src=tmp_path / "new",
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=tmp_path,
         run_cuda=False,
@@ -173,7 +185,9 @@ def test_self_comparison_resolves_the_live_root_on_both_sides(monkeypatch: pytes
     hardcoded the frozen root and no self-comparison could be expressed."""
     calls: list[str] = []
 
-    def fake_run_side(*, driver: Path, src: Path, params: RunParams, out: Path, repo_root: Path, pack_root: Path):
+    def fake_run_side(
+        *, driver: DriverArtifact, scenario: TraceScenario, src: Path, params: RunParams, out: Path, repo_root: Path, pack_root: Path
+    ):
         calls.append(str(pack_root))
         return harness_mod.SideFailure(kind="crashed", stderr="stop here — the old side resolved its root")
 
@@ -185,6 +199,7 @@ def test_self_comparison_resolves_the_live_root_on_both_sides(monkeypatch: pytes
         old_src=tmp_path / "src",
         old_pack_root=tmp_path,
         new_src=tmp_path / "src",
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=tmp_path,
         run_cuda=False,

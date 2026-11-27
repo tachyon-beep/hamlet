@@ -1,225 +1,77 @@
-"""Integration tests for intrinsic exploration (RND + adaptive annealing).
-
-This file tests the integration of RND intrinsic rewards and adaptive annealing
-with the full training pipeline.
-
-Task 12c: Intrinsic Exploration Integration Tests
-Focus: Test RND and adaptive annealing with real components (env, population, curriculum)
-
-Test Organization:
-- TestRNDIntrinsicRewards: RND novelty computation and reward combination (3 tests)
-- TestAdaptiveAnnealing: Variance-based annealing during training (3 tests)
-"""
+"""Shared adaptive RND exploration through the current training boundary."""
 
 import torch
+import yaml
 
-from townlet.curriculum.static import StaticCurriculum
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule, copy_authored_config
 from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.population.vectorized import VectorizedPopulation
+from townlet.training.replay_contract import ReplayRequest
 
-TRAIN_KWARGS = dict(train_frequency=1, batch_size=16, sequence_length=1, max_grad_norm=1.0)
 
-# =============================================================================
-# TEST CLASS 1: RND Intrinsic Rewards
-# =============================================================================
+def make_intrinsic_parent(
+    tmp_path, *, weight, horizon, feature_dim, predictor_batch, adversarial=False, strategy="adaptive_rnd", epsilon_start=1.0
+):
+    config = copy_authored_config(tmp_path / "pack", lifespan=horizon, num_agents=1)
+    training_path = config / "levels/L0_test/training.yaml"
+    data = yaml.safe_load(training_path.read_text())
+    training = data["training"]
+    drive_path = training_path.with_name("drive.yaml")
+    drive = yaml.safe_load(drive_path.read_text())
+    drive["drive"]["intrinsic"]["strategy"] = strategy
+    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    training["exploration"]["epsilon_start"] = epsilon_start
+    training["intrinsic"].update(initial_weight=weight, survival_window=50)
+    training["intrinsic"]["rnd"]["feature_dim"] = feature_dim
+    training["replay_buffer"].update(batch_size=predictor_batch, min_size=predictor_batch)
+    if adversarial:
+        training["curriculum"]["strategy"] = "adversarial"
+        training["curriculum"]["adversarial"].update(min_steps_at_stage=5, entropy_gate=1.0)
+    training_path.write_text(yaml.safe_dump(data, sort_keys=False))
+    parent = build_authored_parent(config, ("intrinsic-world",))
+    parent.enter()
+    return parent
+
+
+def wait_steps(parent, count):
+    with controlled_action_schedule(parent.runtime, parent.env, (("WAIT",),) * count):
+        for _ in range(count):
+            if bool(parent.population.episode_completed.all()):
+                parent.complete()
+                parent.enter(parent.record.accepted.batch_episode + 1)
+            yield parent.population.step_population(parent.env)
 
 
 class TestRNDIntrinsicRewards:
-    """Test RND integration with environment and population.
+    def test_rnd_computes_novelty_for_observations(self, tmp_path):
+        parent = make_intrinsic_parent(tmp_path, weight=1.0, horizon=100, feature_dim=64, predictor_batch=16)
+        rewards = torch.stack([step.intrinsic_rewards.clone() for step in wait_steps(parent, 10)])
+        assert rewards.shape == (10, 1)
+        assert torch.isfinite(rewards).all()
+        assert (rewards >= 0).all()
+        assert rewards.sum() > 0
+        assert rewards.unique().numel() > 1
 
-    Verifies RND produces novelty rewards during episode execution and that
-    intrinsic/extrinsic rewards are combined correctly for training.
-    """
+    def test_intrinsic_rewards_combined_with_extrinsic(self, tmp_path):
+        parent = make_intrinsic_parent(tmp_path, weight=0.5, horizon=100, feature_dim=64, predictor_batch=16)
+        (state,) = wait_steps(parent, 1)
+        components = state.info["reward_components"]
+        assert state.rewards.shape == state.intrinsic_rewards.shape == (1,)
+        assert state.intrinsic_rewards.item() > 0
+        assert torch.equal(state.intrinsic_rewards, components["provider_intrinsic_raw"])
+        assert components["runtime_intrinsic_scale"].item() == 0.5
+        assert components["intrinsic"].item() > 0
+        torch.testing.assert_close(state.rewards, components["extrinsic"] + components["intrinsic"] + components["shaping"])
 
-    def test_rnd_computes_novelty_for_observations(self, cpu_device, test_config_pack_path, cpu_env_factory, minimal_brain_config):
-        """Verify RND produces novelty rewards for observations during episode steps.
-
-        This test validates the critical contract:
-        - RND should compute intrinsic rewards for each observation
-        - Intrinsic rewards should be non-negative (MSE property)
-        - Intrinsic rewards should vary across different observations (novelty detection)
-
-        Integration point: VectorizedHamletEnv → AdaptiveIntrinsicExploration → RND
-        """
-        env = cpu_env_factory(config_dir=test_config_pack_path, num_agents=1)
-
-        # Create adaptive intrinsic exploration
-        obs_dim = env.observation_dim
-        exploration = AdaptiveIntrinsicExploration(
-            obs_dim=obs_dim,
-            embed_dim=64,
-            initial_intrinsic_weight=1.0,
-            variance_threshold=100.0,
-            survival_window=50,
-            device=cpu_device,
-        )
-
-        # Create population with adaptive intrinsic exploration
-        curriculum = StaticCurriculum(difficulty_level=0.5)
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=["agent_0"],
-            device=cpu_device,
-            obs_dim=obs_dim,  # Must match environment's observation dimension
-            brain_config=minimal_brain_config,
-            action_dim=env.action_dim,
-            **TRAIN_KWARGS,
-        )
-
-        # Reset environment
-        population.reset()
-
-        # Run 10 steps and collect intrinsic rewards
-        intrinsic_rewards_collected = []
-        for _ in range(10):
-            agent_state = population.step_population(env)
-            intrinsic_rewards_collected.append(agent_state.intrinsic_rewards[0].item())
-
-        # Verify RND produced intrinsic rewards
-        assert len(intrinsic_rewards_collected) == 10, "Should have 10 intrinsic rewards"
-
-        # All rewards should be non-negative (MSE property)
-        for reward in intrinsic_rewards_collected:
-            assert reward >= 0, f"Intrinsic reward should be non-negative, got {reward}"
-
-        # At least some rewards should be positive (RND should detect novelty)
-        assert sum(intrinsic_rewards_collected) > 0, "RND should produce non-zero novelty rewards"
-
-    def test_intrinsic_rewards_combined_with_extrinsic(self, cpu_device, test_config_pack_path, cpu_env_factory, minimal_brain_config):
-        """Verify intrinsic and extrinsic rewards are combined correctly during step.
-
-        This test validates the critical contract:
-        - Combined reward = extrinsic + (intrinsic * weight)
-        - Weight should be modifiable (annealing)
-        - Both rewards should be accessible for logging
-
-        Integration point: VectorizedPopulation combines rewards from environment and exploration
-        """
-        env = cpu_env_factory(config_dir=test_config_pack_path, num_agents=1)
-
-        # Create adaptive intrinsic exploration with known weight
-        obs_dim = env.observation_dim
-        exploration = AdaptiveIntrinsicExploration(
-            obs_dim=obs_dim,
-            embed_dim=64,
-            initial_intrinsic_weight=0.5,  # 50% intrinsic weight for clear testing
-            variance_threshold=100.0,
-            survival_window=50,
-            device=cpu_device,
-        )
-
-        # Create population
-        curriculum = StaticCurriculum(difficulty_level=0.5)
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=["agent_0"],
-            device=cpu_device,
-            obs_dim=obs_dim,  # Must match environment's observation dimension
-            brain_config=minimal_brain_config,
-            action_dim=env.action_dim,
-            **TRAIN_KWARGS,
-        )
-
-        # Reset and step
-        population.reset()
-        agent_state = population.step_population(env)
-
-        # Verify reward structure
-        assert hasattr(agent_state, "rewards"), "Agent state should have combined rewards"
-        assert hasattr(agent_state, "intrinsic_rewards"), "Agent state should have intrinsic rewards"
-
-        # Verify shapes
-        assert agent_state.rewards.shape == (1,), "Combined rewards should be [num_agents]"
-        assert agent_state.intrinsic_rewards.shape == (1,), "Intrinsic rewards should be [num_agents]"
-
-        # Verify intrinsic rewards are non-negative (MSE property of RND)
-        intrinsic = agent_state.intrinsic_rewards[0].item()
-        assert intrinsic >= 0, f"Intrinsic reward should be non-negative (MSE), got {intrinsic}"
-
-        # Verify combined rewards include intrinsic component
-        # Note: BatchedAgentState doesn't track extrinsic separately, only combined and intrinsic
-        # The combination happens in VectorizedPopulation.step_population()
-        combined = agent_state.rewards[0].item()
-        weight = exploration.get_intrinsic_weight()
-
-        # Behavioral assertion: Combined reward should include intrinsic component
-        # We can't verify exact formula without separate extrinsic tracking,
-        # but we can verify that the intrinsic weight is being used
-        assert weight == 0.5, f"Intrinsic weight should be 0.5, got {weight}"
-
-        # The combined reward exists and is a float
-        assert isinstance(combined, float), "Combined reward should be a float"
-
-    def test_combined_reward_stored_in_replay_buffer(self, cpu_device, test_config_pack_path, cpu_env_factory, minimal_brain_config):
-        """Verify combined rewards are stored in replay buffer (not separate rewards).
-
-        This test validates the critical contract:
-        - Replay buffer should store combined rewards for training
-        - Extrinsic/intrinsic separation only for logging
-        - Training uses combined rewards (prevents double-counting)
-
-        Integration point: VectorizedPopulation → ReplayBuffer storage
-        """
-        env = cpu_env_factory(config_dir=test_config_pack_path, num_agents=1)
-
-        # Create adaptive intrinsic exploration
-        obs_dim = env.observation_dim
-        exploration = AdaptiveIntrinsicExploration(
-            obs_dim=obs_dim,
-            embed_dim=64,
-            initial_intrinsic_weight=0.5,
-            variance_threshold=100.0,
-            survival_window=50,
-            device=cpu_device,
-        )
-
-        # Create population
-        curriculum = StaticCurriculum(difficulty_level=0.5)
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=["agent_0"],
-            device=cpu_device,
-            obs_dim=obs_dim,  # Must match environment's observation dimension
-            brain_config=minimal_brain_config,
-            action_dim=env.action_dim,
-            **TRAIN_KWARGS,
-        )
-
-        # Reset and run 5 steps
-        population.reset()
-        combined_rewards = []
-        for _ in range(5):
-            agent_state = population.step_population(env)
-            combined_rewards.append(agent_state.rewards[0].item())
-
-        # Verify replay buffer has transitions
-        assert len(population.replay_buffer) >= 5, "Replay buffer should have at least 5 transitions"
-
-        # Sample from replay buffer and verify rewards match combined rewards
-        if len(population.replay_buffer) >= 16:  # Ensure we have enough for batch
-            batch = population.replay_buffer.sample(5)
-
-            # Verify batch contains 'rewards' key (combined rewards)
-            assert "rewards" in batch, "Replay buffer should store 'rewards' key"
-
-            # Verify rewards are combined (not separate)
-            assert "intrinsic_rewards" not in batch, "Replay buffer should NOT store separate intrinsic rewards"
-            assert "rewards_extrinsic" not in batch, "Replay buffer should NOT store separate extrinsic rewards"
-
-            # Verify rewards are tensors
-            assert isinstance(batch["rewards"], torch.Tensor), "Rewards should be tensors"
-            assert batch["rewards"].shape[0] == 5, "Batch should have 5 samples"
-
-
-# =============================================================================
-# TEST CLASS 2: Adaptive Annealing
-# =============================================================================
+    def test_combined_reward_stored_in_replay_buffer(self, tmp_path):
+        parent = make_intrinsic_parent(tmp_path, weight=0.5, horizon=100, feature_dim=64, predictor_batch=16)
+        rewards = torch.cat([step.rewards.clone() for step in wait_steps(parent, 5)])
+        buffer = parent.population.replay_buffer
+        assert buffer.retained_transitions == 5
+        request = ReplayRequest(5, 1, 0, "uniform_without_replacement", "feedforward", "transition")
+        batch = buffer.sample_batch(request, lineage=None)
+        assert batch.rewards.shape == (5,)
+        assert torch.equal(torch.sort(batch.unit_ids).values, torch.arange(5))
+        assert torch.equal(batch.rewards, rewards[batch.unit_ids])
 
 
 class TestAdaptiveAnnealing:
@@ -229,9 +81,7 @@ class TestAdaptiveAnnealing:
     performance (low variance + high survival).
     """
 
-    def test_intrinsic_weight_decreases_after_consistent_performance(
-        self, cpu_device, test_config_pack_path, cpu_env_factory, minimal_brain_config
-    ):
+    def test_intrinsic_weight_decreases_after_consistent_performance(self, cpu_device):
         """Verify intrinsic weight decreases when agent performs consistently well.
 
         This test validates the critical contract:
@@ -241,12 +91,12 @@ class TestAdaptiveAnnealing:
 
         Integration point: AdaptiveIntrinsicExploration annealing logic
         """
-        env = cpu_env_factory(config_dir=test_config_pack_path, num_agents=1)
 
         # Create adaptive intrinsic exploration with fast annealing for testing
-        obs_dim = env.observation_dim
         exploration = AdaptiveIntrinsicExploration(
-            obs_dim=obs_dim,
+            obs_dim=8,
+            rng=None,
+            service_clock_unit="vector_tick",
             embed_dim=64,
             initial_intrinsic_weight=1.0,
             min_intrinsic_weight=0.1,
@@ -281,7 +131,7 @@ class TestAdaptiveAnnealing:
         # Verify weight respects minimum floor
         assert final_weight >= 0.1, f"Weight should not go below minimum (0.1), got {final_weight}"
 
-    def test_annealing_requires_survival_above_50_steps(self, cpu_device, test_config_pack_path, cpu_env_factory, minimal_brain_config):
+    def test_annealing_requires_survival_above_50_steps(self, cpu_device):
         """Verify annealing requires mean survival > 50 steps (prevents premature annealing).
 
         This test validates the critical fix for the "consistent failure" bug:
@@ -290,13 +140,12 @@ class TestAdaptiveAnnealing:
 
         Integration point: AdaptiveIntrinsicExploration.should_anneal() logic
         """
-        # Create environment (not needed for this test, but keeping for consistency)
-        env = cpu_env_factory(config_dir=test_config_pack_path, num_agents=1)
 
         # Create exploration
-        obs_dim = env.observation_dim
         exploration = AdaptiveIntrinsicExploration(
-            obs_dim=obs_dim,
+            obs_dim=8,
+            rng=None,
+            service_clock_unit="vector_tick",
             embed_dim=64,
             initial_intrinsic_weight=1.0,
             variance_threshold=100.0,
@@ -324,7 +173,7 @@ class TestAdaptiveAnnealing:
         weight_after = exploration.get_intrinsic_weight()
         assert weight_after < 1.0, f"Weight should decrease for consistent success: expected < 1.0, got {weight_after}"
 
-    def test_annealing_requires_low_variance(self, cpu_device, test_config_pack_path, cpu_env_factory, minimal_brain_config):
+    def test_annealing_requires_low_variance(self, cpu_device):
         """Verify annealing requires variance < threshold (prevents annealing during exploration).
 
         This test validates the critical contract:
@@ -333,13 +182,12 @@ class TestAdaptiveAnnealing:
 
         Integration point: AdaptiveIntrinsicExploration variance calculation
         """
-        # Create environment
-        env = cpu_env_factory(config_dir=test_config_pack_path, num_agents=1)
 
         # Create exploration with strict variance threshold
-        obs_dim = env.observation_dim
         exploration = AdaptiveIntrinsicExploration(
-            obs_dim=obs_dim,
+            obs_dim=8,
+            rng=None,
+            service_clock_unit="vector_tick",
             embed_dim=64,
             initial_intrinsic_weight=1.0,
             variance_threshold=50.0,  # Lower threshold for stricter test

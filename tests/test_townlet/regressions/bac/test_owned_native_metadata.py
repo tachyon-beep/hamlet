@@ -64,7 +64,9 @@ def preserve_global_streams():
 
 @pytest.fixture(scope="module")
 def compiled_level():
-    compiled = UniverseCompiler().compile(Path("/workspace/hamlet/configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
+    compiled = UniverseCompiler().compile(
+        Path(__file__).resolve().parents[4] / "configs/test/token_set_smoke", primary_level="L0_test", use_cache=False
+    )
     return compiled.get_level("L0_test")
 
 
