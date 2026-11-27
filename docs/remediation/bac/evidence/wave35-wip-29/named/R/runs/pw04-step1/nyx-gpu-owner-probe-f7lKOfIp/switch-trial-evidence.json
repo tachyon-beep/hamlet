@@ -1,0 +1,283 @@
+{
+  "scope": "One CUDA duty validator and owner trial. Formal hardware and package qualification remain open.",
+  "app_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "trial_tree": "5662b7cd3e799eb2a0389544775fedec35181021",
+  "owner_case_ids": [
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[flat]",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[per]"
+  ],
+  "admitted": false,
+  "formal_receipt": null,
+  "observations": {
+    "real_owner_trials": 2,
+    "switches_per_owner": [
+      0,
+      1,
+      0
+    ],
+    "controller_and_threads_observed": 7,
+    "tool_tests_passed": 109
+  },
+  "initial_failures": [
+    "First tool launcher had a relative path typo; no process started.",
+    "Both first trial owner cases passed actions 2 and 3 with two action masks; application refused them. Preserved XML and original case.",
+    "The initial hardware tool suite had 2 failures in a CPU report fixture. Fixed common-case hook dependency on the pytest passed property."
+  ],
+  "open": [
+    "Host-enforced allocation for both devices for entire formal interval",
+    "Reviewed terminal tooling and exact complete formal job/CPU reservation",
+    "Capture authorization and independent formal receipt"
+  ],
+  "refs": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/diagnostics.json",
+      "bytes": 3517,
+      "sha256": "835608e8c2d53be26d7942018a6e71fde6a6a1f3ccba5c3dd85684e52455a21a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/README.md",
+      "bytes": 4983,
+      "sha256": "cdcac4bb7f45d097d00803ca05f4031336b73925a3df953e1d6266458b92f9de"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/bac_hardware_identity_v1.py",
+      "bytes": 72734,
+      "sha256": "8f7d0bd0da524af3f1327c33aaa9970796eeb028dc71608815d92365df1baa5e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/bac_hardware_protocol_v1.py",
+      "bytes": 36271,
+      "sha256": "3d92638cd7fde0af2852d508b9ed7952d38430d4d9c013b7c102f0b8225f5ad7"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/capture_bac_hardware_v1.py",
+      "bytes": 74363,
+      "sha256": "14881d46b4b9e29a9f6a9df2764631454dba8c59ad1add876504ba39209f3c6c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/control_bac_capture.py",
+      "bytes": 14206,
+      "sha256": "2447443550a3d07f16b8812de2744b9bdf58a2f2075eefe4eb4c985d7995efe8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/observe_windows_gpu.py",
+      "bytes": 5293,
+      "sha256": "a957ba25765fc5ee08b4dca71ce3a1dc93233318128a502a0bd71fa32f90a8c7"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/owner_cuda_unindexed_switch.py",
+      "bytes": 2640,
+      "sha256": "26ec0074983c0e7594194e090d57808519d4e2a302d913e1655416999e553e22"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/prepare_cuda_switch_contract.py",
+      "bytes": 3413,
+      "sha256": "4fe76eb4017ec5f0ddbd45a2c35dbbc1a38772ced4e508c53bb492f8bb155212"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/run_bac_hardware_v1.py",
+      "bytes": 160697,
+      "sha256": "e157746f555cb79b1986d5107f9b47ab2343314f96bee0c30f173c16124fed57"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/test_cuda_unindexed_switch.py",
+      "bytes": 9399,
+      "sha256": "0b0146683372aa8a09f442dfbbaef094a28e6db35bdb6aa096fe9f710a9f8024"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/test_dependency_origin.py",
+      "bytes": 697,
+      "sha256": "0adc49c36ad646435cdac673acf576aba8acb79847a69f5a57f8c7cd0cd410b5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/test_native_linux_capacity.py",
+      "bytes": 8159,
+      "sha256": "4c7625bfd56ff17875b2eb65d86c0c745255664b5c9b0e7b0a90a97340044b33"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/test_observe_windows_gpu.py",
+      "bytes": 1183,
+      "sha256": "1bec06c2cbb170a66291216e46fde248fca66d018cfdc2f54991dbd85eed7ddc"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/test_runner_wsl2_capacity.py",
+      "bytes": 5285,
+      "sha256": "b3a3c5155fdb130c0dabb6d2e234ee14120c452b9036add7e69c5f8dbbb9d25b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/test_sealed_capture_inventory.py",
+      "bytes": 2127,
+      "sha256": "848bcd17d8dd6675b15678ee02c826480eae4d29988498ce8351658e217325b0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/test_serial_common_identity.py",
+      "bytes": 5978,
+      "sha256": "f6d8c3d9718682e922c64bb64120510e97c7f6af8d78552a027699b2c27bb53e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/test_source_pins.py",
+      "bytes": 1208,
+      "sha256": "f4b9759b2b4f600934d0d7f18e560a15d70da2fbadf6388ff3cd667cbd467079"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/test_torch_gpu_uuid.py",
+      "bytes": 1304,
+      "sha256": "6238d004c36488e9b38bfd5c48b8b583c35a1dabda5fca5735d54e22c2440c67"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/test_validator_prerequisites.py",
+      "bytes": 3894,
+      "sha256": "a579f33f92756d176be82f2ea7e68440130d7987d03f5c4e6172e12f3b2ca5c0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/test_verify_wsl2.py",
+      "bytes": 4858,
+      "sha256": "ff1749a0e60a928b110aa6724966e585dc80e5600faa9504dffce3908a9fab0f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/test_wsl2_capture.py",
+      "bytes": 5695,
+      "sha256": "5ae46bc382d2bc5700ff793505a8140f17e81e50840438d325a6a1a7f5f1b576"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/verify_bac_hardware_children_v1.py",
+      "bytes": 79319,
+      "sha256": "ecc7b3c32716adfb19bf8e115f835dffb12468549d877561079db57a8a37e83c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/verify_bac_hardware_v1.py",
+      "bytes": 168480,
+      "sha256": "19445f46a9bfa132dbc6b3160ec239715b0595f9c5199d49a97eb7e6a51c53e2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools-tests.xml",
+      "bytes": 11784,
+      "sha256": "5949b4b5d7843864cb7cfb01c6da1ab83ef140fb8f7da7fddc093aeff11d1c0b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/maintained-tools-01.xml",
+      "bytes": 15694,
+      "sha256": "856986aa50b065522d36caea5c21af0081be3220196340cf9c050494bb4ba508"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/maintained-tools-02.xml",
+      "bytes": 11682,
+      "sha256": "8b6aeb54a43319ff84fe2d3759ab634ad15a1325b76d359b2104a145261c780b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/maintained-tools-03.xml",
+      "bytes": 11784,
+      "sha256": "515844687aa518c59177d3fb3176692e7b714320a45664ebb297e476ad0bf67f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/observed_trial.py",
+      "bytes": 2839,
+      "sha256": "fecee0314cc16b70f6e2395ede3cf53ab8b24fc0afce9f6fbc0e131a11c824db"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/owner-initial.py",
+      "bytes": 2384,
+      "sha256": "62da8fe28c51aa1fcadb1d3b5add9130d0852d8d8060ee5048c052fa47ffd22b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/prepare-trial-source.py",
+      "bytes": 1583,
+      "sha256": "47a88a8b04bffe0111641a70cddfcc197a82985ce7432ab17e1932fe5ef03a1d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/replay-flat.json",
+      "bytes": 557,
+      "sha256": "c9910e43998bdd8f61ed68582f2554fc21aac1d5e2d8f71be1efee17c9b3d4c1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/replay-per.json",
+      "bytes": 556,
+      "sha256": "9a41c3812977fd812aa5e00bdef1faedf9f2269455da7d76636effc74eace8f1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/replay_probe.py",
+      "bytes": 2417,
+      "sha256": "f9d5006eab8b2e31fc277e8ac65a39beb3e33efe6305ef4097f59b9c6f214496"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/seal-switch-trial.py",
+      "bytes": 4924,
+      "sha256": "ed0c51f407fc0491c234d0b037ca510054b6ef61fcf18f61699687b600995c80"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/declaration/case-contract.json",
+      "bytes": 1496,
+      "sha256": "c699a9a0409e2ae6cdfd76e38853b9e0129ea38b5b24ca6c953838bb21cdd5dd"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/declaration/obligation.json",
+      "bytes": 822,
+      "sha256": "21a0697d8da59232bca12c89f2072c25ea14f26bbd9d7f36b58b30b97b80098b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/declaration/required-imports.json",
+      "bytes": 2470,
+      "sha256": "65c8983d420cecd7ba2caebbfd835bccdee58004e9df7cbc98321b43f87cce0c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/declaration/validator-inventory.json",
+      "bytes": 1458,
+      "sha256": "8f3c32471af9d7bcfa0a7849d4b7c86e5e7996aa7b4a395f408098833a6a2768"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/declaration/witness-schema.json",
+      "bytes": 51,
+      "sha256": "1189b037bfcf7a698041d4c041362e8254f97a455130af317b456ba23bf4c08a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/end.json",
+      "bytes": 2358,
+      "sha256": "b06e42b19a5ceb0ca0547a7d810d566725fb9d444c99d3152f4cf54f1c5b2530"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/measured-role-basis.json",
+      "bytes": 1241,
+      "sha256": "19619d3d8f83b0fa2f9fe496c406678cb0ee4f61acade4ae521bb5c560f984ae"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/observe_switch_imports.py",
+      "bytes": 1135,
+      "sha256": "c1eee3eff60e6c5272da342f912e92e70b40e46f2347c1af7c0ed5a64c56be07"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/results.xml",
+      "bytes": 3305,
+      "sha256": "b19f969e54528439ba6132216473101342a11faae47c67f4a4e459d6d3fa7eb2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/tasks.trace",
+      "bytes": 2762,
+      "sha256": "f9f7a6af37c51ba7879d2b5291e8080257f4a57bd95026d6d4fa8427b7001bf0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/trial-role.json",
+      "bytes": 539,
+      "sha256": "a7258c37342c62a03b0b99c91720ce49737f4f907ae58f37550079e0656b3b4d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/switch-observations-02.xml",
+      "bytes": 3305,
+      "sha256": "99ec6fcd7f7e18c6fb9d2c54c5299cebcb2de40492d6dfb581a1d8efe038cd73"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/switch-observations.xml",
+      "bytes": 6831,
+      "sha256": "36200b470ddb5e91d5401e6517d7c4630911f09f656c280c1eb512c1d42a07df"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/switch-observed-trial/observed.json",
+      "bytes": 2402,
+      "sha256": "356bf433ba431b43b02ba86291a32479febc84eaf242e1142ded0937780064cc"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/switch-source.json",
+      "bytes": 508,
+      "sha256": "b26efaf5a4fa7a5efc9490a2c0b98abe6623f1665f59b6f9794d3da38ebaa3ce"
+    }
+  ]
+}

@@ -1,0 +1,140 @@
+{
+  "admission": {
+    "bytes": 188893,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/admission.json",
+    "sha256": "b4e2704f5fcd0d8fadd4eb18a6870b7e052b25c6b5da9ee19d4e303f376f9408"
+  },
+  "authority": "root",
+  "candidate": {
+    "bytes": 750364,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/candidate.json",
+    "sha256": "249ca0f7ac21f58e64c887b16fd924a016f7165b9c9cf5028e9ae1c9e2a5ce99"
+  },
+  "capture_directory": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03",
+  "capture_identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1160901,
+    "ppid": 1160871,
+    "start_identity": "123778671"
+  },
+  "dependencies": {
+    "bytes": 36632,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/environment.json",
+    "sha256": "253a80e3ddc9c8205f6b2c1124b8fabc4e94d28c1d3be92ab86651a44a502093"
+  },
+  "git": {
+    "bytes": 4547768,
+    "path": "/usr/bin/git",
+    "sha256": "ed8b2df973b28c0fb773b9c0dc0816d3ee2b3835bb932d9153c21417bb51b362"
+  },
+  "namespace": {
+    "end": "2026-11-27T18:32:51.771029Z",
+    "evidence": {
+      "bytes": 1896,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/controller-golden-compile-03/namespace.json",
+      "sha256": "5dc88b2e30921f430c42f5d671f435f9909d98ab5bc742e049057193601ce979"
+    },
+    "mechanism": "root-orchestration-sole-writer",
+    "start": "2026-11-27T17:33:17.169329Z"
+  },
+  "publication": {
+    "bytes": 4469,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/controller-golden-compile-03/publication.json",
+    "sha256": "c2994cec20364e89d2e87f5fb5abe6133df3f81510621360aa4bfbac383c1a2b"
+  },
+  "request": {
+    "bytes": 10584,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/request.json",
+    "sha256": "7271f17ef8c3c4ac3aad54b2c8aea77ff8599a69685ef64b08693c08ddc7c0eb"
+  },
+  "schema": "bac-root-p1-capture-custody-v1",
+  "sealed_at": "2026-11-27T17:33:19.825884Z",
+  "siblings": [
+    {
+      "bytes": 2729,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/start.json",
+      "sha256": "095382d047bfacbeaa529751d2a74e6d98fe900aba943172b92bf48fc6883424"
+    },
+    {
+      "bytes": 428067,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/source-before.json",
+      "sha256": "9b7498cc9e1a80728cb9364f6e6d773a32346c9b05b29442a3d7daf6edd21417"
+    },
+    {
+      "bytes": 428067,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/source-after.json",
+      "sha256": "648e7e99524fd79713db76f2082754f5501d652d8586a61adf3768839a44bcec"
+    },
+    {
+      "bytes": 4278,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/source-before-git.json",
+      "sha256": "73ac2b5db147ad4b64a69300408180d43ce1bb9535d832273de6c186e9d9d82e"
+    },
+    {
+      "bytes": 4278,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/source-after-git.json",
+      "sha256": "faab4acfa4003af1da0272688f27924752993c9c333e3bee7ea07f004f5c6498"
+    }
+  ],
+  "spec": {
+    "bytes": 10647,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/spec.json",
+    "sha256": "6946547fcf969c6196f7e031347cc1eab487b97b9f3851dc2342d90f46cd296b"
+  },
+  "terminal": {
+    "bytes": 626,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/result.json",
+    "sha256": "e4b17fb4bb441037b119fce520100b9665e4a2f05b4f10af7e8a9a34a5cbdcf5"
+  },
+  "tools": [
+    {
+      "name": "protocol",
+      "reference": {
+        "bytes": 36271,
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source/.superpowers/hardware-tools/bac_hardware_protocol_v1.py",
+        "sha256": "3d92638cd7fde0af2852d508b9ed7952d38430d4d9c013b7c102f0b8225f5ad7"
+      }
+    },
+    {
+      "name": "capture",
+      "reference": {
+        "bytes": 74363,
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source/.superpowers/hardware-tools/capture_bac_hardware_v1.py",
+        "sha256": "14881d46b4b9e29a9f6a9df2764631454dba8c59ad1add876504ba39209f3c6c"
+      }
+    },
+    {
+      "name": "runner",
+      "reference": {
+        "bytes": 160593,
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source/.superpowers/hardware-tools/run_bac_hardware_v1.py",
+        "sha256": "2d3850ac62f630b9ca6a63792e4e7339d641c4f33726c966b3d7fed250233b90"
+      }
+    },
+    {
+      "name": "identity",
+      "reference": {
+        "bytes": 71022,
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source/.superpowers/hardware-tools/bac_hardware_identity_v1.py",
+        "sha256": "0491fde4488f655ed7832352132d1555bd58a7eee6eb51d5779b5078f7a9b725"
+      }
+    },
+    {
+      "name": "verifier",
+      "reference": {
+        "bytes": 158188,
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source/.superpowers/hardware-tools/verify_bac_hardware_v1.py",
+        "sha256": "f0aa44ffbd7fa0870a54904ce3bc8245fea29a6d59a17ba3b256ec1365c6fb5f"
+      }
+    },
+    {
+      "name": "children-verifier",
+      "reference": {
+        "bytes": 79319,
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source/.superpowers/hardware-tools/verify_bac_hardware_children_v1.py",
+        "sha256": "ecc7b3c32716adfb19bf8e115f835dffb12468549d877561079db57a8a37e83c"
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+from pathlib import Path
+from xml.etree import ElementTree
+import json
+import hashlib
+
+a=Path(__file__).resolve().parent
+b=a.parent/"nyx-replay-format-diagnostic-dl1O39ih"
+def ref(path):
+    return {"path":str(path),"bytes":path.stat().st_size,"sha256":hashlib.sha256(path.read_bytes()).hexdigest()}
+def load(p):return json.loads(p.read_bytes())
+previous=b/"named-pw04-red-green.json"
+r=load(previous)
+historical=r["checks"]
+exe=a/"local-service/execution.json"
+xml=a/"local-service/result.xml"
+assert load(exe)["returncode"]==0 and load(exe)["outputs"]["result.xml"]==ref(xml)["sha256"]
+observed=[c.get("name") for c in ElementTree.parse(xml).iter("testcase") if not any(k.tag in ("skipped","failure","error") for k in c)]
+for prefix,data in historical.items():
+    for k in ("published_manifest","result","original_log"):
+        record=data[k]
+        actual=ref(Path(record["path"]))
+        assert all(record[key]==actual[key] for key in ("sha256","bytes"))
+    matching=sorted(name for name in observed if name==prefix or name.startswith(prefix+"["))
+    assert matching==sorted(data["current_passed_cases"]) and matching
+    data["current_passed_cases"]=matching
+with (a/"named-pw04-red-green.json").open("x") as f:
+    json.dump(dict(current_tree=load(exe)["tree"],current_manifest=ref(a/"candidate.json"),current_result=ref(xml),current_execution=ref(exe),predecessor=ref(previous),checks=historical,scope=r["scope"]),f,indent=2)

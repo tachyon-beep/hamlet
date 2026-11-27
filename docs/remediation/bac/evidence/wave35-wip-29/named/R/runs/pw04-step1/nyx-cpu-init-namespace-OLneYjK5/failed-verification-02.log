@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/verify-attempt.py", line 18, in <module>
+    verify(str(out/('capture-'+attempt)/'spec.json'),'golden-compile',str(receipt),capture_custody_ref=capture_receipt)
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source/.superpowers/hardware-tools/verify_bac_hardware_v1.py", line 46, in checked
+    return function(*args, **kwargs)
+  File "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source/.superpowers/hardware-tools/verify_bac_hardware_v1.py", line 2843, in verify
+    require(source_rows or result["disposition"] in ("refused", "unrun"), "missing source witnesses")
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source/.superpowers/hardware-tools/verify_bac_hardware_v1.py", line 37, in require
+    raise ValueError(message)
+ValueError: missing source witnesses

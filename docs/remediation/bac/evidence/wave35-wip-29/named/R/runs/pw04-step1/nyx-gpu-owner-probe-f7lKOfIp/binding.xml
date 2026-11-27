@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="0.294" timestamp="2026-11-28T04:17:08.088552+11:00" hostname="nyx"><testcase classname="tests.test_townlet.regressions.bac.test_pw_rng_binding" name="test_binding_cuda_domain" time="0.170" /></testsuite></testsuites>

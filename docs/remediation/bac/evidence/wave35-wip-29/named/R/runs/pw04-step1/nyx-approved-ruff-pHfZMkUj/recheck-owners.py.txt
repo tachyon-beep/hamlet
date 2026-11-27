@@ -1,0 +1,24 @@
+from datetime import datetime, UTC
+from pathlib import Path
+import hashlib
+import json
+import os
+import subprocess
+
+a=Path(__file__).resolve().parent
+old=a.parent/"nyx-replay-format-diagnostic-dl1O39ih"
+def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+for name in ("local-service","oracle-current","cpu-perf"):
+    template=old/name/"execution.json"
+    v=json.loads(template.read_bytes())
+    d=a/name
+    d.mkdir()
+    args=[s.replace(str(old),str(a)) for s in v["args"]]
+    env={k:s.replace(str(old),str(a)) for k,s in v["env"].items()}
+    start=datetime.now(UTC).isoformat()
+    with (d/"log").open("xb") as log:
+        proc=subprocess.Popen(args,cwd=a/"source",env={**os.environ,**env},stdout=log,stderr=subprocess.STDOUT)
+        rc=proc.wait()
+    with (d/"execution.json").open("x") as f:
+        json.dump(dict(tree=json.loads((a/"candidate.json").read_bytes())["candidate_tree"],manifest_sha256=sha(a/"candidate.json"),args=args,cwd=str(a/"source"),env=env,start=start,end=datetime.now(UTC).isoformat(),pid=proc.pid,returncode=rc,outputs={p:sha(d/p) for p in ("result.xml","log") if (d/p).exists()}),f,indent=2)
+    print(name,rc,flush=True)

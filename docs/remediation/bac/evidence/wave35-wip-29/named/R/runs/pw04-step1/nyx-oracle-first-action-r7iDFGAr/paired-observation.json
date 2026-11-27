@@ -1,0 +1,65 @@
+{
+  "scenario": "One step in L0_0_minimal, seed 42, before world-D acts; all four trace streams reproduced against each original execution.",
+  "sides": {
+    "old": {
+      "source": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src",
+      "pack_root": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/oracle_fixtures",
+      "observations": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/old.json",
+        "bytes": 2768,
+        "sha256": "fd7bb5d7ed38590432f5f35ee6d34176a72f0ddfb976ae4bdaf8618687b1e429"
+      },
+      "legal_in_world_d": [
+        "UP",
+        "DOWN",
+        "LEFT",
+        "RIGHT",
+        "UP_LEFT",
+        "UP_RIGHT",
+        "DOWN_LEFT",
+        "DOWN_RIGHT",
+        "WAIT",
+        "REST"
+      ],
+      "action_4": [
+        "UP_LEFT"
+      ],
+      "chosen_vector": [
+        2,
+        3,
+        6,
+        4
+      ],
+      "active": true
+    },
+    "new": {
+      "source": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src",
+      "pack_root": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source",
+      "observations": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/new.json",
+        "bytes": 2774,
+        "sha256": "13dd1a8f0fd4fdb0e95c7c2e8bf0f19cd5573f496ca9c9894c484e751b921646"
+      },
+      "legal_in_world_d": [
+        "DOWN",
+        "LEFT",
+        "RIGHT",
+        "DOWN_LEFT",
+        "DOWN_RIGHT",
+        "WAIT",
+        "REST"
+      ],
+      "action_4": [
+        "UP_LEFT"
+      ],
+      "chosen_vector": [
+        2,
+        7,
+        6,
+        9
+      ],
+      "active": true
+    }
+  },
+  "first_probe_limitation": "The initial current-side profiler also intercepted unrelated custody wrappers. Its attempted run raised before taking a step. The corrected observer filters the wrapped method name."
+}

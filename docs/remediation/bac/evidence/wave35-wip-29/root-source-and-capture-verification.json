@@ -1,0 +1,97 @@
+{
+  "subject": {
+    "bytes": 408131,
+    "sha256": "8e7bce4aaf97007e8ec01e60c1f757dfb3315a97d9bb5d28b731ba027971a259"
+  },
+  "candidate": {
+    "bytes": 233861,
+    "sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a"
+  },
+  "contract": {
+    "bytes": 17081,
+    "sha256": "7a02988bd448c51f370382cd5c0f1811a2de55ad32b3b9eb1ace3772cffdbe7f"
+  },
+  "tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "matched_source_and_capture_aliases": 701,
+  "unique_content": 606,
+  "verified_execution_subtrees": {
+    ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+    "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+    "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+    "src": "f4f500a73757720779e9705e768c51101d693558",
+    "tests": "27c9cd1354cdb9b58f794db47daa1212c9493a6d"
+  },
+  "bounded_counts": {
+    "broad": {
+      "passed": 11384,
+      "skipped": 28
+    },
+    "standing": {
+      "passed": 11390,
+      "skipped": 28
+    },
+    "overlap": 11412
+  },
+  "verified_components": [
+    [
+      "evidence-management/wip29-preparation/predecessor-candidate-and-attempt-history-v1.json",
+      "70b9490980481a166a951d2316e329e33eaa48546e1519ca99cb9f5e7bf1e52f"
+    ],
+    [
+      "evidence-management/wip29-preparation/current-static-and-patch-v1.json",
+      "76b8c47b1d721129098708068442746d4c4a1dadb2f0e9337fbd418135e52bbe"
+    ],
+    [
+      "evidence-management/wip29-preparation/current-source-and-patch-review-v1.json",
+      "de47f8df5e7b38bc12d309ca48a4bf3cb23f141ce6b94155631a4ad87c627085"
+    ],
+    [
+      "evidence-management/wip29-preparation/cold-and-named-v1.json",
+      "af6270c7b726eb68c4330696a1f9445d9c52333beb9d45cc9b5012dc89f1042f"
+    ],
+    [
+      "evidence-management/wip29-preparation/process-isolation-v1.json",
+      "f0a4f7f458c6d6a1c1a4181051f868a4ced3afe00101cbdc1ac18aa0207715c4"
+    ],
+    [
+      "evidence-management/wip29-preparation/recipes-and-observer-v1.json",
+      "1a3fc627451281ff88a9ac6f7f60c13c17c69ed37018524fe835a26845f5474c"
+    ],
+    [
+      "evidence-management/wip29-preparation/historical-oracle-v1.json",
+      "51990f66d41fb07c77424efa19aef27aadd3fd20a08afc65eceea044d1be643c"
+    ],
+    [
+      "evidence-management/wip29-preparation/physical-cuda-skipped-selection-v1.json",
+      "9ce534c355c54988fb572c3125242e1c87839177354798de178b91954c7e8710"
+    ],
+    [
+      "evidence-management/wip29-preparation/nyx-cpu-golden-v1.json",
+      "6c80e8c82096151cfacce7ea115a756494f5ba8f062f33954d439c1e01ba673f"
+    ],
+    [
+      "evidence-management/wip29-preparation/bounded-reference-closure-v1.json",
+      "72f075d8e4a98f4adacaa1e89aa49da46e1631e1b4bbda9ea53451ece5ca46b3"
+    ],
+    [
+      "evidence-management/wip29-preparation/base-remote-ci-v1.json",
+      "a97cd3f593a4b2f899bfd7eb02f9ec78513c5065924ae806b1edd55c73eb8a43"
+    ],
+    [
+      "evidence-management/wip29-preparation/real-device-diagnostics-v1.json",
+      "5c36cf938f97e1a5ad419d55548407c3021fa6a9aa3c82c59a7eb827e26198db"
+    ],
+    [
+      "evidence-management/wip29-preparation/separate-switch-trial-v1.json",
+      "c1c313c18698a25c0a45958f151fbcd4a157b6ac51f5d6c3f1c47a1da9713ec6"
+    ],
+    [
+      "evidence-management/wip29-preparation/retained-broad-history-v1.json",
+      "8b390cae3197638c93945a7455f888f0374474c68ef822e87b7acee754f13143"
+    ],
+    [
+      "evidence-management/wip29-preparation/standing-and-broad-v1.json",
+      "c82de251741b1e340e6301588a81080a133bf9493a0b3e1ddf8dfdcd6eff74aa"
+    ]
+  ]
+}

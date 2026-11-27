@@ -1,0 +1,21 @@
+{
+  "base": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "handover_tree": "dc133ece51f5fa1fae05c046a2c0932b1190e080",
+  "handover_patch": {
+    "path": "/home/john/hamlet/runs/pw04-step1/PW04-candidate-04.patch",
+    "bytes": 455504,
+    "sha256": "b507d64310e231def10b5b29fcd642ee1e3925bef2c27c9bdf931157a068ebc1"
+  },
+  "candidate_tree": "549e04afa2aca03b29156d53b593cff0d85d1524",
+  "repair_patch": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/repair.patch",
+    "bytes": 1359396,
+    "sha256": "bdc86c7c334a995eaa1e7640f9aa7b51fa4320df05a9ff6f053701945bd0661c"
+  },
+  "manifest": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/candidate.json",
+    "bytes": 233633,
+    "sha256": "20965e603e9166f4b3769c417b4839de63a874c872a4f6fc1d57e174081dcbb1"
+  },
+  "scope": "Reconstruction from the original base using a private Git index and object store."
+}

@@ -1,0 +1,30 @@
+[
+  {
+    "role": "body_same",
+    "exit_code": 0
+  },
+  {
+    "role": "body_distinct",
+    "exit_code": 0
+  },
+  {
+    "role": "child_false_parent_true",
+    "exit_code": 0
+  },
+  {
+    "role": "child_true_parent_false",
+    "exit_code": 0
+  },
+  {
+    "role": "install_completion",
+    "exit_code": 0
+  },
+  {
+    "role": "diagnostic_completion",
+    "exit_code": 0
+  },
+  {
+    "role": "generic_diagnostic_completion",
+    "exit_code": 0
+  }
+]

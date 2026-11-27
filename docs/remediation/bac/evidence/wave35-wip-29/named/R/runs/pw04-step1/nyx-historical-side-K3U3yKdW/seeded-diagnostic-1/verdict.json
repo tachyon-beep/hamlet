@@ -1,0 +1,383 @@
+{
+  "verdict": {
+    "kind": "HASH_MISMATCH",
+    "cell_id": "default_curriculum:L0_0_minimal:cpu:seed42",
+    "detail": {
+      "mismatched": {
+        "action_schema_hash": {
+          "old": "b8c4948d605f4806005bb0cd487742913d9a46a51b567d1d2b08353a3c11548e",
+          "new": "66f20c90f74199f37115c939e1ba2b0cfe7df51de977cb2bc1dbb00a899cc180"
+        },
+        "actions_hash": {
+          "old": "d1be5503dde776c44f3f28d9a9d078f5f7141011829e39ad8741056a6267a18e",
+          "new": "bef1093ab1575bdd63dbba18492bc9706213f4785e3f8858182748432e56ac98"
+        },
+        "affordances_hash": {
+          "old": "af020ccd0e9f8754dcaf7425a163276859bdb00ae1f2584c27f970f48b25a341",
+          "new": "d6abb07e159068b7dfdc9f9b81c5e5de65bed01e8dcf82c6cee889658c3dc0e8"
+        },
+        "brain_hash": {
+          "old": "11141093b33e94301b6fe7433340e708eef29791c7066a0242d040f812529464",
+          "new": "e8092ac6be543f7546e7ae557ce23bb369efb977c84ebbb3bddd94581a8fe733"
+        },
+        "effects_hash": {
+          "old": "<absent>",
+          "new": "131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5"
+        },
+        "environment_hash": {
+          "old": "6788982a4510f0e2d284f2df1e247a057eabe6e78a3a58494cc04efb79d99730",
+          "new": "5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696"
+        },
+        "experiment_hash": {
+          "old": "48f6725f6e9fd0880f38f3b078287685ac8fdf8f9cad906299ae748758fc4092",
+          "new": "e2ecead99dbb3159dbd4edbc474f8b516ee88c200a1b56525b50b4c314fc48ab"
+        },
+        "items_appearance_hash": {
+          "old": "<absent>",
+          "new": null
+        },
+        "items_hash": {
+          "old": "a511f15412d258f09eb72788f61d7330ffa99c7e7efd92a87c18e5b737daf641",
+          "new": "4b61e968daf202644cdbdf3136c4e67111e1420050bb42d2ab20544429058cef"
+        },
+        "layout_hash": {
+          "old": "<absent>",
+          "new": "73b4f0737c49968989902be09f8fa9370e535f596cbfafaeabed6ab7a7f34cbd"
+        },
+        "observation_schema_hash": {
+          "old": "49374fe7ad318ffdfd12a43a6ad6067e16b0335fd4ff2b3aab57412a19896671",
+          "new": "8c819e02eb51f8b079bceddc3bdc1dff2107ae42795bf2c006e7539c1ddf94af"
+        },
+        "pack_brain_hash": {
+          "old": "<absent>",
+          "new": "e8092ac6be543f7546e7ae557ce23bb369efb977c84ebbb3bddd94581a8fe733"
+        },
+        "stratum_hash": {
+          "old": "b48070cf243e5ed77d726c7c2788aa1a3d69ed52cd3658ee77749970472ac7ce",
+          "new": "bcbf09eb619adbe99423ece90163587b733825e68f75ac9184e84c8668cd6336"
+        },
+        "token_type_schema_hash": {
+          "old": "<absent>",
+          "new": "de093a6e9f59924ee54c01c150a9c4e7781a06d57f4c603380dcf3ab2062b022"
+        },
+        "training_hash": {
+          "old": "9beb9f2bd57e1c73a06cd50ad2c0bcbc08da0ee34751515a7b693d462e0ea382",
+          "new": "c5740c823e3500ad7d5803c8b158cbb4dde60c2efb5feb578cafe8bed83ddfae"
+        },
+        "transition_graph_hash": {
+          "old": "e2047c67013a05c460b8b41514fd3ed18183601e4fc935ef41673b9a74ff8da8",
+          "new": "fbfecc6450bcdb7d6e9f7830786b29fe3c808255ee9a82640baa91dcf2d567b0"
+        },
+        "variable_schema_hash": {
+          "old": "f28f84faba9130bb789fbc52d1a746450895187eccd7a27b6c10423a74a76fde",
+          "new": "de413a3d5459ba34a98f57be9d72ef622a42021b4914d64ffe3336434f70a604"
+        },
+        "variables_hash": {
+          "old": "<absent>",
+          "new": "29a92cb4bcffe59f7237945a92b3cba3e78718a2ea7bbe6ad41af7d703e98c88"
+        },
+        "vfs_hash": {
+          "old": "2504f3def1bb4931c415ad3dcbc23ce14ac209338910960b49c3ec6ca7f14bf5",
+          "new": "562826608c177796071c00f11da08f251d02c6481fd116c787018f17a0deea61"
+        }
+      },
+      "declared": [
+        "actions_hash",
+        "affordances_hash",
+        "brain_hash",
+        "environment_hash",
+        "layout_hash",
+        "observation_schema_hash",
+        "pack_brain_hash",
+        "stratum_hash",
+        "token_type_schema_hash",
+        "transition_graph_hash",
+        "variable_schema_hash",
+        "vfs_hash"
+      ],
+      "undeclared_movers": [
+        "action_schema_hash",
+        "effects_hash",
+        "experiment_hash",
+        "items_appearance_hash",
+        "items_hash",
+        "training_hash",
+        "variables_hash"
+      ]
+    },
+    "register_refs": []
+  },
+  "start": "2026-11-27T17:21:07.862061+00:00",
+  "end": "2026-11-27T17:21:14.922606+00:00",
+  "argv": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/paired-seeded.py"
+  ],
+  "interpreter": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/python",
+  "python": "3.13.18",
+  "new_source_checked": 1043,
+  "old_git": [
+    "4222a9176e68e232a0e46c7004183440e27f22c3",
+    "e45741dd71dc13b2519d36af945a413e66e55bb2"
+  ],
+  "old_lock": {
+    "lock_sha256": "ca5ef261863c57ad4d67bdc8e8aa9fee341bca71f026cdaabf974fd22fa90e77",
+    "locked": {
+      "numpy": "2.5.2",
+      "pydantic": "2.13.4",
+      "pydantic-core": "2.46.4",
+      "pyyaml": "6.0.3",
+      "torch": "2.11.0"
+    },
+    "installed": {
+      "numpy": "2.5.2",
+      "pydantic": "2.13.4",
+      "pydantic-core": "2.46.4",
+      "pyyaml": "6.0.3",
+      "torch": "2.11.0"
+    }
+  },
+  "new_lock": {
+    "lock_sha256": "98b07642f47eea90f79c96c00a85bfed9ae209958de3aa9bcd729a3f077f1aa8",
+    "locked": {
+      "numpy": "2.5.2",
+      "pydantic": "2.13.4",
+      "pydantic-core": "2.46.4",
+      "pyyaml": "6.0.3",
+      "torch": "2.11.0"
+    },
+    "installed": {
+      "numpy": "2.5.2",
+      "pydantic": "2.13.4",
+      "pydantic-core": "2.46.4",
+      "pyyaml": "6.0.3",
+      "torch": "2.11.0"
+    }
+  },
+  "inputs": {
+    "configs/default_curriculum/environment.yaml": "fd2a3e475c7a7101b6ed4b712f1652bec1d11dfaab5f914a7206ec117400a5f7",
+    "configs/default_curriculum/actions.yaml": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be",
+    "configs/default_curriculum/brain.yaml": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b",
+    "configs/default_curriculum/effects.yaml": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688",
+    "configs/default_curriculum/experiment.yaml": "977a8c2273d757033cf63b9e29c3c943c516e2f6556874914203e124e67ca9b3",
+    "configs/default_curriculum/vfs_profiles.yaml": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d",
+    "configs/default_curriculum/items.yaml": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5",
+    "configs/default_curriculum/stratum.yaml": "fbf4e9bcd927092c4bcc13bc0a0df94065668a44f9a9b73086d7cddc829b2c1f",
+    "configs/default_curriculum/levels/L0_0_minimal/curriculum.yaml": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8",
+    "configs/default_curriculum/levels/L0_0_minimal/affordances.yaml": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b",
+    "configs/default_curriculum/levels/L0_0_minimal/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
+    "configs/default_curriculum/levels/L0_0_minimal/training.yaml": "4065173cf7651dc34d1b781d70b46ffb1930f7f720532ce9aeb449a832f000db",
+    "configs/default_curriculum/levels/L0_0_minimal/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
+    "configs/default_curriculum/levels/L1_full_observability/curriculum.yaml": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243",
+    "configs/default_curriculum/levels/L1_full_observability/affordances.yaml": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b",
+    "configs/default_curriculum/levels/L1_full_observability/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
+    "configs/default_curriculum/levels/L1_full_observability/training.yaml": "398fe080467e4cfb63bcb09562f095254fbbe5c5bfce913b129b6a796aa88c3c",
+    "configs/default_curriculum/levels/L1_full_observability/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
+    "configs/default_curriculum/levels/L0_5_dual_resource/curriculum.yaml": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3",
+    "configs/default_curriculum/levels/L0_5_dual_resource/affordances.yaml": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b",
+    "configs/default_curriculum/levels/L0_5_dual_resource/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
+    "configs/default_curriculum/levels/L0_5_dual_resource/training.yaml": "933012c628b741083e9153d70a3c0e99dca6a4d95ef88644c133d21a3c45c9bf",
+    "configs/default_curriculum/levels/L0_5_dual_resource/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
+    "configs/default_curriculum/levels/L3_temporal_mechanics/curriculum.yaml": "394fee42b5565e4386946a762b2a1086f4a8cd6a935b2d6d4f8ce4aca8529c67",
+    "configs/default_curriculum/levels/L3_temporal_mechanics/affordances.yaml": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b",
+    "configs/default_curriculum/levels/L3_temporal_mechanics/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
+    "configs/default_curriculum/levels/L3_temporal_mechanics/training.yaml": "7e497eccaf86e04a6fd158898eefbd26822d329b5df14963dbf64b90e61aa87b",
+    "configs/default_curriculum/levels/L3_temporal_mechanics/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
+    "configs/default_curriculum/levels/L2_partial_observability/curriculum.yaml": "5a6071d6f758e320d4f16dae8cd9ff7cb71cf09f21c8b46236b42bd1dadcaebf",
+    "configs/default_curriculum/levels/L2_partial_observability/affordances.yaml": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b",
+    "configs/default_curriculum/levels/L2_partial_observability/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
+    "configs/default_curriculum/levels/L2_partial_observability/training.yaml": "cf399a8bacaa77df2498c1bc5fcf34367d409fec7c0e56d1fb3b6bf3ab8e43eb",
+    "configs/default_curriculum/levels/L2_partial_observability/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
+    "configs/test/effects_smoke/environment.yaml": "7708ddadf2b0c8f934a686410a012960b65c1de184ec376dddc4423ad13abd15",
+    "configs/test/effects_smoke/actions.yaml": "0669a6fe6b0fe7993f8df34c56381087c6c7d5ba51053d2eeed83472951c1a93",
+    "configs/test/effects_smoke/variables_reference.yaml": "70b25a376dd28a21a46b5636600b6cc274fe8f79913e3520b5c94018d759b83e",
+    "configs/test/effects_smoke/brain.yaml": "190c53df401613b1fadd812033946d6c89b1cbcd7cc30bb62f5959ba710716b9",
+    "configs/test/effects_smoke/effects.yaml": "ecf66fbb5aaf010c8a4ae7bf2e52d0d376ce9f7277cdb06c88179e6f3d4db3ef",
+    "configs/test/effects_smoke/experiment.yaml": "8376f7e5acfb331b265de7ce3b71f75f67e7a066f9cc818a0962768383ac1844",
+    "configs/test/effects_smoke/vfs_profiles.yaml": "cd366849c42e19d5e612c476e9e63b26a5436164a49d166f5f6b8bd1742af2c8",
+    "configs/test/effects_smoke/items.yaml": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5",
+    "configs/test/effects_smoke/stratum.yaml": "308bd1f6f0514bcb759d49d479b64862d8fa5c8f9eb5c1351289e5ddd1bd525a",
+    "configs/test/items_smoke/substrate.yaml": "63c6a6a49bc5cea5660408fc2a1bde28bd667188dd79299fb9e9783a0c5b3b4d",
+    "configs/test/items_smoke/environment.yaml": "d10ea0a9ff47261507f47a46fa52e4a48ebe01b92e85b241a3e3bcaddef4cbc3",
+    "configs/test/items_smoke/actions.yaml": "c98d76e064dce68b4c51031904f632ac21b651eaee92f2c0d4661ce14fdd15ef",
+    "configs/test/items_smoke/variables_reference.yaml": "35c2cae9cdc3273b1277c16da05e05038d9a6f13ef2e2c1782124317774f3ae5",
+    "configs/test/items_smoke/affordances.yaml": "6e55877496c20b814bca667b9be7a1b4e3d5f6e732ba088a937df5ce629a4dce",
+    "configs/test/items_smoke/drive_as_code.yaml": "c9b89433ed31977e7ac9cb1fddf111d6cebb8328cf5a07819fbc30cdcd0c3714",
+    "configs/test/items_smoke/bars.yaml": "4dfba13ebbe1c681f08d7976e3b6f7b431083274c8c14f7fbb3c3899ff447abc",
+    "configs/test/items_smoke/brain.yaml": "e0fff02ab1af345bd9dedb056c606f67d719057ced39cf143ad68c5bcf5a7627",
+    "configs/test/items_smoke/effects.yaml": "cc3d3c158084b0dc8fdc169a20e6cd6841813774a08e352a338df34767c91e72",
+    "configs/test/items_smoke/experiment.yaml": "2303d6e171ca8c44b58def67bae8cdc1e39a8f61b1ae69dca58f4d56c1d8a4c3",
+    "configs/test/items_smoke/training.yaml": "06d80138bc9aad4e8f89672de022abd721e56809332c79dac45d435e503f4d5d",
+    "configs/test/items_smoke/vfs_profiles.yaml": "d4f8b345d2117559233dea34772d87253de9602bb049cad1cddf00c67258e57a",
+    "configs/test/items_smoke/items.yaml": "94ddb1f4fbddf2f5f91f9e24a0ddac74b9fbd57edfb1d21b81ce1cb825612127",
+    "configs/test/items_smoke/stratum.yaml": "83003fe7b1fa7224c4cdde6780e9b5d70bdd52479c1ddbb052fbeea6cdffc9f6",
+    "configs/test/items_smoke/levels/L0_smoke/curriculum.yaml": "ad5461940b42f7030c7c258441ccdbc4142ba1c1da409756c3520389f47b8963",
+    "configs/test/items_smoke/levels/L0_smoke/affordances.yaml": "a5cc1b708460b901eaef66df75487fc9ba324d2858d713b516f6a73781ef7098",
+    "configs/test/items_smoke/levels/L0_smoke/bars.yaml": "040b63ba2a146cd3c762a547cae6d51243bee3a5cdf4fccecedde516d998d9d2",
+    "configs/test/items_smoke/levels/L0_smoke/brain.yaml": "76c67739c285367534623c615a5b51ff991c91420633b89dd0cae635b15db46b",
+    "configs/test/items_smoke/levels/L0_smoke/training.yaml": "f947a1d0bc87f6c0fc30f5114d28402d9e4716e6ae5a21956b3beaddd5168bfb",
+    "configs/test/items_smoke/levels/L0_smoke/items.yaml": "5e170612edf95c3381f4f3c0e72ddf04b5286516be44a23e1f4eae5dfe715039",
+    "configs/test/items_smoke/levels/L0_smoke/drive.yaml": "f6e177a29b05a16e43599bf8b05c42e978379925a6e813e7ae4eede2a725a396",
+    "configs/test/effects_smoke/levels/L0_effects/curriculum.yaml": "d48203cf3e965184e46be319a97c9babe815311f7efc41939682f6837bb3f4ad",
+    "configs/test/effects_smoke/levels/L0_effects/affordances.yaml": "02e0bd95778c3dc31d0e83cf3ac31741239f6b2e85465fed0e75d301e5db2a40",
+    "configs/test/effects_smoke/levels/L0_effects/bars.yaml": "7ee452518d4a3ad1bb0f47079ca1754fd4a11a61ff01a3295a3e14bebc9eed82",
+    "configs/test/effects_smoke/levels/L0_effects/training.yaml": "23c48c0ae7569b1731f0a6bdfdfd523dad8d313bb81839bf11e284effbf3a907",
+    "configs/test/effects_smoke/levels/L0_effects/drive.yaml": "4c3b0c9c278c8e872de2bbc87d2a36eaa6fd545e31ae3a1f34c92df87e04eddf",
+    "configs/differential/boundary_wrap/environment.yaml": "fd2a3e475c7a7101b6ed4b712f1652bec1d11dfaab5f914a7206ec117400a5f7",
+    "configs/differential/boundary_wrap/actions.yaml": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be",
+    "configs/differential/boundary_wrap/brain.yaml": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b",
+    "configs/differential/boundary_wrap/effects.yaml": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688",
+    "configs/differential/boundary_wrap/experiment.yaml": "1829465bc15754e596aca3994b8e4ade82a31143e65e610e9dc53410e0e6680a",
+    "configs/differential/boundary_wrap/vfs_profiles.yaml": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d",
+    "configs/differential/boundary_wrap/items.yaml": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5",
+    "configs/differential/boundary_wrap/stratum.yaml": "c1c7d67ae6db2c7cc20352f5cdd602da3793e85482a4cdb6755a54a5019bbe5e",
+    "configs/differential/div003_rect/environment.yaml": "fd2a3e475c7a7101b6ed4b712f1652bec1d11dfaab5f914a7206ec117400a5f7",
+    "configs/differential/div003_rect/actions.yaml": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be",
+    "configs/differential/div003_rect/brain.yaml": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b",
+    "configs/differential/div003_rect/effects.yaml": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688",
+    "configs/differential/div003_rect/experiment.yaml": "76338b67a5dc33682a5f68d6897b6b5babb03aceaf87333bc3098b7bf2670756",
+    "configs/differential/div003_rect/vfs_profiles.yaml": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d",
+    "configs/differential/div003_rect/items.yaml": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5",
+    "configs/differential/div003_rect/stratum.yaml": "b5e5b2e6358ea60a2679006d9b4805c767ab300c5bcefbd38e51e2f960847e8c",
+    "configs/differential/div003_cubic_partial/environment.yaml": "fd2a3e475c7a7101b6ed4b712f1652bec1d11dfaab5f914a7206ec117400a5f7",
+    "configs/differential/div003_cubic_partial/actions.yaml": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be",
+    "configs/differential/div003_cubic_partial/brain.yaml": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b",
+    "configs/differential/div003_cubic_partial/effects.yaml": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688",
+    "configs/differential/div003_cubic_partial/experiment.yaml": "76431c5522b363bcfdbc9701f10647a38dbca2234386a350fedb84fc60312e6d",
+    "configs/differential/div003_cubic_partial/vfs_profiles.yaml": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d",
+    "configs/differential/div003_cubic_partial/items.yaml": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5",
+    "configs/differential/div003_cubic_partial/stratum.yaml": "d401d3e73a2545cd893f66a58af3f9aa1ca5bf681c89c94a24d5878ba757917c",
+    "configs/differential/div003_cubic_partial/levels/L2_partial_observability/curriculum.yaml": "5a6071d6f758e320d4f16dae8cd9ff7cb71cf09f21c8b46236b42bd1dadcaebf",
+    "configs/differential/div003_cubic_partial/levels/L2_partial_observability/affordances.yaml": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b",
+    "configs/differential/div003_cubic_partial/levels/L2_partial_observability/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
+    "configs/differential/div003_cubic_partial/levels/L2_partial_observability/training.yaml": "cf399a8bacaa77df2498c1bc5fcf34367d409fec7c0e56d1fb3b6bf3ab8e43eb",
+    "configs/differential/div003_cubic_partial/levels/L2_partial_observability/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
+    "configs/differential/div003_rect/levels/L1_full_observability/curriculum.yaml": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243",
+    "configs/differential/div003_rect/levels/L1_full_observability/affordances.yaml": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b",
+    "configs/differential/div003_rect/levels/L1_full_observability/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
+    "configs/differential/div003_rect/levels/L1_full_observability/training.yaml": "398fe080467e4cfb63bcb09562f095254fbbe5c5bfce913b129b6a796aa88c3c",
+    "configs/differential/div003_rect/levels/L1_full_observability/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
+    "configs/differential/boundary_wrap/levels/L1_full_observability/curriculum.yaml": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243",
+    "configs/differential/boundary_wrap/levels/L1_full_observability/affordances.yaml": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b",
+    "configs/differential/boundary_wrap/levels/L1_full_observability/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
+    "configs/differential/boundary_wrap/levels/L1_full_observability/training.yaml": "398fe080467e4cfb63bcb09562f095254fbbe5c5bfce913b129b6a796aa88c3c",
+    "configs/differential/boundary_wrap/levels/L1_full_observability/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+  },
+  "streams": {
+    "default_curriculum_L0_0_minimal_cpu_seed42.new.npz": {
+      "file_sha256": "b6b2a5c70e233845c558924f5fc147055790cb9e265790d6cada7c65e9b9b658",
+      "actions": [
+        [
+          2,
+          7,
+          6,
+          9
+        ]
+      ],
+      "obs_shape": [
+        2,
+        4,
+        118
+      ],
+      "meta": {
+        "format_version": 4,
+        "scenario_policy": "legal-actions-exact-horizon-v1",
+        "world_ids": [
+          "world-A",
+          "world-B",
+          "world-C",
+          "world-D"
+        ],
+        "params": {
+          "pack": "configs/default_curriculum",
+          "level": "L0_0_minimal",
+          "num_agents": 4,
+          "steps": 1,
+          "seed": 42,
+          "device": "cpu"
+        },
+        "hashes": {
+          "variables_hash": "29a92cb4bcffe59f7237945a92b3cba3e78718a2ea7bbe6ad41af7d703e98c88",
+          "brain_hash": "e8092ac6be543f7546e7ae557ce23bb369efb977c84ebbb3bddd94581a8fe733",
+          "pack_brain_hash": "e8092ac6be543f7546e7ae557ce23bb369efb977c84ebbb3bddd94581a8fe733",
+          "experiment_hash": "e2ecead99dbb3159dbd4edbc474f8b516ee88c200a1b56525b50b4c314fc48ab",
+          "stratum_hash": "bcbf09eb619adbe99423ece90163587b733825e68f75ac9184e84c8668cd6336",
+          "environment_hash": "5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696",
+          "actions_hash": "bef1093ab1575bdd63dbba18492bc9706213f4785e3f8858182748432e56ac98",
+          "items_hash": "4b61e968daf202644cdbdf3136c4e67111e1420050bb42d2ab20544429058cef",
+          "effects_hash": "131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5",
+          "token_type_schema_hash": "de093a6e9f59924ee54c01c150a9c4e7781a06d57f4c603380dcf3ab2062b022",
+          "layout_hash": "73b4f0737c49968989902be09f8fa9370e535f596cbfafaeabed6ab7a7f34cbd",
+          "action_schema_hash": "66f20c90f74199f37115c939e1ba2b0cfe7df51de977cb2bc1dbb00a899cc180",
+          "transition_graph_hash": "fbfecc6450bcdb7d6e9f7830786b29fe3c808255ee9a82640baa91dcf2d567b0",
+          "vfs_hash": "562826608c177796071c00f11da08f251d02c6481fd116c787018f17a0deea61",
+          "observation_schema_hash": "8c819e02eb51f8b079bceddc3bdc1dff2107ae42795bf2c006e7539c1ddf94af",
+          "variable_schema_hash": "de413a3d5459ba34a98f57be9d72ef622a42021b4914d64ffe3336434f70a604",
+          "drive_hash": "b02aa064b2a03720944acbe44aab8e55b6d123d968b55fedfe6a53a1ccf853b6",
+          "curriculum_hash": "273adb8ecd2a1e3640cd2922a68d3eab85e4d0caa84259f5ededbfa23a00685c",
+          "bars_hash": "fce5fc6f2131c152516bd13d2106e540ab57d0b955f21fd7d71a00404eafb3cf",
+          "affordances_hash": "d6abb07e159068b7dfdc9f9b81c5e5de65bed01e8dcf82c6cee889658c3dc0e8",
+          "training_hash": "c5740c823e3500ad7d5803c8b158cbb4dde60c2efb5feb578cafe8bed83ddfae",
+          "items_appearance_hash": null
+        },
+        "code_root": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src",
+        "pack_root": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source",
+        "action_source": "seeded-random"
+      }
+    },
+    "default_curriculum_L0_0_minimal_cpu_seed42.old.npz": {
+      "file_sha256": "7f93b3e84a4eca44a67f46194b6bfad9b0373ed30add49825e8a49dd1b1c8e90",
+      "actions": [
+        [
+          2,
+          3,
+          6,
+          4
+        ]
+      ],
+      "obs_shape": [
+        2,
+        4,
+        120
+      ],
+      "meta": {
+        "format_version": 4,
+        "scenario_policy": "legal-actions-exact-horizon-v1",
+        "world_ids": [
+          "world-A",
+          "world-B",
+          "world-C",
+          "world-D"
+        ],
+        "params": {
+          "pack": "configs/default_curriculum",
+          "level": "L0_0_minimal",
+          "num_agents": 4,
+          "steps": 1,
+          "seed": 42,
+          "device": "cpu"
+        },
+        "hashes": {
+          "observation_schema_hash": "49374fe7ad318ffdfd12a43a6ad6067e16b0335fd4ff2b3aab57412a19896671",
+          "variable_schema_hash": "f28f84faba9130bb789fbc52d1a746450895187eccd7a27b6c10423a74a76fde",
+          "action_schema_hash": "b8c4948d605f4806005bb0cd487742913d9a46a51b567d1d2b08353a3c11548e",
+          "transition_graph_hash": "e2047c67013a05c460b8b41514fd3ed18183601e4fc935ef41673b9a74ff8da8",
+          "vfs_hash": "2504f3def1bb4931c415ad3dcbc23ce14ac209338910960b49c3ec6ca7f14bf5",
+          "drive_hash": "b02aa064b2a03720944acbe44aab8e55b6d123d968b55fedfe6a53a1ccf853b6",
+          "curriculum_hash": "273adb8ecd2a1e3640cd2922a68d3eab85e4d0caa84259f5ededbfa23a00685c",
+          "bars_hash": "fce5fc6f2131c152516bd13d2106e540ab57d0b955f21fd7d71a00404eafb3cf",
+          "affordances_hash": "af020ccd0e9f8754dcaf7425a163276859bdb00ae1f2584c27f970f48b25a341",
+          "training_hash": "9beb9f2bd57e1c73a06cd50ad2c0bcbc08da0ee34751515a7b693d462e0ea382",
+          "brain_hash": "11141093b33e94301b6fe7433340e708eef29791c7066a0242d040f812529464",
+          "experiment_hash": "48f6725f6e9fd0880f38f3b078287685ac8fdf8f9cad906299ae748758fc4092",
+          "stratum_hash": "b48070cf243e5ed77d726c7c2788aa1a3d69ed52cd3658ee77749970472ac7ce",
+          "environment_hash": "6788982a4510f0e2d284f2df1e247a057eabe6e78a3a58494cc04efb79d99730",
+          "actions_hash": "d1be5503dde776c44f3f28d9a9d078f5f7141011829e39ad8741056a6267a18e",
+          "items_hash": "a511f15412d258f09eb72788f61d7330ffa99c7e7efd92a87c18e5b737daf641"
+        },
+        "code_root": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src",
+        "pack_root": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/oracle_fixtures",
+        "action_source": "seeded-random"
+      }
+    }
+  }
+}

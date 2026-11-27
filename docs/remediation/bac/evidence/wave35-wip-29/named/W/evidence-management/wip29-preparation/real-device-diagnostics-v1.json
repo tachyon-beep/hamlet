@@ -1,0 +1,96 @@
+{
+  "candidate_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "named_inputs": [
+    {
+      "bytes": 233861,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/candidate.json",
+      "root": "R",
+      "sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a"
+    },
+    {
+      "bytes": 512,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/r176-preparation/external-host-snapshots/52c169bdfbd84545c69bfcd16096e73a54350d0a64245b44d1edb04839501d08",
+      "root": "R",
+      "sha256": "52c169bdfbd84545c69bfcd16096e73a54350d0a64245b44d1edb04839501d08"
+    },
+    {
+      "bytes": 502,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/r176-preparation/external-host-snapshots/6d7e383ddd5ee1b43624069e5654418515788fe092d7f0e42f8d89fa355f2638",
+      "root": "R",
+      "sha256": "6d7e383ddd5ee1b43624069e5654418515788fe092d7f0e42f8d89fa355f2638"
+    },
+    {
+      "bytes": 24486,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/tests/test_townlet/regressions/bac/test_pw_rng_binding.py",
+      "root": "R",
+      "sha256": "225e926896eca8a61512d9b17d059ab2283f11a8ed5056d0ba5e38fc0fb48ae8"
+    },
+    {
+      "bytes": 58200,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/tests/test_townlet/regressions/bac/test_world_vfs_identity.py",
+      "root": "R",
+      "sha256": "f2deeb3cd96715d046ce17c596abb42f299d9e5125f2891f2238f51c3dcb7d91"
+    },
+    {
+      "bytes": 363,
+      "path": "runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/binding.xml",
+      "root": "R",
+      "sha256": "5452fee60ef7334bedcd083093783828acbcaad3a4f4e17d7b5002badea29780"
+    },
+    {
+      "bytes": 3517,
+      "path": "runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/diagnostics.json",
+      "root": "R",
+      "sha256": "835608e8c2d53be26d7942018a6e71fde6a6a1f3ccba5c3dd85684e52455a21a"
+    },
+    {
+      "bytes": 557,
+      "path": "runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/replay-flat.json",
+      "root": "R",
+      "sha256": "c9910e43998bdd8f61ed68582f2554fc21aac1d5e2d8f71be1efee17c9b3d4c1"
+    },
+    {
+      "bytes": 556,
+      "path": "runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/replay-per.json",
+      "root": "R",
+      "sha256": "9a41c3812977fd812aa5e00bdef1faedf9f2269455da7d76636effc74eace8f1"
+    },
+    {
+      "bytes": 2417,
+      "path": "runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/replay_probe.py",
+      "root": "R",
+      "sha256": "f9d5006eab8b2e31fc277e8ac65a39beb3e33efe6305ef4097f59b9c6f214496"
+    },
+    {
+      "bytes": 1039,
+      "path": "runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/vfs.xml",
+      "root": "R",
+      "sha256": "481812a72a1840708f9023475c8fa383e454bc7caa6eb2ada72b84e03c0328f7"
+    },
+    {
+      "bytes": 268,
+      "path": "runs/pw04-step1/nyx-torch-uuid-nAGXbh67/host-inventory.csv",
+      "root": "R",
+      "sha256": "2729c1b2ea325c50597ce9625716e8a4a0a91d42a2f846150ce8ee5f2b885a4f"
+    },
+    {
+      "bytes": 1534,
+      "path": "runs/pw04-step1/nyx-torch-uuid-nAGXbh67/host-inventory.json",
+      "root": "R",
+      "sha256": "d2d9e112a718cc1dcd7ecaa86805cebdfe006594a070effc26efc13de9f5c232"
+    },
+    {
+      "bytes": 288,
+      "path": "runs/pw04-step1/nyx-torch-uuid-nAGXbh67/kernel-device-0.txt",
+      "root": "R",
+      "sha256": "3643c7da4e2488b74e36be698cf5504c92dff023196c88b2c2bfe4ab5a9e7b2e"
+    },
+    {
+      "bytes": 288,
+      "path": "runs/pw04-step1/nyx-torch-uuid-nAGXbh67/kernel-device-1.txt",
+      "root": "R",
+      "sha256": "78592024a6cba6f9a5d78c3ea3976accdccdb761282a8118315ec639c19a62a6"
+    }
+  ],
+  "scope": "Nyx physical UUIDs and trials of binding, VFS and two-device flat/PER replay on the ff03 application. No run-interval exclusive reservation or seven-duty qualification."
+}

@@ -1,0 +1,32 @@
+from collections import Counter
+from pathlib import Path
+from hashlib import sha256
+import json
+from xml.etree import ElementTree
+
+a=Path(__file__).resolve().parent
+def ref(p):return dict(path=str(p),sha256=sha256(p.read_bytes()).hexdigest(),bytes=p.stat().st_size)
+def cases(junit):
+    result={}
+    for c in ElementTree.parse(junit).iter('testcase'):
+        key=(c.get('classname'),c.get('name'))
+        assert key not in result
+        event=next((n for n in c if n.tag in ('error','failure','skipped')),None)
+        result[key]=('passed',None) if event is None else (event.tag,event.get('message'))
+    return result
+standing=cases(a/'standing-cpu/result.xml')
+cuda=cases(a/'cuda-skipped-selection/junit.xml')
+rows=[]
+for key,(status,reason) in standing.items():
+    if status!='skipped':continue
+    r=dict(classname=key[0],name=key[1],reason=reason)
+    if key in cuda:r.update(family='physical CUDA follow-up',observed=cuda[key][0])
+    elif 'fresh root-qualified poison child' in reason:r.update(family='isolated poison control',role=reason.rsplit(': ',1)[1])
+    else:r['family']='other standing-suite skip'
+    rows.append(r)
+assert sum(r['family']=='physical CUDA follow-up' for r in rows)==len(cuda)==14
+separate=json.loads((a/'seven-poison/summary.json').read_bytes())
+passes={r['role'] for r in separate if r['witness_verified'] and r['exit_code']==0}
+assert passes=={r['role'] for r in rows if r['family']=='isolated poison control'}
+with (a/'standing-cpu/skip-disposition.json').open('x') as f:
+    json.dump(dict(tree=(a/'source-tree').read_text().strip(),standing=ref(a/'standing-cpu/result.xml'),cuda=ref(a/'cuda-skipped-selection/junit.xml'),poison=ref(a/'seven-poison/summary.json'),scope='These dispositions link distinct attempts. Standing JUnit retains its original skip outcomes.',by_family=Counter(r['family'] for r in rows),rows=rows),f,indent=2)

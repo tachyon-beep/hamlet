@@ -1,0 +1,19 @@
+[Unit]
+Description=One-time verification of both development GPUs
+After=local-fs.target nvidia-persistenced.service
+RequiresMountsFor=/srv/experiments
+ConditionPathExists=!/srv/experiments/john/gpu-validation.json
+
+[Service]
+Type=oneshot
+User=john
+Group=john
+WorkingDirectory=/srv/experiments/john
+ExecStart=/srv/experiments/john/envs/drl/bin/python /usr/local/libexec/developer-gpu-check.py
+Environment=OMP_NUM_THREADS=2
+TimeoutStartSec=180
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

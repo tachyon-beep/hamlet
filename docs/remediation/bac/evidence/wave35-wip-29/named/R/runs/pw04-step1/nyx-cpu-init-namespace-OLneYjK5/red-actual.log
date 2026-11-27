@@ -1,0 +1,67 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_native_discovery_and_live_recheck_read_the_same_delegation ________
+
+native = {'affinity': [0, 1, 2, 3], 'ancestry_complete': True, 'cgroup_leaf': '/sys/fs/cgroup/user.slice/session.scope', 'cgroup_root': '/sys/fs/cgroup', ...}
+tmp_path = PosixPath('/tmp/pytest-of-john/pytest-610/test_native_discovery_and_live0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x75dd65e80050>
+
+    def test_native_discovery_and_live_recheck_read_the_same_delegation(native, tmp_path, monkeypatch):
+        from types import SimpleNamespace
+    
+        import capture_bac_hardware_v1 as capture
+    
+        witness = native["linux_cgroup"]
+        files = {
+            "/proc/self/mountinfo": MOUNT,
+            "/proc/1/mountinfo": MOUNT,
+            "/proc/self/cgroup": witness["membership"],
+            "/proc/1/cgroup": witness["init_membership"],
+            "/sys/devices/system/cpu/online": "0-3",
+            "/proc/meminfo": native["meminfo"],
+            "/proc/cpuinfo": "cpu",
+        }
+        for group in native["cgroups"]:
+            for field, filename in (
+                ("controllers", "cgroup.controllers"),
+                ("subtree_control", "cgroup.subtree_control"),
+                ("cpu_max", "cpu.max"),
+                ("cpuset", "cpuset.cpus.effective"),
+                ("memory_max", "memory.max"),
+                ("memory_current", "memory.current"),
+            ):
+                if group[field] is not None:
+                    files[group["path"] + "/" + filename] = group[field]
+    
+        def read(path):
+            if str(path) not in files:
+                raise FileNotFoundError(path)
+            return files[str(path)]
+    
+        monkeypatch.setattr(capture, "read_kernel", read)
+        monkeypatch.setattr(runner, "_kernel", read)
+        monkeypatch.setattr(
+            capture, "process_identity", lambda pid: {"pid": pid, "ppid": 1, "start_identity": "1", "host": "native", "boot_id": "test"}
+        )
+        monkeypatch.setattr(capture, "kernel_pids", lambda: [])
+        monkeypatch.setattr(capture.os, "sched_getaffinity", lambda pid: {0, 1, 2, 3})
+        monkeypatch.setattr(capture.os, "uname", lambda: SimpleNamespace(release=witness["kernel_release"]))
+        def read_namespace(path):
+            if path != "/proc/self/ns/cgroup":
+                raise PermissionError(path)
+            return witness["cgroup_namespace"]
+    
+        monkeypatch.setattr(capture.os, "readlink", read_namespace)
+        monkeypatch.setenv("TMPDIR", str(tmp_path))
+        monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "")
+        raw = capture.collect_discovery(dict(profile="cpu", scratch_root=str(tmp_path)), {"dependencies": []}, None)
+>       assert raw["probe_errors"] == [] and raw["cgroups"] == native["cgroups"]
+E       AssertionError: assert (['cgroup ance.../1/ns/cgroup'] == []
+E         
+E         Left contains one more item: 'cgroup ancestry: /proc/1/ns/cgroup'
+E         Use -v to get more diff)
+
+runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/frozen/test_native_linux_capacity.py:187: AssertionError
+=========================== short test summary info ============================
+FAILED runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/frozen/test_native_linux_capacity.py::test_native_discovery_and_live_recheck_read_the_same_delegation
+1 failed in 0.14s

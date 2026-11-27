@@ -1,0 +1,41 @@
+{
+  "schema": "bac-hardware-validator-inventory-v1",
+  "authority": "Diagnostic trial on Nyx; registration exercise only, no formal grant",
+  "validators": [
+    {
+      "id": "p4-cuda-switch-v1",
+      "kinds": [
+        "cuda-unindexed-switch"
+      ],
+      "validator": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/verify_bac_hardware_v1.py",
+        "bytes": 168480,
+        "sha256": "19445f46a9bfa132dbc6b3160ec239715b0595f9c5199d49a97eb7e6a51c53e2"
+      },
+      "dependencies": [
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/final-tools/bac_hardware_protocol_v1.py",
+          "bytes": 36271,
+          "sha256": "3d92638cd7fde0af2852d508b9ed7952d38430d4d9c013b7c102f0b8225f5ad7"
+        }
+      ],
+      "contracts": [
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/declaration/case-contract.json",
+          "bytes": 1496,
+          "sha256": "c699a9a0409e2ae6cdfd76e38853b9e0129ea38b5b24ca6c953838bb21cdd5dd"
+        }
+      ],
+      "witness_schemas": [
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/declaration/witness-schema.json",
+          "bytes": 51,
+          "sha256": "1189b037bfcf7a698041d4c041362e8254f97a455130af317b456ba23bf4c08a"
+        }
+      ],
+      "evidence_classes": [
+        "real-cuda"
+      ]
+    }
+  ]
+}

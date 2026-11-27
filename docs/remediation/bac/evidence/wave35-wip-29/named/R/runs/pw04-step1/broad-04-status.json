@@ -1,0 +1,12 @@
+{
+  "start": "2026-11-22T14:12:24.236888+00:00",
+  "end": "2026-11-22T14:29:13.201347+00:00",
+  "returncode": 2,
+  "tree": "dc133ece51f5fa1fae05c046a2c0932b1190e080",
+  "verified_source_files": 1032,
+  "verified_configs": 573,
+  "sha256": {
+    "broad-04.log": "105d5058e510bd663bc5ff80433e071eca49c06a1250f569134f1e2eb8f7015a",
+    "broad-04.xml": "21fcf65847a8f313abc2f7b51b9db7f8248c6c48161defef474bdfcf4b1588d7"
+  }
+}

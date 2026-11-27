@@ -1,0 +1,21 @@
+{
+  "role": "diagnostic_completion",
+  "spec": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/seven-poison/c1-poison-diagnostic-completion-spec.json",
+  "spec_sha256": "b12f21baa7a3375c9522e3088d8283f6c295618a38061f06ef82674fdc7ebf3e",
+  "argv": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/python",
+    "-B",
+    "/home/john/bac-review-2026-11-01/qualification/run_bac_cold_checks_locked.py",
+    "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/seven-poison/c1-poison-diagnostic-completion-spec.json"
+  ],
+  "start_utc": "2026-11-27T17:16:52.429131+00:00",
+  "environment_delta": {
+    "BAC_PARENT_C1_POISON_CASE": "diagnostic_completion"
+  },
+  "orchestrator_pid": 106,
+  "script_sha256": "5b74a7f0f1a393829079579aa64ee663bb8f58ef363680c24ecd457eb40c4f24",
+  "launcher_pid": 405,
+  "launcher_start_ticks": 123680076,
+  "exit_code": 0,
+  "end_utc": "2026-11-27T17:16:57.979909+00:00"
+}

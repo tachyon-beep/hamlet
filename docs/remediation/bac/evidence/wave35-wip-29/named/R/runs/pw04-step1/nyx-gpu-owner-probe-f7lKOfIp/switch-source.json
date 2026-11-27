@@ -1,0 +1,10 @@
+{
+  "source_root": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/switch-source",
+  "base_application_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "trial_tree": "5662b7cd3e799eb2a0389544775fedec35181021",
+  "trial_commit": "ee0bcf1ef190fa9a47edfd4cd2626dfcdcd520d3",
+  "delta": [
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py"
+  ],
+  "scope": "Separate partial working directory materializes all src files and the trial owner; Git objects retain the full candidate tree."
+}

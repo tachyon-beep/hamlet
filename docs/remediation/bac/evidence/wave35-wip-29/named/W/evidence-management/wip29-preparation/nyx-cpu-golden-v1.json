@@ -1,0 +1,336 @@
+{
+  "candidate_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "named_inputs": [
+    {
+      "bytes": 233861,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/candidate.json",
+      "root": "R",
+      "sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a"
+    },
+    {
+      "bytes": 233870,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/candidate.json",
+      "root": "R",
+      "sha256": "78ec90336d062aeaf96c1b06ea8566a988bcf2d3e80d01795dde31b868453fa4"
+    },
+    {
+      "bytes": 7113,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/cpu-golden-assessment.json",
+      "root": "R",
+      "sha256": "42d9127e31580e0a87fad195f6d794e6d37954c021a659d273177861812e735f"
+    },
+    {
+      "bytes": 1170,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/failed-verification-02.log",
+      "root": "R",
+      "sha256": "1d7d4716718cb97ed98b2f34ef055372fda0a343654c2ec0526b44a40f32ea92"
+    },
+    {
+      "bytes": 1851,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-02/root-launch-authorization.json",
+      "root": "R",
+      "sha256": "15897e0baebc8caee3e4da22f571689f43a52c54862e73129ec066e590f1a966"
+    },
+    {
+      "bytes": 459,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-02/service-start.json",
+      "root": "R",
+      "sha256": "f34ffbffb9d9332370c614190025f2e281dd5cca3c67f1b2966ecc904c437b70"
+    },
+    {
+      "bytes": 996,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/allocation.json",
+      "root": "R",
+      "sha256": "d605c593040121c46c8b6d0120df50d3cf56b1f4b8c731fe5faa55cc35abdafa"
+    },
+    {
+      "bytes": 202,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/availability.json",
+      "root": "R",
+      "sha256": "ddf958899f8ce96ac3d2c60fbd9b0323315f513485e806a44584dad712d497c5"
+    },
+    {
+      "bytes": 246,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/capture.log",
+      "root": "R",
+      "sha256": "b5d98bd727c1ea4481d45da8d2c3227cb9b73a2628ae6350077de388174d23b9"
+    },
+    {
+      "bytes": 430424,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/cpu-bound.json",
+      "root": "R",
+      "sha256": "2636312edc11fa7f24e13b2bbb7575dc6ef5d01761a1eed6d7878fc16166d498"
+    },
+    {
+      "bytes": 922,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/freeze.json",
+      "root": "R",
+      "sha256": "e7849c167a6ae4a89405884fb966e9295d4ea12701a4e56511a5f0dc47c74aab"
+    },
+    {
+      "bytes": 1433,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/process-custody-contract.json",
+      "root": "R",
+      "sha256": "31ba41178b76badba416554ce9a9c50bb9bc8e1109e36cacd83caf4febc6ad66"
+    },
+    {
+      "bytes": 1432,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/required-cases-contract.json",
+      "root": "R",
+      "sha256": "00a62121ba1ac65e0d8c985ed39ccef236afe7fefb1b287540e02b07a5d2b4ee"
+    },
+    {
+      "bytes": 4845,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/reservation-basis.json",
+      "root": "R",
+      "sha256": "6135496ccba0b422987e5c1cc05a42ef23e14571a9ff1191891bd4d1d7a24957"
+    },
+    {
+      "bytes": 1851,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/root-launch-authorization.json",
+      "root": "R",
+      "sha256": "3b1f6ca3545a9eec5f4fbd91a1a3ea3449f460ae40a89f0e596e4913573b0750"
+    },
+    {
+      "bytes": 836,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/runner-exit.json",
+      "root": "R",
+      "sha256": "65c11a17f20533c3d35f1f21b546e7ca2e5a9cb06d13e4aaaaf1f4d65c52ef97"
+    },
+    {
+      "bytes": 459,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/service-end.json",
+      "root": "R",
+      "sha256": "4764169fd39dc6a0b293b4443be896703dde410721d9e9f409fbc7a7ea40ec32"
+    },
+    {
+      "bytes": 459,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/service-start.json",
+      "root": "R",
+      "sha256": "0e65826cea161083e9926a9d42bb1a4e6c486801526643026a62256b56bfc66c"
+    },
+    {
+      "bytes": 1431,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/source-freeze-contract.json",
+      "root": "R",
+      "sha256": "97cef6210ba0de6d072def6de89ed9eb8d284e75b91f5aac180c67764263b1a3"
+    },
+    {
+      "bytes": 428913,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/source-grant.json",
+      "root": "R",
+      "sha256": "1cbd7e411d3da86a37fffbc998f4edab6df25715b93372b5c93373844bad5cfe"
+    },
+    {
+      "bytes": 177,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/independent-03.log",
+      "root": "R",
+      "sha256": "e46454e68261596d08204f6544c81760c88847518d45429142a60b6ea75cff23"
+    },
+    {
+      "bytes": 804,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/probe-config.log",
+      "root": "R",
+      "sha256": "96402630bfdf2048be5f3a2fa64756c180add7d8144c70aad59363c6ec78cdaa"
+    },
+    {
+      "bytes": 626,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-02/result.json",
+      "root": "R",
+      "sha256": "4078fa85970bca45dcb76f05d934ea41d53a269b040e58c2f2a6406cddc7fc68"
+    },
+    {
+      "bytes": 257439,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/discovery-command.json",
+      "root": "R",
+      "sha256": "397f4fdf6d2d466a6b010f0970f0457ee290c0e6846ffa7eeb729445a5a3c9cb"
+    },
+    {
+      "bytes": 258501,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/discovery.json",
+      "root": "R",
+      "sha256": "58f4d798d99da2ee68ee22288660c37cf61ffd1a3c1ea445c9431c2df5b7316d"
+    },
+    {
+      "bytes": 626,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/result.json",
+      "root": "R",
+      "sha256": "e4b17fb4bb441037b119fce520100b9665e4a2f05b4f10af7e8a9a34a5cbdcf5"
+    },
+    {
+      "bytes": 4278,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/source-after-git.json",
+      "root": "R",
+      "sha256": "faab4acfa4003af1da0272688f27924752993c9c333e3bee7ea07f004f5c6498"
+    },
+    {
+      "bytes": 428067,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/source-after.json",
+      "root": "R",
+      "sha256": "648e7e99524fd79713db76f2082754f5501d652d8586a61adf3768839a44bcec"
+    },
+    {
+      "bytes": 4278,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/source-before-git.json",
+      "root": "R",
+      "sha256": "73ac2b5db147ad4b64a69300408180d43ce1bb9535d832273de6c186e9d9d82e"
+    },
+    {
+      "bytes": 428067,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/source-before.json",
+      "root": "R",
+      "sha256": "9b7498cc9e1a80728cb9364f6e6d773a32346c9b05b29442a3d7daf6edd21417"
+    },
+    {
+      "bytes": 10647,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/spec.json",
+      "root": "R",
+      "sha256": "6946547fcf969c6196f7e031347cc1eab487b97b9f3851dc2342d90f46cd296b"
+    },
+    {
+      "bytes": 2729,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/start.json",
+      "root": "R",
+      "sha256": "095382d047bfacbeaa529751d2a74e6d98fe900aba943172b92bf48fc6883424"
+    },
+    {
+      "bytes": 6155,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/controller-golden-compile-03/capture-custody.json",
+      "root": "R",
+      "sha256": "d5eaac5ca50442e51c0d728040c54ff71db7106986a65ae689ec933cbc11b990"
+    },
+    {
+      "bytes": 12009,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/golden-compile-03-independent-receipt.json",
+      "root": "R",
+      "sha256": "f1ca274b347f97c4481f4ed46dabc3d506d9b812990bd3ad46e92ef9d2ee6ee2"
+    },
+    {
+      "bytes": 12967,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/golden-compile-03-independent-receipt.json.components/.capture-footprint.json",
+      "root": "R",
+      "sha256": "1400af5c6f8893c776b9c7a46f13c71eea7e6cb36a49390ac55f8b852008dade"
+    },
+    {
+      "bytes": 1443,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/golden-compile-03-independent-receipt.json.components/classification.json",
+      "root": "R",
+      "sha256": "41f4cf28d3f3cfb890828e6132dc1ac1e6795fae2b1a1b73fdb129fa06de8afc"
+    },
+    {
+      "bytes": 3053,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/golden-compile-03-independent-receipt.json.components/process-custody.json",
+      "root": "R",
+      "sha256": "4bb933901c99b7a7af3ed1e0b0a9556e45aa943543cda360337dde03bdbe38a9"
+    },
+    {
+      "bytes": 3051,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/golden-compile-03-independent-receipt.json.components/required-cases.json",
+      "root": "R",
+      "sha256": "7cc6505fc0d5c6494285a16d52f060cfa4afeb02ccbaf735a8261e9dea688932"
+    },
+    {
+      "bytes": 3049,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/golden-compile-03-independent-receipt.json.components/source-freeze.json",
+      "root": "R",
+      "sha256": "fddc7796a539b6f0b4f47b709ab10f522963f34f9315269a2e265f85600e641e"
+    },
+    {
+      "bytes": 3002,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-02/golden-compile/result.json",
+      "root": "R",
+      "sha256": "dcaf4bb8f0db15a8dd66427e43a7e456918df6fbcba37adf2e2913c1f73b3e1f"
+    },
+    {
+      "bytes": 2657,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-03/golden-compile/command.json",
+      "root": "R",
+      "sha256": "11ae457af938c1b97a0fc6ca23472763a31436d4936ecdde7f52c8f7f04237d4"
+    },
+    {
+      "bytes": 1857,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-03/golden-compile/common-8e7cd0c8d5a79ae6808735655ef980cca9ebe8c71b34ba8b42b2940cf5199c11-evidence.json",
+      "root": "R",
+      "sha256": "b5bd2f0cb315d617f46c43064c78efb14ed07729416f7a1f535d56a667a91447"
+    },
+    {
+      "bytes": 1860,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-03/golden-compile/common-97402637205cbc5e4724dcbdf0d4ca96d748711a60fca2f8879543c703b2874d-evidence.json",
+      "root": "R",
+      "sha256": "f5cd88941336b9f7f0e66983343f89c1bbd4e97acd5567a63f6993c1d48a7d4e"
+    },
+    {
+      "bytes": 1863,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-03/golden-compile/common-f47933e378fe59aebbb50bb6f10b78a5e5761a197746ea6297391071cd8ecd03-evidence.json",
+      "root": "R",
+      "sha256": "e9816b3d2878b7e8602bfbe899c7dced2da86000bc1bf4e52dd79e1b49406ef3"
+    },
+    {
+      "bytes": 12946,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-03/golden-compile/result.json",
+      "root": "R",
+      "sha256": "9ab6887231341846cecf889df734d65aee6dd8185fd275bc28168521fca589df"
+    },
+    {
+      "bytes": 471555,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-03/seal.json",
+      "root": "R",
+      "sha256": "531a9e47c065539fa5306628e3957510d1b2f3416632486d8fb286bea364a8eb"
+    },
+    {
+      "bytes": 1018,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-03/start.json",
+      "root": "R",
+      "sha256": "1e05298be16b4ef8636e51d7a47d45f9243f6f39905571ebdd47c8f947bd5946"
+    },
+    {
+      "bytes": 3498,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/red-actual.log",
+      "root": "R",
+      "sha256": "cbb3834c098b6b555065d64dbf22ea97a6aab57f5cc9d09975a6ef345b920442"
+    },
+    {
+      "bytes": 158188,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source/.superpowers/hardware-tools/verify_bac_hardware_v1.py",
+      "root": "R",
+      "sha256": "f0aa44ffbd7fa0870a54904ce3bc8245fea29a6d59a17ba3b256ec1365c6fb5f"
+    },
+    {
+      "bytes": 16185,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/suite.xml",
+      "root": "R",
+      "sha256": "5832367777b4657ca4263a375150f1c216903a52c5c85c14f429c0beefbde393"
+    },
+    {
+      "bytes": 2106,
+      "path": "runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/tool-inventory.json",
+      "root": "R",
+      "sha256": "5c1d2ef8a2cfbed3b87aee83b1455c891900dbb9e73409a9d29ee67fd254cf95"
+    },
+    {
+      "bytes": 1162,
+      "path": "runs/pw04-step1/nyx-ff03-cpu-golden-slMhghPE/golden-compile-01/capture-exit.json",
+      "root": "R",
+      "sha256": "20e6afda9d0245c3c66e548f4175a378810e28a065978c8df49c2208bf27c043"
+    },
+    {
+      "bytes": 1830,
+      "path": "runs/pw04-step1/nyx-ff03-cpu-golden-slMhghPE/golden-compile-01/root-launch-authorization.json",
+      "root": "R",
+      "sha256": "7109f55fa6d361863ef8df1fb233b1a69267aaf48ffd7500e2855e6c5749fdd5"
+    },
+    {
+      "bytes": 459,
+      "path": "runs/pw04-step1/nyx-ff03-cpu-golden-slMhghPE/golden-compile-01/service-start.json",
+      "root": "R",
+      "sha256": "0f2731ab7ad9bd8485a97133bb4a7bed12b53695630a40912cc00f76307fb94a"
+    },
+    {
+      "bytes": 902,
+      "path": "runs/pw04-step1/nyx-ff03-cpu-golden-slMhghPE/qualification/native-cpu/capture-golden-compile-01/result.json",
+      "root": "R",
+      "sha256": "b00dd385d410a6c040764ecfa2c227ab86fd73212e849a17e19cd301e5707060"
+    }
+  ],
+  "scope": "Nyx CPU golden compile: one pytest case in an admitted systemd CPU service. Successful terminal attempt 03 with P1/P2/P4, and capture or verification failures on 01 and 02. No physical CUDA or host-wide exclusivity classification in this CPU receipt."
+}

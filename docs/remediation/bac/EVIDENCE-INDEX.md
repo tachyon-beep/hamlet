@@ -1,5 +1,13 @@
 # BAC evidence index
 
+## 2026-11-28 — WIP29 on Nyx
+
+**PW04 remains on hold.** Astra approved publication of R176 on tree `ff03cf36c2a5ed09431454418374f2b0e3ea068d`. The broad CPU run passed 11,384 tests with 28 skipped and 89.36% branch-inclusive coverage. The standing CPU run passed 11,390 with 28 skipped. The selections share 11,412 cases. All 15 cold jobs passed independent verification, and Nyx qualified for the single CPU golden compile. [WIP29 record](evidence/wave35-wip-29.json) · [Selection plan](evidence/wave35-wip-29/selection-plan.json)
+
+Two of 14 real-GPU follow-up tests failed. All ten historical CPU matrix runs ended before their required horizon, and three shorter cross-version diagnostics failed. The checkpoint retains these results and the seven outstanding formal CUDA duties. Package status is 28 of 66 qualified. The remote recovery branch was still at base `e9ac0ddee` at preflight. [Terminal receipt](evidence/wave35-wip-29/checkpoint-receipt.json)
+
+## Historical November handoff
+
 **Hardware migration, 2026-11-19:** [Curated recovery instructions](hardware-migration-2026-11-19/README.md) preserve useful plans, decisions, tools and exact published-evidence mappings without bulk scratch data. The [oracle scope decision is now approved](hardware-migration-2026-11-19/ORACLE-APPROVAL.md); implementation remains paused until John directs resumption. This is durability work only, not new package qualification.
 
 **PAUSED — user quota request after R175.** Finish only the in-flight WIP28 checkpoint; no further implementation or qualification until John resumes. PW04 and final acceptance gates remain open.

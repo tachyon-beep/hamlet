@@ -1,0 +1,24 @@
+from datetime import datetime, UTC
+from pathlib import Path
+import subprocess
+import hashlib
+import json
+import os
+
+d=Path(__file__).resolve().parent
+a=d.parent
+old=a.parent/"nyx-replay-format-diagnostic-dl1O39ih"
+def digest(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+for name in ("ruff", "black-package", "compiler", "defaults", "expression-doc", "mypy"):
+    template=old/"ci-static"/(name+".json")
+    orig=json.loads(template.read_bytes())
+    args=[arg.replace(str(old),str(a)) for arg in orig["args"]]
+    start=datetime.now(UTC).isoformat()
+    with (d/(name+".log")).open("xb") as stream:
+        process=subprocess.Popen(args,cwd=a/"source",env={**os.environ,"CUDA_VISIBLE_DEVICES":"","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1","OPENBLAS_NUM_THREADS":"1"},stdout=stream,stderr=subprocess.STDOUT)
+        rc=process.wait()
+    record=dict(tree=json.loads((a/"candidate.json").read_bytes())["candidate_tree"],manifest_sha256=digest(a/"candidate.json"),args=args,cwd=str(a/"source"),start=start,end=datetime.now(UTC).isoformat(),pid=process.pid,exit_code=rc,log_sha256=digest(d/(name+".log")),template_sha256=digest(template))
+    with (d/(name+".json")).open("x") as stream:
+        json.dump(record,stream,indent=2)
+    print(name,rc,flush=True)

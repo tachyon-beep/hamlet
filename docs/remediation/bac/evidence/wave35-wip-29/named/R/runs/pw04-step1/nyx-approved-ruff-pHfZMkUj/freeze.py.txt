@@ -1,0 +1,32 @@
+from pathlib import Path
+import hashlib, json, shutil, subprocess, sys
+a=Path(__file__).resolve().parent
+b=Path(sys.argv[1]).resolve()
+r=a/"source"
+def git(*args,cwd=None):
+    return subprocess.check_output(["git",*args],cwd=cwd)
+m=json.loads((b/"candidate.json").read_text().replace(str(b),str(a)))
+git("clone","--quiet","--shared","--no-checkout",".",str(r))
+git("checkout","--quiet","--detach",m["base_commit"],cwd=r)
+git("apply","--index",str(a.parent/"PW04-candidate-04.patch"),cwd=r)
+assert git("write-tree",cwd=r).strip()==b"dc133ece51f5fa1fae05c046a2c0932b1190e080"
+with (a/"repair.patch").open("xb") as f:
+    f.write(git("diff","--binary","HEAD","--",".",":(exclude)tools/bac_hardware"))
+    for name in git("ls-files","--others","--exclude-standard","--","src","tests").decode().splitlines():
+        result=subprocess.run(["git","diff","--no-index","--binary","/dev/null",name],stdout=f)
+        assert result.returncode==1
+git("apply","--index",str(a/"repair.patch"),cwd=r)
+m["candidate_tree"]=git("write-tree",cwd=r).decode().strip()
+(a/"source-tree").write_text(m["candidate_tree"]+"\n")
+m["checked_paths"]=sorted(set(m["checked_paths"])|set(git("diff","--cached","--name-only","--diff-filter=ACMRT","HEAD",cwd=r).decode().splitlines()))
+m["worktree_registry"]=git("worktree","list","--porcelain",cwd=r).decode()
+for k in ("source_files","configs","artifacts"):
+    paths=set(m[k])
+    if k=="source_files":
+        paths.update(m["checked_paths"])
+    m[k]={p:hashlib.sha256((r/p).read_bytes()).hexdigest() for p in sorted(paths) if (r/p).is_file()}
+(a/"candidate.json").write_text(json.dumps(m,indent=2)+"\n")
+(a/"cold-spec.json").write_text((b/"cold-spec.json").read_text().replace(str(b),str(a)))
+for name in ("check-cold.py","run-broad.py","reconcile-terminal.py"):
+    shutil.copyfile(b/name,a/name)
+print(m["candidate_tree"])

@@ -1,0 +1,30 @@
+diff --git a/docs/remediation/bac/hardware-migration-2026-11-19/restore.py b/docs/remediation/bac/hardware-migration-2026-11-19/restore.py
+index fce889766..c0f20860b 100644
+--- a/docs/remediation/bac/hardware-migration-2026-11-19/restore.py
++++ b/docs/remediation/bac/hardware-migration-2026-11-19/restore.py
+@@ -3,9 +3,9 @@
+ import argparse
+ import hashlib
+ import json
+-from pathlib import Path
+ import shutil
+ import subprocess
++from pathlib import Path
+ 
+ 
+ def digest(path):
+diff --git a/pyproject.toml b/pyproject.toml
+index ec80971c1..cf779b0db 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -103,6 +103,10 @@ extend-exclude = ["review-2026-10-24", "rereview-2026-10-31"]
+ [tool.ruff.lint]
+ select = ["E", "F", "I", "N", "W", "UP"]
+ 
++# Preserve the line wrapping in the hash-verified recovery copy.
++[tool.ruff.lint.per-file-ignores]
++"docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/build_acceptance.py" = ["E501"]
++
+ [tool.mypy]
+ python_version = "3.13"
+ warn_return_any = true

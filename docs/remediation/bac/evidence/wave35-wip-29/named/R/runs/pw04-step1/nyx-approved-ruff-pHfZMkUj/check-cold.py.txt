@@ -1,0 +1,37 @@
+from datetime import UTC, datetime
+from pathlib import Path
+import hashlib
+import json
+import subprocess
+import sys
+
+a = Path(__file__).resolve().parent
+spec = a / "cold-spec.json"
+tools = Path.home() / "bac-review-2026-11-01/qualification"
+start = datetime.now(UTC).isoformat()
+with (a/"cold-launch.log").open("xb") as stream:
+    code = subprocess.run([sys.executable,tools/"run_bac_cold_checks_locked.py",spec], stdout=stream, stderr=subprocess.STDOUT).returncode
+jobs = []
+for index, job in enumerate(json.loads(spec.read_bytes())["jobs"]):
+    name = job["name"]
+    result_path = a / "cold" / (name+"-result.json")
+    if not result_path.exists():
+        jobs.append({"name":name,"status":"missing result"})
+        continue
+    result = json.loads(result_path.read_bytes())
+    if result["exit_code"]:
+        jobs.append({"name":name,"status":"failed","exit":result["exit_code"]})
+        continue
+    check = subprocess.run([sys.executable,tools/"verify_bac_run.py",spec,str(index)],capture_output=True)
+    with (a/(name+"-verify.log")).open("xb") as stream:
+        stream.write(check.stdout+check.stderr)
+    row = {"name":name,"verifier_exit":check.returncode}
+    if check.returncode == 0:
+        receipt = a/"cold"/(name+"-custody.json")
+        record = json.loads(receipt.read_bytes())
+        assert record == json.loads(check.stdout) and record["job"] == name
+        assert result["command"][1:] == job["args"]
+        row.update(counts=record["counts"],receipt_sha256=hashlib.sha256(receipt.read_bytes()).hexdigest())
+    jobs.append(row)
+with (a/"cold-summary.json").open("x") as stream:
+    json.dump(dict(start=start,end=datetime.now(UTC).isoformat(),launcher_exit=code,jobs=jobs),stream,indent=2)

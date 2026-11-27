@@ -1,0 +1,199 @@
+"""External historical-side trace producer for oracle-2026-08-17.
+
+Lane IDs declare the ordered association with the tagged environment's physical agent rows.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import hashlib
+import json
+import sys
+import traceback
+from pathlib import Path
+
+import numpy as np
+import torch
+
+import townlet
+from townlet.determinism import seed_all
+from townlet.environment.vectorized_env import VectorizedHamletEnv
+from townlet.universe.compiler import UniverseCompiler
+
+TRACE_FORMAT_VERSION = 4
+SCENARIO_POLICY = "legal-actions-exact-horizon-v1"
+
+
+def collect_provenance_hashes(universe: object) -> dict[str, str | None]:
+    """Every *_hash field on CompiledUniverse, by reflection.
+
+    Reflection rather than a hardcoded list so the driver reports whatever
+    hash surface its OWN side actually has — a field added or removed by the
+    rebuild shows up as a key-set difference, which compare_traces flags.
+    """
+    return {f.name: getattr(universe, f.name) for f in dataclasses.fields(universe) if f.name.endswith("_hash")}  # type: ignore[arg-type]
+
+
+def run_trace(
+    *,
+    pack: str,
+    pack_root: str,
+    level: str,
+    num_agents: int,
+    world_ids: tuple[str, ...],
+    scenario_policy: str,
+    steps: int,
+    seed: int,
+    device: str,
+    out: Path,
+    actions_path: Path | None = None,
+) -> None:
+    """Trace one episode for exactly the requested number of physical vectors.
+
+    Seeded mode draws once per active lane in lane order from ascending legal
+    action IDs, using a separate CPU generator. Terminal lanes carry WAIT
+    transport values. Scripted mode preserves each vector verbatim and refuses
+    illegal active-lane actions. Both modes refuse an early all-terminal trace.
+    """
+    if scenario_policy != SCENARIO_POLICY:
+        raise ValueError(f"unsupported oracle scenario policy {scenario_policy!r}")
+    if type(steps) is not int or steps < 1 or type(seed) is not int or seed < 0:
+        raise ValueError("steps must be positive and seed nonnegative")
+    if len(world_ids) != num_agents or not world_ids or any(type(world) is not str or not world for world in world_ids):
+        raise ValueError("world IDs must name each physical lane in order")
+    if len(set(world_ids)) != num_agents:
+        raise ValueError("world IDs must be unique")
+    torch_device = torch.device(device)
+    if torch_device.type == "cuda" and torch_device.index is None:
+        torch_device = torch.device("cuda", torch.cuda.current_device())
+    pack_directory = Path(pack_root).resolve()
+    logical_pack = Path(pack)
+    resolved_pack = (pack_directory / logical_pack).resolve()
+    if logical_pack.is_absolute() or not resolved_pack.is_relative_to(pack_directory):
+        raise ValueError("oracle pack must resolve inside its declared pack root")
+    universe = UniverseCompiler().compile(resolved_pack, primary_level=level, use_cache=False)
+    seed_all(seed)
+    env = VectorizedHamletEnv(
+        universe=universe,
+        level_name=level,
+        num_agents=num_agents,
+        device=torch_device,
+    )
+
+    scripted: np.ndarray | None = None
+    if actions_path is not None:
+        with np.load(actions_path, allow_pickle=False) as data:
+            if "actions" not in data:
+                raise ValueError(f"actions file {actions_path} has no 'actions' array")
+            scripted = np.asarray(data["actions"])
+        if scripted.shape != (steps, num_agents):
+            raise ValueError(f"actions shape {scripted.shape} != declared (steps={steps}, num_agents={num_agents})")
+        if not np.issubdtype(scripted.dtype, np.integer):
+            raise ValueError(f"actions dtype {scripted.dtype} is not integer")
+        if scripted.min() < 0 or scripted.max() >= env.action_dim:
+            raise ValueError(
+                f"actions contain values outside [0, action_dim={env.action_dim}): " f"min={int(scripted.min())}, max={int(scripted.max())}"
+            )
+
+    observation = env.reset()
+    obs_frames = [observation.cpu().numpy().copy()]
+    reward_frames: list[np.ndarray] = []
+    done_frames: list[np.ndarray] = []
+    action_frames: list[np.ndarray] = []
+    action_rng = torch.Generator(device="cpu").manual_seed(seed)
+    for index in range(steps):
+        active = ~env.dones
+        if not bool(active.any()):
+            raise ValueError(f"all worlds finished before requested step {index + 1} of {steps}")
+        legal = env.get_action_masks()
+        if scripted is None:
+            selected = []
+            for lane, is_active in enumerate(active.tolist()):
+                if not is_active:
+                    selected.append(env.action_ids["WAIT"])
+                    continue
+                allowed = legal[lane].nonzero().flatten().cpu()
+                choice = torch.randint(0, allowed.numel(), (), generator=action_rng)
+                selected.append(int(allowed[choice]))
+            actions = torch.tensor(selected, dtype=torch.int64, device=env.device)
+        else:
+            actions = torch.from_numpy(scripted[index].astype(np.int64)).to(env.device)
+            rejected = (active & ~legal.gather(1, actions[:, None]).flatten()).nonzero().flatten().tolist()
+            if rejected:
+                lane = rejected[0]
+                raise ValueError(
+                    f"illegal scripted action at step {index + 1}, "
+                    f"lane {lane} ({world_ids[lane]!r}), action {int(actions[lane])}"
+                )
+        observations, rewards, dones, _ = env.step(actions, depletion_multiplier=1.0)
+        action_frames.append(actions.cpu().numpy().copy())
+        obs_frames.append(observations.cpu().numpy().copy())
+        reward_frames.append(rewards.cpu().numpy().copy())
+        done_frames.append(dones.cpu().numpy().copy())
+
+    meta = {
+        "format_version": TRACE_FORMAT_VERSION,
+        "scenario_policy": scenario_policy,
+        "world_ids": list(world_ids),
+        "params": {
+            "pack": pack,
+            "level": level,
+            "num_agents": num_agents,
+            "steps": steps,
+            "seed": seed,
+            "device": device,
+        },
+        "hashes": collect_provenance_hashes(universe),
+        "code_root": str(Path(townlet.__file__).resolve().parent.parent),
+        "pack_root": str(pack_directory),
+        "action_source": (
+            "seeded-random" if scripted is None else "scripted:" + hashlib.sha256(scripted.astype(np.int64).tobytes()).hexdigest()[:16]
+        ),
+    }
+    np.savez_compressed(
+        out,
+        obs=np.stack(obs_frames).astype(np.float32),
+        rewards=np.stack(reward_frames).astype(np.float32),
+        dones=np.stack(done_frames).astype(bool),
+        actions=np.stack(action_frames).astype(np.int64),
+        meta=np.array(json.dumps(meta)),
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Produce one differential-harness trace.")
+    parser.add_argument("--pack", required=True, help="logical pack path, resolved against --pack-root")
+    parser.add_argument("--pack-root", required=True, help="this side's config root (the oracle side reads frozen fixtures)")
+    parser.add_argument("--level", required=True)
+    parser.add_argument("--num-agents", type=int, required=True)
+    parser.add_argument("--world-id", action="append", required=True, help="authored world ID, repeat in lane order")
+    parser.add_argument("--scenario-policy", choices=(SCENARIO_POLICY,), required=True)
+    parser.add_argument("--steps", type=int, required=True)
+    parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("--device", required=True, choices=("cpu", "cuda"))
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--actions", type=Path, default=None, help="npz with an 'actions' array to replay verbatim (scripted mode)")
+    args = parser.parse_args(argv)
+    try:
+        run_trace(
+            pack=args.pack,
+            pack_root=args.pack_root,
+            level=args.level,
+            num_agents=args.num_agents,
+            world_ids=tuple(args.world_id),
+            scenario_policy=args.scenario_policy,
+            steps=args.steps,
+            seed=args.seed,
+            device=args.device,
+            out=args.out,
+            actions_path=args.actions,
+        )
+    except Exception:  # noqa: BLE001 — boundary: full traceback to stderr, nonzero exit
+        traceback.print_exc()
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

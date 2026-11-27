@@ -1,0 +1,522 @@
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  0%]
+..................................EEEEEEEEEEEEEEEE.................E.... [  1%]
+E....E......E......E....E.E.E.......E.EEEEE.E.EE.EEEEEEE.EEEEEEEEE...... [  1%]
+F.........EEEE...............................F.........
+==================================== ERRORS ====================================
+_ ERROR at setup of TestPopulationCheckpointSchema.test_population_version_requires_an_exact_integer_before_mutation[True] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_optimizer_and_scheduler_invalid_configuration_refuses_whole_state_before_mutation[optimizer-negative-lr] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_optimizer_and_scheduler_invalid_configuration_refuses_whole_state_before_mutation[optimizer-invalid-betas] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_optimizer_and_scheduler_invalid_configuration_refuses_whole_state_before_mutation[scheduler-gamma] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_optimizer_and_scheduler_invalid_configuration_refuses_whole_state_before_mutation[scheduler-step-size] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_population_materializes_replay_restore_exactly_once _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_nested_replay_and_runtime_width_refuse_before_any_population_mutation[replay-kind] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_nested_replay_and_runtime_width_refuse_before_any_population_mutation[replay-version] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_nested_replay_and_runtime_width_refuse_before_any_population_mutation[replay-width] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_nested_replay_and_runtime_width_refuse_before_any_population_mutation[current-env-width] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_per_wrong_kind_refuses_before_any_population_mutation _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_producer_emits_exact_current_key_sets _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_validator_is_public_non_mutating_and_refuses_network_shape_mismatch _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_network_dtype_mismatch_before_any_population_mutation _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_invalid_optimizer_before_network_mutation _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_validator_refuses_boolean_optimizer_parameter_id _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_exploration_configuration_mismatch_before_mutation _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_invalid_counter_before_any_population_mutation[total_steps] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_invalid_counter_before_any_population_mutation[training_step_counter] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_top_level_key[exploration_state] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_top_level_key[optimizer] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_top_level_key[q_network] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_top_level_key[replay_buffer] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_top_level_key[scheduler] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_top_level_key[target_network] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_top_level_key[total_steps] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_top_level_key[training_step_counter] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_top_level_key[universe_metadata] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_top_level_key[version] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_unknown_top_level_key _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_universe_metadata_key[action_dim] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_universe_metadata_key[meter_count] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_universe_metadata_key[meter_names] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_universe_metadata_key[obs_dim] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_universe_metadata_key[observation_schema_hash] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_every_missing_universe_metadata_key[version] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_unknown_universe_metadata_key _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_validates_every_universe_metadata_value[meter-names] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_validates_every_universe_metadata_value[bar-version] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_null_mandatory_state[target_network] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_null_mandatory_state[replay_buffer] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_null_mandatory_state[exploration_state] _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_scheduler_state_when_current_scheduler_is_absent _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_refuses_null_scheduler_when_current_scheduler_exists _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestPopulationCheckpointSchema.test_loader_restores_counters_and_exploration_exactly _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+__________ ERROR at setup of test_brain_config_none_raises_valueerror __________
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+___________ ERROR at setup of test_token_spec_none_raises_valueerror ___________
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+____ ERROR at setup of test_token_spec_missing_attribute_raises_valueerror _____
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+___ ERROR at setup of test_device_mismatch_in_step_all_raises_runtime_error ____
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestRewardComponentWiring.test_components_extracted_from_info_dict _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestRewardComponentWiring.test_reward_tensor_created_with_components _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestRewardComponentWiring.test_tensorboard_logging_called_when_components_present _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+_ ERROR at setup of TestRewardComponentWiring.test_episode_container_has_component_keys _
+[gw3] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+/home/john/hamlet/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:924: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+tests/test_townlet/_fixtures/training.py:40: in adversarial_curriculum
+    return AdversarialCurriculum(
+E   TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'
+=================================== FAILURES ===================================
+______ test_declared_non_money_costs_gate_the_live_interaction[0.0-True] _______
+[gw0] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+tests/test_townlet/integration/test_affordance_interaction_gating_runtime.py:96: in test_declared_non_money_costs_gate_the_live_interaction
+    env = _env(pack)
+          ^^^^^^^^^^
+tests/test_townlet/integration/test_affordance_interaction_gating_runtime.py:54: in _env
+    env = VectorizedHamletEnv(universe=universe, level_name=LEVEL, num_agents=num_agents, device=torch.device("cpu"))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: VectorizedHamletEnv.__init__() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'
+______ test_declared_non_money_costs_gate_the_live_interaction[0.9-False] ______
+[gw0] linux -- Python 3.13.15 /tmp/hamlet-pw04-candidate-03-dhxnyynt/.venv/bin/python
+tests/test_townlet/integration/test_affordance_interaction_gating_runtime.py:96: in test_declared_non_money_costs_gate_the_live_interaction
+    env = _env(pack)
+          ^^^^^^^^^^
+tests/test_townlet/integration/test_affordance_interaction_gating_runtime.py:54: in _env
+    env = VectorizedHamletEnv(universe=universe, level_name=LEVEL, num_agents=num_agents, device=torch.device("cpu"))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: VectorizedHamletEnv.__init__() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'
+------ generated xml file: /home/john/hamlet/runs/pw04-step1/broad-03.xml ------
+=========================== short test summary info ============================
+FAILED tests/test_townlet/integration/test_affordance_interaction_gating_runtime.py::test_declared_non_money_costs_gate_the_live_interaction[0.0-True]
+FAILED tests/test_townlet/integration/test_affordance_interaction_gating_runtime.py::test_declared_non_money_costs_gate_the_live_interaction[0.9-False]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_population_version_requires_an_exact_integer_before_mutation[True]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_optimizer_and_scheduler_invalid_configuration_refuses_whole_state_before_mutation[optimizer-negative-lr]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_optimizer_and_scheduler_invalid_configuration_refuses_whole_state_before_mutation[optimizer-invalid-betas]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_optimizer_and_scheduler_invalid_configuration_refuses_whole_state_before_mutation[scheduler-gamma]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_optimizer_and_scheduler_invalid_configuration_refuses_whole_state_before_mutation[scheduler-step-size]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_population_materializes_replay_restore_exactly_once
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_nested_replay_and_runtime_width_refuse_before_any_population_mutation[replay-kind]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_nested_replay_and_runtime_width_refuse_before_any_population_mutation[replay-version]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_nested_replay_and_runtime_width_refuse_before_any_population_mutation[replay-width]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_nested_replay_and_runtime_width_refuse_before_any_population_mutation[current-env-width]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_per_wrong_kind_refuses_before_any_population_mutation
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_producer_emits_exact_current_key_sets
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_validator_is_public_non_mutating_and_refuses_network_shape_mismatch
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_network_dtype_mismatch_before_any_population_mutation
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_invalid_optimizer_before_network_mutation
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_validator_refuses_boolean_optimizer_parameter_id
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_exploration_configuration_mismatch_before_mutation
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_invalid_counter_before_any_population_mutation[total_steps]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_invalid_counter_before_any_population_mutation[training_step_counter]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_top_level_key[exploration_state]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_top_level_key[optimizer]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_top_level_key[q_network]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_top_level_key[replay_buffer]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_top_level_key[scheduler]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_top_level_key[target_network]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_top_level_key[total_steps]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_top_level_key[training_step_counter]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_top_level_key[universe_metadata]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_top_level_key[version]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_unknown_top_level_key
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_universe_metadata_key[action_dim]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_universe_metadata_key[meter_count]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_universe_metadata_key[meter_names]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_universe_metadata_key[obs_dim]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_universe_metadata_key[observation_schema_hash]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_every_missing_universe_metadata_key[version]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_unknown_universe_metadata_key
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_validates_every_universe_metadata_value[meter-names]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_validates_every_universe_metadata_value[bar-version]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_null_mandatory_state[target_network]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_null_mandatory_state[replay_buffer]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_null_mandatory_state[exploration_state]
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_scheduler_state_when_current_scheduler_is_absent
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_refuses_null_scheduler_when_current_scheduler_exists
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_loader_restores_counters_and_exploration_exactly
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::test_brain_config_none_raises_valueerror
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::test_token_spec_none_raises_valueerror
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::test_token_spec_missing_attribute_raises_valueerror
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::test_device_mismatch_in_step_all_raises_runtime_error
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestRewardComponentWiring::test_components_extracted_from_info_dict
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestRewardComponentWiring::test_reward_tensor_created_with_components
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestRewardComponentWiring::test_tensorboard_logging_called_when_components_present
+ERROR tests/test_townlet/unit/population/test_vectorized_population.py::TestRewardComponentWiring::test_episode_container_has_component_keys
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! KeyboardInterrupt !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+/home/john/.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/threading.py:363: KeyboardInterrupt
+(to show a full traceback on KeyboardInterrupt use --full-trace)
+2 failed, 216 passed, 53 errors in 121.85s (0:02:01)

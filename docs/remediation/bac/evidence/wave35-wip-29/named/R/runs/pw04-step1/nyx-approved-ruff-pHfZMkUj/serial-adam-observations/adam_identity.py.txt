@@ -1,0 +1,14 @@
+from pathlib import Path
+import json
+import os
+import sys
+
+def pytest_sessionfinish(session, exitstatus):
+    import torch
+    import townlet
+    row=dict(pid=os.getpid(),ppid=os.getppid(),boot_id=Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+             birth_ticks=Path("/proc/self/stat").read_text().rsplit(")",1)[1].split()[19],interpreter=sys.executable,
+             source=str(Path(townlet.__file__).resolve()),torch=torch.__version__,threads=torch.get_num_threads(),
+             xdist_worker=hasattr(session.config,"workerinput"),collected=session.testscollected,exitstatus=int(exitstatus))
+    with Path(os.environ["ADAM_OBSERVATION"]).open("x") as stream:
+        json.dump(row,stream)

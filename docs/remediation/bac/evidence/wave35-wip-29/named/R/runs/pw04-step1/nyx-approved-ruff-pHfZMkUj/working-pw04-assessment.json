@@ -1,0 +1,324 @@
+{
+  "disposition": "HOLD \u2014 working assessment for PW04; independent package decision pending",
+  "tested_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "base": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/candidate.json",
+    "sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a",
+    "bytes": 233861
+  },
+  "change_inventory": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/review-scope.json",
+    "sha256": "bb3f378c257d84ef75b6d0b4f643aa3ee773d709d96be8e6227eea222e8482ff",
+    "bytes": 83851
+  },
+  "governing_documents": [
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/NYX-HANDOFF.md",
+      "sha256": "edd30e106a7bbd596748ec734d38504d7953e2aae5e5e63b276805d634c018be",
+      "bytes": 3721
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md",
+      "sha256": "ff490a070d39d47f688be9c624fac4543d7d9359a87513f5ddbe0bb5ffaa8a70",
+      "bytes": 28911
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/NO-COMPAT-EXECUTION-AMENDMENT.md",
+      "sha256": "2a33daacf77c0e8823917a6e27cf3b3a1eb2bbd5a05e071a06010ada9405410d",
+      "bytes": 33740
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/EVIDENCE-PROCESS.md",
+      "sha256": "409d31fd8fecc91237d90f3424447cb812258f3b42699faca0d121008461ef75",
+      "bytes": 14570
+    }
+  ],
+  "named_causal_evidence": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/named-pw04-red-green.json",
+    "sha256": "03082ba849fd177079267ceb7bafdc3284c4104bb9aecca3e54fd9c51b5a5253",
+    "bytes": 6489
+  },
+  "named_current_instances": {
+    "test_local_clock_ignores_idle_vector_ticks": 6,
+    "test_backend_losses_and_quotas_are_world_local": 9,
+    "test_shared_runner_checkpoint_still_roundtrips": 4
+  },
+  "local_service": {
+    "cases": {
+      "tests": 266,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "exit": 0,
+    "evidence": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/local-service/execution.json",
+      "sha256": "ed2fa513f45abd4f315ee9c8c3300525945e4967ec9633c3d6a2acee45d38334",
+      "bytes": 1126
+    }
+  },
+  "standing": {
+    "counts": {
+      "passed": 11390,
+      "skipped": 28
+    },
+    "controller_and_workers": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/reconciliation.json",
+      "sha256": "d6c055f3947c1fffc29afb7316da934efbf452acd71d2983130baaa74ecb66ca",
+      "bytes": 4280
+    },
+    "postflight": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/source-postflight.json",
+      "sha256": "2262aca4a8564e351c565419c485b51073356d47bc09bf69a32348420d587e97",
+      "bytes": 454
+    }
+  },
+  "broad": {
+    "counts": {
+      "passed": 11384,
+      "skipped": 28
+    },
+    "coverage_percent": 89.363728122798,
+    "minimum": 70,
+    "result": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad-reconciliation.json",
+      "sha256": "d34dcb3086188e434b8251fc39fa5dd546ca64f876fab4cde8937ecdfc0430bf",
+      "bytes": 1602
+    },
+    "processes": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad-process-verification.json",
+      "sha256": "257a2516118b636ec8d37b7e376276560e5c43db54891ef2f30e7e8730794867",
+      "bytes": 1994
+    },
+    "selection_overlap": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/reconciliation.json",
+      "sha256": "d6c055f3947c1fffc29afb7316da934efbf452acd71d2983130baaa74ecb66ca",
+      "bytes": 4280
+    }
+  },
+  "handover_checks": {
+    "population-and-replay": {
+      "passed": 141
+    },
+    "handover-viewer-rng-transfer": {
+      "passed": 9
+    }
+  },
+  "cold": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/cold-summary.json",
+    "sha256": "81b20f5aafdb5861e1f1bd4a3d9aa32d825ca32a66fecdd497b0a54f20934f5d",
+    "bytes": 4638
+  },
+  "six_serial_adam": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/serial-adam-observations/summary.json",
+    "sha256": "64220d52643928daf6c7e3e05654378440e4e48fc4202094b548bc138112a42b",
+    "bytes": 18321
+  },
+  "seven_isolated_poison_roles": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/seven-poison/summary.json",
+    "sha256": "bdd8e4b11fec02ba8c455e6b19fab594f6459adc862fc668ee36dd04f0f5c29f",
+    "bytes": 657
+  },
+  "direct_poison_controls": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/direct-fault-controls/execution.json",
+    "sha256": "91dc2d4c2279bdff3f8add55d294f4d75e08fe26838012cf295bde1a4e5cc753",
+    "bytes": 3232
+  },
+  "reconstruction": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/reconstruction/result.json",
+    "sha256": "d50294bf01bc588e29b1bd0736d065f4fc832040e3a6700b38d447023634eb5a",
+    "bytes": 1120
+  },
+  "owner_criteria": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/owner-criterion-cases.json",
+    "sha256": "ee5a4cb6889d14833a24d09a9124194b7b61f38d198efa1446844984a2081392",
+    "bytes": 15844
+  },
+  "historical_component": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/astra-historical-review.json",
+    "sha256": "e5ebed47ea29942708db0054ad6d6f17e7a8736a6572b9deb2fd507a4776c77e",
+    "bytes": 8332
+  },
+  "real_cuda_selection": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/cuda-skipped-selection/result.json",
+    "sha256": "af90a708478bbe3a1061617e8f2e4d524fb8c0505df78ff53a64d98a49942987",
+    "bytes": 5204
+  },
+  "skip_dispositions": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/skip-disposition.json",
+    "sha256": "3dc5c4b27891acdbe882d5ee1c01f54639bf6907811fe19d5d38dc175c1660ca",
+    "bytes": 9260
+  },
+  "cpu_golden_qualification": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/cpu-golden-assessment.json",
+    "sha256": "42d9127e31580e0a87fad195f6d794e6d37954c021a659d273177861812e735f",
+    "bytes": 7113
+  },
+  "lint_review": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/astra-component-review.json",
+    "sha256": "cfff9c28b8ba51ecd044d26602f407f50baacc3f55484169cac703c3b693c5a8",
+    "bytes": 5773
+  },
+  "cpu_performance": {
+    "cases": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "exit": 0,
+    "evidence": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/cpu-perf/execution.json",
+      "sha256": "8a444ad6312e4f972548489f0165b59972c6a7470b80210e55170ba9a59aef41",
+      "bytes": 1169
+    }
+  },
+  "oracle_current": {
+    "cases": {
+      "tests": 264,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "exit": 0,
+    "evidence": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/oracle-current/execution.json",
+      "sha256": "ab3144120e3b7632eced071f9267fae3874b8496f4dcd08d2f2e7419f8eff077",
+      "bytes": 1331
+    }
+  },
+  "lane_recipes": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standalone-lanes/recipes/postflight.json",
+    "sha256": "450480835debbe2c017e717bcf90eb17c7afd4b313a11eb31e633eb930383bbc",
+    "bytes": 11563
+  },
+  "observer": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/observer/terminal.json",
+    "sha256": "ac5a36c0077b85377f3134b9fc3194aac43c7e50d37725f9459a6ce3f3d661f8",
+    "bytes": 1459
+  },
+  "static_guards": {
+    "ruff": {
+      "attempts": [
+        {
+          "status": 0,
+          "command": [
+            "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/ruff",
+            "check",
+            "."
+          ],
+          "evidence": {
+            "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/ci-static/ruff.json",
+            "sha256": "2df41f9f53f11be5f3786ccf1fc625c08e178acc1059412b27759271c0c4c80f",
+            "bytes": 648
+          }
+        }
+      ],
+      "terminal": 0
+    },
+    "black-package": {
+      "attempts": [
+        {
+          "status": 0,
+          "command": [
+            "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/black",
+            "--check",
+            "src",
+            "tests",
+            "scripts"
+          ],
+          "evidence": {
+            "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/ci-static/black-package.json",
+            "sha256": "40f26d8eaba6be603244f829fd840948b2f1bcf32cac0bcf595054019a0fc1a4",
+            "bytes": 682
+          }
+        }
+      ],
+      "terminal": 0
+    },
+    "mypy": {
+      "attempts": [
+        {
+          "status": 0,
+          "command": [
+            "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/mypy",
+            "src/townlet",
+            "--show-error-codes"
+          ],
+          "evidence": {
+            "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/ci-static/mypy.json",
+            "sha256": "f927cc7ec5a06d73dffb769d73e56d52f18ab28ebe2a1e34be13d1be36633544",
+            "bytes": 673
+          }
+        }
+      ],
+      "terminal": 0
+    },
+    "compiler": {
+      "attempts": [
+        {
+          "status": 0,
+          "command": [
+            "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/python",
+            "scripts/validate_compiler_cli.py"
+          ],
+          "evidence": {
+            "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/ci-static/compiler.json",
+            "sha256": "f8646293b2455b58c3cd5d0a28303e60c3a1071c576598292e41b2da3f76d449",
+            "bytes": 669
+          }
+        }
+      ],
+      "terminal": 0
+    },
+    "defaults": {
+      "attempts": [
+        {
+          "status": 0,
+          "command": [
+            "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/python",
+            "scripts/no_defaults_lint.py",
+            "src/townlet/",
+            "--whitelist",
+            ".defaults-whitelist.txt",
+            "--ratchet",
+            ".defaults-ratchet"
+          ],
+          "evidence": {
+            "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/ci-static/defaults.json",
+            "sha256": "3962d7b56e5f5e0f5a56cd06799a14db37eaa65ad56e6c6e2b4bc4a7fb795bfb",
+            "bytes": 777
+          }
+        }
+      ],
+      "terminal": 0
+    },
+    "expression-doc": {
+      "attempts": [
+        {
+          "status": 0,
+          "command": [
+            "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/python",
+            "scripts/gen_expression_functions_doc.py",
+            "--check"
+          ],
+          "evidence": {
+            "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/ci-static/expression-doc.json",
+            "sha256": "8ba20dd6e074da5bc96346ab7dc6a6492dbe259e245ce47d2b9eafb308727e1e",
+            "bytes": 692
+          }
+        }
+      ],
+      "terminal": 0
+    }
+  },
+  "scope_limits": [
+    "Standing, broad, cold, and owner selections overlap. No aggregate unique-pass sum.",
+    "See separately bound historical-side artifacts for the observed outcomes. Current-side tests establish no cross-version agreement.",
+    "Nyx CPU golden compile has an independently verified constrained-service receipt. Seven formal CUDA duties remain open.",
+    "Ruff passes on the exact candidate. The larger shared worktree reports 472 findings outside this tested application tree.",
+    "Review the cumulative consumer repair scope against the PW04 brief and its reviewed amendments. No terminal independent review, package commit, or new evidence-chain entry is recorded here."
+  ],
+  "publication_status": "Existing package accounting remains 28 of 66. Remaining packages and final source/CI/learning/hardware gates are open."
+}

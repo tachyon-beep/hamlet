@@ -1,0 +1,39 @@
+{
+  "schema": "bac-root-p1-controller-authorization-v1",
+  "candidate": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-02/candidate.json",
+    "bytes": 750364,
+    "sha256": "263d3ffabb15836811c4f3697c4962563074d4114fadd297f473a0787757f182"
+  },
+  "request": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-02/request.json",
+    "bytes": 10381,
+    "sha256": "4f74967aea28a6de768cdf36c58ee5d85839540176de5752a29b6a459ac857ff"
+  },
+  "source_authorization": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-02/source-grant.json",
+    "bytes": 428913,
+    "sha256": "127417c4cb73c6ee04d8ce92db76d2d58b9dcf75200448f63376755df458fccd"
+  },
+  "allocation": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-02/allocation.json",
+    "bytes": 996,
+    "sha256": "b81c7fd1610d91c3fd8fc051b615bd1288de6b596544d0a532202cfc35325825"
+  },
+  "controller": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source/.superpowers/hardware-tools/control_bac_capture.py",
+    "bytes": 14206,
+    "sha256": "2447443550a3d07f16b8812de2744b9bdf58a2f2075eefe4eb4c985d7995efe8"
+  },
+  "capture_directory": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-02",
+  "evidence_directory": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/controller-golden-compile-02",
+  "host": "nyx",
+  "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "owner": "root",
+  "mechanism": "root-orchestration-sole-writer",
+  "authorized_writers": [
+    "p1-producer-until-wait"
+  ],
+  "start": "2026-11-27T17:31:16.180881Z",
+  "end": "2026-11-27T18:30:56.944948Z"
+}

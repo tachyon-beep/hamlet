@@ -1,0 +1,79 @@
+[
+  {
+    "name": "owner_cuda_unindexed_switch",
+    "reference": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/switch-source/tools/bac_hardware/owner_cuda_unindexed_switch.py",
+      "bytes": 2640,
+      "sha256": "26ec0074983c0e7594194e090d57808519d4e2a302d913e1655416999e553e22"
+    },
+    "phases": [
+      "end"
+    ]
+  },
+  {
+    "name": "torch",
+    "reference": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/lib/python3.13/site-packages/torch/__init__.py",
+      "bytes": 107845,
+      "sha256": "0387d8b811b289287479c8bfdf4e1dac3a71b246f938d82da1331cf2dc8bf001"
+    },
+    "phases": [
+      "end"
+    ]
+  },
+  {
+    "name": "townlet.training.replay_buffer",
+    "reference": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/switch-source/src/townlet/training/replay_buffer.py",
+      "bytes": 43390,
+      "sha256": "349386cdabd4bcce447c037315130b4b2696b5a38ebb8cebfc69b71b19be96b0"
+    },
+    "phases": [
+      "end"
+    ]
+  },
+  {
+    "name": "townlet.training.prioritized_replay_buffer",
+    "reference": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/switch-source/src/townlet/training/prioritized_replay_buffer.py",
+      "bytes": 73337,
+      "sha256": "7bcb41defad6c5566468ac5118da73729e8154d605e66ffbdb73aa6288ab37e8"
+    },
+    "phases": [
+      "end"
+    ]
+  },
+  {
+    "name": "townlet.training.replay_contract",
+    "reference": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/switch-source/src/townlet/training/replay_contract.py",
+      "bytes": 44969,
+      "sha256": "de14dd2005934bee6f564f0aaca532bfefcd962d62a76a3a93efdb60274196c8"
+    },
+    "phases": [
+      "end"
+    ]
+  },
+  {
+    "name": "townlet.exploration.rng_custody",
+    "reference": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/switch-source/src/townlet/exploration/rng_custody.py",
+      "bytes": 51249,
+      "sha256": "677fa50e1634e7860ed3b35d081c08d4a2dcf9cc221d4fa50ddf77e891795421"
+    },
+    "phases": [
+      "end"
+    ]
+  },
+  {
+    "name": "townlet.training.state",
+    "reference": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/switch-source/src/townlet/training/state.py",
+      "bytes": 9678,
+      "sha256": "a6f22b0b26ca6422e6a0710f9268386e8d2b7162e1a5e9a43a2decdea4c9d3e3"
+    },
+    "phases": [
+      "end"
+    ]
+  }
+]

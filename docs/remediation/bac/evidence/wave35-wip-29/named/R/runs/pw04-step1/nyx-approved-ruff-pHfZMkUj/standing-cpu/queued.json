@@ -1,0 +1,23 @@
+{
+  "tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "manifest_sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "tests",
+    "-q",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-n",
+    "4",
+    "--dist",
+    "worksteal",
+    "-p",
+    "pw04_process_probe",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/result.xml",
+    "--tb=short"
+  ],
+  "queued": "2026-11-27T17:16:22.661819+00:00"
+}

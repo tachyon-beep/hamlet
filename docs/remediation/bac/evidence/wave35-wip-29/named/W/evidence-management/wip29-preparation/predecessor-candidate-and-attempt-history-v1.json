@@ -1,0 +1,54 @@
+{
+  "candidate_tree": "549e04afa2aca03b29156d53b593cff0d85d1524",
+  "named_inputs": [
+    {
+      "bytes": 233633,
+      "path": "runs/pw04-step1/nyx-standing-adam-sKDeWy7F/candidate.json",
+      "root": "R",
+      "sha256": "20965e603e9166f4b3769c417b4839de63a874c872a4f6fc1d57e174081dcbb1"
+    },
+    {
+      "bytes": 10596,
+      "path": "runs/pw04-step1/nyx-standing-adam-sKDeWy7F/working-pw04-assessment.json",
+      "root": "R",
+      "sha256": "2f5b75818c40ceb0ca32276c4085a64de0535e2bf191a5221015e40bb1df4218"
+    },
+    {
+      "bytes": 912,
+      "path": "runs/pw04-step1/nyx-standing-adam-sKDeWy7F/reconstruction/result.json",
+      "root": "R",
+      "sha256": "d5ffc666e0b7963317e51d95cbd0716eb626e8a8a3a7124052983041b5bcecb3"
+    },
+    {
+      "bytes": 479356,
+      "path": "runs/pw04-step1/nyx-standing-adam-sKDeWy7F/handover-selection-delta.json",
+      "root": "R",
+      "sha256": "1e1ff19068bfcd0db1f34258897a27da5f3703af982c728ee5744e0284aebbc2"
+    },
+    {
+      "bytes": 3297,
+      "path": "runs/pw04-step1/nyx-standing-adam-sKDeWy7F/adam-transition.json",
+      "root": "R",
+      "sha256": "4f271ff1ff72ad6318053ebd05ab0998ede426406dec5a93bb4bc1e338a7991e"
+    },
+    {
+      "bytes": 83051,
+      "path": "runs/pw04-step1/nyx-standing-adam-sKDeWy7F/review-scope.json",
+      "root": "R",
+      "sha256": "11b28541cf5225740d744cd707ffff4ef26bc47a652cd97465e50e2d6284fd54"
+    },
+    {
+      "bytes": 14901,
+      "path": "runs/pw04-step1/pw04-patch-audit-nccal1l8/result.json",
+      "root": "R",
+      "sha256": "de0cd44061fc447fe064996ca9bd1f4bae53a877e7b5da723b89c1db93dc27db"
+    },
+    {
+      "bytes": 3643689,
+      "path": "runs/pw04-step1/pw04-broad-history-lMlMgkBS/result.json",
+      "root": "R",
+      "sha256": "bd35ab5d8224a48d1e62886797a9eccb10be90f46208e869d6be72770a585135"
+    }
+  ],
+  "scope": "Historical comparison using the candidate 549e04 assessment, its recorded predecessor executions and candidate-specific failed or interrupted trials"
+}

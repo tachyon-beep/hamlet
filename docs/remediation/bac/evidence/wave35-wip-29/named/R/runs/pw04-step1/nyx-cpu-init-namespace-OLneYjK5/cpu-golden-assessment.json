@@ -1,0 +1,153 @@
+{
+  "tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "original_candidate": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/candidate.json",
+    "bytes": 233861,
+    "sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a"
+  },
+  "source_manifest": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/candidate.json",
+    "bytes": 233870,
+    "sha256": "78ec90336d062aeaf96c1b06ea8566a988bcf2d3e80d01795dde31b868453fa4"
+  },
+  "case": "tests/test_townlet/integration/test_golden_path_smoke.py::test_compile_l0_0_minimal_no_cache",
+  "terminal": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/golden-compile-03-independent-receipt.json",
+    "bytes": 12009,
+    "sha256": "f1ca274b347f97c4481f4ed46dabc3d506d9b812990bd3ad46e92ef9d2ee6ee2"
+  },
+  "actual": {
+    "test_outcome": "successful",
+    "custody": "satisfied",
+    "hardware": "unrun",
+    "reasons": []
+  },
+  "allocation": "Private Nyx user systemd service, affinity 8\u201315, cpu.max 800000 100000, 10 GiB memory.max and zero swap. Ordinary CPU qualification; physical GPUs and host-wide physical CPU exclusivity outside service are outside scope.",
+  "change": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/tool-inventory.json",
+    "bytes": 2106,
+    "sha256": "5c1d2ef8a2cfbed3b87aee83b1455c891900dbb9e73409a9d29ee67fd254cf95"
+  },
+  "controls": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/red-actual.log",
+      "bytes": 3498,
+      "sha256": "cbb3834c098b6b555065d64dbf22ea97a6aab57f5cc9d09975a6ef345b920442"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/suite.xml",
+      "bytes": 16185,
+      "sha256": "5832367777b4657ca4263a375150f1c216903a52c5c85c14f429c0beefbde393"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/probe-config.log",
+      "bytes": 804,
+      "sha256": "96402630bfdf2048be5f3a2fa64756c180add7d8144c70aad59363c6ec78cdaa"
+    }
+  ],
+  "attempts": [
+    {
+      "stage": "capture refused: PID1 namespace symlink ptrace-protected",
+      "attempt": "golden-compile-01",
+      "granted": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-ff03-cpu-golden-slMhghPE/golden-compile-01/root-launch-authorization.json",
+        "bytes": 1830,
+        "sha256": "7109f55fa6d361863ef8df1fb233b1a69267aaf48ffd7500e2855e6c5749fdd5"
+      },
+      "kernel": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-ff03-cpu-golden-slMhghPE/golden-compile-01/service-start.json",
+        "bytes": 459,
+        "sha256": "0f2731ab7ad9bd8485a97133bb4a7bed12b53695630a40912cc00f76307fb94a"
+      },
+      "results": [
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-ff03-cpu-golden-slMhghPE/qualification/native-cpu/capture-golden-compile-01/result.json",
+          "bytes": 902,
+          "sha256": "b00dd385d410a6c040764ecfa2c227ab86fd73212e849a17e19cd301e5707060"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-ff03-cpu-golden-slMhghPE/golden-compile-01/capture-exit.json",
+          "bytes": 1162,
+          "sha256": "20e6afda9d0245c3c66e548f4175a378810e28a065978c8df49c2208bf27c043"
+        }
+      ]
+    },
+    {
+      "stage": "P1 admitted; pytest source custody refused before case ran",
+      "attempt": "golden-compile-02",
+      "granted": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-02/root-launch-authorization.json",
+        "bytes": 1851,
+        "sha256": "15897e0baebc8caee3e4da22f571689f43a52c54862e73129ec066e590f1a966"
+      },
+      "kernel": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-02/service-start.json",
+        "bytes": 459,
+        "sha256": "f34ffbffb9d9332370c614190025f2e281dd5cca3c67f1b2966ecc904c437b70"
+      },
+      "results": [
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-02/result.json",
+          "bytes": 626,
+          "sha256": "4078fa85970bca45dcb76f05d934ea41d53a269b040e58c2f2a6406cddc7fc68"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-02/golden-compile/result.json",
+          "bytes": 3002,
+          "sha256": "dcaf4bb8f0db15a8dd66427e43a7e456918df6fbcba37adf2e2913c1f73b3e1f"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/failed-verification-02.log",
+          "bytes": 1170,
+          "sha256": "1d7d4716718cb97ed98b2f34ef055372fda0a343654c2ec0526b44a40f32ea92"
+        }
+      ]
+    },
+    {
+      "stage": "qualified CPU-only case with independent P4 evidence",
+      "attempt": "golden-compile-03",
+      "granted": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/root-launch-authorization.json",
+        "bytes": 1851,
+        "sha256": "3b1f6ca3545a9eec5f4fbd91a1a3ea3449f460ae40a89f0e596e4913573b0750"
+      },
+      "kernel": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/service-start.json",
+        "bytes": 459,
+        "sha256": "0e65826cea161083e9926a9d42bb1a4e6c486801526643026a62256b56bfc66c"
+      },
+      "results": [
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/result.json",
+          "bytes": 626,
+          "sha256": "e4b17fb4bb441037b119fce520100b9665e4a2f05b4f10af7e8a9a34a5cbdcf5"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/capture.log",
+          "bytes": 246,
+          "sha256": "b5d98bd727c1ea4481d45da8d2c3227cb9b73a2628ae6350077de388174d23b9"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/runner-exit.json",
+          "bytes": 836,
+          "sha256": "65c11a17f20533c3d35f1f21b546e7ca2e5a9cb06d13e4aaaaf1f4d65c52ef97"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/service-end.json",
+          "bytes": 459,
+          "sha256": "4764169fd39dc6a0b293b4443be896703dde410721d9e9f409fbc7a7ea40ec32"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-03/golden-compile/result.json",
+          "bytes": 12946,
+          "sha256": "9ab6887231341846cecf889df734d65aee6dd8185fd275bc28168521fca589df"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/independent-03.log",
+          "bytes": 177,
+          "sha256": "e46454e68261596d08204f6544c81760c88847518d45429142a60b6ea75cff23"
+        }
+      ]
+    }
+  ]
+}

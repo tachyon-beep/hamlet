@@ -1,0 +1,68 @@
+{
+  "attempt_id": "golden-compile-02",
+  "collected_ids": [],
+  "command": {
+    "bytes": 2460,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-02/golden-compile/command.json",
+    "sha256": "da6fd35b9caff5709f19c3940ca0cd76e94f34363d2d6c47041874a0a553731c"
+  },
+  "disposition": "completed-failed",
+  "elapsed_ns": {
+    "reason": "",
+    "state": "measured",
+    "value": 7582403793
+  },
+  "end": {
+    "reason": "",
+    "state": "measured",
+    "value": "2026-11-27T17:31:30.757542Z"
+  },
+  "exit_code": 3,
+  "inventory": [
+    {
+      "bytes": 2460,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-02/golden-compile/command.json",
+      "sha256": "da6fd35b9caff5709f19c3940ca0cd76e94f34363d2d6c47041874a0a553731c"
+    },
+    {
+      "bytes": 1679,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-02/golden-compile/launch.json",
+      "sha256": "f31eb4020585def48fa3468f0bf641c33ce7868b3e55d7fad774836048786c33"
+    },
+    {
+      "bytes": 1524,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-02/golden-compile/runtime-context.json",
+      "sha256": "9893cfe85688f9545d575c0c9181e1db1f3af8c60013883f8952363a5cc6d401"
+    },
+    {
+      "bytes": 2952,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-02/golden-compile/stdout.log",
+      "sha256": "00c2684e3c5decb055a9caf1f84d3b45da54a565c4acb2d0c229cd5683155e83"
+    },
+    {
+      "bytes": 1325,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-02/golden-compile/wait.json",
+      "sha256": "dd0dc07de87f9b655cdfa70a9edd22efcd6c67a4880b1d39abb04431a194dc77"
+    }
+  ],
+  "job_id": "golden-compile",
+  "kind": "job-result",
+  "log": {
+    "bytes": 2952,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-02/golden-compile/stdout.log",
+    "sha256": "00c2684e3c5decb055a9caf1f84d3b45da54a565c4acb2d0c229cd5683155e83"
+  },
+  "obligation_records": [],
+  "outcomes": [],
+  "process_records": [],
+  "reason": "command failed; evidence incomplete: unreadable/unsafe reference: /home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-02/golden-compile/completion.json",
+  "schema": "bac-hardware-v1",
+  "signal": 0,
+  "source_witnesses": [],
+  "spec": {
+    "bytes": 10439,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-02/spec.json",
+    "sha256": "ff56f752e59efea8acc4a8feb21ea01777157f4be3e921354bd68d569d104724"
+  },
+  "start": "2026-11-27T17:31:23.175125Z"
+}

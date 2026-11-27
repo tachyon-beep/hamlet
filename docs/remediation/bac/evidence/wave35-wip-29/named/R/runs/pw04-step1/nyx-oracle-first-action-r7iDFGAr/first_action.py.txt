@@ -1,0 +1,36 @@
+"""Observe actual predecessor masks during the two one-step CPU executions."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+import numpy as np
+from townlet.environment.vectorized_env import VectorizedHamletEnv
+
+side, driver, pack_root, expected = sys.argv[1:]
+dest = Path(__file__).resolve().parent
+mask_code = VectorizedHamletEnv.get_action_masks.__code__
+observations = []
+def observe(frame, event, result):
+    if frame.f_code is mask_code and event == "return":
+        env = frame.f_locals["self"]
+        observations.append(dict(actions=dict(env.action_ids), masks=result.detach().cpu().tolist(),done=env.dones.cpu().tolist()))
+src = Path(os.environ["PYTHONPATH"]).resolve()
+target = dest / (side + ".npz")
+run = runpy.run_path(driver)["run_trace"]
+sys.setprofile(observe)
+try:
+    run(pack="configs/default_curriculum", pack_root=pack_root, level="L0_0_minimal",num_agents=4,world_ids=("world-A","world-B","world-C","world-D"),scenario_policy="legal-actions-exact-horizon-v1",steps=1,seed=42,device="cpu",out=target)
+finally:
+    sys.setprofile(None)
+assert observations
+with np.load(target,allow_pickle=False) as observed,np.load(expected,allow_pickle=False) as saved:
+    assert all(np.array_equal(observed[k],saved[k]) for k in ("actions","obs","rewards","dones"))
+    assert Path(json.loads(str(observed["meta"]))["code_root"]).resolve()==src
+    actions=observed["actions"].tolist()
+def ref(p):
+    p=Path(p)
+    return dict(path=str(p),bytes=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+with (dest/(side+".json")).open("x") as f:
+    json.dump(dict(side=side,process=os.getpid(),source=str(src),pack_root=pack_root,driver=ref(driver),probe=ref(__file__),compared_to=ref(expected),trace=ref(target),observations=observations,actions=actions),f,indent=2)

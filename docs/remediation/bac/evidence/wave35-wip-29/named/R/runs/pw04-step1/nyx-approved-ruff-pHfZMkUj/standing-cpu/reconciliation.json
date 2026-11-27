@@ -1,0 +1,113 @@
+{
+  "tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "scope": "Standing pytest on CPU",
+  "terminal": "========== 11390 passed, 28 skipped, 16 warnings in 895.49s (0:14:55) ==========",
+  "counts": {
+    "passed": 11390,
+    "skipped": 28
+  },
+  "artifacts": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/result.xml",
+      "bytes": 1970376,
+      "sha256": "f54e96c3e2735484a6ed395e8eb79835a7e3e4a93f03d23f022b722c8e3dc96c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/log",
+      "bytes": 20130,
+      "sha256": "10ff540eb9808f6cebe74c53e8b7ee0ac2c6b53e13064ea2344c436f04160ebc"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/queued.json",
+      "bytes": 605,
+      "sha256": "0042610db40bd7afa048274d42bbf0aea203d5fc26952a2fc3b4a4fbabd87b47"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/start.json",
+      "bytes": 995,
+      "sha256": "cdb3bef1b409e3e9367336947c5479e45c56c9a176948dc1d23b3cf376b85fb1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/end.json",
+      "bytes": 250,
+      "sha256": "c73f6070b572b10f9a35441678b03776649169d02cf40eeaf18e582138c452dc"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/verify.py",
+      "bytes": 3704,
+      "sha256": "fa68a5ae1e38633744bf58ff76c52f118e4fb7a3461b513bcaece1718addbee9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad.xml",
+      "bytes": 1969524,
+      "sha256": "dc3e60bdfec7aa5391abdc5857030e6f09169e1c62e5b88183795e117f5822be"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/controller.json",
+      "bytes": 649,
+      "sha256": "cd380482529c67a1daa170e275dc90e25839d3578c2ccda217c9130f8de76bd4"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/gw0.json",
+      "bytes": 642,
+      "sha256": "e52b5ef4f3db45ca8c6ebd28222f1b3708fb7b9d23163a09958f3ffc54b30ed1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/gw1.json",
+      "bytes": 642,
+      "sha256": "b0daf9d1c3809b6e8e4448c9de246582eb4a05876ddd34a97a03e362e966adff"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/gw2.json",
+      "bytes": 642,
+      "sha256": "64eef9b46365b86804cc17890c5b995b706b9e0a436923ba24d4580d4c29a411"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/gw3.json",
+      "bytes": 642,
+      "sha256": "75a2b82f5bcf50f0a7dd95c65a4947e8c8403b88f637ef06c9fcf629c9c41d64"
+    }
+  ],
+  "shared_cases": 11412,
+  "changed_outcomes": [],
+  "standing_only": [
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_cpu_adam_rng_profile",
+      "case": "test_cpu_adam_public_steps_preserve_global_rng[adaptive]",
+      "outcome": "passed",
+      "message": null
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_cpu_adam_rng_profile",
+      "case": "test_cpu_adam_public_steps_preserve_global_rng[icm]",
+      "outcome": "passed",
+      "message": null
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_cpu_adam_rng_profile",
+      "case": "test_cpu_adam_public_steps_preserve_global_rng[q_factory]",
+      "outcome": "passed",
+      "message": null
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_cpu_adam_rng_profile",
+      "case": "test_cpu_adam_public_steps_preserve_global_rng[rnd]",
+      "outcome": "passed",
+      "message": null
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_cpu_adam_rng_profile",
+      "case": "test_sparse_cpu_adam_refusal_preserves_global_rng",
+      "outcome": "passed",
+      "message": null
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_cpu_adam_rng_profile",
+      "case": "test_stochastic_instance_hook_is_detected_and_removed",
+      "outcome": "passed",
+      "message": null
+    }
+  ],
+  "broad_only": [],
+  "failures": []
+}

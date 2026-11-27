@@ -1,0 +1,26 @@
+import json
+import subprocess
+from pathlib import Path
+
+attempt = Path(__file__).resolve().parent
+repo = attempt.parents[2]
+base = attempt.parent/'nyx-approved-ruff-pHfZMkUj'/'source'
+target = attempt/'switch-source'
+original_tree = 'ff03cf36c2a5ed09431454418374f2b0e3ea068d'
+owner = 'tools/bac_hardware/owner_cuda_unindexed_switch.py'
+subprocess.run(['git','clone','--quiet','--shared','--no-checkout',str(base),str(target)],check=True)
+def git(*args,data=None):
+    return subprocess.run(['git','-C',str(target),*args],input=data,stdout=subprocess.PIPE,check=True).stdout
+git('read-tree',original_tree)
+obj=git('hash-object','-w','--stdin',data=(repo/owner).read_bytes()).decode().strip()
+git('update-index','--add','--cacheinfo','100644',obj,owner)
+tree=git('write-tree').decode().strip()
+paths=git('diff-tree','-r','--name-only',original_tree,tree).decode().splitlines()
+assert paths == [owner], paths
+commit=git('-c','user.name=BAC qualification trial','-c','user.email=trial@localhost','commit-tree',tree,'-m','Unindexed CUDA owner trial').decode().strip()
+git('update-ref','HEAD',commit)
+paths = git('ls-files','-z','--','src',owner)
+git('checkout-index','-z','--stdin',data=paths)
+assert git('rev-parse','HEAD^{tree}').decode().strip() == tree
+(attempt/'switch-source.json').write_text(json.dumps({'source_root':str(target),'base_application_tree':original_tree,'trial_tree':tree,
+  'trial_commit':commit,'delta':[owner],'scope':'Separate partial working directory materializes all src files and the trial owner; Git objects retain the full candidate tree.'},indent=2)+'\n')

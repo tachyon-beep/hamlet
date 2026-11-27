@@ -1,0 +1,30 @@
+{
+  "time": "2026-11-27T15:41:07.648732+00:00",
+  "pid": 84,
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "tests",
+    "-o",
+    "addopts=",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "-n",
+    "4",
+    "--dist",
+    "worksteal",
+    "-m",
+    "not perf and not gpu",
+    "--ignore=tests/test_townlet/regressions/bac/test_cpu_adam_rng_profile.py",
+    "--tb=short",
+    "--cov=townlet",
+    "--cov-branch",
+    "--cov-report=json:/home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/coverage.json",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/broad.xml",
+    "-p",
+    "pw04_process_probe"
+  ],
+  "manifest_sha256": "5f4c70d6037cd5d49488282e073407d25ad1603553044024ad08f14b186fe851"
+}

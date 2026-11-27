@@ -1,0 +1,28 @@
+{
+  "time": "2026-11-27T14:36:35.717990+00:00",
+  "pid": 14,
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-native-replay-BARZrH6u/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "tests",
+    "-o",
+    "addopts=",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "-n",
+    "4",
+    "--dist",
+    "worksteal",
+    "-m",
+    "not perf and not gpu",
+    "--ignore=tests/test_townlet/regressions/bac/test_cpu_adam_rng_profile.py",
+    "--tb=short",
+    "--cov=townlet",
+    "--cov-branch",
+    "--cov-report=json:/home/john/hamlet/runs/pw04-step1/nyx-native-replay-BARZrH6u/coverage.json",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/nyx-native-replay-BARZrH6u/broad.xml"
+  ],
+  "manifest_sha256": "985a923c6ac13803dd1405852f519b8156124fee750aa979d0f9c161074cda9f"
+}

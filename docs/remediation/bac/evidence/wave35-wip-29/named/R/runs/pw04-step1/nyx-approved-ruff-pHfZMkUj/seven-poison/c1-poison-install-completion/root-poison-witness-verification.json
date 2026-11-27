@@ -1,0 +1,27 @@
+{
+  "status": "PASS; C1 component only",
+  "witness": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/seven-poison/c1-poison-install-completion/c1-poison-install-completion/parent-c1-install_completion.json",
+  "witness_sha256": "bb70a01df0fb0b231926eb087362e9431cf87506e6bf6b1c74a3d9f763af9d09",
+  "outer": {
+    "role": "install_completion",
+    "spec": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/seven-poison/c1-poison-install-completion-spec.json",
+    "spec_sha256": "1087d0db6232ef8fb01839b70ea48ddda7836e758614ea525bb7e1bd955bf40b",
+    "argv": [
+      "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/python",
+      "-B",
+      "/home/john/bac-review-2026-11-01/qualification/run_bac_cold_checks_locked.py",
+      "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/seven-poison/c1-poison-install-completion-spec.json"
+    ],
+    "start_utc": "2026-11-27T17:16:52.279630+00:00",
+    "environment_delta": {
+      "BAC_PARENT_C1_POISON_CASE": "install_completion"
+    },
+    "orchestrator_pid": 106,
+    "script_sha256": "5b74a7f0f1a393829079579aa64ee663bb8f58ef363680c24ecd457eb40c4f24",
+    "launcher_pid": 402,
+    "launcher_start_ticks": 123680061,
+    "exit_code": 0,
+    "end_utc": "2026-11-27T17:16:57.676424+00:00"
+  },
+  "qualification": "Actual fresh child ancestry, source, profile and assertions; CPU only, not CUDA qualification"
+}

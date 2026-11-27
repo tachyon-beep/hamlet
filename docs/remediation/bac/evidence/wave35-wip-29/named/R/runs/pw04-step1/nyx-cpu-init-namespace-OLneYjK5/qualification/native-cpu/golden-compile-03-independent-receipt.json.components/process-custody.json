@@ -1,0 +1,70 @@
+{
+  "cases": [
+    "tests/test_townlet/integration/test_golden_path_smoke.py::test_compile_l0_0_minimal_no_cache"
+  ],
+  "contract": {
+    "bytes": 1433,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/process-custody-contract.json",
+    "sha256": "31ba41178b76badba416554ce9a9c50bb9bc8e1109e36cacd83caf4febc6ad66"
+  },
+  "dependencies": [
+    {
+      "bytes": 36271,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source/.superpowers/hardware-tools/bac_hardware_protocol_v1.py",
+      "sha256": "3d92638cd7fde0af2852d508b9ed7952d38430d4d9c013b7c102f0b8225f5ad7"
+    }
+  ],
+  "end": "2026-11-27T17:33:50.629804Z",
+  "evidence": [
+    {
+      "bytes": 1863,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-03/golden-compile/common-f47933e378fe59aebbb50bb6f10b78a5e5761a197746ea6297391071cd8ecd03-evidence.json",
+      "sha256": "e9816b3d2878b7e8602bfbe899c7dced2da86000bc1bf4e52dd79e1b49406ef3"
+    }
+  ],
+  "evidence_class": "cpu",
+  "job_id": "golden-compile",
+  "obligation_id": "process-custody",
+  "payloads": [
+    {
+      "bytes": 2887,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-03/golden-compile/common-f47933e378fe59aebbb50bb6f10b78a5e5761a197746ea6297391071cd8ecd03-payload.json",
+      "sha256": "25e1e3d7c8480c265c69dfcdd2b0e1a5746dcff91f2d4946dfbcbdf983e26fb3"
+    }
+  ],
+  "producer_processes": [
+    {
+      "bytes": 71168,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-03/golden-compile/process-p-ee40b8c41e231f5af050efe567968c3c92b1bb0edc510b7ccb51d54d742ae897-start.json",
+      "sha256": "50cf3704731d046c4d8328af7cf41d07fdc89c530033ef06a873a5a7e5ef17de"
+    }
+  ],
+  "reasons": [],
+  "related_attempts": [],
+  "schema": "bac-hardware-case-validator-receipt-v1",
+  "spec": {
+    "bytes": 10647,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/spec.json",
+    "sha256": "6946547fcf969c6196f7e031347cc1eab487b97b9f3851dc2342d90f46cd296b"
+  },
+  "start": "2026-11-27T17:33:44.857889Z",
+  "validation_process": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 3,
+    "ppid": 2,
+    "start_identity": "123781314"
+  },
+  "validator": {
+    "bytes": 158188,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source/.superpowers/hardware-tools/verify_bac_hardware_v1.py",
+    "sha256": "f0aa44ffbd7fa0870a54904ce3bc8245fea29a6d59a17ba3b256ec1365c6fb5f"
+  },
+  "validator_id": "p4-common-v1",
+  "verdict": "satisfied",
+  "witness_schema": {
+    "bytes": 53,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/witness-schema.json",
+    "sha256": "4042e54c5c8d0e3730564d2aa5863ae9c74576146e87f0efbd721250bdc962d5"
+  }
+}

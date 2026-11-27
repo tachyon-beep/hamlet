@@ -1,0 +1,11 @@
+Model: 		 NVIDIA GeForce RTX 4060 Ti
+IRQ:   		 121
+GPU UUID: 	 GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece
+Video BIOS: 	 95.06.34.00.f3
+Bus Type: 	 PCIe
+DMA Size: 	 47 bits
+DMA Mask: 	 0x7fffffffffff
+Bus Location: 	 0000:05:00.0
+Device Minor: 	 1
+GPU Firmware: 	 595.99.02
+GPU Excluded:	 No

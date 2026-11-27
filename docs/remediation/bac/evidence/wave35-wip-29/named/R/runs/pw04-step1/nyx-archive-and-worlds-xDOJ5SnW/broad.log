@@ -1,0 +1,570 @@
+/home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  0%]
+........................................................................ [  1%]
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+............................................s..................ss....... [  3%]
+........................................................................ [  4%]
+........................................................................ [  5%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+.......................................s................................ [  8%]
+................ss........s..........................................s.. [  8%]
+........................................................................ [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 11%]
+........................................................................ [ 12%]
+........................................................................ [ 13%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+.........FFF............................................................ [ 17%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+...................................................................s.... [ 20%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 23%]
+.......................................sssss............................ [ 24%]
+......................................s................................. [ 25%]
+........................................................................ [ 25%]
+...............................................s....s................... [ 26%]
+...........................................................FF........... [ 27%]
+.....s.................................................................. [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 29%]
+........................................................................ [ 30%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+...................................ss................................... [ 32%]
+........................................................................ [ 32%]
+........................................................................ [ 33%]
+........................................................................ [ 34%]
+........................................................................ [ 34%]
+............................................s.s.s.s..................... [ 35%]
+........................................................................ [ 35%]
+........................................................................ [ 36%]
+........................................................................ [ 37%]
+........................................................................ [ 37%]
+........................................................................ [ 38%]
+..............................................................FF........ [ 39%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 42%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+...............FF.FFFFFFFFF.FFFFFF.FFFF.FFFF............................ [ 44%]
+........................................................................ [ 45%]
+................................................................F....... [ 46%]
+........................................................................ [ 46%]
+........................................................................ [ 47%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+........................................................................ [ 54%]
+........................................................................ [ 54%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+........................................................................ [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 58%]
+........................................................................ [ 59%]
+........................................................................ [ 59%]
+........................................................................ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+.......................................................................s [ 63%]
+........................................................................ [ 64%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+........................................................................ [ 66%]
+........................................................................ [ 66%]
+........................................................................ [ 67%]
+........................................................................ [ 68%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+........................................................................ [ 70%]
+.................................................................s...... [ 70%]
+........................................................................ [ 71%]
+.............................s.......................................... [ 71%]
+........................................................................ [ 72%]
+........................................................................ [ 73%]
+........................................................................ [ 73%]
+........................................................................ [ 74%]
+........................................................................ [ 75%]
+........................................................................ [ 75%]
+..........................................F.......F..................... [ 76%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 78%]
+........................................................................ [ 79%]
+........................................................................ [ 80%]
+........................................................................ [ 80%]
+........................................................................ [ 81%]
+........................................................................ [ 81%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................................................................ [ 83%]
+........................................................................ [ 84%]
+........................................................................ [ 85%]
+........................................................................ [ 85%]
+........................................................................ [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 87%]
+........................................................................ [ 88%]
+........................................................................ [ 88%]
+........................................................................ [ 89%]
+........................................................................ [ 90%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+......................................................s................. [ 92%]
+........................................................................ [ 92%]
+........................................................................ [ 93%]
+........................................................................ [ 93%]
+........................................................................ [ 94%]
+........................................................................ [ 95%]
+........................................................................ [ 95%]
+........................................................................ [ 96%]
+........................................................................ [ 97%]
+..............................F......................................... [ 97%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+........................................................................ [ 99%]
+.......................................                                  [100%]
+=================================== FAILURES ===================================
+____ test_public_learner_two_finite_priority_updates[modest-alpha1-control] ____
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_per_native_learner.py:216: in test_public_learner_two_finite_priority_updates
+    with DemoRunner(
+E   TypeError: DemoRunner.__init__() missing 1 required keyword-only argument: 'world_roster'
+----------------------------- Captured stdout call -----------------------------
+T13 authored_data: {"alpha": 1.0, "base": 1.0, "capacity": 2, "yaml_sha256": "b6620640a5b39a7ee557964438038a6034d23855b199e03743c4186f74f15779"}
+____ test_public_learner_two_finite_priority_updates[large-alpha0-control] _____
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_per_native_learner.py:216: in test_public_learner_two_finite_priority_updates
+    with DemoRunner(
+E   TypeError: DemoRunner.__init__() missing 1 required keyword-only argument: 'world_roster'
+----------------------------- Captured stdout call -----------------------------
+T13 authored_data: {"alpha": 0.0, "base": 2e+38, "capacity": 2, "yaml_sha256": "74db412ad0146ce6b668af479b8f438a4efcb4de30ca75e779afc6cc9679a3f3"}
+______ test_public_learner_two_finite_priority_updates[large-alpha1-c01] _______
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_per_native_learner.py:216: in test_public_learner_two_finite_priority_updates
+    with DemoRunner(
+E   TypeError: DemoRunner.__init__() missing 1 required keyword-only argument: 'world_roster'
+----------------------------- Captured stdout call -----------------------------
+T13 authored_data: {"alpha": 1.0, "base": 2e+38, "capacity": 2, "yaml_sha256": "76858043731c761c05ebd708e33b10b0020e0bda4409dd2ff22460764fd0b965"}
+______ test_native_recurrent_inspection_archive_relocation[archive-only] _______
+[gw2] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_sequence_inspection_native.py:171: in test_native_recurrent_inspection_archive_relocation
+    source = _population(env_factory, cpu_device, recurrent_brain_config)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_sequence_inspection_native.py:39: in _population
+    curriculum=StaticCurriculum(difficulty_level=0.5),
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 4 required keyword-only arguments: 'commit_mode', 'reward_mode', 'active_meters', and 'depletion_multiplier'
+___ test_native_recurrent_inspection_archive_relocation[separate-new-legacy] ___
+[gw2] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_sequence_inspection_native.py:171: in test_native_recurrent_inspection_archive_relocation
+    source = _population(env_factory, cpu_device, recurrent_brain_config)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_sequence_inspection_native.py:39: in _population
+    curriculum=StaticCurriculum(difficulty_level=0.5),
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 4 required keyword-only arguments: 'commit_mode', 'reward_mode', 'active_meters', and 'depletion_multiplier'
+_____________ test_item_durability_roundtrips_through_vfs_registry _____________
+[gw1] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/integration/test_item_observations.py:14: in test_item_durability_roundtrips_through_vfs_registry
+    env = VectorizedHamletEnv(
+E   TypeError: VectorizedHamletEnv.__init__() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'
+____________________ test_item_use_modifies_item_durability ____________________
+[gw1] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/integration/test_item_self_modification.py:19: in test_item_use_modifies_item_durability
+    env = VectorizedHamletEnv(
+E   TypeError: VectorizedHamletEnv.__init__() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'
+_ test_raw_population6_priority7_relocation_resave_and_bounded_greedy_use[False] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:392: in test_raw_population6_priority7_relocation_resave_and_bounded_greedy_use
+    source = population_builder("prioritized", with_archive=with_archive, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population6_priority7_relocation_resave_and_bounded_greedy_use[True] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:392: in test_raw_population6_priority7_relocation_resave_and_bounded_greedy_use
+    source = population_builder("prioritized", with_archive=with_archive, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[missing_priority_key] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[extra_priority_key] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[priority_version] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[domain_cardinality] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[duplicate_handles] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[wrong_context] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[nonfinite_priority] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[epsilon_floor] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[beta_tick] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[rng_codec] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[mask_geometry] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[row_geometry] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[whole_schema] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_malformed_priority7_refuses_before_learned_mutation[wrong_kind] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:503: in test_raw_population_malformed_priority7_refuses_before_learned_mutation
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+__ test_raw_population_configured_priority_incompatibility_is_early[uniform] ___
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:521: in test_raw_population_configured_priority_incompatibility_is_early
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+___ test_raw_population_configured_priority_incompatibility_is_early[alpha] ____
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:521: in test_raw_population_configured_priority_incompatibility_is_early
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+___ test_raw_population_configured_priority_incompatibility_is_early[origin] ___
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:521: in test_raw_population_configured_priority_incompatibility_is_early
+    source = population_builder("prioritized", with_archive=True, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_captured6_active_adapter_preserves_rows_and_derives_only_priority[False] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:541: in test_raw_population_captured6_active_adapter_preserves_rows_and_derives_only_priority
+    source = population_builder("uniform", with_archive=with_archive, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_captured6_active_adapter_preserves_rows_and_derives_only_priority[True] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:541: in test_raw_population_captured6_active_adapter_preserves_rows_and_derives_only_priority
+    source = population_builder("uniform", with_archive=with_archive, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_preserves_separate_inspection_transport_without_priority_downgrade[False] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:581: in test_raw_population_preserves_separate_inspection_transport_without_priority_downgrade
+    source = population_builder("unconfigured", with_archive=False, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_preserves_separate_inspection_transport_without_priority_downgrade[True] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:581: in test_raw_population_preserves_separate_inspection_transport_without_priority_downgrade
+    source = population_builder("unconfigured", with_archive=False, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_refuses_incompatible_captured6_geometry_atomically[False] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:631: in test_raw_population_refuses_incompatible_captured6_geometry_atomically
+    source = population_builder("uniform", with_archive=False, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_raw_population_refuses_incompatible_captured6_geometry_atomically[True] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:631: in test_raw_population_refuses_incompatible_captured6_geometry_atomically
+    source = population_builder("uniform", with_archive=False, marker=17, tick=17)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_recurrent_per_native.py:199: in build
+    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: StaticCurriculum.__init__() missing 1 required keyword-only argument: 'commit_mode'
+_ test_every_contract_refuses_other_real_family[flat-install_historical_archive] _
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/regressions/bac/test_replay_cuda_activation.py:158: in test_every_contract_refuses_other_real_family
+    assert domain.status() == before
+E   assert (13810, 24078, False) == (13808, 24078, False)
+E     
+E     At index 0 diff: 13810 != 13808
+E     Use -v to get more diff
+__ TestVariableMeterVFSIntegration.test_4meter_universe_metadata_matches_env ___
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/unit/environment/test_vfs_integration.py:42: in test_4meter_universe_metadata_matches_env
+    obs = task001_env_4meter.reset()
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/parent_custody.py:56: in guarded
+    return method(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: VectorizedHamletEnv.reset() missing 1 required keyword-only argument: 'reservation'
+__ TestVariableMeterVFSIntegration.test_12meter_universe_metadata_matches_env __
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/unit/environment/test_vfs_integration.py:61: in test_12meter_universe_metadata_matches_env
+    obs = task001_env_12meter.reset()
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/parent_custody.py:56: in guarded
+    return method(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: VectorizedHamletEnv.reset() missing 1 required keyword-only argument: 'reservation'
+_________ test_transition_rules_are_config_driven_runtime_transitions __________
+[gw1] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/bin/python
+tests/test_townlet/integration/test_vtc_transition_schedule_runtime.py:81: in test_transition_rules_are_config_driven_runtime_transitions
+    baseline_env = baseline.create_environment(num_agents=3, level_name=LEVEL_NAME, device="cpu")
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: CompiledUniverse.create_environment() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'
+=============================== warnings summary ===============================
+tests/test_townlet/unit/substrate/test_continuous_comprehensive.py::TestContinuousBounceEdgeCases::test_bounce_boundary_multiple_reflections_positive
+tests/test_townlet/unit/substrate/test_continuous_comprehensive.py::TestContinuousBounceEdgeCases::test_bounce_boundary_exceed_half_reflection
+  /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/src/townlet/substrate/continuous.py:100: UserWarning: interaction_radius (0.5) < movement_delta (1.0). Agent may step over affordances without interaction. This may be intentional for challenge, but verify configuration.
+    warnings.warn(
+
+tests/test_townlet/unit/substrate/test_continuousnd_comprehensive.py::TestContinuousNDActionGeneration::test_get_default_actions_10d_count
+  /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/src/townlet/substrate/continuousnd.py:84: UserWarning: ContinuousND with 10 dimensions has 22 actions. Large action spaces may be challenging to train. Verify this is intentional for your research.
+    warnings.warn(
+
+tests/test_townlet/unit/substrate/test_continuousnd_comprehensive.py::TestContinuousNDActionGeneration::test_get_default_actions_description_includes_movement_delta
+  /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/src/townlet/substrate/continuousnd.py:119: UserWarning: interaction_radius (1.0) < movement_delta (2.5). Agent may step over affordances without interaction. This may be intentional for challenge, but verify configuration.
+    warnings.warn(
+
+tests/test_townlet/unit/substrate/test_continuousnd_comprehensive.py::TestContinuousNDBounceEdgeCases::test_bounce_boundary_multiple_reflections_4d
+tests/test_townlet/unit/substrate/test_continuousnd_comprehensive.py::TestContinuousNDBounceEdgeCases::test_bounce_boundary_negative_direction_4d
+tests/test_townlet/unit/substrate/test_continuousnd_edge_cases.py::test_continuousnd_bounce_boundary_single_reflection
+tests/test_townlet/unit/substrate/test_continuousnd_edge_cases.py::test_continuousnd_bounce_boundary_negative
+tests/test_townlet/unit/substrate/test_continuousnd_edge_cases.py::test_continuousnd_sticky_boundary
+tests/test_townlet/unit/substrate/test_continuousnd_edge_cases.py::test_continuousnd_negative_bounds
+tests/test_townlet/unit/substrate/test_continuousnd_edge_cases.py::test_continuousnd_mixed_positive_negative_bounds
+  /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/src/townlet/substrate/continuousnd.py:119: UserWarning: interaction_radius (0.5) < movement_delta (1.0). Agent may step over affordances without interaction. This may be intentional for challenge, but verify configuration.
+    warnings.warn(
+
+tests/test_townlet/unit/substrate/test_continuousnd_edge_cases.py::test_continuousnd_large_movement_delta
+  /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/src/townlet/substrate/continuousnd.py:119: UserWarning: interaction_radius (1.0) < movement_delta (100.0). Agent may step over affordances without interaction. This may be intentional for challenge, but verify configuration.
+    warnings.warn(
+
+tests/test_townlet/unit/substrate/test_gridnd.py::test_gridnd_topology_is_hypercube_for_all_dimensions
+  /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/src/townlet/substrate/gridnd.py:71: UserWarning: GridND with 10 dimensions has 22 actions. Large action spaces may be challenging to train. Verify this is intentional for your research.
+    warnings.warn(
+
+tests/test_townlet/regressions/bac/test_numerics.py::test_zero_gamma_and_constant_policy_work[feedforward]
+tests/test_townlet/regressions/bac/test_numerics.py::test_zero_gamma_and_constant_policy_work[dueling]
+  /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/lib/python3.13/site-packages/torch/nn/modules/linear.py:124: UserWarning: Initializing zero-element tensors is a no-op
+    init.kaiming_uniform_(self.weight, a=math.sqrt(5))
+
+tests/test_townlet/regressions/bac/test_per_estimator.py::test_qualified_replacement_readiness_mode_and_stable_mapping
+  /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/tests/test_townlet/regressions/bac/test_per_estimator.py:509: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /pytorch/torch/csrc/utils/tensor_numpy.cpp:213.)
+    torch.testing.assert_close(batch.observations, buffer.observations[batch.sampling.indices])
+
+tests/test_townlet/integration/test_runner_integration.py::TestRunnerResourceCleanup::test_context_manager_cleanup_on_exception
+  /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/source/.venv/lib/python3.13/site-packages/pyparsing/util.py:113: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7880e2adb5b0>
+    def get(_, key):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/broad.xml -
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.13.18-final-0 _______________
+
+Coverage JSON written to file /home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/coverage.json
+=========================== short test summary info ============================
+FAILED tests/test_townlet/regressions/bac/test_per_native_learner.py::test_public_learner_two_finite_priority_updates[modest-alpha1-control]
+FAILED tests/test_townlet/regressions/bac/test_per_native_learner.py::test_public_learner_two_finite_priority_updates[large-alpha0-control]
+FAILED tests/test_townlet/regressions/bac/test_per_native_learner.py::test_public_learner_two_finite_priority_updates[large-alpha1-c01]
+FAILED tests/test_townlet/regressions/bac/test_sequence_inspection_native.py::test_native_recurrent_inspection_archive_relocation[archive-only]
+FAILED tests/test_townlet/regressions/bac/test_sequence_inspection_native.py::test_native_recurrent_inspection_archive_relocation[separate-new-legacy]
+FAILED tests/test_townlet/integration/test_item_observations.py::test_item_durability_roundtrips_through_vfs_registry
+FAILED tests/test_townlet/integration/test_item_self_modification.py::test_item_use_modifies_item_durability
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population6_priority7_relocation_resave_and_bounded_greedy_use[False]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population6_priority7_relocation_resave_and_bounded_greedy_use[True]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[missing_priority_key]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[extra_priority_key]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[priority_version]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[domain_cardinality]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[duplicate_handles]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[wrong_context]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[nonfinite_priority]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[epsilon_floor]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[beta_tick]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[rng_codec]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[mask_geometry]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[row_geometry]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[whole_schema]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_malformed_priority7_refuses_before_learned_mutation[wrong_kind]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_configured_priority_incompatibility_is_early[uniform]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_configured_priority_incompatibility_is_early[alpha]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_configured_priority_incompatibility_is_early[origin]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_captured6_active_adapter_preserves_rows_and_derives_only_priority[False]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_captured6_active_adapter_preserves_rows_and_derives_only_priority[True]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_preserves_separate_inspection_transport_without_priority_downgrade[False]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_preserves_separate_inspection_transport_without_priority_downgrade[True]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_refuses_incompatible_captured6_geometry_atomically[False]
+FAILED tests/test_townlet/regressions/bac/test_recurrent_per_native.py::test_raw_population_refuses_incompatible_captured6_geometry_atomically[True]
+FAILED tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_every_contract_refuses_other_real_family[flat-install_historical_archive]
+FAILED tests/test_townlet/unit/environment/test_vfs_integration.py::TestVariableMeterVFSIntegration::test_4meter_universe_metadata_matches_env
+FAILED tests/test_townlet/unit/environment/test_vfs_integration.py::TestVariableMeterVFSIntegration::test_12meter_universe_metadata_matches_env
+FAILED tests/test_townlet/integration/test_vtc_transition_schedule_runtime.py::test_transition_rules_are_config_driven_runtime_transitions
+36 failed, 11351 passed, 28 skipped, 17 warnings in 1676.50s (0:27:56)

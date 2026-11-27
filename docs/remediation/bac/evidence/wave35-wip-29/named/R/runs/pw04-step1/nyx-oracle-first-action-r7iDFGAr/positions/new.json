@@ -1,0 +1,151 @@
+{
+  "side": "new",
+  "process": 8,
+  "source": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src",
+  "pack_root": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source",
+  "driver": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src/townlet/oracle/driver.py",
+    "bytes": 12838,
+    "sha256": "99ff96ef5a91805fe5f6d763336dc2d27d8c1435c443c3b0701552d5eef44475"
+  },
+  "probe": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/positions/observe.py",
+    "bytes": 2029,
+    "sha256": "8784644e5520e3d41b3def6a07c97d216ac187fb9f79380d3144984545693276"
+  },
+  "compared_to": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/seeded-diagnostic-1/default_curriculum_L0_0_minimal_cpu_seed42.new.npz",
+    "bytes": 3446,
+    "sha256": "b6b2a5c70e233845c558924f5fc147055790cb9e265790d6cada7c65e9b9b658"
+  },
+  "trace": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/positions/new.npz",
+    "bytes": 3446,
+    "sha256": "b6b2a5c70e233845c558924f5fc147055790cb9e265790d6cada7c65e9b9b658"
+  },
+  "observations": [
+    {
+      "positions": [
+        [
+          2,
+          5
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "width": 8,
+      "height": 8,
+      "actions": {
+        "UP": 0,
+        "DOWN": 1,
+        "LEFT": 2,
+        "RIGHT": 3,
+        "UP_LEFT": 4,
+        "UP_RIGHT": 5,
+        "DOWN_LEFT": 6,
+        "DOWN_RIGHT": 7,
+        "INTERACT": 8,
+        "WAIT": 9,
+        "REST": 10,
+        "MEDITATE": 11,
+        "GET": 12,
+        "USE_SLOT_0": 13,
+        "DROP_SLOT_0": 14
+      },
+      "masks": [
+        [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          true,
+          true,
+          true,
+          false,
+          false,
+          true,
+          true,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ]
+      ],
+      "done": [
+        false,
+        false,
+        false,
+        false
+      ]
+    }
+  ],
+  "actions": [
+    [
+      2,
+      7,
+      6,
+      9
+    ]
+  ]
+}

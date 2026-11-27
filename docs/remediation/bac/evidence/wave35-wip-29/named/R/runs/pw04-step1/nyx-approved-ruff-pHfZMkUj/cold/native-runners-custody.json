@@ -1,0 +1,22 @@
+{
+  "job": "native-runners",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "exit_code": 0,
+  "counts": {
+    "passed": 544,
+    "skipped": 0,
+    "xfailed": 0,
+    "xpassed": 0,
+    "warnings": 0
+  },
+  "wall_seconds": 64.81869683787227,
+  "source_guards": 1043,
+  "process_identities": 5,
+  "config_digests": 573,
+  "protected_artifacts": 13,
+  "worktree_registry_records": 1,
+  "worktrees_available": 1,
+  "source_index_import_threads_fixture_custody": "PASS",
+  "scope": "Only this named executable evidence; no package release or whole-BAC completion implied"
+}

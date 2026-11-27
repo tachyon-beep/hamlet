@@ -1,0 +1,26 @@
+from datetime import UTC, datetime
+from pathlib import Path
+import hashlib
+import json
+import subprocess
+
+d=Path(__file__).resolve().parent
+a=d.parent
+src=a/"source"/"frontend"
+old=a.parent/"nyx-replay-format-diagnostic-dl1O39ih/observer/terminal.json"
+template=json.loads(old.read_bytes())
+def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+results={}
+for name in ("test","build"):
+    args=template[name]["command"]
+    with (d/(name+".log")).open("xb") as stream:
+        start=datetime.now(UTC).isoformat()
+        p=subprocess.Popen(args,cwd=src,stdout=stream,stderr=subprocess.STDOUT)
+        rc=p.wait()
+    results[name]=dict(args=args,returncode=rc,start=start,end=datetime.now(UTC).isoformat(),pid=p.pid,log_sha256=sha(d/(name+".log")))
+    assert rc==0
+assert "37 passed" in (d/"test.log").read_text()
+outputs={p.relative_to(d/"dist").as_posix():sha(p) for p in (d/"dist").rglob("*") if p.is_file()}
+assert outputs==template["build"]["outputs"]
+with (d/"terminal.json").open("x") as f:
+    json.dump(dict(tree=(a/"source-tree").read_text().strip(),candidate_sha256=sha(a/"candidate.json"),lock_sha256=sha(src/"package-lock.json"),installation_log_sha256=sha(d/"install.log"),results=results,passed=37,outputs=outputs,predecessor_sha256=sha(old)),f,indent=2)

@@ -1,0 +1,33 @@
+"""Check every application input in the frozen manifest after pytest exits."""
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+source = here.parent / "source"
+manifest_path = here.parent / "candidate.json"
+manifest = json.loads(manifest_path.read_bytes())
+end = json.loads((here / "end.json").read_bytes())
+queue = json.loads((here / "queued.json").read_bytes())
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+assert queue["tree"] == manifest["candidate_tree"]
+assert queue["manifest_sha256"] == digest(manifest_path)
+assert end["outputs"]["log"] == digest(here / "log")
+counts = Counter()
+expected = {}
+for group in ("source_files", "configs", "artifacts"):
+    for name, checksum in manifest[group].items():
+        assert expected.setdefault(name, checksum) == checksum, name
+        counts[group] += 1
+bad = [name for name, checksum in expected.items() if digest(source / name) != checksum]
+report = dict(tree=queue["tree"], manifest_sha256=digest(manifest_path), end_sha256=digest(here / "end.json"),
+              verifier_sha256=digest(Path(__file__)), group_counts=counts, unique_inputs=len(expected),
+              mismatches=bad)
+with (here / "source-postflight.json").open("x") as output:
+    json.dump(report, output, indent=2)
+assert not bad, bad
+print(report)

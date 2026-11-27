@@ -1,0 +1,336 @@
+{
+  "candidate_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "named_inputs": [
+    {
+      "bytes": 1188,
+      "path": "docs/remediation/bac/hardware-migration-2026-11-19/ORACLE-APPROVAL.md",
+      "root": "R",
+      "sha256": "4624681b3955fcb07585c8e4dc3b151e3c6791d3109047eb2e0e69b12c94bece"
+    },
+    {
+      "bytes": 12838,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src/townlet/oracle/driver.py",
+      "root": "R",
+      "sha256": "99ff96ef5a91805fe5f6d763336dc2d27d8c1435c443c3b0701552d5eef44475"
+    },
+    {
+      "bytes": 8332,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/astra-historical-review.json",
+      "root": "R",
+      "sha256": "e5ebed47ea29942708db0054ad6d6f17e7a8736a6572b9deb2fd507a4776c77e"
+    },
+    {
+      "bytes": 1612,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/bad-script.npz",
+      "root": "R",
+      "sha256": "c65d84daa17a6607157d3feaa1ef55c53f8dd023f14fc198f1f705910a63d563"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/boundary.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 7910,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/boundary.npz",
+      "root": "R",
+      "sha256": "10e7d5e9b42686296c4a8f46048c07502ac4309ae2e59fc28651827f94c44988"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/control-launch.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 5420,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/controls.json",
+      "root": "R",
+      "sha256": "2f7375905096ef9d080bc8e85c0ba757fd13ab69a868f160e1081d0ccb7fde21"
+    },
+    {
+      "bytes": 594,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/first.log",
+      "root": "R",
+      "sha256": "e5de89a284b1dcb121cea86bef5629754559e8255f7c5fd37d336722b3d708e5"
+    },
+    {
+      "bytes": 2298,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/freeze.py",
+      "root": "R",
+      "sha256": "54d3b90fc8a655b66f7c4b12ea55e7de64780929ef922ea2596e6a8709e168a0"
+    },
+    {
+      "bytes": 8550,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py",
+      "root": "R",
+      "sha256": "98b0e0fac7b15852c574798b9ad97ddabda169ff62ffbacf5ba1959b36390199"
+    },
+    {
+      "bytes": 564,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/illegal.log",
+      "root": "R",
+      "sha256": "d8a4db1359849b8369f4ec1e9af798f35bec14b84a3c6e671e4062e180cef397"
+    },
+    {
+      "bytes": 4282,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/independent-controls.py",
+      "root": "R",
+      "sha256": "02dbfb015a60bd5c42946d44bc1e15cd55a2903ff2aef28d57d10fb70be0990f"
+    },
+    {
+      "bytes": 11627,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/matrix-summary.json",
+      "root": "R",
+      "sha256": "1712350e72fb0c5a653851ba545d66fa2a6530655eafe5531bc9ea82c022b11c"
+    },
+    {
+      "bytes": 2494,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/official-0/verdict.json",
+      "root": "R",
+      "sha256": "b69879cb7966e59ac82ad8b9d5051a30caebb1cc78de7d4807d473d09be0485f"
+    },
+    {
+      "bytes": 2506,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/official-1/verdict.json",
+      "root": "R",
+      "sha256": "7ed89b2b44f84708fb2ec80f87f40d0effb794d62c391aa71b52d37d91c6f766"
+    },
+    {
+      "bytes": 2512,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/official-2/verdict.json",
+      "root": "R",
+      "sha256": "93dec2ce8ad263c9e43766ea0e9c64ee3bed38d6e52a65ff21b18637a56aed96"
+    },
+    {
+      "bytes": 2518,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/official-3/verdict.json",
+      "root": "R",
+      "sha256": "8ef4b21586ec11bb7cfbd5a7f32c7525b49fedd4ace2ce06af0d52c9d83f8ae8"
+    },
+    {
+      "bytes": 2512,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/official-4/verdict.json",
+      "root": "R",
+      "sha256": "46cb24bde470280449156bf3a74d91256019fd94fb7cd4d0e2fe4d92d8ca64f2"
+    },
+    {
+      "bytes": 2515,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/official-5/verdict.json",
+      "root": "R",
+      "sha256": "99a1fdad54b71f8fc358a38b311032974460177a37315920fdbde3fb77e5cacf"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/official-6/verdict.json",
+      "root": "R",
+      "sha256": "11c81ea1a250b3bb11c3f5d74f3fef6b01e275697647fc59552c86e2c96843f9"
+    },
+    {
+      "bytes": 2511,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/official-7/verdict.json",
+      "root": "R",
+      "sha256": "6433450ea5d20c25bf3628cf63174e84d084036d4f5ae7daabf02c539143c6b3"
+    },
+    {
+      "bytes": 2459,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/official-8/verdict.json",
+      "root": "R",
+      "sha256": "3fe94a04edf843ebdf10efc82fa15e9f34fe6b78aafb3db761bdb2f3905dcb5f"
+    },
+    {
+      "bytes": 2467,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/official-9/verdict.json",
+      "root": "R",
+      "sha256": "76a64e64e0cedd104e07cdbcb2f970169398d573e6c927caef0a1bec2c7fd7ba"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/old-script-replay.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 7923,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/old-script-replay.npz",
+      "root": "R",
+      "sha256": "0459445577ed0844c10fedc8a448ef1be891d626459da04c2f8a8a335e2d3a91"
+    },
+    {
+      "bytes": 134790,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/old-source.json",
+      "root": "R",
+      "sha256": "17b5603a840b9568f3872c49df0bdc057e614a90ef49a27888586e40fd2c23c5"
+    },
+    {
+      "bytes": 593,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/one-past.log",
+      "root": "R",
+      "sha256": "42bfa52baffba2c1313181548ddb8b1e7c1452a9be54fb2d7c6d2fa2a96c3b63"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/paired-launch.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2874,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/paired-seeded.py",
+      "root": "R",
+      "sha256": "f17c6e7b04e2aae2fd6fb6cf7232315faba4759bc01ddc68fdb1e7c49c6df7f1"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/probe.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2502,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/probe.py",
+      "root": "R",
+      "sha256": "2e9c836fee4861833bff82f056d884b1d73564e38ee1e792324b74dcd36fa4f0"
+    },
+    {
+      "bytes": 10793,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/review-subject.json",
+      "root": "R",
+      "sha256": "fe75e47356ba4dd238254f5e3d77e76c18f8d17704c2520afd246562208f13b7"
+    },
+    {
+      "bytes": 222,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/scripted-diagnostic-1/default_curriculum_L0_0_minimal_cpu_seed42.actions.npz",
+      "root": "R",
+      "sha256": "07067a8f920662c186c8823cd54748e60106d4d14f913be47e09966910426513"
+    },
+    {
+      "bytes": 2783,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/scripted-diagnostic-1/default_curriculum_L0_0_minimal_cpu_seed42.old.npz",
+      "root": "R",
+      "sha256": "7f93b3e84a4eca44a67f46194b6bfad9b0373ed30add49825e8a49dd1b1c8e90"
+    },
+    {
+      "bytes": 3036,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/scripted-diagnostic-1/verdict.json",
+      "root": "R",
+      "sha256": "71d835158f558ddb7459b082e8852e86ec5d83415f45515e22bee3eb07fc8922"
+    },
+    {
+      "bytes": 407,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/scripted-diagnostic-42/default_curriculum_L0_0_minimal_cpu_seed42.actions.npz",
+      "root": "R",
+      "sha256": "600b0e44491f9c67d19eaa2647ee2a905b4223d1c9e3908b7392d05cb55c13bc"
+    },
+    {
+      "bytes": 7910,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/scripted-diagnostic-42/default_curriculum_L0_0_minimal_cpu_seed42.old.npz",
+      "root": "R",
+      "sha256": "10e7d5e9b42686296c4a8f46048c07502ac4309ae2e59fc28651827f94c44988"
+    },
+    {
+      "bytes": 3039,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/scripted-diagnostic-42/verdict.json",
+      "root": "R",
+      "sha256": "cada208077e9c7cbdea20f739ef67bec466feb070a90c097d10ef03ea0e01bb5"
+    },
+    {
+      "bytes": 3446,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/seeded-diagnostic-1/default_curriculum_L0_0_minimal_cpu_seed42.new.npz",
+      "root": "R",
+      "sha256": "b6b2a5c70e233845c558924f5fc147055790cb9e265790d6cada7c65e9b9b658"
+    },
+    {
+      "bytes": 2783,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/seeded-diagnostic-1/default_curriculum_L0_0_minimal_cpu_seed42.old.npz",
+      "root": "R",
+      "sha256": "7f93b3e84a4eca44a67f46194b6bfad9b0373ed30add49825e8a49dd1b1c8e90"
+    },
+    {
+      "bytes": 25440,
+      "path": "runs/pw04-step1/nyx-historical-side-K3U3yKdW/seeded-diagnostic-1/verdict.json",
+      "root": "R",
+      "sha256": "3a2ea9130f4bf1556fa8e8017b4bb238aa26ec078be125fa078c29f9f9484f56"
+    },
+    {
+      "bytes": 1831,
+      "path": "runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/first_action.py",
+      "root": "R",
+      "sha256": "b330d9294a63c849bdead3a0c5badd4672135b3228a79adcd12810b900982c43"
+    },
+    {
+      "bytes": 1927,
+      "path": "runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/first_action_current.py",
+      "root": "R",
+      "sha256": "7755a03d46f1897ccf8e9377265cb4998d462ce584b9678cb7568c3f8ae44381"
+    },
+    {
+      "bytes": 2774,
+      "path": "runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/new.json",
+      "root": "R",
+      "sha256": "13dd1a8f0fd4fdb0e95c7c2e8bf0f19cd5573f496ca9c9894c484e751b921646"
+    },
+    {
+      "bytes": 3446,
+      "path": "runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/new.npz",
+      "root": "R",
+      "sha256": "b6b2a5c70e233845c558924f5fc147055790cb9e265790d6cada7c65e9b9b658"
+    },
+    {
+      "bytes": 2768,
+      "path": "runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/old.json",
+      "root": "R",
+      "sha256": "fd7bb5d7ed38590432f5f35ee6d34176a72f0ddfb976ae4bdaf8618687b1e429"
+    },
+    {
+      "bytes": 2783,
+      "path": "runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/old.npz",
+      "root": "R",
+      "sha256": "7f93b3e84a4eca44a67f46194b6bfad9b0373ed30add49825e8a49dd1b1c8e90"
+    },
+    {
+      "bytes": 1924,
+      "path": "runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/paired-observation.json",
+      "root": "R",
+      "sha256": "1d3fd2720db9ffae1d62ee2d4f3a3c22169080d3359925671b89c6e2f59b7894"
+    },
+    {
+      "bytes": 1411,
+      "path": "runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/positions/comparison.json",
+      "root": "R",
+      "sha256": "13f37b0a43d9471fc4e7d4ee1706e079427b0dd5fa683e5855cfa4dd4d922d3e"
+    },
+    {
+      "bytes": 3031,
+      "path": "runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/positions/new.json",
+      "root": "R",
+      "sha256": "feb4e03ff3e09ddd6c280b11ae24a38514e93220a5af6211c0ce677dbf990294"
+    },
+    {
+      "bytes": 3446,
+      "path": "runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/positions/new.npz",
+      "root": "R",
+      "sha256": "b6b2a5c70e233845c558924f5fc147055790cb9e265790d6cada7c65e9b9b658"
+    },
+    {
+      "bytes": 2029,
+      "path": "runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/positions/observe.py",
+      "root": "R",
+      "sha256": "8784644e5520e3d41b3def6a07c97d216ac187fb9f79380d3144984545693276"
+    },
+    {
+      "bytes": 3033,
+      "path": "runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/positions/old.json",
+      "root": "R",
+      "sha256": "b25e2ade333127bc64ab8b2e62e8e10dd043480a5fd14d9fd847907ce2bb392e"
+    },
+    {
+      "bytes": 2783,
+      "path": "runs/pw04-step1/nyx-oracle-first-action-r7iDFGAr/positions/old.npz",
+      "root": "R",
+      "sha256": "7f93b3e84a4eca44a67f46194b6bfad9b0373ed30add49825e8a49dd1b1c8e90"
+    }
+  ],
+  "scope": "Ten official seeded CPU cells and three diagnostic cases across declared input roots, independent historical-producer review and reproduced first-action/position observations. All thirteen comparisons failed. The old side uses its tagged source, the current interpreter and a candidate-owned historical pack."
+}

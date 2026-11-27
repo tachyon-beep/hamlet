@@ -1,0 +1,226 @@
+/home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  0%]
+........................................................................ [  1%]
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+...................................................................s.... [  3%]
+..............ss........................................................ [  4%]
+........................................................................ [  5%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+..........................................s............................. [  8%]
+...................ss........s.......................................... [  8%]
+s....................................................................... [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 11%]
+........................................................................ [ 12%]
+........................................................................ [ 13%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+........................................................................ [ 17%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+........................................................................ [ 20%]
+.............s.......................................................... [ 21%]
+.......................................................................s [ 22%]
+ssss.......................................................s............ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+........................................................................ [ 25%]
+s....................................................................... [ 25%]
+........................................................................ [ 26%]
+........................................................................ [ 27%]
+.............................s.............................s............ [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 29%]
+........................................................................ [ 30%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+...........................................ss........................... [ 32%]
+........................................................................ [ 32%]
+........................................................................ [ 33%]
+........................................................................ [ 34%]
+........................................................................ [ 34%]
+........................................................................ [ 35%]
+........................................................................ [ 35%]
+................................................................s.s.s.s. [ 36%]
+........................................................................ [ 37%]
+........................................................................ [ 37%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 41%]
+........................................................................ [ 42%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 46%]
+........................................................................ [ 46%]
+........................................................................ [ 47%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+........................................................................ [ 54%]
+........................................................................ [ 54%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+........................................................................ [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 58%]
+........................................................................ [ 59%]
+........................................................................ [ 59%]
+........................................................................ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+.....................................................s.................. [ 63%]
+........................................................................ [ 64%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+........................................................................ [ 66%]
+........................................................................ [ 66%]
+........................................................................ [ 67%]
+........................................................................ [ 68%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+..............................................................s......... [ 70%]
+........................................................................ [ 70%]
+........................................................................ [ 71%]
+........................................................................ [ 71%]
+........................................................................ [ 72%]
+........................................................................ [ 73%]
+........................................................................ [ 73%]
+........................................................................ [ 74%]
+........................................................................ [ 75%]
+......................................................s................. [ 75%]
+........................................................................ [ 76%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 78%]
+........................................................................ [ 79%]
+........................................................................ [ 80%]
+........................................................................ [ 80%]
+........................................................................ [ 81%]
+........................................................................ [ 82%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................................................................ [ 83%]
+........................................................................ [ 84%]
+........................................................................ [ 85%]
+........................................................................ [ 85%]
+........................................................................ [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 87%]
+........................................................................ [ 88%]
+........................................................................ [ 88%]
+........................................................................ [ 89%]
+........................................................................ [ 90%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+........................................................................ [ 92%]
+.........................................s.............................. [ 92%]
+........................................................................ [ 93%]
+........................................................................ [ 94%]
+........................................................................ [ 94%]
+........................................................................ [ 95%]
+........................................................................ [ 95%]
+........................................................................ [ 96%]
+........................................................................ [ 97%]
+........................................................................ [ 97%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+........................................................................ [ 99%]
+....................................                                     [100%]
+=============================== warnings summary ===============================
+tests/test_townlet/unit/substrate/test_continuous_comprehensive.py::TestContinuousBounceEdgeCases::test_bounce_boundary_multiple_reflections_positive
+tests/test_townlet/unit/substrate/test_continuous_comprehensive.py::TestContinuousBounceEdgeCases::test_bounce_boundary_exceed_half_reflection
+  /home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/src/townlet/substrate/continuous.py:100: UserWarning: interaction_radius (0.5) < movement_delta (1.0). Agent may step over affordances without interaction. This may be intentional for challenge, but verify configuration.
+    warnings.warn(
+
+tests/test_townlet/unit/substrate/test_continuousnd_comprehensive.py::TestContinuousNDActionGeneration::test_get_default_actions_10d_count
+  /home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/src/townlet/substrate/continuousnd.py:84: UserWarning: ContinuousND with 10 dimensions has 22 actions. Large action spaces may be challenging to train. Verify this is intentional for your research.
+    warnings.warn(
+
+tests/test_townlet/unit/substrate/test_continuousnd_comprehensive.py::TestContinuousNDActionGeneration::test_get_default_actions_description_includes_movement_delta
+  /home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/src/townlet/substrate/continuousnd.py:119: UserWarning: interaction_radius (1.0) < movement_delta (2.5). Agent may step over affordances without interaction. This may be intentional for challenge, but verify configuration.
+    warnings.warn(
+
+tests/test_townlet/unit/substrate/test_continuousnd_comprehensive.py::TestContinuousNDBounceEdgeCases::test_bounce_boundary_multiple_reflections_4d
+tests/test_townlet/unit/substrate/test_continuousnd_comprehensive.py::TestContinuousNDBounceEdgeCases::test_bounce_boundary_negative_direction_4d
+tests/test_townlet/unit/substrate/test_continuousnd_edge_cases.py::test_continuousnd_bounce_boundary_single_reflection
+tests/test_townlet/unit/substrate/test_continuousnd_edge_cases.py::test_continuousnd_bounce_boundary_negative
+tests/test_townlet/unit/substrate/test_continuousnd_edge_cases.py::test_continuousnd_sticky_boundary
+tests/test_townlet/unit/substrate/test_continuousnd_edge_cases.py::test_continuousnd_negative_bounds
+tests/test_townlet/unit/substrate/test_continuousnd_edge_cases.py::test_continuousnd_mixed_positive_negative_bounds
+  /home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/src/townlet/substrate/continuousnd.py:119: UserWarning: interaction_radius (0.5) < movement_delta (1.0). Agent may step over affordances without interaction. This may be intentional for challenge, but verify configuration.
+    warnings.warn(
+
+tests/test_townlet/unit/substrate/test_continuousnd_edge_cases.py::test_continuousnd_large_movement_delta
+  /home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/src/townlet/substrate/continuousnd.py:119: UserWarning: interaction_radius (1.0) < movement_delta (100.0). Agent may step over affordances without interaction. This may be intentional for challenge, but verify configuration.
+    warnings.warn(
+
+tests/test_townlet/unit/substrate/test_gridnd.py::test_gridnd_topology_is_hypercube_for_all_dimensions
+  /home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/src/townlet/substrate/gridnd.py:71: UserWarning: GridND with 10 dimensions has 22 actions. Large action spaces may be challenging to train. Verify this is intentional for your research.
+    warnings.warn(
+
+tests/test_townlet/regressions/bac/test_numerics.py::test_zero_gamma_and_constant_policy_work[feedforward]
+tests/test_townlet/regressions/bac/test_numerics.py::test_zero_gamma_and_constant_policy_work[dueling]
+  /home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/.venv/lib/python3.13/site-packages/torch/nn/modules/linear.py:124: UserWarning: Initializing zero-element tensors is a no-op
+    init.kaiming_uniform_(self.weight, a=math.sqrt(5))
+
+tests/test_townlet/regressions/bac/test_per_estimator.py::test_qualified_replacement_readiness_mode_and_stable_mapping
+  /home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/tests/test_townlet/regressions/bac/test_per_estimator.py:509: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /pytorch/torch/csrc/utils/tensor_numpy.cpp:213.)
+    torch.testing.assert_close(batch.observations, buffer.observations[batch.sampling.indices])
+
+tests/test_townlet/integration/test_runner_integration.py::TestRunnerResourceCleanup::test_idempotent_cleanup_safe_to_call_multiple_times
+  /home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/source/.venv/lib/python3.13/site-packages/pyparsing/util.py:113: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7110e466ec50>
+    def get(_, key):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: /home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/broad.xml -
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.13.18-final-0 _______________
+
+Coverage JSON written to file /home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/coverage.json
+11384 passed, 28 skipped, 17 warnings in 1793.61s (0:29:53)

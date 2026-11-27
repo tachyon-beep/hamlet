@@ -1,0 +1,50 @@
+"""Bind each PW04 behavior claim to its concrete cases in the owner JUnit."""
+from pathlib import Path
+from xml.etree import ElementTree
+from hashlib import sha256
+import json
+
+root = Path(__file__).resolve().parent
+
+def ref(path):
+    return dict(path=str(path), bytes=path.stat().st_size, sha256=sha256(path.read_bytes()).hexdigest())
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+junit = root / 'local-service/result.xml'
+receipt = root / 'local-service/execution.json'
+manifest = root / 'candidate.json'
+record = read(receipt)
+assert record['returncode'] == 0 and record['manifest_sha256'] == ref(manifest)['sha256']
+assert ref(junit)['sha256'] == record['outputs']['result.xml']
+cases = list(ElementTree.parse(junit).iter('testcase'))
+assert len(cases) == 266
+assert all(not any(node.tag in {'skipped','failure','error'} for node in case) for case in cases)
+groups = {
+    'world-local service clock, pressure and quota': [
+        'test_local_clock_ignores_idle_vector_ticks','test_backend_losses_and_quotas_are_world_local',
+        'test_private_admission_partition_invariance','test_private_world_construction_and_owned_pressure_preserve_world1'],
+    'optimizer continuation and the next actual learning update': [
+        'test_current_native_warm_adam_tail_and_next_update','test_owned_native_real_learning_and_rng_continuation',
+        'test_shared_direct_training_and_native_lr_offset_remain_real'],
+    'ordinary shared runner checkpoint round trip': ['test_shared_runner_checkpoint_still_roundtrips'],
+    'deep optimizer, tail and clock rejection before install': [
+        'test_deep_native_refuses_before_any_live_install','test_entire_batch_and_clock_preflight_precedes_callbacks',
+        'test_raw_adam_moment_dtype_refuses_before_loader_coercion','test_native_optimizer_state_ids_refuse_bool_and_float_aliases',
+        'test_adaptive_outer_failure_cannot_install_valid_changed_rnd'],
+}
+results = {}
+for obligation, names in groups.items():
+    matched = {}
+    for name in names:
+        rows = [case for case in cases if case.get('name').split('[')[0] == name]
+        assert rows, name
+        matched[name] = [row.get('name') for row in rows]
+    results[obligation] = matched
+witness = dict(tree=record['tree'],manifest=ref(manifest),execution=ref(receipt),junit=ref(junit),
+               brief=ref(root/'source/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md'),
+               selection='Subsets of the same 266-case local service execution. Case identities alone do not establish the adequacy of each assertion.',
+               matched_passed_cases=results)
+with (root/'owner-criterion-cases.json').open('x') as stream:
+    json.dump(witness,stream,indent=2)

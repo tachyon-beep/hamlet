@@ -1,0 +1,31 @@
+{
+  "tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "manifest_sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "tests/test_townlet/regressions/bac/test_pw_local_service.py",
+    "-q",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/local-service/result.xml"
+  ],
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source",
+  "env": {
+    "PYTHONPATH": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src",
+    "CUDA_VISIBLE_DEVICES": "",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1"
+  },
+  "start": "2026-11-27T17:14:31.778690+00:00",
+  "end": "2026-11-27T17:15:01.848454+00:00",
+  "pid": 138,
+  "returncode": 0,
+  "outputs": {
+    "result.xml": "3d718f84814ad0c99da1ded95750662bcc8a56b127f9bcfc01e292e1fa3f7e92",
+    "log": "84d8d723daee5107200d97aa6491ed7ffd25f4a444d756a0c952218c5bbbda7a"
+  }
+}

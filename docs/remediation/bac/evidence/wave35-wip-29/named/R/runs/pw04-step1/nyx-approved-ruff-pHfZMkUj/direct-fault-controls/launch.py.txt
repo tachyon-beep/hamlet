@@ -1,0 +1,38 @@
+import datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def utc():
+    return datetime.datetime.now(datetime.UTC).isoformat()
+
+
+root = Path.cwd().resolve()
+out = Path(__file__).resolve().parent
+probe = out / "test_direct_fault.py"
+manifest = out.parent / "candidate.json"
+env = dict(os.environ, PYTHONPATH=str(root / "src") + ":" + str(root), PYTHONDONTWRITEBYTECODE="1",
+           CUDA_VISIBLE_DEVICES="", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1",
+           PW04_MANIFEST_SHA=sha(manifest), PW04_PROBE_SHA=sha(probe))
+summary = []
+for role in ("python", "torch", "bank"):
+    env["PW04_ROLE"] = role
+    fn = "test_direct_bank" if role == "bank" else "test_direct_native_setter"
+    cmd = [sys.executable, "-B", "-m", "pytest", "-c", str(root / "pyproject.toml"), "--rootdir", str(root), "-o", "addopts=", "-p", "no:cacheprovider", "-q", f"{probe}::{fn}"]
+    log = out / f"{role}.log"
+    start = utc()
+    with log.open("x") as stream:
+        proc = subprocess.Popen(cmd, env=env, stdout=stream, stderr=subprocess.STDOUT)
+        rc = proc.wait()
+    summary.append(dict(role=role, pid=proc.pid, ppid=os.getpid(), command=cmd, start=start, end=utc(), exit_code=rc, log=sha(log),
+                        probe=sha(probe), launcher=sha(Path(__file__)), manifest=sha(manifest)))
+    (out / "execution.json").write_text(json.dumps(summary, indent=2))
+assert all(row["exit_code"] == 0 for row in summary)

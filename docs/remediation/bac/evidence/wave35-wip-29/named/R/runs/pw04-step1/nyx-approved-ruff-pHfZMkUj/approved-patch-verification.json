@@ -1,0 +1,13 @@
+{
+  "previous_tree": "549e04afa2aca03b29156d53b593cff0d85d1524",
+  "candidate_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "approved_patch_sha256": "4b4ac795a624e91e61f57e274496932b4323d3078a3fc5351325c6266ec908da",
+  "changed_paths": [
+    "docs/remediation/bac/hardware-migration-2026-11-19/restore.py",
+    "pyproject.toml"
+  ],
+  "archive_sha256": "7c332879e192c25805b7bb1634b239096dfcdb934811bdd597612d289a0821ae",
+  "restore_result": "Verified 464 recovery mappings and the candidate object pack.",
+  "candidate_ruff": "passed",
+  "shared_worktree_findings": 472
+}

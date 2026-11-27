@@ -1,0 +1,117 @@
+{
+  "start": "2026-11-27T17:26:07.885237+00:00",
+  "end": "2026-11-27T17:26:13.555410+00:00",
+  "pid": 1139984,
+  "exit": 1,
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source",
+  "cuda_visible_devices": "GPU-6198007d-505f-920d-088c-957818fc0988",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-q",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/cuda-skipped-selection/junit.xml",
+    "tests/test_townlet/unit/training/test_prioritized_replay_buffer.py::TestPrioritizedReplayBufferStatsAPI::test_stats_cuda_device",
+    "tests/test_townlet/unit/training/test_replay_buffers.py::TestReplayBufferDeviceHandling::test_cuda_buffer_storage",
+    "tests/test_townlet/unit/training/test_replay_buffers.py::TestReplayBufferDeviceHandling::test_cuda_sampling",
+    "tests/test_townlet/unit/training/test_replay_buffers.py::TestReplayBufferStatsAPI::test_stats_cuda_device",
+    "tests/test_townlet/unit/training/test_replay_buffers.py::TestSequentialDeviceHandling::test_cuda_storage",
+    "tests/test_townlet/regressions/bac/test_pw_clock_stamp.py::test_step_stamp_cuda_ownership_when_available",
+    "tests/test_townlet/regressions/bac/test_pw_rng_binding.py::test_binding_cuda_domain",
+    "tests/test_townlet/regressions/bac/test_pw_rng_domains.py::test_used_cuda_domain_restoration_when_hardware_available",
+    "tests/test_townlet/integration/test_determinism.py::test_same_seed_produces_identical_trace_cuda",
+    "tests/test_townlet/integration/test_determinism.py::test_different_seed_produces_different_trace_cuda",
+    "tests/test_townlet/regressions/bac/test_world_vfs_identity.py::test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape0-argument_shape0-cuda]",
+    "tests/test_townlet/regressions/bac/test_world_vfs_identity.py::test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape1-argument_shape1-cuda]",
+    "tests/test_townlet/regressions/bac/test_world_vfs_identity.py::test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape2-argument_shape2-cuda]",
+    "tests/test_townlet/regressions/bac/test_world_vfs_identity.py::test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape3-argument_shape3-cuda]"
+  ],
+  "manifest": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/candidate.json",
+    "bytes": 233861,
+    "sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a"
+  },
+  "source_selection": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/standing-cpu/result.xml",
+    "bytes": 1970374,
+    "sha256": "ffef5f598a51d08a388a528fe2efdc555980650f4c20fb868b04690bb74b5dc1"
+  },
+  "junit": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/cuda-skipped-selection/junit.xml",
+    "bytes": 6158,
+    "sha256": "3e0cadf1200f2285125ea952c512c11525c141a7c945acbeb15b2f884cb443b9"
+  },
+  "log": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/cuda-skipped-selection/pytest.log",
+    "bytes": 4233,
+    "sha256": "7af2bba6c56086836b25ec71d491f31abd8ee2a0f694cec2a4e1ca0a7e639f3f"
+  },
+  "launcher": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/cuda-skipped-selection/run.py",
+    "bytes": 2240,
+    "sha256": "e761d026508e6c2e241a7240827450865d668faac8015be648d6738c55f50ac9"
+  },
+  "scope": "Exact candidate, diagnostic execution of standing-suite nodes previously skipped for CUDA. No interval reservation or formal duty qualification.",
+  "outcomes": [
+    {
+      "name": "test_stats_cuda_device",
+      "outcome": "passed"
+    },
+    {
+      "name": "test_cuda_buffer_storage",
+      "outcome": "passed"
+    },
+    {
+      "name": "test_cuda_sampling",
+      "outcome": "passed"
+    },
+    {
+      "name": "test_stats_cuda_device",
+      "outcome": "passed"
+    },
+    {
+      "name": "test_cuda_storage",
+      "outcome": "passed"
+    },
+    {
+      "name": "test_step_stamp_cuda_ownership_when_available",
+      "outcome": "passed"
+    },
+    {
+      "name": "test_binding_cuda_domain",
+      "outcome": "passed"
+    },
+    {
+      "name": "test_used_cuda_domain_restoration_when_hardware_available",
+      "outcome": "passed"
+    },
+    {
+      "name": "test_same_seed_produces_identical_trace_cuda",
+      "outcome": "failure"
+    },
+    {
+      "name": "test_different_seed_produces_different_trace_cuda",
+      "outcome": "failure"
+    },
+    {
+      "name": "test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape0-argument_shape0-cuda]",
+      "outcome": "passed"
+    },
+    {
+      "name": "test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape1-argument_shape1-cuda]",
+      "outcome": "passed"
+    },
+    {
+      "name": "test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape2-argument_shape2-cuda]",
+      "outcome": "passed"
+    },
+    {
+      "name": "test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape3-argument_shape3-cuda]",
+      "outcome": "passed"
+    }
+  ]
+}

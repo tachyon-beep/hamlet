@@ -1,0 +1,41 @@
+{
+  "tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "candidate_sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a",
+  "lock_sha256": "34d6a87173105d03b85931b65a6bacbd73e614775778d786cfea47ba8f3cef56",
+  "installation_log_sha256": "ba1cc0842a3708bc57cbbeaaec45e7174ee8aecb5f8c115203ec718582cf5406",
+  "results": {
+    "test": {
+      "args": [
+        "npm",
+        "test"
+      ],
+      "returncode": 0,
+      "start": "2026-11-27T17:17:47.477913+00:00",
+      "end": "2026-11-27T17:17:49.456514+00:00",
+      "pid": 1127771,
+      "log_sha256": "5b0772060887b0130ac793a98ef2286ce8a51ae877c620761f678e59619fac7d"
+    },
+    "build": {
+      "args": [
+        "npm",
+        "run",
+        "build",
+        "--",
+        "--outDir",
+        "../../observer/dist"
+      ],
+      "returncode": 0,
+      "start": "2026-11-27T17:17:49.456649+00:00",
+      "end": "2026-11-27T17:17:50.776507+00:00",
+      "pid": 1129741,
+      "log_sha256": "daffd41e93e3652a40c6bddd2ec6d57b53f4d8d86ade7b3a2485e96c9efe8ae0"
+    }
+  },
+  "passed": 37,
+  "outputs": {
+    "index.html": "a34eb690bf8468deea183c238671309860941c4488b2e77d88cab12be8543c42",
+    "assets/index-C3XlMWlX.js": "fe62562c23b6e3a6b0f0e2dbc6b600e37bc3553079fda7397e5d39d0a8750a5e",
+    "assets/index-D5G3RxXN.css": "9276690427ee546b6edcac215d7f8924259333b100bfc31356e29ee8df29a307"
+  },
+  "predecessor_sha256": "2f1249dc162b4582cdab373a72ac917a7d4531f0fe2d41222c7454e1241ff77e"
+}

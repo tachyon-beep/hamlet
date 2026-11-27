@@ -1,0 +1,45 @@
+"""Run one real-device replay probe in a fresh interpreter from the frozen source."""
+import json
+import os
+import sys
+from pathlib import Path
+
+import torch
+
+sys.path.insert(0, str(Path.cwd() / "tests/test_townlet/regressions/bac"))
+from test_replay_cuda_producer import _assert_tree_equal, _owner, _push, _rows
+
+family = sys.argv[1]
+out = Path(sys.argv[2])
+cpu_start = torch.get_rng_state().clone()
+assert not torch.cuda.is_initialized()
+rows = _rows()
+owner = _owner(family, torch.device("cuda"))
+assert not torch.cuda.is_initialized()
+_push(owner, rows, recorded=True)
+assert torch.cuda.is_initialized()
+assert owner.observations.device == torch.device("cuda:0")
+assert torch.equal(owner.observations.cpu(), rows["observations"])
+assert torch.equal(torch.get_rng_state(), cpu_start)
+assert torch.cuda.device_count() == 2
+physical = ["GPU-" + str(torch.cuda.get_device_properties(i).uuid).removeprefix("GPU-") for i in range(2)]
+assert physical == os.environ["CUDA_VISIBLE_DEVICES"].split(",")
+ambient = [torch.cuda.get_rng_state(i).clone() for i in range(2)]
+with torch.cuda.device(1):
+    owner.clear()
+    _push(owner, rows, recorded=True)
+    assert owner.observations.device == torch.device("cuda:1")
+    assert torch.equal(owner.observations.cpu(), rows["observations"])
+    before = owner.serialize()
+    owner.device = torch.device("cuda:0")
+    with owner.cuda_preflight(anticipated_devices=(torch.device("cuda:0"), torch.device("cuda:1"))):
+        prepared = owner.prepare_serialized(before, expected_obs_dim=2, lineage=None)
+        owner.device = torch.device("cuda:1")
+        owner.load_prepared(prepared, lineage=None)
+    assert owner.observations.device == torch.device("cuda:0")
+    _assert_tree_equal(owner.serialize(), before)
+assert torch.equal(torch.get_rng_state(), cpu_start)
+assert all(torch.equal(torch.cuda.get_rng_state(i), baseline) for i, baseline in enumerate(ambient))
+with out.open("x") as handle:
+    json.dump({"family":family,"pid":os.getpid(),"torch":torch.__version__,"torch_cuda":torch.version.cuda,"mapping":physical,"passed":["empty construction leaves CUDA uninitialized","first push initializes and preserves CPU RNG","unindexed switching places rows on selected physical device","material prepared on device zero installs there after selector changes","serialized rows round trip","two CUDA RNG states and CPU RNG preserved"]}, handle, indent=2)
+    handle.write("\n")

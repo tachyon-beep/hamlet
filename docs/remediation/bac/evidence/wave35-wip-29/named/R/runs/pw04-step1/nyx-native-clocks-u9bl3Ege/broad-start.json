@@ -1,0 +1,28 @@
+{
+  "time": "2026-11-27T11:40:02.580824+00:00",
+  "pid": 4,
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-native-clocks-u9bl3Ege/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "tests",
+    "-o",
+    "addopts=",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "-n",
+    "4",
+    "--dist",
+    "worksteal",
+    "-m",
+    "not perf and not gpu",
+    "--ignore=tests/test_townlet/regressions/bac/test_cpu_adam_rng_profile.py",
+    "--tb=short",
+    "--cov=townlet",
+    "--cov-branch",
+    "--cov-report=json:/home/john/hamlet/runs/pw04-step1/nyx-native-clocks-u9bl3Ege/coverage.json",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/nyx-native-clocks-u9bl3Ege/broad.xml"
+  ],
+  "manifest_sha256": "c5d95f18b1aef8a56c411356f3bc93407154da5889dffd8ec1e3e4d3e8c541fa"
+}

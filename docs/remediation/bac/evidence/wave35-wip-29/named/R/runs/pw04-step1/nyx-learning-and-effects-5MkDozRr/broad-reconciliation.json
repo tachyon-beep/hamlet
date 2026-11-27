@@ -1,0 +1,38 @@
+{
+  "tree": "87bb758e6cddabae0f129b5a4756139b7a39029d",
+  "counts": {
+    "passed": 11224,
+    "skipped": 29,
+    "error": 8,
+    "failure": 155
+  },
+  "terminal": "155 failed, 11224 passed, 29 skipped, 17 warnings, 8 errors in 1811.64s (0:30:11)",
+  "coverage": {
+    "covered_lines": 34900,
+    "num_statements": 38000,
+    "percent_covered": 89.26721511273614,
+    "percent_covered_display": "89",
+    "missing_lines": 3100,
+    "excluded_lines": 196,
+    "percent_statements_covered": 91.84210526315789,
+    "percent_statements_covered_display": "92",
+    "num_branches": 14512,
+    "num_partial_branches": 2210,
+    "covered_branches": 11976,
+    "missing_branches": 2536,
+    "percent_branches_covered": 82.52480705622932,
+    "percent_branches_covered_display": "83"
+  },
+  "first_exception_groups": 11,
+  "sha256": {
+    "broad.xml": "035157da012c894e243b9d40f91b74b19bf09de1ba0a7aaf119b55795d43f413",
+    "broad.log": "cd810d521c01e283e78b3ac615e31cc79df3ba655da117bbd65e719c22a66684",
+    "coverage.json": "ec776a4e0aec41f7d35f45922fa9e3a3e37e00af60eb53ed7fbe8981039f1637",
+    "candidate.json": "badfe71b39fea1d5fc4cd88a23f8010e523ed26a6ebfb47ec95aea0ce1b32d9f",
+    "broad-start.json": "354b0593ffe77629eb1fa544dc0e9675d1eafa94f2bd7d3fcd89062ee044afd2",
+    "broad-end.json": "f6aa2f2ef043b6c705da6a473d1790dd07b8a0a270fbc54111ced00b38e477c4",
+    "junit-first-exceptions.tsv": "65b9368bb03229433af928114864e5f4872f6ac026f7be5790bdb63b82d54d6f",
+    "junit-exception-groups.tsv": "f3312913904fd9d19d14e7d7a097e252a6393e80e99d22a941d947c851d80179",
+    "reconcile-terminal.py": "4ceefedd78e221d391ddd67383ff52ed87a21e953af54ce4d08e9d1b02f86a9c"
+  }
+}

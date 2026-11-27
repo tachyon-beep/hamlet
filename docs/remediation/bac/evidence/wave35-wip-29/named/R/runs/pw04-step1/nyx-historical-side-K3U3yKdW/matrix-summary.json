@@ -1,0 +1,160 @@
+{
+  "official": [
+    {
+      "kind": "OLD_SIDE_ERROR",
+      "cell_id": "default_curriculum:L0_0_minimal:cpu:seed42",
+      "detail": {
+        "side": "old",
+        "failure_kind": "crashed",
+        "stderr": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 179, in main\n    run_trace(\n    ~~~~~~~~~^\n        pack=args.pack,\n        ^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        actions_path=args.actions,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 108, in run_trace\n    raise ValueError(f\"all worlds finished before requested step {index + 1} of {steps}\")\nValueError: all worlds finished before requested step 43 of 100\n"
+      },
+      "register_refs": []
+    },
+    {
+      "kind": "OLD_SIDE_ERROR",
+      "cell_id": "default_curriculum:L0_5_dual_resource:cpu:seed42",
+      "detail": {
+        "side": "old",
+        "failure_kind": "crashed",
+        "stderr": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 179, in main\n    run_trace(\n    ~~~~~~~~~^\n        pack=args.pack,\n        ^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        actions_path=args.actions,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 108, in run_trace\n    raise ValueError(f\"all worlds finished before requested step {index + 1} of {steps}\")\nValueError: all worlds finished before requested step 44 of 100\n"
+      },
+      "register_refs": []
+    },
+    {
+      "kind": "OLD_SIDE_ERROR",
+      "cell_id": "default_curriculum:L1_full_observability:cpu:seed42",
+      "detail": {
+        "side": "old",
+        "failure_kind": "crashed",
+        "stderr": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 179, in main\n    run_trace(\n    ~~~~~~~~~^\n        pack=args.pack,\n        ^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        actions_path=args.actions,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 108, in run_trace\n    raise ValueError(f\"all worlds finished before requested step {index + 1} of {steps}\")\nValueError: all worlds finished before requested step 44 of 100\n"
+      },
+      "register_refs": []
+    },
+    {
+      "kind": "OLD_SIDE_ERROR",
+      "cell_id": "default_curriculum:L2_partial_observability:cpu:seed42",
+      "detail": {
+        "side": "old",
+        "failure_kind": "crashed",
+        "stderr": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 179, in main\n    run_trace(\n    ~~~~~~~~~^\n        pack=args.pack,\n        ^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        actions_path=args.actions,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 108, in run_trace\n    raise ValueError(f\"all worlds finished before requested step {index + 1} of {steps}\")\nValueError: all worlds finished before requested step 44 of 100\n"
+      },
+      "register_refs": []
+    },
+    {
+      "kind": "OLD_SIDE_ERROR",
+      "cell_id": "default_curriculum:L3_temporal_mechanics:cpu:seed42",
+      "detail": {
+        "side": "old",
+        "failure_kind": "crashed",
+        "stderr": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 179, in main\n    run_trace(\n    ~~~~~~~~~^\n        pack=args.pack,\n        ^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        actions_path=args.actions,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 108, in run_trace\n    raise ValueError(f\"all worlds finished before requested step {index + 1} of {steps}\")\nValueError: all worlds finished before requested step 44 of 100\n"
+      },
+      "register_refs": []
+    },
+    {
+      "kind": "OLD_SIDE_ERROR",
+      "cell_id": "boundary_wrap:L1_full_observability:cpu:seed42",
+      "detail": {
+        "side": "old",
+        "failure_kind": "crashed",
+        "stderr": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 179, in main\n    run_trace(\n    ~~~~~~~~~^\n        pack=args.pack,\n        ^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        actions_path=args.actions,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 108, in run_trace\n    raise ValueError(f\"all worlds finished before requested step {index + 1} of {steps}\")\nValueError: all worlds finished before requested step 44 of 100\n"
+      },
+      "register_refs": []
+    },
+    {
+      "kind": "OLD_SIDE_ERROR",
+      "cell_id": "div003_cubic_partial:L2_partial_observability:cpu:seed42",
+      "detail": {
+        "side": "old",
+        "failure_kind": "crashed",
+        "stderr": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 179, in main\n    run_trace(\n    ~~~~~~~~~^\n        pack=args.pack,\n        ^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        actions_path=args.actions,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 108, in run_trace\n    raise ValueError(f\"all worlds finished before requested step {index + 1} of {steps}\")\nValueError: all worlds finished before requested step 42 of 100\n"
+      },
+      "register_refs": []
+    },
+    {
+      "kind": "OLD_SIDE_ERROR",
+      "cell_id": "div003_rect:L1_full_observability:cpu:seed42",
+      "detail": {
+        "side": "old",
+        "failure_kind": "crashed",
+        "stderr": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 179, in main\n    run_trace(\n    ~~~~~~~~~^\n        pack=args.pack,\n        ^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        actions_path=args.actions,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 108, in run_trace\n    raise ValueError(f\"all worlds finished before requested step {index + 1} of {steps}\")\nValueError: all worlds finished before requested step 42 of 100\n"
+      },
+      "register_refs": []
+    },
+    {
+      "kind": "OLD_SIDE_ERROR",
+      "cell_id": "items_smoke:L0_smoke:cpu:seed42",
+      "detail": {
+        "side": "old",
+        "failure_kind": "crashed",
+        "stderr": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 179, in main\n    run_trace(\n    ~~~~~~~~~^\n        pack=args.pack,\n        ^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        actions_path=args.actions,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 108, in run_trace\n    raise ValueError(f\"all worlds finished before requested step {index + 1} of {steps}\")\nValueError: all worlds finished before requested step 90 of 100\n"
+      },
+      "register_refs": []
+    },
+    {
+      "kind": "OLD_SIDE_ERROR",
+      "cell_id": "effects_smoke:L0_effects:cpu:seed42",
+      "detail": {
+        "side": "old",
+        "failure_kind": "crashed",
+        "stderr": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 179, in main\n    run_trace(\n    ~~~~~~~~~^\n        pack=args.pack,\n        ^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        actions_path=args.actions,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py\", line 108, in run_trace\n    raise ValueError(f\"all worlds finished before requested step {index + 1} of {steps}\")\nValueError: all worlds finished before requested step 77 of 100\n"
+      },
+      "register_refs": []
+    }
+  ],
+  "diagnostic": [
+    {
+      "kind": "NEW_SIDE_ERROR",
+      "cell_id": "default_curriculum:L0_0_minimal:cpu:seed42",
+      "detail": {
+        "side": "new",
+        "failure_kind": "crashed",
+        "stderr": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src/townlet/oracle/driver.py\", line 258, in main\n    run_trace(\n    ~~~~~~~~~^\n        pack=args.pack,\n        ^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        actions_path=args.actions,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src/townlet/oracle/driver.py\", line 186, in run_trace\n    raise ValueError(\n    ...<2 lines>...\n    )\nValueError: illegal scripted action at step 1, lane 3 ('world-D'), action 4\n"
+      },
+      "register_refs": []
+    },
+    {
+      "kind": "NEW_SIDE_ERROR",
+      "cell_id": "default_curriculum:L0_0_minimal:cpu:seed42",
+      "detail": {
+        "side": "new",
+        "failure_kind": "crashed",
+        "stderr": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src/townlet/oracle/driver.py\", line 258, in main\n    run_trace(\n    ~~~~~~~~~^\n        pack=args.pack,\n        ^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        actions_path=args.actions,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src/townlet/oracle/driver.py\", line 186, in run_trace\n    raise ValueError(\n    ...<2 lines>...\n    )\nValueError: illegal scripted action at step 1, lane 3 ('world-D'), action 4\n"
+      },
+      "register_refs": []
+    }
+  ],
+  "old": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/historical_side.py",
+    "sha256": "98b0e0fac7b15852c574798b9ad97ddabda169ff62ffbacf5ba1959b36390199",
+    "protocol": "tagged-env-reset-step"
+  },
+  "new": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src/townlet/oracle/driver.py",
+    "sha256": "99ff96ef5a91805fe5f6d763336dc2d27d8c1435c443c3b0701552d5eef44475",
+    "protocol": "manual-session-and-bank"
+  },
+  "scenario": {
+    "policy": "legal-actions-exact-horizon-v1",
+    "world_ids": [
+      "world-A",
+      "world-B",
+      "world-C",
+      "world-D"
+    ]
+  },
+  "launcher": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/probe.py",
+    "sha256": "2e9c836fee4861833bff82f056d884b1d73564e38ee1e792324b74dcd36fa4f0",
+    "bytes": 2502
+  },
+  "interpreter": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/python",
+  "old_source": [
+    "4222a9176e68e232a0e46c7004183440e27f22c3",
+    "e45741dd71dc13b2519d36af945a413e66e55bb2"
+  ],
+  "new_manifest": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/candidate.json",
+    "sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a",
+    "bytes": 233861
+  }
+}

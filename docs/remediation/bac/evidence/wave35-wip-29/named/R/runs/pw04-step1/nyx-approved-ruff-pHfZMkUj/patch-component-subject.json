@@ -1,0 +1,111 @@
+{
+  "candidate_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "scope": "Two-path archive-preserving lint repair and exact-source static checks. Component review only.",
+  "objects": [
+    {
+      "path": "candidate.json",
+      "bytes": 233861,
+      "sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a"
+    },
+    {
+      "path": "approved-patch-verification.json",
+      "bytes": 578,
+      "sha256": "c5446a4745cec10cc3f03c1e32d0678c0fcec90594c10a34951bd89954784dc4"
+    },
+    {
+      "path": "repair.patch",
+      "bytes": 1360406,
+      "sha256": "a490b70c2411565f947605e2b2fc45c17b1557df188a72068da5fc87801a01c7"
+    },
+    {
+      "path": "environment-verified.json",
+      "bytes": 3080,
+      "sha256": "0c25cafeddc2e02eb36e2a64111e26ac636700007e31cb208bb74229a6e8a6ee"
+    },
+    {
+      "path": "restore.log",
+      "bytes": 155,
+      "sha256": "0cce13f46dde424b60e4a4f1f458bc4e89dcbd12e775038cc916573418be3c26"
+    },
+    {
+      "path": "shared-worktree-ruff-findings.json",
+      "bytes": 252550,
+      "sha256": "ae7967b03c42aba5761a71e920428c81f1156056213f9b98e34fcad288049e01"
+    },
+    {
+      "path": "cold-summary.json",
+      "bytes": 4638,
+      "sha256": "81b20f5aafdb5861e1f1bd4a3d9aa32d825ca32a66fecdd497b0a54f20934f5d"
+    },
+    {
+      "path": "named-pw04-red-green.json",
+      "bytes": 6489,
+      "sha256": "03082ba849fd177079267ceb7bafdc3284c4104bb9aecca3e54fd9c51b5a5253"
+    },
+    {
+      "path": "ci-static/black-package.json",
+      "bytes": 682,
+      "sha256": "40f26d8eaba6be603244f829fd840948b2f1bcf32cac0bcf595054019a0fc1a4"
+    },
+    {
+      "path": "ci-static/black-package.log",
+      "bytes": 58,
+      "sha256": "f056577ca1c6c7d055be0f111e9856e68a6d65b68a06f8d21aa80db065e18a93"
+    },
+    {
+      "path": "ci-static/compiler.json",
+      "bytes": 669,
+      "sha256": "f8646293b2455b58c3cd5d0a28303e60c3a1071c576598292e41b2da3f76d449"
+    },
+    {
+      "path": "ci-static/compiler.log",
+      "bytes": 5280,
+      "sha256": "729dc2b01b479b1d5721b2556da57aac6f0be059d9ce4d0de0fd29340b37f2a1"
+    },
+    {
+      "path": "ci-static/defaults.json",
+      "bytes": 777,
+      "sha256": "3962d7b56e5f5e0f5a56cd06799a14db37eaa65ad56e6c6e2b4bc4a7fb795bfb"
+    },
+    {
+      "path": "ci-static/defaults.log",
+      "bytes": 958,
+      "sha256": "79a5d1f96645c3eb206ef709397216496ac013abdf5b09ff32d84814ab18f5f6"
+    },
+    {
+      "path": "ci-static/expression-doc.json",
+      "bytes": 692,
+      "sha256": "8ba20dd6e074da5bc96346ab7dc6a6492dbe259e245ce47d2b9eafb308727e1e"
+    },
+    {
+      "path": "ci-static/expression-doc.log",
+      "bytes": 61,
+      "sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf"
+    },
+    {
+      "path": "ci-static/mypy.json",
+      "bytes": 673,
+      "sha256": "f927cc7ec5a06d73dffb769d73e56d52f18ab28ebe2a1e34be13d1be36633544"
+    },
+    {
+      "path": "ci-static/mypy.log",
+      "bytes": 843,
+      "sha256": "947a52bc58d22186beb25813f13d7455e9232e0a1bb31a14482ecd30100ced09"
+    },
+    {
+      "path": "ci-static/ruff.json",
+      "bytes": 648,
+      "sha256": "2df41f9f53f11be5f3786ccf1fc625c08e178acc1059412b27759271c0c4c80f"
+    },
+    {
+      "path": "ci-static/ruff.log",
+      "bytes": 19,
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "path": "ci-static/run.py",
+      "bytes": 1270,
+      "sha256": "234efa0333a1f85713c430b0d5385fd2be0bbb8da0d6c8c86345ea7a240e42f6"
+    }
+  ]
+}

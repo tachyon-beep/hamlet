@@ -1,0 +1,13 @@
+{
+  "observed_utc": "2026-11-22T13:46:50.718039+00:00",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate_tree": "b3d81421dac127b55f9dd8a48d1cb64ad7d596f7",
+  "manifest_sha256": "0b5d2a410718cf0a696c5f3fb04b3ecc91a76275aea43ada4852bae6e7bd8887",
+  "files": {
+    "source_files": 1032,
+    "configs": 573,
+    "artifacts": 13
+  },
+  "changed_files": [],
+  "matching_base": true
+}

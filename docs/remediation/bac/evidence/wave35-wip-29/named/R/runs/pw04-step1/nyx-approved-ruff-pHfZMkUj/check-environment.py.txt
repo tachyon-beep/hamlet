@@ -1,0 +1,20 @@
+"""Compare installed distribution versions to the frozen CPU reference interpreter."""
+from pathlib import Path
+import datetime
+import hashlib
+import json
+import subprocess
+import sys
+
+a=Path(__file__).resolve().parent
+old=a.parent/"nyx-replay-format-diagnostic-dl1O39ih"
+probe="import importlib.metadata as m,json;print(json.dumps({d.metadata['Name']:d.version for d in m.distributions()}))"
+def versions(folder):
+    return json.loads(subprocess.check_output([str(folder/"source/.venv/bin/python"),"-I","-c",probe]))
+ref,now=versions(old),versions(a)
+report=dict(tree=json.loads((a/"candidate.json").read_bytes())["candidate_tree"],utc=datetime.datetime.now(datetime.UTC).isoformat(), interpreter=str(a/"source/.venv/bin/python"), reference=str(old/"source/.venv/bin/python"), version_mismatch={k:[ref.get(k), now.get(k)] for k in sorted(ref.keys()|now.keys()) if ref.get(k)!=now.get(k)}, installed=now, lock_sha256=hashlib.sha256((a/"source/uv.lock").read_bytes()).hexdigest())
+dest=sys.argv[1]
+if dest=="environment-verified.json":
+    assert not report["version_mismatch"]
+with (a/dest).open("x") as f:
+    json.dump(report,f,indent=2)

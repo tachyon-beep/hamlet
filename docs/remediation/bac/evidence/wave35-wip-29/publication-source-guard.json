@@ -1,0 +1,34 @@
+{
+  "tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "manifest": {
+    "bytes": 233861,
+    "path": "wave35/r176-candidate.json",
+    "root": "W",
+    "sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a"
+  },
+  "verified_frozen_inputs": {
+    "source_files": 1043,
+    "configs": 573,
+    "artifacts": 13
+  },
+  "verified_execution_subtrees": {
+    ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+    "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+    "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+    "src": "f4f500a73757720779e9705e768c51101d693558",
+    "tests": "27c9cd1354cdb9b58f794db47daa1212c9493a6d"
+  },
+  "original_index": {
+    "path": "docs/remediation/bac/EVIDENCE-INDEX.md",
+    "bytes": 46456,
+    "sha256": "4545b9f91f4c61f7032b9df5da1e28bde8a1c5f5a5612e27f4ced0c41c9e4eb2"
+  },
+  "predecessor_chain": {
+    "path": "docs/remediation/bac/evidence/checkpoint-chain.json",
+    "bytes": 94669,
+    "sha256": "e4a84524511deaa72b3ed86b2da0735cf2a4894ae9350c484660fd8238df077b"
+  },
+  "local_checkout_commit": "61a3711b7bf983249369e29eca30f194f505fb9e",
+  "verified_remote_at_preflight": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "local_scope": "Evidence-only working-tree publication; the application candidate is independently reproducible from the preserved two-stage patch. The shared checkout has subsequent application changes."
+}

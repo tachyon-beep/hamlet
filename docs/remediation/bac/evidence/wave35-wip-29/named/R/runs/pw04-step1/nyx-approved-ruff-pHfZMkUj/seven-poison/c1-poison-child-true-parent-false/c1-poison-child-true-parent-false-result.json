@@ -1,0 +1,26 @@
+{
+  "name": "c1-poison-child-true-parent-false",
+  "exit_code": 0,
+  "seconds": 4.926659855991602,
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py::test_child_true_outer_false_retains_bank_uncertainty",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "bac_source_identity",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/seven-poison/c1-poison-child-true-parent-false-scratch"
+  ],
+  "log": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/seven-poison/c1-poison-child-true-parent-false/c1-poison-child-true-parent-false.log",
+  "sha256": "1e6525b472d6bca18bd9b916f3752e84e7becc600c212fe6849274c234e58f5f",
+  "candidate_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest_sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a",
+  "harness_sha256": "e84c648244050b4980728d2c64421473c3b21a21a0b5ee09826e97a3b40e78d2"
+}

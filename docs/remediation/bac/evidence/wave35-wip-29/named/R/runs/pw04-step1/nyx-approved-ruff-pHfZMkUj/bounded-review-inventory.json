@@ -1,0 +1,66 @@
+{
+  "tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "manifest": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/candidate.json",
+    "bytes": 233861,
+    "sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a"
+  },
+  "original_brief": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md",
+    "bytes": 28911,
+    "sha256": "ff490a070d39d47f688be9c624fac4543d7d9359a87513f5ddbe0bb5ffaa8a70"
+  },
+  "original_projected_size": 4950,
+  "actual_core_size": 7334,
+  "limit_per_reviewer": 5000,
+  "proposed_review_packets": [
+    {
+      "scope": "RND, ICM, adaptive producers and the authored service test",
+      "files": [
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src/townlet/exploration/rnd.py",
+          "bytes": 57373,
+          "sha256": "53cccad55acad4018518bd498206129feddc5f54113560103cab60c94659ac46",
+          "lines": 1128
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src/townlet/exploration/icm.py",
+          "bytes": 33161,
+          "sha256": "413a31b55349864cf9f25dd7ed5f22e3fac87cd28c6707efd6697e7196286e40",
+          "lines": 582
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src/townlet/exploration/adaptive_intrinsic.py",
+          "bytes": 16694,
+          "sha256": "150a31a838ab7cba566cba388d1aeef0ad9f2c2244c26e7ca99499263731faf8",
+          "lines": 352
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/tests/test_townlet/regressions/bac/test_pw_local_service.py",
+          "bytes": 65970,
+          "sha256": "5586a2e8c81e2a683785d3288d80c486de705f0e9203902e4eff19fbea0d5115",
+          "lines": 1552
+        }
+      ],
+      "whole_file_lines": 3614
+    },
+    {
+      "scope": "Population native consumer and owner state",
+      "files": [
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src/townlet/population/vectorized.py",
+          "bytes": 193329,
+          "sha256": "882020e48d6508096cca4b1e949d2f965e8a9b841ca1e8d0ddb20879fca32d7f",
+          "lines": 3720
+        }
+      ],
+      "whole_file_lines": 3720
+    }
+  ],
+  "other_deltas": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/review-scope.json",
+    "bytes": 83851,
+    "sha256": "bb3f378c257d84ef75b6d0b4f643aa3ee773d709d96be8e6227eea222e8482ff"
+  },
+  "scope": "Inventory for independently bounded technical reviews. Prior review coverage and acceptance require separate examination. One reviewer opening both packets in full would exceed the brief."
+}

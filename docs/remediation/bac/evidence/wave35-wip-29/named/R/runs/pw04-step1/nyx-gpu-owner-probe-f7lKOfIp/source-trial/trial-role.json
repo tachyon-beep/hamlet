@@ -1,0 +1,19 @@
+{
+  "id": "controller",
+  "role": "controller",
+  "count": 1,
+  "replacement_limit": 0,
+  "observer": "work",
+  "intra_op": 1,
+  "inter_op": 1,
+  "debug": true,
+  "torch_policy": "work",
+  "cuda_policy": "real-work",
+  "peak_cpu_slots": 7,
+  "cpu_reservation_basis": "measured-bound",
+  "cpu_reservation_evidence": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-gpu-owner-probe-f7lKOfIp/source-trial/measured-role-basis.json",
+    "bytes": 1241,
+    "sha256": "19619d3d8f83b0fa2f9fe496c406678cb0ee4f61acade4ae521bb5c560f984ae"
+  }
+}

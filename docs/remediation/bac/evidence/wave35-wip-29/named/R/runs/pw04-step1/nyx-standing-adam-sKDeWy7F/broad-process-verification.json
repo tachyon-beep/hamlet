@@ -1,0 +1,48 @@
+{
+  "scope": "Broad CPU process identity and thread settings",
+  "tree": "549e04afa2aca03b29156d53b593cff0d85d1524",
+  "pytest_exit": 0,
+  "controller_pid": 5246,
+  "witnesses": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad-process-probe/controller.json",
+      "sha256": "678137fdc288d851c13c009e51c8afb8729c84777f2f9eec8d75dd49ef62278b",
+      "bytes": 649
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad-process-probe/gw0.json",
+      "sha256": "44f86cd72286e8e30d5d4498d9ff6bbc09ec28c21b3cd617f9ae60860dab9c8f",
+      "bytes": 642
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad-process-probe/gw1.json",
+      "sha256": "65345d879d71abbf7615d143ca450cf91aaffa202644cf45ea32e32f4937d36d",
+      "bytes": 642
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad-process-probe/gw2.json",
+      "sha256": "7d6f40695bc037773e53c510f758148bb0ae05782e1b3c81226d6632b3a70f86",
+      "bytes": 642
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad-process-probe/gw3.json",
+      "sha256": "ec07b23b73c4c20daf5baa905fda0c3a2b4e00eddaa6d217600507775d39f865",
+      "bytes": 642
+    }
+  ],
+  "probe": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad-process-probe/pw04_process_probe.py",
+    "sha256": "bc579d7d8c2c1c95338844db512526177346f18ca98dfd9e99d68a8ad2499bf0",
+    "bytes": 1230
+  },
+  "verifier": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/verify-broad-processes.py",
+    "sha256": "eef2c3e03966ae9ce7d5214651ed9dd6f50fe7f6d42acb3c49f5581fc1b11889",
+    "bytes": 2309
+  },
+  "reconciliation": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad-reconciliation.json",
+    "sha256": "314dca5cd143d2c13352813ee4f12114b0e2107f17e38e138c5d5a39fa270e9d",
+    "bytes": 1602
+  }
+}

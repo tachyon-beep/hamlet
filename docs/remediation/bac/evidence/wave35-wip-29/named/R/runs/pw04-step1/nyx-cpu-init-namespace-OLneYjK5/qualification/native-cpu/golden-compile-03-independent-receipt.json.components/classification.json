@@ -1,0 +1,32 @@
+{
+  "common_custody": "satisfied",
+  "hardware": "unrun",
+  "job_id": "golden-compile",
+  "overall": "satisfied",
+  "reasons": [],
+  "schema": "bac-hardware-component-classification-v1",
+  "spec": {
+    "bytes": 10647,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/spec.json",
+    "sha256": "6946547fcf969c6196f7e031347cc1eab487b97b9f3851dc2342d90f46cd296b"
+  },
+  "strict_custody": "not-required",
+  "test_outcome": "successful",
+  "validator_receipts": [
+    {
+      "bytes": 3053,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/golden-compile-03-independent-receipt.json.components/process-custody.json",
+      "sha256": "4bb933901c99b7a7af3ed1e0b0a9556e45aa943543cda360337dde03bdbe38a9"
+    },
+    {
+      "bytes": 3051,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/golden-compile-03-independent-receipt.json.components/required-cases.json",
+      "sha256": "7cc6505fc0d5c6494285a16d52f060cfa4afeb02ccbaf735a8261e9dea688932"
+    },
+    {
+      "bytes": 3049,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/golden-compile-03-independent-receipt.json.components/source-freeze.json",
+      "sha256": "fddc7796a539b6f0b4f47b709ab10f522963f34f9315269a2e265f85600e641e"
+    }
+  ]
+}

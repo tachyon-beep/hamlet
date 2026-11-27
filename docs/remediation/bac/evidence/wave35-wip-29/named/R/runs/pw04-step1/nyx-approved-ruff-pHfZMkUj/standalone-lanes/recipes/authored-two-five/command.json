@@ -1,0 +1,18 @@
+{
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standalone-lanes/source/.venv/bin/python",
+    "-P",
+    "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standalone-lanes/source/scripts/check_episode_lanes.py",
+    "_produce",
+    "--source-root",
+    "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standalone-lanes/source",
+    "--config-root",
+    "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standalone-lanes/source/configs/test/episode_lanes",
+    "--recipe",
+    "authored-two-five",
+    "--output",
+    "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standalone-lanes/recipes/authored-two-five"
+  ],
+  "exit_status": 0,
+  "pythonpath": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standalone-lanes/source/src"
+}

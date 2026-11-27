@@ -1,0 +1,264 @@
+{
+  "candidate_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "named_inputs": [
+    {
+      "bytes": 5427,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/assess-pw04.py",
+      "root": "R",
+      "sha256": "0359382eb278870118c6724ecd11ae7966f87e413ca5470e0e84529d8fe37e62"
+    },
+    {
+      "bytes": 1878,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/audit-standing-skips.py",
+      "root": "R",
+      "sha256": "ba060416ffba190a236399755063c1a9616991ac5583d6bfca811e422d976922"
+    },
+    {
+      "bytes": 2829,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/bounded-review-inventory.json",
+      "root": "R",
+      "sha256": "c33e76cda6dc6fd65a61192b378a2b6a173b5863e22b42c3d0c58399160dca38"
+    },
+    {
+      "bytes": 61,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad-end.json",
+      "root": "R",
+      "sha256": "2910e28b451c4f29587fb9b0b277875337eccb212b855022f6d94887277fb890"
+    },
+    {
+      "bytes": 649,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad-process-probe/controller.json",
+      "root": "R",
+      "sha256": "3c019d53ce4b72e98a882b644274987f29c0c577a0851a1cec3d0fa9d3971e43"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad-process-probe/gw0.json",
+      "root": "R",
+      "sha256": "a4af3f6bbc6a16771c6eebd4380bd460694a6af25c6a0676566b05b6d485bc4e"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad-process-probe/gw1.json",
+      "root": "R",
+      "sha256": "ef3ef17819c25d33ccbd820b6d838032acaff70d639163a349435c2561c5ad2a"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad-process-probe/gw2.json",
+      "root": "R",
+      "sha256": "100ee6a2688a6e71ea4293a3b4cd0d16267dd58690631a9f4b1a651fba76f8af"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad-process-probe/gw3.json",
+      "root": "R",
+      "sha256": "59be2d77d35ee53bfba071756ac3d2149d916dcaaa4b782ad1785c2afa69fdf8"
+    },
+    {
+      "bytes": 1230,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad-process-probe/pw04_process_probe.py",
+      "root": "R",
+      "sha256": "bc579d7d8c2c1c95338844db512526177346f18ca98dfd9e99d68a8ad2499bf0"
+    },
+    {
+      "bytes": 1994,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad-process-verification.json",
+      "root": "R",
+      "sha256": "257a2516118b636ec8d37b7e376276560e5c43db54891ef2f30e7e8730794867"
+    },
+    {
+      "bytes": 1602,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad-reconciliation.json",
+      "root": "R",
+      "sha256": "d34dcb3086188e434b8251fc39fa5dd546ca64f876fab4cde8937ecdfc0430bf"
+    },
+    {
+      "bytes": 819,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad-start.json",
+      "root": "R",
+      "sha256": "7332b7c8b56f8f4e4538588469cc046d515f2c10d831d5480cecfef180dbe937"
+    },
+    {
+      "bytes": 20253,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad.log",
+      "root": "R",
+      "sha256": "6cdd2e0fdb0b3d49f6027f6b274e491ab460018c10cd6ba26e1d61e22e6553cd"
+    },
+    {
+      "bytes": 1969524,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad.xml",
+      "root": "R",
+      "sha256": "dc3e60bdfec7aa5391abdc5857030e6f09169e1c62e5b88183795e117f5822be"
+    },
+    {
+      "bytes": 5775,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/candidate04-reviewed-source-delta.json",
+      "root": "R",
+      "sha256": "9546a497ff4cefa9582c407feed041792df5ac7d90919121a48e8947253156dd"
+    },
+    {
+      "bytes": 2164,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/compare-handover-selection.py",
+      "root": "R",
+      "sha256": "23618664c94ca455da44b3a5c91da028d4108f9ec48523a83d6747621ff7b3e2"
+    },
+    {
+      "bytes": 3536379,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/coverage.json",
+      "root": "R",
+      "sha256": "45334f43e6417f442afffa33ec7f7392961d3fb8605a40b4f7dbba42147817e9"
+    },
+    {
+      "bytes": 479356,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/handover-selection-delta.json",
+      "root": "R",
+      "sha256": "e428192b60e1404670ec6c998bb6e2b22c11e31c5fd5640b7b0f6e886a9a8b09"
+    },
+    {
+      "bytes": 2999,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/reconcile-terminal-v2.py",
+      "root": "R",
+      "sha256": "722151b6e035c950e74ee997cc948c6af1f2bafb5d937f1a448eb509471c4c2e"
+    },
+    {
+      "bytes": 1273,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/run-broad.py",
+      "root": "R",
+      "sha256": "8dacfd97b2055e5264181e537ff850cf686ba920ffeeb16b26c09af4ac32e704"
+    },
+    {
+      "bytes": 98120,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source-history-map.json",
+      "root": "R",
+      "sha256": "4372839a32ce0aea8da68261d7f67462a99da40e1a761befc9625e53a47b2602"
+    },
+    {
+      "bytes": 1380,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/check-source.py",
+      "root": "R",
+      "sha256": "b5ed5efdd69d2a1c7a7ce4b1ade67ff82213cc346087c493c6cab1a8f179d7d2"
+    },
+    {
+      "bytes": 649,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/controller.json",
+      "root": "R",
+      "sha256": "cd380482529c67a1daa170e275dc90e25839d3578c2ccda217c9130f8de76bd4"
+    },
+    {
+      "bytes": 250,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/end.json",
+      "root": "R",
+      "sha256": "c73f6070b572b10f9a35441678b03776649169d02cf40eeaf18e582138c452dc"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/gw0.json",
+      "root": "R",
+      "sha256": "e52b5ef4f3db45ca8c6ebd28222f1b3708fb7b9d23163a09958f3ffc54b30ed1"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/gw1.json",
+      "root": "R",
+      "sha256": "b0daf9d1c3809b6e8e4448c9de246582eb4a05876ddd34a97a03e362e966adff"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/gw2.json",
+      "root": "R",
+      "sha256": "64eef9b46365b86804cc17890c5b995b706b9e0a436923ba24d4580d4c29a411"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/gw3.json",
+      "root": "R",
+      "sha256": "75a2b82f5bcf50f0a7dd95c65a4947e8c8403b88f637ef06c9fcf629c9c41d64"
+    },
+    {
+      "bytes": 1364,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/identify-controls.py",
+      "root": "R",
+      "sha256": "f75c27e29a1ecd192922c14128c3861c83b862b40dd08580a6c6d884caafd0c9"
+    },
+    {
+      "bytes": 20130,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/log",
+      "root": "R",
+      "sha256": "10ff540eb9808f6cebe74c53e8b7ee0ac2c6b53e13064ea2344c436f04160ebc"
+    },
+    {
+      "bytes": 37885,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/matched-controls.json",
+      "root": "R",
+      "sha256": "607c0320d577cee1fe75c8f4167a971438cd62545301100e40e0585bbd1b781d"
+    },
+    {
+      "bytes": 1230,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/pw04_process_probe.py",
+      "root": "R",
+      "sha256": "bc579d7d8c2c1c95338844db512526177346f18ca98dfd9e99d68a8ad2499bf0"
+    },
+    {
+      "bytes": 605,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/queued.json",
+      "root": "R",
+      "sha256": "0042610db40bd7afa048274d42bbf0aea203d5fc26952a2fc3b4a4fbabd87b47"
+    },
+    {
+      "bytes": 4280,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/reconciliation.json",
+      "root": "R",
+      "sha256": "d6c055f3947c1fffc29afb7316da934efbf452acd71d2983130baaa74ecb66ca"
+    },
+    {
+      "bytes": 1970376,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/result.xml",
+      "root": "R",
+      "sha256": "f54e96c3e2735484a6ed395e8eb79835a7e3e4a93f03d23f022b722c8e3dc96c"
+    },
+    {
+      "bytes": 1456,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/run.py",
+      "root": "R",
+      "sha256": "04e5df24c89a6dda8c250a725dd3ee26c08e37c31a37b15baafc9016359e5031"
+    },
+    {
+      "bytes": 9260,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/skip-disposition.json",
+      "root": "R",
+      "sha256": "3dc5c4b27891acdbe882d5ee1c01f54639bf6907811fe19d5d38dc175c1660ca"
+    },
+    {
+      "bytes": 454,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/source-postflight.json",
+      "root": "R",
+      "sha256": "2262aca4a8564e351c565419c485b51073356d47bc09bf69a32348420d587e97"
+    },
+    {
+      "bytes": 995,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/start.json",
+      "root": "R",
+      "sha256": "cdb3bef1b409e3e9367336947c5479e45c56c9a176948dc1d23b3cf376b85fb1"
+    },
+    {
+      "bytes": 3704,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/verify.py",
+      "root": "R",
+      "sha256": "fa68a5ae1e38633744bf58ff76c52f118e4fb7a3461b513bcaece1718addbee9"
+    },
+    {
+      "bytes": 2309,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/verify-broad-processes.py",
+      "root": "R",
+      "sha256": "eef2c3e03966ae9ce7d5214651ed9dd6f50fe7f6d42acb3c49f5581fc1b11889"
+    },
+    {
+      "bytes": 12178,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/working-pw04-assessment.json",
+      "root": "R",
+      "sha256": "ca9e255e38856ec554eb1532d44c4d1e47e2d4cd2b29d085b4bd84bd7bb8913c"
+    }
+  ],
+  "scope": "Two four-worker CPU suites, process identities, postflights, branch-inclusive coverage, per-test overlap and earlier differences"
+}

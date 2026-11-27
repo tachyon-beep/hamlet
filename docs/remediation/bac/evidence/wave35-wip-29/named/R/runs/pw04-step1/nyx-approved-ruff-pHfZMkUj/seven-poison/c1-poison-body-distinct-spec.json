@@ -1,0 +1,25 @@
+{
+  "root": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source",
+  "manifest": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/candidate.json",
+  "workers": 1,
+  "output": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/seven-poison/c1-poison-body-distinct",
+  "jobs": [
+    {
+      "name": "c1-poison-body-distinct",
+      "args": [
+        "-m",
+        "pytest",
+        "tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py::test_body_and_completion_failure_identity[distinct]",
+        "--no-cov",
+        "-p",
+        "no:cacheprovider",
+        "-p",
+        "no:benchmark",
+        "-p",
+        "bac_source_identity",
+        "-q",
+        "--basetemp=/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/seven-poison/c1-poison-body-distinct-scratch"
+      ]
+    }
+  ]
+}

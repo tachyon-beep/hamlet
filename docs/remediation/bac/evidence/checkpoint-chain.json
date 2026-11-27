@@ -6,7 +6,7 @@
     "sha256": "778eb89176aced5619cb4978bca1585b79d574676967674be800c64770056129"
   },
   "chain_semantics": "Natural publication-label order; links authenticate exact checkpoint bytes, not inferred Git ancestry or current-source equivalence. Missing wave labels are not synthesized.",
-  "current_local_candidate": "7333be02ae881c800884c52bb2bec71053fcae4c",
+  "current_local_candidate": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
   "entries": [
     {
       "artifact_checks": {
@@ -2111,15 +2111,55 @@
         "bytes": 327500
       },
       "publication": "WIP checkpoint; exact remote/CI verification separate"
+    },
+    {
+      "id": "wave35-wip-29",
+      "manifest": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-29.json",
+        "bytes": 796802,
+        "sha256": "300af166cdf470b7e9f823ef4ae069249f15134634accda630f83b413591a556"
+      },
+      "previous_record": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-28.json",
+        "sha256": "5f8c6f62489fcbe33390ce71fe24c252d58202a20bb003cd47afc6dce60a52b3"
+      },
+      "previous_catalog_entry": "wave35-wip-28",
+      "identity": {
+        "evidence_base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+        "evidence_candidate_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+        "execution_subtrees": {
+          ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+          "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+          "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+          "src": "f4f500a73757720779e9705e768c51101d693558",
+          "tests": "27c9cd1354cdb9b58f794db47daa1212c9493a6d"
+        }
+      },
+      "status": "Independent PW04 HOLD. Bounded WIP29 evidence publication.",
+      "packet": "R176 preserves the independent PW04 HOLD decision. On the exact ff03 application candidate, the broad CPU selection passed 11,384 cases with 28 skipped and 89.36% branch-inclusive coverage. The standing CPU selection passed 11,390 with 28 skipped. Two real CUDA determinism cases and thirteen historical comparisons failed. Seven formal CUDA duties remain open.",
+      "round": 176,
+      "receipt_pointer": "#/receipt",
+      "package_accounting": {
+        "qualified": 28,
+        "remaining": 38,
+        "total": 66
+      },
+      "qualified_progress": "28 qualified / 38 remaining / 66 original packages",
+      "selection_plan": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-29/selection-plan.json",
+        "bytes": 963671,
+        "sha256": "4e3f03cdf023e2b6ee2f6418a2ecfd8946f3a262e7ce61a067bed4e623bb086c"
+      },
+      "publication": "Local evidence record. New-source remote CI remains open."
     }
   ],
-  "latest_verified_remote_publication_at_assembly": "wave35-wip-27",
+  "latest_verified_remote_publication_at_assembly": "wave35-wip-28",
   "current_checkpoint": {
-    "path": "docs/remediation/bac/evidence/wave35-wip-28.json",
-    "sha256": "5f8c6f62489fcbe33390ce71fe24c252d58202a20bb003cd47afc6dce60a52b3",
-    "bytes": 284714,
-    "candidate_tree": "7333be02ae881c800884c52bb2bec71053fcae4c",
-    "publication": "WIP checkpoint; exact remote/CI verification separate"
+    "path": "docs/remediation/bac/evidence/wave35-wip-29.json",
+    "bytes": 796802,
+    "sha256": "300af166cdf470b7e9f823ef4ae069249f15134634accda630f83b413591a556",
+    "candidate_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+    "publication": "Local evidence record. New-source remote CI remains open."
   },
-  "latest_verified_remote_commit_at_assembly": "af212f0b06041ee98ddf89c502e3c772c286c658"
+  "latest_verified_remote_commit_at_assembly": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d"
 }

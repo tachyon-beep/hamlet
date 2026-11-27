@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-27T17:33:22.568669Z",
+  "attempt_id": "golden-compile-03",
+  "kind": "attempt-start",
+  "retention": "Preserve every attempt and retain the no-writer interval through its last source witness.",
+  "schema": "bac-hardware-v1",
+  "source_freeze": {
+    "bytes": 922,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/golden-compile-03/freeze.json",
+    "sha256": "e7849c167a6ae4a89405884fb966e9295d4ea12701a4e56511a5f0dc47c74aab"
+  },
+  "source_witness": {
+    "bytes": 428460,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/output/golden-compile-03/source-0001.json",
+    "sha256": "927770fb7c3d174dde3840c494c22910766d95d929eefc70453522d7b1825975"
+  },
+  "spec": {
+    "bytes": 10647,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/qualification/native-cpu/capture-golden-compile-03/spec.json",
+    "sha256": "6946547fcf969c6196f7e031347cc1eab487b97b9f3851dc2342d90f46cd296b"
+  }
+}

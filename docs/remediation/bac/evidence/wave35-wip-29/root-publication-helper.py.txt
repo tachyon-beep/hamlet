@@ -1,0 +1,103 @@
+"""Publish the checked local WIP29 evidence record and advance its navigation once."""
+from datetime import UTC, datetime
+from hashlib import file_digest
+from pathlib import Path
+import json
+import os
+import subprocess
+import tempfile
+
+d=Path(__file__).resolve().parent
+a=d.parent
+r=a.parents[2]
+w=r/'.superpowers/sdd/2026-11-01-bac-remediation-upgrades'
+e=r/'docs/remediation/bac/evidence'
+index=e.parent/'EVIDENCE-INDEX.md'
+chain=e/'checkpoint-chain.json'
+archive=e/'wave35-wip-29'
+manifest_path=archive.with_suffix('.json')
+def read(path):
+    return json.loads(path.read_bytes())
+def digest(path):
+    with path.open('rb') as stream:
+        return file_digest(stream,'sha256').hexdigest()
+def ref(path):
+    return dict(path=path.relative_to(r).as_posix(),bytes=path.stat().st_size,sha256=digest(path))
+def save(path,value):
+    with path.open('x') as stream:
+        json.dump(value,stream,indent=2)
+        stream.write('\n')
+def copy(path,dst):
+    with dst.open('xb') as stream:
+        stream.write(path.read_bytes())
+    assert digest(path)==digest(dst)
+def replace_checked(path,original,replacement):
+    assert path.read_bytes()==original
+    with tempfile.NamedTemporaryFile(mode='wb',dir=path.parent,delete=False) as tmp:
+        tmp.write(replacement)
+    os.chmod(tmp.name,path.stat().st_mode & 0o777)
+    os.replace(tmp.name,path)
+def git(*args):
+    return subprocess.check_output(['git',*args],cwd=r,text=True).strip()
+plan_path=w/'evidence-management/wip29-preparation/WIP29-SELECTION-PLAN-v1.json'
+plan=read(plan_path)
+assembly=read(d/'assembly-report.json')
+c0=chain.read_bytes()
+idx0=index.read_bytes()
+c=json.loads(c0)
+assert digest(chain)==plan['chain']['sha256']==assembly['chain_prior_sha256']
+assert digest(plan_path)==assembly['selection_plan_sha256']
+assert c['entries'][-1]['id']=='wave35-wip-28' and plan['checkpoint_id']=='wave35-wip-29'
+assert not manifest_path.exists() and not (archive/'selection-plan.json').exists()
+assert plan['objects']==assembly['objects'] and plan['inputs']==assembly['inputs']
+assert plan['metrics']==dict(unique_objects=634,new_objects=620,reused_objects=14,input_paths=1342)
+for key,row in plan['objects'].items():
+    path=r/row['path']
+    assert path.resolve()==path and path.stat().st_size==row['bytes'] and digest(path)==key
+s=read(w/'wave35/WIP29-QUALIFICATION-SUBJECT-v1.json')
+receipt=read(archive/'checkpoint-receipt.json')
+review=read(w/'wave35/WIP29-ASTRA-TERMINAL-REVIEW-v1.json')
+assert receipt['review_subject']['sha256']==digest(w/'wave35/WIP29-QUALIFICATION-SUBJECT-v1.json')
+assert receipt['reviews'][0]['sha256']==digest(w/'wave35/WIP29-ASTRA-TERMINAL-REVIEW-v1.json')
+assert receipt['reviews'][0]['disposition']==review['disposition'] and 'KEEP ON HOLD' in review['disposition']
+assert {k for k in s.keys()|receipt.keys() if s.get(k)!=receipt.get(k)}=={'schema','status','review_subject','reviews'}
+m=read(a/'candidate.json')
+assert plan['candidate_tree']==m['candidate_tree']==s['candidate_tree']
+for group in ('source_files','configs','artifacts'):
+    for name,h in m[group].items():
+        assert digest(a/'source'/name)==h
+assert (a/'remote-preflight/branch.tsv').read_text().split()==[plan['base_commit'],'refs/heads/project-recovery-bac-2026-11-01']
+assert (d/'independent-final-seal.json').is_file()
+copy(plan_path,archive/'selection-plan.json')
+copy(d/'assembly-report.json',archive/'assembly-report.json')
+copy(d/'independent-final-seal.json',archive/'independent-final-seal-comparison.json')
+copy(d/'pre-review-root-verification.json',archive/'root-source-and-capture-verification.json')
+copy(Path(__file__),archive/'root-publication-helper.py.txt')
+guard=dict(tree=plan['candidate_tree'],manifest=plan['candidate_manifest'],verified_frozen_inputs={g:len(m[g]) for g in ('source_files','configs','artifacts')},verified_execution_subtrees=s['execution_subtrees'],original_index=ref(index),predecessor_chain=ref(chain),local_checkout_commit=git('rev-parse','HEAD'),verified_remote_at_preflight=plan['base_commit'],local_scope='Evidence-only working-tree publication; the application candidate is independently reproducible from the preserved two-stage patch. The shared checkout has subsequent application changes.')
+save(archive/'publication-source-guard.json',guard)
+summary='R176 preserves the independent PW04 HOLD decision. On the exact ff03 application candidate, the broad CPU selection passed 11,384 cases with 28 skipped and 89.36% branch-inclusive coverage. The standing CPU selection passed 11,390 with 28 skipped. Two real CUDA determinism cases and thirteen historical comparisons failed. Seven formal CUDA duties remain open.'
+status='Independent PW04 HOLD. Bounded WIP29 evidence publication.'
+mout={k:plan[k] for k in ('checkpoint_id','series','interval','contract','catalog','required_components','review_subject','candidate_manifest','receipt','base_commit','candidate_tree','execution_subtrees','inputs','objects')}
+mout.update(schema='bac-checkpoint-publication-v1',round=176,previous_record=plan['previous_checkpoint'],selection_plan=ref(archive/'selection-plan.json'),assembly_report=ref(archive/'assembly-report.json'),independent_final_seal_comparison=ref(archive/'independent-final-seal-comparison.json'),root_verification=ref(archive/'root-source-and-capture-verification.json'),publication_source_guard=ref(archive/'publication-source-guard.json'),publication_helper=ref(archive/'root-publication-helper.py.txt'),prepared_at_utc=datetime.now(UTC).isoformat(),status=status,package_accounting=s['package_accounting'],metrics=plan['metrics'],summary=summary,metadata_limitations=s['required_next'],publication=dict(scope='Local evidence record',branch=git('branch','--show-current'),verified_remote_before_assembly=plan['base_commit'],remote_publication=None))
+save(manifest_path,mout)
+entry=dict(id=plan['checkpoint_id'],manifest=ref(manifest_path),previous_record=mout['previous_record'],previous_catalog_entry='wave35-wip-28',identity=dict(evidence_base_commit=mout['base_commit'],evidence_candidate_tree=mout['candidate_tree'],execution_subtrees=mout['execution_subtrees']),status=status,packet=summary,round=176,receipt_pointer='#/receipt',package_accounting=s['package_accounting'],qualified_progress='28 qualified / 38 remaining / 66 original packages',selection_plan=mout['selection_plan'],publication='Local evidence record. New-source remote CI remains open.')
+c['entries'].append(entry)
+c['current_checkpoint']={**ref(manifest_path),'candidate_tree':mout['candidate_tree'],'publication':entry['publication']}
+c['current_local_candidate']=mout['candidate_tree']
+c['latest_verified_remote_commit_at_assembly']=plan['base_commit']
+c['latest_verified_remote_publication_at_assembly']='wave35-wip-28'
+nav="""## 2026-11-28 — WIP29 on Nyx
+
+**PW04 remains on hold.** Astra approved publication of R176 on tree `ff03cf36c2a5ed09431454418374f2b0e3ea068d`. The broad CPU run passed 11,384 tests with 28 skipped and 89.36% branch-inclusive coverage. The standing CPU run passed 11,390 with 28 skipped. The selections share 11,412 cases. All 15 cold jobs passed independent verification, and Nyx qualified for the single CPU golden compile. [WIP29 record](evidence/wave35-wip-29.json) · [Selection plan](evidence/wave35-wip-29/selection-plan.json)
+
+Two of 14 real-GPU follow-up tests failed. All ten historical CPU matrix runs ended before their required horizon, and three shorter cross-version diagnostics failed. The checkpoint retains these results and the seven outstanding formal CUDA duties. Package status is 28 of 66 qualified. The remote recovery branch was still at base `e9ac0ddee` at preflight. [Terminal receipt](evidence/wave35-wip-29/checkpoint-receipt.json)
+
+## Historical November handoff
+
+"""
+first=b'# BAC evidence index\n\n'
+assert idx0.startswith(first)
+replace_checked(chain,c0,(json.dumps(c,indent=2)+'\n').encode())
+replace_checked(index,idx0,first+nav.encode()+idx0[len(first):])
+assert read(chain)['current_checkpoint']['sha256']==digest(manifest_path)
+save(d/'local-publication.json',dict(manifest=ref(manifest_path),selection_plan=ref(archive/'selection-plan.json'),chain=ref(chain),index=ref(index),metrics=plan['metrics'],scope='Local working-tree publication, independent package HOLD.',git_staging_or_push=False))

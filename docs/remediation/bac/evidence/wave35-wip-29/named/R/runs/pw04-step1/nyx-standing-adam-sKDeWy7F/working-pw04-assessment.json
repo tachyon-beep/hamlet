@@ -1,0 +1,288 @@
+{
+  "disposition": "HOLD \u2014 working assessment for PW04; independent package decision pending",
+  "tested_tree": "549e04afa2aca03b29156d53b593cff0d85d1524",
+  "base": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/candidate.json",
+    "sha256": "20965e603e9166f4b3769c417b4839de63a874c872a4f6fc1d57e174081dcbb1",
+    "bytes": 233633
+  },
+  "change_inventory": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/review-scope.json",
+    "sha256": "11b28541cf5225740d744cd707ffff4ef26bc47a652cd97465e50e2d6284fd54",
+    "bytes": 83051
+  },
+  "governing_documents": [
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/NYX-HANDOFF.md",
+      "sha256": "edd30e106a7bbd596748ec734d38504d7953e2aae5e5e63b276805d634c018be",
+      "bytes": 3721
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md",
+      "sha256": "ff490a070d39d47f688be9c624fac4543d7d9359a87513f5ddbe0bb5ffaa8a70",
+      "bytes": 28911
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/NO-COMPAT-EXECUTION-AMENDMENT.md",
+      "sha256": "2a33daacf77c0e8823917a6e27cf3b3a1eb2bbd5a05e071a06010ada9405410d",
+      "bytes": 33740
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/EVIDENCE-PROCESS.md",
+      "sha256": "409d31fd8fecc91237d90f3424447cb812258f3b42699faca0d121008461ef75",
+      "bytes": 14570
+    }
+  ],
+  "named_causal_evidence": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/named-pw04-red-green.json",
+    "sha256": "dca5f1be276c2c6b132d322939d80a97369d995e7c1d1def27dc4ceb2aa9d66c",
+    "bytes": 6489
+  },
+  "named_current_instances": {
+    "test_local_clock_ignores_idle_vector_ticks": 6,
+    "test_backend_losses_and_quotas_are_world_local": 9,
+    "test_shared_runner_checkpoint_still_roundtrips": 4
+  },
+  "local_service": {
+    "cases": {
+      "tests": 266,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "exit": 0,
+    "evidence": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/local-service/execution.json",
+      "sha256": "475e0b790aaff64630f237966fcb6d9bdf58f7067d830cc49f521214fafc14da",
+      "bytes": 1124
+    }
+  },
+  "standing": {
+    "counts": {
+      "passed": 11390,
+      "skipped": 28
+    },
+    "controller_and_workers": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/standing-cpu/standing-transition.json",
+      "sha256": "179d98aac0c9c51e04aaeb977ee90f9407c9bbef911c466c084fc204fc58be74",
+      "bytes": 6115
+    },
+    "postflight": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/standing-cpu/source-postflight.json",
+      "sha256": "ff00d0f1580c16bf2851ec8bd3582b29e65564351c16db566ba05309b4783b34",
+      "bytes": 454
+    }
+  },
+  "broad": {
+    "counts": {
+      "passed": 11384,
+      "skipped": 28
+    },
+    "coverage_percent": 89.363728122798,
+    "minimum": 70,
+    "result": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad-reconciliation.json",
+      "sha256": "314dca5cd143d2c13352813ee4f12114b0e2107f17e38e138c5d5a39fa270e9d",
+      "bytes": 1602
+    },
+    "processes": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad-process-verification.json",
+      "sha256": "a62749beef143502dd1c2694721d9af4b3682dbf72b96d7dfaddbe46a50b400d",
+      "bytes": 1994
+    },
+    "selection_overlap": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/standing-cpu/reconciliation.json",
+      "sha256": "5e09c553012d05815bccc76a72664d69d598b0c26f76c37f2c54b170d028bbf0",
+      "bytes": 4280
+    }
+  },
+  "handover_checks": {
+    "population-and-replay": {
+      "passed": 141
+    },
+    "handover-viewer-rng-transfer": {
+      "passed": 9
+    }
+  },
+  "cold": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/cold-summary.json",
+    "sha256": "6bad35524483583bc96376c1ffc494fad5cb8fad59fccacd831bb62598629cb5",
+    "bytes": 4638
+  },
+  "six_serial_adam": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/serial-adam-observations/summary.json",
+    "sha256": "73f89d1d003d7b1e61bc151bf28cb5fbc3180d5441377c85f5d074aa904f48e2",
+    "bytes": 18316
+  },
+  "seven_isolated_poison_roles": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/seven-poison/summary.json",
+    "sha256": "bdd8e4b11fec02ba8c455e6b19fab594f6459adc862fc668ee36dd04f0f5c29f",
+    "bytes": 657
+  },
+  "direct_poison_controls": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/direct-fault-controls/execution.json",
+    "sha256": "fba88826bb87e37adb8172177dbf707c9082d5bb209a19e149e3d8438a03288f",
+    "bytes": 3242
+  },
+  "oracle_current": {
+    "cases": {
+      "tests": 264,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "exit": 0,
+    "evidence": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/oracle-current/execution.json",
+      "sha256": "eafedb04a18b2691f17f21e926417dec2e6e6ab93445ad6f4125801cca08dd41",
+      "bytes": 1330
+    }
+  },
+  "lane_recipes": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/standalone-lanes/recipes/postflight.json",
+    "sha256": "4f4547de25f8dad908a592c35267b03b0e24514f0156e6d45ecc7a1013175f92",
+    "bytes": 11563
+  },
+  "observer": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/observer/terminal.json",
+    "sha256": "8ff9788a94c0c5ff54ca905dea5c9a8ae59ff23ad0275bfda502dcf94bafba56",
+    "bytes": 1450
+  },
+  "static_guards": {
+    "ruff": {
+      "attempts": [
+        {
+          "status": 1,
+          "command": [
+            "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/source/.venv/bin/ruff",
+            "check",
+            "."
+          ],
+          "evidence": {
+            "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/ci-static/ruff.json",
+            "sha256": "15355d5b2209ff9c6e0cb59b0601c2f4176bebda6d2923c728c2f9e3cc2e4650",
+            "bytes": 648
+          }
+        }
+      ],
+      "terminal": 1
+    },
+    "black-package": {
+      "attempts": [
+        {
+          "status": 0,
+          "command": [
+            "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/source/.venv/bin/black",
+            "--check",
+            "src",
+            "tests",
+            "scripts"
+          ],
+          "evidence": {
+            "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/ci-static/black-package.json",
+            "sha256": "4a1a134353acb1553db812cc6a7240e97b1caad5762166e82c3ef043b4c0e38d",
+            "bytes": 682
+          }
+        }
+      ],
+      "terminal": 0
+    },
+    "mypy": {
+      "attempts": [
+        {
+          "status": 1,
+          "command": [
+            "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/source/.venv/bin/mypy",
+            "src/townlet",
+            "--show-error-codes"
+          ],
+          "evidence": {
+            "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/ci-static/mypy.json",
+            "sha256": "a934262dd7a473eed05f5fb3352762087645fa1f1a0adb652e03cec424587680",
+            "bytes": 673
+          }
+        },
+        {
+          "status": 0,
+          "command": [
+            "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/source/.venv/bin/mypy",
+            "src/townlet",
+            "--show-error-codes"
+          ],
+          "evidence": {
+            "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/mypy-with-recording/mypy.json",
+            "sha256": "039007e2af74ffc20270d0e72eabe79042c2bacf8c8fc442e2bb5c48ae381d57",
+            "bytes": 671
+          }
+        }
+      ],
+      "terminal": 0
+    },
+    "compiler": {
+      "attempts": [
+        {
+          "status": 0,
+          "command": [
+            "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/source/.venv/bin/python",
+            "scripts/validate_compiler_cli.py"
+          ],
+          "evidence": {
+            "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/ci-static/compiler.json",
+            "sha256": "6a66032d409c6587a3fa0b0c0071d64906473ded1c12f37fe01514d56689bf93",
+            "bytes": 669
+          }
+        }
+      ],
+      "terminal": 0
+    },
+    "defaults": {
+      "attempts": [
+        {
+          "status": 0,
+          "command": [
+            "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/source/.venv/bin/python",
+            "scripts/no_defaults_lint.py",
+            "src/townlet/",
+            "--whitelist",
+            ".defaults-whitelist.txt",
+            "--ratchet",
+            ".defaults-ratchet"
+          ],
+          "evidence": {
+            "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/ci-static/defaults.json",
+            "sha256": "08154ffb485361eb4e3b68917c980da04c84733f86f11c651ec598bbf214a87d",
+            "bytes": 777
+          }
+        }
+      ],
+      "terminal": 0
+    },
+    "expression-doc": {
+      "attempts": [
+        {
+          "status": 0,
+          "command": [
+            "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/source/.venv/bin/python",
+            "scripts/gen_expression_functions_doc.py",
+            "--check"
+          ],
+          "evidence": {
+            "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F/ci-static/expression-doc.json",
+            "sha256": "c8b79b2c823f9753190537b337bce65bc13ba9467d149210e2bd37da8c73c6c5",
+            "bytes": 692
+          }
+        }
+      ],
+      "terminal": 0
+    }
+  },
+  "scope_limits": [
+    "Standing, broad, cold, and owner selections overlap. No aggregate unique-pass sum.",
+    "Accepted historical driver and actual same-scenario cross-version comparison remain unverified.",
+    "CPU compile sizing is a separate measurement. Formal Nyx resource admission and seven CUDA obligations remain open.",
+    "Whole-tree Ruff fails on this tree. The separately tested one-file line-length policy is a proposal.",
+    "Review the cumulative consumer repair scope against the PW04 brief and its reviewed amendments. No terminal independent review, package commit, or new evidence-chain entry is recorded here."
+  ],
+  "publication_status": "Existing package accounting remains 28 of 66. Remaining packages and final source/CI/learning/hardware gates are open."
+}

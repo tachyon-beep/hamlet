@@ -1,0 +1,59 @@
+FIRST EXCEPTIONS
+93 6 TypeError: Missing required keyword-only argument: 'lineage' src/townlet/training/replay_contract.py:634
+75 3 TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode' tests/test_townlet/_fixtures/training.py:35
+60 4 TypeError: PrioritizedReplayBuffer.load_from_serialized() missing 1 required keyword-only argument: 'lineage' tests/test_townlet/regressions/bac/test_per_estimator.py:601
+40 8 TypeError: VectorizedHamletEnv.from_universe() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids' tests/test_townlet/_fixtures/variable_meters.py:622
+39 6 TypeError: CompiledUniverse.create_environment() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids' tests/test_townlet/integration/test_canonical_variable_consumer_shapes.py:68
+32 7 TypeError: VectorizedHamletEnv.__init__() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids' tests/test_townlet/integration/test_compact_token_acceptance.py:261
+30 1 TypeError: SequentialReplayBuffer.load_from_serialized() missing 1 required keyword-only argument: 'lineage' tests/test_townlet/regressions/bac/test_sequence_history.py:442
+28 5 TypeError: DemoRunner.__init__() missing 1 required keyword-only argument: 'world_roster' tests/test_townlet/regressions/bac/test_runner_readiness.py:299
+27 3 TypeError: ReplayBuffer.load_from_serialized() missing 1 required keyword-only argument: 'lineage' tests/test_townlet/unit/training/test_replay_buffer_components.py:245
+19 7 TypeError: VectorizedHamletEnv.reset() missing 1 required keyword-only argument: 'reservation' src/townlet/environment/parent_custody.py:56
+8 1 RuntimeError: Unrelated same-thread RNG reentry is forbidden src/townlet/exploration/rng_custody.py:723
+6 2 TypeError: StaticCurriculum.__init__() missing 4 required keyword-only arguments: 'commit_mode', 'reward_mode', 'active_meters', and 'depletion_multiplier' tests/test_townlet/regressions/bac/test_sequence_inspection_native.py:39
+5 1 TypeError: OwnedWorldBackend.snapshot() missing 1 required keyword-only argument: 'lineage' tests/test_townlet/regressions/bac/test_pw_backend_factory.py:415
+4 2 TypeError: AdaptiveIntrinsicExploration.__init__() missing 2 required keyword-only arguments: 'rng' and 'service_clock_unit' tests/test_townlet/integration/test_checkpointing.py:709
+4 1 TypeError: SequentialReplayBuffer.load_for_mode() missing 1 required keyword-only argument: 'lineage' tests/test_townlet/regressions/bac/test_sequence_history.py:146
+2 2 TypeError: PrioritizedReplayBuffer.load_for_mode() missing 1 required keyword-only argument: 'lineage' tests/test_townlet/regressions/bac/test_per_estimator.py:922
+2 1 TypeError: RNDExploration.__init__() missing 2 required keyword-only arguments: 'rng' and 'service_clock_unit' tests/test_townlet/unit/training/test_token_checkpoint_gates.py:343
+2 1 TypeError: VectorizedHamletEnv.step() missing 1 required keyword-only argument: 'vector_step' src/townlet/environment/parent_custody.py:56
+2 1 ValueError: Unsupported checkpoint version: 6 src/townlet/training/checkpoint_utils.py:115
+1 1 AssertionError: assert '1.42' == '1.41' tests/test_townlet/unit/universe/test_compiled_artifact_required_fields.py:155
+1 1 TypeError: StaticCurriculum.__init__() missing 3 required keyword-only arguments: 'commit_mode', 'reward_mode', and 'depletion_multiplier' tests/test_townlet/integration/test_checkpointing.py:1042
+1 1 ValueError: Cross-universe transfer requires a token-native architecture src/townlet/population/vectorized.py:3575
+1 1 assert 10 == 9 tests/test_townlet/unit/training/test_token_checkpoint_gates.py:170
+1 1 assert False tests/test_townlet/regressions/bac/test_options.py:63
+OWNERS
+tests/test_townlet/regressions/bac/test_icm_provider.py 0
+tests/test_townlet/regressions/bac/test_pw_local_service.py 0
+tests/test_townlet/regressions/bac/test_rnd_service.py 0
+tests/test_townlet/unit/exploration/test_exploration_strategies.py 0
+tests/test_townlet/unit/exploration/test_rnd_normalization.py 0
+tests/test_townlet/unit/exploration/test_rnd_stats_update_timing.py 0
+AFFECTED COLD SUITES
+TOP AFFECTED OTHER MODULES
+68 tests/test_townlet/regressions/bac/test_per_estimator.py
+57 tests/test_townlet/unit/population/test_vectorized_population.py
+52 tests/test_townlet/regressions/bac/test_sequence_history.py
+37 tests/test_townlet/unit/training/test_replay_buffers.py
+31 tests/test_townlet/integration/test_checkpointing.py
+24 tests/test_townlet/integration/test_canonical_variable_consumer_shapes.py
+24 tests/test_townlet/unit/training/test_prioritized_replay_buffer.py
+16 tests/test_townlet/regressions/bac/test_per_history.py
+13 tests/test_townlet/integration/test_curriculum_signal_purity.py
+12 tests/test_townlet/integration/test_compact_token_acceptance.py
+12 tests/test_townlet/regressions/bac/test_runner_readiness.py
+10 tests/test_townlet/regressions/bac/test_token_binding.py
+10 tests/test_townlet/regressions/bac/test_uniform_history.py
+8 tests/test_townlet/regressions/bac/test_world_vfs_identity.py
+8 tests/test_townlet/integration/test_dac_integration.py
+8 tests/test_townlet/integration/test_data_flows.py
+8 tests/test_townlet/integration/test_effects_smoke.py
+6 tests/test_townlet/integration/test_canonical_variable_runtime.py
+6 tests/test_townlet/unit/training/test_token_checkpoint_gates.py
+5 tests/test_townlet/unit/test_utilities_validation.py
+5 tests/test_townlet/unit/training/test_replay_buffer_components.py
+5 tests/test_townlet/regressions/bac/test_successor_producer.py
+5 tests/test_townlet/regressions/bac/test_pw_backend_factory.py
+4 tests/test_townlet/integration/test_content_hash_checkpoint_guard.py
+4 tests/test_townlet/unit/training/test_prioritized_replay_buffer_components.py

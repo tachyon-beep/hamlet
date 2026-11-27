@@ -1,0 +1,82 @@
+"""Replay against the actual tagged environment and check exact-horizon refusal."""
+from datetime import datetime,UTC
+import hashlib,json,os
+from pathlib import Path
+import subprocess,sys
+import numpy as np
+import torch
+import townlet
+from townlet.determinism import seed_all
+from townlet.universe.compiler import UniverseCompiler
+from townlet.environment.vectorized_env import VectorizedHamletEnv
+d=Path(__file__).resolve().parent
+old=d/'old'
+assert Path(townlet.__file__).resolve().is_relative_to(old/'src')
+new=d.parent/'nyx-approved-ruff-pHfZMkUj'/'source'
+pack_root=new/'oracle_fixtures'
+logical='configs/default_curriculum'
+level='L0_0_minimal'
+driver=d/'historical_side.py'
+def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+assert sha(driver)=='98b0e0fac7b15852c574798b9ad97ddabda169ff62ffbacf5ba1959b36390199'
+worlds=['world-A','world-B','world-C','world-D']
+records=[]
+def run(name,steps,actions=None):
+    dest=d/(name+'.npz')
+    assert not dest.exists()
+    cmd=[sys.executable,'-P',str(driver),'--pack',logical,'--level',level,'--pack-root',str(pack_root),'--device','cpu','--num-agents','4','--seed','42','--scenario-policy','legal-actions-exact-horizon-v1','--steps',str(steps),'--out',str(dest)]+['--world-id='+w for w in worlds]
+    if actions:cmd+=['--actions',str(actions)]
+    start=datetime.now(UTC).isoformat()
+    p=subprocess.Popen(cmd,cwd=d,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    log=p.communicate()[0]
+    log_path=d/(name+'.log')
+    with log_path.open('xb') as f:f.write(log)
+    records.append(dict(name=name,cmd=cmd,start=start,end=datetime.now(UTC).isoformat(),pid=p.pid,exit=p.returncode,log=sha(log_path),output=sha(dest) if dest.exists() else None))
+    return dest,p.returncode,log.decode()
+path,rc,log=run('boundary',42)
+assert rc==0,log
+uni=UniverseCompiler().compile(pack_root/logical,primary_level=level,use_cache=False)
+seed_all(42)
+env=VectorizedHamletEnv(universe=uni,level_name=level,num_agents=4,device=torch.device('cpu'))
+obs=env.reset()
+generator=torch.Generator().manual_seed(42)
+with np.load(path,allow_pickle=False) as fixture:
+    acts=fixture['actions']
+    assert acts.shape==(42,4)
+    assert json.loads(str(fixture['meta']))['code_root']==str(old/'src')
+    assert np.array_equal(obs.numpy(),fixture['obs'][0])
+    active_steps=0
+    terminal_steps=0
+    first_illegal=None
+    for i,row in enumerate(acts):
+        mask=env.get_action_masks().cpu()
+        for lane in range(4):
+            if env.dones[lane]:
+                assert row[lane]==env.action_ids['WAIT']
+                terminal_steps+=1
+            else:
+                active_steps+=1
+                ids=torch.where(mask[lane])[0]
+                idx=torch.randint(len(ids),(),generator=generator)
+                assert row[lane]==ids[idx] and mask[lane,row[lane]]
+                if first_illegal is None and not mask[lane].all():
+                    value=int(torch.where(~mask[lane])[0][0])
+                    first_illegal=i,lane,value
+        obs,reward,done,_=env.step(torch.from_numpy(row))
+        for key,frame,index in [('obs',obs,i+1),('rewards',reward,i),('dones',done,i)]:
+            assert np.array_equal(frame.numpy(),fixture[key][index]),(i,key)
+    assert env.dones.all() and first_illegal is not None
+    step,lane,illegal=first_illegal
+    bad=acts.copy()
+    bad[step,lane]=illegal
+    np.savez(d/'bad-script.npz',actions=bad)
+path_fail,rc,log=run('one-past',43)
+assert rc==1 and not path_fail.exists() and 'all worlds finished before requested step 43 of 43' in log
+path_fail,rc,log=run('illegal',42,d/'bad-script.npz')
+assert rc==1 and not path_fail.exists() and f"illegal scripted action at step {step+1}, lane {lane} ({worlds[lane]!r}), action {illegal}" in log,log
+replayed,rc,log=run('old-script-replay',42,path)
+assert rc==0
+with np.load(path) as left,np.load(replayed) as right:
+    for key in ('obs','actions','dones','rewards'):
+        assert np.array_equal(left[key],right[key]),key
+(d/'controls.json').write_text(json.dumps(dict(records=records,driver_sha256=sha(driver),witness_sha256=sha(Path(__file__)),townlet=str(townlet.__file__),active_lane_steps=active_steps,terminal_lane_steps=terminal_steps,first_illegal=dict(step=step+1,lane=lane,action=illegal),last_step_all_terminal=42),indent=2))

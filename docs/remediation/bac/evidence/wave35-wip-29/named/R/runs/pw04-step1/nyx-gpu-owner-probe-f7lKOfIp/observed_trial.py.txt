@@ -1,0 +1,50 @@
+"""Externally observe a CUDA pytest trial, then independently check the owner reports."""
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+p = Path(__file__).resolve().parent
+root = p.parents[2]
+tools = root / "tools/bac_hardware"
+sys.path.insert(0, str(tools))
+import verify_bac_hardware_v1 as v
+source = p.parent / 'nyx-approved-ruff-pHfZMkUj' / 'source'
+def ref(path):
+    return {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "bytes": path.stat().st_size}
+env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", PYTEST_DISABLE_PLUGIN_AUTOLOAD="1")
+out = p / "switch-observed-trial"
+out.mkdir()
+inventory = subprocess.check_output(["nvidia-smi","--query-gpu=uuid,pci.bus_id,compute_mode,display_active","--format=csv,noheader"],text=True)
+(out/"mapping.csv").write_text(inventory)
+uuids = [line.split(",")[0] for line in inventory.splitlines()]
+assert len(uuids) == len(set(uuids)) == 2
+env["CUDA_VISIBLE_DEVICES"] = ",".join(uuids)
+junit = out/"pytest.xml"
+argv = [str(source/".venv/bin/python"), "-m","pytest","-c","/dev/null","--rootdir=.","-o","junit_family=xunit1","-q",*v.SWITCH_CASES,
+        f"--junitxml={junit}"]
+with (out/"pytest.log").open("x") as log:
+    begin = time.monotonic_ns()
+    child = subprocess.Popen(argv, env=env, cwd=p/"trial", stdout=log, stderr=subprocess.STDOUT)
+    birth = Path(f"/proc/{child.pid}/stat").read_text().rsplit(")",1)[1].split()[19]
+    exit_code = child.wait()
+    end = time.monotonic_ns()
+identity = {"pid": child.pid, "start_identity": birth}
+meta = {"argv": argv, "source": ref(source.parent/"candidate.json"), "source_owner": ref(p/"trial"/v.SWITCH_OWNER_PATH),
+        "verifier": ref(Path(v.__file__)), "supervisor": ref(Path(__file__)), "test_result":ref(junit), "raw_mapping":ref(out/"mapping.csv"),
+        "observed_identity":identity,"exitcode":exit_code,"start_ns":begin,"end_ns":end}
+assert exit_code == 0
+suite = ET.parse(junit).find(".//testsuite")
+assert suite is not None and suite.attrib["tests"] == "2" and all(suite.attrib[k]=="0" for k in ("errors","failures","skipped"))
+for case,node in zip(v.SWITCH_CASES,suite.findall("testcase"),strict=True):
+    assert node.attrib["name"] == case.split("::")[1]
+    obs = json.loads(node.find(".//property[@name='bac_cuda_unindexed_switch_v1']").attrib["value"])
+    v.validate_cuda_switch_observation(obs,case,identity,uuids)
+    assert begin < obs["observations"][0]["start_ns"] < obs["observations"][-1]["end_ns"] < end
+meta["scope"] = "Real two-device trial of the pinned owner and witness algorithm. No formal allocation, capture, custody or P4 receipt."
+meta["validated_owner_cases"] = v.SWITCH_CASES
+(out/"observed.json").write_text(json.dumps(meta,indent=2)+"\n")

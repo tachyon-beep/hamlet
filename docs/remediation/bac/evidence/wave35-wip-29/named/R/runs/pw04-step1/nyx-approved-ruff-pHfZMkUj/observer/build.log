@@ -1,0 +1,17 @@
+
+> hamlet-frontend@0.1.0 build
+> vite build --outDir ../../observer/dist
+
+vite v7.3.6 building client environment for production...
+transforming...
+✓ 65 modules transformed.
+
+(!) outDir /home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/observer/dist is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+rendering chunks...
+computing gzip size...
+../../observer/dist/index.html                   0.47 kB │ gzip:  0.31 kB
+../../observer/dist/assets/index-D5G3RxXN.css   63.65 kB │ gzip:  9.83 kB
+../../observer/dist/assets/index-C3XlMWlX.js   141.18 kB │ gzip: 50.19 kB
+✓ built in 875ms

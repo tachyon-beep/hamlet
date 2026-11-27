@@ -1,0 +1,25 @@
+{
+  "tools": {
+    "control_bac_capture.py": "2447443550a3d07f16b8812de2744b9bdf58a2f2075eefe4eb4c985d7995efe8",
+    "observe_windows_gpu.py": "a957ba25765fc5ee08b4dca71ce3a1dc93233318128a502a0bd71fa32f90a8c7",
+    "test_observe_windows_gpu.py": "1bec06c2cbb170a66291216e46fde248fca66d018cfdc2f54991dbd85eed7ddc",
+    "test_native_linux_capacity.py": "4c7625bfd56ff17875b2eb65d86c0c745255664b5c9b0e7b0a90a97340044b33",
+    "test_validator_prerequisites.py": "a579f33f92756d176be82f2ea7e68440130d7987d03f5c4e6172e12f3b2ca5c0",
+    "test_sealed_capture_inventory.py": "848bcd17d8dd6675b15678ee02c826480eae4d29988498ce8351658e217325b0",
+    "test_serial_common_identity.py": "f6d8c3d9718682e922c64bb64120510e97c7f6af8d78552a027699b2c27bb53e",
+    "test_dependency_origin.py": "0adc49c36ad646435cdac673acf576aba8acb79847a69f5a57f8c7cd0cd410b5",
+    "verify_bac_hardware_children_v1.py": "ecc7b3c32716adfb19bf8e115f835dffb12468549d877561079db57a8a37e83c",
+    "capture_bac_hardware_v1.py": "14881d46b4b9e29a9f6a9df2764631454dba8c59ad1add876504ba39209f3c6c",
+    "verify_bac_hardware_v1.py": "f0aa44ffbd7fa0870a54904ce3bc8245fea29a6d59a17ba3b256ec1365c6fb5f",
+    "test_wsl2_capture.py": "5ae46bc382d2bc5700ff793505a8140f17e81e50840438d325a6a1a7f5f1b576",
+    "run_bac_hardware_v1.py": "2d3850ac62f630b9ca6a63792e4e7339d641c4f33726c966b3d7fed250233b90",
+    "bac_hardware_protocol_v1.py": "3d92638cd7fde0af2852d508b9ed7952d38430d4d9c013b7c102f0b8225f5ad7",
+    "test_torch_gpu_uuid.py": "6238d004c36488e9b38bfd5c48b8b583c35a1dabda5fca5735d54e22c2440c67",
+    "test_source_pins.py": "f4b9759b2b4f600934d0d7f18e560a15d70da2fbadf6388ff3cd667cbd467079",
+    "test_runner_wsl2_capacity.py": "b3a3c5155fdb130c0dabb6d2e234ee14120c452b9036add7e69c5f8dbbb9d25b",
+    "test_verify_wsl2.py": "ff1749a0e60a928b110aa6724966e585dc80e5600faa9504dffce3908a9fab0f",
+    "bac_hardware_identity_v1.py": "0491fde4488f655ed7832352132d1555bd58a7eee6eb51d5779b5078f7a9b725"
+  },
+  "suite": "5832367777b4657ca4263a375150f1c216903a52c5c85c14f429c0beefbde393",
+  "red": "cbb3834c098b6b555065d64dbf22ea97a6aab57f5cc9d09975a6ef345b920442"
+}

@@ -1,0 +1,1047 @@
+{
+  "candidate_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "nyx": [
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "dc133ece51f5fa1fae05c046a2c0932b1190e080",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-T0TCE4GL/broad-end.json",
+          "root": "R",
+          "sha256": "24fab5864e7279ab0103e4e43e46dff8bec8f005a2facec1ec464eba336f5bc5"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1665,
+          "path": "runs/pw04-step1/nyx-T0TCE4GL/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "382b7ee418ddf071a0fd63b9dfbcbd63e25ecca595413a0aea102f839dfd6a2d"
+        },
+        "broad-start.json": {
+          "bytes": 738,
+          "path": "runs/pw04-step1/nyx-T0TCE4GL/broad-start.json",
+          "root": "R",
+          "sha256": "c56c5a2d20fee77425900812237bd3fe77e28eadeffc70a99b2510cdfdccd1de"
+        },
+        "broad.log": {
+          "bytes": 1326789,
+          "path": "runs/pw04-step1/nyx-T0TCE4GL/broad.log",
+          "root": "R",
+          "sha256": "ba3bd5d72a19e3094eea00a39f7aa80375a62c754f952d3bfa9d3512d019e2ee"
+        },
+        "broad.xml": {
+          "bytes": 2988923,
+          "path": "runs/pw04-step1/nyx-T0TCE4GL/broad.xml",
+          "root": "R",
+          "sha256": "d688210f3fdc2fbae9e84236bf7de203c3fb8914e2a0e8cd84b55604e01cf436"
+        },
+        "candidate.json": {
+          "bytes": 220938,
+          "path": "runs/pw04-step1/nyx-T0TCE4GL/candidate.json",
+          "root": "R",
+          "sha256": "c10a36c7f2b4049ab7380f9c43635102591138b34f4dffafd1a278119d64a1a1"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-T0TCE4GL",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "ff26d245c4d7575f88a8e0408670b018dcbfac28",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-admission-and-identity-zxh1NjZC/broad-end.json",
+          "root": "R",
+          "sha256": "318e99cec99c0f252819ad6e725fe63463b68a145fb2e32ea559110f0860c84a"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1662,
+          "path": "runs/pw04-step1/nyx-admission-and-identity-zxh1NjZC/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "ccce33c893422dc2a64ca2c070c2c309ddcbc4a209e9050a67a456f333ddc389"
+        },
+        "broad-start.json": {
+          "bytes": 808,
+          "path": "runs/pw04-step1/nyx-admission-and-identity-zxh1NjZC/broad-start.json",
+          "root": "R",
+          "sha256": "39c74c6be681a5bd7e294a23453ed820a122c9a63866553a9a47d17b49335f37"
+        },
+        "broad.log": {
+          "bytes": 394833,
+          "path": "runs/pw04-step1/nyx-admission-and-identity-zxh1NjZC/broad.log",
+          "root": "R",
+          "sha256": "07aed5f9c87dbdba0fbe676b0e5161ce2af14286bb4d3608581e9d060c41072f"
+        },
+        "broad.xml": {
+          "bytes": 2245215,
+          "path": "runs/pw04-step1/nyx-admission-and-identity-zxh1NjZC/broad.xml",
+          "root": "R",
+          "sha256": "7a700f04163994eb0343c73dec5b6db258a2c89022abe7d34b07ecf0a679bf8d"
+        },
+        "candidate.json": {
+          "bytes": 227784,
+          "path": "runs/pw04-step1/nyx-admission-and-identity-zxh1NjZC/candidate.json",
+          "root": "R",
+          "sha256": "6bdd6787de607b441507c1d463fefdfcac8807e476244f091fd4e835466c4c39"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-admission-and-identity-zxh1NjZC",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "bd457db6db7d30eee7c0659bbcdb5e4d7bdd8983",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/broad-end.json",
+          "root": "R",
+          "sha256": "bfd5f1974012c3871d7b74d3e7b9dbd726ad8572abe9cd5db1ae69237d551f4e"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1619,
+          "path": "runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "086e1667af5d65df89ce8f54e9f6232e27688730ba8e2670cf89f876ea13f615"
+        },
+        "broad-start.json": {
+          "bytes": 797,
+          "path": "runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/broad-start.json",
+          "root": "R",
+          "sha256": "eee88bfb6c092f016c0634aacf3af6730271e36e45f84fd93950435aa0c492af"
+        },
+        "broad.log": {
+          "bytes": 56846,
+          "path": "runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/broad.log",
+          "root": "R",
+          "sha256": "1e04b5e21ad87e2cf7d56814f64990d87e1a2288066c0db73d4637ac599c9d92"
+        },
+        "broad.xml": {
+          "bytes": 1980660,
+          "path": "runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/broad.xml",
+          "root": "R",
+          "sha256": "9e7d78304478ee910d16b6a67dafdf3c66288241eb6c6582ddbdba31ae346cea"
+        },
+        "candidate.json": {
+          "bytes": 232993,
+          "path": "runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW/candidate.json",
+          "root": "R",
+          "sha256": "cc205787f00777a29db6023f90c53bea92cbab9408e6f283ce6463d9acc258d6"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-archive-and-worlds-xDOJ5SnW",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "2dad925dc95c3eeaae1a072a419ff3a951909218",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-bounded-checkpoints-GTPDPIUL/broad-end.json",
+          "root": "R",
+          "sha256": "0480bae195e5215cedfa7177a49548d525d4e184d69c49db2772e477ab1b0e0d"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1665,
+          "path": "runs/pw04-step1/nyx-bounded-checkpoints-GTPDPIUL/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "193f13b4f2a624cddb0ce7ea203d804d0a04cfd5005aa513cb792d82697934cb"
+        },
+        "broad-start.json": {
+          "bytes": 798,
+          "path": "runs/pw04-step1/nyx-bounded-checkpoints-GTPDPIUL/broad-start.json",
+          "root": "R",
+          "sha256": "fe8b1f8b03439dc4953f233597a71712f16ba0efdaa84e28a3027da494ebb906"
+        },
+        "broad.log": {
+          "bytes": 620787,
+          "path": "runs/pw04-step1/nyx-bounded-checkpoints-GTPDPIUL/broad.log",
+          "root": "R",
+          "sha256": "6d314a237863ba81a9542c961a26fc0e26a309588ecd820405317b20b2ac3522"
+        },
+        "broad.xml": {
+          "bytes": 2416626,
+          "path": "runs/pw04-step1/nyx-bounded-checkpoints-GTPDPIUL/broad.xml",
+          "root": "R",
+          "sha256": "60c8fe142f563b0f3f6a1d465fca603a2c42df4c39fed1c259c082db99c4cf7f"
+        },
+        "candidate.json": {
+          "bytes": 226213,
+          "path": "runs/pw04-step1/nyx-bounded-checkpoints-GTPDPIUL/candidate.json",
+          "root": "R",
+          "sha256": "39bef69c2ced357d3b5ec23630bd9ef9298f96e71a5e0259e4fff80cbc51de9d"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-bounded-checkpoints-GTPDPIUL",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "4e77550fd061b4a56bfcfb5c264b993e60a06d29",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-builder-Ux0WqI2d/broad-end.json",
+          "root": "R",
+          "sha256": "f00df24df36504053535ca6445469fe9a19807036368850e92b442349370f6e2"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1665,
+          "path": "runs/pw04-step1/nyx-builder-Ux0WqI2d/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "ac55971dd0bebbb14f0c91764556aa231c8da60a350f09925a4a6ce07befe219"
+        },
+        "broad-start.json": {
+          "bytes": 762,
+          "path": "runs/pw04-step1/nyx-builder-Ux0WqI2d/broad-start.json",
+          "root": "R",
+          "sha256": "6ba570e0a23f5417354553a59176d010b21b4dab1ee673fd355f7d8fa183eea4"
+        },
+        "broad.log": {
+          "bytes": 1236923,
+          "path": "runs/pw04-step1/nyx-builder-Ux0WqI2d/broad.log",
+          "root": "R",
+          "sha256": "09412443752751420012cf84911c13a2a886eecab9ca2611ad8854bf806fb8fa"
+        },
+        "broad.xml": {
+          "bytes": 2900434,
+          "path": "runs/pw04-step1/nyx-builder-Ux0WqI2d/broad.xml",
+          "root": "R",
+          "sha256": "6858d3df1d17a22c331c73f24bf861fa14eba393eefb2bda632894fd7d79e191"
+        },
+        "candidate.json": {
+          "bytes": 222581,
+          "path": "runs/pw04-step1/nyx-builder-Ux0WqI2d/candidate.json",
+          "root": "R",
+          "sha256": "4be8682b5988e74640fd92758aca1f21de14b35178bac1dbd693916095f1024f"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-builder-Ux0WqI2d",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "c3398b325c1e7411d4b530d7379be47b2eb25330",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-checkpoint-continuation-1mUxLXY7/broad-end.json",
+          "root": "R",
+          "sha256": "4885f99d8f395c0e4d5814af08e670947bbce5faf5eea2ad5d56d6e044b7ad95"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1663,
+          "path": "runs/pw04-step1/nyx-checkpoint-continuation-1mUxLXY7/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "1965f85d5c4d8188eb0e8a05e71eb425e1f3c240463d75e551f22af7c8a10661"
+        },
+        "broad-start.json": {
+          "bytes": 811,
+          "path": "runs/pw04-step1/nyx-checkpoint-continuation-1mUxLXY7/broad-start.json",
+          "root": "R",
+          "sha256": "275428bae41cfa6cbff7d217b0aee358592a44f368db06fe2f7eb7ef3073d5fc"
+        },
+        "broad.log": {
+          "bytes": 322960,
+          "path": "runs/pw04-step1/nyx-checkpoint-continuation-1mUxLXY7/broad.log",
+          "root": "R",
+          "sha256": "8be756a9d3bac4288d212e46cb90b788aa5f8bcc4e572a55feb53a734026e70c"
+        },
+        "broad.xml": {
+          "bytes": 2191014,
+          "path": "runs/pw04-step1/nyx-checkpoint-continuation-1mUxLXY7/broad.xml",
+          "root": "R",
+          "sha256": "37268cf0c4e40ea396979215826f633e47951f9df870868432f33d56710179dd"
+        },
+        "candidate.json": {
+          "bytes": 228177,
+          "path": "runs/pw04-step1/nyx-checkpoint-continuation-1mUxLXY7/candidate.json",
+          "root": "R",
+          "sha256": "9ff75d6fbf15d58d99a22381ce9296b26cd22423b1ad8c3126f197745ced1614"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-checkpoint-continuation-1mUxLXY7",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "87bb758e6cddabae0f129b5a4756139b7a39029d",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-learning-and-effects-5MkDozRr/broad-end.json",
+          "root": "R",
+          "sha256": "f6aa2f2ef043b6c705da6a473d1790dd07b8a0a270fbc54111ced00b38e477c4"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1661,
+          "path": "runs/pw04-step1/nyx-learning-and-effects-5MkDozRr/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "7ab5c0a56110701a2564cb47b8ebc9bc6b0c590842456683b6a2a434b8eb98b2"
+        },
+        "broad-start.json": {
+          "bytes": 803,
+          "path": "runs/pw04-step1/nyx-learning-and-effects-5MkDozRr/broad-start.json",
+          "root": "R",
+          "sha256": "354b0593ffe77629eb1fa544dc0e9675d1eafa94f2bd7d3fcd89062ee044afd2"
+        },
+        "broad.log": {
+          "bytes": 170099,
+          "path": "runs/pw04-step1/nyx-learning-and-effects-5MkDozRr/broad.log",
+          "root": "R",
+          "sha256": "cd810d521c01e283e78b3ac615e31cc79df3ba655da117bbd65e719c22a66684"
+        },
+        "broad.xml": {
+          "bytes": 2067231,
+          "path": "runs/pw04-step1/nyx-learning-and-effects-5MkDozRr/broad.xml",
+          "root": "R",
+          "sha256": "035157da012c894e243b9d40f91b74b19bf09de1ba0a7aaf119b55795d43f413"
+        },
+        "candidate.json": {
+          "bytes": 229974,
+          "path": "runs/pw04-step1/nyx-learning-and-effects-5MkDozRr/candidate.json",
+          "root": "R",
+          "sha256": "badfe71b39fea1d5fc4cd88a23f8010e523ed26a6ebfb47ec95aea0ce1b32d9f"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-learning-and-effects-5MkDozRr",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [
+        "broad-reconciliation.json",
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "50f8582a3eac372adff6e4ddd1dc32ebcc6bd8f1",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-native-clocks-u9bl3Ege/broad-end.json",
+          "root": "R",
+          "sha256": "85df7faf3012b5367cc1bacf09328d536a2b3d9bd59d71de4fc94b66c52c5d3a"
+        },
+        "broad-start.json": {
+          "bytes": 780,
+          "path": "runs/pw04-step1/nyx-native-clocks-u9bl3Ege/broad-start.json",
+          "root": "R",
+          "sha256": "b21f682eded9e3007a310b70e4794f3ec4fc86edcb688bf20f2f4085cf33db97"
+        },
+        "broad.log": {
+          "bytes": 760214,
+          "path": "runs/pw04-step1/nyx-native-clocks-u9bl3Ege/broad.log",
+          "root": "R",
+          "sha256": "cf93e4d3d8c8d9d5200453b16e662d96fd6855ffa5df362ec1086a9e4695ef76"
+        },
+        "broad.xml": {
+          "bytes": 2525738,
+          "path": "runs/pw04-step1/nyx-native-clocks-u9bl3Ege/broad.xml",
+          "root": "R",
+          "sha256": "ebedeec39ed491e30f324ce0a459f1af4be54b4b17e79d138646cc8d2aa57b78"
+        },
+        "candidate.json": {
+          "bytes": 224756,
+          "path": "runs/pw04-step1/nyx-native-clocks-u9bl3Ege/candidate.json",
+          "root": "R",
+          "sha256": "c5d95f18b1aef8a56c411356f3bc93407154da5889dffd8ec1e3e4d3e8c541fa"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-native-clocks-u9bl3Ege",
+      "recorded_exit": 2
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "4960b347805e94469408f6003b91a40d108121ba",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-native-replay-BARZrH6u/broad-end.json",
+          "root": "R",
+          "sha256": "b07eeb5d75282f0ace20af61967ce7efd759f308a6eb2fcf8bd2f2f0cd4aad64"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1630,
+          "path": "runs/pw04-step1/nyx-native-replay-BARZrH6u/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "325850e6490fd8f974cd40d23c98767860b6ac7b6c295a4fdac5374f353b29f4"
+        },
+        "broad-start.json": {
+          "bytes": 781,
+          "path": "runs/pw04-step1/nyx-native-replay-BARZrH6u/broad-start.json",
+          "root": "R",
+          "sha256": "db3f3c9ff649ade26f18619da7567d0e6c6d0d0e60f3b619537a93e55eb30469"
+        },
+        "broad.log": {
+          "bytes": 23621,
+          "path": "runs/pw04-step1/nyx-native-replay-BARZrH6u/broad.log",
+          "root": "R",
+          "sha256": "7264dc87aa3ca637cd8975f19168bd4d31f87502b771c69f37f4121cd05e5e69"
+        },
+        "broad.xml": {
+          "bytes": 1971777,
+          "path": "runs/pw04-step1/nyx-native-replay-BARZrH6u/broad.xml",
+          "root": "R",
+          "sha256": "599115b6fe301e5cbd992e16b47c22acea0a99e136e478ff283c865f8e913adc"
+        },
+        "candidate.json": {
+          "bytes": 233480,
+          "path": "runs/pw04-step1/nyx-native-replay-BARZrH6u/candidate.json",
+          "root": "R",
+          "sha256": "985a923c6ac13803dd1405852f519b8156124fee750aa979d0f9c161074cda9f"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-native-replay-BARZrH6u",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "bebf2c54e5ec235035fd437ba670b2fda8f17835",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-physical-learning-n8BN1c6P/broad-end.json",
+          "root": "R",
+          "sha256": "b10fdf377f30db065993d29844e33986672189c267b030c76ee5cfa8e3e55bf1"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1630,
+          "path": "runs/pw04-step1/nyx-physical-learning-n8BN1c6P/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "69e43f96e6bfd7b50604e2ebc00ca788dfedef49c50619a2b4a36cf9ea682600"
+        },
+        "broad-start.json": {
+          "bytes": 794,
+          "path": "runs/pw04-step1/nyx-physical-learning-n8BN1c6P/broad-start.json",
+          "root": "R",
+          "sha256": "141e5bf3b78ef3b3593754fe358dbcf66e3ba95eb3ed3d32c6800cc7681c7853"
+        },
+        "broad.log": {
+          "bytes": 92943,
+          "path": "runs/pw04-step1/nyx-physical-learning-n8BN1c6P/broad.log",
+          "root": "R",
+          "sha256": "c35e6a3dfd56253c8bd142058a69fbc6208cada3b0fe35e6be67f9bd6e7df714"
+        },
+        "broad.xml": {
+          "bytes": 2006473,
+          "path": "runs/pw04-step1/nyx-physical-learning-n8BN1c6P/broad.xml",
+          "root": "R",
+          "sha256": "8fefa9be75ae1bd2bfc9ee4a984f58a54741c9e138336ac922895e4f592f392e"
+        },
+        "candidate.json": {
+          "bytes": 232303,
+          "path": "runs/pw04-step1/nyx-physical-learning-n8BN1c6P/candidate.json",
+          "root": "R",
+          "sha256": "19be80c80d7088dedcdd356c0448b055ee704d6a7c0f9fa867e390f293790873"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-physical-learning-n8BN1c6P",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "6a79a15f2e4d428f41ab7cb1c1bbc19b1a5a67cc",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-population-recovery-nPvd4LHx/broad-end.json",
+          "root": "R",
+          "sha256": "f5e2456cff614965d593fc5f99423c42376ff5261b34c156cafd3d8955359211"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1663,
+          "path": "runs/pw04-step1/nyx-population-recovery-nPvd4LHx/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "49e0b6b028153b5e8c16baa223fc82b7cd20e6e716002467fba07bbe120453fa"
+        },
+        "broad-start.json": {
+          "bytes": 799,
+          "path": "runs/pw04-step1/nyx-population-recovery-nPvd4LHx/broad-start.json",
+          "root": "R",
+          "sha256": "4a7529b867d7f211586d710b1b88b762b27182d6bb47dad1d31fec4e8a777805"
+        },
+        "broad.log": {
+          "bytes": 442869,
+          "path": "runs/pw04-step1/nyx-population-recovery-nPvd4LHx/broad.log",
+          "root": "R",
+          "sha256": "8bc89f3231a4211551243eafb70b8a9b849e83bf5a6b3cf26498a9de1d85317c"
+        },
+        "broad.xml": {
+          "bytes": 2282696,
+          "path": "runs/pw04-step1/nyx-population-recovery-nPvd4LHx/broad.xml",
+          "root": "R",
+          "sha256": "e0eb46676c3c9bd1f3826367808f4dfa3a7d07882d25037ceab3d455b533c43d"
+        },
+        "candidate.json": {
+          "bytes": 227122,
+          "path": "runs/pw04-step1/nyx-population-recovery-nPvd4LHx/candidate.json",
+          "root": "R",
+          "sha256": "d1e9f94e3effbd41a866470b7a2012f2d96a9f49f9559e688b6eead35c0f3c62"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-population-recovery-nPvd4LHx",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [],
+      "declared_tree": "b2d65d528b397d9bba24ae3c96792adff50b6f6f",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/broad-end.json",
+          "root": "R",
+          "sha256": "6fab786e802bf18796a79044c9d0c5f7281429abab249d9e2aaac397bfd9bef8"
+        },
+        "broad-process-verification.json": {
+          "bytes": 2080,
+          "path": "runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/broad-process-verification.json",
+          "root": "R",
+          "sha256": "7263e974b6f9b07cde83a15b8d4f6fa2a98e053a44c5f772293914f2924df555"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1605,
+          "path": "runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "56dc2d0c5149da26b5f0d1e61cc58589446965d9a31b8f1448d6a7360f947919"
+        },
+        "broad-start.json": {
+          "bytes": 850,
+          "path": "runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/broad-start.json",
+          "root": "R",
+          "sha256": "d409533b70cda33ac37bb64fffa56fd6eb5f79091e549669c612bcc87ef0940d"
+        },
+        "broad.log": {
+          "bytes": 20437,
+          "path": "runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/broad.log",
+          "root": "R",
+          "sha256": "c8be671360201340a828f55b51b47c309ef6a410ceee1371364590dc4dbf9eb4"
+        },
+        "broad.xml": {
+          "bytes": 1969843,
+          "path": "runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/broad.xml",
+          "root": "R",
+          "sha256": "a0db7d3b5724824574ac219fd2469b03c2e5fef3e8d1243eb9bea5d529f5530c"
+        },
+        "candidate.json": {
+          "bytes": 233584,
+          "path": "runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/candidate.json",
+          "root": "R",
+          "sha256": "5f4c70d6037cd5d49488282e073407d25ad1603553044024ad08f14b186fe851"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih",
+      "recorded_exit": 0
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "af12bb96fb5b70007ee6da32a3303dd8ca5778b1",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-replay-qualified-LLqFj4Vf/broad-end.json",
+          "root": "R",
+          "sha256": "a7d491fc87eae31e7bd3c547155e5c8a6d6f0bd93856247b525c5930c984aa7b"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1665,
+          "path": "runs/pw04-step1/nyx-replay-qualified-LLqFj4Vf/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "41910cefab4c7e9a77ee8b5a32e806a05351b95cf531d207da874e8c0a31c86e"
+        },
+        "broad-start.json": {
+          "bytes": 789,
+          "path": "runs/pw04-step1/nyx-replay-qualified-LLqFj4Vf/broad-start.json",
+          "root": "R",
+          "sha256": "2e5f3d750cba4ddca90da15db7f1bbd9b6f762713f4abc8c570c368b7485db68"
+        },
+        "broad.log": {
+          "bytes": 827103,
+          "path": "runs/pw04-step1/nyx-replay-qualified-LLqFj4Vf/broad.log",
+          "root": "R",
+          "sha256": "f06a925918b022c1a7d4dbc0387e16c270bc185723549b196ec5a6c0f9353bf3"
+        },
+        "broad.xml": {
+          "bytes": 2569241,
+          "path": "runs/pw04-step1/nyx-replay-qualified-LLqFj4Vf/broad.xml",
+          "root": "R",
+          "sha256": "c0a70c1fcda13d593763dc76f20160f4cc8b68248414b335354192af2059eb60"
+        },
+        "candidate.json": {
+          "bytes": 224718,
+          "path": "runs/pw04-step1/nyx-replay-qualified-LLqFj4Vf/candidate.json",
+          "root": "R",
+          "sha256": "156a71bb6f2360522755323578282832c8d2e4b5cc2b82038f6083396ab7bf70"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-replay-qualified-LLqFj4Vf",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "e04beb3a905f51b357e0cb1d8c1ca63715f250df",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-replay-receiver-5b4qTNLO/broad-end.json",
+          "root": "R",
+          "sha256": "d8729f58638729ca7cc026a55fb613052d310e607131b727c1fd6d56824a1626"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1629,
+          "path": "runs/pw04-step1/nyx-replay-receiver-5b4qTNLO/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "5d7ef0c793acb09899cc042182af2971caf50c428e3f9273acb6acb3d931fa28"
+        },
+        "broad-start.json": {
+          "bytes": 788,
+          "path": "runs/pw04-step1/nyx-replay-receiver-5b4qTNLO/broad-start.json",
+          "root": "R",
+          "sha256": "11052771461b5b542d36336fd24a27906e9d9021b74c6a552ab5a8e34667b6ee"
+        },
+        "broad.log": {
+          "bytes": 27823,
+          "path": "runs/pw04-step1/nyx-replay-receiver-5b4qTNLO/broad.log",
+          "root": "R",
+          "sha256": "5d734211bc35b82868cf6d3c30d2d335ec5b9c9dc3ad75941637920c5c0670e7"
+        },
+        "broad.xml": {
+          "bytes": 1975629,
+          "path": "runs/pw04-step1/nyx-replay-receiver-5b4qTNLO/broad.xml",
+          "root": "R",
+          "sha256": "ab9c9f3269e771272b0761a7a1587e4a11cb595e076d51a06862c10d94f0b1c7"
+        },
+        "candidate.json": {
+          "bytes": 233484,
+          "path": "runs/pw04-step1/nyx-replay-receiver-5b4qTNLO/candidate.json",
+          "root": "R",
+          "sha256": "f2dd6877d5a008aecbd9db89d01d4b5601c4dc0b2a846066f70d4ae3ffdb5a4c"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-replay-receiver-5b4qTNLO",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "e98304f09eed27154a35879a34fcfa94dd8ddae2",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-replay-transfer-cYGK7Wlc/broad-end.json",
+          "root": "R",
+          "sha256": "9dd71dc951ed36ab56a978aeb7b9b3bedcb1328a2631d714b4b14246acd451ee"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1627,
+          "path": "runs/pw04-step1/nyx-replay-transfer-cYGK7Wlc/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "c91fa7226b1677aab56ab8f1431505ef1a6c526f9b31735c0b35062e8fd24e2f"
+        },
+        "broad-start.json": {
+          "bytes": 824,
+          "path": "runs/pw04-step1/nyx-replay-transfer-cYGK7Wlc/broad-start.json",
+          "root": "R",
+          "sha256": "8b1ab465430531c03b267e2b868848a7c7599c0b0edd0a71a70aa61cafce6ecd"
+        },
+        "broad.log": {
+          "bytes": 24675,
+          "path": "runs/pw04-step1/nyx-replay-transfer-cYGK7Wlc/broad.log",
+          "root": "R",
+          "sha256": "95a7c6e276afe5f4124ad3625cc4a21117c396d482fbb81ac3e2dbaa69e56021"
+        },
+        "broad.xml": {
+          "bytes": 1973359,
+          "path": "runs/pw04-step1/nyx-replay-transfer-cYGK7Wlc/broad.xml",
+          "root": "R",
+          "sha256": "bebac3a9cdfc0b90e1bcdc481866af85445be3f199c6e0ab510dfb69938be3c1"
+        },
+        "candidate.json": {
+          "bytes": 233566,
+          "path": "runs/pw04-step1/nyx-replay-transfer-cYGK7Wlc/candidate.json",
+          "root": "R",
+          "sha256": "c66aacf2bee470b5174f85e567f5541a248fb84f6d22e5e8715d6187f8cc8e44"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-replay-transfer-cYGK7Wlc",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [],
+      "declared_tree": "549e04afa2aca03b29156d53b593cff0d85d1524",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad-end.json",
+          "root": "R",
+          "sha256": "a5ef41b01dcd50fa929c7bedf15b7703ae134591f4dfe6b8eeb62d931934b0bd"
+        },
+        "broad-process-verification.json": {
+          "bytes": 1994,
+          "path": "runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad-process-verification.json",
+          "root": "R",
+          "sha256": "a62749beef143502dd1c2694721d9af4b3682dbf72b96d7dfaddbe46a50b400d"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1602,
+          "path": "runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "314dca5cd143d2c13352813ee4f12114b0e2107f17e38e138c5d5a39fa270e9d"
+        },
+        "broad-start.json": {
+          "bytes": 819,
+          "path": "runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad-start.json",
+          "root": "R",
+          "sha256": "d22b3e38becc2dd61430d2afdf94b666c30d2f793def280e33a9d7541e85799f"
+        },
+        "broad.log": {
+          "bytes": 20253,
+          "path": "runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad.log",
+          "root": "R",
+          "sha256": "113f340006bb8e184f9aa90441d411be54e24ce427a76c93c3ea39c6911d9d0c"
+        },
+        "broad.xml": {
+          "bytes": 1969521,
+          "path": "runs/pw04-step1/nyx-standing-adam-sKDeWy7F/broad.xml",
+          "root": "R",
+          "sha256": "37e154d11ed2cd366e920b033cd0ab2a7ef681050882f5cb722d36a90e2b9f37"
+        },
+        "candidate.json": {
+          "bytes": 233633,
+          "path": "runs/pw04-step1/nyx-standing-adam-sKDeWy7F/candidate.json",
+          "root": "R",
+          "sha256": "20965e603e9166f4b3769c417b4839de63a874c872a4f6fc1d57e174081dcbb1"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-standing-adam-sKDeWy7F",
+      "recorded_exit": 0
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "2ab2b2dd8b47cc2ed0aac6de1681c6e610aa2ab7",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-static-recovery-DtI7BvZ7/broad-end.json",
+          "root": "R",
+          "sha256": "4919313a3c8e3845a1b5e6fbf4b1e456a26c6de42cc8832d5b4de960feee1221"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1661,
+          "path": "runs/pw04-step1/nyx-static-recovery-DtI7BvZ7/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "cf11dbd5f5a010a934418ab3c4bae3b66879956bfa72fe73e7391abf563d4d88"
+        },
+        "broad-start.json": {
+          "bytes": 788,
+          "path": "runs/pw04-step1/nyx-static-recovery-DtI7BvZ7/broad-start.json",
+          "root": "R",
+          "sha256": "9ebca89c0cbd3a548129f22ce84ecae799f1670b9685cd502443e9b9daa33237"
+        },
+        "broad.log": {
+          "bytes": 208686,
+          "path": "runs/pw04-step1/nyx-static-recovery-DtI7BvZ7/broad.log",
+          "root": "R",
+          "sha256": "40ff29dc787f946bb071ec2186828ec6b74d4f8e7590992d848d0957340635c8"
+        },
+        "broad.xml": {
+          "bytes": 2098953,
+          "path": "runs/pw04-step1/nyx-static-recovery-DtI7BvZ7/broad.xml",
+          "root": "R",
+          "sha256": "e5e307667f2c46edd622b60b5824009162d61c14e306fa28725bfc04ece17158"
+        },
+        "candidate.json": {
+          "bytes": 229416,
+          "path": "runs/pw04-step1/nyx-static-recovery-DtI7BvZ7/candidate.json",
+          "root": "R",
+          "sha256": "c6aa3f21a34c59d8cad5b9d7b45b3db292b5211e23ac0691ae01714c638fef22"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-static-recovery-DtI7BvZ7",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "225124542b88baf95b67fab385840499f959c215",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-transfer-runner-r1fPwpmb/broad-end.json",
+          "root": "R",
+          "sha256": "e9fb0628455e7540b1ab27dd490335e2b7ef2224f9fd16fa55f5d0e669327ea8"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1663,
+          "path": "runs/pw04-step1/nyx-transfer-runner-r1fPwpmb/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "0a57d0f07373e990ff8d3056ec4f9eeab477704c24a37a446c86b276a7bdc8c0"
+        },
+        "broad-start.json": {
+          "bytes": 787,
+          "path": "runs/pw04-step1/nyx-transfer-runner-r1fPwpmb/broad-start.json",
+          "root": "R",
+          "sha256": "9398f65fafad37085ad03fc6bfcf7a36ee05baa93d9d37cf7565ad1e0b5646d8"
+        },
+        "broad.log": {
+          "bytes": 565927,
+          "path": "runs/pw04-step1/nyx-transfer-runner-r1fPwpmb/broad.log",
+          "root": "R",
+          "sha256": "43d64f645fd26be199d61acfe98f76e20d24689d6ff9f430b63400207653b94b"
+        },
+        "broad.xml": {
+          "bytes": 2377742,
+          "path": "runs/pw04-step1/nyx-transfer-runner-r1fPwpmb/broad.xml",
+          "root": "R",
+          "sha256": "88c77ff89372cbc996ad980fd61127c0b7bc94f3a95380f64981982190b2c5b5"
+        },
+        "candidate.json": {
+          "bytes": 226823,
+          "path": "runs/pw04-step1/nyx-transfer-runner-r1fPwpmb/candidate.json",
+          "root": "R",
+          "sha256": "f0330c9aa8268efd0ae2ab6e1d6f890de0fe250c3099614a6330f99615efc227"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-transfer-runner-r1fPwpmb",
+      "recorded_exit": 1
+    },
+    {
+      "absent": [
+        "broad-process-verification.json"
+      ],
+      "declared_tree": "c5dfa5cf39190ee12dffad50b58dd0c9be3f1ab6",
+      "evidence": {
+        "broad-end.json": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-vfs-m7vxkpWk/broad-end.json",
+          "root": "R",
+          "sha256": "e4413135b8a4f9e98ea390d8c4107d5ea749907ac26cfd659b3ddf0f17fadca8"
+        },
+        "broad-reconciliation.json": {
+          "bytes": 1665,
+          "path": "runs/pw04-step1/nyx-vfs-m7vxkpWk/broad-reconciliation.json",
+          "root": "R",
+          "sha256": "af4157dbeec1e5013bafea93d408a44321c4d2f3b8b98ce5a6f4a0ba18978bd8"
+        },
+        "broad-start.json": {
+          "bytes": 750,
+          "path": "runs/pw04-step1/nyx-vfs-m7vxkpWk/broad-start.json",
+          "root": "R",
+          "sha256": "7034670a7a5c917a2641669ff5560981d7a04ac4d06b09e1790231ed1f9625ec"
+        },
+        "broad.log": {
+          "bytes": 1058770,
+          "path": "runs/pw04-step1/nyx-vfs-m7vxkpWk/broad.log",
+          "root": "R",
+          "sha256": "3862a14798290bccdb2c4ff9cc55b5c1f529ae2d203fcffc758d7bdbfb42773a"
+        },
+        "broad.xml": {
+          "bytes": 2749395,
+          "path": "runs/pw04-step1/nyx-vfs-m7vxkpWk/broad.xml",
+          "root": "R",
+          "sha256": "66d63501f6c1f54aa1ae40adc01c3ebd5fa298ec3bf488e1df2664a822576504"
+        },
+        "candidate.json": {
+          "bytes": 223582,
+          "path": "runs/pw04-step1/nyx-vfs-m7vxkpWk/candidate.json",
+          "root": "R",
+          "sha256": "37f5fc1ea9d0d6323747b6e893e0e1c4d9ffe125c3102855bf78b039327fad4d"
+        }
+      },
+      "producer": "/home/john/hamlet/runs/pw04-step1/nyx-vfs-m7vxkpWk",
+      "recorded_exit": 1
+    }
+  ],
+  "older": [
+    {
+      "evidence": [
+        {
+          "bytes": 7106,
+          "path": "runs/pw04-step1/broad-01-exception-groups.tsv",
+          "root": "R",
+          "sha256": "23db7344be073bc84060a4b0b390495bff6b9ef6e4e33f652f66f5456ec14be3"
+        },
+        {
+          "bytes": 1815,
+          "path": "runs/pw04-step1/broad-01-first-cause-boundaries.tsv",
+          "root": "R",
+          "sha256": "4bcf147430417688e6e130cbe53b9c8e823e689f5b81881be648802405bb28ec"
+        },
+        {
+          "bytes": 170944,
+          "path": "runs/pw04-step1/broad-01-first-exceptions.tsv",
+          "root": "R",
+          "sha256": "912af24c654f76d7e41070b3ce72f8489443101cbc40a0167eb80debe24dc855"
+        },
+        {
+          "bytes": 403,
+          "path": "runs/pw04-step1/broad-01-inflight-source.json",
+          "root": "R",
+          "sha256": "442ffd20c99f16286d9cc406670011c88bb00040a7b3f780dcaf7abe1fdda5e1"
+        },
+        {
+          "bytes": 5830,
+          "path": "runs/pw04-step1/broad-01-inventory.log",
+          "root": "R",
+          "sha256": "a7d8193f2e8cf57140d4ddf4b600fcc761879937189270539f2d26ce9c6be35c"
+        },
+        {
+          "bytes": 6248,
+          "path": "runs/pw04-step1/broad-01-module-groups.tsv",
+          "root": "R",
+          "sha256": "333ecb7e930b30168a6983f2c13aa3b53b4d7318e0958e8d295501bbaf5c1f25"
+        },
+        {
+          "bytes": 202,
+          "path": "runs/pw04-step1/broad-01-reconciliation.log",
+          "root": "R",
+          "sha256": "420b4472bfab7b58ac7b08936a9a9cbb50f94348339fb4ba2092d5b7c62e86fe"
+        },
+        {
+          "bytes": 379745,
+          "path": "runs/pw04-step1/broad-01.log",
+          "root": "R",
+          "sha256": "577bd88f16f8c5f5fb7b0924ae1ac688000757089a86f7fa13858087877310fc"
+        }
+      ],
+      "name": "broad-01",
+      "scope": "historical attempt under original producing name; absence of recorded terminal state remains an execution limitation"
+    },
+    {
+      "evidence": [
+        {
+          "bytes": 399,
+          "path": "runs/pw04-step1/broad-03-interruption.json",
+          "root": "R",
+          "sha256": "e9261507b31e274cb276638f7aa62ea61ce4608264857bfd1a4040fc16e00665"
+        },
+        {
+          "bytes": 827,
+          "path": "runs/pw04-step1/broad-03-start.json",
+          "root": "R",
+          "sha256": "d1a09702ad6e01b0068d03faa543958d9a3da1d18c344b9b0e179b9ce3771c19"
+        },
+        {
+          "bytes": 421,
+          "path": "runs/pw04-step1/broad-03-status.json",
+          "root": "R",
+          "sha256": "803a2024781e9ad458dfc79e0d46bb3ab4cd821c11f85c4c2d0b9ea40508d248"
+        },
+        {
+          "bytes": 42909,
+          "path": "runs/pw04-step1/broad-03.log",
+          "root": "R",
+          "sha256": "f710aac56d610f7cba6ca46f43281079db56021300858d4a210f904ff4cc0b58"
+        },
+        {
+          "bytes": 2384,
+          "path": "runs/pw04-step1/broad-03.py",
+          "root": "R",
+          "sha256": "c3d25a855054f8d1b97030c599ee6f3103264ddc177da23b3b16821d1838dfec"
+        },
+        {
+          "bytes": 76031,
+          "path": "runs/pw04-step1/broad-03.xml",
+          "root": "R",
+          "sha256": "16df26b4190d375d978ca8a087a0b831ea091227966be5348ac7969e9df3ade5"
+        }
+      ],
+      "name": "broad-03",
+      "scope": "historical attempt under original producing name; absence of recorded terminal state remains an execution limitation"
+    },
+    {
+      "evidence": [
+        {
+          "bytes": 813,
+          "path": "runs/pw04-step1/broad-04-start.json",
+          "root": "R",
+          "sha256": "117a784a333c940dff99ac111027894ff0a67ccd6fd11ca57371f0f4d848af14"
+        },
+        {
+          "bytes": 421,
+          "path": "runs/pw04-step1/broad-04-status.json",
+          "root": "R",
+          "sha256": "c6eeae8941e6cce4a547b247adf551c83d12f1eadc83971d36482b3765187fbc"
+        },
+        {
+          "bytes": 410867,
+          "path": "runs/pw04-step1/broad-04.log",
+          "root": "R",
+          "sha256": "105d5058e510bd663bc5ff80433e071eca49c06a1250f569134f1e2eb8f7015a"
+        },
+        {
+          "bytes": 2387,
+          "path": "runs/pw04-step1/broad-04.py",
+          "root": "R",
+          "sha256": "1e1ec437f8ebe62f5fd87dbc9ec5e784aaa70251840ccbc4c2a3b6027caf57ea"
+        },
+        {
+          "bytes": 924984,
+          "path": "runs/pw04-step1/broad-04.xml",
+          "root": "R",
+          "sha256": "21fcf65847a8f313abc2f7b51b9db7f8248c6c48161defef474bdfcf4b1588d7"
+        }
+      ],
+      "name": "broad-04",
+      "scope": "historical attempt under original producing name; absence of recorded terminal state remains an execution limitation"
+    },
+    {
+      "evidence": [
+        {
+          "bytes": 819,
+          "path": "runs/pw04-step1/broad-final-start.json",
+          "root": "R",
+          "sha256": "5508516609f25e6df408421b6276d2b515a8b7d378c526b7ce6c867abc168722"
+        },
+        {
+          "bytes": 1157808,
+          "path": "runs/pw04-step1/broad-final.log",
+          "root": "R",
+          "sha256": "df9b494f3d7d4e3afc47ec7c072480c36209599eacea823177fa89b5964b19ed"
+        },
+        {
+          "bytes": 2398,
+          "path": "runs/pw04-step1/broad-final.py",
+          "root": "R",
+          "sha256": "c9d668c7141b09241c62de59ac7faf0165c68bee9a7517cb1a1ba43675871f7b"
+        },
+        {
+          "bytes": 2727462,
+          "path": "runs/pw04-step1/broad-final.xml",
+          "root": "R",
+          "sha256": "b659e62a84c037018a9f8b2a236590ccaa89ce42dccb84a59fcd18dbe03750be"
+        }
+      ],
+      "name": "broad-final",
+      "scope": "historical attempt under original producing name; absence of recorded terminal state remains an execution limitation"
+    }
+  ],
+  "scope": "Pre-checkpoint Nyx primary broad attempts and four WSL broad records as observed before this candidate's broad run. Historical executions retain each original source and attempt path. No retroactive R176 execution designation."
+}

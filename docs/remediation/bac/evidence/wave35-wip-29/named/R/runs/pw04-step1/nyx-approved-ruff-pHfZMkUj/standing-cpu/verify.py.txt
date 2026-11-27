@@ -1,0 +1,68 @@
+"""Reconcile the standing-suite JUnit, process identities, and overlapping CPU selection."""
+from collections import Counter
+from datetime import datetime
+import hashlib
+import json
+from pathlib import Path
+import re
+from xml.etree import ElementTree
+
+d = Path(__file__).resolve().parent
+a = d.parent
+root = a / "source"
+def read(p):
+    return json.loads(p.read_bytes())
+
+def ref(p):
+    return dict(path=str(p), bytes=p.stat().st_size, sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+
+def parse(p):
+    cases = {}
+    for case in ElementTree.parse(p).iter("testcase"):
+        key = case.get("classname"), case.get("name")
+        assert key not in cases, key
+        outcomes = [c for c in case if c.tag in {"error", "failure", "skipped"}]
+        assert len(outcomes) <= 1, key
+        cases[key] = (outcomes[0].tag, outcomes[0].get("message")) if outcomes else ("passed", None)
+    return cases
+
+start, end, queued = [read(d / (k + ".json")) for k in ("start", "end", "queued")]
+assert queued["args"] == start["args"]
+manifest = read(a / "candidate.json")
+assert queued["manifest_sha256"] == ref(a / "candidate.json")["sha256"] and queued["tree"] == manifest["candidate_tree"]
+for filename, expected in end["outputs"].items():
+    assert ref(d / filename)["sha256"] == expected
+assert start["probe"] == ref(d / "pw04_process_probe.py")["sha256"]
+roles = ["controller", "gw0", "gw1", "gw2", "gw3"]
+w = [read(d / (role + ".json")) for role in roles]
+for role, identity in zip(roles, w, strict=True):
+    assert identity["worker"] == role and identity["cwd"] == str(root)
+    assert identity["host"] == "nyx" and identity["boot_id"] == w[0]["boot_id"]
+    assert identity["module"] == str(root / "src/townlet/__init__.py")
+    assert identity["module_sha256"] == manifest["source_files"]["src/townlet/__init__.py"]
+    assert identity["special_qualification_environment"] == [] and identity["torch_threads"] == 1
+    assert identity["env"] == {k: start["env"][k] for k in identity["env"]}
+    assert datetime.fromisoformat(start["start"]) <= datetime.fromisoformat(identity["utc"]) <= datetime.fromisoformat(end["end"])
+assert w[0]["pid"] == start["pid"] and all(i["ppid"] == start["pid"] for i in w[1:])
+assert len({i["pid"] for i in w}) == 5
+current = parse(d / "result.xml")
+broad = parse(a / "broad.xml")
+counts = Counter(v[0] for v in current.values())
+log = (d / "log").read_text().splitlines()[-1]
+for outcome, word in (("passed", "passed"), ("skipped", "skipped"), ("error", "errors?"), ("failure", "failed")):
+    matches = re.findall(r"(\d+) " + word + r"\b", log)
+    assert counts[outcome] == (int(matches[-1]) if matches else 0), (outcome, counts, log)
+assert end["returncode"] == int(bool(counts["error"] or counts["failure"]))
+both = current.keys() & broad.keys()
+def row(k, value):
+    return dict(classname=k[0], case=k[1], outcome=value[0], message=value[1])
+
+with (d / "reconciliation.json").open("x") as f:
+    json.dump(dict(tree=queued["tree"], scope="Standing pytest on CPU", terminal=log, counts=counts,
+                   artifacts=[ref(p) for p in [d/"result.xml",d/"log",d/"queued.json",d/"start.json",d/"end.json",d/"verify.py",
+                                             a/"broad.xml", *[d/(role+".json") for role in roles]]],
+                   shared_cases=len(both), changed_outcomes=[row(k,current[k]) for k in sorted(both) if current[k]!=broad[k]],
+                   standing_only=[row(k,current[k]) for k in sorted(current.keys()-broad.keys())],
+                   broad_only=[row(k,broad[k]) for k in sorted(broad.keys()-current.keys())],
+                   failures=[row(k,v) for k,v in current.items() if v[0] in ("failure","error")]),f,indent=2)
+print(log)

@@ -1,0 +1,2728 @@
+{
+  "commit": "4222a9176e68e232a0e46c7004183440e27f22c3",
+  "tree": "e45741dd71dc13b2519d36af945a413e66e55bb2",
+  "source": "f4ff16422e44a205c3748b00085fd0fa3ea6797f",
+  "files": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/actions.yaml",
+      "bytes": 207,
+      "sha256": "c98d76e064dce68b4c51031904f632ac21b651eaee92f2c0d4661ce14fdd15ef"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/brain.yaml",
+      "bytes": 792,
+      "sha256": "f30d887c4f2113789c18ac615fd6cb3fdb48c90297e99df6be6070b327e2829a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/environment.yaml",
+      "bytes": 2667,
+      "sha256": "944909468545231746a205b774046a46e2dc01750d0b90302312b529b714122d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/experiment.yaml",
+      "bytes": 394,
+      "sha256": "81c27e9aa0a78bdb54a2268f6b32b53fe30de2d3836ab5e334609abe73c11d96"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/items.yaml",
+      "bytes": 90,
+      "sha256": "672b1199f237dd05bc25f8d4540df7e4f037bbfbb060af1a6e5a344228347166"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/levels/L5_multi_agent/affordances.yaml",
+      "bytes": 1935,
+      "sha256": "eb2a53f4a27a9e4a349721eeef9bf08afad161904e9d02292e21c8312978b362"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/levels/L5_multi_agent/bars.yaml",
+      "bytes": 1076,
+      "sha256": "9e952c17d9bb941a9a9d37c4e7041001f41ed311838fb1c9876ea7a9d6b8e06c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/levels/L5_multi_agent/curriculum.yaml",
+      "bytes": 368,
+      "sha256": "76b6305e34873217c261bc63d095f3505fc8ae93fe5e14857d123846d82308bf"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/levels/L5_multi_agent/drive.yaml",
+      "bytes": 1686,
+      "sha256": "b139146a9e6ae743893ad835ff4d9b0ee1b2971a9d7f4d246f3cc50fbd154136"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/levels/L5_multi_agent/training.yaml",
+      "bytes": 1371,
+      "sha256": "e2add40c4879fdd32d72b95a18d3ec0d20ee9f20d9713701f86e149add7a3da0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/stratum.yaml",
+      "bytes": 327,
+      "sha256": "f42a8d8504e74639ebc8133dcd06c057221b0c1093756954481ee2e7d9d8e9a9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/variables_reference.yaml",
+      "bytes": 542,
+      "sha256": "0ecd088e929630ee02fd4c715efea82fe696cf021d4b7962f2578613b004a588"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/L5_multi_agent/vfs_profiles.yaml",
+      "bytes": 86,
+      "sha256": "537d09ae707f4b371f72585669795a369bf93d0bb7d446d6cd7b43677df52195"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/aspatial_test/actions.yaml",
+      "bytes": 186,
+      "sha256": "d9f4ae5d0f39422d2a2752c6b832387a522b970bb9d2fe2958e21a0fbbba6b08"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/aspatial_test/brain.yaml",
+      "bytes": 527,
+      "sha256": "222e7b8a1341ed58bb784421b239f17ffa4204dc6f02ae222ce249193a4e43ee"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/aspatial_test/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/aspatial_test/environment.yaml",
+      "bytes": 503,
+      "sha256": "8ce3c3339c75bb2cb04c3a427a232a9d1dc6e2114eca0623ef5337f55f9d8210"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/aspatial_test/experiment.yaml",
+      "bytes": 292,
+      "sha256": "518589d2164be7126be79d13d7a69a5bc024f3c4c0b4a896291dce43a38416d8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/aspatial_test/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/aspatial_test/levels/L0/affordances.yaml",
+      "bytes": 411,
+      "sha256": "b76f46b120ad02c9b1249920c8770c2ddb01da9f376aa33c65a7fd53e37dfaf3"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/aspatial_test/levels/L0/bars.yaml",
+      "bytes": 811,
+      "sha256": "c707622784d58c08d79eab895c2232a7d58b02a0fd40dbc783d728d1467e78f0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/aspatial_test/levels/L0/curriculum.yaml",
+      "bytes": 117,
+      "sha256": "d77d937b25d33c9c2d1cbf62c9b5a48a0e645f299fa7ccf639c11055cde502f5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/aspatial_test/levels/L0/drive.yaml",
+      "bytes": 615,
+      "sha256": "b07f4bc73081a12be1d0124374ee99e793188b1c341bab8302ae4ebf11442feb"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/aspatial_test/levels/L0/training.yaml",
+      "bytes": 952,
+      "sha256": "9680798f818416d5578b1bdd0a5dcb005392726508e77614774e217a405920f2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/aspatial_test/stratum.yaml",
+      "bytes": 169,
+      "sha256": "650074d189101bbdc89a7862400fb8e27fe6eeb44c6fa47f32abc95fa7a03e39"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/aspatial_test/vfs_profiles.yaml",
+      "bytes": 128,
+      "sha256": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/actions.yaml",
+      "bytes": 450,
+      "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/brain.yaml",
+      "bytes": 549,
+      "sha256": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/environment.yaml",
+      "bytes": 4672,
+      "sha256": "d1d529b10fccc1b2b28e747c20309b021499dca93cc4ee13059aa94adda242a9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/experiment.yaml",
+      "bytes": 449,
+      "sha256": "977a8c2273d757033cf63b9e29c3c943c516e2f6556874914203e124e67ca9b3"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L0_0_minimal/affordances.yaml",
+      "bytes": 6579,
+      "sha256": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L0_0_minimal/bars.yaml",
+      "bytes": 2535,
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L0_0_minimal/curriculum.yaml",
+      "bytes": 445,
+      "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L0_0_minimal/drive.yaml",
+      "bytes": 978,
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L0_0_minimal/training.yaml",
+      "bytes": 1536,
+      "sha256": "4065173cf7651dc34d1b781d70b46ffb1930f7f720532ce9aeb449a832f000db"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L0_5_dual_resource/affordances.yaml",
+      "bytes": 6579,
+      "sha256": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L0_5_dual_resource/bars.yaml",
+      "bytes": 2535,
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L0_5_dual_resource/curriculum.yaml",
+      "bytes": 277,
+      "sha256": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L0_5_dual_resource/drive.yaml",
+      "bytes": 978,
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L0_5_dual_resource/training.yaml",
+      "bytes": 1560,
+      "sha256": "933012c628b741083e9153d70a3c0e99dca6a4d95ef88644c133d21a3c45c9bf"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L1_full_observability/affordances.yaml",
+      "bytes": 6579,
+      "sha256": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L1_full_observability/bars.yaml",
+      "bytes": 2535,
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L1_full_observability/curriculum.yaml",
+      "bytes": 118,
+      "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L1_full_observability/drive.yaml",
+      "bytes": 978,
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L1_full_observability/training.yaml",
+      "bytes": 1563,
+      "sha256": "398fe080467e4cfb63bcb09562f095254fbbe5c5bfce913b129b6a796aa88c3c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L2_partial_observability/affordances.yaml",
+      "bytes": 6579,
+      "sha256": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L2_partial_observability/bars.yaml",
+      "bytes": 2535,
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L2_partial_observability/curriculum.yaml",
+      "bytes": 413,
+      "sha256": "5a6071d6f758e320d4f16dae8cd9ff7cb71cf09f21c8b46236b42bd1dadcaebf"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L2_partial_observability/drive.yaml",
+      "bytes": 978,
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L2_partial_observability/training.yaml",
+      "bytes": 1566,
+      "sha256": "cf399a8bacaa77df2498c1bc5fcf34367d409fec7c0e56d1fb3b6bf3ab8e43eb"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L3_temporal_mechanics/affordances.yaml",
+      "bytes": 6579,
+      "sha256": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L3_temporal_mechanics/bars.yaml",
+      "bytes": 2535,
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L3_temporal_mechanics/curriculum.yaml",
+      "bytes": 418,
+      "sha256": "394fee42b5565e4386946a762b2a1086f4a8cd6a935b2d6d4f8ce4aca8529c67"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L3_temporal_mechanics/drive.yaml",
+      "bytes": 978,
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/levels/L3_temporal_mechanics/training.yaml",
+      "bytes": 1563,
+      "sha256": "7e497eccaf86e04a6fd158898eefbd26822d329b5df14963dbf64b90e61aa87b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/stratum.yaml",
+      "bytes": 331,
+      "sha256": "fbf4e9bcd927092c4bcc13bc0a0df94065668a44f9a9b73086d7cddc829b2c1f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/default_curriculum/vfs_profiles.yaml",
+      "bytes": 128,
+      "sha256": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_cubic_partial/actions.yaml",
+      "bytes": 450,
+      "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_cubic_partial/brain.yaml",
+      "bytes": 549,
+      "sha256": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_cubic_partial/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_cubic_partial/environment.yaml",
+      "bytes": 4672,
+      "sha256": "d1d529b10fccc1b2b28e747c20309b021499dca93cc4ee13059aa94adda242a9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_cubic_partial/experiment.yaml",
+      "bytes": 382,
+      "sha256": "76431c5522b363bcfdbc9701f10647a38dbca2234386a350fedb84fc60312e6d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_cubic_partial/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_cubic_partial/levels/L2_partial_observability/affordances.yaml",
+      "bytes": 6579,
+      "sha256": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_cubic_partial/levels/L2_partial_observability/bars.yaml",
+      "bytes": 2535,
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_cubic_partial/levels/L2_partial_observability/curriculum.yaml",
+      "bytes": 413,
+      "sha256": "5a6071d6f758e320d4f16dae8cd9ff7cb71cf09f21c8b46236b42bd1dadcaebf"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_cubic_partial/levels/L2_partial_observability/drive.yaml",
+      "bytes": 978,
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_cubic_partial/levels/L2_partial_observability/training.yaml",
+      "bytes": 1566,
+      "sha256": "cf399a8bacaa77df2498c1bc5fcf34367d409fec7c0e56d1fb3b6bf3ab8e43eb"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_cubic_partial/stratum.yaml",
+      "bytes": 345,
+      "sha256": "d401d3e73a2545cd893f66a58af3f9aa1ca5bf681c89c94a24d5878ba757917c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_cubic_partial/vfs_profiles.yaml",
+      "bytes": 128,
+      "sha256": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_rect/actions.yaml",
+      "bytes": 450,
+      "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_rect/brain.yaml",
+      "bytes": 549,
+      "sha256": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_rect/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_rect/environment.yaml",
+      "bytes": 4672,
+      "sha256": "d1d529b10fccc1b2b28e747c20309b021499dca93cc4ee13059aa94adda242a9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_rect/experiment.yaml",
+      "bytes": 378,
+      "sha256": "76338b67a5dc33682a5f68d6897b6b5babb03aceaf87333bc3098b7bf2670756"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_rect/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_rect/levels/L1_full_observability/affordances.yaml",
+      "bytes": 6579,
+      "sha256": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_rect/levels/L1_full_observability/bars.yaml",
+      "bytes": 2535,
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_rect/levels/L1_full_observability/curriculum.yaml",
+      "bytes": 118,
+      "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_rect/levels/L1_full_observability/drive.yaml",
+      "bytes": 978,
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_rect/levels/L1_full_observability/training.yaml",
+      "bytes": 1563,
+      "sha256": "398fe080467e4cfb63bcb09562f095254fbbe5c5bfce913b129b6a796aa88c3c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_rect/stratum.yaml",
+      "bytes": 331,
+      "sha256": "b5e5b2e6358ea60a2679006d9b4805c767ab300c5bcefbd38e51e2f960847e8c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_rect/vfs_profiles.yaml",
+      "bytes": 128,
+      "sha256": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_scaled/actions.yaml",
+      "bytes": 450,
+      "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_scaled/brain.yaml",
+      "bytes": 549,
+      "sha256": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_scaled/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_scaled/environment.yaml",
+      "bytes": 4672,
+      "sha256": "d1d529b10fccc1b2b28e747c20309b021499dca93cc4ee13059aa94adda242a9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_scaled/experiment.yaml",
+      "bytes": 372,
+      "sha256": "6b30b16b2ea78725b560a97724263fcd598a3b849bbb5bc4a196740cc61e7f8b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_scaled/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_scaled/levels/L1_full_observability/affordances.yaml",
+      "bytes": 6579,
+      "sha256": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_scaled/levels/L1_full_observability/bars.yaml",
+      "bytes": 2535,
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_scaled/levels/L1_full_observability/curriculum.yaml",
+      "bytes": 118,
+      "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_scaled/levels/L1_full_observability/drive.yaml",
+      "bytes": 978,
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_scaled/levels/L1_full_observability/training.yaml",
+      "bytes": 1563,
+      "sha256": "398fe080467e4cfb63bcb09562f095254fbbe5c5bfce913b129b6a796aa88c3c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_scaled/stratum.yaml",
+      "bytes": 329,
+      "sha256": "26c4ffaa84fc07cab9473c4e4737c8e445a92ae7172e5fecb49008e67d916f0e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/differential/div003_scaled/vfs_profiles.yaml",
+      "bytes": 128,
+      "sha256": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/config-complete.yaml",
+      "bytes": 44014,
+      "sha256": "2d15b1b3a0e0ce1b53343c1e54a639a7ed05e341cd1e0e828694f7e4c6cc313c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/README.md",
+      "bytes": 855,
+      "sha256": "2d17ee96ef42f93519788c9e59378f36aa59c6155c52c1f13fc1f4f7d124188b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/actions.yaml",
+      "bytes": 195,
+      "sha256": "11cf7da67f3e824f45a743794a9bf4f6d3eaa2229b2b6603ab6e623b8a1f6c45"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/brain.yaml",
+      "bytes": 511,
+      "sha256": "b6249279df2cde80af2049b60bd8a43cbe8e0f2024aa66528157613eeef80a86"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/effects.yaml",
+      "bytes": 448,
+      "sha256": "968b318b6d731856af4c06b9ceb571e03fc6b97498d97a860474e025f0178bda"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/environment.yaml",
+      "bytes": 879,
+      "sha256": "774ad2210684f2e6e4816500506bc3047d022cc74e0cdab6a045c021384d6a9a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/experiment.yaml",
+      "bytes": 313,
+      "sha256": "96ab29544802e7746665f7917f2f513fe692675a6fda4881338060974285cc51"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/items.yaml",
+      "bytes": 548,
+      "sha256": "96e82da7c7794bea140d0ef75ee27319f74d0f7984b24e9b14edcbc009bb7be7"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/levels/L0_demo/affordances.yaml",
+      "bytes": 1781,
+      "sha256": "ccc4184864128a00898e403967940285531595f06572dd752a87af18d6a55b9c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/levels/L0_demo/bars.yaml",
+      "bytes": 979,
+      "sha256": "491fb2891dfbdc66c48555bccf35cc0aea57519c5c1fdb9ae4fe1baf115f7726"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/levels/L0_demo/curriculum.yaml",
+      "bytes": 116,
+      "sha256": "ca5c83be8116d439137cc03ad29b112e6c7f7ad0a024ab46e18354b017081586"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/levels/L0_demo/drive.yaml",
+      "bytes": 979,
+      "sha256": "6394fb47d32069f29e5edf210361c212851fefd5a3e76c3fa4b450b930647051"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/levels/L0_demo/items.yaml",
+      "bytes": 150,
+      "sha256": "a9e741e7e38a907720681e301282748c5cf763cc2f74d5c8e44adf272b88403e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/levels/L0_demo/training.yaml",
+      "bytes": 995,
+      "sha256": "1d1c6b9f3b6efdcde2adfadb870b3e9a745f0845c76446c6d6152f77195a7db3"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/stratum.yaml",
+      "bytes": 429,
+      "sha256": "b2d8f3f8b497fbd6a6eed535d4a0eb5da20454c970f9b3b661e896671312528e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/reference/model_pack/vfs_profiles.yaml",
+      "bytes": 576,
+      "sha256": "f8d19a12f0f8627003faabbe9dff6ab872f5e6f424c10d5e4de3832b26d531d9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/simple/actions.yaml",
+      "bytes": 207,
+      "sha256": "c98d76e064dce68b4c51031904f632ac21b651eaee92f2c0d4661ce14fdd15ef"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/simple/brain.yaml",
+      "bytes": 765,
+      "sha256": "ce058bee6d948b1fe2785d8f756e7630b04d7cf18abd3b7508f7ad2fe3a75fd1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/simple/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/simple/environment.yaml",
+      "bytes": 2667,
+      "sha256": "944909468545231746a205b774046a46e2dc01750d0b90302312b529b714122d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/simple/experiment.yaml",
+      "bytes": 376,
+      "sha256": "744b1e6be9bb9a12e818d57c1e473c5b9d7de9ddac9c292ce480f0591e1d6b9e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/simple/items.yaml",
+      "bytes": 90,
+      "sha256": "672b1199f237dd05bc25f8d4540df7e4f037bbfbb060af1a6e5a344228347166"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/simple/levels/L0_simple/affordances.yaml",
+      "bytes": 1939,
+      "sha256": "80a25aa66c19dcf6804406aea2a04a99d8fdc245a2ae0cc92c4d3a384dfcab30"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/simple/levels/L0_simple/bars.yaml",
+      "bytes": 1076,
+      "sha256": "9e952c17d9bb941a9a9d37c4e7041001f41ed311838fb1c9876ea7a9d6b8e06c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/simple/levels/L0_simple/curriculum.yaml",
+      "bytes": 458,
+      "sha256": "82711da489a90390ce557d5c04e133b473adca93c58e78e6785ec45243293075"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/simple/levels/L0_simple/drive.yaml",
+      "bytes": 1686,
+      "sha256": "b139146a9e6ae743893ad835ff4d9b0ee1b2971a9d7f4d246f3cc50fbd154136"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/simple/levels/L0_simple/training.yaml",
+      "bytes": 1365,
+      "sha256": "66ba12c770d99c1a79164b628e2c081d32ea939f843e8a35306455260cab3f98"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/simple/stratum.yaml",
+      "bytes": 327,
+      "sha256": "f42a8d8504e74639ebc8133dcd06c057221b0c1093756954481ee2e7d9d8e9a9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/simple/vfs_profiles.yaml",
+      "bytes": 86,
+      "sha256": "537d09ae707f4b371f72585669795a369bf93d0bb7d446d6cd7b43677df52195"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_masking/actions.yaml",
+      "bytes": 207,
+      "sha256": "c98d76e064dce68b4c51031904f632ac21b651eaee92f2c0d4661ce14fdd15ef"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_masking/brain.yaml",
+      "bytes": 531,
+      "sha256": "aa3443bc7c0f1a07ce4863bd0aed84af862a8d6f00a89d76d397809b4135abe0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_masking/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_masking/environment.yaml",
+      "bytes": 1372,
+      "sha256": "b31e0d742137817959480e1a55c865d8d43dc9f53338eab12b385386590615b8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_masking/experiment.yaml",
+      "bytes": 315,
+      "sha256": "884aad07a7099b77185701b9a5e09421ec72d76e4d55def10ff244760e7b4b57"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_masking/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_masking/levels/L0_masking/affordances.yaml",
+      "bytes": 2508,
+      "sha256": "0ec8b30998c5bd097bc3b21da1a6cb4d28bd8e8bb6f258243eaf916ad5289d8e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_masking/levels/L0_masking/bars.yaml",
+      "bytes": 2090,
+      "sha256": "51fdb5770fd723a3e350601f885cf44f7f9bd59d9776bca8400766e5962cf6a1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_masking/levels/L0_masking/curriculum.yaml",
+      "bytes": 115,
+      "sha256": "63881d3e4edca5b121d56736cf110a4bb7200082a4500ff11c631cbb9b72e0f5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_masking/levels/L0_masking/drive.yaml",
+      "bytes": 703,
+      "sha256": "685e0a90a17ebb9c0395fad20d65eba445af56e446efb50cbbc11b755f2e6f26"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_masking/levels/L0_masking/training.yaml",
+      "bytes": 1020,
+      "sha256": "69fd7631ad3f575143b828620bc9bd8d7d5a6d52287e88d3ce3914f5ed473f5d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_masking/stratum.yaml",
+      "bytes": 328,
+      "sha256": "484c2683a1d154dc443002854a6c97f27edd134e092e147130240c9cce452a9a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_masking/vfs_profiles.yaml",
+      "bytes": 128,
+      "sha256": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/aspatial/actions.yaml",
+      "bytes": 186,
+      "sha256": "d9f4ae5d0f39422d2a2752c6b832387a522b970bb9d2fe2958e21a0fbbba6b08"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/aspatial/brain.yaml",
+      "bytes": 522,
+      "sha256": "4f7c36655a55862ec600e736782df893dd530eb68d8e84e4617e392302fd4f40"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/aspatial/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/aspatial/environment.yaml",
+      "bytes": 503,
+      "sha256": "8ce3c3339c75bb2cb04c3a427a232a9d1dc6e2114eca0623ef5337f55f9d8210"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/aspatial/experiment.yaml",
+      "bytes": 292,
+      "sha256": "518589d2164be7126be79d13d7a69a5bc024f3c4c0b4a896291dce43a38416d8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/aspatial/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/aspatial/levels/L0/affordances.yaml",
+      "bytes": 411,
+      "sha256": "b76f46b120ad02c9b1249920c8770c2ddb01da9f376aa33c65a7fd53e37dfaf3"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/aspatial/levels/L0/bars.yaml",
+      "bytes": 811,
+      "sha256": "c707622784d58c08d79eab895c2232a7d58b02a0fd40dbc783d728d1467e78f0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/aspatial/levels/L0/curriculum.yaml",
+      "bytes": 117,
+      "sha256": "d77d937b25d33c9c2d1cbf62c9b5a48a0e645f299fa7ccf639c11055cde502f5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/aspatial/levels/L0/drive.yaml",
+      "bytes": 615,
+      "sha256": "b07f4bc73081a12be1d0124374ee99e793188b1c341bab8302ae4ebf11442feb"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/aspatial/levels/L0/training.yaml",
+      "bytes": 952,
+      "sha256": "9680798f818416d5578b1bdd0a5dcb005392726508e77614774e217a405920f2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/aspatial/stratum.yaml",
+      "bytes": 169,
+      "sha256": "650074d189101bbdc89a7862400fb8e27fe6eeb44c6fa47f32abc95fa7a03e39"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/aspatial/vfs_profiles.yaml",
+      "bytes": 128,
+      "sha256": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/continuous1d/actions.yaml",
+      "bytes": 186,
+      "sha256": "d9f4ae5d0f39422d2a2752c6b832387a522b970bb9d2fe2958e21a0fbbba6b08"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/continuous1d/brain.yaml",
+      "bytes": 528,
+      "sha256": "7b4fa14086c78f47f4e04f769bef099269a4a1c5eccc6aba0505d47a3fd2e710"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/continuous1d/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/continuous1d/environment.yaml",
+      "bytes": 503,
+      "sha256": "8ce3c3339c75bb2cb04c3a427a232a9d1dc6e2114eca0623ef5337f55f9d8210"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/continuous1d/experiment.yaml",
+      "bytes": 305,
+      "sha256": "e6f53e18582711a9535fe311d17e41d03198bc3d4d935b38bff5f21660774770"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/continuous1d/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/continuous1d/levels/L0/affordances.yaml",
+      "bytes": 419,
+      "sha256": "86a645eb600b95070cd0291bbc417dfcdde3ad4268d19125844a59b34adaf405"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/continuous1d/levels/L0/bars.yaml",
+      "bytes": 811,
+      "sha256": "c707622784d58c08d79eab895c2232a7d58b02a0fd40dbc783d728d1467e78f0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/continuous1d/levels/L0/curriculum.yaml",
+      "bytes": 117,
+      "sha256": "d77d937b25d33c9c2d1cbf62c9b5a48a0e645f299fa7ccf639c11055cde502f5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/continuous1d/levels/L0/drive.yaml",
+      "bytes": 615,
+      "sha256": "b07f4bc73081a12be1d0124374ee99e793188b1c341bab8302ae4ebf11442feb"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/continuous1d/levels/L0/training.yaml",
+      "bytes": 955,
+      "sha256": "2d898dd9f9ce50687f72b8bd0cb17b2e4a07ffc3b143edb7e4569ad6fb5ec483"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/continuous1d/stratum.yaml",
+      "bytes": 455,
+      "sha256": "1f4a8ab0dfa09ef18ecc70d7891ae1a7a20be8eb7b2739f17ab940137d446287"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/continuous1d/vfs_profiles.yaml",
+      "bytes": 128,
+      "sha256": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/grid2d/actions.yaml",
+      "bytes": 186,
+      "sha256": "d9f4ae5d0f39422d2a2752c6b832387a522b970bb9d2fe2958e21a0fbbba6b08"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/grid2d/brain.yaml",
+      "bytes": 522,
+      "sha256": "44113eda65c0796c6a9f4ab62a27ba30dddeb3ccf40283c3f9b5514a67d271e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/grid2d/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/grid2d/environment.yaml",
+      "bytes": 566,
+      "sha256": "74ee45e6f4bf420528904ad5bb65b8e9c294347139e80aee0119e170c14bea08"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/grid2d/experiment.yaml",
+      "bytes": 297,
+      "sha256": "9d829778508f9899d4ab9727ca9b698eaa05d8221d04810393936711813b2572"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/grid2d/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/grid2d/levels/L0/affordances.yaml",
+      "bytes": 886,
+      "sha256": "f4636cccb3b2d3ab6dbae74b5b7df454472f19b653ccec91fd39a033ad14bf0f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/grid2d/levels/L0/bars.yaml",
+      "bytes": 811,
+      "sha256": "c707622784d58c08d79eab895c2232a7d58b02a0fd40dbc783d728d1467e78f0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/grid2d/levels/L0/curriculum.yaml",
+      "bytes": 117,
+      "sha256": "d77d937b25d33c9c2d1cbf62c9b5a48a0e645f299fa7ccf639c11055cde502f5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/grid2d/levels/L0/drive.yaml",
+      "bytes": 615,
+      "sha256": "b07f4bc73081a12be1d0124374ee99e793188b1c341bab8302ae4ebf11442feb"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/grid2d/levels/L0/training.yaml",
+      "bytes": 965,
+      "sha256": "088ef7e326626e3b46a102167337dc0ff62b7d4efaa2e5799943ffc5db65cecc"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/grid2d/stratum.yaml",
+      "bytes": 326,
+      "sha256": "2002df34be1af9f022ca90a77ff46070e3147595a9ef458cb9cdd1ddd92912a4"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/action_space/grid2d/vfs_profiles.yaml",
+      "bytes": 128,
+      "sha256": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/actions.yaml",
+      "bytes": 209,
+      "sha256": "0669a6fe6b0fe7993f8df34c56381087c6c7d5ba51053d2eeed83472951c1a93"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/brain.yaml",
+      "bytes": 538,
+      "sha256": "190c53df401613b1fadd812033946d6c89b1cbcd7cc30bb62f5959ba710716b9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/effects.yaml",
+      "bytes": 1141,
+      "sha256": "ecf66fbb5aaf010c8a4ae7bf2e52d0d376ce9f7277cdb06c88179e6f3d4db3ef"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/environment.yaml",
+      "bytes": 487,
+      "sha256": "7708ddadf2b0c8f934a686410a012960b65c1de184ec376dddc4423ad13abd15"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/experiment.yaml",
+      "bytes": 297,
+      "sha256": "8376f7e5acfb331b265de7ce3b71f75f67e7a066f9cc818a0962768383ac1844"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/levels/L0_effects/affordances.yaml",
+      "bytes": 946,
+      "sha256": "02e0bd95778c3dc31d0e83cf3ac31741239f6b2e85465fed0e75d301e5db2a40"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/levels/L0_effects/bars.yaml",
+      "bytes": 557,
+      "sha256": "7ee452518d4a3ad1bb0f47079ca1754fd4a11a61ff01a3295a3e14bebc9eed82"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/levels/L0_effects/curriculum.yaml",
+      "bytes": 118,
+      "sha256": "d48203cf3e965184e46be319a97c9babe815311f7efc41939682f6837bb3f4ad"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/levels/L0_effects/drive.yaml",
+      "bytes": 719,
+      "sha256": "4c3b0c9c278c8e872de2bbc87d2a36eaa6fd545e31ae3a1f34c92df87e04eddf"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/levels/L0_effects/training.yaml",
+      "bytes": 1223,
+      "sha256": "23c48c0ae7569b1731f0a6bdfdfd523dad8d313bb81839bf11e284effbf3a907"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/stratum.yaml",
+      "bytes": 330,
+      "sha256": "308bd1f6f0514bcb759d49d479b64862d8fa5c8f9eb5c1351289e5ddd1bd525a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/variables_reference.yaml",
+      "bytes": 985,
+      "sha256": "70b25a376dd28a21a46b5636600b6cc274fe8f79913e3520b5c94018d759b83e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/effects_smoke/vfs_profiles.yaml",
+      "bytes": 245,
+      "sha256": "cd366849c42e19d5e612c476e9e63b26a5436164a49d166f5f6b8bd1742af2c8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/actions.yaml",
+      "bytes": 115,
+      "sha256": "f64aedaae752d3c048b61b7b20fc4c5419858b03496ada72d479bbc58d5e591d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/brain.yaml",
+      "bytes": 543,
+      "sha256": "02e781dedac51916e1bd477dc5f39fa428307dd430d68b08363471e5ea7c25de"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/environment.yaml",
+      "bytes": 721,
+      "sha256": "a39df9af02e84aec1f2bf60a033be7e35a7df95440287d1acb5d162eaedf6ef6"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/experiment.yaml",
+      "bytes": 274,
+      "sha256": "24ef9fd411e78e1b1bebc80e6be3e8cfe77d80f5145b272954bfeb2069810c3c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/levels/L0_test/affordances.yaml",
+      "bytes": 1810,
+      "sha256": "b76d7f07807bf1ea37d2032c9e5d66d398a29c385762a6801df562e4757ac35c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/levels/L0_test/bars.yaml",
+      "bytes": 816,
+      "sha256": "c1b7c8ceb0f05f5fe702ee560dc53d037aef92dcb60bb3622fa1c2f80b18bd1f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/levels/L0_test/curriculum.yaml",
+      "bytes": 117,
+      "sha256": "dc5c2428c363ddba6d22da4e3fef38744d42d72ad956b7d3f38656fc5d53604b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/levels/L0_test/drive.yaml",
+      "bytes": 978,
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/levels/L0_test/training.yaml",
+      "bytes": 1214,
+      "sha256": "10eca531d2b53f8fb70f68718d561b6fcba9c39444bfec1e8bc0c6987dc63f32"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/stratum.yaml",
+      "bytes": 319,
+      "sha256": "dcb50aa303e48e84027f84ebe98ba2d93195ca230ec672dbe1e5a8a70e3e34c8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/variables_reference.yaml",
+      "bytes": 618,
+      "sha256": "f9aacc4e288fa0ae8ea419f2861451c36964ca37c00e3598c300963235a69005"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/gridnd_4d_pack/vfs_profiles.yaml",
+      "bytes": 128,
+      "sha256": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/actions.yaml",
+      "bytes": 207,
+      "sha256": "c98d76e064dce68b4c51031904f632ac21b651eaee92f2c0d4661ce14fdd15ef"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/affordances.yaml",
+      "bytes": 48,
+      "sha256": "6e55877496c20b814bca667b9be7a1b4e3d5f6e732ba088a937df5ce629a4dce"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/bars.yaml",
+      "bytes": 530,
+      "sha256": "4dfba13ebbe1c681f08d7976e3b6f7b431083274c8c14f7fbb3c3899ff447abc"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/brain.yaml",
+      "bytes": 530,
+      "sha256": "e0fff02ab1af345bd9dedb056c606f67d719057ced39cf143ad68c5bcf5a7627"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/drive_as_code.yaml",
+      "bytes": 381,
+      "sha256": "c9b89433ed31977e7ac9cb1fddf111d6cebb8328cf5a07819fbc30cdcd0c3714"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/effects.yaml",
+      "bytes": 1280,
+      "sha256": "cc3d3c158084b0dc8fdc169a20e6cd6841813774a08e352a338df34767c91e72"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/environment.yaml",
+      "bytes": 560,
+      "sha256": "d10ea0a9ff47261507f47a46fa52e4a48ebe01b92e85b241a3e3bcaddef4cbc3"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/experiment.yaml",
+      "bytes": 322,
+      "sha256": "2303d6e171ca8c44b58def67bae8cdc1e39a8f61b1ae69dca58f4d56c1d8a4c3"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/items.yaml",
+      "bytes": 1129,
+      "sha256": "94ddb1f4fbddf2f5f91f9e24a0ddac74b9fbd57edfb1d21b81ce1cb825612127"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/levels/L0_smoke/affordances.yaml",
+      "bytes": 457,
+      "sha256": "a5cc1b708460b901eaef66df75487fc9ba324d2858d713b516f6a73781ef7098"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/levels/L0_smoke/bars.yaml",
+      "bytes": 813,
+      "sha256": "040b63ba2a146cd3c762a547cae6d51243bee3a5cdf4fccecedde516d998d9d2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/levels/L0_smoke/brain.yaml",
+      "bytes": 355,
+      "sha256": "76c67739c285367534623c615a5b51ff991c91420633b89dd0cae635b15db46b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/levels/L0_smoke/curriculum.yaml",
+      "bytes": 230,
+      "sha256": "ad5461940b42f7030c7c258441ccdbc4142ba1c1da409756c3520389f47b8963"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/levels/L0_smoke/drive.yaml",
+      "bytes": 626,
+      "sha256": "f6e177a29b05a16e43599bf8b05c42e978379925a6e813e7ae4eede2a725a396"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/levels/L0_smoke/items.yaml",
+      "bytes": 520,
+      "sha256": "5e170612edf95c3381f4f3c0e72ddf04b5286516be44a23e1f4eae5dfe715039"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/levels/L0_smoke/training.yaml",
+      "bytes": 1091,
+      "sha256": "f947a1d0bc87f6c0fc30f5114d28402d9e4716e6ae5a21956b3beaddd5168bfb"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/stratum.yaml",
+      "bytes": 334,
+      "sha256": "83003fe7b1fa7224c4cdde6780e9b5d70bdd52479c1ddbb052fbeea6cdffc9f6"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/substrate.yaml",
+      "bytes": 152,
+      "sha256": "63c6a6a49bc5cea5660408fc2a1bde28bd667188dd79299fb9e9783a0c5b3b4d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/training.yaml",
+      "bytes": 563,
+      "sha256": "06d80138bc9aad4e8f89672de022abd721e56809332c79dac45d435e503f4d5d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/variables_reference.yaml",
+      "bytes": 782,
+      "sha256": "35c2cae9cdc3273b1277c16da05e05038d9a6f13ef2e2c1782124317774f3ae5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/items_smoke/vfs_profiles.yaml",
+      "bytes": 399,
+      "sha256": "d4f8b345d2117559233dea34772d87253de9602bb049cad1cddf00c67258e57a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/actions.yaml",
+      "bytes": 315,
+      "sha256": "16d5b0c73b3abeec496cc7571394b8ef8950c55a24e185ee2b4f03d9c6d36b14"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/brain.yaml",
+      "bytes": 543,
+      "sha256": "45fd26add306fc29a9ea0b913172e0ed636cf14ad5117bf44b03226011ff22a5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/environment.yaml",
+      "bytes": 4672,
+      "sha256": "d1d529b10fccc1b2b28e747c20309b021499dca93cc4ee13059aa94adda242a9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/experiment.yaml",
+      "bytes": 277,
+      "sha256": "e6e9c4f88578541a109c85f45e6bdb8bc82e7cbcc35380c8372a32dce8c1155d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/items.yaml",
+      "bytes": 90,
+      "sha256": "b7e8de3f8a153e7293b713ba81be3a318724d3688ac67df29bd622a302aadd26"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/levels/L0_test/affordances.yaml",
+      "bytes": 6579,
+      "sha256": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/levels/L0_test/bars.yaml",
+      "bytes": 2535,
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/levels/L0_test/curriculum.yaml",
+      "bytes": 445,
+      "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/levels/L0_test/drive.yaml",
+      "bytes": 978,
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/levels/L0_test/training.yaml",
+      "bytes": 1488,
+      "sha256": "65a4f11ea2cfa81717222c35c5597ffe404b58413043decafd814545ac852196"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/stratum.yaml",
+      "bytes": 331,
+      "sha256": "8b009ac41f53de1bd85d1911783e344dad53b772b1159039343cfebf3a6fa1da"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/variables_reference.yaml",
+      "bytes": 570,
+      "sha256": "fb8266ee3b0d9fd6c993aab0cc0ad0b74e5a972baa71673c9861144349c67f14"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config/vfs_profiles.yaml",
+      "bytes": 86,
+      "sha256": "6632b68fb911df60158e329a62dc202e04c872be2cbbf5055a01734049742c08"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_12meter/actions.yaml",
+      "bytes": 450,
+      "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_12meter/brain.yaml",
+      "bytes": 551,
+      "sha256": "c3f65dbc6b944b7b3df0065f1ccf4cdc9517010cb80767ffb2f1275ed4f9a6ac"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_12meter/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_12meter/environment.yaml",
+      "bytes": 5175,
+      "sha256": "0d2842bce341a615198733850f6d1b62881c1657b39991f03de761863c007185"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_12meter/experiment.yaml",
+      "bytes": 330,
+      "sha256": "245392fa2555cb9ada657df8c47a7adf43acad1e71b56f9e382516904caf41f9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_12meter/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_12meter/levels/L0_12meter/affordances.yaml",
+      "bytes": 6579,
+      "sha256": "a752e832eb7997c10ea1ecd617445ca7f9f8c82f14713cab6120068154fc2c9b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_12meter/levels/L0_12meter/bars.yaml",
+      "bytes": 3642,
+      "sha256": "27de67287bb7de4e9bbf45900f24aed7d453f821cad1c4cf4c452760e64867ce"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_12meter/levels/L0_12meter/curriculum.yaml",
+      "bytes": 118,
+      "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_12meter/levels/L0_12meter/drive.yaml",
+      "bytes": 978,
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_12meter/levels/L0_12meter/training.yaml",
+      "bytes": 1454,
+      "sha256": "e8017cbf47b844653c2fe9b52f1b135b3126dc18d01aee0a2837a03a548d0206"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_12meter/stratum.yaml",
+      "bytes": 330,
+      "sha256": "45e9688494dacef9a664ebc07b0358a3f6bc10d8c69507f144da065716b05719"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_12meter/vfs_profiles.yaml",
+      "bytes": 128,
+      "sha256": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_4meter/actions.yaml",
+      "bytes": 450,
+      "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_4meter/brain.yaml",
+      "bytes": 550,
+      "sha256": "d3cb675dfd3c7067e3bd68a78b907a432fd3f35d7f63743a73a054ce30ef756c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_4meter/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_4meter/environment.yaml",
+      "bytes": 3265,
+      "sha256": "dd5e483674461cc4672fbae58586742861366bdadb7cb9ebde96655659b9b12e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_4meter/experiment.yaml",
+      "bytes": 335,
+      "sha256": "a3187bbe565c1ff1eebde721188b9109240b42f5652bfd7c80d600695bb17426"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_4meter/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_4meter/levels/L0_4meter/affordances.yaml",
+      "bytes": 6395,
+      "sha256": "0efb9bff7bd5178c61b24e3c0a6a480f64dc4106fcf362dd37c57b8fbc8ab9f8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_4meter/levels/L0_4meter/bars.yaml",
+      "bytes": 1150,
+      "sha256": "55c9221a7007772e818c8e89cdeee9c7532ee444762473707d15eea33ebe08ab"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_4meter/levels/L0_4meter/curriculum.yaml",
+      "bytes": 118,
+      "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_4meter/levels/L0_4meter/drive.yaml",
+      "bytes": 978,
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_4meter/levels/L0_4meter/training.yaml",
+      "bytes": 1454,
+      "sha256": "e8017cbf47b844653c2fe9b52f1b135b3126dc18d01aee0a2837a03a548d0206"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_4meter/stratum.yaml",
+      "bytes": 330,
+      "sha256": "45e9688494dacef9a664ebc07b0358a3f6bc10d8c69507f144da065716b05719"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/model_config_4meter/vfs_profiles.yaml",
+      "bytes": 128,
+      "sha256": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/actions.yaml",
+      "bytes": 209,
+      "sha256": "0669a6fe6b0fe7993f8df34c56381087c6c7d5ba51053d2eeed83472951c1a93"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/brain.yaml",
+      "bytes": 539,
+      "sha256": "3fa52599ca4d0b89a9610795af217cb62706b1dc95e5ef349898b115ef2c3b53"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/effects.yaml",
+      "bytes": 71,
+      "sha256": "d1ba229d41372820b047654d886a90f6fdc46f8b6c2e5cea50b45c8fa6bd1d10"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/environment.yaml",
+      "bytes": 304,
+      "sha256": "b28b92a44ad5f94aca71aa334496a65e36a749dce4e9533356690d4350bd1925"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/experiment.yaml",
+      "bytes": 286,
+      "sha256": "4317043db7c47a104b13f22662d48491bbbc9e3921d922ad6d5f125f02b452a0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/levels/L0_bars/affordances.yaml",
+      "bytes": 432,
+      "sha256": "87f6b0b6ea83ee5f52ea16839a4d9238df3b7279b852bb5ad629d1fafc137d3b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/levels/L0_bars/bars.yaml",
+      "bytes": 304,
+      "sha256": "c44a003903ed0ed4bfa5bb12a06eea47a8fb87e8d2ea1913a8bf2d870cbd24b6"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/levels/L0_bars/curriculum.yaml",
+      "bytes": 118,
+      "sha256": "d48203cf3e965184e46be319a97c9babe815311f7efc41939682f6837bb3f4ad"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/levels/L0_bars/drive.yaml",
+      "bytes": 667,
+      "sha256": "1caaae86357da011565d132e33a6d16a04204f8d82b9e554ed12f4935edaca6a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/levels/L0_bars/training.yaml",
+      "bytes": 1218,
+      "sha256": "bff32f1705f48cf1c356b173d1e896ce42ec9dadee93572bd64303cfcd759481"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/stratum.yaml",
+      "bytes": 330,
+      "sha256": "7a36d6f57310c6bfc265a81057b2c3a04f25ee0c0eef21831cccef3fb222943c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/variables_reference.yaml",
+      "bytes": 564,
+      "sha256": "de4617a518f3bd9334228ab150dc4cb745faea7681ffa71dd823eea46f7c0c95"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_bar_access/vfs_profiles.yaml",
+      "bytes": 256,
+      "sha256": "451dfc3e93639627be97cff13173b9af76309c6060129f2732c80b2ba202542b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_circular_dependency/actions.yaml",
+      "bytes": 209,
+      "sha256": "0669a6fe6b0fe7993f8df34c56381087c6c7d5ba51053d2eeed83472951c1a93"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_circular_dependency/brain.yaml",
+      "bytes": 548,
+      "sha256": "6e6b7bfa2e6809c5ccf4fad32d2ac06cbf180ba81c2aa7b7f8697cf1976cd846"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_circular_dependency/environment.yaml",
+      "bytes": 304,
+      "sha256": "b28b92a44ad5f94aca71aa334496a65e36a749dce4e9533356690d4350bd1925"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_circular_dependency/experiment.yaml",
+      "bytes": 336,
+      "sha256": "895d168b9583477116b67fb81cb7b7ffe53b3e2415e65a9deefb1b6f14c7c529"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_circular_dependency/items.yaml",
+      "bytes": 92,
+      "sha256": "19e03e891f02d1a3c2062699861e5493c5fdf154a3e9afb52a4e88d3edd5d35c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_circular_dependency/levels/L0_circular/affordances.yaml",
+      "bytes": 432,
+      "sha256": "87f6b0b6ea83ee5f52ea16839a4d9238df3b7279b852bb5ad629d1fafc137d3b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_circular_dependency/levels/L0_circular/bars.yaml",
+      "bytes": 304,
+      "sha256": "c44a003903ed0ed4bfa5bb12a06eea47a8fb87e8d2ea1913a8bf2d870cbd24b6"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_circular_dependency/levels/L0_circular/curriculum.yaml",
+      "bytes": 118,
+      "sha256": "d48203cf3e965184e46be319a97c9babe815311f7efc41939682f6837bb3f4ad"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_circular_dependency/levels/L0_circular/drive.yaml",
+      "bytes": 667,
+      "sha256": "1caaae86357da011565d132e33a6d16a04204f8d82b9e554ed12f4935edaca6a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_circular_dependency/levels/L0_circular/training.yaml",
+      "bytes": 1218,
+      "sha256": "bff32f1705f48cf1c356b173d1e896ce42ec9dadee93572bd64303cfcd759481"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_circular_dependency/stratum.yaml",
+      "bytes": 330,
+      "sha256": "7a36d6f57310c6bfc265a81057b2c3a04f25ee0c0eef21831cccef3fb222943c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_circular_dependency/variables_reference.yaml",
+      "bytes": 564,
+      "sha256": "de4617a518f3bd9334228ab150dc4cb745faea7681ffa71dd823eea46f7c0c95"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_circular_dependency/vfs_profiles.yaml",
+      "bytes": 253,
+      "sha256": "ed7521b728485ad17ebdd751cafd9f6e053b19f67a3e47e573c3f5ececadf60c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/actions.yaml",
+      "bytes": 209,
+      "sha256": "0669a6fe6b0fe7993f8df34c56381087c6c7d5ba51053d2eeed83472951c1a93"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/brain.yaml",
+      "bytes": 545,
+      "sha256": "33a9ba05954ea172ae81e853e4f9579434972b8ff75642bef4f9207b52bb19fa"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/effects.yaml",
+      "bytes": 71,
+      "sha256": "d1ba229d41372820b047654d886a90f6fdc46f8b6c2e5cea50b45c8fa6bd1d10"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/environment.yaml",
+      "bytes": 304,
+      "sha256": "b28b92a44ad5f94aca71aa334496a65e36a749dce4e9533356690d4350bd1925"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/experiment.yaml",
+      "bytes": 323,
+      "sha256": "f07dcdab786ba5bf2a26920af1cb1961c62f7623c9f650931b138594c84d299e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/levels/L0_deps/affordances.yaml",
+      "bytes": 432,
+      "sha256": "87f6b0b6ea83ee5f52ea16839a4d9238df3b7279b852bb5ad629d1fafc137d3b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/levels/L0_deps/bars.yaml",
+      "bytes": 304,
+      "sha256": "c44a003903ed0ed4bfa5bb12a06eea47a8fb87e8d2ea1913a8bf2d870cbd24b6"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/levels/L0_deps/curriculum.yaml",
+      "bytes": 118,
+      "sha256": "d48203cf3e965184e46be319a97c9babe815311f7efc41939682f6837bb3f4ad"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/levels/L0_deps/drive.yaml",
+      "bytes": 667,
+      "sha256": "1caaae86357da011565d132e33a6d16a04204f8d82b9e554ed12f4935edaca6a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/levels/L0_deps/training.yaml",
+      "bytes": 1218,
+      "sha256": "bff32f1705f48cf1c356b173d1e896ce42ec9dadee93572bd64303cfcd759481"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/stratum.yaml",
+      "bytes": 330,
+      "sha256": "7a36d6f57310c6bfc265a81057b2c3a04f25ee0c0eef21831cccef3fb222943c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/variables_reference.yaml",
+      "bytes": 564,
+      "sha256": "de4617a518f3bd9334228ab150dc4cb745faea7681ffa71dd823eea46f7c0c95"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_dependency_chain/vfs_profiles.yaml",
+      "bytes": 348,
+      "sha256": "c501ddfb6a46dc633904a4359990b4190068d88de87bb76a912150386186582f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_profiles_smoke/vfs_profiles.yaml",
+      "bytes": 1474,
+      "sha256": "2b66ebe0b1d60f33d58241b32435dfb3a19743615f30bf8e3e3450841ebe4d7a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/actions.yaml",
+      "bytes": 209,
+      "sha256": "0669a6fe6b0fe7993f8df34c56381087c6c7d5ba51053d2eeed83472951c1a93"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/brain.yaml",
+      "bytes": 542,
+      "sha256": "b23f0ed467954a38007729b8caa9d2a60456bd207ab98b7251c0a815158a10be"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/effects.yaml",
+      "bytes": 51,
+      "sha256": "83ba4518ec99136c719f2745c20ce27310fc3ff7f711a7fa44f8dd26ee844c3f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/environment.yaml",
+      "bytes": 304,
+      "sha256": "b28b92a44ad5f94aca71aa334496a65e36a749dce4e9533356690d4350bd1925"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/experiment.yaml",
+      "bytes": 323,
+      "sha256": "41dc29161f4fef94909ada14e3b60dfb20772dfd82dade1cea7158ebf4fefb2c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/levels/L0_type_mismatch/affordances.yaml",
+      "bytes": 432,
+      "sha256": "87f6b0b6ea83ee5f52ea16839a4d9238df3b7279b852bb5ad629d1fafc137d3b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/levels/L0_type_mismatch/bars.yaml",
+      "bytes": 304,
+      "sha256": "c44a003903ed0ed4bfa5bb12a06eea47a8fb87e8d2ea1913a8bf2d870cbd24b6"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/levels/L0_type_mismatch/curriculum.yaml",
+      "bytes": 118,
+      "sha256": "d48203cf3e965184e46be319a97c9babe815311f7efc41939682f6837bb3f4ad"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/levels/L0_type_mismatch/drive.yaml",
+      "bytes": 667,
+      "sha256": "1caaae86357da011565d132e33a6d16a04204f8d82b9e554ed12f4935edaca6a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/levels/L0_type_mismatch/training.yaml",
+      "bytes": 1218,
+      "sha256": "bff32f1705f48cf1c356b173d1e896ce42ec9dadee93572bd64303cfcd759481"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/stratum.yaml",
+      "bytes": 330,
+      "sha256": "7a36d6f57310c6bfc265a81057b2c3a04f25ee0c0eef21831cccef3fb222943c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/variables_reference.yaml",
+      "bytes": 564,
+      "sha256": "de4617a518f3bd9334228ab150dc4cb745faea7681ffa71dd823eea46f7c0c95"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_type_mismatch/vfs_profiles.yaml",
+      "bytes": 203,
+      "sha256": "1a6ff498fbf562165a2a0375dbd1a51f9b57e56d35079b64fcd81f34d23be1ec"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/actions.yaml",
+      "bytes": 209,
+      "sha256": "0669a6fe6b0fe7993f8df34c56381087c6c7d5ba51053d2eeed83472951c1a93"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/brain.yaml",
+      "bytes": 542,
+      "sha256": "34e9e7199f2592428aa11f4fdd06d3ac6be5bbb2cbb793a6c4608b834624f544"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/effects.yaml",
+      "bytes": 51,
+      "sha256": "83ba4518ec99136c719f2745c20ce27310fc3ff7f711a7fa44f8dd26ee844c3f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/environment.yaml",
+      "bytes": 304,
+      "sha256": "b28b92a44ad5f94aca71aa334496a65e36a749dce4e9533356690d4350bd1925"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/experiment.yaml",
+      "bytes": 339,
+      "sha256": "bfe315a4c1d436b8571e07b794e34bb8e5aa084e9afc329d8801e3f13578cec4"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/items.yaml",
+      "bytes": 90,
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/levels/L0_undefined/affordances.yaml",
+      "bytes": 432,
+      "sha256": "87f6b0b6ea83ee5f52ea16839a4d9238df3b7279b852bb5ad629d1fafc137d3b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/levels/L0_undefined/bars.yaml",
+      "bytes": 304,
+      "sha256": "c44a003903ed0ed4bfa5bb12a06eea47a8fb87e8d2ea1913a8bf2d870cbd24b6"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/levels/L0_undefined/curriculum.yaml",
+      "bytes": 118,
+      "sha256": "d48203cf3e965184e46be319a97c9babe815311f7efc41939682f6837bb3f4ad"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/levels/L0_undefined/drive.yaml",
+      "bytes": 667,
+      "sha256": "1caaae86357da011565d132e33a6d16a04204f8d82b9e554ed12f4935edaca6a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/levels/L0_undefined/training.yaml",
+      "bytes": 1218,
+      "sha256": "bff32f1705f48cf1c356b173d1e896ce42ec9dadee93572bd64303cfcd759481"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/stratum.yaml",
+      "bytes": 330,
+      "sha256": "7a36d6f57310c6bfc265a81057b2c3a04f25ee0c0eef21831cccef3fb222943c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/variables_reference.yaml",
+      "bytes": 564,
+      "sha256": "de4617a518f3bd9334228ab150dc4cb745faea7681ffa71dd823eea46f7c0c95"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/test/vfs_undefined_var/vfs_profiles.yaml",
+      "bytes": 212,
+      "sha256": "21caf1ac5c12380866ac74343f783034c10e61f5664c5817d437e93cb4bd771f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/README.md",
+      "bytes": 2525,
+      "sha256": "92d6d3a7f994e9b746d6f39b7fe1e3cf14dac2b729178c4d5a37af560417d8f4"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/actions.yaml",
+      "bytes": 207,
+      "sha256": "c98d76e064dce68b4c51031904f632ac21b651eaee92f2c0d4661ce14fdd15ef"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/brain.yaml",
+      "bytes": 765,
+      "sha256": "ce058bee6d948b1fe2785d8f756e7630b04d7cf18abd3b7508f7ad2fe3a75fd1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/effects.yaml",
+      "bytes": 39,
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/environment.yaml",
+      "bytes": 2706,
+      "sha256": "2dd61128b57f6ae448eb9fe573531f0c9e9d57c722b3877d6ff1a73fd885517a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/experiment.yaml",
+      "bytes": 376,
+      "sha256": "744b1e6be9bb9a12e818d57c1e473c5b9d7de9ddac9c292ce480f0591e1d6b9e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/items.yaml",
+      "bytes": 90,
+      "sha256": "672b1199f237dd05bc25f8d4540df7e4f037bbfbb060af1a6e5a344228347166"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/levels/L0_simple/affordances.yaml",
+      "bytes": 1939,
+      "sha256": "80a25aa66c19dcf6804406aea2a04a99d8fdc245a2ae0cc92c4d3a384dfcab30"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/levels/L0_simple/bars.yaml",
+      "bytes": 1079,
+      "sha256": "768f524dfc82ceb0a507f04710aa8f59eb5f15049e7153525233cc68365ae4b9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/levels/L0_simple/curriculum.yaml",
+      "bytes": 458,
+      "sha256": "82711da489a90390ce557d5c04e133b473adca93c58e78e6785ec45243293075"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/levels/L0_simple/drive.yaml",
+      "bytes": 1686,
+      "sha256": "b139146a9e6ae743893ad835ff4d9b0ee1b2971a9d7f4d246f3cc50fbd154136"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/levels/L0_simple/training.yaml",
+      "bytes": 1365,
+      "sha256": "66ba12c770d99c1a79164b628e2c081d32ea939f843e8a35306455260cab3f98"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/stratum.yaml",
+      "bytes": 327,
+      "sha256": "f42a8d8504e74639ebc8133dcd06c057221b0c1093756954481ee2e7d9d8e9a9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_int_capped/vfs_profiles.yaml",
+      "bytes": 86,
+      "sha256": "537d09ae707f4b371f72585669795a369bf93d0bb7d446d6cd7b43677df52195"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/README.md",
+      "bytes": 4160,
+      "sha256": "aaa28c3f42b40623dfd68a36684cc97c092a65b2b9ca62320fe746f17302a4aa"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/actions.yaml",
+      "bytes": 207,
+      "sha256": "c98d76e064dce68b4c51031904f632ac21b651eaee92f2c0d4661ce14fdd15ef"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/brain.yaml",
+      "bytes": 765,
+      "sha256": "ce058bee6d948b1fe2785d8f756e7630b04d7cf18abd3b7508f7ad2fe3a75fd1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/effects.yaml",
+      "bytes": 269,
+      "sha256": "3b44d2575e0050f17c404657afe7cc3856919c277834e74b00c170ab7165f4d0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/environment.yaml",
+      "bytes": 3176,
+      "sha256": "21db25ca8e9ca2e4d1c0b56b4afb21a08031b82a76ec22e0f3adea1994e1a3ab"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/experiment.yaml",
+      "bytes": 376,
+      "sha256": "744b1e6be9bb9a12e818d57c1e473c5b9d7de9ddac9c292ce480f0591e1d6b9e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/items.yaml",
+      "bytes": 90,
+      "sha256": "672b1199f237dd05bc25f8d4540df7e4f037bbfbb060af1a6e5a344228347166"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/levels/L0_simple/affordances.yaml",
+      "bytes": 2031,
+      "sha256": "5664e42546cd158b852b66cc64715158594d5288ae112d0ea5f7bdf648f6d9ca"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/levels/L0_simple/bars.yaml",
+      "bytes": 1085,
+      "sha256": "bb4244a4ba2b68707b74c22b6a7e61867df564de6aa628d78ffe9d22c176f898"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/levels/L0_simple/curriculum.yaml",
+      "bytes": 458,
+      "sha256": "82711da489a90390ce557d5c04e133b473adca93c58e78e6785ec45243293075"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/levels/L0_simple/drive.yaml",
+      "bytes": 1686,
+      "sha256": "b139146a9e6ae743893ad835ff4d9b0ee1b2971a9d7f4d246f3cc50fbd154136"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/levels/L0_simple/training.yaml",
+      "bytes": 1365,
+      "sha256": "66ba12c770d99c1a79164b628e2c081d32ea939f843e8a35306455260cab3f98"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/stratum.yaml",
+      "bytes": 327,
+      "sha256": "f42a8d8504e74639ebc8133dcd06c057221b0c1093756954481ee2e7d9d8e9a9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/variables_reference.yaml",
+      "bytes": 369,
+      "sha256": "32f62e3f6d5d49f2693b71bed6c6e3ed4c74919e8d74bd3a9f1918eb3a327dc0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/configs/trial002_money_log_gdp/vfs_profiles.yaml",
+      "bytes": 86,
+      "sha256": "537d09ae707f4b371f72585669795a369bf93d0bb7d446d6cd7b43677df52195"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/pyproject.toml",
+      "bytes": 4230,
+      "sha256": "a658b499ca137b63dab00d5d3d070e9cc76b574f13628e6038e61f4a65d265d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/__init__.py",
+      "bytes": 188,
+      "sha256": "802316b1b3acf1050d09751438d90c55ea11466a35a233fbbd2c1574c89ff80b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/agent/__init__.py",
+      "bytes": 34,
+      "sha256": "7c66a7875664264fa84f1ced05578f2aa667b2f972694807d30efc250cf0c13b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/agent/loss_factory.py",
+      "bytes": 1275,
+      "sha256": "34ae008c6df833118906421ade7421479272418999b265fd19382766800d3de5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/agent/network_factory.py",
+      "bytes": 8656,
+      "sha256": "bd3cdf2f067be8c769e3979798143c8f13a86b0401509ccbcb903f95e0379105"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/agent/networks.py",
+      "bytes": 26882,
+      "sha256": "21ad6dd837c876ca7277abc70c1754bf990aacdc9d6e1da570386db339c91ead"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/agent/optimizer_factory.py",
+      "bytes": 5911,
+      "sha256": "56af1a9c8edb70a25b43a6e10aa3080d9a7b8becff112924e21a9429d994717d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/__init__.py",
+      "bytes": 1484,
+      "sha256": "60ffce4f95582c37f3a05ec850098714f7eb26175635cdc3cc7d314df6e5d5c6"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/actions_config.py",
+      "bytes": 2788,
+      "sha256": "fa5c1e73300979369c84d67e06b89f4c540c4a2178cf8ada5ecbaa63a5a30e49"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/affordance_masking.py",
+      "bytes": 1589,
+      "sha256": "d098f6c2ccc3110b8d71ba9896faf1eb2b2686eb24fc98d05412b20aa29a45e4"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/affordances_v2_config.py",
+      "bytes": 11762,
+      "sha256": "fe87e64cbe572b379ff8d2751925c0b6bc1049a31df18fe3004f1749c439cf1b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/bars_v2_config.py",
+      "bytes": 7974,
+      "sha256": "e675ee8693ab60641e5a71f738f8a68092549d6a5ff4e20605878eb2c2df91a2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/base.py",
+      "bytes": 3211,
+      "sha256": "77d39a08edd7045214b907b0ec156d9ef160669a57d57b9fa5537c9235571d39"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/brain_config.py",
+      "bytes": 24216,
+      "sha256": "c0603d9406530a4235bc44201f243e402e37e53526fbac3e756c580de48f6326"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/capability_config.py",
+      "bytes": 3164,
+      "sha256": "2761ad15f3bff36313a3d81a592f391faa0dfc8050315d58eb0b283c9162c579"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/cues.py",
+      "bytes": 4495,
+      "sha256": "487804f866fffc3af153f661b6f863ce2842c2d62ee956bb3f083a1b1380f827"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/curriculum.py",
+      "bytes": 417,
+      "sha256": "1ab88dced36a1277e0e161e55bd6d9e1d736c0b8e6be723fddfa8a30d97db393"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/curriculum_config.py",
+      "bytes": 2852,
+      "sha256": "32f62734b99575a1d19f20f9d113e56e70960ec722e4a39a521c208edcf56a7c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/drive_as_code.py",
+      "bytes": 23378,
+      "sha256": "636e923288efe3814b6f8fe48a5b95b79237b0434914852f6a075b43a231a871"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/effects_config.py",
+      "bytes": 10257,
+      "sha256": "c46a9dc3e4723308c62a8f7650eb96a256ef7fe24cdbe758003843084f2ead92"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/environment_config.py",
+      "bytes": 13856,
+      "sha256": "92029cac53f72df74d99a65c86be5422f80c7d8bc343a941a80d1f499123eec1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/experiment_config.py",
+      "bytes": 2473,
+      "sha256": "d4d7013fc8eeda910448aa4878cf3dc730f79f24b1d875629a1f62c1e4bb4ac6"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/exploration.py",
+      "bytes": 919,
+      "sha256": "50c9b69a287c414401ecff7fdf1af1661c18a5c0cbea822692429efdab251afb"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/interaction_type.py",
+      "bytes": 1322,
+      "sha256": "0abe0edfbff4d462cc8b753f3c14db0ee97a951ce4b1a88176d8908a61561f5b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/items_config.py",
+      "bytes": 12771,
+      "sha256": "56ab0fd4603ff1214d890bfcd828b706a19f4c4539f65ae9945b0d25e5743324"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/presentation_config.py",
+      "bytes": 3246,
+      "sha256": "9f44315a53bb1ae922335068c5f78fb1d8a646e9924124479b365b0cf4bbd08a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/stratum_config.py",
+      "bytes": 10613,
+      "sha256": "8dd198c89c1a418ff97d638a5ac99ed08f7621e2ab3509572d617a9f1f7319a4"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/training_v2_config.py",
+      "bytes": 17764,
+      "sha256": "996b508557aa1378642c7f455f5a5fb7a5961337d9a3fb9fc9582b3c800b07b4"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/vfs_config.py",
+      "bytes": 762,
+      "sha256": "6e59eb4d271aa6bb02a09a0304648a18bb1a33518c1e13ff905804648f1e36bb"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/config/vfs_profiles_config.py",
+      "bytes": 12299,
+      "sha256": "13e81c262f4b4b27d6f60bef520dfa4deb3b704ca0923198598f22884474675f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/curriculum/__init__.py",
+      "bytes": 48,
+      "sha256": "2a3c875ed4cea9984b0c62983a18feb87970d3d658d7ab48e4c956d963b8830f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/curriculum/adversarial.py",
+      "bytes": 23233,
+      "sha256": "1bea324d8084c19ae09a05c9def4c0484cca524296653156467db46440d95d2a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/curriculum/base.py",
+      "bytes": 2315,
+      "sha256": "82eac4274863e316f93b17447b86c545fb9dc1e0ce4b35f5374b1b1abcc3000e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/curriculum/factory.py",
+      "bytes": 2702,
+      "sha256": "82f464d5a3dfaaaca4e06cd1fffb7f2ddb5c2646ef62524214598d236846aabe"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/curriculum/static.py",
+      "bytes": 4205,
+      "sha256": "bec28230185aaca4df9b3dce181fc27751b62008aa207eb999e3df7998c44e17"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/demo/__init__.py",
+      "bytes": 48,
+      "sha256": "5237c34f4b094f949ae3d4983fc3edd057dd88329f64ca90d7c8d6ac3b150b0a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/demo/database.py",
+      "bytes": 14055,
+      "sha256": "945ea042fdacc9b265ce6a2e4b4d62fd9b876c816c6a00dd29df94d99d2bb082"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/demo/live_inference.py",
+      "bytes": 56039,
+      "sha256": "3813a0ace085e9afaa8ecd305b89d0e5c66ec33920dfe903978d9eeca0ebf780"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/demo/presentation.py",
+      "bytes": 4773,
+      "sha256": "81fd5a91b2a8bcc5dc0cae06c02892acd52fbde11a7dcfc95a11a62cf60b74d8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/demo/runner.py",
+      "bytes": 46783,
+      "sha256": "29f49ecbd98641a84bfb6bc5608d0b4d6fb7331e6edd14060869c0b1659b2391"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/demo/unified_server.py",
+      "bytes": 22562,
+      "sha256": "c604a67506e384159f643efb017f4b84644a398ab17f6a7d26f15b7f2b3e0478"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/determinism.py",
+      "bytes": 895,
+      "sha256": "73b8cd748bf1d495d0dfa22842e85c2e5a52421bd3081afbfd401eb0c0f14244"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/effects/__init__.py",
+      "bytes": 711,
+      "sha256": "94af62ccbac0dc840e3b2147ad7cdfd5d694961945ff478863cc12c3bec61b49"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/effects/catalog.py",
+      "bytes": 4340,
+      "sha256": "f0d3f3d41323eefadaeb557aee002ef2732ae8c85b340aecf98efa40c82f32b2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/effects/collections.py",
+      "bytes": 3181,
+      "sha256": "686a5c6118177069a614bc9c451be830ad6ba92d548b56d2898cd6c30c0aaa81"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/effects/compiler.py",
+      "bytes": 18440,
+      "sha256": "09d377f119427525153da3086c52064ec6fe9cf69fea429a5dddea61ada7064f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/effects/context.py",
+      "bytes": 17234,
+      "sha256": "77dc3334aa5e59784bbd204135433cbffbc7ad54bbd48a7cf3abe9c6727b52ee"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/effects/executor.py",
+      "bytes": 32178,
+      "sha256": "e7448fb515063cb6548020aee6a14909fe2095f7e67dfc01deddcc9d95d22f15"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/effects/manager.py",
+      "bytes": 28373,
+      "sha256": "b7d8d5877f605d7dd8527fcfff1e17e93db4d20c89f88cd17cf8145926f38ae1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/effects/parser.py",
+      "bytes": 5885,
+      "sha256": "8219058196d705bf4b236bdae944a0e5fc6127d8040ba00c7b98bb53ae5a1bb0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/effects/scheduler.py",
+      "bytes": 3417,
+      "sha256": "ab75b9addc9b8ce5b9237b00c69899b49daa1fd4ae819074d86fe5b149f87fca"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/effects/schema.py",
+      "bytes": 5139,
+      "sha256": "379920b1f95e19bc6b3f84a824f08f3ea6870870999763dbe1f0ca582ed17733"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/__init__.py",
+      "bytes": 48,
+      "sha256": "2a3c875ed4cea9984b0c62983a18feb87970d3d658d7ab48e4c956d963b8830f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/action_builder.py",
+      "bytes": 8859,
+      "sha256": "6bd2e22256e97fabb2d43f67580d0d0782fa508405b8dadc6be91cc38b65fd75"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/action_config.py",
+      "bytes": 6104,
+      "sha256": "08b0c8642601c5b368ca51e70402706fe109634c64b4512f17109dbd17a7abe8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/action_executor.py",
+      "bytes": 13984,
+      "sha256": "5c7b350a34ac78e193e63b977e73c3c246b46547d8cf6f3e46b501e765d969bd"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/action_labels.py",
+      "bytes": 14780,
+      "sha256": "c9b47042502e4491845125a0c14af6643f1e10174492ebdc33d2e043e5237b50"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/action_mask_builder.py",
+      "bytes": 9292,
+      "sha256": "02d57542a4fa340a1e69f819117c364366e7e1c947ebbf0d63b7663749293293"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/affordance_engine.py",
+      "bytes": 23169,
+      "sha256": "b92d0092ce236608307b707ef2ddbb886e311c83b9a82c6d4b08edaf402454f1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/affordance_layout.py",
+      "bytes": 2529,
+      "sha256": "af5474a54298246ab0d371382da7565c16c436802bc967233b2ac586272ac891"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/dac_engine.py",
+      "bytes": 43129,
+      "sha256": "8a21878f8d18ae8021baf0ebee7019f1b007af1c652ac422b463b3fdd412a7e1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/env_factory.py",
+      "bytes": 2670,
+      "sha256": "ab9489d854fba3b644439b19a964190e78302a78132646132921c2ece7f0d232"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/null_managers.py",
+      "bytes": 2318,
+      "sha256": "670489567be0de077ab35f45b0536b964f521fcc263ef679491fc4a2348cb7d2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/observation_encoder.py",
+      "bytes": 19974,
+      "sha256": "45ad62b27a8ac07157d7a18aee4c87ca7a24ea032ea309c81e612ab3270868e9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/reward_calculator.py",
+      "bytes": 1823,
+      "sha256": "6db3a8fb1fe8e3e29201bd89ca1b993995a35c797e3c3323bf17a07210a6b16b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/substrate_action_validator.py",
+      "bytes": 4744,
+      "sha256": "3aa474b2c9a7f66d481d3dcc0c5f3c2ad956a08007653b9bc1d94903de91038e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/environment/vectorized_env.py",
+      "bytes": 71825,
+      "sha256": "0e26ca84bebc91e48f5bc8bb0c73bf8302acdac982b0be1497a96567d4c03927"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/exploration/__init__.py",
+      "bytes": 48,
+      "sha256": "2a3c875ed4cea9984b0c62983a18feb87970d3d658d7ab48e4c956d963b8830f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/exploration/action_selection.py",
+      "bytes": 3665,
+      "sha256": "c5362a5078c7ecce9dfac0727364a346988054e83228975abaf0939369d48d3e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/exploration/adaptive_intrinsic.py",
+      "bytes": 9482,
+      "sha256": "b521c98e762d455cd1e54fa00d13a965bf7fcf36f55a16c490ab1ab0640088f2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/exploration/base.py",
+      "bytes": 3406,
+      "sha256": "49a9a23c2dcf3705a7712fc0bc74d11aa4b30aeee8fba1d0f87a609e05fbd1ae"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/exploration/epsilon_greedy.py",
+      "bytes": 3548,
+      "sha256": "f9100a2f7f6a053a06d420d850a979d1c1e4a528461727c2a1405da5daeec059"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/exploration/rnd.py",
+      "bytes": 12131,
+      "sha256": "9a8a1c0229ded3d7e47adf28ffbd6006474222b4640e161efb01c723067a3a3b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/items/__init__.py",
+      "bytes": 432,
+      "sha256": "53401e4dcdcdf71a2f0d6bc1c98e24f3488b0a61da8b0ffb737b96465298550e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/items/action_handlers.py",
+      "bytes": 14369,
+      "sha256": "76c9a2d1a682d17be718a20e05ec432c9b5a3bf942ec0aca14035442d25c4359"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/items/instance.py",
+      "bytes": 1708,
+      "sha256": "502c4509f455960365e2227fbb85a50b6ad78cdb3a6623ce4ff7d0cb1cf9ebf9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/items/inventory.py",
+      "bytes": 4938,
+      "sha256": "175036c8faea2a53f34010276c5e4d7257e836c9420d15886d6b66e8dea31c35"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/items/manager.py",
+      "bytes": 42989,
+      "sha256": "8f3e77381575d98ccc36116f2b2f51c6de3a72b878e3cd8ea572349528a6c366"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/oracle/__init__.py",
+      "bytes": 558,
+      "sha256": "bff0504ccfd24a8a6c42a7992a723719434803b6b7ff2dfebe81d84ad7b09d36"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/oracle/driver.py",
+      "bytes": 6408,
+      "sha256": "6d6fce6334794f80e746b465e861068dcc78e7aacc73c67ce41bb238d0ace863"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/oracle/harness.py",
+      "bytes": 29618,
+      "sha256": "86a3c874fac05022c32a3386f8811041e4de17654d674641d0b230ac1fcc8437"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/oracle/matrix.py",
+      "bytes": 14649,
+      "sha256": "1a3c9cc72a0b7f263e87a69c7f6705bc396aee52052603c2a3f268946f6e3f8c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/oracle/trace_io.py",
+      "bytes": 11194,
+      "sha256": "9ac0663d94310741d4e94409795089b64efaddf3d6ce5f20ed664896494d4a49"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/population/__init__.py",
+      "bytes": 48,
+      "sha256": "2a3c875ed4cea9984b0c62983a18feb87970d3d658d7ab48e4c956d963b8830f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/population/base.py",
+      "bytes": 1841,
+      "sha256": "b10f0e4ed767d91a487b9447a45bd82a2bf80a0696bf29fd4335a0728911b392"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/population/runtime_registry.py",
+      "bytes": 5667,
+      "sha256": "1425748c6abbb01aff170be023547f5a5c11eb35c92d29ea416bbf848b461f50"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/population/vectorized.py",
+      "bytes": 62498,
+      "sha256": "788f2e21966f3d6410612c824ba98f17de35849121499133a167b22768daf891"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/py.typed",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/recording/__init__.py",
+      "bytes": 53,
+      "sha256": "141d8edde1c83f709f01f2c20878caef1ce2e77c9922280b13bff25fb2d24231"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/recording/__main__.py",
+      "bytes": 5159,
+      "sha256": "b4ef951f6f24f434efb6d206eb617923fec08866f34f30aa54de1fd4d26aa7a2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/recording/criteria.py",
+      "bytes": 8429,
+      "sha256": "bcfb3eacf7ea72d1148958d4d3a3e56032dad2adbc7a0c2ce7a72b11e0185191"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/recording/data_structures.py",
+      "bytes": 3170,
+      "sha256": "ac0ee45925a581c594add3757883070984d5b8842970cd5ef802903d37dc8940"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/recording/recorder.py",
+      "bytes": 10199,
+      "sha256": "9d797ce3a295d0bb4cbb3f4a376cdc1d62d0965daf05704d09d088c53fdb90f0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/recording/replay.py",
+      "bytes": 6404,
+      "sha256": "44e6f79f9f2635420281d3160f2e792f78b10f9a807200600c3100af8837bef1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/recording/video_export.py",
+      "bytes": 7853,
+      "sha256": "057b129fe3a634260568998c57c3db58ccbdd870f544a9dff15add971614cf56"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/recording/video_renderer.py",
+      "bytes": 11437,
+      "sha256": "650eedd5ac181a505d6bedc7628cf12245cbd5564cff19cf809106aba6246f88"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/substrate/__init__.py",
+      "bytes": 1177,
+      "sha256": "a6f4a318bdfa4acd63a57c99159eff35091fb599542e0e1cc269df66f859d018"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/substrate/aspatial.py",
+      "bytes": 6212,
+      "sha256": "9d37d59847656bff8a8a0f4ef29956325fecc95f0885a33566cd494e8abff2e4"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/substrate/base.py",
+      "bytes": 13374,
+      "sha256": "3d849bc4aa617722b0f49dad5f1ce21795c836ffbe7f6c50eb4d11813e21785d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/substrate/continuous.py",
+      "bytes": 30745,
+      "sha256": "52a5cf725cfd33aeebf9f60964693a56252f86f28d8383c76b66f0b15d1a4163"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/substrate/continuousnd.py",
+      "bytes": 20308,
+      "sha256": "08e060137236428447579364fbe49d1058155aa449cfd66820e7c5280e2bb7a4"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/substrate/factory.py",
+      "bytes": 7221,
+      "sha256": "5a6ba1821954786a60ac1a8a385f3f6a9fddb98131360ee0bcf43d66225c72d7"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/substrate/grid2d.py",
+      "bytes": 23392,
+      "sha256": "6cf9d8dd95cd1b4d1286775f5b891fcefda95ff098e7c8b5a526ff9cc5067c1f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/substrate/grid3d.py",
+      "bytes": 24162,
+      "sha256": "81bd3cd02e35cfcfa82b13ad42e847b31ebd8a71708e03518a180ba956a81bd6"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/substrate/gridnd.py",
+      "bytes": 21231,
+      "sha256": "9719b64b7cfe03425fde1b200cde7a1f5a1429a207df9cf05105b0a150e7bc55"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/training/__init__.py",
+      "bytes": 48,
+      "sha256": "2a3c875ed4cea9984b0c62983a18feb87970d3d658d7ab48e4c956d963b8830f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/training/checkpoint_utils.py",
+      "bytes": 18612,
+      "sha256": "3f4314368db9e9a3e123b77fa3777b319036a9b69481dba835562d261db9782d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/training/prioritized_replay_buffer.py",
+      "bytes": 19355,
+      "sha256": "13150728d8e174bfccf6cdf786199a42133be242533a9484a09e6dc78fb4c0b1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/training/replay_buffer.py",
+      "bytes": 21801,
+      "sha256": "405dc5672abddaf838310cd7e783f682fa29430343a7ba68f591af35f1ceca16"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/training/sequential_replay_buffer.py",
+      "bytes": 16440,
+      "sha256": "39a4e058a9f05eefcfb87e34f5a60b715d514080e8f77588360eaf08e2c79dcc"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/training/state.py",
+      "bytes": 10474,
+      "sha256": "d013342e5eef434f741d7d4234c4957bdbdc288d5c20c6285020c0039263852a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/training/tensorboard_logger.py",
+      "bytes": 17041,
+      "sha256": "932c7bea6b6e705620a66e756dfa320d01496297f8a1b158c600eeed31474c4d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/__init__.py",
+      "bytes": 91,
+      "sha256": "f5f10ad3274dfc76983223297f2bc6c47bd7632d8a717e7f5a0f1bee2365c54d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/__main__.py",
+      "bytes": 7962,
+      "sha256": "35ab437f1accc28bb04742ee49fc2e7b93c39f013df40660ed61a01725658ce9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/compiled.py",
+      "bytes": 54574,
+      "sha256": "3c8fa8292bc2d6ddd855d0280616758a527b5f0dc92329b9926dd62cc0b24b04"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/compiler.py",
+      "bytes": 33423,
+      "sha256": "626c08f724a16231ae3772a7ddedbca2c60c62c3b63611102eb226ab964921f6"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/compilers/__init__.py",
+      "bytes": 57,
+      "sha256": "22a0b17fa71b9bb29e4447227b80e9782107dcc95e557cc96e65fe67513c193e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/compilers/actions.py",
+      "bytes": 10314,
+      "sha256": "8f3e5cd7f0b46575e9b754e088eeca63d0ad2e50198534007ebf7c164f578262"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/compilers/effects.py",
+      "bytes": 2954,
+      "sha256": "aad6e874928653593c913b445c0870aa8f0f110355f3b7c8ec14a5abaf9ed042"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/compilers/metadata.py",
+      "bytes": 8408,
+      "sha256": "ebe61b746719c92a152be86499fb88b802303dfadd6de6efe62172d385bd4b17"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/compilers/observation.py",
+      "bytes": 43149,
+      "sha256": "5b88f0b7f1fe381d067b41ba2f5ce19e63a84752578b33096711d97cf53ffd9f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/compilers/optimization.py",
+      "bytes": 4761,
+      "sha256": "73fb3cdcfd821aefd0a906806fc844ffed11427de3f7be63e38ccd5121241e22"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/compilers/vfs.py",
+      "bytes": 12524,
+      "sha256": "df21191df29ac2c3d50b67b5db29e79971526871f9ec1099b9ac6225e51d7fb5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/cues_compiler.py",
+      "bytes": 5331,
+      "sha256": "286de3a38faaa82360fb33a0e34cd4840a63bd45015e26a5a61b191bdaa43cdd"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/dto/__init__.py",
+      "bytes": 978,
+      "sha256": "19486f0d93255d9fee0ee1bf3fe3f501746b076fc7bffa2c2e8f0493212d4a8b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/dto/action_metadata.py",
+      "bytes": 4874,
+      "sha256": "85e8620d590361fa87a97c4709d974a4bfaca454c887fa1e44d308d1e95de930"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/dto/affordance_metadata.py",
+      "bytes": 1378,
+      "sha256": "0f30756df95f38ca612a7d9cdfd8971d36ab35c52363c90d563898db71a3ec1f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/dto/meter_metadata.py",
+      "bytes": 812,
+      "sha256": "fbcd7146b0434ac23b91bc1a97492d8ed5c4de7fb9a88f21bcb748664b06a419"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/dto/observation_activity.py",
+      "bytes": 1757,
+      "sha256": "472f9057086fa106f308c4f53ac3da9e15302d95f4855fcc929473509a228ff2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/dto/observation_spec.py",
+      "bytes": 4352,
+      "sha256": "ceab7d33da0716b71fc382de230f7c023174702f87eee6f3266294f362e4e396"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/dto/universe_metadata.py",
+      "bytes": 2459,
+      "sha256": "53ca73a8d6b5176f480d38ed5870deb2590aaef8cebf0ae76442b9702f158bd0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/errors.py",
+      "bytes": 3717,
+      "sha256": "fbd022599714b07d866524d3c076a6383437030fa0dabf352045022d4d9d923f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/loaders/__init__.py",
+      "bytes": 69,
+      "sha256": "12803c85f26b3183619cd987ba311f6cde3eab3b31e9899c955b6d9bd584b9a7"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/loaders/preflight.py",
+      "bytes": 6566,
+      "sha256": "bfb9b0495c7e2d78c6bf439a64921fbae7845d06c53918a9820299dcf8e0ad5e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/loaders/v21.py",
+      "bytes": 432,
+      "sha256": "5db825f12e153a015b2088243923da63e4648c793bd7c2103c59950f1fda2956"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/optimization.py",
+      "bytes": 666,
+      "sha256": "bba8c2c7fb2893096030f4a5e5ce89122e2d97a12535e10fdd6b96629be98aef"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/pipeline.py",
+      "bytes": 1773,
+      "sha256": "a94e499aad72d9e28cbe0eb8879bd3d15f89ee2eb643bea7aadd39e0941b1ef9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/raw_configs_v21.py",
+      "bytes": 12681,
+      "sha256": "8a0e2b71bd12897c0a1ecf7610852bc929c559aa9120bece2ee45a205c5d6173"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/source_map.py",
+      "bytes": 3677,
+      "sha256": "7c61e9bf6a2f4aca542f5a82d17d821d88f58d7af75d51e5464eee79ef4cf97c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/symbol_table.py",
+      "bytes": 6205,
+      "sha256": "6d4c2a45c9bbfdd207638c2679faaf605291085fb648429b5359462cc488f900"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/validation/__init__.py",
+      "bytes": 58,
+      "sha256": "c6c1f481cc1751e1f311c85ac96a735a3a18e0e4fdecaceebdbebd0c5d4be11b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/validation/feasibility.py",
+      "bytes": 899,
+      "sha256": "a8c1720c04a209c2256628792bdd7529dbede3fc9229ecdf1483ec9b17e7966b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/validation/limits.py",
+      "bytes": 3783,
+      "sha256": "4ac70bd7e8739805793d8d5765c23dca9b16fe66f949c09005dc39728d5a3db7"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/validation/references.py",
+      "bytes": 13567,
+      "sha256": "c05b1376612681d9a0cf3423c7f8f554eab7837030485ac734bba9048f80a714"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/universe/validation/semantics.py",
+      "bytes": 16610,
+      "sha256": "b9e04e916b2f02a046862cf63e63472fd1e06c742c6a59fc8b1cbd89289e769e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/__init__.py",
+      "bytes": 6376,
+      "sha256": "eca6a6b0dd3221b7dcfd235f36ae0082acf4d7c80157f920074bb4ef2144676c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/communication.py",
+      "bytes": 884,
+      "sha256": "9fe4846cf41fed5c658738d8fae062dbdd2587ea704946de9abe62d5b09f9d94"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/dynamic_needs.py",
+      "bytes": 5375,
+      "sha256": "12e440244d06e957d60ff0190c41413d5495296c78d63788fdccc492f8a3398c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/evaluator.py",
+      "bytes": 8384,
+      "sha256": "7d1ca4cf7c6e4329ea5f2daea364922284c7e832c99f29a707bbdb9ae2afcc93"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/generalisation.py",
+      "bytes": 16494,
+      "sha256": "65bc312df34adb4b7f17ec7e3994c7c74757dc0ea0a54857113f86d7c388c8f9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/history.py",
+      "bytes": 3635,
+      "sha256": "32905b5a1c297762742079907ea8805f088dc30b99f8401c612305c48939b74f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/observation_builder.py",
+      "bytes": 22119,
+      "sha256": "350bd4d025dcbce45177908ade7a42f06f4a3b8025839d9ceab28ca0c26be3dd"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/profiles.py",
+      "bytes": 12321,
+      "sha256": "e50f50c3e6a8372830b078a4da995e12727049516d081f52c12e2c476f3e464e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/registry.py",
+      "bytes": 46331,
+      "sha256": "4bafe17f22c61e7a0d204304444b035e1862481a2c0e9cbc7c062cee237ee3b9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/relational.py",
+      "bytes": 2118,
+      "sha256": "2be4e96ad1db7737dd84b52c9755272312e09d808f5034524caebced08264b3a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/schema.py",
+      "bytes": 22573,
+      "sha256": "9dbe27276110ea081b9df511742ca192e1cf66180b188b79995397518b57307a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/schema_hashes.py",
+      "bytes": 10884,
+      "sha256": "b174012ee478a3caa59e41705c119134f924775890ecc31ebb0904ccb7bdede2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/semantic_type.py",
+      "bytes": 3897,
+      "sha256": "ef0cc558b939c3b630f7618ee11699c1aa637e752736857d8d95b264f4dc098d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/transition_graph.py",
+      "bytes": 2489,
+      "sha256": "b272bf1432b220f76a8feff50401260789e69079beb8c6f865c87517dd258315"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/transition_schedule.py",
+      "bytes": 14062,
+      "sha256": "4ed9cb246e8bdb3ce33f03598f2df9609bebcf84c85f1bf9aff35d6b2b756db7"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/vtc.py",
+      "bytes": 121317,
+      "sha256": "2288557b21024d70a759365bd05f894f76e723b65290a6a0f6e99526c73ebb2c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/vfs/vtc_kernels.py",
+      "bytes": 2708,
+      "sha256": "a4b2373eec76670e65c44654760b1e4def04423b614abd9a55f76d09192be4d2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/world/__init__.py",
+      "bytes": 2234,
+      "sha256": "225dc9aad95dbe86147acc7c8deb09fdf3f041f4c2274c72e47d32d42e9155eb"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/world/expression/__init__.py",
+      "bytes": 1768,
+      "sha256": "18c3a900bd974a71aed06ef67db1ddfefd54367b842384788c6a2bec649b9f55"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/world/expression/ast_nodes.py",
+      "bytes": 8081,
+      "sha256": "fab4391a40641da33c02f5dbd1d49e103e8bdee7baf0366654c86244654038ad"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/world/expression/context.py",
+      "bytes": 13659,
+      "sha256": "8f4ba771b89cc70e5febfb5e2b2d63372d127e48fddf9a16e60c4127002ec068"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/world/expression/evaluator.py",
+      "bytes": 5553,
+      "sha256": "cc3862dc21c85cd912b96205eb8eeadaad6a39416c06c292b755b24ae14969bf"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/world/expression/functions.py",
+      "bytes": 39858,
+      "sha256": "3c69313217eb963837d08bcca77c657f9f55659b1d71a788949dc1c10857b0fd"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/world/expression/history.py",
+      "bytes": 7588,
+      "sha256": "1d5b6356acd91c19850b82a46960c3dedc624514230fd0f3fa5cb5c67a088b1b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/world/expression/parser.py",
+      "bytes": 9189,
+      "sha256": "2deef6a0ebe4ee06587f7d586096d6fb99e06f96782c26faed5b21e5df233ede"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/world/expression/py.typed",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/world/expression/type_checker.py",
+      "bytes": 15296,
+      "sha256": "d70508adfa26cf2e550c3a0f802f8b7c4abaf86ab445e5d088f52d868ff6f978"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/world/types/__init__.py",
+      "bytes": 348,
+      "sha256": "6222af71011d945b5d218b63bd89c6c5af2672ec3541d95d2bdb38257a07b8d5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/world/types/primitive.py",
+      "bytes": 2799,
+      "sha256": "ab9beebe9b8e4befedbe5060560f8caefa8c37baf3cb3e2d9721ad91dffdfe12"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/src/townlet/world/types/py.typed",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old/uv.lock",
+      "bytes": 377114,
+      "sha256": "ca5ef261863c57ad4d67bdc8e8aa9fee341bca71f026cdaabf974fd22fa90e77"
+    }
+  ],
+  "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old"
+}
