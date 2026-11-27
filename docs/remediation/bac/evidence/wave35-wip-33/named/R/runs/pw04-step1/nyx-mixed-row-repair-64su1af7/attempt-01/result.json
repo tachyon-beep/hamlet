@@ -1,0 +1,150 @@
+{
+  "owner": "ecf3e4e1e620d01706ef0bdbfbf0cdabf52245d52e271d13ea4a2cb134da0cc0",
+  "launcher": "dc155f19053fdbec829f9ac4ec2acdb68fe24b5c516f09c01c08098e2bc56888",
+  "cases": [
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-repair-64su1af7/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/owner.py",
+        "flat",
+        "public",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/attempt-01/flat-public.json"
+      ],
+      "pid": 1520129,
+      "birth": "124775387",
+      "status": 0,
+      "start": "2026-11-27T20:19:25.541884+00:00",
+      "end": "2026-11-27T20:19:39.532281+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "02b346b770d6d728200c490c485869d3287d0e9a84de8af78ec882440c9f6570"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-repair-64su1af7/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/owner.py",
+        "flat",
+        "typed",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/attempt-01/flat-typed.json"
+      ],
+      "pid": 1520681,
+      "birth": "124776786",
+      "status": 1,
+      "start": "2026-11-27T20:19:39.532499+00:00",
+      "end": "2026-11-27T20:19:43.002254+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "189965a77ebbf9565aeeb38731df06b725963278a9ea7d4731326e6a4ce403d5"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-repair-64su1af7/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/owner.py",
+        "flat",
+        "nested-public",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/attempt-01/flat-nested-public.json"
+      ],
+      "pid": 1520766,
+      "birth": "124777133",
+      "status": 0,
+      "start": "2026-11-27T20:19:43.002530+00:00",
+      "end": "2026-11-27T20:19:46.021517+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "a231110b094d45687883f16fa754247f791d5d9796e9b06425798aba490b8e4f"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-repair-64su1af7/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/owner.py",
+        "flat",
+        "nested-typed",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/attempt-01/flat-nested-typed.json"
+      ],
+      "pid": 1520838,
+      "birth": "124777435",
+      "status": 1,
+      "start": "2026-11-27T20:19:46.021999+00:00",
+      "end": "2026-11-27T20:19:49.140336+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "4f5db6c3d3c2ea3a9f7afdd691d46b2741dee667215738d6dce893da85d50013"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-repair-64su1af7/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/owner.py",
+        "per",
+        "public",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/attempt-01/per-public.json"
+      ],
+      "pid": 1520859,
+      "birth": "124777747",
+      "status": 0,
+      "start": "2026-11-27T20:19:49.140565+00:00",
+      "end": "2026-11-27T20:19:52.359143+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "799af5f8ec813ced34d79988efbf5c16a12b6b1e23a13d4045fdeeff6e1f92ef"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-repair-64su1af7/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/owner.py",
+        "per",
+        "typed",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/attempt-01/per-typed.json"
+      ],
+      "pid": 1521062,
+      "birth": "124778069",
+      "status": 1,
+      "start": "2026-11-27T20:19:52.359414+00:00",
+      "end": "2026-11-27T20:19:55.427693+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "dd785aa87ef070e78043d60d4cef373ac765d189a94013e839321b3721c4da2f"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-repair-64su1af7/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/owner.py",
+        "per",
+        "nested-public",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/attempt-01/per-nested-public.json"
+      ],
+      "pid": 1521157,
+      "birth": "124778375",
+      "status": 0,
+      "start": "2026-11-27T20:19:55.427955+00:00",
+      "end": "2026-11-27T20:19:58.446773+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "317cafd37d5b0ae1fcf6d22ddabd28993ae15b92878d300c4a81b39bf1b7ceb2"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-repair-64su1af7/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/owner.py",
+        "per",
+        "nested-typed",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-repair-64su1af7/attempt-01/per-nested-typed.json"
+      ],
+      "pid": 1521246,
+      "birth": "124778677",
+      "status": 1,
+      "start": "2026-11-27T20:19:58.447014+00:00",
+      "end": "2026-11-27T20:20:01.465086+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "b2cd184260bec21208b3afc604d6390ba5f400691c598e1a5ab38858faa546ed"
+    }
+  ]
+}

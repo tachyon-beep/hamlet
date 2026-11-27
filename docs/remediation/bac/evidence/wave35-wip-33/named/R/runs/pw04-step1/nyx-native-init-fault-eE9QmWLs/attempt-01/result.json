@@ -1,0 +1,150 @@
+{
+  "owner": "6a902371b3b1298de5bdca23b6707ccd0d1913e368611e1eeb35615213d35c43",
+  "launcher": "4a262ea88e6b0e19790333b98ded14a9606c4d7085ee67f37d59677fb090646f",
+  "cases": [
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/owner.py",
+        "flat",
+        "invalid-fresh",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/flat-invalid-fresh.json"
+      ],
+      "pid": 1546488,
+      "birth": "124847569",
+      "status": 0,
+      "start": "2026-11-27T20:31:27.365733+00:00",
+      "end": "2026-11-27T20:31:29.031718+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "214998d02ad4c181fe7d1e3bdf3ee4a6e9328528965da66d3cb3f05fcb47aed1"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/owner.py",
+        "flat",
+        "invalid-ready",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/flat-invalid-ready.json"
+      ],
+      "pid": 1546626,
+      "birth": "124847736",
+      "status": 0,
+      "start": "2026-11-27T20:31:29.031994+00:00",
+      "end": "2026-11-27T20:31:30.798108+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "1b7e4ce5eab0f4251e8f7616856189b09b4eefda68c5822f5c0c3fc5afb29f52"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/owner.py",
+        "flat",
+        "init-after-real",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/flat-init-after-real.json"
+      ],
+      "pid": 1546704,
+      "birth": "124847912",
+      "status": 0,
+      "start": "2026-11-27T20:31:30.798296+00:00",
+      "end": "2026-11-27T20:31:32.313838+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "ef6bb1f952e37fe1fbd0a849a0f019b59648ec7f993753ee7d57121d7e49b469"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/owner.py",
+        "flat",
+        "current-after-real",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/flat-current-after-real.json"
+      ],
+      "pid": 1546773,
+      "birth": "124848064",
+      "status": 0,
+      "start": "2026-11-27T20:31:32.314058+00:00",
+      "end": "2026-11-27T20:31:34.030106+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "85f5a7b55842968ce030345275238deb30e74f3626bf1f348cad4fd781d9b7f7"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/owner.py",
+        "per",
+        "invalid-fresh",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/per-invalid-fresh.json"
+      ],
+      "pid": 1546879,
+      "birth": "124848236",
+      "status": 0,
+      "start": "2026-11-27T20:31:34.030339+00:00",
+      "end": "2026-11-27T20:31:35.746627+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "bb0e6d647fe2fc4c3bbacd4dbe7f8571ad759fca1e547e284067611d482b8ce2"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/owner.py",
+        "per",
+        "invalid-ready",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/per-invalid-ready.json"
+      ],
+      "pid": 1547010,
+      "birth": "124848407",
+      "status": 0,
+      "start": "2026-11-27T20:31:35.746861+00:00",
+      "end": "2026-11-27T20:31:37.513011+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "f6fae371142cd6628ed1939dd29173c8d74e8fbdf6b22bee0f3c55f9d138b7f5"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/owner.py",
+        "per",
+        "init-after-real",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/per-init-after-real.json"
+      ],
+      "pid": 1547127,
+      "birth": "124848584",
+      "status": 0,
+      "start": "2026-11-27T20:31:37.513276+00:00",
+      "end": "2026-11-27T20:31:39.079467+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "a4fb9ca568f990ddf0485a85a72623900d51245e0a48171dfa5cb5702b0b449d"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/owner.py",
+        "per",
+        "current-after-real",
+        "/home/john/hamlet/runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/per-current-after-real.json"
+      ],
+      "pid": 1547273,
+      "birth": "124848741",
+      "status": 0,
+      "start": "2026-11-27T20:31:39.079705+00:00",
+      "end": "2026-11-27T20:31:40.846127+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "031803435432ea098e8e783bc0602bbb01f518e91f6fe8fc81afef44c57e4c76"
+    }
+  ]
+}

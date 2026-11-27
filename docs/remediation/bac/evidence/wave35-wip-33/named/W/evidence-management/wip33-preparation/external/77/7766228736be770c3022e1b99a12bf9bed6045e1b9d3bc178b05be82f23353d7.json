@@ -1,0 +1,44 @@
+{
+  "absent_before_launch_at": "2026-11-27T20:28:56.686596Z",
+  "authorization": {
+    "bytes": 1807,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/root-launch-authorization.json",
+    "sha256": "22e87742a4fcc6fb2578f4e3c9360ab4b4de4470804ec67d5e2a126d0921420a"
+  },
+  "authorized_writers": [
+    "p1-producer-until-wait"
+  ],
+  "capture_directory": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-01",
+  "directory_identity": {
+    "device": 2065,
+    "inode": 89993716
+  },
+  "directory_observed_at": "2026-11-27T20:29:01.309818Z",
+  "end": "2026-11-27T21:13:55.238963Z",
+  "evidence": [
+    {
+      "bytes": 204,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/controller-cross-01/absent.json",
+      "sha256": "1c388a2a31e5be926b30986374f583142949a671bf69076c048fc36c8349115b"
+    },
+    {
+      "bytes": 216,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/controller-cross-01/directory.json",
+      "sha256": "ce126a4ca23c6e6e955b6968d766e555094a1011138527a5e981e027dda36de6"
+    }
+  ],
+  "mechanism": "root-orchestration-sole-writer",
+  "owner": "root",
+  "request": {
+    "bytes": 30029,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/request.json",
+    "sha256": "0a0c935b2b3d96f3989ca552fe89d701e45addef3750d93e0f05bdf33b09199e"
+  },
+  "schema": "bac-root-p1-capture-namespace-lease-v1",
+  "source_authorization": {
+    "bytes": 441734,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/grant.json",
+    "sha256": "cf6e032ba55f119c1a588458c7e1bfc2256e6a336aded15e3182cbc034848167"
+  },
+  "start": "2026-11-27T20:28:55.780946Z"
+}

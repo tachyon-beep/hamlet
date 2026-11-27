@@ -1,0 +1,32 @@
+
+
+@pytest.mark.parametrize("family", ["flat", "per"])
+@pytest.mark.parametrize("typed", [False, True], ids=["public", "typed"])
+def test_storage_device_gathers_selected_rows(family: str, typed: bool, simulated_cuda: _SimCUDA) -> None:
+    rows = _rows()
+    owner = _owner(family, torch.device("cuda:0"))
+    _push(owner, rows, recorded=True)
+    owner.device = torch.device("cuda:1")
+
+    def enforce_native_index_device(name: str, devices: tuple[int, ...], result: Any) -> None:
+        if name == "__getitem__" and len(devices) > 1:
+            raise RuntimeError("CUDA tensor and advanced index must share a device")
+
+    simulated_cuda.after_tensor = enforce_native_index_device
+    if typed:
+        batch = owner.sample_batch(_request(family), lineage=None)
+        observations, actions, rewards = batch.observations, batch.actions, batch.rewards
+        assert batch.loss_mask.device == batch.weights.device == torch.device("cuda:1")
+    else:
+        raw = owner.sample(2, lineage=None)
+        observations, actions, rewards = raw["observations"], raw["actions"], raw["rewards"]
+        metadata = raw["mask"] if family == "flat" else raw["weights"]
+        assert metadata.device == torch.device("cuda:1")
+
+    output_device = torch.device("cuda:1") if typed else torch.device("cuda:0")
+    assert observations.device == actions.device == rewards.device == output_device
+    positions = ((observations.cpu()[:, 0] - 1) / 2).to(torch.int64)
+    assert positions.unique().numel() == 2
+    assert torch.equal(observations.cpu(), rows["observations"][positions])
+    assert torch.equal(actions.cpu(), rows["actions"][positions])
+    assert torch.equal(rewards.cpu(), rows["rewards"][positions])

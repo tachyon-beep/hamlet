@@ -1,0 +1,121 @@
+{
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "external_originals": [],
+  "named_inputs": [
+    {
+      "bytes": 2390,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/flat-current-after-real.json",
+      "root": "R",
+      "sha256": "85f5a7b55842968ce030345275238deb30e74f3626bf1f348cad4fd781d9b7f7"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/flat-current-after-real.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2227,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/flat-init-after-real.json",
+      "root": "R",
+      "sha256": "ef6bb1f952e37fe1fbd0a849a0f019b59648ec7f993753ee7d57121d7e49b469"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/flat-init-after-real.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2079,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/flat-invalid-fresh.json",
+      "root": "R",
+      "sha256": "214998d02ad4c181fe7d1e3bdf3ee4a6e9328528965da66d3cb3f05fcb47aed1"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/flat-invalid-fresh.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2092,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/flat-invalid-ready.json",
+      "root": "R",
+      "sha256": "1b7e4ce5eab0f4251e8f7616856189b09b4eefda68c5822f5c0c3fc5afb29f52"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/flat-invalid-ready.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2389,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/per-current-after-real.json",
+      "root": "R",
+      "sha256": "031803435432ea098e8e783bc0602bbb01f518e91f6fe8fc81afef44c57e4c76"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/per-current-after-real.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2226,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/per-init-after-real.json",
+      "root": "R",
+      "sha256": "a4fb9ca568f990ddf0485a85a72623900d51245e0a48171dfa5cb5702b0b449d"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/per-init-after-real.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2078,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/per-invalid-fresh.json",
+      "root": "R",
+      "sha256": "bb0e6d647fe2fc4c3bbacd4dbe7f8571ad759fca1e547e284067611d482b8ce2"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/per-invalid-fresh.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2091,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/per-invalid-ready.json",
+      "root": "R",
+      "sha256": "f6fae371142cd6628ed1939dd29173c8d74e8fbdf6b22bee0f3c55f9d138b7f5"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/per-invalid-ready.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 6096,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/attempt-01/result.json",
+      "root": "R",
+      "sha256": "222bfb290d2a9afc39f509e7bd5abf69583c08e012574eb59b91670f35e03adc"
+    },
+    {
+      "bytes": 4220,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/owner.py",
+      "root": "R",
+      "sha256": "6a902371b3b1298de5bdca23b6707ccd0d1913e368611e1eeb35615213d35c43"
+    },
+    {
+      "bytes": 1508,
+      "path": "runs/pw04-step1/nyx-native-init-fault-eE9QmWLs/run.py",
+      "root": "R",
+      "sha256": "4a262ea88e6b0e19790333b98ded14a9606c4d7085ee67f37d59677fb090646f"
+    }
+  ],
+  "scope": "Eight isolated genuine CUDA cases on final replay product for fresh/warm invalid indexes and injected failure after real init/current-device resolution. These are H9 diagnostics only."
+}

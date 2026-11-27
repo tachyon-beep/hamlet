@@ -1,0 +1,29 @@
+{
+  "name": "private-bank",
+  "exit_code": 0,
+  "seconds": 21.03466007602401,
+  "command": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "bac_source_identity",
+    "-q",
+    "--basetemp=/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/private-bank-scratch",
+    "-m",
+    "not gpu and not perf",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py"
+  ],
+  "log": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/cold/private-bank.log",
+  "sha256": "ba19e437783ca61fc5cef2baa7a779a8813da2d89f8546636513d3052dc60b10",
+  "candidate_tree": "c007a0fc3615e208496af534667f0331ed4ec87d",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest_sha256": "77ff68e99eb23d444a0a4864b6f5c1449aad89d5b9bc44c638363a0dbede6a03",
+  "harness_sha256": "e84c648244050b4980728d2c64421473c3b21a21a0b5ee09826e97a3b40e78d2"
+}

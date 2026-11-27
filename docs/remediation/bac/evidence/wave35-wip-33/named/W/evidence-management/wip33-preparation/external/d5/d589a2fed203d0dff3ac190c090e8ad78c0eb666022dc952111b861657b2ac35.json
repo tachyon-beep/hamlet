@@ -1,0 +1,89 @@
+{
+  "authority": "John grants the two Nyx physical GPUs to BAC under scheduled exclusive access. /root/astra_b6 issues this single H4 producer job under the root coordinator schedule 1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02",
+  "schema": "bac-hardware-validator-inventory-v1",
+  "validators": [
+    {
+      "contracts": [
+        {
+          "bytes": 1721,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/admission/h4-04/switch/case-contract.json",
+          "sha256": "efe03c2f6d9ce97098c8d3bedcf8459e436fbb352d6e550190f94a246f83138b"
+        }
+      ],
+      "dependencies": [
+        {
+          "bytes": 36271,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/tools/bac_hardware/bac_hardware_protocol_v1.py",
+          "sha256": "3d92638cd7fde0af2852d508b9ed7952d38430d4d9c013b7c102f0b8225f5ad7"
+        }
+      ],
+      "evidence_classes": [
+        "real-cuda"
+      ],
+      "id": "p4-cuda-switch-v1",
+      "kinds": [
+        "cuda-unindexed-switch"
+      ],
+      "validator": {
+        "bytes": 171346,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+        "sha256": "9b61176fed28460cba02b60333a3b87150a0cfcf824cdd0d88e03c5a76eda6af"
+      },
+      "witness_schemas": [
+        {
+          "bytes": 51,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/admission/h4-04/switch/witness-schema.json",
+          "sha256": "1189b037bfcf7a698041d4c041362e8254f97a455130af317b456ba23bf4c08a"
+        }
+      ]
+    },
+    {
+      "contracts": [
+        {
+          "bytes": 1701,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/admission/h4-04/process-custody.json",
+          "sha256": "202e15f30bdb4fd89ecb8d14219005bb8fe89e7249deb2ab6479fd118a73e061"
+        },
+        {
+          "bytes": 1700,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/admission/h4-04/required-cases.json",
+          "sha256": "9b6f2968fb8d8625a976db1518e82b343163a75b40fcbb4f8ce26397e61ccfce"
+        },
+        {
+          "bytes": 1699,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/admission/h4-04/source-freeze.json",
+          "sha256": "ca5611101ab818f4f901592174004af85f74feef7eee9ad526daf10afc12a105"
+        }
+      ],
+      "dependencies": [
+        {
+          "bytes": 36271,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/tools/bac_hardware/bac_hardware_protocol_v1.py",
+          "sha256": "3d92638cd7fde0af2852d508b9ed7952d38430d4d9c013b7c102f0b8225f5ad7"
+        }
+      ],
+      "evidence_classes": [
+        "cpu",
+        "cpu-standin"
+      ],
+      "id": "p4-common-v1",
+      "kinds": [
+        "process-custody",
+        "required-cases",
+        "source-freeze"
+      ],
+      "validator": {
+        "bytes": 171346,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+        "sha256": "9b61176fed28460cba02b60333a3b87150a0cfcf824cdd0d88e03c5a76eda6af"
+      },
+      "witness_schemas": [
+        {
+          "bytes": 53,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/admission/h4-04/common-schema.json",
+          "sha256": "4042e54c5c8d0e3730564d2aa5863ae9c74576146e87f0efbd721250bdc962d5"
+        }
+      ]
+    }
+  ]
+}

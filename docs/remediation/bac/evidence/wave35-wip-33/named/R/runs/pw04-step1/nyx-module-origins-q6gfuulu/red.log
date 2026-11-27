@@ -1,0 +1,510 @@
+...FFFFFFF                                                               [100%]
+=================================== FAILURES ===================================
+________ test_declared_workload_module_matches_imported_origin[random] _________
+
+cls = <class 'importlib.metadata.Distribution'>, name = 'random'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+>           return next(iter(cls.discover(name=name)))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           StopIteration
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:407: StopIteration
+
+During handling of the above exception, another exception occurred:
+
+name = 'random'
+
+    @pytest.mark.parametrize("name", ["random", "pickle", "contextlib", "threading", "dis", "torch.utils._pytree", "torch.utils._python_dispatch"])
+    def test_declared_workload_module_matches_imported_origin(name):
+        import importlib
+        import platform
+        from pathlib import Path
+    
+        imported = importlib.import_module(name)
+        version = metadata.version("torch") if name.startswith("torch.") else platform.python_version()
+>       entry, = capture.dependency_observations({"dependencies": [{"name": name}]}, [])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py:25: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/capture_bac_hardware_v1.py:462: in dependency_observations
+    dist = metadata.distribution(dependency["name"])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:960: in distribution
+    return Distribution.from_name(distribution_name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cls = <class 'importlib.metadata.Distribution'>, name = 'random'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+            return next(iter(cls.discover(name=name)))
+        except StopIteration:
+>           raise PackageNotFoundError(name)
+E           importlib.metadata.PackageNotFoundError: No package metadata was found for random
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:409: PackageNotFoundError
+________ test_declared_workload_module_matches_imported_origin[pickle] _________
+
+cls = <class 'importlib.metadata.Distribution'>, name = 'pickle'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+>           return next(iter(cls.discover(name=name)))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           StopIteration
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:407: StopIteration
+
+During handling of the above exception, another exception occurred:
+
+name = 'pickle'
+
+    @pytest.mark.parametrize("name", ["random", "pickle", "contextlib", "threading", "dis", "torch.utils._pytree", "torch.utils._python_dispatch"])
+    def test_declared_workload_module_matches_imported_origin(name):
+        import importlib
+        import platform
+        from pathlib import Path
+    
+        imported = importlib.import_module(name)
+        version = metadata.version("torch") if name.startswith("torch.") else platform.python_version()
+>       entry, = capture.dependency_observations({"dependencies": [{"name": name}]}, [])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py:25: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/capture_bac_hardware_v1.py:462: in dependency_observations
+    dist = metadata.distribution(dependency["name"])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:960: in distribution
+    return Distribution.from_name(distribution_name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cls = <class 'importlib.metadata.Distribution'>, name = 'pickle'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+            return next(iter(cls.discover(name=name)))
+        except StopIteration:
+>           raise PackageNotFoundError(name)
+E           importlib.metadata.PackageNotFoundError: No package metadata was found for pickle
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:409: PackageNotFoundError
+______ test_declared_workload_module_matches_imported_origin[contextlib] _______
+
+cls = <class 'importlib.metadata.Distribution'>, name = 'contextlib'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+>           return next(iter(cls.discover(name=name)))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           StopIteration
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:407: StopIteration
+
+During handling of the above exception, another exception occurred:
+
+name = 'contextlib'
+
+    @pytest.mark.parametrize("name", ["random", "pickle", "contextlib", "threading", "dis", "torch.utils._pytree", "torch.utils._python_dispatch"])
+    def test_declared_workload_module_matches_imported_origin(name):
+        import importlib
+        import platform
+        from pathlib import Path
+    
+        imported = importlib.import_module(name)
+        version = metadata.version("torch") if name.startswith("torch.") else platform.python_version()
+>       entry, = capture.dependency_observations({"dependencies": [{"name": name}]}, [])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py:25: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/capture_bac_hardware_v1.py:462: in dependency_observations
+    dist = metadata.distribution(dependency["name"])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:960: in distribution
+    return Distribution.from_name(distribution_name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cls = <class 'importlib.metadata.Distribution'>, name = 'contextlib'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+            return next(iter(cls.discover(name=name)))
+        except StopIteration:
+>           raise PackageNotFoundError(name)
+E           importlib.metadata.PackageNotFoundError: No package metadata was found for contextlib
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:409: PackageNotFoundError
+_______ test_declared_workload_module_matches_imported_origin[threading] _______
+
+cls = <class 'importlib.metadata.Distribution'>, name = 'threading'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+>           return next(iter(cls.discover(name=name)))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           StopIteration
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:407: StopIteration
+
+During handling of the above exception, another exception occurred:
+
+name = 'threading'
+
+    @pytest.mark.parametrize("name", ["random", "pickle", "contextlib", "threading", "dis", "torch.utils._pytree", "torch.utils._python_dispatch"])
+    def test_declared_workload_module_matches_imported_origin(name):
+        import importlib
+        import platform
+        from pathlib import Path
+    
+        imported = importlib.import_module(name)
+        version = metadata.version("torch") if name.startswith("torch.") else platform.python_version()
+>       entry, = capture.dependency_observations({"dependencies": [{"name": name}]}, [])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py:25: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/capture_bac_hardware_v1.py:462: in dependency_observations
+    dist = metadata.distribution(dependency["name"])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:960: in distribution
+    return Distribution.from_name(distribution_name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cls = <class 'importlib.metadata.Distribution'>, name = 'threading'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+            return next(iter(cls.discover(name=name)))
+        except StopIteration:
+>           raise PackageNotFoundError(name)
+E           importlib.metadata.PackageNotFoundError: No package metadata was found for threading
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:409: PackageNotFoundError
+__________ test_declared_workload_module_matches_imported_origin[dis] __________
+
+cls = <class 'importlib.metadata.Distribution'>, name = 'dis'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+>           return next(iter(cls.discover(name=name)))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           StopIteration
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:407: StopIteration
+
+During handling of the above exception, another exception occurred:
+
+name = 'dis'
+
+    @pytest.mark.parametrize("name", ["random", "pickle", "contextlib", "threading", "dis", "torch.utils._pytree", "torch.utils._python_dispatch"])
+    def test_declared_workload_module_matches_imported_origin(name):
+        import importlib
+        import platform
+        from pathlib import Path
+    
+        imported = importlib.import_module(name)
+        version = metadata.version("torch") if name.startswith("torch.") else platform.python_version()
+>       entry, = capture.dependency_observations({"dependencies": [{"name": name}]}, [])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py:25: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/capture_bac_hardware_v1.py:462: in dependency_observations
+    dist = metadata.distribution(dependency["name"])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:960: in distribution
+    return Distribution.from_name(distribution_name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cls = <class 'importlib.metadata.Distribution'>, name = 'dis'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+            return next(iter(cls.discover(name=name)))
+        except StopIteration:
+>           raise PackageNotFoundError(name)
+E           importlib.metadata.PackageNotFoundError: No package metadata was found for dis
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:409: PackageNotFoundError
+__ test_declared_workload_module_matches_imported_origin[torch.utils._pytree] __
+
+cls = <class 'importlib.metadata.Distribution'>, name = 'torch.utils._pytree'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+>           return next(iter(cls.discover(name=name)))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           StopIteration
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:407: StopIteration
+
+During handling of the above exception, another exception occurred:
+
+name = 'torch.utils._pytree'
+
+    @pytest.mark.parametrize("name", ["random", "pickle", "contextlib", "threading", "dis", "torch.utils._pytree", "torch.utils._python_dispatch"])
+    def test_declared_workload_module_matches_imported_origin(name):
+        import importlib
+        import platform
+        from pathlib import Path
+    
+        imported = importlib.import_module(name)
+        version = metadata.version("torch") if name.startswith("torch.") else platform.python_version()
+>       entry, = capture.dependency_observations({"dependencies": [{"name": name}]}, [])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py:25: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/capture_bac_hardware_v1.py:462: in dependency_observations
+    dist = metadata.distribution(dependency["name"])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:960: in distribution
+    return Distribution.from_name(distribution_name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cls = <class 'importlib.metadata.Distribution'>, name = 'torch.utils._pytree'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+            return next(iter(cls.discover(name=name)))
+        except StopIteration:
+>           raise PackageNotFoundError(name)
+E           importlib.metadata.PackageNotFoundError: No package metadata was found for torch.utils._pytree
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:409: PackageNotFoundError
+_ test_declared_workload_module_matches_imported_origin[torch.utils._python_dispatch] _
+
+cls = <class 'importlib.metadata.Distribution'>
+name = 'torch.utils._python_dispatch'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+>           return next(iter(cls.discover(name=name)))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           StopIteration
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:407: StopIteration
+
+During handling of the above exception, another exception occurred:
+
+name = 'torch.utils._python_dispatch'
+
+    @pytest.mark.parametrize("name", ["random", "pickle", "contextlib", "threading", "dis", "torch.utils._pytree", "torch.utils._python_dispatch"])
+    def test_declared_workload_module_matches_imported_origin(name):
+        import importlib
+        import platform
+        from pathlib import Path
+    
+        imported = importlib.import_module(name)
+        version = metadata.version("torch") if name.startswith("torch.") else platform.python_version()
+>       entry, = capture.dependency_observations({"dependencies": [{"name": name}]}, [])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py:25: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/capture_bac_hardware_v1.py:462: in dependency_observations
+    dist = metadata.distribution(dependency["name"])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:960: in distribution
+    return Distribution.from_name(distribution_name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cls = <class 'importlib.metadata.Distribution'>
+name = 'torch.utils._python_dispatch'
+
+    @classmethod
+    def from_name(cls, name: str) -> Distribution:
+        """Return the Distribution for the given package name.
+    
+        :param name: The name of the distribution package to search for.
+        :return: The Distribution instance (or subclass thereof) for the named
+            package, if found.
+        :raises PackageNotFoundError: When the named package's distribution
+            metadata cannot be found.
+        :raises ValueError: When an invalid value is supplied for name.
+        """
+        if not name:
+            raise ValueError("A distribution name is required.")
+        try:
+            return next(iter(cls.discover(name=name)))
+        except StopIteration:
+>           raise PackageNotFoundError(name)
+E           importlib.metadata.PackageNotFoundError: No package metadata was found for torch.utils._python_dispatch
+
+../.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/metadata/__init__.py:409: PackageNotFoundError
+=========================== short test summary info ============================
+FAILED runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py::test_declared_workload_module_matches_imported_origin[random]
+FAILED runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py::test_declared_workload_module_matches_imported_origin[pickle]
+FAILED runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py::test_declared_workload_module_matches_imported_origin[contextlib]
+FAILED runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py::test_declared_workload_module_matches_imported_origin[threading]
+FAILED runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py::test_declared_workload_module_matches_imported_origin[dis]
+FAILED runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py::test_declared_workload_module_matches_imported_origin[torch.utils._pytree]
+FAILED runs/pw04-step1/nyx-module-origins-q6gfuulu/candidate/test_dependency_origin.py::test_declared_workload_module_matches_imported_origin[torch.utils._python_dispatch]
+7 failed, 3 passed in 1.16s

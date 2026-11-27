@@ -1,0 +1,38 @@
+"""The caller holds the shared physical-device scheduler flock through this entire interval."""
+import json,os,subprocess,sys,hashlib
+from pathlib import Path
+from datetime import datetime,timezone
+s=Path(__file__).resolve().parent
+r=Path('/mnt/recovery/hamlet-bac-nyx-20261128'); w=r/s.name; root=w/'source'; python=w/'runtime/bin/hardware-python'; hw=root/'tools/bac_hardware'
+attempt=sys.argv[1];kind=sys.argv[2];jobid={'cuda-unindexed-switch':'cuda-switch','cuda-cross-device':'cuda-cross'}[kind];out=w/'admission'/attempt
+assert not out.exists()
+folder=w/('dispatch-'+attempt);folder.mkdir()
+def now():return datetime.now(timezone.utc).isoformat()
+def ref(p):
+ b=p.read_bytes();return dict(path=str(p),bytes=len(b),sha256=hashlib.sha256(b).hexdigest())
+def record(name,data):
+ with (folder/name).open('x') as f:json.dump(data,f,indent=2);f.write('\n')
+def run(name,cmd,env):
+ with (folder/(name+'.log')).open('xb') as f:
+  st=now();proc=subprocess.Popen(list(map(str,cmd)),env=env,cwd=str(root),stdout=f,stderr=subprocess.STDOUT);pid=proc.pid
+  rc=proc.wait()
+ record(name+'.json',dict(argv=list(map(str,cmd)),start=st,end=now(),pid=pid,code=rc,log=ref(folder/(name+'.log'))))
+ print(name,rc,flush=True)
+ if rc:raise SystemExit(rc)
+env=dict(os.environ,PYTHONDONTWRITEBYTECODE='1',CUDA_VISIBLE_DEVICES='GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
+schedule=s.parent/'nyx-dedicated-schedule-6cb0hl59/schedule.json';queue=json.loads(schedule.read_bytes())
+lock=queue['schedule_mutex'];st=os.stat(lock['path'])
+assert(st.st_dev,st.st_ino)==(lock['device'],lock['inode'])
+def observe_lock():
+ parent=os.getppid()
+ kernel=[line for line in Path('/proc/locks').read_text().splitlines() if f':{st.st_ino} ' in line and 'FLOCK' in line]
+ argv=[x.decode() for x in Path(f'/proc/{parent}/cmdline').read_bytes().split(b'\0') if x]
+ return dict(parent_pid=parent,parent_argv=argv,kernel_lock_lines=kernel)
+record('start.json',dict(kernel=observe_lock(),schedule=ref(schedule),at=now(),cpu_ids=sorted(os.sched_getaffinity(0)),dispatcher_pid=os.getpid(),outer_lock=lock,source=ref(w/'identity.json'),tool=ref(Path(__file__)),preparer=ref(s/'prepare.py')))
+run('prepare',[python,'-B',s/'prepare.py',attempt,kind],env)
+auth=out/'root-launch-authorization.json';cap=w/('capture-'+attempt);obs=w/('controller-'+attempt)
+run('capture',[python,'-B',hw/'control_bac_capture.py',out/'candidate.json',out/'request.json',cap,obs,'--authorization',auth,'--authorization-sha256',ref(auth)['sha256']],env)
+custody=json.loads((folder/'capture.log').read_text().splitlines()[-1]); assert custody==ref(Path(custody['path']))
+record('capture-pin.json',custody)
+run('runner',[python,'-B',hw/'run_bac_hardware_v1.py',cap/'spec.json',custody['path'],custody['sha256'],str(custody['bytes'])],env)
+record('p4-inputs.json',dict(outer_lock_at_runner_return=observe_lock(),duty=kind,status='producer complete; independent P4 required',candidate=ref(out/'candidate.json'),grant=ref(out/'grant.json'),allocation=ref(out/'allocation.json'),spec=ref(cap/'spec.json'),custody=custody,job_id=jobid,tree=json.loads((w/'identity.json').read_text())['tree'],result=ref(w/'output'/attempt/jobid/'result.json'),seal=ref(w/'output'/attempt/'seal.json')))

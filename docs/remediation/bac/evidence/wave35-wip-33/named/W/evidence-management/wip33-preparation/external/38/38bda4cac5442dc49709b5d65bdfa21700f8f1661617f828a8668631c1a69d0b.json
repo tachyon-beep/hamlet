@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-27T20:29:20.884872Z",
+  "case_id": "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence]",
+  "longrepr": "",
+  "outcome": "passed",
+  "phase": "teardown",
+  "process": {
+    "bytes": 12399,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-01/cuda-cross/process-p-f934485fc9aa91f16b26e1d6d23acda82fefaff76e68d4aa4fa2160ae9f32d85-start.json",
+    "sha256": "4b00c83da8b83a4ad01f5b13c8efeded04697c3b9f7874a95ddbfc3ba6efbf0f"
+  },
+  "schema": "bac-hardware-pytest-report-v1"
+}

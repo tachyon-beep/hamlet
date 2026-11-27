@@ -1,0 +1,62 @@
+import hashlib, importlib, json, os, platform, sys, time
+from datetime import datetime, timezone
+from pathlib import Path
+import pytest, torch
+out=Path(__file__).resolve().parent
+root=Path.cwd()
+mode=sys.argv[1]
+test='tests/test_townlet/regressions/bac/test_pw_local_service.py'
+files=['src/townlet/exploration/'+n+'.py' for n in ('rnd','icm','adaptive_intrinsic')]+[test]
+def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+def dump(name,value): (out/name).write_text(json.dumps(value,indent=2)+'\n')
+manifest=root.parent/'candidate.json'
+candidate=json.loads(manifest.read_bytes())
+inputs={p:sha(root/p) for p in files}
+assert candidate['candidate_tree']=='ef600b62238ce006a53889f62e45d8cb1a45b955'
+assert all(candidate['source_files'][p]==h for p,h in inputs.items())
+origins={}
+for module in ['townlet','townlet.exploration.rnd','townlet.exploration.icm','townlet.exploration.adaptive_intrinsic']:
+    path=Path(importlib.import_module(module).__file__).resolve()
+    assert path.is_relative_to(root/'src')
+    origins[module]=str(path)
+class Observer:
+    def pytest_collection_modifyitems(self,items):
+        m=items[0].module
+        assert Path(m.__file__).resolve()==root/test
+        origins[m.__name__]=str(Path(m.__file__).resolve())
+        if mode=='causal-clock':
+            serve=m._serve
+            def leak(backend,rows,**kwargs):
+                if kwargs.get('position') is not None and kwargs.get('tick')==73:
+                    kwargs['position']+=1
+                return serve(backend,rows,**kwargs)
+            m._serve=leak
+        if mode=='causal-pressure':
+            serve=m._serve
+            def leak(backend,rows,**kwargs):
+                if len(rows) and kwargs.get('tick',0)>=1000:
+                    m._rnd(backend).optimizer.param_groups[0]['lr']*=0.5
+                return serve(backend,rows,**kwargs)
+            m._serve=leak
+        if mode=='gradients':
+            traced=m._traced
+            def capture(backend,rows,**kwargs):
+                provider=m._rnd(backend)
+                steps=[]
+                def observe(opt,args,kws):
+                    grads=[p.grad.detach().clone() for g in opt.param_groups for p in g['params'] if p.grad is not None]
+                    assert grads and all(torch.isfinite(g).all().item() for g in grads)
+                    steps.append(grads)
+                h=provider.optimizer.register_step_pre_hook(observe)
+                try: receipt,updates=traced(backend,rows,**kwargs)
+                finally: h.remove()
+                for update,grads in zip(updates,steps,strict=True):
+                    update['gradients_at_adam_step']=grads
+                return receipt,updates
+            m._traced=capture
+sel={'causal-clock':'::test_local_clock_ignores_idle_vector_ticks','causal-pressure':'::test_backend_losses_and_quotas_are_world_local','gradients':'::test_backend_losses_and_quotas_are_world_local','focused':''}[mode]
+args=['--no-cov','-p','no:cacheprovider',test+sel,'-q','--tb=short','--junitxml='+str(out/(mode+'.xml'))]
+start=datetime.now(timezone.utc).isoformat(); start_m=time.monotonic()
+ret=pytest.main(args,plugins=[Observer()])
+dump(mode+'.json',dict(mode=mode,tree=candidate['candidate_tree'],manifest=str(manifest),manifest_sha256=sha(manifest),inputs=inputs,lines={p:len((root/p).read_bytes().splitlines()) for p in files},cwd=str(root),executable=sys.executable,prefix=sys.prefix,python=sys.version,torch=torch.__version__,pid=os.getpid(),origins=origins,argv=sys.argv,pytest_args=args,platform=platform.platform(),workers=0,threads=torch.get_num_threads(),interop_threads=torch.get_num_interop_threads(),env={k:os.environ.get(k) for k in ('CUDA_VISIBLE_DEVICES','PYTHONPATH','OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS')},start=start,end=datetime.now(timezone.utc).isoformat(),elapsed=time.monotonic()-start_m,returncode=int(ret)))
+sys.exit(ret)

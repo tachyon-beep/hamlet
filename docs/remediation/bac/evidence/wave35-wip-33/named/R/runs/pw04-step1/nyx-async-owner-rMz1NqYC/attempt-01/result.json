@@ -1,0 +1,150 @@
+{
+  "owner": "a5398514068bbc7c8067a3deee28d794b20603d301420dd3804e96a98a3eafae",
+  "launcher": "f7be2fef835839af38dab300b90d766271ae4bc5bf563121cd714b49586660c2",
+  "cases": [
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/owner.py",
+        "flat",
+        "sample",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/attempt-01/flat-sample.json"
+      ],
+      "pid": 1495649,
+      "birth": "124687853",
+      "status": 1,
+      "start": "2026-11-27T20:04:50.200447+00:00",
+      "end": "2026-11-27T20:04:52.618325+00:00",
+      "log": "8daedc65420e0e52cfc5273a8e1b11ae2030bfc918cd5e772e05e52938b733e5",
+      "result": null
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/owner.py",
+        "flat",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/attempt-01/flat-prepare.json"
+      ],
+      "pid": 1495699,
+      "birth": "124688094",
+      "status": 1,
+      "start": "2026-11-27T20:04:52.618549+00:00",
+      "end": "2026-11-27T20:04:54.786305+00:00",
+      "log": "8daedc65420e0e52cfc5273a8e1b11ae2030bfc918cd5e772e05e52938b733e5",
+      "result": null
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/owner.py",
+        "flat",
+        "serialize",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/attempt-01/flat-serialize.json"
+      ],
+      "pid": 1495767,
+      "birth": "124688311",
+      "status": 1,
+      "start": "2026-11-27T20:04:54.786561+00:00",
+      "end": "2026-11-27T20:04:56.854057+00:00",
+      "log": "8daedc65420e0e52cfc5273a8e1b11ae2030bfc918cd5e772e05e52938b733e5",
+      "result": null
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/owner.py",
+        "flat",
+        "nested",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/attempt-01/flat-nested.json"
+      ],
+      "pid": 1495788,
+      "birth": "124688518",
+      "status": 1,
+      "start": "2026-11-27T20:04:56.854275+00:00",
+      "end": "2026-11-27T20:04:59.121707+00:00",
+      "log": "8daedc65420e0e52cfc5273a8e1b11ae2030bfc918cd5e772e05e52938b733e5",
+      "result": null
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/owner.py",
+        "per",
+        "sample",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/attempt-01/per-sample.json"
+      ],
+      "pid": 1495835,
+      "birth": "124688745",
+      "status": 1,
+      "start": "2026-11-27T20:04:59.121940+00:00",
+      "end": "2026-11-27T20:05:01.389470+00:00",
+      "log": "8daedc65420e0e52cfc5273a8e1b11ae2030bfc918cd5e772e05e52938b733e5",
+      "result": null
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/owner.py",
+        "per",
+        "prepare",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/attempt-01/per-prepare.json"
+      ],
+      "pid": 1495872,
+      "birth": "124688972",
+      "status": 1,
+      "start": "2026-11-27T20:05:01.389696+00:00",
+      "end": "2026-11-27T20:05:03.557492+00:00",
+      "log": "8daedc65420e0e52cfc5273a8e1b11ae2030bfc918cd5e772e05e52938b733e5",
+      "result": null
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/owner.py",
+        "per",
+        "serialize",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/attempt-01/per-serialize.json"
+      ],
+      "pid": 1495894,
+      "birth": "124689188",
+      "status": 1,
+      "start": "2026-11-27T20:05:03.557725+00:00",
+      "end": "2026-11-27T20:05:05.725228+00:00",
+      "log": "8daedc65420e0e52cfc5273a8e1b11ae2030bfc918cd5e772e05e52938b733e5",
+      "result": null
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/owner.py",
+        "per",
+        "nested",
+        "/home/john/hamlet/runs/pw04-step1/nyx-async-owner-rMz1NqYC/attempt-01/per-nested.json"
+      ],
+      "pid": 1495938,
+      "birth": "124689405",
+      "status": 1,
+      "start": "2026-11-27T20:05:05.725618+00:00",
+      "end": "2026-11-27T20:05:07.943263+00:00",
+      "log": "8daedc65420e0e52cfc5273a8e1b11ae2030bfc918cd5e772e05e52938b733e5",
+      "result": null
+    }
+  ]
+}

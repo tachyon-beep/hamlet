@@ -1,0 +1,141 @@
+{
+  "tree": "c007a0fc3615e208496af534667f0331ed4ec87d",
+  "reviewer": "8d1168faf632e02ed9ed9a7154f82361ab0dbe2d269a5563e806a03572b9addf",
+  "manifest": "77ff68e99eb23d444a0a4864b6f5c1449aad89d5b9bc44c638363a0dbede6a03",
+  "summary": "0f4c3bebc13e7b9abb3a25a53869b8dbccb53e183df4ea3d1fe3aab296d862fe",
+  "checked": [
+    {
+      "case": "single-flat",
+      "file": "28397a1f812c24ed0a0ca7eefc93af15ab6ab602e905ffdf5171e62238dd070e",
+      "sample": [
+        [
+          3.0,
+          4.0
+        ],
+        [
+          5.0,
+          6.0
+        ]
+      ],
+      "sample_ambient_changes": [
+        "cuda:0"
+      ]
+    },
+    {
+      "case": "single-per",
+      "file": "34f38127fa136025cf0b0da36b59db47419429dc6fd6ab806b3449ba9f72ea06",
+      "sample": [
+        [
+          7.0,
+          8.0
+        ],
+        [
+          1.0,
+          2.0
+        ]
+      ],
+      "sample_ambient_changes": [
+        "numpy"
+      ]
+    },
+    {
+      "case": "single-sequence",
+      "file": "264ec8b6f14a36171eb60356ef1e1b60d3648fcc0623b833f6151581297cf6e2",
+      "sample": [
+        [
+          [
+            2.0
+          ],
+          [
+            3.0
+          ]
+        ]
+      ],
+      "sample_ambient_changes": [
+        "python"
+      ]
+    },
+    {
+      "case": "single-sequence-per",
+      "file": "512d0fcdb49690b5772616659f54e783e417299cba9fb3eb67354c3f83e27c26",
+      "sample": [
+        [
+          [
+            1.0
+          ],
+          [
+            2.0
+          ]
+        ]
+      ],
+      "sample_ambient_changes": []
+    },
+    {
+      "case": "dual-flat",
+      "file": "46c4b1d85919cccb2b3e8f24d6d81a650ca448ab0c577a38d7373a6e49459f7d",
+      "sample": [
+        [
+          3.0,
+          4.0
+        ],
+        [
+          5.0,
+          6.0
+        ]
+      ],
+      "sample_ambient_changes": [
+        "cuda:1"
+      ]
+    },
+    {
+      "case": "dual-per",
+      "file": "289b714178188659b0c1d7f5669170a102d8f789e427ae602fedf52711b17b00",
+      "sample": [
+        [
+          7.0,
+          8.0
+        ],
+        [
+          1.0,
+          2.0
+        ]
+      ],
+      "sample_ambient_changes": [
+        "numpy"
+      ]
+    },
+    {
+      "case": "dual-sequence",
+      "file": "d242f6f1c498c11e8a9129280bc32f9f4e2530b88520e9382562dfe0992beef0",
+      "sample": [
+        [
+          [
+            2.0
+          ],
+          [
+            3.0
+          ]
+        ]
+      ],
+      "sample_ambient_changes": [
+        "python"
+      ]
+    },
+    {
+      "case": "dual-sequence-per",
+      "file": "30ae145bfa5f2e2cb173e14f6e03ce75ac79118fd8ce9d5eb441bc19d2bce661",
+      "sample": [
+        [
+          [
+            1.0
+          ],
+          [
+            2.0
+          ]
+        ]
+      ],
+      "sample_ambient_changes": []
+    }
+  ],
+  "limitations": "Measures ambient RNG. The recurrent prioritized private generator is outside this observation. Formal allocation and interval remain open."
+}

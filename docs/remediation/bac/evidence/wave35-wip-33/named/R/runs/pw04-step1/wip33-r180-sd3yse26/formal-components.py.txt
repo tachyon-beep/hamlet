@@ -1,0 +1,42 @@
+from packet import *
+data=Path('/mnt/recovery/hamlet-bac-nyx-20261128')
+base=data/'nyx-formal-switch-cross-8DTvn8UR';local=p/base.name
+ct=read(base/'identity.json')['tree']
+assert ct=='159144c79eb6666753154701da8e94a58a57a467'
+d=p/'nyx-independent-gpu-jobs-hPWJlHHn'
+def allfiles(root):
+    return [f for f in root.rglob('*') if f.is_file() and not f.is_symlink() and '__pycache__' not in f.parts]
+files=[base/'candidate.json',base/'identity.json',local/'producer-handoff.json',d/'judge.py',p/'nyx-dedicated-schedule-6cb0hl59/schedule.json',p/'nyx-dedicated-schedule-6cb0hl59/decisions-01.json']
+files.extend(f for f in local.iterdir() if f.is_file() and f.suffix in ('.py','.sh','.log','.json'))
+for name,h in read(base/'identity.json')['additional_inputs'].items():
+    f=base/'source'/name;assert digest(f)==h;files.append(f)
+for aid in ('switch-01','cross-01','cross-02'):
+    for rel in ('admission/'+aid,'controller-'+aid,'capture-'+aid,'dispatch-'+aid,'output/'+aid):
+        folder=base/rel;assert folder.is_dir();files+=allfiles(folder)
+for aid,expected in [('switch-01','b7d3db2c1bfd101b811f8187fe1b457b4afbd0210f90e67b82e00867a624f561'),('cross-02','c01efcfb2da4bdae708c04385f0cdc8afe277e15f89d0f5916847a7dcf010810')]:
+    rp=d/aid/'receipt.json';assert digest(rp)==expected
+    raw=read(rp);assert raw['hardware']==raw['custody']=='satisfied' and raw['test_outcome']=='successful'
+    files+=allfiles(d/aid)
+cs=[component('two-formal-duties',ct,'Formal P1 capture through independent P4 on both dedicated physical GPUs. All four switch cases and 24 cross-device cases passed, with both hardware/custody aggregates satisfied. Cross-01 failed END environment verification before cross-02 bound the Torch Inductor cache to reserved scratch.',files)]
+# The final P4 failures, reproductions and repairs are named independently of execution.
+tooling={
+ 'nyx-capture-numpy-7rnyozhr':['red-exact.log','green.log','adopted.log','independent-review.json'],
+ 'astra-cross-history-txD64noQ':['astra-review.json'],
+ 'nyx-cross-history-final-8cYm5QCx':['review-subject.json','repair.patch','tooling.patch','history-faults.log','current-c007a0fc3615e208496af534667f0331ed4ec87d-canonical.log','current-c007a0fc3615e208496af534667f0331ed4ec87d-reverse-cold.log'],
+ 'nyx-hardware-aggregate-iro3d7p3':['red.log','green.log','independent-review-03.json','independent.py'],
+ 'nyx-module-origins-q6gfuulu':['red.log','green.log','change.py','astra-review.json'],
+ 'nyx-cross-adoption-gfn4gb48':['composition.json']}
+ff=[p/name/n for name,items in tooling.items() for n in items]
+for f in ff:assert f.is_file(),f
+cs.append(component('formal-tooling',ct,'Bounded independent reviews and actual failure controls for the two admitted CUDA duties. The private dictionary union observation limit is stated in the reviewed scope. Capture provenance, hardware aggregation and module origin fixes remain individually attributable.',ff))
+# Externally generated Git indexes are reconstructible large scratch files. Retain their hashes at their original producer paths without publishing them.
+old=work/'integrated-owner-and-cold.json';v=read(old);exclude=[row for row in v['external_originals'] if row['producing_path'].endswith('.index')]
+keys={row['retained']['path'] for row in exclude}
+assert len(exclude)==7
+v['named_inputs']=[x for x in v['named_inputs'] if x['path'] not in keys];v['external_originals']=[row for row in v['external_originals'] if not row['producing_path'].endswith('.index')]
+v['scratch_index_identities']=[{'original':row['producing_path'],'bytes':row['retained']['bytes'],'sha256':row['retained']['sha256']} for row in exclude]
+v['scratch_note']='The seven generated Git indexes remain at their original producing paths. Result, source witness, manifest, log, launcher, checks and verifier evidence remain selected.'
+new=work/'integrated-owner-and-cold-v2.json';write(new,v)
+base_components=read(stage/'base-components.json')
+cs+= [dict(ref(new),candidate_tree=v['candidate_tree'],scope=v['scope']) if x['path']==ref(old)['path'] else x for x in base_components]
+write(stage/'sealed-gpu-components.json',cs)

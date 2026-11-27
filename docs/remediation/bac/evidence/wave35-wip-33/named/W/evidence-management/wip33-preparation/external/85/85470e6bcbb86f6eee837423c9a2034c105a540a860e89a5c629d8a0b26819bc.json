@@ -1,0 +1,20 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-B",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/run_bac_hardware_v1.py",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/spec.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/controller-cross-02/capture-custody.json",
+    "90cb4e9bebafc7055b3e042e3001c508d121596d98734e66324f4c14cd3c76a1",
+    "5828"
+  ],
+  "start": "2026-11-27T20:31:49.448794+00:00",
+  "end": "2026-11-27T20:32:25.714095+00:00",
+  "pid": 1548176,
+  "code": 0,
+  "log": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/dispatch-cross-02/runner.log",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

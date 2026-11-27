@@ -1,0 +1,28 @@
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import time
+from datetime import UTC, datetime
+
+d = Path(__file__).resolve().parent
+a = d.parent
+root = a / "source"
+assert Path('/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/identity.json').is_file()
+while not (a/"broad-attempt-01/broad-end.json").exists():
+    time.sleep(3)
+def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+def now(): return datetime.now(UTC).isoformat()
+def write(name, value):
+    with (d / name).open("x") as stream:
+        json.dump(value, stream, indent=2)
+env = dict(PYTHONPATH=os.pathsep.join((str(d),str(root/"src"))),CUDA_VISIBLE_DEVICES="",PYTORCH_NVML_BASED_CUDA_CHECK="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1", TMPDIR=str(d/"tmp"))
+args = [str(root/".venv/bin/python"),"-m","pytest","tests","-q","--no-cov","-p","no:cacheprovider","-n","4","--dist","worksteal","-p","pw04_process_probe","--junitxml="+str(d/"result.xml"),"--tb=short"]
+write("queued.json",dict(tree=json.loads((a/"candidate.json").read_bytes())["candidate_tree"],manifest_sha256=sha(a/"candidate.json"),args=args,queued=now()))
+with (d/"log").open("xb") as log:
+    start=now()
+    proc=subprocess.Popen(args,cwd=root,env={**os.environ,**env},stdout=log,stderr=subprocess.STDOUT)
+    write("start.json",dict(start=start,pid=proc.pid,args=args,env=env,probe=sha(d/"pw04_process_probe.py")))
+    rc=proc.wait()
+write("end.json",dict(end=now(),returncode=rc,outputs={p:sha(d/p) for p in ("log","result.xml") if (d/p).exists()}))

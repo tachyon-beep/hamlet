@@ -1,0 +1,15 @@
+{
+  "admission": {
+    "bytes": 60878,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/admission.json",
+    "sha256": "598cf96dde1618b93da5088f776a63252ee60e03910d10f3c86e245d0fce81e0"
+  },
+  "disposition": "admitted",
+  "reasons": [],
+  "schema": "bac-hardware-capture-result-v1",
+  "spec": {
+    "bytes": 30018,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/spec.json",
+    "sha256": "691af14d49d2aac9d11a2ddc03e425c05ef1a2fdfe7c0ebac45bf5470f98d1d1"
+  }
+}

@@ -1,0 +1,24 @@
+import hashlib, json, os, pathlib, platform, subprocess, sys, threading, time
+from datetime import datetime, timezone
+import pytest, torch, townlet
+from townlet.population import vectorized
+c = pathlib.Path.cwd()
+d = pathlib.Path(__file__).parent
+sha = 'ef600b62238ce006a53889f62e45d8cb1a45b955'
+paths = ('src/townlet/population/vectorized.py','tests/test_townlet/regressions/bac/test_rnd_service.py')
+def git(*args):
+    return subprocess.check_output(['git',*args],text=True).strip()
+def ts():
+    return datetime.now(timezone.utc).isoformat()
+assert git('diff','--name-only',sha,'--') == ''
+assert pathlib.Path(vectorized.__file__).resolve() == c / paths[0]
+assert pathlib.Path(townlet.__file__).resolve() == c / 'src/townlet/__init__.py'
+base='tests/test_townlet/regressions/bac/'
+args=['--no-cov','-p','no:cacheprovider','--tb=line','-q','--junitxml='+str(d/'result.xml'),base+'test_rnd_service.py::test_native_runner_checkpoint_retains_tail_and_rejects_corruption']+[base+'test_pw_local_service.py::'+name for name in ('test_current_native_warm_adam_tail_and_next_update','test_owned_native_real_learning_and_rng_continuation','test_shared_direct_training_and_native_lr_offset_remain_real','test_deep_native_refuses_before_any_live_install')]
+meta=dict(candidate_tree=sha,base=git('rev-parse','HEAD'),candidate_dir=str(c),sha256s={p:hashlib.sha256((c/p).read_bytes()).hexdigest() for p in paths},python=sys.executable,python_version=platform.python_version(),torch=torch.__version__,available_cuda=torch.cuda.is_available(),torch_threads=torch.get_num_threads(),pid=os.getpid(),thread=threading.get_ident(),pytest_args=args,start=ts(),argv=sys.argv,env={k:os.getenv(k) for k in ('PYTHONPATH','CUDA_VISIBLE_DEVICES','OMP_NUM_THREADS','MKL_NUM_THREADS','PYTHONDONTWRITEBYTECODE')})
+start=time.monotonic()
+code=pytest.main(args)
+meta.update(exit=int(code),end=ts(),elapsed_seconds=time.monotonic()-start,imports={n:m.__file__ for n,m in sys.modules.items() if n.startswith(('townlet','tests.test_townlet.regressions.bac.test_rnd_service','tests.test_townlet.regressions.bac.test_pw_local_service')) and getattr(m,'__file__',None)})
+assert all(pathlib.Path(p).resolve().is_relative_to(c) for p in meta['imports'].values())
+(d/'execution.json').write_text(json.dumps(meta,indent=2)+'\n')
+sys.exit(code)

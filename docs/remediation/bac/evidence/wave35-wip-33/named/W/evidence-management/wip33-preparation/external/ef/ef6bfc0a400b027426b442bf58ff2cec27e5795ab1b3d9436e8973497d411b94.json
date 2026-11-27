@@ -1,0 +1,8 @@
+{
+  "sha": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "module": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/__init__.py",
+  "worker": "gw0",
+  "torch": "2.11.0+cu130",
+  "threads": 1
+}

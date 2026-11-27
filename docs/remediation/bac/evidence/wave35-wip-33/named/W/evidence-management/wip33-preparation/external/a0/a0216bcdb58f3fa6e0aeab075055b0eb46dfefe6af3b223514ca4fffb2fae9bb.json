@@ -1,0 +1,22 @@
+{
+  "job": "sparse_cpu_adam_refusal_preserves_global_rng",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate_tree": "c007a0fc3615e208496af534667f0331ed4ec87d",
+  "exit_code": 0,
+  "counts": {
+    "passed": 1,
+    "skipped": 0,
+    "xfailed": 0,
+    "xpassed": 0,
+    "warnings": 1
+  },
+  "wall_seconds": 4.633507173974067,
+  "source_guards": 1052,
+  "process_identities": 1,
+  "config_digests": 573,
+  "protected_artifacts": 13,
+  "worktree_registry_records": 1,
+  "worktrees_available": 1,
+  "source_index_import_threads_fixture_custody": "PASS",
+  "scope": "Only this named executable evidence; no package release or whole-BAC completion implied"
+}

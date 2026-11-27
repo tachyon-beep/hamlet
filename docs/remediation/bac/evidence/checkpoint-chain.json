@@ -6,7 +6,7 @@
     "sha256": "778eb89176aced5619cb4978bca1585b79d574676967674be800c64770056129"
   },
   "chain_semantics": "Natural publication-label order; links authenticate exact checkpoint bytes, not inferred Git ancestry or current-source equivalence. Missing wave labels are not synthesized.",
-  "current_local_candidate": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "current_local_candidate": "ef600b62238ce006a53889f62e45d8cb1a45b955",
   "entries": [
     {
       "artifact_checks": {
@@ -2271,14 +2271,54 @@
         "sha256": "11fdd1e301cef72c4eaaa7319760e653c894bb6ce5e3802668b1e733460770d4"
       },
       "publication": "Local evidence record. New-source remote CI remains open."
+    },
+    {
+      "id": "wave35-wip-33",
+      "manifest": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-33.json",
+        "bytes": 1659668,
+        "sha256": "7d4fc596252d4e5a9394bd17d8ba1be7c3b6b011976cff5441448ed1361fa63c"
+      },
+      "previous_record": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-32.json",
+        "sha256": "c727697bbfee2df53d2e26bcd4f292de00966365d3e78d36fac9eef870474408"
+      },
+      "previous_catalog_entry": "wave35-wip-32",
+      "identity": {
+        "evidence_base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+        "evidence_candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+        "execution_subtrees": {
+          ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+          "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+          "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+          "src": "83a8f98a2310b3f25a18b9261d084b95bdd00200",
+          "tests": "d3ae18da124c5097ba48a38a364d614fcd823525"
+        }
+      },
+      "status": "Independent PW04 HOLD. Bounded WIP33 evidence publication.",
+      "packet": "The c007a0fc broad CPU suite had 11,569 passes and 28 skips at 89.35% coverage. Its separate standing CPU suite had 11,575 passes and 38 skips. R180 binds the independently reviewed two-GPU replay sampling repair to product ef600b62. Two formal duties passed on tree 159144c7 with matching product bytes, verified physical exclusivity and independent receipts. The unindexed switch covered four replay families. Cross-device replay covered 24 cases. Five CUDA duties remain open at this checkpoint.",
+      "round": 180,
+      "receipt_pointer": "#/receipt",
+      "package_accounting": {
+        "qualified": 28,
+        "remaining": 38,
+        "total": 66
+      },
+      "qualified_progress": "28 qualified / 38 remaining / 66 original packages",
+      "selection_plan": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/selection-plan.json",
+        "bytes": 1659160,
+        "sha256": "9abc7fe0261106ce8c1750100a244c4c608ff260f17114aa1f1f63ae5378e369"
+      },
+      "publication": "Local evidence record. New-source remote CI remains open."
     }
   ],
   "latest_verified_remote_publication_at_assembly": "wave35-wip-28",
   "current_checkpoint": {
-    "path": "docs/remediation/bac/evidence/wave35-wip-32.json",
-    "bytes": 836209,
-    "sha256": "c727697bbfee2df53d2e26bcd4f292de00966365d3e78d36fac9eef870474408",
-    "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+    "path": "docs/remediation/bac/evidence/wave35-wip-33.json",
+    "bytes": 1659668,
+    "sha256": "7d4fc596252d4e5a9394bd17d8ba1be7c3b6b011976cff5441448ed1361fa63c",
+    "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
     "publication": "Local evidence record. New-source remote CI remains open."
   },
   "latest_verified_remote_commit_at_assembly": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d"

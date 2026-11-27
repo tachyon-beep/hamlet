@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="4" time="1.662" timestamp="2026-11-28T07:22:05.339697+11:00" hostname="nyx"><testcase classname="" name="test_storage_device_gathers_selected_rows[public-flat]" time="0.004"><failure message="RuntimeError: CUDA tensor and advanced index must share a device">family = 'flat', typed = False
+simulated_cuda = &lt;test_replay_cuda_producer._SimCUDA object at 0x7271457e4050&gt;
+
+    @pytest.mark.parametrize("family", ["flat", "per"])
+    @pytest.mark.parametrize("typed", [False, True], ids=["public", "typed"])
+    def test_storage_device_gathers_selected_rows(family: str, typed: bool, simulated_cuda: _SimCUDA) -&gt; None:
+        rows = _rows()
+        owner = _owner(family, torch.device("cuda:0"))
+        _push(owner, rows, recorded=True)
+        owner.device = torch.device("cuda:1")
+    
+        def enforce_native_index_device(name: str, devices: tuple[int, ...], result: Any) -&gt; None:
+            if name == "__getitem__" and len(devices) &gt; 1:
+                raise RuntimeError("CUDA tensor and advanced index must share a device")
+    
+        simulated_cuda.after_tensor = enforce_native_index_device
+        if typed:
+            batch = owner.sample_batch(_request(family), lineage=None)
+            observations, actions, rewards = batch.observations, batch.actions, batch.rewards
+            assert batch.loss_mask.device == batch.weights.device == torch.device("cuda:1")
+        else:
+&gt;           raw = owner.sample(2, lineage=None)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/cpu-attempt-01/test_bound_rows.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/training/replay_contract.py:873: in guarded
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/replay_buffer.py:396: in sample
+    name: getattr(self, name)[indices].clone() for name in ("observations", "actions", "rewards", "next_observations", "dones")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_replay_cuda_producer.py:430: in __torch_function__
+    cls.runtime.after_tensor(name, tuple(sorted(devices)), result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = '__getitem__', devices = (0, 1)
+result = tensor([[1., 2.],
+        [5., 6.]])
+
+    def enforce_native_index_device(name: str, devices: tuple[int, ...], result: Any) -&gt; None:
+        if name == "__getitem__" and len(devices) &gt; 1:
+&gt;           raise RuntimeError("CUDA tensor and advanced index must share a device")
+E           RuntimeError: CUDA tensor and advanced index must share a device
+
+/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/cpu-attempt-01/test_bound_rows.py:25: RuntimeError</failure></testcase><testcase classname="" name="test_storage_device_gathers_selected_rows[public-per]" time="0.002"><failure message="RuntimeError: CUDA tensor and advanced index must share a device">family = 'per', typed = False
+simulated_cuda = &lt;test_replay_cuda_producer._SimCUDA object at 0x727203435f90&gt;
+
+    @pytest.mark.parametrize("family", ["flat", "per"])
+    @pytest.mark.parametrize("typed", [False, True], ids=["public", "typed"])
+    def test_storage_device_gathers_selected_rows(family: str, typed: bool, simulated_cuda: _SimCUDA) -&gt; None:
+        rows = _rows()
+        owner = _owner(family, torch.device("cuda:0"))
+        _push(owner, rows, recorded=True)
+        owner.device = torch.device("cuda:1")
+    
+        def enforce_native_index_device(name: str, devices: tuple[int, ...], result: Any) -&gt; None:
+            if name == "__getitem__" and len(devices) &gt; 1:
+                raise RuntimeError("CUDA tensor and advanced index must share a device")
+    
+        simulated_cuda.after_tensor = enforce_native_index_device
+        if typed:
+            batch = owner.sample_batch(_request(family), lineage=None)
+            observations, actions, rewards = batch.observations, batch.actions, batch.rewards
+            assert batch.loss_mask.device == batch.weights.device == torch.device("cuda:1")
+        else:
+&gt;           raw = owner.sample(2, lineage=None)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/cpu-attempt-01/test_bound_rows.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/training/replay_contract.py:873: in guarded
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/prioritized_replay_buffer.py:685: in sample
+    result = {name: getattr(self, name)[selected] for name in ("observations", "actions", "rewards", "next_observations", "dones")}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_replay_cuda_producer.py:430: in __torch_function__
+    cls.runtime.after_tensor(name, tuple(sorted(devices)), result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = '__getitem__', devices = (0, 1)
+result = tensor([[7., 8.],
+        [1., 2.]])
+
+    def enforce_native_index_device(name: str, devices: tuple[int, ...], result: Any) -&gt; None:
+        if name == "__getitem__" and len(devices) &gt; 1:
+&gt;           raise RuntimeError("CUDA tensor and advanced index must share a device")
+E           RuntimeError: CUDA tensor and advanced index must share a device
+
+/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/cpu-attempt-01/test_bound_rows.py:25: RuntimeError</failure></testcase><testcase classname="" name="test_storage_device_gathers_selected_rows[typed-flat]" time="0.002"><failure message="RuntimeError: CUDA tensor and advanced index must share a device">family = 'flat', typed = True
+simulated_cuda = &lt;test_replay_cuda_producer._SimCUDA object at 0x727145775a90&gt;
+
+    @pytest.mark.parametrize("family", ["flat", "per"])
+    @pytest.mark.parametrize("typed", [False, True], ids=["public", "typed"])
+    def test_storage_device_gathers_selected_rows(family: str, typed: bool, simulated_cuda: _SimCUDA) -&gt; None:
+        rows = _rows()
+        owner = _owner(family, torch.device("cuda:0"))
+        _push(owner, rows, recorded=True)
+        owner.device = torch.device("cuda:1")
+    
+        def enforce_native_index_device(name: str, devices: tuple[int, ...], result: Any) -&gt; None:
+            if name == "__getitem__" and len(devices) &gt; 1:
+                raise RuntimeError("CUDA tensor and advanced index must share a device")
+    
+        simulated_cuda.after_tensor = enforce_native_index_device
+        if typed:
+&gt;           batch = owner.sample_batch(_request(family), lineage=None)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/cpu-attempt-01/test_bound_rows.py:29: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/training/replay_contract.py:873: in guarded
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/replay_buffer.py:454: in sample_batch
+    present = getattr(self, f"{name}_present")[indices]
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_replay_cuda_producer.py:430: in __torch_function__
+    cls.runtime.after_tensor(name, tuple(sorted(devices)), result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = '__getitem__', devices = (0, 1), result = tensor([True, True])
+
+    def enforce_native_index_device(name: str, devices: tuple[int, ...], result: Any) -&gt; None:
+        if name == "__getitem__" and len(devices) &gt; 1:
+&gt;           raise RuntimeError("CUDA tensor and advanced index must share a device")
+E           RuntimeError: CUDA tensor and advanced index must share a device
+
+/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/cpu-attempt-01/test_bound_rows.py:25: RuntimeError</failure></testcase><testcase classname="" name="test_storage_device_gathers_selected_rows[typed-per]" time="0.002"><failure message="RuntimeError: CUDA tensor and advanced index must share a device">family = 'per', typed = True
+simulated_cuda = &lt;test_replay_cuda_producer._SimCUDA object at 0x727145787100&gt;
+
+    @pytest.mark.parametrize("family", ["flat", "per"])
+    @pytest.mark.parametrize("typed", [False, True], ids=["public", "typed"])
+    def test_storage_device_gathers_selected_rows(family: str, typed: bool, simulated_cuda: _SimCUDA) -&gt; None:
+        rows = _rows()
+        owner = _owner(family, torch.device("cuda:0"))
+        _push(owner, rows, recorded=True)
+        owner.device = torch.device("cuda:1")
+    
+        def enforce_native_index_device(name: str, devices: tuple[int, ...], result: Any) -&gt; None:
+            if name == "__getitem__" and len(devices) &gt; 1:
+                raise RuntimeError("CUDA tensor and advanced index must share a device")
+    
+        simulated_cuda.after_tensor = enforce_native_index_device
+        if typed:
+&gt;           batch = owner.sample_batch(_request(family), lineage=None)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/cpu-attempt-01/test_bound_rows.py:29: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/training/replay_contract.py:873: in guarded
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/prioritized_replay_buffer.py:745: in sample_batch
+    present = getattr(self, f"{name}_present")[selected]
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_replay_cuda_producer.py:430: in __torch_function__
+    cls.runtime.after_tensor(name, tuple(sorted(devices)), result)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = '__getitem__', devices = (0, 1), result = tensor([True, True])
+
+    def enforce_native_index_device(name: str, devices: tuple[int, ...], result: Any) -&gt; None:
+        if name == "__getitem__" and len(devices) &gt; 1:
+&gt;           raise RuntimeError("CUDA tensor and advanced index must share a device")
+E           RuntimeError: CUDA tensor and advanced index must share a device
+
+/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/cpu-attempt-01/test_bound_rows.py:25: RuntimeError</failure></testcase></testsuite></testsuites>

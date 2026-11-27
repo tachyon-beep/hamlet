@@ -1,0 +1,11 @@
+from pathlib import Path
+import subprocess,os,json,hashlib
+d=Path(__file__).resolve().parent
+identity=json.loads((d/'identity.json').read_bytes());src=Path(identity['source'])
+out=d/'static';out.mkdir()
+bin=src/'.venv/bin'
+commands={'ruff':[str(bin/'ruff'),'check','--no-cache',*identity['files']],'black':[str(bin/'black'),'--check',*identity['files']],'mypy':[str(bin/'mypy'),'--cache-dir',str(out/'mypy-cache'),'src/townlet'],'defaults':[str(bin/'python'),'scripts/no_defaults_lint.py','src/townlet/','--whitelist','.defaults-whitelist.txt','--ratchet','.defaults-ratchet']}
+for key,cmd in commands.items():
+    with (out/(key+'.log')).open('xb') as log:
+        p=subprocess.run(cmd,cwd=src,stdout=log,stderr=subprocess.STDOUT,env=dict(os.environ,PYTHONDONTWRITEBYTECODE='1',CUDA_VISIBLE_DEVICES=''))
+    with (out/(key+'.json')).open('x') as f:json.dump(dict(tree=identity['tree'],exit=p.returncode,cwd=str(src),argv=cmd,log=hashlib.sha256((out/(key+'.log')).read_bytes()).hexdigest()),f)

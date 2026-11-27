@@ -1,0 +1,22 @@
+{
+  "id": "cuda-unindexed-switch",
+  "kind": "cuda-unindexed-switch",
+  "contract": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/switch-01/switch/case-contract.json",
+    "bytes": 1741,
+    "sha256": "aade69b5b9053e6a54f242e464096c76bdd13c1aaafd03d99da88d1d636e67ff"
+  },
+  "required_cases": [
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[flat]",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[per]",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[sequence]",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[sequence-per]"
+  ],
+  "validator": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "bytes": 182260,
+    "sha256": "8d4adad23b2c305ca60d17cbf7d513833cd36ce69667858adba035379a796e0d"
+  },
+  "evidence_class": "real-cuda",
+  "minimum_devices": 2
+}

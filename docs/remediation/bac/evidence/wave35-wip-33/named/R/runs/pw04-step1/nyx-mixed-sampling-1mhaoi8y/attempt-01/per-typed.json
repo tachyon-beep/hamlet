@@ -1,0 +1,17 @@
+{
+  "route": "typed",
+  "family": "per",
+  "tree": "c007a0fc3615e208496af534667f0331ed4ec87d",
+  "physical": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "pid": 1509996,
+  "birth": "124744432",
+  "source": "ecf3e4e1e620d01706ef0bdbfbf0cdabf52245d52e271d13ea4a2cb134da0cc0",
+  "exception": {
+    "type": "RuntimeError",
+    "message": "indices should be either on cpu or on the same device as the indexed tensor (cuda:0)",
+    "traceback": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/owner.py\", line 32, in <module>\n    batch=owner.sample_batch(_request(family),lineage=op)\n  File \"/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/src/townlet/training/replay_contract.py\", line 873, in guarded\n    return method(self, *args, **kwargs)\n  File \"/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/src/townlet/training/prioritized_replay_buffer.py\", line 745, in sample_batch\n    present = getattr(self, f\"{name}_present\")[selected]\n              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^\nRuntimeError: indices should be either on cpu or on the same device as the indexed tensor (cuda:0)\n"
+  }
+}

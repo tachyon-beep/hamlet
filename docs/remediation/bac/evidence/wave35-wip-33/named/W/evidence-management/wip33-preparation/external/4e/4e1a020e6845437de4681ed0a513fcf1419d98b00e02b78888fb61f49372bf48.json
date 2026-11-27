@@ -1,0 +1,206 @@
+{
+  "at": "2026-11-27T20:22:54.429907Z",
+  "context": {
+    "command": {
+      "bytes": 3222,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-04/cuda-switch/command.json",
+      "sha256": "c2da61b095de51dde6eeca0206fab9b19937c9ea76c7512b15ce3454c8842ec6"
+    },
+    "environment_delta": {
+      "common": {
+        "PYTEST_VERSION": "8.4.2"
+      },
+      "worker": {}
+    },
+    "job_id": "cuda-switch",
+    "lifecycle": [],
+    "parent_start": [],
+    "policy": [
+      {
+        "bytes": 4336,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/admission/h4-04/policy.json",
+        "sha256": "aa4be6337385e414cdcc234d8d4234753990eb24d0f0fa364c3552b7e9b7dd7f"
+      }
+    ],
+    "replacement_start": [],
+    "required_imports": [
+      {
+        "name": "owner_cuda_unindexed_switch",
+        "phases": [
+          "end"
+        ],
+        "reference": {
+          "bytes": 5927,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/tools/bac_hardware/owner_cuda_unindexed_switch.py",
+          "sha256": "47c9ad1eceb2c0201f0dab0f0672072d8adf4fe0cc2ae16ff0d58ede1c6b91f4"
+        }
+      },
+      {
+        "name": "torch",
+        "phases": [
+          "end"
+        ],
+        "reference": {
+          "bytes": 107845,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk/runtime-v2/lib/python3.13/site-packages/torch/__init__.py",
+          "sha256": "0387d8b811b289287479c8bfdf4e1dac3a71b246f938d82da1331cf2dc8bf001"
+        }
+      },
+      {
+        "name": "numpy",
+        "phases": [
+          "end"
+        ],
+        "reference": {
+          "bytes": 25220,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk/runtime-v2/lib/python3.13/site-packages/numpy/__init__.py",
+          "sha256": "09295a80660f17925ae23765ce8cbd7ff7ceae968d5f2f89349f1cb74c0b9e11"
+        }
+      },
+      {
+        "name": "townlet.training.replay_buffer",
+        "phases": [
+          "end"
+        ],
+        "reference": {
+          "bytes": 43812,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/src/townlet/training/replay_buffer.py",
+          "sha256": "c4b509298fe235f4872599bf07f7b84dc1a2258b9ee40269442ced76ca5c1cca"
+        }
+      },
+      {
+        "name": "townlet.training.prioritized_replay_buffer",
+        "phases": [
+          "end"
+        ],
+        "reference": {
+          "bytes": 73849,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/src/townlet/training/prioritized_replay_buffer.py",
+          "sha256": "e04d1e50c5da136b7a264c941625be9acc4de1cef9b0774be383c1732bd3f628"
+        }
+      },
+      {
+        "name": "townlet.training.replay_contract",
+        "phases": [
+          "end"
+        ],
+        "reference": {
+          "bytes": 54373,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/src/townlet/training/replay_contract.py",
+          "sha256": "545e5eafdaf0d3e2d6082e1c260b87e7cb178b062bc194fe9edb6c92260ea66e"
+        }
+      },
+      {
+        "name": "townlet.exploration.rng_custody",
+        "phases": [
+          "end"
+        ],
+        "reference": {
+          "bytes": 57413,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/src/townlet/exploration/rng_custody.py",
+          "sha256": "3473c2e2440944204d5d15eba6c1894a610d0bff4cb7c9009c8d14666337bdad"
+        }
+      },
+      {
+        "name": "townlet.training.state",
+        "phases": [
+          "end"
+        ],
+        "reference": {
+          "bytes": 9678,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/src/townlet/training/state.py",
+          "sha256": "a6f22b0b26ca6422e6a0710f9268386e8d2b7162e1a5e9a43a2decdea4c9d3e3"
+        }
+      },
+      {
+        "name": "townlet.training.sequential_replay_buffer",
+        "phases": [
+          "end"
+        ],
+        "reference": {
+          "bytes": 141090,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/src/townlet/training/sequential_replay_buffer.py",
+          "sha256": "48a9833a8bbb9db11f4a82115225923b6875749a64f11dabb43cc38a05337983"
+        }
+      },
+      {
+        "name": "townlet.config.bac_options",
+        "phases": [
+          "end"
+        ],
+        "reference": {
+          "bytes": 14170,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/src/townlet/config/bac_options.py",
+          "sha256": "cc0b2b9cfbbfd6396a9080b90bd65692f964e04c75693a164408f59f0dab3ee6"
+        }
+      }
+    ],
+    "role_id": "controller",
+    "runtime": [
+      {
+        "bytes": 1404,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-04/cuda-switch/runtime-context.json",
+        "sha256": "9810316b96f26c29450aa23a324c9f7e20b2d8db3a80d287ae0563ef66dd0080"
+      }
+    ],
+    "schema": "bac-hardware-identity-context-v1",
+    "spec": {
+      "bytes": 14662,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/spec.json",
+      "sha256": "fe16e646b7b7a70c482edd1033a0a4c3b3504fbf503bfec3827723df3fd14255"
+    },
+    "trusted_grant": {
+      "bytes": 434923,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/admission/h4-04/grant.json",
+      "sha256": "4c1cf060bd6f6074afd57179bceb97b07c381b6e622ed999db34dd4e2b0e2ae7"
+    },
+    "worker_identity": null,
+    "worker_roles": []
+  },
+  "cuda_marker": true,
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+    "GIT_CONFIG_COUNT": "2",
+    "GIT_CONFIG_KEY_0": "index.threads",
+    "GIT_CONFIG_KEY_1": "core.preloadIndex",
+    "GIT_CONFIG_VALUE_0": "1",
+    "GIT_CONFIG_VALUE_1": "false",
+    "LC_ALL": "C",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OMP_THREAD_LIMIT": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/usr/bin:/bin",
+    "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+    "PYTEST_VERSION": "8.4.2",
+    "PYTHONHASHSEED": "0",
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/tools/bac_hardware:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/src",
+    "PYTORCH_NVML_BASED_CUDA_CHECK": "1",
+    "TMPDIR": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/scratch/h4-04/cuda-switch"
+  },
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1526841,
+    "ppid": 1526806,
+    "start_identity": "124795904"
+  },
+  "module_names_after_sha256": "6767255be200f0d821b5cc48aac579525fe6fd6579849b971bfbf2cf7df01c2c",
+  "module_names_before_sha256": "6767255be200f0d821b5cc48aac579525fe6fd6579849b971bfbf2cf7df01c2c",
+  "observation_limit": "loaded Torch initialization state only, not independent proof of native device work",
+  "owner_claim": [],
+  "phase": "end",
+  "python_debug": true,
+  "python_optimize": 0,
+  "recorder_mode": "ordinary",
+  "sampler": [],
+  "schema": "bac-hardware-process-observation-v2",
+  "source_method": "direct-git",
+  "torch_anomaly": {
+    "reason": "",
+    "state": "measured",
+    "value": false
+  },
+  "torch_loaded": true,
+  "worker_identity": null
+}

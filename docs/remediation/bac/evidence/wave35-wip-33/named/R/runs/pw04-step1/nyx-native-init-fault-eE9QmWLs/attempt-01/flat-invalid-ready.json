@@ -1,0 +1,97 @@
+{
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "producer": "6a902371b3b1298de5bdca23b6707ccd0d1913e368611e1eeb35615213d35c43",
+  "pid": 1546626,
+  "birth": "124847736",
+  "family": "flat",
+  "route": "invalid-ready",
+  "physical": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "before": {
+    "status": [
+      1,
+      2,
+      false
+    ],
+    "currency": 0,
+    "ready": false,
+    "owner_revision": 1,
+    "rows": [
+      [
+        1.0,
+        2.0
+      ],
+      [
+        3.0,
+        4.0
+      ],
+      [
+        5.0,
+        6.0
+      ],
+      [
+        7.0,
+        8.0
+      ]
+    ],
+    "members": []
+  },
+  "after": {
+    "status": [
+      1,
+      2,
+      false
+    ],
+    "currency": 0,
+    "ready": true,
+    "owner_revision": 1,
+    "rows": [
+      [
+        1.0,
+        2.0
+      ],
+      [
+        3.0,
+        4.0
+      ],
+      [
+        5.0,
+        6.0
+      ],
+      [
+        7.0,
+        8.0
+      ]
+    ],
+    "members": []
+  },
+  "delegations": [],
+  "exception": {
+    "type": "ValueError",
+    "message": "CUDA device index is outside initialized runtime inventory",
+    "identical": false
+  },
+  "checks": {
+    "token": "current"
+  },
+  "rng_before": {
+    "python": "c32d402c2c1789675d233d74bd0d2ee0c92727f806167cbb091b3a3dc084b23b",
+    "numpy": "f87eaea774045bece7b9d1db1ba5fe09f6e889108b31f1ee72d2bd56e2edce0d",
+    "cpu": "e95eb2abfd770d04bf7e98f8c53ccf2f1703c4ee31767ca8f9ba5ddd6015e8d4",
+    "cuda": [
+      "a2ee36fcec550064a42b1dc6b63aee91a2bcba491d76f8278f2a75847fb39208",
+      "318e37b37ef82ff373e33ddc2618d9e70d056bfff7cf1a0a5d2f133ef1004262"
+    ]
+  },
+  "rng_after": {
+    "python": "c32d402c2c1789675d233d74bd0d2ee0c92727f806167cbb091b3a3dc084b23b",
+    "numpy": "f87eaea774045bece7b9d1db1ba5fe09f6e889108b31f1ee72d2bd56e2edce0d",
+    "cpu": "e95eb2abfd770d04bf7e98f8c53ccf2f1703c4ee31767ca8f9ba5ddd6015e8d4",
+    "cuda": [
+      "a2ee36fcec550064a42b1dc6b63aee91a2bcba491d76f8278f2a75847fb39208",
+      "318e37b37ef82ff373e33ddc2618d9e70d056bfff7cf1a0a5d2f133ef1004262"
+    ]
+  }
+}

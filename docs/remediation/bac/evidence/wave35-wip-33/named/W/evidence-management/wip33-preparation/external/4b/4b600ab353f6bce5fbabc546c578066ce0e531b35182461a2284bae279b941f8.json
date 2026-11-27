@@ -1,0 +1,29 @@
+{
+  "name": "sparse_cpu_adam_refusal_preserves_global_rng",
+  "exit_code": 0,
+  "seconds": 4.633507173974067,
+  "command": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "bac_source_identity",
+    "-q",
+    "--basetemp=/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/sparse_cpu_adam_refusal_preserves_global_rng-scratch",
+    "-m",
+    "not gpu and not perf",
+    "tests/test_townlet/regressions/bac/test_cpu_adam_rng_profile.py::test_sparse_cpu_adam_refusal_preserves_global_rng"
+  ],
+  "log": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/cold/sparse_cpu_adam_refusal_preserves_global_rng.log",
+  "sha256": "21e5a284143dcecdaea222136c80f4f1d6e42886b175ac91ea9c0c8be5b3074e",
+  "candidate_tree": "c007a0fc3615e208496af534667f0331ed4ec87d",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest_sha256": "77ff68e99eb23d444a0a4864b6f5c1449aad89d5b9bc44c638363a0dbede6a03",
+  "harness_sha256": "e84c648244050b4980728d2c64421473c3b21a21a0b5ee09826e97a3b40e78d2"
+}

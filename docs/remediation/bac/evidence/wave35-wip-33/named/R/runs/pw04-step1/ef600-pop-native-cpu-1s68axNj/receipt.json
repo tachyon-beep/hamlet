@@ -1,0 +1,112 @@
+{
+  "status": "PASS \u2014 CPU native population validator component",
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "base": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "execution_root": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "candidate_manifest": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+    "bytes": 236221,
+    "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+  },
+  "scope": "Two implementation/test files inspected, 4489 lines: vectorized.py (3733) and test_rnd_service.py (756). Other named tests were executed without opening their source.",
+  "reviewer": "pw04_population_final, independent child fresh review",
+  "evidence": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/execution.json",
+      "bytes": 29761,
+      "sha256": "052aedfa192380841f07b31bc3382ac1b58341d27de1a924b323769e0f2f6e64"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/log",
+      "bytes": 1090,
+      "sha256": "6f5ab78edf2a3172d5f75a6d8d130c162030ea8b6386ab8c302c47db820b0bee"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_probe.json",
+      "bytes": 1291,
+      "sha256": "e6568bd9d4d7bdd03d46a465e9871bfab5113e106adfa399516cfa9b684596ee"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_probe.py",
+      "bytes": 4645,
+      "sha256": "5d603f4e1d34860a8c2e834e92b7e98bc509aa26889c8182a89865dca174ec8a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_update.json",
+      "bytes": 1477,
+      "sha256": "5334934e6f291ae567981373202954ca12a1c108398afe5d2dca758211a90f97"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_update.py",
+      "bytes": 4882,
+      "sha256": "29c3fcaf8e13b07249093474bd1bf607b8331b67f754895a097e2583241667e9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/probe1.log",
+      "bytes": 1770,
+      "sha256": "2df8fbc2368a73a64b1ead33a52381469c6a935cc957eb5011660f0afcfc05be"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/probe2-retry.log",
+      "bytes": 1770,
+      "sha256": "618d94706f2dbd58a4946763a4ce23d89939a2cf3ece78a19dc7020cc9329cbe"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/probe2.log",
+      "bytes": 229,
+      "sha256": "9e0bbff0299f115f7349d82b10567628d37d5bf43a7e3afa3c8f332b62e1f059"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/result.xml",
+      "bytes": 10822,
+      "sha256": "d9a0b1e507fb658731a2611ff08010e62de4cff856b156d065d0838fca5f851c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/verify.py",
+      "bytes": 2304,
+      "sha256": "f381dad668de4fc0649e5a23625da94899337722e60cbf9743c9181e10b55eac"
+    }
+  ],
+  "contract_refs": [
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/docs/remediation/bac/CURRENT-CURIOSITY-CHECKPOINT-CONTRACT.md",
+      "bytes": 23098,
+      "sha256": "bdc7659b9bbfbf3986900005ad53823bdd73077f37cbbb6189c22523f89f3e9e"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md",
+      "bytes": 28911,
+      "sha256": "ff490a070d39d47f688be9c624fac4543d7d9359a87513f5ddbe0bb5ffaa8a70"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/owner-criterion-cases.json",
+      "bytes": 15868,
+      "sha256": "d3a80e6c0d579648db69e1cf79aa737a7d1a6c2a7189a6947d1d3430164d47cf"
+    }
+  ],
+  "focused_commands": [
+    "cd /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source && PYTHONDONTWRITEBYTECODE=1 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python -B /home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/verify.py",
+    "cd /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source && PYTHONDONTWRITEBYTECODE=1 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python -B /home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_probe.py",
+    "cd /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source && PYTHONDONTWRITEBYTECODE=1 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python -B /home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_update.py"
+  ],
+  "findings": [
+    "The native input validator covers the population fields and cadence. Deep bank validation belongs to the composed restore. Comparing restored population state with the uninterrupted state includes banks, FIFO observations, all network tensors, optimizer moments and counters.",
+    "Both per-world RND rows progressed from 6 to 9 and from 6 to 12 admissions across independent controls. Tail shapes [1,118] to [4,118] or [2,118]. On the longer branch, every world changed predictor parameters and advanced Adam 1 to 2.",
+    "For last-world corrupted LR, negative second moment and poisoned tail, a real DemoRunner refused before changing the observed population state, fresh-bound phase, boundary release or torch RNG. Named native controls also exercised shared runner, deep per-provider corruptions and optimizer continuation."
+  ],
+  "attempts": [
+    "63/63 selected pytest cases passed. Tests overlap earlier owner runs.",
+    "Three-episode independent runner probe passed.",
+    "Four-episode probe initial setup failed before program creation because shell python was absent, exit 2. Preserved probe2.log. Retried setup with python3 and ran the candidate interpreter successfully."
+  ],
+  "static_commands": [],
+  "full_suite_status": "not run by this component reviewer",
+  "full_suite_reason": "Bounded CPU verification assigned.",
+  "unrun_checks": [
+    "hardware",
+    "global static and full/coverage/slow/remote CI",
+    "original package acceptance"
+  ],
+  "next_full_gate": "coordinator-owned same-tree package/global gates",
+  "ownership": "No package qualification, source edit, or release decision."
+}

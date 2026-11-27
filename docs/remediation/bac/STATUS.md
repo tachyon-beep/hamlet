@@ -2,7 +2,7 @@
 
 ## Current recovery status
 
-BAC recovery is active on Nyx. Of the 66 original packages, 28 are qualified and 38 remain. PW04 is on hold. WIP32 records the R179 checks on candidate ef135eec0bbd57c3fc234dac4d7e5cf4d7461766. Its broad CPU suite had one failure in the unsupported replay version diagnostic. [WIP32 checkpoint](evidence/wave35-wip-32.json) · [Evidence index](EVIDENCE-INDEX.md)
+BAC recovery is active on Nyx. Of the 66 original packages, 28 are qualified and 38 remain. PW04 is on hold. WIP33 records the R180 checks on candidate ef600b62238ce006a53889f62e45d8cb1a45b955. The switch and cross-device CUDA duties have independent passing receipts on matching product bytes. Five hardware duties remain open at this checkpoint. [WIP33 checkpoint](evidence/wave35-wip-33.json) · [Evidence index](EVIDENCE-INDEX.md)
 
 ## Historical November handoff
 

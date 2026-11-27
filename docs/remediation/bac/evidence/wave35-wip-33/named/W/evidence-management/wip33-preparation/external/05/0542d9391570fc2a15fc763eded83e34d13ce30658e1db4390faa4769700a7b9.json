@@ -1,0 +1,25 @@
+{
+  "root": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "manifest": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+  "workers": 1,
+  "output": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/seven-poison/c1-poison-body-distinct",
+  "jobs": [
+    {
+      "name": "c1-poison-body-distinct",
+      "args": [
+        "-m",
+        "pytest",
+        "tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py::test_body_and_completion_failure_identity[distinct]",
+        "--no-cov",
+        "-p",
+        "no:cacheprovider",
+        "-p",
+        "no:benchmark",
+        "-p",
+        "bac_source_identity",
+        "-q",
+        "--basetemp=/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/seven-poison/c1-poison-body-distinct-scratch"
+      ]
+    }
+  ]
+}

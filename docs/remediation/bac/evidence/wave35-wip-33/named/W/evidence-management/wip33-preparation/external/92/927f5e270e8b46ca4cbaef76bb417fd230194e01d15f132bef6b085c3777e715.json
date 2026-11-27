@@ -1,0 +1,21 @@
+{
+  "role": "child_true_parent_false",
+  "spec": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/seven-poison/c1-poison-child-true-parent-false-spec.json",
+  "spec_sha256": "67b73d402a14512dde509f330b14d77b499940b74476f9ef04717db82cf4175d",
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-B",
+    "/home/john/bac-review-2026-11-01/qualification/run_bac_cold_checks_locked.py",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/seven-poison/c1-poison-child-true-parent-false-spec.json"
+  ],
+  "start_utc": "2026-11-27T20:32:42.148915+00:00",
+  "environment_delta": {
+    "BAC_PARENT_C1_POISON_CASE": "child_true_parent_false"
+  },
+  "orchestrator_pid": 1552619,
+  "script_sha256": "5b74a7f0f1a393829079579aa64ee663bb8f58ef363680c24ecd457eb40c4f24",
+  "launcher_pid": 1552950,
+  "launcher_start_ticks": 124855048,
+  "exit_code": 0,
+  "end_utc": "2026-11-27T20:32:47.914580+00:00"
+}

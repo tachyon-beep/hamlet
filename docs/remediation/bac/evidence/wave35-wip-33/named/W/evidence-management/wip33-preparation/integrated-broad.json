@@ -1,0 +1,347 @@
+{
+  "candidate_tree": "c007a0fc3615e208496af534667f0331ed4ec87d",
+  "external_originals": [
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/broad-end.json",
+      "retained": {
+        "bytes": 61,
+        "path": "evidence-management/wip33-preparation/external/d4/d4d0ae39c5fd564ebaae9d5c46a04b722367eebd3608a2af267d81e09fd0bf23.json",
+        "root": "W",
+        "sha256": "d4d0ae39c5fd564ebaae9d5c46a04b722367eebd3608a2af267d81e09fd0bf23"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/broad-process-probe/controller.json",
+      "retained": {
+        "bytes": 667,
+        "path": "evidence-management/wip33-preparation/external/c3/c3e0eacce1e4a8e576d272481c3421a169461b50cf008d91e4a673ba5f1f0471.json",
+        "root": "W",
+        "sha256": "c3e0eacce1e4a8e576d272481c3421a169461b50cf008d91e4a673ba5f1f0471"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/broad-process-probe/gw0.json",
+      "retained": {
+        "bytes": 660,
+        "path": "evidence-management/wip33-preparation/external/0a/0a2df2b930c7af643621f0ab7439ca02ba230b343811ba2e32ac7e1ed06d9eb1.json",
+        "root": "W",
+        "sha256": "0a2df2b930c7af643621f0ab7439ca02ba230b343811ba2e32ac7e1ed06d9eb1"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/broad-process-probe/gw1.json",
+      "retained": {
+        "bytes": 660,
+        "path": "evidence-management/wip33-preparation/external/fe/fe5c705ba57b2b9eb901e4fc31f9532c4e96759877e3a579760a7bc8c4571375.json",
+        "root": "W",
+        "sha256": "fe5c705ba57b2b9eb901e4fc31f9532c4e96759877e3a579760a7bc8c4571375"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/broad-process-probe/gw2.json",
+      "retained": {
+        "bytes": 660,
+        "path": "evidence-management/wip33-preparation/external/43/438a259db69fc21d3eebd4dd10bfaac815bce11527361021db52bbb9ebec74df.json",
+        "root": "W",
+        "sha256": "438a259db69fc21d3eebd4dd10bfaac815bce11527361021db52bbb9ebec74df"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/broad-process-probe/gw3.json",
+      "retained": {
+        "bytes": 660,
+        "path": "evidence-management/wip33-preparation/external/e4/e406a9dd82f47d0fdc4e7c884855eb69dfd8805ec751843ad61fef9b21985bf5.json",
+        "root": "W",
+        "sha256": "e406a9dd82f47d0fdc4e7c884855eb69dfd8805ec751843ad61fef9b21985bf5"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/broad-process-probe/pw04_process_probe.py",
+      "retained": {
+        "bytes": 1230,
+        "path": "evidence-management/wip33-preparation/external/bc/bc579d7d8c2c1c95338844db512526177346f18ca98dfd9e99d68a8ad2499bf0.py",
+        "root": "W",
+        "sha256": "bc579d7d8c2c1c95338844db512526177346f18ca98dfd9e99d68a8ad2499bf0"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/broad-process-verification.json",
+      "retained": {
+        "bytes": 2181,
+        "path": "evidence-management/wip33-preparation/external/a2/a26062e91ea837261e98c491c9a76ca629ab83b4c4c73fd07e8d4bf18568e91d.json",
+        "root": "W",
+        "sha256": "a26062e91ea837261e98c491c9a76ca629ab83b4c4c73fd07e8d4bf18568e91d"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/broad-reconciliation.json",
+      "retained": {
+        "bytes": 1603,
+        "path": "evidence-management/wip33-preparation/external/b4/b4c9576f3aee69a185a2678138ce951f88743c6c882b4cd1705856d90f7e44a4.json",
+        "root": "W",
+        "sha256": "b4c9576f3aee69a185a2678138ce951f88743c6c882b4cd1705856d90f7e44a4"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/broad-start.json",
+      "retained": {
+        "bytes": 874,
+        "path": "evidence-management/wip33-preparation/external/45/45cd82e92cae519a5435a1f35bc282d1a9d5402ba0540c0cf9ca386acc2646da.json",
+        "root": "W",
+        "sha256": "45cd82e92cae519a5435a1f35bc282d1a9d5402ba0540c0cf9ca386acc2646da"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/broad.log",
+      "retained": {
+        "bytes": 20081,
+        "path": "evidence-management/wip33-preparation/external/1c/1c852de7c6759d98028a87938c277cee56866e445eeaa659ec6a9c2427b21bdc.log",
+        "root": "W",
+        "sha256": "1c852de7c6759d98028a87938c277cee56866e445eeaa659ec6a9c2427b21bdc"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/broad.xml",
+      "retained": {
+        "bytes": 2003511,
+        "path": "evidence-management/wip33-preparation/external/05/059c34b2a3eb18af387d056490ee2cc501e42af760a50c3825eaff4bae037416.xml",
+        "root": "W",
+        "sha256": "059c34b2a3eb18af387d056490ee2cc501e42af760a50c3825eaff4bae037416"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/candidate.json",
+      "retained": {
+        "bytes": 236222,
+        "path": "evidence-management/wip33-preparation/external/77/77ff68e99eb23d444a0a4864b6f5c1449aad89d5b9bc44c638363a0dbede6a03.json",
+        "root": "W",
+        "sha256": "77ff68e99eb23d444a0a4864b6f5c1449aad89d5b9bc44c638363a0dbede6a03"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/coverage.json",
+      "retained": {
+        "bytes": 3587629,
+        "path": "evidence-management/wip33-preparation/external/3b/3bb7b474f969113cf7523116dffe0dcdf5bc5ac899e5d6eac1ed12074c11dc4b.json",
+        "root": "W",
+        "sha256": "3bb7b474f969113cf7523116dffe0dcdf5bc5ac899e5d6eac1ed12074c11dc4b"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/junit-exception-groups.tsv",
+      "retained": {
+        "bytes": 50,
+        "path": "evidence-management/wip33-preparation/external/d4/d43456361d686bdbb3e7cab017e18f2eef87e12a75df92ad13492322b9b93c4b.tsv",
+        "root": "W",
+        "sha256": "d43456361d686bdbb3e7cab017e18f2eef87e12a75df92ad13492322b9b93c4b"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/junit-first-exceptions.tsv",
+      "retained": {
+        "bytes": 47,
+        "path": "evidence-management/wip33-preparation/external/40/401001d4c941878fc1b11db893e3b12f34ee69cb5a7c943232c881a28a46e1ea.tsv",
+        "root": "W",
+        "sha256": "401001d4c941878fc1b11db893e3b12f34ee69cb5a7c943232c881a28a46e1ea"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/reconcile-terminal-v2.py",
+      "retained": {
+        "bytes": 3006,
+        "path": "evidence-management/wip33-preparation/external/4b/4b7be1740fbf94c2f1eabeb32d9976a2580a95bd6a28cf2e3f325f8603562e09.py",
+        "root": "W",
+        "sha256": "4b7be1740fbf94c2f1eabeb32d9976a2580a95bd6a28cf2e3f325f8603562e09"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/run-broad.py",
+      "retained": {
+        "bytes": 1329,
+        "path": "evidence-management/wip33-preparation/external/6b/6b5d4f8fc40af74e2cb10ba8526891c71720488748dd301111f17744af24252a.py",
+        "root": "W",
+        "sha256": "6b5d4f8fc40af74e2cb10ba8526891c71720488748dd301111f17744af24252a"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/source-tree",
+      "retained": {
+        "bytes": 41,
+        "path": "evidence-management/wip33-preparation/external/ac/acaaa076208d8c81d8abd24c11feb16a171d29cb788b73abe564cdd072f1cd5f.bin",
+        "root": "W",
+        "sha256": "acaaa076208d8c81d8abd24c11feb16a171d29cb788b73abe564cdd072f1cd5f"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/broad-attempt-02/verify-broad-processes.py",
+      "retained": {
+        "bytes": 2316,
+        "path": "evidence-management/wip33-preparation/external/c3/c36a73d6cf5505dff069bc06c57b3bd3ccae61d8f36c73caa64283b43663dc8f.py",
+        "root": "W",
+        "sha256": "c36a73d6cf5505dff069bc06c57b3bd3ccae61d8f36c73caa64283b43663dc8f"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/run-broad.py",
+      "retained": {
+        "bytes": 1318,
+        "path": "evidence-management/wip33-preparation/external/18/18535e907f731546556e682082cf32457c3d6ab802b74938d365c5923dcf74af.py",
+        "root": "W",
+        "sha256": "18535e907f731546556e682082cf32457c3d6ab802b74938d365c5923dcf74af"
+      }
+    }
+  ],
+  "named_inputs": [
+    {
+      "bytes": 598,
+      "path": "runs/pw04-step1/nyx-recovery-volume-POHmxC6j/environment.json",
+      "root": "R",
+      "sha256": "95fcafb2899adb98a347f30aea67c72e1b2fa27365b314444e8479c75a9acbfc"
+    },
+    {
+      "bytes": 870,
+      "path": "runs/pw04-step1/nyx-recovery-volume-POHmxC6j/preflight-launcher.json",
+      "root": "R",
+      "sha256": "9dcced8a43425a38cb1a9b577de95173b435259d62d6f6fd3e70e566a8e0cdc6"
+    },
+    {
+      "bytes": 4502,
+      "path": "runs/pw04-step1/nyx-recovery-volume-POHmxC6j/qualify.py",
+      "root": "R",
+      "sha256": "ec41a6ebe4986d9891d55e76aec26f0ef51189f682c445b3026e9666a762e072"
+    },
+    {
+      "bytes": 1226,
+      "path": "runs/pw04-step1/nyx-recovery-volume-POHmxC6j/retry-broad.py",
+      "root": "R",
+      "sha256": "d5b8199037264ea386be012fcadb14a7c4f253b34cebb7b4c90a3d95c13ff806"
+    },
+    {
+      "bytes": 61,
+      "path": "evidence-management/wip33-preparation/external/d4/d4d0ae39c5fd564ebaae9d5c46a04b722367eebd3608a2af267d81e09fd0bf23.json",
+      "root": "W",
+      "sha256": "d4d0ae39c5fd564ebaae9d5c46a04b722367eebd3608a2af267d81e09fd0bf23"
+    },
+    {
+      "bytes": 667,
+      "path": "evidence-management/wip33-preparation/external/c3/c3e0eacce1e4a8e576d272481c3421a169461b50cf008d91e4a673ba5f1f0471.json",
+      "root": "W",
+      "sha256": "c3e0eacce1e4a8e576d272481c3421a169461b50cf008d91e4a673ba5f1f0471"
+    },
+    {
+      "bytes": 660,
+      "path": "evidence-management/wip33-preparation/external/0a/0a2df2b930c7af643621f0ab7439ca02ba230b343811ba2e32ac7e1ed06d9eb1.json",
+      "root": "W",
+      "sha256": "0a2df2b930c7af643621f0ab7439ca02ba230b343811ba2e32ac7e1ed06d9eb1"
+    },
+    {
+      "bytes": 660,
+      "path": "evidence-management/wip33-preparation/external/fe/fe5c705ba57b2b9eb901e4fc31f9532c4e96759877e3a579760a7bc8c4571375.json",
+      "root": "W",
+      "sha256": "fe5c705ba57b2b9eb901e4fc31f9532c4e96759877e3a579760a7bc8c4571375"
+    },
+    {
+      "bytes": 660,
+      "path": "evidence-management/wip33-preparation/external/43/438a259db69fc21d3eebd4dd10bfaac815bce11527361021db52bbb9ebec74df.json",
+      "root": "W",
+      "sha256": "438a259db69fc21d3eebd4dd10bfaac815bce11527361021db52bbb9ebec74df"
+    },
+    {
+      "bytes": 660,
+      "path": "evidence-management/wip33-preparation/external/e4/e406a9dd82f47d0fdc4e7c884855eb69dfd8805ec751843ad61fef9b21985bf5.json",
+      "root": "W",
+      "sha256": "e406a9dd82f47d0fdc4e7c884855eb69dfd8805ec751843ad61fef9b21985bf5"
+    },
+    {
+      "bytes": 1230,
+      "path": "evidence-management/wip33-preparation/external/bc/bc579d7d8c2c1c95338844db512526177346f18ca98dfd9e99d68a8ad2499bf0.py",
+      "root": "W",
+      "sha256": "bc579d7d8c2c1c95338844db512526177346f18ca98dfd9e99d68a8ad2499bf0"
+    },
+    {
+      "bytes": 2181,
+      "path": "evidence-management/wip33-preparation/external/a2/a26062e91ea837261e98c491c9a76ca629ab83b4c4c73fd07e8d4bf18568e91d.json",
+      "root": "W",
+      "sha256": "a26062e91ea837261e98c491c9a76ca629ab83b4c4c73fd07e8d4bf18568e91d"
+    },
+    {
+      "bytes": 1603,
+      "path": "evidence-management/wip33-preparation/external/b4/b4c9576f3aee69a185a2678138ce951f88743c6c882b4cd1705856d90f7e44a4.json",
+      "root": "W",
+      "sha256": "b4c9576f3aee69a185a2678138ce951f88743c6c882b4cd1705856d90f7e44a4"
+    },
+    {
+      "bytes": 874,
+      "path": "evidence-management/wip33-preparation/external/45/45cd82e92cae519a5435a1f35bc282d1a9d5402ba0540c0cf9ca386acc2646da.json",
+      "root": "W",
+      "sha256": "45cd82e92cae519a5435a1f35bc282d1a9d5402ba0540c0cf9ca386acc2646da"
+    },
+    {
+      "bytes": 20081,
+      "path": "evidence-management/wip33-preparation/external/1c/1c852de7c6759d98028a87938c277cee56866e445eeaa659ec6a9c2427b21bdc.log",
+      "root": "W",
+      "sha256": "1c852de7c6759d98028a87938c277cee56866e445eeaa659ec6a9c2427b21bdc"
+    },
+    {
+      "bytes": 2003511,
+      "path": "evidence-management/wip33-preparation/external/05/059c34b2a3eb18af387d056490ee2cc501e42af760a50c3825eaff4bae037416.xml",
+      "root": "W",
+      "sha256": "059c34b2a3eb18af387d056490ee2cc501e42af760a50c3825eaff4bae037416"
+    },
+    {
+      "bytes": 236222,
+      "path": "evidence-management/wip33-preparation/external/77/77ff68e99eb23d444a0a4864b6f5c1449aad89d5b9bc44c638363a0dbede6a03.json",
+      "root": "W",
+      "sha256": "77ff68e99eb23d444a0a4864b6f5c1449aad89d5b9bc44c638363a0dbede6a03"
+    },
+    {
+      "bytes": 3587629,
+      "path": "evidence-management/wip33-preparation/external/3b/3bb7b474f969113cf7523116dffe0dcdf5bc5ac899e5d6eac1ed12074c11dc4b.json",
+      "root": "W",
+      "sha256": "3bb7b474f969113cf7523116dffe0dcdf5bc5ac899e5d6eac1ed12074c11dc4b"
+    },
+    {
+      "bytes": 50,
+      "path": "evidence-management/wip33-preparation/external/d4/d43456361d686bdbb3e7cab017e18f2eef87e12a75df92ad13492322b9b93c4b.tsv",
+      "root": "W",
+      "sha256": "d43456361d686bdbb3e7cab017e18f2eef87e12a75df92ad13492322b9b93c4b"
+    },
+    {
+      "bytes": 47,
+      "path": "evidence-management/wip33-preparation/external/40/401001d4c941878fc1b11db893e3b12f34ee69cb5a7c943232c881a28a46e1ea.tsv",
+      "root": "W",
+      "sha256": "401001d4c941878fc1b11db893e3b12f34ee69cb5a7c943232c881a28a46e1ea"
+    },
+    {
+      "bytes": 3006,
+      "path": "evidence-management/wip33-preparation/external/4b/4b7be1740fbf94c2f1eabeb32d9976a2580a95bd6a28cf2e3f325f8603562e09.py",
+      "root": "W",
+      "sha256": "4b7be1740fbf94c2f1eabeb32d9976a2580a95bd6a28cf2e3f325f8603562e09"
+    },
+    {
+      "bytes": 1329,
+      "path": "evidence-management/wip33-preparation/external/6b/6b5d4f8fc40af74e2cb10ba8526891c71720488748dd301111f17744af24252a.py",
+      "root": "W",
+      "sha256": "6b5d4f8fc40af74e2cb10ba8526891c71720488748dd301111f17744af24252a"
+    },
+    {
+      "bytes": 41,
+      "path": "evidence-management/wip33-preparation/external/ac/acaaa076208d8c81d8abd24c11feb16a171d29cb788b73abe564cdd072f1cd5f.bin",
+      "root": "W",
+      "sha256": "acaaa076208d8c81d8abd24c11feb16a171d29cb788b73abe564cdd072f1cd5f"
+    },
+    {
+      "bytes": 2316,
+      "path": "evidence-management/wip33-preparation/external/c3/c36a73d6cf5505dff069bc06c57b3bd3ccae61d8f36c73caa64283b43663dc8f.py",
+      "root": "W",
+      "sha256": "c36a73d6cf5505dff069bc06c57b3bd3ccae61d8f36c73caa64283b43663dc8f"
+    },
+    {
+      "bytes": 1318,
+      "path": "evidence-management/wip33-preparation/external/18/18535e907f731546556e682082cf32457c3d6ab802b74938d365c5923dcf74af.py",
+      "root": "W",
+      "sha256": "18535e907f731546556e682082cf32457c3d6ab802b74938d365c5923dcf74af"
+    }
+  ],
+  "scope": "Broad CPU on c007. Four workers, 11,569 passed and 28 skipped at 89.3451% coverage. The first launcher stopped before pytest at a path-expression error. The terminal attempt used a fresh directory."
+}

@@ -1,0 +1,23 @@
+{
+  "tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "manifest_sha256": "2d96c6853f68fea16cd2b34de0e8dc5a0c245c31ce0d6a405cd9a170af3c9bb8",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "tests",
+    "-q",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-n",
+    "4",
+    "--dist",
+    "worksteal",
+    "-p",
+    "pw04_process_probe",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/result.xml",
+    "--tb=short"
+  ],
+  "queued": "2026-11-27T19:45:41.874062+00:00"
+}

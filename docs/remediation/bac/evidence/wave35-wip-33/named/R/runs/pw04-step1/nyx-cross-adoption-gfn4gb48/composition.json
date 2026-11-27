@@ -1,0 +1,37 @@
+{
+  "independent_review": "8be15703963e474ff852a1a344ea17da6f5c08097913c5f866f2556596cbef9c",
+  "patch": "017efd708a170cd69f166141f3a3c4a87a0ff466b1eea45913855575817ece6e",
+  "before": {
+    "tools/bac_hardware/README.md": "97db89c65162c46aba365b5daa3a54ca437bcb8829623f7244d5c64d3b49f533",
+    "tools/bac_hardware/bac_hardware_identity_v1.py": "a1fbf11e1a7dba7342bdb988822853d6b18bd46eede225a1306de981e8e08c11",
+    "tools/bac_hardware/fixtures/cuda_cross_device/physical.json": null,
+    "tools/bac_hardware/owner_cuda_cross_device.py": "ca09784ce92abda10b33473a7656ce0be7b76c3e8239760ed4722bd324fad977",
+    "tools/bac_hardware/prepare_cuda_switch_contract.py": "dd70bc408a07f0b6cfe16c5f0176039069b1396d653b255e3e57273a5d192040",
+    "tools/bac_hardware/run_bac_hardware_v1.py": "776a440401b427b67f55c1047aed9eb0c1550876f2a9374625ad3f126f46225b",
+    "tools/bac_hardware/test_cuda_cross_device.py": null,
+    "tools/bac_hardware/test_cuda_unindexed_switch.py": "338db75f46523170b9cbbd4499f063a0b2db92d2ff9fcd20dd5a02014c82ffca",
+    "tools/bac_hardware/verify_bac_hardware_v1.py": "f01ea128cbbe3cfdff4ddeeebfe0d8772cea98503a5c95e8c5ff725a02ed61e5"
+  },
+  "after": {
+    "tools/bac_hardware/README.md": "fcca64e25706c2e61e50d4c32aedb26eefa0d6bb14f652c6e23c5036236a0c39",
+    "tools/bac_hardware/bac_hardware_identity_v1.py": "22a28b17547363b41f41244b0e199fa54dd1c9491034cae3504ec75b316332fe",
+    "tools/bac_hardware/fixtures/cuda_cross_device/physical.json": "80453e1d0e7b7db08b63b9a39f31a9be97d38f649ba500fa5b9bf6008abe5e7a",
+    "tools/bac_hardware/owner_cuda_cross_device.py": "1e5a7344a35edb662c0d36b0189e0910d9c2b173fcba2e6d3a7c3e50470406d4",
+    "tools/bac_hardware/prepare_cuda_switch_contract.py": "3243ccc562bfcd76a866d4a04dcfaa3337b4b113998b10ab54bd5ab1954b7c25",
+    "tools/bac_hardware/run_bac_hardware_v1.py": "47a3706b5205bb61bdd19bddf68c77ab03020b50bb3178b77975d8532512a389",
+    "tools/bac_hardware/test_cuda_cross_device.py": "bd7668ae47092f315505bc9d27fdd76123df218ea4cdacd5b8c1518de962426a",
+    "tools/bac_hardware/test_cuda_unindexed_switch.py": "c19a3eaaa4e436001b25c21ceb4901472425e57c28ad3cebea011a78e6ceeb7a",
+    "tools/bac_hardware/verify_bac_hardware_v1.py": "679281da50a576088d430fa1286a7d8da937ea317c437293e1a91dbc8f7138cb"
+  },
+  "exact_match_with_reviewed": {
+    "tools/bac_hardware/README.md": false,
+    "tools/bac_hardware/bac_hardware_identity_v1.py": true,
+    "tools/bac_hardware/fixtures/cuda_cross_device/physical.json": true,
+    "tools/bac_hardware/owner_cuda_cross_device.py": true,
+    "tools/bac_hardware/prepare_cuda_switch_contract.py": true,
+    "tools/bac_hardware/run_bac_hardware_v1.py": false,
+    "tools/bac_hardware/test_cuda_cross_device.py": true,
+    "tools/bac_hardware/test_cuda_unindexed_switch.py": true,
+    "tools/bac_hardware/verify_bac_hardware_v1.py": false
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "case_id": "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-per]",
+  "kind": "source-freeze",
+  "processes": [
+    {
+      "bytes": 30860,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-02/cuda-cross/process-p-fba372c28cc8b3291679d99f36b9f36a196d993d8690b7b0ce89509945989a66-end.json",
+      "sha256": "33a3dcfdee5c9ef475df36f954bf293a292529b48b4a074e0cb2f90807a87044"
+    },
+    {
+      "bytes": 12551,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-02/cuda-cross/process-p-fba372c28cc8b3291679d99f36b9f36a196d993d8690b7b0ce89509945989a66-start.json",
+      "sha256": "ac98d76a078f7c2d129b68772da3ad7a115eba6c3a12414dcae021ab47b0f1cc"
+    }
+  ],
+  "reports": [
+    {
+      "bytes": 587,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-02/cuda-cross/report-p-fba372c28cc8b3291679d99f36b9f36a196d993d8690b7b0ce89509945989a66-2dfb577956c32e7689254f99659f080afb3c9ad50ad065941d53ed914d66b513.json",
+      "sha256": "4896fbc5dc5ba0592cc8d891eaa184f4cc8651eed52493aa0eaca896c5af8fa4"
+    },
+    {
+      "bytes": 586,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-02/cuda-cross/report-p-fba372c28cc8b3291679d99f36b9f36a196d993d8690b7b0ce89509945989a66-3ee64fd0ac0b0f613f2948f2613a0a73fb1eaf0ce7986cc7b763bf6979fea144.json",
+      "sha256": "4e91ad0e95464085232162f5c488f160104be65296d7cf422ff1637208666420"
+    },
+    {
+      "bytes": 590,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-02/cuda-cross/report-p-fba372c28cc8b3291679d99f36b9f36a196d993d8690b7b0ce89509945989a66-20ae4757443183ec520bcecf4e2bdb16934e81e6e84f6e9f8763c5d96439ba4a.json",
+      "sha256": "6ad73f1478b255d9f7350c6618ff5566aa4a56fd63c0631e10fc46c89a895dba"
+    }
+  ],
+  "schema": "bac-hardware-common-observation-v1",
+  "source_witnesses": [
+    {
+      "bytes": 441123,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-02/cuda-cross/source-p-fba372c28cc8b3291679d99f36b9f36a196d993d8690b7b0ce89509945989a66-end.json",
+      "sha256": "83d7a2c58326ff3b0a3cae302dbefd9b4bdef37ec547f157c2aca77b26a9f6b5"
+    },
+    {
+      "bytes": 441123,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-02/cuda-cross/source-p-fba372c28cc8b3291679d99f36b9f36a196d993d8690b7b0ce89509945989a66-start.json",
+      "sha256": "8ee549647638d33dfa2a7bd7545dedbd8a23eca3e24c28c4a1fe40ebe718f27f"
+    }
+  ]
+}

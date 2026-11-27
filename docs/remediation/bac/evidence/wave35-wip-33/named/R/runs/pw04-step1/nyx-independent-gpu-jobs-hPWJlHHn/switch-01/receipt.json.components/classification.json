@@ -1,0 +1,37 @@
+{
+  "common_custody": "satisfied",
+  "hardware": "satisfied",
+  "job_id": "cuda-switch",
+  "overall": "satisfied",
+  "reasons": [],
+  "schema": "bac-hardware-component-classification-v1",
+  "spec": {
+    "bytes": 14887,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-switch-01/spec.json",
+    "sha256": "6203b38b80b5a281bfd86ff207663fec32ce51ffd0b408149bcb537b82a3e4d8"
+  },
+  "strict_custody": "not-required",
+  "test_outcome": "successful",
+  "validator_receipts": [
+    {
+      "bytes": 5124,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-independent-gpu-jobs-hPWJlHHn/switch-01/receipt.json.components/process-custody.json",
+      "sha256": "8dc5b48e56439df0de76ec4cb8724b9efb4a075522d7cd9c67d7c199b1352549"
+    },
+    {
+      "bytes": 5122,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-independent-gpu-jobs-hPWJlHHn/switch-01/receipt.json.components/required-cases.json",
+      "sha256": "c29b3a5e715591e1a6677694e1b5dda793ad325a7183c89a2d77ee0ac7cd233c"
+    },
+    {
+      "bytes": 5120,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-independent-gpu-jobs-hPWJlHHn/switch-01/receipt.json.components/source-freeze.json",
+      "sha256": "c2b2001065c8b026b6c04181ce6a29a31aa96f3311068045e15662fb62b6508d"
+    },
+    {
+      "bytes": 5154,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-independent-gpu-jobs-hPWJlHHn/switch-01/receipt.json.components/cuda-unindexed-switch.json",
+      "sha256": "049dd084982479a0fbb02a99cb3b73b11bd1a90efa1003c7a3d7800334294787"
+    }
+  ]
+}

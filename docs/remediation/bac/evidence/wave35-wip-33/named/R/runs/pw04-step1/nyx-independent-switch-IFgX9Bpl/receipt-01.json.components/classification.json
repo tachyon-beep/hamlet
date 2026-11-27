@@ -1,0 +1,37 @@
+{
+  "common_custody": "satisfied",
+  "hardware": "satisfied",
+  "job_id": "cuda-switch",
+  "overall": "satisfied",
+  "reasons": [],
+  "schema": "bac-hardware-component-classification-v1",
+  "spec": {
+    "bytes": 14662,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/spec.json",
+    "sha256": "fe16e646b7b7a70c482edd1033a0a4c3b3504fbf503bfec3827723df3fd14255"
+  },
+  "strict_custody": "not-required",
+  "test_outcome": "successful",
+  "validator_receipts": [
+    {
+      "bytes": 5020,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-independent-switch-IFgX9Bpl/receipt-01.json.components/process-custody.json",
+      "sha256": "c6fa8c88a74fe8a13633ab89df464fbd16785531f52c918fc3b71b340b64c218"
+    },
+    {
+      "bytes": 5018,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-independent-switch-IFgX9Bpl/receipt-01.json.components/required-cases.json",
+      "sha256": "6f0e2670c5b237fe1e93c42c0afbaa8eefcc09997d15042ad7bd4b0a04c0a69b"
+    },
+    {
+      "bytes": 5016,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-independent-switch-IFgX9Bpl/receipt-01.json.components/source-freeze.json",
+      "sha256": "5cff39a2545158725be424be8073a8d800cb49992ab12a9b58174dda188b3c81"
+    },
+    {
+      "bytes": 5050,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-independent-switch-IFgX9Bpl/receipt-01.json.components/cuda-unindexed-switch.json",
+      "sha256": "8efdde293fb1ef49a0f8f51ca51b3dde5d1144fb2a7cdd34555107aa7ece46ab"
+    }
+  ]
+}

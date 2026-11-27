@@ -1,0 +1,529 @@
+{
+  "attempt_id": "switch-01",
+  "collected_ids": [
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[flat]",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[per]",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[sequence]",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[sequence-per]"
+  ],
+  "command": {
+    "bytes": 3286,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/command.json",
+    "sha256": "1f97345ce286b1aa2268f391589d86288602eb3779f7548373d3732ff7d9054f"
+  },
+  "disposition": "successful",
+  "elapsed_ns": {
+    "reason": "",
+    "state": "measured",
+    "value": 12201088803
+  },
+  "end": {
+    "reason": "",
+    "state": "measured",
+    "value": "2026-11-27T20:28:50.201887Z"
+  },
+  "exit_code": 0,
+  "inventory": [
+    {
+      "bytes": 771,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/collection-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4.json",
+      "sha256": "cf9cb50f7aabbb9ddbf44dc3cb88a827de679e5b20090fee565665e86015ade5"
+    },
+    {
+      "bytes": 3286,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/command.json",
+      "sha256": "1f97345ce286b1aa2268f391589d86288602eb3779f7548373d3732ff7d9054f"
+    },
+    {
+      "bytes": 1750,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-1019d23eda1b8850b2c662edfea6a9101a94a9f5b4f59a534e57bb3ec519d863-evidence.json",
+      "sha256": "3b4d7b1fe0d41d70b29b9813b2fb0badfa8dcabfb2a3b9db0cbf4f37ddd596c1"
+    },
+    {
+      "bytes": 2668,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-1019d23eda1b8850b2c662edfea6a9101a94a9f5b4f59a534e57bb3ec519d863-payload.json",
+      "sha256": "40e64d73efb976537254be9c6d7ce4d0abe044ae9b2d18932f243c133cb43342"
+    },
+    {
+      "bytes": 1741,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-131b454b71b2169eed234ecb0316879000d566be806082efc6a5206a9888a4c7-evidence.json",
+      "sha256": "48849a72c6dfac579b98918eaff25a6f7725eab5d7bfb5783d9048f19c19c2b3"
+    },
+    {
+      "bytes": 2659,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-131b454b71b2169eed234ecb0316879000d566be806082efc6a5206a9888a4c7-payload.json",
+      "sha256": "f92475e01c1aa87bea12c92a1732e91b4df2646d39357bd5397c8cdf5c453103"
+    },
+    {
+      "bytes": 1745,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-21f736acf95b9d25461b8cbbfd86786d70782dc931150dd7dd779f51421df3f2-evidence.json",
+      "sha256": "9c18470c820562beaf19d9fc0f26b81b6fb0117296c4a1ebd96202452a64575a"
+    },
+    {
+      "bytes": 2661,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-21f736acf95b9d25461b8cbbfd86786d70782dc931150dd7dd779f51421df3f2-payload.json",
+      "sha256": "2174d76bae3e52ac68a06e177e21fbae1c576e08363f5dc50f505dbe259ffca9"
+    },
+    {
+      "bytes": 1749,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-46490dc93ee3de6ff225b4309484e034fa1d46c92b37a30ff7abc51ae29f97dc-evidence.json",
+      "sha256": "9beba2d71eaebd95444016b620d8a5f999b16df40d25e2ab1d3d0ca38b2a5672"
+    },
+    {
+      "bytes": 2665,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-46490dc93ee3de6ff225b4309484e034fa1d46c92b37a30ff7abc51ae29f97dc-payload.json",
+      "sha256": "ae170901491b018c89cfc14bdc03211be4c37d45a131a170efd28c6387df3af2"
+    },
+    {
+      "bytes": 1753,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-56e34dc84ccadb418d4ff1614a7cd72e0fea10eb6ed80488cb06bffb819e3428-evidence.json",
+      "sha256": "4674b72b44d1d548b9fc2a5d921e79aee1838a4ea19e84b7a9bf1e667b3fa6fb"
+    },
+    {
+      "bytes": 2669,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-56e34dc84ccadb418d4ff1614a7cd72e0fea10eb6ed80488cb06bffb819e3428-payload.json",
+      "sha256": "4c953777a10c55309b37e3340e912d6579ceaaf94f320468b917b82896eb95bf"
+    },
+    {
+      "bytes": 1746,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-5825194d149f1a8fb6ed091a342a5fbcafb03bc544a52ff72fd4b034b4576355-evidence.json",
+      "sha256": "017bdb52e1495be0200cfa243f89bf41e9b507a9dc4c3dbfdf367597e69d22e7"
+    },
+    {
+      "bytes": 2664,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-5825194d149f1a8fb6ed091a342a5fbcafb03bc544a52ff72fd4b034b4576355-payload.json",
+      "sha256": "9bba9286a3d69215f1c0afce3cd6adbeb341de542a8f0f20c80e7c08a83d480f"
+    },
+    {
+      "bytes": 1748,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-6b0cefea772e218684745b8d224ee5ee22cc051593694a1cb464f4148bf670b8-evidence.json",
+      "sha256": "f49a4abbbd1175ea774b0d3423652ab23b7f8a52f5818e75473e7d7cb8991af5"
+    },
+    {
+      "bytes": 2662,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-6b0cefea772e218684745b8d224ee5ee22cc051593694a1cb464f4148bf670b8-payload.json",
+      "sha256": "74fad089ae1e915cde29bca29913829e7fc1bbfdf82a0b5fcd6c9a0e5ed359bb"
+    },
+    {
+      "bytes": 1756,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-7f6657729bf23a10a438473ffacf8d8e693e735f57484b58a28506ba050667bb-evidence.json",
+      "sha256": "8473e9982cc85d63c00a44fa7b899fea1674bf5dc1d22be2f3599c0e64e59ae1"
+    },
+    {
+      "bytes": 2670,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-7f6657729bf23a10a438473ffacf8d8e693e735f57484b58a28506ba050667bb-payload.json",
+      "sha256": "7baedb720d9089754259d92b1554c0270c57bb700f7fd63750f3157b82beda24"
+    },
+    {
+      "bytes": 1742,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-9559c6c9383373824230bd16987c2ec4466d0c314a11dc774346f5b439974efc-evidence.json",
+      "sha256": "eb0b92d26f93fa840754ac90a043f3930bfa5e1ea0ee589edc1b06e10399792f"
+    },
+    {
+      "bytes": 2660,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-9559c6c9383373824230bd16987c2ec4466d0c314a11dc774346f5b439974efc-payload.json",
+      "sha256": "09a173e79c15237140ae5d9ec5f3ec621b2a14f0eeb1812113bc3b2319296f9b"
+    },
+    {
+      "bytes": 1747,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-abbc7903ab4911fb2d2d7527ce3fce88a0e76f15ca16f5f7b8b216a00ef2a26e-evidence.json",
+      "sha256": "66c113ac1daec576afe1291a9893421cb30ccf89ad6b9c1d8411fc3ced6594c3"
+    },
+    {
+      "bytes": 2661,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-abbc7903ab4911fb2d2d7527ce3fce88a0e76f15ca16f5f7b8b216a00ef2a26e-payload.json",
+      "sha256": "5f8738b12d5942c52b1792066afc2e53270e2df1f498a48e5b309fbf7bae6eb8"
+    },
+    {
+      "bytes": 1744,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-ca0796d4052bfb1cf056502862b551e0ac32eddffb481e5c02d230be0cf00474-evidence.json",
+      "sha256": "8ad6aa881cc73f84673000649247ac200235ac5fa8c471013020dc563f2efcce"
+    },
+    {
+      "bytes": 2660,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-ca0796d4052bfb1cf056502862b551e0ac32eddffb481e5c02d230be0cf00474-payload.json",
+      "sha256": "a2897d32ec80362851f22c575088689e87d09e2bc2f5d64f6270e3f4ed6066cc"
+    },
+    {
+      "bytes": 1752,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-d3037449ec22cb1d2c94ad23dce9797e5e9e61685746fa7319c0c6f2900d5feb-evidence.json",
+      "sha256": "35174b77c6be55764bfcd3c34da39d7bc4a5a53d549aa53163ecf9d754d1a201"
+    },
+    {
+      "bytes": 2666,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-d3037449ec22cb1d2c94ad23dce9797e5e9e61685746fa7319c0c6f2900d5feb-payload.json",
+      "sha256": "8c3a85d351560f5ca23912ca38722ca1f784df709fb87307d11d015cd1b7814a"
+    },
+    {
+      "bytes": 30949,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/completion.json",
+      "sha256": "5281781f6bf28b618a7bf010acb0c92e4c1479b560807f7a21a5040f5a0a1531"
+    },
+    {
+      "bytes": 1933,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/launch.json",
+      "sha256": "ca17e75b627f1c1886475cd27583f66323b50af098116009c50e4169acde1738"
+    },
+    {
+      "bytes": 26226,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/process-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-end.json",
+      "sha256": "3efbe8e878a9cb6266beb698fc2f618b49554d8b7a255949e317326fe4fc5977"
+    },
+    {
+      "bytes": 7535,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/process-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-observation-end.json",
+      "sha256": "04dffeec5a5c07217f62345e86746070bc7e946d7888e319bdfa0fe62ccb7faf"
+    },
+    {
+      "bytes": 7538,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/process-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-observation-start.json",
+      "sha256": "f59ebdb43976ef2f08b8fb790155eee8bf252d85995a445f70297e7141cd39e0"
+    },
+    {
+      "bytes": 7911,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/process-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-start.json",
+      "sha256": "d62a571b083ae0a99a6122625a2c657a3676519ce6fb21f0e714cebf99bc7bff"
+    },
+    {
+      "bytes": 571,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-225019716fc636fa07d472117be1ed2c3cc14c237badbc445fcb8b9632641c87.json",
+      "sha256": "b9544faa4fec30ecff407c05c922bbf86a70daae3ec2dbd717e00d41687e6a03"
+    },
+    {
+      "bytes": 573,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-67848e94c33d33f5b6f3522a3ac558d26fae04a3f7edfc72b5de8da331e2a1cb.json",
+      "sha256": "356e08870e5fc1635d63565b0122e43c40eb229cfbf6d377afff61422b12f1ab"
+    },
+    {
+      "bytes": 578,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-912a1665511e3cd6220c4fedc3c110dc4f7a672e4dc6a4fa7c8feaa601288924.json",
+      "sha256": "4562a9155826ea340a240447c79851e71ec73eee18d3b846c446555d309f737e"
+    },
+    {
+      "bytes": 579,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-9b1c46bd967e4d7af6cb8a8f75335d3d20695dbb8776f6533e7980c7dcaa8759.json",
+      "sha256": "2435404bcd6128197391f557d4f8b702a4a2de2c58e3c157e9e222ade367a2ea"
+    },
+    {
+      "bytes": 570,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-9bdc8951cd2dc42b3d4b1f5b53a7f7ebf5501faff723d2ff7ff39eecc87e9623.json",
+      "sha256": "dd3519f7f6ce1573273e61bf37dfef3da5639890b610cd825db6e5e046e170e5"
+    },
+    {
+      "bytes": 578,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-acbb91f85b7162dd4c429efe5fdd1052e2d3c37fa7bb69f9215a788e52575367.json",
+      "sha256": "bacb7c0a5a994ade024ecdc4fcb7e3f457a13df308f0cc0e954f4ac2318bab9a"
+    },
+    {
+      "bytes": 569,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-af425149d2968ce28cc73aed79d399f288c78ecffe0d68e1a8e4eea45a2e04f4.json",
+      "sha256": "8cf695da3aed7caa1cfd31997171e90fdbbde87a36e25a6bebcbc9465a07c731"
+    },
+    {
+      "bytes": 575,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-c17e1aee87d61272536431e6b4775c9be96ad162ecc9499649087170fca06d09.json",
+      "sha256": "f31bbf4224d67616d36ee90b73c4e876337611f6b860e822817b8b4483a3008f"
+    },
+    {
+      "bytes": 582,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-ce114284d5d79db47cd712021ee575198c59ab978e89c3d1803cec56ce249cbc.json",
+      "sha256": "6d55756185a5656e08ee4947ddfd02cd37c02809ce0d13e1650ace371563899a"
+    },
+    {
+      "bytes": 574,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-d165324d7be6d68ba54bfd9e90d6037f39a33079d30cc2927d86698bac261587.json",
+      "sha256": "78fcae6cf30036fb163c7e994e075f9020986459e1115c7fbf97e87d3bf9c4e5"
+    },
+    {
+      "bytes": 574,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-efafee8b5b2f32d0e65fd46c5b3df8a411a3b4c2c54ecb17d6377698ea780362.json",
+      "sha256": "c8a79097035fc5c09a96acb0a78b16727439612dc30f797b254ef469bccd5a39"
+    },
+    {
+      "bytes": 570,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-f1bf1e9921d8f1cd33a64d771ab0935f981aab86bdef6a92080202d996e426f8.json",
+      "sha256": "aa7bc8011b519573146e3e6bc6c863c2113dc6cf7f05daa605b56877cb796d16"
+    },
+    {
+      "bytes": 1444,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/runtime-context.json",
+      "sha256": "0e42947a3430a3fd45ecfc67b23cf4caa4210f9d3f50a06bf684959b55e827ae"
+    },
+    {
+      "bytes": 441125,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/source-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-end.json",
+      "sha256": "7f4826750e4271baf130853d79892a46d36984977bf9fa2473ebc2bdbc4dbf52"
+    },
+    {
+      "bytes": 441125,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/source-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-start.json",
+      "sha256": "eabeabec2f70a1d28ac438effff8ad9bb798307c3684bb0218db936aed91ea1a"
+    },
+    {
+      "bytes": 142,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/stdout.log",
+      "sha256": "e195cad52b3cfec0593a9a8a90247c62cdaad097eed2419e8f4a0f65f026dfac"
+    },
+    {
+      "bytes": 1770,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/switch-620979e503d8dd189a56ae489f0af46b4281871a350060e7015e91b2d7c8dffa-evidence.json",
+      "sha256": "bbcfb0ed23e9deba14ee3b259f99eaf119185ca984a337d45a9e3e53a7330e16"
+    },
+    {
+      "bytes": 4115,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/switch-620979e503d8dd189a56ae489f0af46b4281871a350060e7015e91b2d7c8dffa-payload.json",
+      "sha256": "af0dbf51c62c5270980d99269a447f53659f21a57baf5c9f749deb5a7e475f86"
+    },
+    {
+      "bytes": 1771,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/switch-70430980f4b7dfcbaca971f74bab89994c180dc85bbd399e3e18fe96d9a2b4e3-evidence.json",
+      "sha256": "8de370c6c434acd3cbd38f19fddb1754ed49b548b8e46de6712f3dcd7e28cf0a"
+    },
+    {
+      "bytes": 4117,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/switch-70430980f4b7dfcbaca971f74bab89994c180dc85bbd399e3e18fe96d9a2b4e3-payload.json",
+      "sha256": "92de6e9d889f79a0827d4d145e2c8981bc5647bc383530fefe55fc63f01d9147"
+    },
+    {
+      "bytes": 1775,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/switch-87f8ea717069bd5454d964e09191837f55de930ad16464b663c0f1f8e33c4067-evidence.json",
+      "sha256": "f28e7b8324ffa5cae464e1fffc395753219d863bd6d63aa108ea0bcd6217cba2"
+    },
+    {
+      "bytes": 4245,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/switch-87f8ea717069bd5454d964e09191837f55de930ad16464b663c0f1f8e33c4067-payload.json",
+      "sha256": "28933948d1b9e66a56cf025caa08dde9eb1893265567dadeabe1d144b1315b11"
+    },
+    {
+      "bytes": 1779,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/switch-a6bfd3165c832d13d6061cebf5dadce51727b7984525f16e69bf3ab2aa333f5a-evidence.json",
+      "sha256": "c4f1c0cb2a9fd79e597f2123712097fe1b383c017354bfd05b817d7a1eddce5d"
+    },
+    {
+      "bytes": 4253,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/switch-a6bfd3165c832d13d6061cebf5dadce51727b7984525f16e69bf3ab2aa333f5a-payload.json",
+      "sha256": "be20e923f2f79c910976a647195ba83e40c7b8103387dd28b309d918680f44c0"
+    },
+    {
+      "bytes": 1224,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/wait.json",
+      "sha256": "240222fb0fe17af8fd9a2dcdf185d8d2a22363bf908cb268e5d8abcaaaadd866"
+    }
+  ],
+  "job_id": "cuda-switch",
+  "kind": "job-result",
+  "log": {
+    "bytes": 142,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/stdout.log",
+    "sha256": "e195cad52b3cfec0593a9a8a90247c62cdaad097eed2419e8f4a0f65f026dfac"
+  },
+  "obligation_records": [
+    {
+      "bytes": 1770,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/switch-620979e503d8dd189a56ae489f0af46b4281871a350060e7015e91b2d7c8dffa-evidence.json",
+      "sha256": "bbcfb0ed23e9deba14ee3b259f99eaf119185ca984a337d45a9e3e53a7330e16"
+    },
+    {
+      "bytes": 1771,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/switch-70430980f4b7dfcbaca971f74bab89994c180dc85bbd399e3e18fe96d9a2b4e3-evidence.json",
+      "sha256": "8de370c6c434acd3cbd38f19fddb1754ed49b548b8e46de6712f3dcd7e28cf0a"
+    },
+    {
+      "bytes": 1775,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/switch-87f8ea717069bd5454d964e09191837f55de930ad16464b663c0f1f8e33c4067-evidence.json",
+      "sha256": "f28e7b8324ffa5cae464e1fffc395753219d863bd6d63aa108ea0bcd6217cba2"
+    },
+    {
+      "bytes": 1779,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/switch-a6bfd3165c832d13d6061cebf5dadce51727b7984525f16e69bf3ab2aa333f5a-evidence.json",
+      "sha256": "c4f1c0cb2a9fd79e597f2123712097fe1b383c017354bfd05b817d7a1eddce5d"
+    },
+    {
+      "bytes": 1748,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-6b0cefea772e218684745b8d224ee5ee22cc051593694a1cb464f4148bf670b8-evidence.json",
+      "sha256": "f49a4abbbd1175ea774b0d3423652ab23b7f8a52f5818e75473e7d7cb8991af5"
+    },
+    {
+      "bytes": 1747,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-abbc7903ab4911fb2d2d7527ce3fce88a0e76f15ca16f5f7b8b216a00ef2a26e-evidence.json",
+      "sha256": "66c113ac1daec576afe1291a9893421cb30ccf89ad6b9c1d8411fc3ced6594c3"
+    },
+    {
+      "bytes": 1752,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-d3037449ec22cb1d2c94ad23dce9797e5e9e61685746fa7319c0c6f2900d5feb-evidence.json",
+      "sha256": "35174b77c6be55764bfcd3c34da39d7bc4a5a53d549aa53163ecf9d754d1a201"
+    },
+    {
+      "bytes": 1756,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-7f6657729bf23a10a438473ffacf8d8e693e735f57484b58a28506ba050667bb-evidence.json",
+      "sha256": "8473e9982cc85d63c00a44fa7b899fea1674bf5dc1d22be2f3599c0e64e59ae1"
+    },
+    {
+      "bytes": 1745,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-21f736acf95b9d25461b8cbbfd86786d70782dc931150dd7dd779f51421df3f2-evidence.json",
+      "sha256": "9c18470c820562beaf19d9fc0f26b81b6fb0117296c4a1ebd96202452a64575a"
+    },
+    {
+      "bytes": 1744,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-ca0796d4052bfb1cf056502862b551e0ac32eddffb481e5c02d230be0cf00474-evidence.json",
+      "sha256": "8ad6aa881cc73f84673000649247ac200235ac5fa8c471013020dc563f2efcce"
+    },
+    {
+      "bytes": 1749,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-46490dc93ee3de6ff225b4309484e034fa1d46c92b37a30ff7abc51ae29f97dc-evidence.json",
+      "sha256": "9beba2d71eaebd95444016b620d8a5f999b16df40d25e2ab1d3d0ca38b2a5672"
+    },
+    {
+      "bytes": 1753,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-56e34dc84ccadb418d4ff1614a7cd72e0fea10eb6ed80488cb06bffb819e3428-evidence.json",
+      "sha256": "4674b72b44d1d548b9fc2a5d921e79aee1838a4ea19e84b7a9bf1e667b3fa6fb"
+    },
+    {
+      "bytes": 1742,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-9559c6c9383373824230bd16987c2ec4466d0c314a11dc774346f5b439974efc-evidence.json",
+      "sha256": "eb0b92d26f93fa840754ac90a043f3930bfa5e1ea0ee589edc1b06e10399792f"
+    },
+    {
+      "bytes": 1741,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-131b454b71b2169eed234ecb0316879000d566be806082efc6a5206a9888a4c7-evidence.json",
+      "sha256": "48849a72c6dfac579b98918eaff25a6f7725eab5d7bfb5783d9048f19c19c2b3"
+    },
+    {
+      "bytes": 1746,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-5825194d149f1a8fb6ed091a342a5fbcafb03bc544a52ff72fd4b034b4576355-evidence.json",
+      "sha256": "017bdb52e1495be0200cfa243f89bf41e9b507a9dc4c3dbfdf367597e69d22e7"
+    },
+    {
+      "bytes": 1750,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/common-1019d23eda1b8850b2c662edfea6a9101a94a9f5b4f59a534e57bb3ec519d863-evidence.json",
+      "sha256": "3b4d7b1fe0d41d70b29b9813b2fb0badfa8dcabfb2a3b9db0cbf4f37ddd596c1"
+    }
+  ],
+  "outcomes": [
+    {
+      "call": "passed",
+      "case_id": "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[flat]",
+      "evidence": [
+        {
+          "bytes": 571,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-225019716fc636fa07d472117be1ed2c3cc14c237badbc445fcb8b9632641c87.json",
+          "sha256": "b9544faa4fec30ecff407c05c922bbf86a70daae3ec2dbd717e00d41687e6a03"
+        },
+        {
+          "bytes": 574,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-d165324d7be6d68ba54bfd9e90d6037f39a33079d30cc2927d86698bac261587.json",
+          "sha256": "78fcae6cf30036fb163c7e994e075f9020986459e1115c7fbf97e87d3bf9c4e5"
+        },
+        {
+          "bytes": 570,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-f1bf1e9921d8f1cd33a64d771ab0935f981aab86bdef6a92080202d996e426f8.json",
+          "sha256": "aa7bc8011b519573146e3e6bc6c863c2113dc6cf7f05daa605b56877cb796d16"
+        }
+      ],
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    {
+      "call": "passed",
+      "case_id": "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[per]",
+      "evidence": [
+        {
+          "bytes": 573,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-67848e94c33d33f5b6f3522a3ac558d26fae04a3f7edfc72b5de8da331e2a1cb.json",
+          "sha256": "356e08870e5fc1635d63565b0122e43c40eb229cfbf6d377afff61422b12f1ab"
+        },
+        {
+          "bytes": 570,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-9bdc8951cd2dc42b3d4b1f5b53a7f7ebf5501faff723d2ff7ff39eecc87e9623.json",
+          "sha256": "dd3519f7f6ce1573273e61bf37dfef3da5639890b610cd825db6e5e046e170e5"
+        },
+        {
+          "bytes": 569,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-af425149d2968ce28cc73aed79d399f288c78ecffe0d68e1a8e4eea45a2e04f4.json",
+          "sha256": "8cf695da3aed7caa1cfd31997171e90fdbbde87a36e25a6bebcbc9465a07c731"
+        }
+      ],
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    {
+      "call": "passed",
+      "case_id": "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[sequence-per]",
+      "evidence": [
+        {
+          "bytes": 578,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-912a1665511e3cd6220c4fedc3c110dc4f7a672e4dc6a4fa7c8feaa601288924.json",
+          "sha256": "4562a9155826ea340a240447c79851e71ec73eee18d3b846c446555d309f737e"
+        },
+        {
+          "bytes": 579,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-9b1c46bd967e4d7af6cb8a8f75335d3d20695dbb8776f6533e7980c7dcaa8759.json",
+          "sha256": "2435404bcd6128197391f557d4f8b702a4a2de2c58e3c157e9e222ade367a2ea"
+        },
+        {
+          "bytes": 582,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-ce114284d5d79db47cd712021ee575198c59ab978e89c3d1803cec56ce249cbc.json",
+          "sha256": "6d55756185a5656e08ee4947ddfd02cd37c02809ce0d13e1650ace371563899a"
+        }
+      ],
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    {
+      "call": "passed",
+      "case_id": "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[sequence]",
+      "evidence": [
+        {
+          "bytes": 578,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-acbb91f85b7162dd4c429efe5fdd1052e2d3c37fa7bb69f9215a788e52575367.json",
+          "sha256": "bacb7c0a5a994ade024ecdc4fcb7e3f457a13df308f0cc0e954f4ac2318bab9a"
+        },
+        {
+          "bytes": 575,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-c17e1aee87d61272536431e6b4775c9be96ad162ecc9499649087170fca06d09.json",
+          "sha256": "f31bbf4224d67616d36ee90b73c4e876337611f6b860e822817b8b4483a3008f"
+        },
+        {
+          "bytes": 574,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/report-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-efafee8b5b2f32d0e65fd46c5b3df8a411a3b4c2c54ecb17d6377698ea780362.json",
+          "sha256": "c8a79097035fc5c09a96acb0a78b16727439612dc30f797b254ef469bccd5a39"
+        }
+      ],
+      "setup": "passed",
+      "teardown": "passed"
+    }
+  ],
+  "process_records": [
+    {
+      "bytes": 26226,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/process-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-end.json",
+      "sha256": "3efbe8e878a9cb6266beb698fc2f618b49554d8b7a255949e317326fe4fc5977"
+    },
+    {
+      "bytes": 7911,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/process-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-start.json",
+      "sha256": "d62a571b083ae0a99a6122625a2c657a3676519ce6fb21f0e714cebf99bc7bff"
+    }
+  ],
+  "reason": "",
+  "schema": "bac-hardware-v1",
+  "signal": 0,
+  "source_witnesses": [
+    {
+      "bytes": 441125,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/source-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-end.json",
+      "sha256": "7f4826750e4271baf130853d79892a46d36984977bf9fa2473ebc2bdbc4dbf52"
+    },
+    {
+      "bytes": 441125,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/source-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-start.json",
+      "sha256": "eabeabec2f70a1d28ac438effff8ad9bb798307c3684bb0218db936aed91ea1a"
+    }
+  ],
+  "spec": {
+    "bytes": 14887,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-switch-01/spec.json",
+    "sha256": "6203b38b80b5a281bfd86ff207663fec32ce51ffd0b408149bcb537b82a3e4d8"
+  },
+  "start": "2026-11-27T20:28:38.000785Z"
+}

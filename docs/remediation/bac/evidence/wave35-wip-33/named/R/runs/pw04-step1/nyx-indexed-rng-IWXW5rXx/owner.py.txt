@@ -1,0 +1,81 @@
+"""Inspect actual nondefault-device storage/completion for the four replay families."""
+import os, sys, json, hashlib, time, random
+from pathlib import Path
+import numpy as np
+import torch
+from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
+from townlet.exploration.rng_custody import process_rng_domain
+src=Path.cwd()
+sys.path.insert(0,str(src/'tests/test_townlet/regressions/bac'))
+from test_replay_cuda_producer import _owner,_rows,_push,_request
+from test_replay_rng_custody import _options,_episode,_sequence_request
+family=sys.argv[1]
+output=Path(sys.argv[2]); assert not torch.cuda.is_initialized()
+index=int(sys.argv[3])
+target=torch.device('cuda',index)
+if family in ('flat','per'):
+    owner=_owner(family,target)
+elif family=='sequence':
+    owner=SequentialReplayBuffer.for_replay(8,target,options=_options(),action_dim=2,legality_mode='captured')
+else:
+    assert family=='sequence-per'
+    owner=SequentialReplayBuffer.for_prioritized_replay(8,target,options=_options(),action_dim=2,legality_mode='captured',alpha=.6,beta=.4,beta_annealing=False,beta_vector_tick_horizon=100,current_vector_tick=0,rng=np.random.default_rng(911),origin='authored')
+assert not torch.cuda.is_initialized()
+torch.cuda.init()
+torch.cuda.set_device(0)
+torch.cuda.manual_seed_all(1234)
+torch.random.default_generator.manual_seed(813)
+random.seed(712);np.random.seed(946)
+from torch.utils._python_dispatch import TorchDispatchMode
+from torch.utils._pytree import tree_leaves
+class Observe(TorchDispatchMode):
+    def __init__(self):
+        super().__init__()
+        self.observed=[]
+    def __torch_dispatch__(self,func,types,args=(),kwargs=None):
+        result=func(*args,**(kwargs or {}))
+        ids=sorted({x.device.index for x in tree_leaves((args,kwargs,result)) if isinstance(x,torch.Tensor) and x.device.type=='cuda'})
+        if ids:self.observed.append([str(func),ids])
+        return result
+def sha(data):return hashlib.sha256(data).hexdigest()
+def state():
+    ns=np.random.get_state()
+    return dict(python=sha(repr(random.getstate()).encode()),numpy=sha(repr((ns[0],ns[2:])).encode()+ns[1].tobytes()),
+                cpu=sha(torch.get_rng_state().numpy().tobytes()),cuda=[sha(t.numpy().tobytes()) for t in torch.cuda.get_rng_state_all()])
+def run_phase(name,fn):
+    calls=[]
+    def observe(frame,event,arg):
+        if event=='call' and frame.f_globals.get('__name__')=='torch.cuda' and frame.f_code.co_name=='synchronize':
+            dev=frame.f_locals['device']
+            calls.append(int(dev) if isinstance(dev,int) else torch.device(dev).index)
+    before=state()
+    sys.setprofile(observe)
+    observer=Observe();start=time.monotonic_ns()
+    try:
+        with observer:out=fn()
+    finally:sys.setprofile(None)
+    after=state()
+    phases[name]=dict(before=before,after=after,completed=calls,dispatch=observer.observed,start_ns=start,end_ns=time.monotonic_ns())
+    assert torch.cuda.current_device()==0 and calls==[index] and observer.observed and all(ids==[index] for _,ids in observer.observed)
+    return out
+phases={}
+if family in ('flat','per'):
+    run_phase('store',lambda:_push(owner,_rows(),recorded=True))
+    retained=owner.observations
+    req=_request(family)
+else:
+    epi={**_episode(),'rewards_extrinsic':None,'rewards_intrinsic':None,'rewards_shaping':None}
+    run_phase('store',lambda:owner.store_captured_episode(epi,next_action_masks=torch.ones(3,2,dtype=torch.bool),legality_recorded=torch.ones(3,dtype=torch.bool)))
+    retained=owner.episodes[0]['observations'];req=_sequence_request()
+assert retained.device==target
+saved=run_phase('serialize',owner.serialize)
+material=run_phase('prepare',lambda:owner.prepare_serialized(saved,expected_obs_dim=retained.shape[-1],lineage=None))
+run_phase('install',lambda:owner.load_prepared(material,lineage=None))
+sample=run_phase('sample',lambda:owner.sample_batch(req,lineage=None))
+assert sample.observations.device==target
+assert all(phases[k]['before']==phases[k]['after'] for k in ('store','serialize','prepare','install'))
+domain=process_rng_domain()
+members=domain._members[owner.rng_participant].cuda_devices
+assert members==(index,)
+report=dict(family=family,pid=os.getpid(),birth=Path('/proc/self/stat').read_text().rsplit(')',1)[1].split()[19],manifest=sha((src.parent/'candidate.json').read_bytes()),tree=(src.parent/'source-tree').read_text().strip(),actual_current=0,storage=str(retained.device),output=str(sample.observations.device),physical=[str(torch.cuda.get_device_properties(i).uuid) for i in range(torch.cuda.device_count())],rows=retained.cpu().tolist(),sample=sample.observations.cpu().tolist(),phases=phases,member_devices=members,source=sha(Path(__file__).read_bytes()),observed_storage_completion=phases['store']['completed']==[index],selector=str(target),constructor_cold=True,scope='Physical GPU placement and delegated synchronization inventory on an explicitly warmed runtime. Sample RNG deltas retained by phase.')
+with output.open('x') as f:json.dump(report,f,indent=2)

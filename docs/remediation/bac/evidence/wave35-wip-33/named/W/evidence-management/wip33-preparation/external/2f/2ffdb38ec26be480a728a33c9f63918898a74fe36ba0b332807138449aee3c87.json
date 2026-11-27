@@ -1,0 +1,60 @@
+{
+  "outer_lock_at_runner_return": {
+    "parent_pid": 1547492,
+    "parent_argv": [
+      "flock",
+      "-x",
+      "/tmp/hamlet-bac-nyx-gpu-schedule.lock",
+      "taskset",
+      "-c",
+      "0-7",
+      "python3",
+      "runs/pw04-step1/nyx-formal-switch-cross-8DTvn8UR/execute.py",
+      "cross-02",
+      "cuda-cross-device"
+    ],
+    "kernel_lock_lines": [
+      "1: FLOCK  ADVISORY  WRITE 1547492 00:2b:16266090 0 EOF",
+      "1: -> FLOCK  ADVISORY  WRITE 1551623 00:2b:16266090 0 EOF"
+    ]
+  },
+  "duty": "cuda-cross-device",
+  "status": "producer complete; independent P4 required",
+  "candidate": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-02/candidate.json",
+    "bytes": 774564,
+    "sha256": "72c4592e819f39d3e011a48e07f67b6d76ef557e3650028c7aa4b308f810fae5"
+  },
+  "grant": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-02/grant.json",
+    "bytes": 441734,
+    "sha256": "e0c3574cc079716ad5ec2bccd7a7a776df7cf1cbda99da7899e85e90dc6c5e28"
+  },
+  "allocation": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-02/allocation.json",
+    "bytes": 1169,
+    "sha256": "dfb075521c1a430b865ca598370b76e0e1cfa92b29663e5e99ef7d172b7dde40"
+  },
+  "spec": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/spec.json",
+    "bytes": 30018,
+    "sha256": "691af14d49d2aac9d11a2ddc03e425c05ef1a2fdfe7c0ebac45bf5470f98d1d1"
+  },
+  "custody": {
+    "bytes": 5828,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/controller-cross-02/capture-custody.json",
+    "sha256": "90cb4e9bebafc7055b3e042e3001c508d121596d98734e66324f4c14cd3c76a1"
+  },
+  "job_id": "cuda-cross",
+  "tree": "159144c79eb6666753154701da8e94a58a57a467",
+  "result": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-02/cuda-cross/result.json",
+    "bytes": 161853,
+    "sha256": "b28d904708bb64f5ec8708a3fe00fcfe86a910778a3c8144899315ae02b51d0a"
+  },
+  "seal": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-02/seal.json",
+    "bytes": 543481,
+    "sha256": "3ee9b28bbd3f2c87ad90267096c8246ef7fdf16ba5047160621ba5362fefce12"
+  }
+}

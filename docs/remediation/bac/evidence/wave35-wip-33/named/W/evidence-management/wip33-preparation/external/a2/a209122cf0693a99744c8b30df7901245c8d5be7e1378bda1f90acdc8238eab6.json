@@ -1,0 +1,20 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk/runtime/bin/hardware-python",
+    "-B",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/tools/bac_hardware/run_bac_hardware_v1.py",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-02/spec.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/controller-h4-02/capture-custody.json",
+    "c9f4ad21a6a54cfe01fed9fa8bd4305ef03997afb4dfc1c99789d4d375356d3d",
+    "5706"
+  ],
+  "start": "2026-11-27T20:18:50.177540+00:00",
+  "end": "2026-11-27T20:18:59.650496+00:00",
+  "pid": 1519068,
+  "code": 1,
+  "log": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/dispatch-h4-02/runner.log",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

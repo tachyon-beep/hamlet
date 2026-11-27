@@ -1,0 +1,445 @@
+{
+  "attempt_id": "cross-01",
+  "authorized_devices": [
+    "GPU-6198007d-505f-920d-088c-957818fc0988",
+    "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "authorized_root": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source",
+  "dependencies": {
+    "bytes": 5985,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/environment.json",
+    "sha256": "a22c87cdf8e364e4dc7ddb335b15b712c86dc6ab64f175b79dd26131b0593122"
+  },
+  "interpreter": {
+    "bytes": 31594624,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "sha256": "318659dbea813cd6c0fc7f5f6b5599611e3138fa9002fb58f8beb19cc3973ecf"
+  },
+  "jobs": [
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+        "-B",
+        "-c",
+        "import os; os.sched_setaffinity(0,{0, 1, 2, 3}); assert os.sched_getaffinity(0)=={0, 1, 2, 3}; print((\"BAC_JOB_AFFINITY\",os.getpid(),sorted(os.sched_getaffinity(0))),flush=True); import random,sys,numpy,torch,pytest; random.seed(0); numpy.random.seed(0); torch.random.default_generator.manual_seed(0); torch.cuda.manual_seed_all(0); torch.set_num_interop_threads(1); raise SystemExit(pytest.main(sys.argv[1:]))",
+        "-c",
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/pyproject.toml",
+        "--rootdir",
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source",
+        "-o",
+        "addopts=",
+        "-p",
+        "no:cacheprovider",
+        "-p",
+        "bac_hardware_identity_v1",
+        "-q",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-flat]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-flat]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-flat]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-flat]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-flat]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-flat]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence-per]",
+        "--bac-identity-policy",
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/policy.json",
+        "--bac-identity-policy-sha256",
+        "766c0a54c52384c3ab21dd77192d06b284663e27f03d4b4d7fc2f9267b24c146"
+      ],
+      "budget": {
+        "cpu_slots": 4,
+        "ram_bytes": 3221225472,
+        "scratch_bytes": 536870912,
+        "scratch_inodes": 4096
+      },
+      "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source",
+      "devices": [
+        {
+          "gpu_uuid": "GPU-6198007d-505f-920d-088c-957818fc0988",
+          "isolation": "physical-exclusive",
+          "logical_index": 0,
+          "mapping_provenance": {
+            "bytes": 1259,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/measured-environment.json",
+            "sha256": "8b251dbe583579203caf1225653fe32794f88b076d7001f025cf6406b04b7052"
+          },
+          "mig_uuid": null,
+          "model": "NVIDIA GeForce RTX 4060 Ti",
+          "physical_parent_uuid": "GPU-6198007d-505f-920d-088c-957818fc0988",
+          "vram_bytes": 16724393984
+        },
+        {
+          "gpu_uuid": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+          "isolation": "physical-exclusive",
+          "logical_index": 1,
+          "mapping_provenance": {
+            "bytes": 1259,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/measured-environment.json",
+            "sha256": "8b251dbe583579203caf1225653fe32794f88b076d7001f025cf6406b04b7052"
+          },
+          "mig_uuid": null,
+          "model": "NVIDIA GeForce RTX 4060 Ti",
+          "physical_parent_uuid": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+          "vram_bytes": 16724393984
+        }
+      ],
+      "environment": {
+        "CUDA_VISIBLE_DEVICES": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+        "GIT_CONFIG_COUNT": "2",
+        "GIT_CONFIG_KEY_0": "index.threads",
+        "GIT_CONFIG_KEY_1": "core.preloadIndex",
+        "GIT_CONFIG_VALUE_0": "1",
+        "GIT_CONFIG_VALUE_1": "false",
+        "LC_ALL": "C",
+        "MKL_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "OMP_THREAD_LIMIT": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "PATH": "/usr/bin:/bin",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "PYTHONHASHSEED": "0",
+        "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/src",
+        "PYTORCH_NVML_BASED_CUDA_CHECK": "1",
+        "TMPDIR": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/scratch/cross-01/cuda-cross"
+      },
+      "id": "cuda-cross",
+      "interpreter": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+      "obligations": [
+        {
+          "contract": {
+            "bytes": 4086,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/process-custody.json",
+            "sha256": "22d0e1e8a140a07c013d4dfdd2c67aca16955663ad867970eb1ee3bf55fa88df"
+          },
+          "evidence_class": "cpu",
+          "id": "process-custody",
+          "kind": "process-custody",
+          "minimum_devices": 0,
+          "required_cases": [
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence-per]"
+          ],
+          "validator": {
+            "bytes": 182260,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+            "sha256": "8d4adad23b2c305ca60d17cbf7d513833cd36ce69667858adba035379a796e0d"
+          }
+        },
+        {
+          "contract": {
+            "bytes": 4085,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/required-cases.json",
+            "sha256": "76221e43fe26eba340b94ce9b23db438203998c0fa7e53b92053d3a0b97f70fc"
+          },
+          "evidence_class": "cpu",
+          "id": "required-cases",
+          "kind": "required-cases",
+          "minimum_devices": 0,
+          "required_cases": [
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence-per]"
+          ],
+          "validator": {
+            "bytes": 182260,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+            "sha256": "8d4adad23b2c305ca60d17cbf7d513833cd36ce69667858adba035379a796e0d"
+          }
+        },
+        {
+          "contract": {
+            "bytes": 4084,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/source-freeze.json",
+            "sha256": "cb49ad3d58507f820f8f2f2867214bb1f7e1909f7723ff9595e1c2dee8f94b53"
+          },
+          "evidence_class": "cpu",
+          "id": "source-freeze",
+          "kind": "source-freeze",
+          "minimum_devices": 0,
+          "required_cases": [
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence-per]"
+          ],
+          "validator": {
+            "bytes": 182260,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+            "sha256": "8d4adad23b2c305ca60d17cbf7d513833cd36ce69667858adba035379a796e0d"
+          }
+        },
+        {
+          "contract": {
+            "bytes": 4102,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/switch/case-contract.json",
+            "sha256": "513529a529b3e976fc39b14ff84f2e15e91da6cb32bdb0eb5ec8a436110ec55f"
+          },
+          "evidence_class": "real-cuda",
+          "id": "cuda-cross-device",
+          "kind": "cuda-cross-device",
+          "minimum_devices": 2,
+          "required_cases": [
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-flat]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-per]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence]",
+            "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence-per]"
+          ],
+          "validator": {
+            "bytes": 182260,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+            "sha256": "8d4adad23b2c305ca60d17cbf7d513833cd36ce69667858adba035379a796e0d"
+          }
+        }
+      ],
+      "output": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-01/cuda-cross",
+      "prerequisites": [
+        {
+          "bytes": 3610,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/validators.json",
+          "sha256": "7e42ce3f306bfeabce47e2cbe74fa958b621be67a1bbc30166dd527b5e0df88e"
+        }
+      ],
+      "profile": "cuda",
+      "required_collected_ids": [
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-flat]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-flat]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-flat]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-flat]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-flat]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-flat]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-per]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence]",
+        "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence-per]"
+      ],
+      "roles": [
+        {
+          "count": 1,
+          "cpu_reservation_basis": "accepted-case-contract",
+          "cpu_reservation_evidence": {
+            "bytes": 448834,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/cpu-bound.json",
+            "sha256": "0f777d8d64ba894520d95a01adafa0effa72ec1530b4ab41bf3008b53f88d859"
+          },
+          "cuda_policy": "real-work",
+          "debug": true,
+          "id": "controller",
+          "inter_op": 1,
+          "intra_op": 1,
+          "observer": "work",
+          "peak_cpu_slots": 4,
+          "replacement_limit": 0,
+          "role": "controller",
+          "torch_policy": "work"
+        }
+      ],
+      "scratch": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/scratch/cross-01/cuda-cross",
+      "seed": {
+        "cuda": [
+          0,
+          0
+        ],
+        "numpy": 0,
+        "policy": "explicit",
+        "python": 0,
+        "torch": 0
+      },
+      "serialization_domains": [
+        "nyx-bac-dual-physical"
+      ],
+      "termination_grace_seconds": 5,
+      "timeout_seconds": 300,
+      "timing": "ordinary",
+      "timing_contract": [],
+      "xdist_workers": 0
+    }
+  ],
+  "kind": "admission-request",
+  "lease_root": "/home/john/hamlet/runs/nyx-bac-hardware-leases",
+  "minimum": {
+    "cpu_slots": 4,
+    "ram_bytes": 3221225472,
+    "scratch_bytes": 536870912,
+    "scratch_inodes": 4096
+  },
+  "output_root": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output",
+  "profile": "cuda",
+  "requested_job_concurrency": 1,
+  "requested_visibility": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+  "reserve": {
+    "cpu_slots": 1,
+    "ram_bytes": 2147483648,
+    "scratch_bytes": 1073741824,
+    "scratch_inodes": 4096
+  },
+  "schema": "bac-hardware-v1",
+  "scratch_root": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/scratch",
+  "source_freeze": {
+    "bytes": 839,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/freeze.json",
+    "sha256": "6f689e871c88640c723c225468fef3819fae88d6cb8949834279deee53da89a5"
+  },
+  "tools": [
+    {
+      "name": "protocol",
+      "reference": {
+        "bytes": 36271,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/bac_hardware_protocol_v1.py",
+        "sha256": "3d92638cd7fde0af2852d508b9ed7952d38430d4d9c013b7c102f0b8225f5ad7"
+      }
+    },
+    {
+      "name": "capture",
+      "reference": {
+        "bytes": 75065,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/capture_bac_hardware_v1.py",
+        "sha256": "1be0ef94b0dd24d97729d3066d1772bdd4c45c0d2dbc3168878eb3435959e9e6"
+      }
+    },
+    {
+      "name": "runner",
+      "reference": {
+        "bytes": 160766,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/run_bac_hardware_v1.py",
+        "sha256": "0d1a7f547dc50f5d66e76d840cc93def14907cbf3f89a452f200f68209ad0bc0"
+      }
+    },
+    {
+      "name": "identity",
+      "reference": {
+        "bytes": 73846,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/bac_hardware_identity_v1.py",
+        "sha256": "22a28b17547363b41f41244b0e199fa54dd1c9491034cae3504ec75b316332fe"
+      }
+    },
+    {
+      "name": "verifier",
+      "reference": {
+        "bytes": 182260,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+        "sha256": "8d4adad23b2c305ca60d17cbf7d513833cd36ce69667858adba035379a796e0d"
+      }
+    },
+    {
+      "name": "children-verifier",
+      "reference": {
+        "bytes": 79319,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/verify_bac_hardware_children_v1.py",
+        "sha256": "ecc7b3c32716adfb19bf8e115f835dffb12468549d877561079db57a8a37e83c"
+      }
+    }
+  ]
+}

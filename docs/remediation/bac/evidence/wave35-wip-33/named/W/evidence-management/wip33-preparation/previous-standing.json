@@ -1,0 +1,121 @@
+{
+  "candidate_tree": "ef135eec0bbd57c3fc234dac4d7e5cf4d7461766",
+  "external_originals": [],
+  "named_inputs": [
+    {
+      "bytes": 234990,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/candidate.json",
+      "root": "R",
+      "sha256": "2d96c6853f68fea16cd2b34de0e8dc5a0c245c31ce0d6a405cd9a170af3c9bb8"
+    },
+    {
+      "bytes": 1380,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/check-source.py",
+      "root": "R",
+      "sha256": "b5ed5efdd69d2a1c7a7ce4b1ade67ff82213cc346087c493c6cab1a8f179d7d2"
+    },
+    {
+      "bytes": 648,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/controller.json",
+      "root": "R",
+      "sha256": "5cc7912c8ca58150327b84f8a78731c59a18090c525f1df189ba9a71560cfa2e"
+    },
+    {
+      "bytes": 250,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/end.json",
+      "root": "R",
+      "sha256": "56089d19e483f65cbe8dad46f55e48f9e5e8499f652c134bab14ee1bea8aa4d6"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/gw0.json",
+      "root": "R",
+      "sha256": "dbfa3892da802a7335da02b755fb65ddbda58c2fc105e9a5a196877920104529"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/gw1.json",
+      "root": "R",
+      "sha256": "19780b73add25bb476033dd8875388b1c77ebd302d245de96ceca37ce50f3b06"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/gw2.json",
+      "root": "R",
+      "sha256": "531708b70b1fa329ed2d2b104d5a4d2eb3b5e1540f43e17317ecd76942010b1a"
+    },
+    {
+      "bytes": 642,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/gw3.json",
+      "root": "R",
+      "sha256": "9d3379123e6a5c9be15ba69abca5ee021ff64917710f0ee47f009dab453122f2"
+    },
+    {
+      "bytes": 1364,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/identify-controls.py",
+      "root": "R",
+      "sha256": "f75c27e29a1ecd192922c14128c3861c83b862b40dd08580a6c6d884caafd0c9"
+    },
+    {
+      "bytes": 22877,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/log",
+      "root": "R",
+      "sha256": "f2733401c26c3b1a3ef600a3891efc03a367b1532d158f40a35f45e5a444cac6"
+    },
+    {
+      "bytes": 37889,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/matched-controls.json",
+      "root": "R",
+      "sha256": "f6196391befa0c2359bdf5683b997067ef717f94d5fc99da0f30dfe748675014"
+    },
+    {
+      "bytes": 1230,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/pw04_process_probe.py",
+      "root": "R",
+      "sha256": "bc579d7d8c2c1c95338844db512526177346f18ca98dfd9e99d68a8ad2499bf0"
+    },
+    {
+      "bytes": 609,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/queued.json",
+      "root": "R",
+      "sha256": "da2a6076c5933faa9c51aa83f1937641537e7bbe3cb5544e66a9ebdaa9fb4f4b"
+    },
+    {
+      "bytes": 7396,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/reconciliation.json",
+      "root": "R",
+      "sha256": "9af64b6cf916e21c30876326c4b2b8fcb19a3ee011f294c5ae8e6ba17b189638"
+    },
+    {
+      "bytes": 1991436,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/result.xml",
+      "root": "R",
+      "sha256": "d216846579bbb6873f9b02d1690933cbe775825b6865672b238646feb04ff947"
+    },
+    {
+      "bytes": 1493,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/run.py",
+      "root": "R",
+      "sha256": "0cb7bd032e1e8366044136d6543402f5e37cf05543e16423721b9d7f9363ff51"
+    },
+    {
+      "bytes": 454,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/source-postflight.json",
+      "root": "R",
+      "sha256": "2321ab51bfaf8ce4c279f176523807f65e776d782842666df0a1d43cfdeb913e"
+    },
+    {
+      "bytes": 1003,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/start.json",
+      "root": "R",
+      "sha256": "9c333b519d3dc7d5b9d498a919484836accecb6d141d9e40692e31c36f59557c"
+    },
+    {
+      "bytes": 3704,
+      "path": "runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/standing-cpu/verify.py",
+      "root": "R",
+      "sha256": "fa68a5ae1e38633744bf58ff76c52f118e4fb7a3461b513bcaece1718addbee9"
+    }
+  ],
+  "scope": "WIP32 standing CPU completed after its freeze. 11,469 passed, 38 skipped and one failed. All 11,492 shared broad cases had the same outcome."
+}

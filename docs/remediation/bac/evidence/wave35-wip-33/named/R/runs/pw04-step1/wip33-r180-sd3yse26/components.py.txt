@@ -1,0 +1,53 @@
+from packet import *
+data=Path('/mnt/recovery/hamlet-bac-nyx-20261128')
+early=p/'nyx-priority-policy-Rg0WjE7o';integrated=data/'nyx-recovery-volume-POHmxC6j'
+t=tree(integrated);final=tree(source_dir)
+cs=[]
+def filetree(directory,excluded=()):
+    if not directory.exists():return []
+    return [f for f in directory.rglob('*') if f.is_file() and not f.is_symlink() and not any(a in {'__pycache__',*excluded} for a in f.relative_to(directory).parts)]
+def add(n,ct,scope,ff):cs.append(component(n,ct,scope,ff))
+def suite(base,folder,scope,files):
+    return [base/'candidate.json',*leaf(folder,files)]
+stand_list='run.py queued.json start.json end.json check-source.py source-postflight.json verify.py reconciliation.json identify-controls.py matched-controls.json log result.xml pw04_process_probe.py controller.json gw0.json gw1.json gw2.json gw3.json'.split()
+def standard(directory):return suite(directory,directory/'standing-cpu','',stand_list)
+delta=read(early/'standing-cpu/reconciliation.json')
+assert delta['counts']=={'passed':11469,'skipped':38,'failure':1} and not delta['changed_outcomes']
+add('previous-standing',tree(early),'WIP32 standing CPU completed after its freeze. 11,469 passed, 38 skipped and one failed. All 11,492 shared broad cases had the same outcome.',standard(early))
+b=integrated/'broad-attempt-02';log=read(b/'broad-reconciliation.json')
+assert log['counts']=={'passed':11569,'skipped':28} and not log['first_exception_groups']
+assert read(b/'broad-process-verification.json')['tree']==t
+files=leaf(b,'broad.xml broad.log coverage.json broad-start.json broad-end.json broad-reconciliation.json broad-process-verification.json junit-first-exceptions.tsv junit-exception-groups.tsv candidate.json source-tree run-broad.py verify-broad-processes.py reconcile-terminal-v2.py'.split())+filetree(b/'broad-process-probe')
+launch=p/integrated.name
+add('integrated-broad',t,'Broad CPU on c007. Four workers, 11,569 passed and 28 skipped at 89.3451% coverage. The first launcher stopped before pytest at a path-expression error. The terminal attempt used a fresh directory.',[*files,integrated/'run-broad.py',launch/'qualify.py',launch/'retry-broad.py',launch/'preflight-launcher.json',launch/'environment.json'])
+cold=read(integrated/'cold-summary.json');assert len(cold['jobs'])==15 and all(j['verifier_exit']==0 for j in cold['jobs'])
+files=leaf(integrated,'candidate.json cold-spec.json cold-summary.json cold-launch.log check-cold.py recheck-owners.py check-owner-criteria.py owner-criterion-cases.json run-seven-isolated-poison.py'.split())
+for n in ('cold','serial-adam-observations','direct-fault-controls','ci-static','local-service','oracle-current','cpu-perf','seven-poison'):
+    files+=filetree(integrated/n,('objects','tmp'))
+files+=list(integrated.glob('*-verify.log'))
+for n in ('identity.json','run-lanes.py','launch.log'):files.append(integrated/'standalone-lanes'/n)
+files+=filetree(integrated/'standalone-lanes/recipes')
+add('integrated-owner-and-cold',t,'Six guards, 15 cold selections, six serial Adam processes, three direct fault controls, seven isolated poison roles, six standalone lane recipes and the separate source-specific owner runs on c007. Overlapping tests retain their individual identities.',files)
+controls=['nyx-mixed-sampling-1mhaoi8y','nyx-mixed-row-repair-64su1af7','nyx-mixed-batch-transport-9mthme0n','nyx-mixed-row-final-1fq377nb']
+for idx,n in enumerate(controls):
+    folder=p/n;ct=t if idx==0 else read(folder/'identity.json')['tree']
+    files=leaf(folder,'identity.json repair.patch regression.txt freeze.py owner.py run.py cpu.py check-statics.py astra-review.json test_bound_rows.py base.log base.xml repair.log repair.xml'.split())
+    for sub in ('attempt-01','cpu-attempt-01','cpu-attempt-02','paired-controls','independent-physical','static'):
+        files+=filetree(folder/sub,('mypy-cache',))
+    add('mixed-row-'+str(idx),ct,[
+        'Uninstrumented original failure on both public APIs in standalone and nested flat and prioritized sampling on c007.',
+        'First changed source. Public adapter passed and typed transport failed the common-device requirement. The initial external pytest selection imported the primary checkout. The separately identified retry asserted actual import identity.',
+        'Second changed source. All physical cases passed and mypy rejected the inferred mixed dictionary values.',
+        'Final typed fix. Four causal regression cases, 1,040 passing and five skipped owner tests, eight physical API cases, paired all-field and RNG comparisons, static controls and independent review.'][idx],files)
+schedule=p/'nyx-dedicated-schedule-6cb0hl59/schedule.json'
+formal=data/'nyx-formal-h4-EzsJ5Hlk-numpy'
+for folder, attempts, name,scope in [(formal,['h4-01','h4-02','h4-03','h4-04'],'original-formal-switch','Earlier source with c007 product bytes. Retains three failed attempts and successful per-obligation P4. Original P4 incorrectly classified the successful aggregate as unrun.')]:
+    ct=read(folder/'identity.json')['tree']
+    files=leaf(folder,['identity.json','candidate.json'])+[schedule]
+    for aid in attempts:
+        for rel in ['admission/'+aid,'controller-'+aid,'capture-'+aid,'dispatch-'+aid,'output/'+aid]:
+            files+=filetree(folder/rel)
+    files+=filetree(p/'nyx-independent-switch-IFgX9Bpl')+leaf(p/'nyx-formal-h4-EzsJ5Hlk',['producer-handoff.json','execute.py','runtime-v2.py','prepare.py','freeze-numpy.py'])
+    add(name,ct,scope,files)
+write(stage/'base-components.json',cs)
+print(len(cs),sum(len(read(path(c))['named_inputs']) for c in cs))

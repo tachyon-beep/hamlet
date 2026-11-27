@@ -1,0 +1,25 @@
+{
+  "root": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "manifest": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+  "workers": 1,
+  "output": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/seven-poison/c1-poison-child-false-parent-true",
+  "jobs": [
+    {
+      "name": "c1-poison-child-false-parent-true",
+      "args": [
+        "-m",
+        "pytest",
+        "tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py::test_child_false_outer_true_preserves_bank_health",
+        "--no-cov",
+        "-p",
+        "no:cacheprovider",
+        "-p",
+        "no:benchmark",
+        "-p",
+        "bac_source_identity",
+        "-q",
+        "--basetemp=/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/seven-poison/c1-poison-child-false-parent-true-scratch"
+      ]
+    }
+  ]
+}

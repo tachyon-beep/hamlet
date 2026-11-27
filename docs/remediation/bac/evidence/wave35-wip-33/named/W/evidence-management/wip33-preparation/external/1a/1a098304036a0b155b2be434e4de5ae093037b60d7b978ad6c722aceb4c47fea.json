@@ -1,0 +1,68 @@
+{
+  "attempt_id": "h4-03",
+  "collected_ids": [],
+  "command": {
+    "bytes": 3219,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-03/cuda-switch/command.json",
+    "sha256": "1c759835ffac3a8cbf9f96ca6a37e408e3c65a42564d6e18b3835b9ceb609785"
+  },
+  "disposition": "completed-failed",
+  "elapsed_ns": {
+    "reason": "",
+    "state": "measured",
+    "value": 6533074022
+  },
+  "end": {
+    "reason": "",
+    "state": "measured",
+    "value": "2026-11-27T20:21:20.942622Z"
+  },
+  "exit_code": 3,
+  "inventory": [
+    {
+      "bytes": 3219,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-03/cuda-switch/command.json",
+      "sha256": "1c759835ffac3a8cbf9f96ca6a37e408e3c65a42564d6e18b3835b9ceb609785"
+    },
+    {
+      "bytes": 1913,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-03/cuda-switch/launch.json",
+      "sha256": "8c53ae846faa72130910878d3814132e7b79ba44510a52306f214b6617c34407"
+    },
+    {
+      "bytes": 1404,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-03/cuda-switch/runtime-context.json",
+      "sha256": "f059420184a53c1ac6ed900710cff7f52df4768dbc122fa05d9033450979c508"
+    },
+    {
+      "bytes": 3527,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-03/cuda-switch/stdout.log",
+      "sha256": "18dba7a672070442336aed8be39f1889727676c21570326a32bc70318754406e"
+    },
+    {
+      "bytes": 1196,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-03/cuda-switch/wait.json",
+      "sha256": "9fc2886436cba8cbbdf18bf384fbc4a9d01f1e3601e57f115c4b7a20c63cf4ae"
+    }
+  ],
+  "job_id": "cuda-switch",
+  "kind": "job-result",
+  "log": {
+    "bytes": 3527,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-03/cuda-switch/stdout.log",
+    "sha256": "18dba7a672070442336aed8be39f1889727676c21570326a32bc70318754406e"
+  },
+  "obligation_records": [],
+  "outcomes": [],
+  "process_records": [],
+  "reason": "command failed; evidence incomplete: unreadable/unsafe reference: /mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-03/cuda-switch/completion.json",
+  "schema": "bac-hardware-v1",
+  "signal": 0,
+  "source_witnesses": [],
+  "spec": {
+    "bytes": 14656,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-03/spec.json",
+    "sha256": "f9279add3e9d2d391a7d69e2e68195b12498678e43519f95709e0c3dde5f275d"
+  },
+  "start": "2026-11-27T20:21:14.409536Z"
+}

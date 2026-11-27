@@ -1,0 +1,23 @@
+{
+  "route": "nested-public",
+  "family": "per",
+  "tree": "126809ec4db975e5346069665f119ac511e7ec9f",
+  "physical": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "pid": 1521157,
+  "birth": "124778375",
+  "source": "ecf3e4e1e620d01706ef0bdbfbf0cdabf52245d52e271d13ea4a2cb134da0cc0",
+  "sample": [
+    [
+      3.0,
+      4.0
+    ],
+    [
+      7.0,
+      8.0
+    ]
+  ],
+  "unit_ids": null
+}

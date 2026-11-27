@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-27T20:28:36.212013Z",
+  "attempt_id": "switch-01",
+  "kind": "attempt-start",
+  "retention": "Preserve all observed and refused attempts.",
+  "schema": "bac-hardware-v1",
+  "source_freeze": {
+    "bytes": 840,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/switch-01/freeze.json",
+    "sha256": "daa9f27eb011fa1243425ba076b31385421d692120ba01fc1e76840cb9f4317a"
+  },
+  "source_witness": {
+    "bytes": 441125,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/source-0001.json",
+    "sha256": "9daec6966ce1c0459b76c710ebdc55f5c7c47a204e5a99fd45fe473f0d27535b"
+  },
+  "spec": {
+    "bytes": 14887,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-switch-01/spec.json",
+    "sha256": "6203b38b80b5a281bfd86ff207663fec32ce51ffd0b408149bcb537b82a3e4d8"
+  }
+}

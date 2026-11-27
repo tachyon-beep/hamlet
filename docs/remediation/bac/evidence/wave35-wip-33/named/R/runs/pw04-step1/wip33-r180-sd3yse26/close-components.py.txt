@@ -1,0 +1,46 @@
+from packet import *
+data=Path('/mnt/recovery/hamlet-bac-nyx-20261128');prior=data/'nyx-recovery-volume-POHmxC6j'
+def chosen(folder):
+    return [f for f in folder.rglob('*') if f.is_file() and not f.is_symlink() and not any(part in ('__pycache__','tmp','objects','mypy-cache') for part in f.relative_to(folder).parts) and f.suffix!='.index']
+cs=read(stage/'sealed-gpu-components.json')
+stand=prior/'standing-cpu'
+a=read(stand/'reconciliation.json')
+assert a['tree']==tree(prior)
+files=leaf(stand,'run.py queued.json start.json end.json check-source.py source-postflight.json verify.py reconciliation.json identify-controls.py matched-controls.json log result.xml pw04_process_probe.py controller.json gw0.json gw1.json gw2.json gw3.json'.split())
+cs.insert(0,component('integrated-standing-terminal',tree(prior),'Standing CPU on c007. Its final JUnit, worker/process/source checks and overlap reconciliation are separate from the earlier four-worker coverage run.',files))
+early=['nyx-indexed-rng-IWXW5rXx','nyx-indexed-owned-kh0yagay','nyx-async-owner-rMz1NqYC','nyx-async-marker-0blvz5_r','nyx-async-recurrent-64y3xs7j','nyx-outer-union-GfC2deqM','nyx-dual-exclusion-38ed1pev']
+files=[]
+for n in early:
+    f=p/n;files+=leaf(f,('owner.py','check.py','run.py'))+chosen(f/'attempt-01')
+cs.append(component('isolated-gpu-diagnostics',tree(prior),'Indexed RNG, async exclusion and completion union measurements on c007. The first event placement failed to demonstrate pending work, and the dual-device probe exposed both the incorrect preparation expectation and a genuine mixed-row sampler error. These runs did not produce formal hardware receipts.',files))
+f=p/'nyx-native-init-fault-eE9QmWLs'
+cs.append(component('native-init-fault-controls',tree(source_dir),'Eight isolated genuine CUDA cases on final replay product for fresh/warm invalid indexes and injected failure after real init/current-device resolution. These are H9 diagnostics only.',leaf(f,('owner.py','run.py'))+chosen(f/'attempt-01')))
+final=source_dir
+files=leaf(final,'candidate.json source-tree check-cold.py cold-summary.json cold-spec.json cold-launch.log recheck-owners.py check-owner-criteria.py owner-criterion-cases.json run-seven-isolated-poison.py'.split())
+for n in ('ci-static','local-service','cpu-perf','oracle-current','serial-adam-observations','direct-fault-controls','seven-poison','cold'):
+    folder=final/n
+    if folder.is_dir():files+=chosen(folder)
+files+=list(final.glob('*-verify.log'))
+for n in ('broad-attempt-01','standing-cpu'):
+    folder=final/n
+    files+=leaf(folder,('queued.json','start.json','broad-start.json','run.py','run-broad.py','check-source.py','verify.py','verify-broad-processes.py','reconcile-terminal-v2.py'))
+assert read(final/'cold-summary.json')['launcher_exit']==0 and all(x.get('verifier_exit')==0 for x in read(final/'cold-summary.json')['jobs'])
+reviews=[p/'ef600-service-review-ILREOmJv/component-decision.json',p/'ef600-pop-native-cpu-1s68axNj/receipt.json']
+for rp in reviews:
+    assert rp.is_file()
+    files+=chosen(rp.parent)
+cs.append(component('changed-product-preflight-and-cpu',tree(final),'Fresh CPU static guards, cold jobs, owner checks, serial Adam and fault evidence available at the cut. The final-product breadth selection was queued behind c007 standing and is outside this terminal qualification. Two bounded private CPU reviews cover the three backends and native population validator.',files))
+runner=Path('/tmp/pw04-runner-final-CHEh6Yrm')
+receipt=runner/'receipt.json'
+assert digest(receipt)=='ea656ef03a16f0f8831132f0424484570305837efca1025ea776fe8741a18a3b'
+def named(record):
+    if isinstance(record,dict):
+        if 'path' in record and 'sha256' in record:
+            f=runner/record['path']
+            assert f.resolve().is_relative_to(runner) and digest(f)==record['sha256'],f
+            yield f
+        for val in record.values():yield from named(val)
+    elif isinstance(record,list):
+        for val in record:yield from named(val)
+cs.append(component('changed-product-runner-consumer',tree(final),'Shared adaptive RND CPU runner review, eight continuations, 24 refused malformed checkpoints, two overlapping selections. The timestamp assertion failure is retained.',[receipt,runner/'qualify.py',*named(read(receipt))]))
+write(stage/'checkpoint-components.json',cs)

@@ -1,0 +1,20 @@
+{
+  "authorized_root": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source",
+  "end": {
+    "reason": "The source freeze remains active under the bounded grants.",
+    "state": "unavailable",
+    "value": null
+  },
+  "grant": {
+    "bytes": 441734,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/grant.json",
+    "sha256": "cf6e032ba55f119c1a588458c7e1bfc2256e6a336aded15e3182cbc034848167"
+  },
+  "includes_untracked": true,
+  "index_lock": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/.superpowers/bac-qualification-index.lock",
+  "kind": "source-freeze",
+  "no_writer_barrier": true,
+  "retention": "Preserve all observed and refused attempts.",
+  "schema": "bac-hardware-v1",
+  "start": "2026-11-27T20:28:55.238963Z"
+}

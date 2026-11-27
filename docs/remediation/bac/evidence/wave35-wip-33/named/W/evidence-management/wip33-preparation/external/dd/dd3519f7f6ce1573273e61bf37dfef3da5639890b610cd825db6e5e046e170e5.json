@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-27T20:28:40.741029Z",
+  "case_id": "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[per]",
+  "longrepr": "",
+  "outcome": "passed",
+  "phase": "setup",
+  "process": {
+    "bytes": 7911,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/switch-01/cuda-switch/process-p-b62e57f327d676d0d295b9bd05314704442a8d48fc72f917225a93a4b6d370c4-start.json",
+    "sha256": "d62a571b083ae0a99a6122625a2c657a3676519ce6fb21f0e714cebf99bc7bff"
+  },
+  "schema": "bac-hardware-pytest-report-v1"
+}

@@ -1,0 +1,191 @@
+{
+  "observation": {
+    "family": "sequence-per",
+    "observations": [
+      {
+        "completed_push_devices": [
+          0
+        ],
+        "completed_sample_devices": [
+          0
+        ],
+        "end_ns": 1247962123471944,
+        "enrolled_after_push": [],
+        "enrolled_after_sample": [
+          0
+        ],
+        "enrolled_before": [],
+        "rows": [
+          [
+            0.0,
+            1.0
+          ],
+          [
+            2.0,
+            3.0
+          ],
+          [
+            4.0,
+            5.0
+          ],
+          [
+            6.0,
+            7.0
+          ]
+        ],
+        "sample_device": "cuda:0",
+        "sample_rows": [
+          [
+            [
+              2.0,
+              3.0
+            ],
+            [
+              4.0,
+              5.0
+            ]
+          ]
+        ],
+        "selected": 0,
+        "selector": "cuda",
+        "start_ns": 1247962120875270,
+        "storage_device": "cuda:0"
+      },
+      {
+        "completed_push_devices": [
+          1
+        ],
+        "completed_sample_devices": [
+          1
+        ],
+        "end_ns": 1247962125873372,
+        "enrolled_after_push": [
+          0
+        ],
+        "enrolled_after_sample": [
+          0,
+          1
+        ],
+        "enrolled_before": [
+          0
+        ],
+        "rows": [
+          [
+            10.0,
+            11.0
+          ],
+          [
+            12.0,
+            13.0
+          ],
+          [
+            14.0,
+            15.0
+          ],
+          [
+            16.0,
+            17.0
+          ]
+        ],
+        "sample_device": "cuda:1",
+        "sample_rows": [
+          [
+            [
+              10.0,
+              11.0
+            ],
+            [
+              12.0,
+              13.0
+            ]
+          ]
+        ],
+        "selected": 1,
+        "selector": "cuda",
+        "start_ns": 1247962123579566,
+        "storage_device": "cuda:1"
+      },
+      {
+        "completed_push_devices": [
+          0
+        ],
+        "completed_sample_devices": [
+          0
+        ],
+        "end_ns": 1247962128055931,
+        "enrolled_after_push": [
+          0,
+          1
+        ],
+        "enrolled_after_sample": [
+          0,
+          1
+        ],
+        "enrolled_before": [
+          0,
+          1
+        ],
+        "rows": [
+          [
+            20.0,
+            21.0
+          ],
+          [
+            22.0,
+            23.0
+          ],
+          [
+            24.0,
+            25.0
+          ],
+          [
+            26.0,
+            27.0
+          ]
+        ],
+        "sample_device": "cuda:0",
+        "sample_rows": [
+          [
+            [
+              22.0,
+              23.0
+            ],
+            [
+              24.0,
+              25.0
+            ]
+          ]
+        ],
+        "selected": 0,
+        "selector": "cuda",
+        "start_ns": 1247962125975694,
+        "storage_device": "cuda:0"
+      }
+    ],
+    "owner_sha256": "47c9ad1eceb2c0201f0dab0f0672072d8adf4fe0cc2ae16ff0d58ede1c6b91f4",
+    "physical_uuids": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1526841,
+    "schema": "bac-hardware-unindexed-switch-v1",
+    "start_identity": "124795904"
+  },
+  "report": {
+    "bytes": 570,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-04/cuda-switch/report-p-5838a50a28f1605394d451b63ab719e6dfa4b3b268636f8fc6db072f3f41c1fc-912a1665511e3cd6220c4fedc3c110dc4f7a672e4dc6a4fa7c8feaa601288924.json",
+    "sha256": "2b36b10fcf2495c10f2efd4f3f657ee667cd508798131217d0da8f6b5d7396c1"
+  },
+  "schema": "bac-hardware-switch-call-v2",
+  "window": {
+    "case_id": "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[sequence-per]",
+    "end_ns": 1247962128244043,
+    "ordinal": 3,
+    "process": {
+      "bytes": 7774,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-04/cuda-switch/process-p-5838a50a28f1605394d451b63ab719e6dfa4b3b268636f8fc6db072f3f41c1fc-start.json",
+      "sha256": "f6503b81f29fb9dbdb3c6ef3c0a26f41e67be3edefd9dc96bfff995dabca996a"
+    },
+    "start_ns": 1247962120299211
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "start": "2026-11-27T20:32:21.000983+00:00",
+  "end": "2026-11-27T20:32:32.201255+00:00",
+  "pid": 4,
+  "thread": 128794744350592,
+  "samples": [
+    {
+      "world": "native-world-A",
+      "admissions": [
+        6,
+        9
+      ],
+      "tail_shapes": [
+        [
+          1,
+          118
+        ],
+        [
+          4,
+          118
+        ]
+      ],
+      "adam_steps": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "world": "native-world-B",
+      "admissions": [
+        6,
+        9
+      ],
+      "tail_shapes": [
+        [
+          1,
+          118
+        ],
+        [
+          4,
+          118
+        ]
+      ],
+      "adam_steps": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "refusals": {
+    "lr": "nonfinite scalar",
+    "moment": "RND raw optimizer squared moments must be nonnegative",
+    "tail": "nonfinite transported tensor"
+  },
+  "work": "/tmp/ef600-private-probe-xph8d7ek",
+  "pop_origin": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/population/vectorized.py",
+  "interpreter": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+  "device": "cpu",
+  "resume_equal": true
+}

@@ -1,0 +1,24 @@
+{
+  "error": "ValueError('nonfinite transported tensor')",
+  "equal_fields": [
+    "q",
+    "target",
+    "optimizer",
+    "replay_size",
+    "bank",
+    "world_phase",
+    "layout",
+    "vfs",
+    "curriculum",
+    "release",
+    "python",
+    "torch",
+    "agent_ids"
+  ],
+  "family": "token_set-0",
+  "damage": "tail",
+  "pid": 906,
+  "exe": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+  "runner_module": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/demo/runner.py",
+  "sha256": "2249ee5b9b9becc77e831a177d758c0723b8cb1a0a7dcbe372a8aee2e1d77042"
+}

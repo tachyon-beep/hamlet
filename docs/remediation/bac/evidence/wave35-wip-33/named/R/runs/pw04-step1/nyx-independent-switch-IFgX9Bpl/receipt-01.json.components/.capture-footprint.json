@@ -1,0 +1,361 @@
+{
+  "allocation": {
+    "bytes": 1160,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/admission/h4-04/allocation.json",
+    "sha256": "040c5a5d5968fe592f61079980891368a7155a056a70ca146e9ed1dff6d3fe4a"
+  },
+  "end": "2026-11-27T20:23:53.939044Z",
+  "final": {
+    "allocated_bytes": 1179648,
+    "directory": {
+      "allocated_bytes": 4096,
+      "ctime_ns": 1795810967438580767,
+      "device": 2065,
+      "inode": 89854967,
+      "links": 2,
+      "mode": 16832,
+      "mtime_ns": 1795810967438580767,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04",
+      "size": 4096
+    },
+    "files": [
+      {
+        "allocated_bytes": 61440,
+        "ctime_ns": 1795810967364402830,
+        "device": 2065,
+        "inode": 89854975,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810967364402830,
+        "reference": {
+          "bytes": 60621,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/admission.json",
+          "sha256": "d153215db932fb1da85e6cd7e8fdbe2fee0381113df6b1d4112e6823d3fe3767"
+        },
+        "size": 60621
+      },
+      {
+        "allocated_bytes": 102400,
+        "ctime_ns": 1795810966936579969,
+        "device": 2065,
+        "inode": 89854971,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810966936579969,
+        "reference": {
+          "bytes": 102265,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/discovery-command.json",
+          "sha256": "888c5b651d5385f59296c6d51c383f9ff679de1cf9ac8117731ee3142bbe12b2"
+        },
+        "size": 102265
+      },
+      {
+        "allocated_bytes": 102400,
+        "ctime_ns": 1795810966996506935,
+        "device": 2065,
+        "inode": 89854972,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810966996506935,
+        "reference": {
+          "bytes": 98758,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/discovery.json",
+          "sha256": "9c4c3a26055fb736f22e7cc050254648d4d83e78966be075c7fa3908a25e7c83"
+        },
+        "size": 98758
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795810967438920485,
+        "device": 2065,
+        "inode": 89854977,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810967438920485,
+        "reference": {
+          "bytes": 553,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/result.json",
+          "sha256": "2ca5e38a51fdb0f2c2577acbb74a5fd5aa4e803608b1318e4adbbb3cb70b0d4d"
+        },
+        "size": 553
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795810967244152069,
+        "device": 2065,
+        "inode": 89854973,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810967244152069,
+        "reference": {
+          "bytes": 4285,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/source-after-git.json",
+          "sha256": "5798fa3e5b3544528da5d03256b504313c2a4ab1e1c70909beb5b9d1ac16aed1"
+        },
+        "size": 4285
+      },
+      {
+        "allocated_bytes": 434176,
+        "ctime_ns": 1795810967290580532,
+        "device": 2065,
+        "inode": 89854974,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810967290580532,
+        "reference": {
+          "bytes": 433945,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/source-after.json",
+          "sha256": "64e47990b306ddc4d585c1c5f010fe589c295e5f8e387ca728cc506ce0e5a2a8"
+        },
+        "size": 433945
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795810965191563435,
+        "device": 2065,
+        "inode": 89854969,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810965191563435,
+        "reference": {
+          "bytes": 4285,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/source-before-git.json",
+          "sha256": "fd8ec59ceb6aa6b409841fdb2b28b19cdf913ab5797fc87fa02ad8469e6ca90d"
+        },
+        "size": 4285
+      },
+      {
+        "allocated_bytes": 434176,
+        "ctime_ns": 1795810965242577275,
+        "device": 2065,
+        "inode": 89854970,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810965242577275,
+        "reference": {
+          "bytes": 433945,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/source-before.json",
+          "sha256": "a10cdc255bdbfe409b93acda837203072d4b4c1afa4d3a73705da6e71ada7324"
+        },
+        "size": 433945
+      },
+      {
+        "allocated_bytes": 16384,
+        "ctime_ns": 1795810967409009116,
+        "device": 2065,
+        "inode": 89854976,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810967409009116,
+        "reference": {
+          "bytes": 14662,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/spec.json",
+          "sha256": "fe16e646b7b7a70c482edd1033a0a4c3b3504fbf503bfec3827723df3fd14255"
+        },
+        "size": 14662
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795810964937982002,
+        "device": 2065,
+        "inode": 89854968,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810964937982002,
+        "reference": {
+          "bytes": 2677,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/start.json",
+          "sha256": "3fcb92aab1665b74595436f9118b39e505dcd21ba0a79eda72c1605c053a1bf8"
+        },
+        "size": 2677
+      }
+    ],
+    "inodes": 11
+  },
+  "initial": {
+    "allocated_bytes": 1179648,
+    "directory": {
+      "allocated_bytes": 4096,
+      "ctime_ns": 1795810967438580767,
+      "device": 2065,
+      "inode": 89854967,
+      "links": 2,
+      "mode": 16832,
+      "mtime_ns": 1795810967438580767,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04",
+      "size": 4096
+    },
+    "files": [
+      {
+        "allocated_bytes": 61440,
+        "ctime_ns": 1795810967364402830,
+        "device": 2065,
+        "inode": 89854975,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810967364402830,
+        "reference": {
+          "bytes": 60621,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/admission.json",
+          "sha256": "d153215db932fb1da85e6cd7e8fdbe2fee0381113df6b1d4112e6823d3fe3767"
+        },
+        "size": 60621
+      },
+      {
+        "allocated_bytes": 102400,
+        "ctime_ns": 1795810966936579969,
+        "device": 2065,
+        "inode": 89854971,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810966936579969,
+        "reference": {
+          "bytes": 102265,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/discovery-command.json",
+          "sha256": "888c5b651d5385f59296c6d51c383f9ff679de1cf9ac8117731ee3142bbe12b2"
+        },
+        "size": 102265
+      },
+      {
+        "allocated_bytes": 102400,
+        "ctime_ns": 1795810966996506935,
+        "device": 2065,
+        "inode": 89854972,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810966996506935,
+        "reference": {
+          "bytes": 98758,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/discovery.json",
+          "sha256": "9c4c3a26055fb736f22e7cc050254648d4d83e78966be075c7fa3908a25e7c83"
+        },
+        "size": 98758
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795810967438920485,
+        "device": 2065,
+        "inode": 89854977,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810967438920485,
+        "reference": {
+          "bytes": 553,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/result.json",
+          "sha256": "2ca5e38a51fdb0f2c2577acbb74a5fd5aa4e803608b1318e4adbbb3cb70b0d4d"
+        },
+        "size": 553
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795810967244152069,
+        "device": 2065,
+        "inode": 89854973,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810967244152069,
+        "reference": {
+          "bytes": 4285,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/source-after-git.json",
+          "sha256": "5798fa3e5b3544528da5d03256b504313c2a4ab1e1c70909beb5b9d1ac16aed1"
+        },
+        "size": 4285
+      },
+      {
+        "allocated_bytes": 434176,
+        "ctime_ns": 1795810967290580532,
+        "device": 2065,
+        "inode": 89854974,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810967290580532,
+        "reference": {
+          "bytes": 433945,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/source-after.json",
+          "sha256": "64e47990b306ddc4d585c1c5f010fe589c295e5f8e387ca728cc506ce0e5a2a8"
+        },
+        "size": 433945
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795810965191563435,
+        "device": 2065,
+        "inode": 89854969,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810965191563435,
+        "reference": {
+          "bytes": 4285,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/source-before-git.json",
+          "sha256": "fd8ec59ceb6aa6b409841fdb2b28b19cdf913ab5797fc87fa02ad8469e6ca90d"
+        },
+        "size": 4285
+      },
+      {
+        "allocated_bytes": 434176,
+        "ctime_ns": 1795810965242577275,
+        "device": 2065,
+        "inode": 89854970,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810965242577275,
+        "reference": {
+          "bytes": 433945,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/source-before.json",
+          "sha256": "a10cdc255bdbfe409b93acda837203072d4b4c1afa4d3a73705da6e71ada7324"
+        },
+        "size": 433945
+      },
+      {
+        "allocated_bytes": 16384,
+        "ctime_ns": 1795810967409009116,
+        "device": 2065,
+        "inode": 89854976,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810967409009116,
+        "reference": {
+          "bytes": 14662,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/spec.json",
+          "sha256": "fe16e646b7b7a70c482edd1033a0a4c3b3504fbf503bfec3827723df3fd14255"
+        },
+        "size": 14662
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795810964937982002,
+        "device": 2065,
+        "inode": 89854968,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795810964937982002,
+        "reference": {
+          "bytes": 2677,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/start.json",
+          "sha256": "3fcb92aab1665b74595436f9118b39e505dcd21ba0a79eda72c1605c053a1bf8"
+        },
+        "size": 2677
+      }
+    ],
+    "inodes": 11
+  },
+  "producer_prepublication": {
+    "reason": "P1 does not record its prepublication allocation/projection; these are retained verification cuts only",
+    "state": "unavailable",
+    "value": null
+  },
+  "schema": "bac-hardware-capture-footprint-v1",
+  "spec": {
+    "bytes": 14662,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/spec.json",
+    "sha256": "fe16e646b7b7a70c482edd1033a0a4c3b3504fbf503bfec3827723df3fd14255"
+  },
+  "start": "2026-11-27T20:23:49.190392Z",
+  "validation_process": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 4,
+    "ppid": 2,
+    "start_identity": "124801635"
+  }
+}

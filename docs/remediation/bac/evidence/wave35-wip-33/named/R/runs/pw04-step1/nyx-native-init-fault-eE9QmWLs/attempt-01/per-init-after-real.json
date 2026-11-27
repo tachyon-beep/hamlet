@@ -1,0 +1,102 @@
+{
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "producer": "6a902371b3b1298de5bdca23b6707ccd0d1913e368611e1eeb35615213d35c43",
+  "pid": 1547127,
+  "birth": "124848584",
+  "family": "per",
+  "route": "init-after-real",
+  "physical": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "before": {
+    "status": [
+      1,
+      2,
+      false
+    ],
+    "currency": 0,
+    "ready": false,
+    "owner_revision": 1,
+    "rows": [
+      [
+        1.0,
+        2.0
+      ],
+      [
+        3.0,
+        4.0
+      ],
+      [
+        5.0,
+        6.0
+      ],
+      [
+        7.0,
+        8.0
+      ]
+    ],
+    "members": []
+  },
+  "after": {
+    "status": [
+      1,
+      2,
+      true
+    ],
+    "currency": 1,
+    "ready": false,
+    "owner_revision": 1,
+    "rows": [
+      [
+        1.0,
+        2.0
+      ],
+      [
+        3.0,
+        4.0
+      ],
+      [
+        5.0,
+        6.0
+      ],
+      [
+        7.0,
+        8.0
+      ]
+    ],
+    "members": []
+  },
+  "delegations": [
+    {
+      "operation": "init",
+      "initialized": true,
+      "result": null
+    }
+  ],
+  "exception": {
+    "type": "RuntimeError",
+    "message": "injected after delegated CUDA init-after-real",
+    "identical": true
+  },
+  "checks": {
+    "sample": "Ambient RNG domain is poisoned after failed restoration",
+    "new_prepare": "Ambient RNG domain is poisoned after failed restoration",
+    "old_install": "Ambient RNG domain is poisoned after failed restoration"
+  },
+  "rng_before": {
+    "python": "8314f692e582adbd46961ab8ad480f811947bd6fad4c2975c4c510b1d93c4ae7",
+    "numpy": "ce904b435eb178491811a7cd416d1487ea04bfbe8113c2bc35e380c7b3f662a7",
+    "cpu": "a2dc316e0e052645d91dd6ecba2aafaffbe94f9d38552258ee84dc492b718983",
+    "cuda": null
+  },
+  "rng_after": {
+    "python": "8314f692e582adbd46961ab8ad480f811947bd6fad4c2975c4c510b1d93c4ae7",
+    "numpy": "ce904b435eb178491811a7cd416d1487ea04bfbe8113c2bc35e380c7b3f662a7",
+    "cpu": "a2dc316e0e052645d91dd6ecba2aafaffbe94f9d38552258ee84dc492b718983",
+    "cuda": [
+      "0396c716c91b09ac6fcd48638214967e590a56124f72ee5e956988130dbc7b38",
+      "71d816804bd5fc46efe7b9241dec6ddc1c993b60915145a639dd91c3edc2ab5f"
+    ]
+  }
+}

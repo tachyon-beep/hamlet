@@ -1,0 +1,18 @@
+{
+  "command": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/standalone-lanes/source/.venv/bin/python",
+    "-P",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/standalone-lanes/source/scripts/check_episode_lanes.py",
+    "_produce",
+    "--source-root",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/standalone-lanes/source",
+    "--config-root",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/standalone-lanes/source/configs/test/episode_lanes",
+    "--recipe",
+    "passive-two-five",
+    "--output",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/standalone-lanes/recipes/passive-two-five"
+  ],
+  "exit_status": 0,
+  "pythonpath": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/standalone-lanes/source/src"
+}

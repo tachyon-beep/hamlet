@@ -1,0 +1,52 @@
+"""Freeze the reviewed switch owner and capture tools alongside the current integrated source."""
+import hashlib,json,os,subprocess
+from pathlib import Path
+stage=Path(__file__).resolve().parent
+repo=stage.parents[2]
+d=Path('/mnt/recovery/hamlet-bac-nyx-20261128')/(stage.name+'-numpy')
+d.mkdir()
+primary=d.parent/'nyx-recovery-volume-POHmxC6j'
+reviewed=stage.parent/'nyx-switch-calibration-oRaw0p20'
+src=d/'source'
+src.mkdir()
+subprocess.run(['git','init','--quiet',str(src)],check=True)
+def git(*args,input=None):
+    return subprocess.check_output(['git','-C',str(src),*args],input=input,text=True).strip()
+assert not (d/'identity.json').exists()
+obj=primary/'source/.git/objects'
+(src/'.git/objects/info/alternates').write_text((obj/'info/alternates').read_text()+str(obj)+'\n')
+prior=json.loads((primary/'candidate.json').read_bytes())
+git('read-tree',prior['candidate_tree'])
+tools='bac_hardware_identity_v1.py bac_hardware_protocol_v1.py capture_bac_hardware_v1.py control_bac_capture.py owner_cuda_unindexed_switch.py prepare_cuda_switch_contract.py run_bac_hardware_v1.py verify_bac_hardware_children_v1.py verify_bac_hardware_v1.py'.split()
+extra={}
+repair=stage.parent/'nyx-capture-numpy-7rnyozhr'
+rp=repair/'independent-review.json'
+assert hashlib.sha256(rp.read_bytes()).hexdigest()=='ee81c3ae009a4bfb4943830b3a68e38b172d658cd409ce9e5c3ee70469b37960'
+changes=json.loads(rp.read_bytes())['files']
+for tool in tools:
+    name='tools/bac_hardware/'+tool
+    path=reviewed/'source'/name
+    assert hashlib.sha256(path.read_bytes()).hexdigest()==json.loads((reviewed/'identity.json').read_bytes())['additional_inputs'][name]
+    if tool in changes:
+        assert hashlib.sha256(path.read_bytes()).hexdigest()==changes[tool]['before']['sha256']
+        path=repo/name
+        assert hashlib.sha256(path.read_bytes()).hexdigest()==changes[tool]['after']['sha256']
+    blob=git('hash-object','-w',str(path))
+    git('update-index','--add','--cacheinfo','100644,'+blob+','+name)
+    extra[name]=hashlib.sha256(path.read_bytes()).hexdigest()
+tree=git('write-tree')
+git('sparse-checkout','init','--no-cone')
+git('sparse-checkout','set','--no-cone','/*','!/docs/remediation/bac/evidence/wave*/')
+git('update-ref','--no-deref','HEAD',prior['base_commit'])
+git('read-tree','--reset','-u',tree)
+assert git('write-tree')==tree
+assert prior['candidate_tree']=='c007a0fc3615e208496af534667f0331ed4ec87d'
+assert set(git('diff','--name-only',prior['candidate_tree'],tree).splitlines()) <= set(extra)
+for k in ('src','tests','configs','scripts','.defaults-ratchet'):
+    assert git('rev-parse',tree+':'+k)==git('rev-parse',prior['candidate_tree']+':'+k)
+reg=git('worktree','list','--porcelain')+'\n\n'
+manifest=dict(prior,candidate_tree=tree,worktree_registry=reg,worktree_availability=[dict(path=str(src),directory_exists=True)])
+(d/'candidate.json').write_text(json.dumps(manifest,indent=2)+'\n')
+for n,h in {**prior['source_files'],**prior['artifacts'],**prior['configs'],**extra}.items():
+    assert hashlib.sha256((src/n).read_bytes()).hexdigest()==h,n
+(d/'identity.json').write_text(json.dumps(dict(product=prior['candidate_tree'],tree=tree,base=prior['base_commit'],additional_inputs=extra,scope='Formal H4 product/export freeze; all product subtrees equal.'),indent=2)+'\n')

@@ -1,0 +1,6 @@
+('H4_AFFINITY', 1519132, [0, 1, 2, 3])
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import os; os.sched_setaffinity(0,{0, 1, 2, 3}); assert os.sched_getaffinity(0)=={0, 1, 2, 3}; print(("H4_AFFINITY",os.getpid(),sorted(os.sched_getaffinity(0))),flush=True); -c
+                                                                                                                                                                                   ^
+NameError: name 'c' is not defined

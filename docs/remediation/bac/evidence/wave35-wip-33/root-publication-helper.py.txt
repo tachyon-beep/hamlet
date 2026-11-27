@@ -1,0 +1,100 @@
+"""Materialize the independently reviewed R180 navigation and publication record."""
+from datetime import UTC, datetime
+from pathlib import Path
+import hashlib
+import json
+import os
+import subprocess
+import tempfile
+
+stage=Path(__file__).resolve().parent
+r=stage.parents[2]
+e=r/'docs/remediation/bac/evidence'
+a=e/'wave35-wip-33'
+index=e.parent/'EVIDENCE-INDEX.md'
+chain=e/'checkpoint-chain.json'
+mfile=a.with_suffix('.json')
+planfile=stage/'WIP33-SELECTION-PLAN-v1.json'
+review=stage/'work/wave35/WIP33-INDEPENDENT-TERMINAL-REVIEW-v1.json'
+subject=stage/'work/wave35/WIP33-QUALIFICATION-SUBJECT-v1.json'
+def read(p):return json.loads(p.read_bytes())
+def digest(p):
+    with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def ref(p):return dict(path=str(p.relative_to(r)),bytes=p.stat().st_size,sha256=digest(p))
+def save(p,b):
+    if isinstance(b,dict): b=(json.dumps(b,indent=2)+'\n').encode()
+    with p.open('xb') as f:f.write(b)
+def checked_replace(p,old,new):
+    assert p.read_bytes()==old
+    with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as f:f.write(new)
+    os.chmod(f.name,p.stat().st_mode&0o777)
+    os.replace(f.name,p)
+def copy(p,name):
+    dest=a/name
+    save(dest,p.read_bytes())
+    assert digest(dest)==digest(p)
+    return ref(dest)
+pl=read(planfile); ass=read(stage/'assembly-report.json')
+original=chain.read_bytes(); nav=index.read_bytes(); c=json.loads(original)
+assert c['entries'][-1]['id']=='wave35-wip-32' and digest(chain)==ass['chain_prior_sha256']==pl['chain']['sha256']
+assert digest(planfile)==ass['selection_plan_sha256']
+assert pl['objects']==ass['objects'] and pl['inputs']==ass['inputs']
+metrics=pl['metrics']
+assert metrics['input_paths']==len(pl['inputs']) and metrics['unique_objects']==len(pl['objects'])
+assert metrics['new_objects']==sum(obj['action']=='copy-new' for obj in pl['objects'].values())
+assert metrics['new_objects']+metrics['reused_objects']==metrics['unique_objects']
+for h,o in pl['objects'].items():
+    p=r/o['path']
+    assert p.resolve()==p and p.stat().st_size==o['bytes'] and digest(p)==h,p
+for row in pl['inputs']:
+    p=Path(row['original'])
+    assert digest(p)==row['sha256'] and p.stat().st_size==row['bytes']
+s=read(subject); receipt=read(a/'checkpoint-receipt.json')
+import sys
+assert digest(review)==sys.argv[1] and len(sys.argv)==2
+assert {k for k in s.keys()|receipt.keys() if s.get(k)!=receipt.get(k)}=={'schema','status','review_subject','reviews'}
+assert digest(subject)==receipt['review_subject']['sha256']
+assert digest(review)==receipt['reviews'][0]['sha256']
+assert 'HOLD' in read(review)['disposition'].upper() and 'PW04' in read(review)['disposition']
+assert s['package_accounting']==dict(qualified=28,remaining=38,total=66)
+assert nav.startswith(b'# BAC evidence index\n\n') and b'WIP33 on Nyx' not in nav
+status='Independent PW04 HOLD. Bounded WIP33 evidence publication.'
+base=Path('/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j')
+broad=read(base/'broad-attempt-02/broad-reconciliation.json')
+standing=read(base/'standing-cpu/reconciliation.json')
+assert broad['tree']==standing['tree']=='c007a0fc3615e208496af534667f0331ed4ec87d'
+assert pl['candidate_tree']=='ef600b62238ce006a53889f62e45d8cb1a45b955'
+for n in ("switch-01","cross-02"):
+    rr=read(stage.parent/'nyx-independent-gpu-jobs-hPWJlHHn'/n/'classification.json')
+    assert rr['hardware']==rr['custody']=='satisfied' and rr['product']==pl['candidate_tree']
+summary=(f"The c007a0fc broad CPU suite had {broad['counts']['passed']:,} passes and {broad['counts']['skipped']} skips at {broad['coverage']['percent_covered']:.2f}% coverage. "
+         f"Its separate standing CPU suite had {standing['counts']['passed']:,} passes and {standing['counts']['skipped']} skips. "
+         "R180 binds the independently reviewed two-GPU replay sampling repair to product ef600b62. "
+         "Two formal duties passed on tree 159144c7 with matching product bytes, verified physical exclusivity and independent receipts. "
+         "The unindexed switch covered four replay families. Cross-device replay covered 24 cases. Five CUDA duties remain open at this checkpoint.")
+
+record={k:pl[k] for k in ('checkpoint_id','series','interval','contract','catalog','required_components','review_subject','candidate_manifest','receipt','base_commit','candidate_tree','execution_subtrees','inputs','objects')}
+record.update(schema='bac-checkpoint-publication-v1',round=180,previous_record=pl['previous_checkpoint'],selection_plan=copy(planfile,'selection-plan.json'),assembly_report=copy(stage/'assembly-report.json','assembly-report.json'),independent_final_seal_comparison=copy(stage/'independent-final-seal.json','independent-final-seal-comparison.json'),root_verification=copy(stage/'root-source-guard.json','root-source-and-capture-verification.json'),publication_helper=copy(Path(__file__),'root-publication-helper.py.txt'),prepared_at_utc=datetime.now(UTC).isoformat(),status=status,package_accounting=s['package_accounting'],metrics=pl['metrics'],summary=summary,metadata_limitations=s['required_next'],publication=dict(scope='Local evidence record',branch=subprocess.check_output(['git','branch','--show-current'],cwd=r,text=True).strip(),remote_publication=None))
+save(mfile,record)
+entry=dict(id=pl['checkpoint_id'],manifest=ref(mfile),previous_record=record['previous_record'],previous_catalog_entry='wave35-wip-32',identity=dict(evidence_base_commit=pl['base_commit'],evidence_candidate_tree=pl['candidate_tree'],execution_subtrees=pl['execution_subtrees']),status=status,packet=summary,round=180,receipt_pointer='#/receipt',package_accounting=s['package_accounting'],qualified_progress='28 qualified / 38 remaining / 66 original packages',selection_plan=record['selection_plan'],publication='Local evidence record. New-source remote CI remains open.')
+c['entries'].append(entry)
+c['current_checkpoint']={**ref(mfile),'candidate_tree':pl['candidate_tree'],'publication':entry['publication']}
+c['current_local_candidate']=pl['candidate_tree']
+lead=b'# BAC evidence index\n\n'
+delta=(f"## 2026-11-28 — WIP33 on Nyx\n\n**PW04 remains on hold.** {summary} "
+       "[WIP33 record](evidence/wave35-wip-33.json) · [Terminal receipt](evidence/wave35-wip-33/checkpoint-receipt.json)\n\n"
+       "Four targeted regression cases passed. Eight uninstrumented two-GPU public API cases reproduced the mixed-device failure before the repair. "
+       "After the repair, paired runs matched same-device sample contents and RNG states. BAC has qualified 28 of 66 original packages. [Selection plan](evidence/wave35-wip-33/selection-plan.json)\n\n")
+checked_replace(chain,original,(json.dumps(c,indent=2)+'\n').encode())
+checked_replace(index,nav,lead+delta.encode()+nav[len(lead):])
+stat=e.parent/'STATUS.md'
+old=stat.read_bytes()
+assert hashlib.sha256(old).hexdigest()=='fd9f934aa8a104fa94ad4a2584906aebf2ac09f4056d69a9002a4710c68d9396'
+start=old.index(b'BAC recovery is active on Nyx.')
+end=old.index(b'\n\n',start)
+intro=('BAC recovery is active on Nyx. Of the 66 original packages, 28 are qualified and 38 remain. PW04 is on hold. '
+       'WIP33 records the R180 checks on candidate '+pl['candidate_tree']+'. The switch and cross-device CUDA duties have independent passing receipts on matching product bytes. Five hardware duties remain open at this checkpoint. '
+       '[WIP33 checkpoint](evidence/wave35-wip-33.json) · [Evidence index](EVIDENCE-INDEX.md)').encode()
+checked_replace(stat,old,old[:start]+intro+old[end:])
+assert read(chain)['current_checkpoint']['sha256']==digest(mfile)
+print(ref(mfile))

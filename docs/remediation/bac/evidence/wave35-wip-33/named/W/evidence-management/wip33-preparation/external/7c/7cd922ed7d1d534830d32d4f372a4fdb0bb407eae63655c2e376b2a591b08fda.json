@@ -1,0 +1,20 @@
+{
+  "tree": "c007a0fc3615e208496af534667f0331ed4ec87d",
+  "manifest_sha256": "77ff68e99eb23d444a0a4864b6f5c1449aad89d5b9bc44c638363a0dbede6a03",
+  "args": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/bin/python",
+    "scripts/no_defaults_lint.py",
+    "src/townlet/",
+    "--whitelist",
+    ".defaults-whitelist.txt",
+    "--ratchet",
+    ".defaults-ratchet"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source",
+  "start": "2026-11-27T19:56:03.445138+00:00",
+  "end": "2026-11-27T19:56:04.431639+00:00",
+  "pid": 1474374,
+  "exit_code": 0,
+  "log_sha256": "79a5d1f96645c3eb206ef709397216496ac013abdf5b09ff32d84814ab18f5f6",
+  "template_sha256": "e4e95476f1f38453d6babc0e52df4f2601edf29e4d97b68c68452d5875ce6b6a"
+}

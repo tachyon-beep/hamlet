@@ -1,0 +1,190 @@
+diff --git a/src/townlet/training/prioritized_replay_buffer.py b/src/townlet/training/prioritized_replay_buffer.py
+index f9f8028c8..aa8b61e77 100644
+--- a/src/townlet/training/prioritized_replay_buffer.py
++++ b/src/townlet/training/prioritized_replay_buffer.py
+@@ -36,6 +36,7 @@ from townlet.training.replay_contract import (
+     replay_local,
+     replay_mutation,
+     replay_read,
++    replay_row_selector,
+     validate_successor_masks,
+ )
+ 
+@@ -682,12 +683,13 @@ class PrioritizedReplayBuffer(ReplayCustody):
+             position = int(np.flatnonzero(~np.isfinite(weights) | (weights <= 0))[0])
+             raise ValueError(f"PER legacy sample weight at physical index {indices[position]} is not positive finite representable float32")
+         selected = torch.tensor(indices, dtype=torch.long, device=self._effective_replay_device)
+-        result = {name: getattr(self, name)[selected] for name in ("observations", "actions", "rewards", "next_observations", "dones")}
++        select_rows = replay_row_selector(selected, transport=False)
++        result = {name: select_rows(getattr(self, name)) for name in ("observations", "actions", "rewards", "next_observations", "dones")}
+         result.update(weights=torch.tensor(weights, dtype=torch.float32, device=self._effective_replay_device), indices=indices)
+         if self.next_action_masks is not None:
+             assert self.legality_recorded is not None
+-            result["next_action_masks"] = self.next_action_masks[selected]
+-            result["legality_recorded"] = self.legality_recorded[selected]
++            result["next_action_masks"] = select_rows(self.next_action_masks)
++            result["legality_recorded"] = select_rows(self.legality_recorded)
+         return result
+ 
+     def _check_request(self, request: ReplayRequest) -> None:
+@@ -740,17 +742,18 @@ class PrioritizedReplayBuffer(ReplayCustody):
+             )
+         indices, weights = receipt.indices, receipt.weights
+         selected = torch.tensor(indices, dtype=torch.int64, device=self._effective_replay_device)
++        select_rows = replay_row_selector(selected, transport=True)
+         components: dict[str, Any] = {}
+         for name in _COMPONENTS:
+-            present = getattr(self, f"{name}_present")[selected]
++            present = select_rows(getattr(self, f"{name}_present"))
+             if bool(present.any()):
+-                components[name] = getattr(self, name)[selected]
++                components[name] = select_rows(getattr(self, name))
+             else:
+                 components[name] = None
+             components[f"{name}_present"] = present
+         return PrioritizedReplayBatch(
+             **{
+-                name: getattr(self, name)[selected]
++                name: select_rows(getattr(self, name))
+                 for name in ("observations", "actions", "rewards", "next_observations", "dones", "next_action_masks", "legality_recorded")
+             },
+             loss_mask=torch.ones(request.batch_size, dtype=torch.bool, device=self._effective_replay_device),
+diff --git a/src/townlet/training/replay_buffer.py b/src/townlet/training/replay_buffer.py
+index e847315bf..dac3a038c 100644
+--- a/src/townlet/training/replay_buffer.py
++++ b/src/townlet/training/replay_buffer.py
+@@ -32,6 +32,7 @@ from townlet.training.replay_contract import (
+     replay_local,
+     replay_mutation,
+     replay_read,
++    replay_row_selector,
+     validate_successor_masks,
+ )
+ 
+@@ -392,14 +393,15 @@ class ReplayBuffer(ReplayCustody):
+     def sample(self, batch_size: int, *, lineage: RNGOperation | None) -> dict[str, torch.Tensor]:
+         """Preserve the public without-replacement transition dictionary adapter."""
+         indices = self._indices(batch_size)
++        select_rows = replay_row_selector(indices, transport=False)
+         result = {
+-            name: getattr(self, name)[indices].clone() for name in ("observations", "actions", "rewards", "next_observations", "dones")
++            name: select_rows(getattr(self, name)).clone() for name in ("observations", "actions", "rewards", "next_observations", "dones")
+         }
+         result["mask"] = torch.ones(batch_size, dtype=torch.bool, device=self._effective_replay_device)
+         if self.next_action_masks is not None:
+             assert self.legality_recorded is not None
+-            result["next_action_masks"] = self.next_action_masks[indices].clone()
+-            result["legality_recorded"] = self.legality_recorded[indices].clone()
++            result["next_action_masks"] = select_rows(self.next_action_masks).clone()
++            result["legality_recorded"] = select_rows(self.legality_recorded).clone()
+         return result
+ 
+     @staticmethod
+@@ -439,6 +441,7 @@ class ReplayBuffer(ReplayCustody):
+                 f"uniform replay unavailable: {ready.reason}; retained={ready.retained_transitions}, sampleable={ready.sampleable_units}"
+             )
+         indices = self._indices(request.batch_size)
++        select_rows = replay_row_selector(indices, transport=True)
+         weights = np.ones(request.batch_size, dtype=np.float64)
+         receipt = SamplingReceipt(
+             indices.detach().cpu().numpy().astype(np.int64, copy=True),
+@@ -451,9 +454,9 @@ class ReplayBuffer(ReplayCustody):
+         )
+         components: dict[str, Any] = {}
+         for name in _COMPONENTS:
+-            present = getattr(self, f"{name}_present")[indices]
++            present = select_rows(getattr(self, f"{name}_present"))
+             if bool(present.any()):
+-                components[name] = getattr(self, name)[indices]
++                components[name] = select_rows(getattr(self, name))
+             else:
+                 components[name] = None
+             components[f"{name}_present"] = present
+@@ -461,13 +464,13 @@ class ReplayBuffer(ReplayCustody):
+         assert self.next_observations is not None and self.dones is not None
+         assert self.next_action_masks is not None and self.legality_recorded is not None
+         return UniformReplayBatch(
+-            observations=self.observations[indices],
+-            actions=self.actions[indices],
+-            rewards=self.rewards[indices],
+-            next_observations=self.next_observations[indices],
+-            dones=self.dones[indices],
+-            next_action_masks=self.next_action_masks[indices],
+-            legality_recorded=self.legality_recorded[indices],
++            observations=select_rows(self.observations),
++            actions=select_rows(self.actions),
++            rewards=select_rows(self.rewards),
++            next_observations=select_rows(self.next_observations),
++            dones=select_rows(self.dones),
++            next_action_masks=select_rows(self.next_action_masks),
++            legality_recorded=select_rows(self.legality_recorded),
+             loss_mask=torch.ones(request.batch_size, dtype=torch.bool, device=self._effective_replay_device),
+             lengths=torch.ones(request.batch_size, dtype=torch.int64, device=self._effective_replay_device),
+             unit_ids=indices,
+diff --git a/src/townlet/training/replay_contract.py b/src/townlet/training/replay_contract.py
+index 24a192662..e0fbb8f79 100644
+--- a/src/townlet/training/replay_contract.py
++++ b/src/townlet/training/replay_contract.py
+@@ -952,6 +952,22 @@ def _successor_mask_metadata(masks: Tensor, dones: Tensor, *, action_dim: int) -
+         raise ValueError("successor masks shape/device must match dones and action_dim")
+ 
+ 
++def replay_row_selector(indices: Tensor, *, transport: bool) -> Callable[[Tensor], Tensor]:
++    """Gather retained columns with one copy of the draw per storage device."""
++    device_indices = {indices.device: indices}
++
++    def select(rows: Tensor) -> Tensor:
++        device = rows.device
++        if device not in device_indices:
++            device_indices[device] = indices.to(device)
++        selected = rows[device_indices[device]]
++        if transport and device != indices.device:
++            return selected.to(indices.device)
++        return selected
++
++    return select
++
++
+ def validate_successor_masks(masks: Tensor, dones: Tensor, *, action_dim: int) -> None:
+     """Validate actual successor sets; only terminal rows may have no action."""
+     ReplayPrefix(planning=False).masks(masks, dones, action_dim=action_dim)
+diff --git a/tests/test_townlet/regressions/bac/test_replay_cuda_producer.py b/tests/test_townlet/regressions/bac/test_replay_cuda_producer.py
+index 0c1749cdd..bc38f4773 100644
+--- a/tests/test_townlet/regressions/bac/test_replay_cuda_producer.py
++++ b/tests/test_townlet/regressions/bac/test_replay_cuda_producer.py
+@@ -2608,3 +2608,35 @@ def test_archive_clone_graph_classification(case: str, simulated_cuda: _SimCUDA)
+     assert prefix.values[0] is record["source_formats"] and prefix.values[1] is record["original_state"]
+     # Deliberately classifier-only: inventory may invoke Mapping protocols and
+     # does not promise cycle traversal. No cyclic real constructor is executed.
++
++
++@pytest.mark.parametrize("family", ["flat", "per"])
++@pytest.mark.parametrize("typed", [False, True], ids=["public", "typed"])
++def test_storage_device_gathers_selected_rows(family: str, typed: bool, simulated_cuda: _SimCUDA) -> None:
++    rows = _rows()
++    owner = _owner(family, torch.device("cuda:0"))
++    _push(owner, rows, recorded=True)
++    owner.device = torch.device("cuda:1")
++
++    def enforce_native_index_device(name: str, devices: tuple[int, ...], result: Any) -> None:
++        if name == "__getitem__" and len(devices) > 1:
++            raise RuntimeError("CUDA tensor and advanced index must share a device")
++
++    simulated_cuda.after_tensor = enforce_native_index_device
++    if typed:
++        batch = owner.sample_batch(_request(family), lineage=None)
++        observations, actions, rewards = batch.observations, batch.actions, batch.rewards
++        assert batch.loss_mask.device == batch.weights.device == torch.device("cuda:1")
++    else:
++        raw = owner.sample(2, lineage=None)
++        observations, actions, rewards = raw["observations"], raw["actions"], raw["rewards"]
++        metadata = raw["mask"] if family == "flat" else raw["weights"]
++        assert metadata.device == torch.device("cuda:1")
++
++    output_device = torch.device("cuda:1") if typed else torch.device("cuda:0")
++    assert observations.device == actions.device == rewards.device == output_device
++    positions = ((observations.cpu()[:, 0] - 1) / 2).to(torch.int64)
++    assert positions.unique().numel() == 2
++    assert torch.equal(observations.cpu(), rows["observations"][positions])
++    assert torch.equal(actions.cpu(), rows["actions"][positions])
++    assert torch.equal(rewards.cpu(), rows["rewards"][positions])

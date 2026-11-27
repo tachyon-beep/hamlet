@@ -1,0 +1,64 @@
+{
+  "evidence_class": "cpu",
+  "kind": "case-contract",
+  "minimum_devices": 0,
+  "obligation_kind": "required-cases",
+  "required_cases": [
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-flat]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-per]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-explicit-sequence-per]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-flat]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-per]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[install-unindexed-sequence-per]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-flat]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-per]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-explicit-sequence-per]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-flat]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-per]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-sequence-per]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-flat]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-per]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence-per]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-flat]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-per]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence]",
+    "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-unindexed-sequence-per]"
+  ],
+  "roles": [
+    {
+      "count": 1,
+      "cpu_reservation_basis": "accepted-case-contract",
+      "cpu_reservation_evidence": {
+        "bytes": 448834,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/cpu-bound.json",
+        "sha256": "0f777d8d64ba894520d95a01adafa0effa72ec1530b4ab41bf3008b53f88d859"
+      },
+      "cuda_policy": "real-work",
+      "debug": true,
+      "id": "controller",
+      "inter_op": 1,
+      "intra_op": 1,
+      "observer": "work",
+      "peak_cpu_slots": 4,
+      "replacement_limit": 0,
+      "role": "controller",
+      "torch_policy": "work"
+    }
+  ],
+  "schema": "bac-hardware-v1",
+  "validator": {
+    "bytes": 182260,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "sha256": "8d4adad23b2c305ca60d17cbf7d513833cd36ce69667858adba035379a796e0d"
+  },
+  "witness_schema": {
+    "bytes": 53,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-01/common-schema.json",
+    "sha256": "4042e54c5c8d0e3730564d2aa5863ae9c74576146e87f0efbd721250bdc962d5"
+  }
+}

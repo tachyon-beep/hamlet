@@ -1,0 +1,97 @@
+F...FF                                                                   [100%]
+=================================== FAILURES ===================================
+_ test_job_hardware_disposition[successful-satisfied-satisfied-satisfied-satisfied] _
+
+outcome = 'successful', device = 'satisfied', common = 'satisfied'
+expected_hardware = 'satisfied', expected_custody = 'satisfied'
+
+    @pytest.mark.parametrize(
+        "outcome,device,common,expected_hardware,expected_custody",
+        [
+            ("successful", "satisfied", "satisfied", "satisfied", "satisfied"),
+            ("successful", None, "satisfied", "unrun", "satisfied"),
+            ("successful", "unrun", "satisfied", "unrun", "unsatisfied"),
+            ("completed-failed", "unsatisfied", "satisfied", "unsatisfied", "unsatisfied"),
+            ("successful", "satisfied", "unrun", "unsatisfied", "unsatisfied"),
+            ("completed-failed", "satisfied", "satisfied", "unsatisfied", "unsatisfied"),
+        ],
+    )
+    def test_job_hardware_disposition(outcome, device, common, expected_hardware, expected_custody):
+        job = {"id": "trial", "obligations": [{"id": "common", "kind": "source-freeze", "evidence_class": "cpu"}]}
+        obligations = [{"id": "common", "disposition": common}]
+        if device is not None:
+            job["obligations"].append({"id": "device", "kind": "cuda-unindexed-switch", "evidence_class": "real-cuda"})
+            obligations.append({"id": "device", "disposition": device})
+        receipt = verifier.record_receipt({"attempt_id": "trial-1"}, job, {}, {}, {}, outcome, obligations, [], [])
+>       assert receipt["hardware"] == expected_hardware
+E       AssertionError: assert 'unrun' == 'satisfied'
+E         
+E         - satisfied
+E         + unrun
+
+runs/pw04-step1/nyx-hardware-aggregate-iro3d7p3/candidate/test_receipt_hardware.py:24: AssertionError
+_ test_job_hardware_disposition[successful-satisfied-unrun-unsatisfied-unsatisfied] _
+
+outcome = 'successful', device = 'satisfied', common = 'unrun'
+expected_hardware = 'unsatisfied', expected_custody = 'unsatisfied'
+
+    @pytest.mark.parametrize(
+        "outcome,device,common,expected_hardware,expected_custody",
+        [
+            ("successful", "satisfied", "satisfied", "satisfied", "satisfied"),
+            ("successful", None, "satisfied", "unrun", "satisfied"),
+            ("successful", "unrun", "satisfied", "unrun", "unsatisfied"),
+            ("completed-failed", "unsatisfied", "satisfied", "unsatisfied", "unsatisfied"),
+            ("successful", "satisfied", "unrun", "unsatisfied", "unsatisfied"),
+            ("completed-failed", "satisfied", "satisfied", "unsatisfied", "unsatisfied"),
+        ],
+    )
+    def test_job_hardware_disposition(outcome, device, common, expected_hardware, expected_custody):
+        job = {"id": "trial", "obligations": [{"id": "common", "kind": "source-freeze", "evidence_class": "cpu"}]}
+        obligations = [{"id": "common", "disposition": common}]
+        if device is not None:
+            job["obligations"].append({"id": "device", "kind": "cuda-unindexed-switch", "evidence_class": "real-cuda"})
+            obligations.append({"id": "device", "disposition": device})
+        receipt = verifier.record_receipt({"attempt_id": "trial-1"}, job, {}, {}, {}, outcome, obligations, [], [])
+>       assert receipt["hardware"] == expected_hardware
+E       AssertionError: assert 'unrun' == 'unsatisfied'
+E         
+E         - unsatisfied
+E         + unrun
+
+runs/pw04-step1/nyx-hardware-aggregate-iro3d7p3/candidate/test_receipt_hardware.py:24: AssertionError
+_ test_job_hardware_disposition[completed-failed-satisfied-satisfied-unsatisfied-unsatisfied] _
+
+outcome = 'completed-failed', device = 'satisfied', common = 'satisfied'
+expected_hardware = 'unsatisfied', expected_custody = 'unsatisfied'
+
+    @pytest.mark.parametrize(
+        "outcome,device,common,expected_hardware,expected_custody",
+        [
+            ("successful", "satisfied", "satisfied", "satisfied", "satisfied"),
+            ("successful", None, "satisfied", "unrun", "satisfied"),
+            ("successful", "unrun", "satisfied", "unrun", "unsatisfied"),
+            ("completed-failed", "unsatisfied", "satisfied", "unsatisfied", "unsatisfied"),
+            ("successful", "satisfied", "unrun", "unsatisfied", "unsatisfied"),
+            ("completed-failed", "satisfied", "satisfied", "unsatisfied", "unsatisfied"),
+        ],
+    )
+    def test_job_hardware_disposition(outcome, device, common, expected_hardware, expected_custody):
+        job = {"id": "trial", "obligations": [{"id": "common", "kind": "source-freeze", "evidence_class": "cpu"}]}
+        obligations = [{"id": "common", "disposition": common}]
+        if device is not None:
+            job["obligations"].append({"id": "device", "kind": "cuda-unindexed-switch", "evidence_class": "real-cuda"})
+            obligations.append({"id": "device", "disposition": device})
+        receipt = verifier.record_receipt({"attempt_id": "trial-1"}, job, {}, {}, {}, outcome, obligations, [], [])
+>       assert receipt["hardware"] == expected_hardware
+E       AssertionError: assert 'unrun' == 'unsatisfied'
+E         
+E         - unsatisfied
+E         + unrun
+
+runs/pw04-step1/nyx-hardware-aggregate-iro3d7p3/candidate/test_receipt_hardware.py:24: AssertionError
+=========================== short test summary info ============================
+FAILED runs/pw04-step1/nyx-hardware-aggregate-iro3d7p3/candidate/test_receipt_hardware.py::test_job_hardware_disposition[successful-satisfied-satisfied-satisfied-satisfied]
+FAILED runs/pw04-step1/nyx-hardware-aggregate-iro3d7p3/candidate/test_receipt_hardware.py::test_job_hardware_disposition[successful-satisfied-unrun-unsatisfied-unsatisfied]
+FAILED runs/pw04-step1/nyx-hardware-aggregate-iro3d7p3/candidate/test_receipt_hardware.py::test_job_hardware_disposition[completed-failed-satisfied-satisfied-unsatisfied-unsatisfied]
+3 failed, 3 passed in 0.14s

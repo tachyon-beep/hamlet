@@ -1,0 +1,71 @@
+from contextlib import nullcontext
+import hashlib,json,os,random,sys
+from pathlib import Path
+from unittest.mock import patch
+import numpy as np
+import torch
+from townlet.exploration.rng_custody import process_rng_domain
+
+src=Path.cwd();sys.path.insert(0,str(src/'tests/test_townlet/regressions/bac'))
+from test_replay_cuda_producer import _owner,_rows,_push,_request
+from test_rng_cuda_admission import prepare_token,validate_token
+family,route,target=sys.argv[1:];out=Path(target)
+ready=route in ('invalid-ready','current-after-real')
+fault=route in ('init-after-real','current-after-real')
+owner=_owner(family,torch.device('cpu'))
+_push(owner,_rows(),recorded=True)
+saved=owner.serialize()
+handle=owner.prepare_serialized(saved,expected_obs_dim=2,lineage=None)
+d=process_rng_domain(); member=owner.rng_participant
+token=prepare_token(d,member)
+assert not torch.cuda.is_initialized()
+if ready:torch.cuda.init()
+def digest(data):return hashlib.sha256(data).hexdigest()
+def snap():
+    ns=np.random.get_state()
+    return dict(python=digest(repr(random.getstate()).encode()),numpy=digest(ns[1].tobytes()+repr((ns[0],ns[2:])).encode()),cpu=digest(torch.get_rng_state().numpy().tobytes()),cuda=[digest(v.numpy().tobytes()) for v in torch.cuda.get_rng_state_all()] if torch.cuda.is_initialized() else None)
+def state():
+    return dict(status=d.status(),currency=d._currency,ready=d._cuda_ready,owner_revision=owner._replay_revision,rows=owner.observations.tolist(),members=d._members[member].cuda_devices)
+rng_before=snap();before=state()
+err=RuntimeError('injected after delegated CUDA '+route)
+delegations=[]
+name='current_device' if route=='current-after-real' else 'init'
+real=getattr(torch.cuda,name)
+def delegated():
+    result=real()
+    delegations.append(dict(operation=name,initialized=torch.cuda.is_initialized(),result=result))
+    if fault:raise err
+    return result
+context=patch.object(torch.cuda,name,delegated)
+selector='cuda' if fault else 'cuda:9'
+with context:
+    try:
+        with d.admission(lineage=None) as gate:gate.resolve_cuda(torch.device(selector))
+    except (ValueError,RuntimeError) as e:
+        exception=dict(type=type(e).__name__,message=str(e),identical=e is err)
+        if fault:assert e is err and d._poison is err
+        else:assert isinstance(e,ValueError) and 'outside initialized runtime inventory' in str(e) and d._poison is None
+    else:raise AssertionError('invalid or faulted selection succeeded')
+after=state();rng_after=snap()
+assert after['currency']==before['currency']+int(not ready)
+assert after['status'][:2]==before['status'][:2] and after['ready']==(not fault)
+assert before['rows']==after['rows'] and before['owner_revision']==after['owner_revision'] and before['members']==after['members']
+assert len(delegations)==int(route!='invalid-ready')
+assert all(rng_before[n]==rng_after[n] for n in ('python','numpy','cpu'))
+if ready:assert rng_before['cuda']==rng_after['cuda']
+checks={}
+if fault:
+    for n,action in [('sample',lambda:owner.sample_batch(_request(family),lineage=None)),('new_prepare',lambda:owner.prepare_serialized(saved,expected_obs_dim=2,lineage=None)),('old_install',lambda:owner.load_prepared(handle,lineage=None))]:
+        try:action()
+        except RuntimeError as error:
+            assert error.__cause__ is err and 'poisoned' in str(error)
+            checks[n]=str(error)
+        else:raise AssertionError(n)
+    assert before['rows']==owner.observations.tolist()
+elif ready:
+    validate_token(d,member,token);checks['token']='current'
+else:
+    try:validate_token(d,member,token)
+    except ValueError as e:assert 'stale' in str(e);checks['token']=str(e)
+    else:raise AssertionError('cold invalid-index preinitialization token stayed current')
+with out.open('x') as f:json.dump(dict(tree=(src.parent/'source-tree').read_text().strip(),producer=digest(Path(__file__).read_bytes()),pid=os.getpid(),birth=Path('/proc/self/stat').read_text().rsplit(')',1)[1].split()[19],family=family,route=route,physical=[str(torch.cuda.get_device_properties(i).uuid) for i in range(torch.cuda.device_count())],before=before,after=after,delegations=delegations,exception=exception,checks=checks,rng_before=rng_before,rng_after=rng_after),f,indent=2)

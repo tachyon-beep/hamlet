@@ -1,0 +1,5 @@
+{
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "wait_for": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/standing-cpu/reconciliation.json",
+  "reason": "Serial four-worker CPU breadth selections"
+}

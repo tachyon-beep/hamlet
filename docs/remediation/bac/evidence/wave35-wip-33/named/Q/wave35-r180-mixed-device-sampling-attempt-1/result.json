@@ -1,0 +1,38 @@
+{
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "command": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/wip33-r180-sd3yse26/tmp",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/wip33-r180-sd3yse26/qualification/wave35-r180-mixed-device-sampling-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_producer.py::test_storage_device_gathers_selected_rows[public-flat]",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_producer.py::test_storage_device_gathers_selected_rows[public-per]",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_producer.py::test_storage_device_gathers_selected_rows[typed-flat]",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_producer.py::test_storage_device_gathers_selected_rows[typed-per]"
+  ],
+  "counts": {
+    "error": 0,
+    "failure": 0,
+    "passed": 4,
+    "skipped": 0
+  },
+  "ended_at": "2026-11-27T20:31:17.664333+00:00",
+  "exit_code": 0,
+  "junit_sha256": "d9b320f0e74bee0736ab1e4e0bfeb91bf93e7ee3647ee681797eb1882ab85af2",
+  "log_sha256": "776712e31d62811ac9bba7e8889c1c9da52c8493089ec204158d4d98a59a6e37",
+  "manifest_sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470",
+  "seconds": 2.3948691370896995,
+  "started_at": "2026-11-27T20:31:15.269443+00:00",
+  "status": "PASSED"
+}

@@ -1,0 +1,183 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk/runtime-v2/bin/hardware-python",
+    "-B",
+    "-c",
+    "import os; os.sched_setaffinity(0,{0, 1, 2, 3}); assert os.sched_getaffinity(0)=={0, 1, 2, 3}; print((\"H4_AFFINITY\",os.getpid(),sorted(os.sched_getaffinity(0))),flush=True); import random,sys,numpy,torch,pytest; random.seed(0); numpy.random.seed(0); torch.random.default_generator.manual_seed(0); torch.cuda.manual_seed_all(0); torch.set_num_interop_threads(1); raise SystemExit(pytest.main(sys.argv[1:]))",
+    "-c",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/pyproject.toml",
+    "--rootdir",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "bac_hardware_identity_v1",
+    "-q",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[flat]",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[per]",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[sequence]",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py::test_unindexed_replay_switch[sequence-per]",
+    "--bac-identity-policy",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/admission/h4-04/policy.json",
+    "--bac-identity-policy-sha256",
+    "aa4be6337385e414cdcc234d8d4234753990eb24d0f0fa364c3552b7e9b7dd7f"
+  ],
+  "at": "2026-11-27T20:22:51.992881Z",
+  "attempt_id": "h4-04",
+  "cuda_observation": "uninitialized",
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source",
+  "debug": {
+    "provenance": {
+      "bytes": 7436,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-04/cuda-switch/process-p-5838a50a28f1605394d451b63ab719e6dfa4b3b268636f8fc6db072f3f41c1fc-observation-start.json",
+      "sha256": "64fe5168dbf1f3c182c0167e9df7ca032d076e75b86ca3018b4724bb51bfbf85"
+    },
+    "reason": "",
+    "state": "measured",
+    "value": true
+  },
+  "devices": [
+    {
+      "gpu_uuid": "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "isolation": "physical-exclusive",
+      "logical_index": 0,
+      "mapping_provenance": {
+        "bytes": 98758,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/discovery.json",
+        "sha256": "9c4c3a26055fb736f22e7cc050254648d4d83e78966be075c7fa3908a25e7c83"
+      },
+      "mig_uuid": null,
+      "model": "NVIDIA GeForce RTX 4060 Ti",
+      "physical_parent_uuid": "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "vram_bytes": 16724393984
+    },
+    {
+      "gpu_uuid": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+      "isolation": "physical-exclusive",
+      "logical_index": 1,
+      "mapping_provenance": {
+        "bytes": 98758,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/discovery.json",
+        "sha256": "9c4c3a26055fb736f22e7cc050254648d4d83e78966be075c7fa3908a25e7c83"
+      },
+      "mig_uuid": null,
+      "model": "NVIDIA GeForce RTX 4060 Ti",
+      "physical_parent_uuid": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+      "vram_bytes": 16724393984
+    }
+  ],
+  "elapsed_ns": {
+    "reason": "process start has no elapsed interval",
+    "state": "unavailable",
+    "value": null
+  },
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+    "GIT_CONFIG_COUNT": "2",
+    "GIT_CONFIG_KEY_0": "index.threads",
+    "GIT_CONFIG_KEY_1": "core.preloadIndex",
+    "GIT_CONFIG_VALUE_0": "1",
+    "GIT_CONFIG_VALUE_1": "false",
+    "LC_ALL": "C",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OMP_THREAD_LIMIT": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/usr/bin:/bin",
+    "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+    "PYTEST_VERSION": "8.4.2",
+    "PYTHONHASHSEED": "0",
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/tools/bac_hardware:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/src",
+    "PYTORCH_NVML_BASED_CUDA_CHECK": "1",
+    "TMPDIR": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/scratch/h4-04/cuda-switch"
+  },
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1526841,
+    "ppid": 1526806,
+    "start_identity": "124795904"
+  },
+  "imports": [
+    {
+      "name": "torch",
+      "reference": {
+        "bytes": 107845,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk/runtime-v2/lib/python3.13/site-packages/torch/__init__.py",
+        "sha256": "0387d8b811b289287479c8bfdf4e1dac3a71b246f938d82da1331cf2dc8bf001"
+      }
+    },
+    {
+      "name": "numpy",
+      "reference": {
+        "bytes": 25220,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk/runtime-v2/lib/python3.13/site-packages/numpy/__init__.py",
+        "sha256": "09295a80660f17925ae23765ce8cbd7ff7ceae968d5f2f89349f1cb74c0b9e11"
+      }
+    },
+    {
+      "name": "bac_hardware_protocol_v1",
+      "reference": {
+        "bytes": 36271,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/tools/bac_hardware/bac_hardware_protocol_v1.py",
+        "sha256": "3d92638cd7fde0af2852d508b9ed7952d38430d4d9c013b7c102f0b8225f5ad7"
+      }
+    },
+    {
+      "name": "bac_hardware_identity_v1",
+      "reference": {
+        "bytes": 73482,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/source/tools/bac_hardware/bac_hardware_identity_v1.py",
+        "sha256": "a1fbf11e1a7dba7342bdb988822853d6b18bd46eede225a1306de981e8e08c11"
+      }
+    }
+  ],
+  "inter_op": {
+    "provenance": {
+      "bytes": 7436,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-04/cuda-switch/process-p-5838a50a28f1605394d451b63ab719e6dfa4b3b268636f8fc6db072f3f41c1fc-observation-start.json",
+      "sha256": "64fe5168dbf1f3c182c0167e9df7ca032d076e75b86ca3018b4724bb51bfbf85"
+    },
+    "reason": "",
+    "state": "measured",
+    "value": 1
+  },
+  "interpreter": {
+    "bytes": 31594624,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk/runtime-v2/bin/hardware-python",
+    "sha256": "318659dbea813cd6c0fc7f5f6b5599611e3138fa9002fb58f8beb19cc3973ecf"
+  },
+  "intra_op": {
+    "provenance": {
+      "bytes": 7436,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-04/cuda-switch/process-p-5838a50a28f1605394d451b63ab719e6dfa4b3b268636f8fc6db072f3f41c1fc-observation-start.json",
+      "sha256": "64fe5168dbf1f3c182c0167e9df7ca032d076e75b86ca3018b4724bb51bfbf85"
+    },
+    "reason": "",
+    "state": "measured",
+    "value": 1
+  },
+  "job_id": "cuda-switch",
+  "kind": "process",
+  "monotonic_ns": 1247960324050407,
+  "parent_identity": [],
+  "phase": "start",
+  "process_id": "p-5838a50a28f1605394d451b63ab719e6dfa4b3b268636f8fc6db072f3f41c1fc",
+  "replacement_of": [],
+  "role": "controller",
+  "role_id": "controller",
+  "schema": "bac-hardware-v1",
+  "source_witness": {
+    "bytes": 434334,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-04/cuda-switch/source-p-5838a50a28f1605394d451b63ab719e6dfa4b3b268636f8fc6db072f3f41c1fc-start.json",
+    "sha256": "b5d4f51dc482669cd63b081bc3681a982af390548b75df278b84a4db10af6925"
+  },
+  "spec": {
+    "bytes": 14662,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-04/spec.json",
+    "sha256": "fe16e646b7b7a70c482edd1033a0a4c3b3504fbf503bfec3827723df3fd14255"
+  },
+  "torch_observation": "work"
+}

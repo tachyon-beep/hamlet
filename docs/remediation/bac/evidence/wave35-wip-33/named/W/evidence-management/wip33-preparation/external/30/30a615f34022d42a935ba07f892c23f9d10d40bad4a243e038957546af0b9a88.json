@@ -1,0 +1,34 @@
+{
+  "attempt_id": "h4-02",
+  "command": {
+    "bytes": 2990,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-02/cuda-switch/command.json",
+    "sha256": "a86b2e6d2efbaddc37ae87d95b05d3d6a8b383c0ae961269484e4834d5073f24"
+  },
+  "end": "2026-11-27T20:18:58.241991Z",
+  "end_monotonic_ns": 1247726573154612,
+  "exit_code": 1,
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1519132,
+    "ppid": 1519068,
+    "start_identity": "124772152"
+  },
+  "interruption_reason": "",
+  "job_id": "cuda-switch",
+  "launch": {
+    "bytes": 1913,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/output/h4-02/cuda-switch/launch.json",
+    "sha256": "2e4cd2523d0e175425b23a63e3824c02240a4f384cb4ca0a511bd7e267a03e66"
+  },
+  "schema": "bac-hardware-runner-wait-v1",
+  "signal": 0,
+  "spec": {
+    "bytes": 14427,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-h4-EzsJ5Hlk-numpy/capture-h4-02/spec.json",
+    "sha256": "75e411baa72925bd6cb69a512982c29eb73d50c947126332c35c1ba9a46cb6d5"
+  },
+  "start": "2026-11-27T20:18:53.198379Z",
+  "start_monotonic_ns": 1247721529553959
+}

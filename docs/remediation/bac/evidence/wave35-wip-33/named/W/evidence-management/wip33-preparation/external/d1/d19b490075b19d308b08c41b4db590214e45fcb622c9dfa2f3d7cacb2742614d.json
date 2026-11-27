@@ -1,0 +1,17 @@
+{
+  "product": "c007a0fc3615e208496af534667f0331ed4ec87d",
+  "tree": "3e1bf8d3fe6372f5eb0b89545a1a193ee845eaf8",
+  "base": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "additional_inputs": {
+    "tools/bac_hardware/bac_hardware_identity_v1.py": "a1fbf11e1a7dba7342bdb988822853d6b18bd46eede225a1306de981e8e08c11",
+    "tools/bac_hardware/bac_hardware_protocol_v1.py": "3d92638cd7fde0af2852d508b9ed7952d38430d4d9c013b7c102f0b8225f5ad7",
+    "tools/bac_hardware/capture_bac_hardware_v1.py": "6c538cacd41c11b0aef1a48fa23a14c8ce128a28bdd687c543b94b6ecf3ff5fa",
+    "tools/bac_hardware/control_bac_capture.py": "2447443550a3d07f16b8812de2744b9bdf58a2f2075eefe4eb4c985d7995efe8",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py": "47c9ad1eceb2c0201f0dab0f0672072d8adf4fe0cc2ae16ff0d58ede1c6b91f4",
+    "tools/bac_hardware/prepare_cuda_switch_contract.py": "dd70bc408a07f0b6cfe16c5f0176039069b1396d653b255e3e57273a5d192040",
+    "tools/bac_hardware/run_bac_hardware_v1.py": "776a440401b427b67f55c1047aed9eb0c1550876f2a9374625ad3f126f46225b",
+    "tools/bac_hardware/verify_bac_hardware_children_v1.py": "ecc7b3c32716adfb19bf8e115f835dffb12468549d877561079db57a8a37e83c",
+    "tools/bac_hardware/verify_bac_hardware_v1.py": "9b61176fed28460cba02b60333a3b87150a0cfcf824cdd0d88e03c5a76eda6af"
+  },
+  "scope": "Formal H4 product/export freeze; all product subtrees equal."
+}

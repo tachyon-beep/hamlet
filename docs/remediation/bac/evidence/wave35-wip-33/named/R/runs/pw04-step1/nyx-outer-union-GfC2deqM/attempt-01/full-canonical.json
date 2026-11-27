@@ -1,0 +1,76 @@
+{
+  "tree": "c007a0fc3615e208496af534667f0331ed4ec87d",
+  "manifest": "77ff68e99eb23d444a0a4864b6f5c1449aad89d5b9bc44c638363a0dbede6a03",
+  "owner": "c46660b0c514b260a413c5443a1764701298d3b9e781b3deb92dcc7b1442820d",
+  "pid": 1497470,
+  "birth": "124700175",
+  "physical": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "parent_scope": "full",
+  "order": "canonical",
+  "queues": [
+    {
+      "index": 0,
+      "tag": "parent",
+      "at": 1247002636221754,
+      "pending": true
+    },
+    {
+      "index": 1,
+      "tag": "child",
+      "at": 1247002637868779,
+      "pending": true
+    }
+  ],
+  "calls": [
+    {
+      "index": 1,
+      "phase": "nested",
+      "start": 1247002637873699,
+      "end": 1247002664703545,
+      "already_completed": false,
+      "done": true
+    },
+    {
+      "index": 0,
+      "phase": "outer",
+      "start": 1247002664738791,
+      "end": 1247002900536846,
+      "already_completed": false,
+      "done": true
+    },
+    {
+      "index": 1,
+      "phase": "outer",
+      "start": 1247002900543108,
+      "end": 1247002900561112,
+      "already_completed": true,
+      "done": true
+    }
+  ],
+  "unrelated_still_pending_at_child_exit": true,
+  "values": [
+    [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  ]
+}

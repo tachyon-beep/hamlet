@@ -1,0 +1,36 @@
+{
+  "attempt_id": "cross-02",
+  "case_id": "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[stale-unindexed-flat]",
+  "contract": {
+    "bytes": 4102,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-02/switch/case-contract.json",
+    "sha256": "e016c61993aac28f8350e6976109c362a1057c794f3f6dd4fe386209e9a52a28"
+  },
+  "evidence_class": "real-cuda",
+  "job_id": "cuda-cross",
+  "kind": "obligation-evidence",
+  "obligation_id": "cuda-cross-device",
+  "obligation_kind": "cuda-cross-device",
+  "payload": {
+    "bytes": 44533,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-02/cuda-cross/switch-412f6b1c0fe3f0eb33c078b42c74eb00fd101480d031591fe8ec503b1175d722-payload.json",
+    "sha256": "f7f7370caf4136f7b2a70ba572b0c18dfaf911caa8d80cc4bec1bef302977ad4"
+  },
+  "producer_process": {
+    "bytes": 12551,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-02/cuda-cross/process-p-fba372c28cc8b3291679d99f36b9f36a196d993d8690b7b0ce89509945989a66-start.json",
+    "sha256": "ac98d76a078f7c2d129b68772da3ad7a115eba6c3a12414dcae021ab47b0f1cc"
+  },
+  "related_attempts": [],
+  "schema": "bac-hardware-v1",
+  "spec": {
+    "bytes": 30018,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/spec.json",
+    "sha256": "691af14d49d2aac9d11a2ddc03e425c05ef1a2fdfe7c0ebac45bf5470f98d1d1"
+  },
+  "validator": {
+    "bytes": 182260,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "sha256": "8d4adad23b2c305ca60d17cbf7d513833cd36ce69667858adba035379a796e0d"
+  }
+}

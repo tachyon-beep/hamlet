@@ -1,0 +1,121 @@
+{
+  "candidate_tree": "c007a0fc3615e208496af534667f0331ed4ec87d",
+  "external_originals": [],
+  "named_inputs": [
+    {
+      "bytes": 1300,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/flat-nested-public.json",
+      "root": "R",
+      "sha256": "5bf190c18e7b84096c4e7938385d1611cf5e8654ee85c8b7b80f6227111ba4d6"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/flat-nested-public.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1263,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/flat-nested-typed.json",
+      "root": "R",
+      "sha256": "4d443eecab1a5ffdfb5f442e36619b78039c29882cf8c6edda37476aee5f34a8"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/flat-nested-typed.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1293,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/flat-public.json",
+      "root": "R",
+      "sha256": "3250a8134ef405d9479d4db92f569c72b3f4cf6305a9b681968d9b6e7549dfc3"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/flat-public.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1256,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/flat-typed.json",
+      "root": "R",
+      "sha256": "2039c3927052f51e80d77d011c8d2fbde86d67a8557bddebc0ad9784df10ba6c"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/flat-typed.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1326,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/per-nested-public.json",
+      "root": "R",
+      "sha256": "2ee937656d052e58f8d4a3482abbb20e4ce0e578fb20596faec2d9aa3693e898"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/per-nested-public.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1276,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/per-nested-typed.json",
+      "root": "R",
+      "sha256": "fdc8eb04c32d4ad385bc0ee66a0c25c6229707cab556f71c1c5f9f900cd8b8c7"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/per-nested-typed.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1319,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/per-public.json",
+      "root": "R",
+      "sha256": "8956a79f592d895c74532ef935477d76f375b12946e33f9da6fff084a0e4aba9"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/per-public.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1269,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/per-typed.json",
+      "root": "R",
+      "sha256": "a441be5fc9dae9a69aed95a7c1a408461f1506619b3e6aaccc3d6e6aef017e16"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/per-typed.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 5956,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/attempt-01/result.json",
+      "root": "R",
+      "sha256": "e28bed74fe22a1d7b2cd9430f6eb912f07f6661c764c6a74d06545f7d4c437dc"
+    },
+    {
+      "bytes": 2473,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/owner.py",
+      "root": "R",
+      "sha256": "ecf3e4e1e620d01706ef0bdbfbf0cdabf52245d52e271d13ea4a2cb134da0cc0"
+    },
+    {
+      "bytes": 1485,
+      "path": "runs/pw04-step1/nyx-mixed-sampling-1mhaoi8y/run.py",
+      "root": "R",
+      "sha256": "475e17ff09caf1018577bca763d5a06ff6ab637702f6487fa349374ab9ef23c5"
+    }
+  ],
+  "scope": "Uninstrumented original failure on both public APIs in standalone and nested flat and prioritized sampling on c007."
+}

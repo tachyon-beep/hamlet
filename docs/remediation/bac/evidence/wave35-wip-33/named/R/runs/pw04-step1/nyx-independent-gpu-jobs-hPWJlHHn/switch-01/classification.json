@@ -1,0 +1,18 @@
+{
+  "receipt": "b7d3db2c1bfd101b811f8187fe1b457b4afbd0210f90e67b82e00867a624f561",
+  "tree": "159144c79eb6666753154701da8e94a58a57a467",
+  "product": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "input": "b4b45a426f720900e857d9aed4c45fa32fc4a0deca1f5764dddcdd7d4b92ff01",
+  "reviewer": "e67be9222f52e2fc86d1088a242ee9a349e92d6249a518da5a412cd456718238",
+  "utc": "2026-11-27T20:29:39.299789Z",
+  "outcome": "successful",
+  "hardware": "satisfied",
+  "custody": "satisfied",
+  "obligations": {
+    "process-custody": "satisfied",
+    "required-cases": "satisfied",
+    "source-freeze": "satisfied",
+    "cuda-unindexed-switch": "satisfied"
+  },
+  "reasons": []
+}

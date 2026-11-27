@@ -1,0 +1,361 @@
+{
+  "allocation": {
+    "bytes": 1169,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/admission/cross-02/allocation.json",
+    "sha256": "dfb075521c1a430b865ca598370b76e0e1cfa92b29663e5e99ef7d172b7dde40"
+  },
+  "end": "2026-11-27T20:32:59.439567Z",
+  "final": {
+    "allocated_bytes": 1216512,
+    "directory": {
+      "allocated_bytes": 4096,
+      "ctime_ns": 1795811509157442206,
+      "device": 2065,
+      "inode": 90051645,
+      "links": 2,
+      "mode": 16832,
+      "mtime_ns": 1795811509157442206,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02",
+      "size": 4096
+    },
+    "files": [
+      {
+        "allocated_bytes": 61440,
+        "ctime_ns": 1795811509078247094,
+        "device": 2065,
+        "inode": 90051964,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811509078247094,
+        "reference": {
+          "bytes": 60878,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/admission.json",
+          "sha256": "598cf96dde1618b93da5088f776a63252ee60e03910d10f3c86e245d0fce81e0"
+        },
+        "size": 60878
+      },
+      {
+        "allocated_bytes": 106496,
+        "ctime_ns": 1795811508679092527,
+        "device": 2065,
+        "inode": 90051924,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811508679092527,
+        "reference": {
+          "bytes": 104573,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/discovery-command.json",
+          "sha256": "4899bb37027d933b677470ae05c676f7bcb5cd6649b5b6bf60a4d3d3441cadc2"
+        },
+        "size": 104573
+      },
+      {
+        "allocated_bytes": 102400,
+        "ctime_ns": 1795811508707103186,
+        "device": 2065,
+        "inode": 90051926,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811508707103186,
+        "reference": {
+          "bytes": 101142,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/discovery.json",
+          "sha256": "ddb47926b5cea2a9a00b8b545bbeefee90641feff31a3972da754045c593397a"
+        },
+        "size": 101142
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795811509158278187,
+        "device": 2065,
+        "inode": 90052001,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811509158278187,
+        "reference": {
+          "bytes": 567,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/result.json",
+          "sha256": "a72e9e84ada1af80aeb2faeaff4312f48e20609fea153557eff22824286c33a1"
+        },
+        "size": 567
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795811508964201597,
+        "device": 2065,
+        "inode": 90051962,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811508964201597,
+        "reference": {
+          "bytes": 4313,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/source-after-git.json",
+          "sha256": "de94de9fe61be714a431c0c40698a40f4786e8808603d4fae2284d11e2a02a0c"
+        },
+        "size": 4313
+      },
+      {
+        "allocated_bytes": 442368,
+        "ctime_ns": 1795811509002441959,
+        "device": 2065,
+        "inode": 90051963,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811509002441959,
+        "reference": {
+          "bytes": 440728,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/source-after.json",
+          "sha256": "ed4cdaec99a00331325065a938482c2c130933f3a084032a3bbd08f7e3fb7455"
+        },
+        "size": 440728
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795811506334316063,
+        "device": 2065,
+        "inode": 90051647,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811506334316063,
+        "reference": {
+          "bytes": 4313,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/source-before-git.json",
+          "sha256": "429afea07e26667784767b5d70904c3df12923c2553c19f0ba64c1b3709b18ad"
+        },
+        "size": 4313
+      },
+      {
+        "allocated_bytes": 442368,
+        "ctime_ns": 1795811506483437953,
+        "device": 2065,
+        "inode": 90051683,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811506483437953,
+        "reference": {
+          "bytes": 440728,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/source-before.json",
+          "sha256": "9bbd4dace7237c449053d89725368f8813ffe951e3d22b658e8241b7f81c4609"
+        },
+        "size": 440728
+      },
+      {
+        "allocated_bytes": 32768,
+        "ctime_ns": 1795811509119994795,
+        "device": 2065,
+        "inode": 90051965,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811509119994795,
+        "reference": {
+          "bytes": 30018,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/spec.json",
+          "sha256": "691af14d49d2aac9d11a2ddc03e425c05ef1a2fdfe7c0ebac45bf5470f98d1d1"
+        },
+        "size": 30018
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795811506049164012,
+        "device": 2065,
+        "inode": 90051646,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811506049164012,
+        "reference": {
+          "bytes": 2722,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/start.json",
+          "sha256": "e734d2717d135e4d05b1ea2a62fd4bee05d81bf66d5462c79787e128ce1508f7"
+        },
+        "size": 2722
+      }
+    ],
+    "inodes": 11
+  },
+  "initial": {
+    "allocated_bytes": 1216512,
+    "directory": {
+      "allocated_bytes": 4096,
+      "ctime_ns": 1795811509157442206,
+      "device": 2065,
+      "inode": 90051645,
+      "links": 2,
+      "mode": 16832,
+      "mtime_ns": 1795811509157442206,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02",
+      "size": 4096
+    },
+    "files": [
+      {
+        "allocated_bytes": 61440,
+        "ctime_ns": 1795811509078247094,
+        "device": 2065,
+        "inode": 90051964,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811509078247094,
+        "reference": {
+          "bytes": 60878,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/admission.json",
+          "sha256": "598cf96dde1618b93da5088f776a63252ee60e03910d10f3c86e245d0fce81e0"
+        },
+        "size": 60878
+      },
+      {
+        "allocated_bytes": 106496,
+        "ctime_ns": 1795811508679092527,
+        "device": 2065,
+        "inode": 90051924,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811508679092527,
+        "reference": {
+          "bytes": 104573,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/discovery-command.json",
+          "sha256": "4899bb37027d933b677470ae05c676f7bcb5cd6649b5b6bf60a4d3d3441cadc2"
+        },
+        "size": 104573
+      },
+      {
+        "allocated_bytes": 102400,
+        "ctime_ns": 1795811508707103186,
+        "device": 2065,
+        "inode": 90051926,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811508707103186,
+        "reference": {
+          "bytes": 101142,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/discovery.json",
+          "sha256": "ddb47926b5cea2a9a00b8b545bbeefee90641feff31a3972da754045c593397a"
+        },
+        "size": 101142
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795811509158278187,
+        "device": 2065,
+        "inode": 90052001,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811509158278187,
+        "reference": {
+          "bytes": 567,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/result.json",
+          "sha256": "a72e9e84ada1af80aeb2faeaff4312f48e20609fea153557eff22824286c33a1"
+        },
+        "size": 567
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795811508964201597,
+        "device": 2065,
+        "inode": 90051962,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811508964201597,
+        "reference": {
+          "bytes": 4313,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/source-after-git.json",
+          "sha256": "de94de9fe61be714a431c0c40698a40f4786e8808603d4fae2284d11e2a02a0c"
+        },
+        "size": 4313
+      },
+      {
+        "allocated_bytes": 442368,
+        "ctime_ns": 1795811509002441959,
+        "device": 2065,
+        "inode": 90051963,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811509002441959,
+        "reference": {
+          "bytes": 440728,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/source-after.json",
+          "sha256": "ed4cdaec99a00331325065a938482c2c130933f3a084032a3bbd08f7e3fb7455"
+        },
+        "size": 440728
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795811506334316063,
+        "device": 2065,
+        "inode": 90051647,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811506334316063,
+        "reference": {
+          "bytes": 4313,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/source-before-git.json",
+          "sha256": "429afea07e26667784767b5d70904c3df12923c2553c19f0ba64c1b3709b18ad"
+        },
+        "size": 4313
+      },
+      {
+        "allocated_bytes": 442368,
+        "ctime_ns": 1795811506483437953,
+        "device": 2065,
+        "inode": 90051683,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811506483437953,
+        "reference": {
+          "bytes": 440728,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/source-before.json",
+          "sha256": "9bbd4dace7237c449053d89725368f8813ffe951e3d22b658e8241b7f81c4609"
+        },
+        "size": 440728
+      },
+      {
+        "allocated_bytes": 32768,
+        "ctime_ns": 1795811509119994795,
+        "device": 2065,
+        "inode": 90051965,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811509119994795,
+        "reference": {
+          "bytes": 30018,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/spec.json",
+          "sha256": "691af14d49d2aac9d11a2ddc03e425c05ef1a2fdfe7c0ebac45bf5470f98d1d1"
+        },
+        "size": 30018
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795811506049164012,
+        "device": 2065,
+        "inode": 90051646,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795811506049164012,
+        "reference": {
+          "bytes": 2722,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/start.json",
+          "sha256": "e734d2717d135e4d05b1ea2a62fd4bee05d81bf66d5462c79787e128ce1508f7"
+        },
+        "size": 2722
+      }
+    ],
+    "inodes": 11
+  },
+  "producer_prepublication": {
+    "reason": "P1 does not record its prepublication allocation/projection; these are retained verification cuts only",
+    "state": "unavailable",
+    "value": null
+  },
+  "schema": "bac-hardware-capture-footprint-v1",
+  "spec": {
+    "bytes": 30018,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/capture-cross-02/spec.json",
+    "sha256": "691af14d49d2aac9d11a2ddc03e425c05ef1a2fdfe7c0ebac45bf5470f98d1d1"
+  },
+  "start": "2026-11-27T20:32:48.960286Z",
+  "validation_process": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 2,
+    "ppid": 1,
+    "start_identity": "124855610"
+  }
+}

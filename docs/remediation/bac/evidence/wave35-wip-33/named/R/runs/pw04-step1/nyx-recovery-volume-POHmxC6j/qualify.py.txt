@@ -1,0 +1,79 @@
+"""Freeze the named candidate on the recovery drive, then run independent broad and cold selectors."""
+import concurrent.futures
+import hashlib
+import json
+from pathlib import Path
+import os
+import shutil
+import subprocess
+import sys
+d=Path(__file__).resolve().parent
+dest=Path('/mnt/recovery/hamlet-bac-nyx-20261128')/d.name
+src=dest/'source'
+py=src/'.venv/bin/python'
+base=d.parent/'nyx-priority-policy-Rg0WjE7o'
+old=base/'cold-attempt-02'
+template=Path(sys.argv[1]).resolve()
+expected=sys.argv[2]
+def write(p,record):
+    with p.open('x') as f:json.dump(record,f,indent=2);f.write('\n')
+def git(*args):return subprocess.check_output(['git','-C',str(src),*args],text=True)
+manifest=json.loads((template/'candidate.json').read_bytes())
+assert manifest['candidate_tree']==expected and (d/'environment.json').is_file()
+assert git('diff','--name-only')=='' and git('rev-parse','HEAD').strip()==manifest['base_commit']
+# Roots of newer objects are flattened independently of intermediate sparse checkouts.
+obj=template/'source/.git/objects'
+afile=src/'.git/objects/info/alternates'
+all_paths=[*afile.read_text().splitlines(),*(obj/'info/alternates').read_text().splitlines(),str(obj)]
+afile.write_text(''.join(x+'\n' for x in dict.fromkeys(all_paths)))
+git('read-tree','--reset','-u',expected)
+assert git('write-tree').strip()==expected and git('diff','--name-only')==''
+for group in ('configs','source_files','artifacts'):
+    for n,h in manifest[group].items():assert hashlib.sha256((src/n).read_bytes()).hexdigest()==h,n
+manifest['worktree_registry']=git('worktree','list','--porcelain')
+manifest['worktree_availability']=[dict(path=l[9:],directory_exists=Path(l[9:]).is_dir()) for l in manifest['worktree_registry'].splitlines() if l.startswith('worktree ')]
+write(dest/'candidate.json',manifest)
+(dest/'source-tree').write_text(expected+'\n')
+# Each cold command has a new scratch path. The external verifier reads the exact manifest and source registry.
+spec=json.loads((old/'cold-spec.json').read_text().replace(str(old),str(dest)).replace(str(base/'source'),str(src)))
+write(dest/'cold-spec.json',spec)
+assert spec['root']==str(src) and spec['manifest']==str(dest/'candidate.json')
+for name in ('check-cold.py','reconcile-terminal-v2.py','verify-broad-processes.py'):shutil.copyfile(base/name,dest/name)
+p=dest/'broad-process-probe'
+p.mkdir()
+shutil.copyfile(base/p.name/'pw04_process_probe.py',p/'pw04_process_probe.py')
+s=dest/'serial-adam-observations';s.mkdir()
+for name in ('run.py','adam_identity.py'):shutil.copyfile(old/s.name/name,s/name)
+v=(base/'run-broad.py').read_text().replace('a.parent/"nyx-T0TCE4GL/broad-start.json"',repr(str(d.parent/'nyx-T0TCE4GL/broad-start.json')))
+v=v.replace('COVERAGE_FILE=str(a/".coverage")','TMPDIR=str(a/"tmp"),COVERAGE_FILE=str(a/".coverage")')
+(dest/'tmp').mkdir()
+(dest/'run-broad.py').write_text(v)
+def run(f):
+    return subprocess.run([str(py),str(f)],cwd=src,env=dict(os.environ,TMPDIR=str(dest/'tmp'))).returncode
+def broad():
+    status=run(dest/'run-broad.py')
+    assert status in (0,1)
+    assert run(dest/'reconcile-terminal-v2.py')==0 and run(dest/'verify-broad-processes.py')==0
+def cold():
+    assert run(dest/'check-cold.py')==0
+    rows=json.loads((dest/'cold-summary.json').read_bytes())['jobs']
+    assert len(rows)==15 and all(r.get('verifier_exit')==0 for r in rows)
+    assert run(s/'run.py')==0
+    holder=d.parent/'nyx-store-decorator-Nf3c19dr'
+    faults=dest/'direct-fault-controls';faults.mkdir()
+    for n in ('launch.py','test_direct_fault.py'):
+        shutil.copyfile(holder/'direct-fault-controls-02'/n,faults/n)
+    assert run(faults/'launch.py')==0
+    isolated=dest/'run-seven-isolated-poison.py'
+    shutil.copyfile(holder/isolated.name,isolated)
+    subprocess.run([str(py),str(isolated),str(dest),str(dest/'seven-poison')],cwd=src,env=dict(os.environ,TMPDIR=str(dest/'tmp')),check=True)
+def static_and_owners():
+    ci=dest/'ci-static';ci.mkdir()
+    for script,target in ((base/'ci-static/run.py',ci/'run.py'),(base/'recheck-owners.py',dest/'recheck-owners.py')):
+        target.write_text(script.read_text().replace('a.parent/"nyx-replay-format-diagnostic-dl1O39ih"',f'Path({str(base)!r})'))
+        assert run(target)==0
+    shutil.copyfile(base/'check-owner-criteria.py',dest/'check-owner-criteria.py')
+    assert run(dest/'check-owner-criteria.py')==0
+with concurrent.futures.ThreadPoolExecutor(3) as pool:
+    futures=[pool.submit(f) for f in (broad,cold,static_and_owners)]
+    for f in futures:f.result()

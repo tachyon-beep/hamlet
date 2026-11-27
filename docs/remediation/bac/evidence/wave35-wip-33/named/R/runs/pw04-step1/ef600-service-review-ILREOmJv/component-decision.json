@@ -1,0 +1,181 @@
+{
+  "decision": "PASS \u2014 bounded private CPU service implementation and checks",
+  "reviewer": "independent fresh pw04_service_final lens",
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate_manifest": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+    "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470",
+    "bytes": 236221
+  },
+  "source": {
+    "src/townlet/exploration/rnd.py": "53cccad55acad4018518bd498206129feddc5f54113560103cab60c94659ac46",
+    "src/townlet/exploration/icm.py": "413a31b55349864cf9f25dd7ed5f22e3fac87cd28c6707efd6697e7196286e40",
+    "src/townlet/exploration/adaptive_intrinsic.py": "150a31a838ab7cba566cba388d1aeef0ad9f2c2244c26e7ca99499263731faf8",
+    "tests/test_townlet/regressions/bac/test_pw_local_service.py": "5586a2e8c81e2a683785d3288d80c486de705f0e9203902e4eff19fbea0d5115"
+  },
+  "lines": {
+    "src/townlet/exploration/rnd.py": 1128,
+    "src/townlet/exploration/icm.py": 582,
+    "src/townlet/exploration/adaptive_intrinsic.py": 352,
+    "tests/test_townlet/regressions/bac/test_pw_local_service.py": 1552
+  },
+  "brief": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md",
+    "sha256": "ff490a070d39d47f688be9c624fac4543d7d9359a87513f5ddbe0bb5ffaa8a70",
+    "bytes": 28911
+  },
+  "prior_reference_only": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-recovery-volume-POHmxC6j/service-review-subject.json",
+    "sha256": "f3f06be2f60cb1b2275ece94ab6b3c689ebefdcd36f5ac10df441bf84be037aa",
+    "bytes": 11022
+  },
+  "results": {
+    "focused": {
+      "tests": 266,
+      "failures": {},
+      "errors": 0,
+      "skips": 0
+    },
+    "gradients": {
+      "tests": 9,
+      "failures": {},
+      "errors": 0,
+      "skips": 0
+    },
+    "causal-clock": {
+      "tests": 6,
+      "failures": {
+        "test_local_clock_ignores_idle_vector_ticks[False-rnd]": "ValueError: RND private clock delta must equal actual eligible admissions",
+        "test_local_clock_ignores_idle_vector_ticks[False-icm]": "ValueError: ICM private clock delta must equal actual eligible admissions",
+        "test_local_clock_ignores_idle_vector_ticks[False-adaptive]": "ValueError: RND private clock delta must equal actual eligible admissions",
+        "test_local_clock_ignores_idle_vector_ticks[True-rnd]": "ValueError: RND private clock delta must equal actual eligible admissions",
+        "test_local_clock_ignores_idle_vector_ticks[True-icm]": "ValueError: ICM private clock delta must equal actual eligible admissions",
+        "test_local_clock_ignores_idle_vector_ticks[True-adaptive]": "ValueError: RND private clock delta must equal actual eligible admissions"
+      },
+      "errors": 0,
+      "skips": 0
+    },
+    "idle-defect": {
+      "tests": 6,
+      "failures": {
+        "test_local_clock_ignores_idle_vector_ticks[True-rnd]": "AssertionError: assert 0 == 1",
+        "test_local_clock_ignores_idle_vector_ticks[True-icm]": "AssertionError: assert 0 == 1",
+        "test_local_clock_ignores_idle_vector_ticks[True-adaptive]": "AssertionError: assert 0 == 1"
+      },
+      "errors": 0,
+      "skips": 0
+    },
+    "causal-pressure": {
+      "tests": 9,
+      "failures": {
+        "test_backend_losses_and_quotas_are_world_local[service_before_admit-rnd]": "AssertionError: Tensor-likes are not equal!",
+        "test_backend_losses_and_quotas_are_world_local[service_before_admit-icm]": "AssertionError: Tensor-likes are not equal!",
+        "test_backend_losses_and_quotas_are_world_local[service_before_admit-adaptive]": "AssertionError: Tensor-likes are not equal!",
+        "test_backend_losses_and_quotas_are_world_local[drop_oldest-rnd]": "AssertionError: Tensor-likes are not equal!",
+        "test_backend_losses_and_quotas_are_world_local[drop_oldest-icm]": "AssertionError: Tensor-likes are not equal!",
+        "test_backend_losses_and_quotas_are_world_local[drop_oldest-adaptive]": "AssertionError: Tensor-likes are not equal!",
+        "test_backend_losses_and_quotas_are_world_local[drop_newest-rnd]": "AssertionError: Tensor-likes are not equal!",
+        "test_backend_losses_and_quotas_are_world_local[drop_newest-icm]": "AssertionError: Tensor-likes are not equal!",
+        "test_backend_losses_and_quotas_are_world_local[drop_newest-adaptive]": "AssertionError: Tensor-likes are not equal!"
+      },
+      "errors": 0,
+      "skips": 0
+    }
+  },
+  "interpretation": [
+    "RND requires position = previous + input rows and loops per row. ICM uses only active_on_entry indices and validates their count. Zero admissions bypass service on either path, even with a full restored tail. Adaptive delegates to its privately owned RND.",
+    "Real network forward and Adam pre-step hooks check input/order and independently computed losses. Native equality covers LR, moments, step counters, quota position, queues, statistics and adaptive history. Both worlds learn. Imported ICM full tails and three overflow policies distinguish mandatory service and discarded order.",
+    "Additional pressure rerun compared all actual parameter gradients immediately before each Adam step across the paired local schedules. The CPU paths have no separate loss scaler or gradient clipping stage; the measured effective gradients match exactly.",
+    "Injected one genuine unauthorized optimizer update before idle service with a trainable tail: all three full-tail cases failed on disagreement between real optimizer hooks and receipt. Partial-tail cases passed because the injected update was inapplicable. Bad private idle clock input refused in all six cases. Pressure-schedule learning-rate corruption failed all nine cases.",
+    "266 passing module tests include the three named nodes and controls. Nine gradient-observed cases rerun the pressure selection; mutation results are diagnostic, not additional coverage. Shared runner, POP and hardware qualification decisions are outside this lens."
+  ],
+  "artifacts": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/causal-clock.json",
+      "sha256": "c411eebb2306582db5cf4fe5c6e79489405c835fdf689335ee986d2372be4bf9",
+      "bytes": 3182
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/causal-clock.log",
+      "sha256": "18ea0106768040bb225bf21f59a350693a55b5beb71b71c3d90588692d273bb8",
+      "bytes": 9132
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/causal-clock.xml",
+      "sha256": "2bbc5d7675f6a08bc641d440d38cc470135305cedd0872ba988804aa7ac8802e",
+      "bytes": 8652
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/causal-pressure.json",
+      "sha256": "8cb9a28b6ff6c4bc7c185d98945ee4086b843513a255bd54daf95dfab38850ba",
+      "bytes": 3196
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/causal-pressure.log",
+      "sha256": "5312c7d46dbe69eee1bc9634a598d99ede141f73411f8bb5855e59ee26dcf3e3",
+      "bytes": 8331
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/causal-pressure.xml",
+      "sha256": "cf6a3cefea0dab85c2b5ac6e0c37309321dd82997183aba929c557aff2d41243",
+      "bytes": 9401
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/focused.json",
+      "sha256": "62e653800f57f2fd941f8abe447bef9bc51c1fef094e5c688d4612b814235d2b",
+      "bytes": 3123
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/focused.log",
+      "sha256": "5d17d2b63e2852250f9886c4d68c0e1da5dd97ea50ab9af0d74609ed0f00506b",
+      "bytes": 1252
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/focused.xml",
+      "sha256": "26f5ef735e256c38f96139c722b773effb34130f69640ab6ed8f1446d7ab39c1",
+      "bytes": 46243
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/gradients.json",
+      "sha256": "b053ffa2426bc0b2c4c1e4f61176c9f07af6e9438b186a9213929bbe350041a9",
+      "bytes": 3178
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/gradients.log",
+      "sha256": "e96f2c61d89896c368c6c952395cfd604b5eada4cf378c12e53f64148d45aaf4",
+      "bytes": 932
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/gradients.xml",
+      "sha256": "03d8f0c88a3bbce4d9fb0aaa855991549cce172ad4f8ae8fc20b68cb1fff11bc",
+      "bytes": 1766
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/idle-defect.json",
+      "sha256": "7740bfe3df6b859aafcdd9083cda9a8d6b99eb78d0ff81a9693acb1ceef1ce5d",
+      "bytes": 3184
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/idle-defect.log",
+      "sha256": "cc2a08bbdaa21b140e1d29f372fe71526b09860301ddd9efc8d96ec5f2a781ad",
+      "bytes": 4251
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/idle-defect.xml",
+      "sha256": "2c3a9a5e2825ec985b8a0c1105687c22ecf2d7162766e80299ce2b26cfbba4ca",
+      "bytes": 5097
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/idle_defect.py",
+      "sha256": "86135f039b81e6d68d201254c847807b999344f4215df6b840414f5d83fda46d",
+      "bytes": 1278
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/review.py",
+      "sha256": "c118ca5e4047d3f0eb870eacb6540990205190367c5d2016bf0ae5252dfdc50c",
+      "bytes": 3893
+    }
+  ],
+  "utc": "2026-11-27T20:30:30.831865+00:00"
+}

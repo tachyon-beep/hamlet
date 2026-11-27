@@ -1,0 +1,49 @@
+{
+  "product": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "tree": "159144c79eb6666753154701da8e94a58a57a467",
+  "base": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "additional_inputs": {
+    "tools/bac_hardware/bac_hardware_identity_v1.py": "22a28b17547363b41f41244b0e199fa54dd1c9491034cae3504ec75b316332fe",
+    "tools/bac_hardware/bac_hardware_protocol_v1.py": "3d92638cd7fde0af2852d508b9ed7952d38430d4d9c013b7c102f0b8225f5ad7",
+    "tools/bac_hardware/capture_bac_hardware_v1.py": "1be0ef94b0dd24d97729d3066d1772bdd4c45c0d2dbc3168878eb3435959e9e6",
+    "tools/bac_hardware/control_bac_capture.py": "2447443550a3d07f16b8812de2744b9bdf58a2f2075eefe4eb4c985d7995efe8",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py": "47c9ad1eceb2c0201f0dab0f0672072d8adf4fe0cc2ae16ff0d58ede1c6b91f4",
+    "tools/bac_hardware/prepare_cuda_switch_contract.py": "3243ccc562bfcd76a866d4a04dcfaa3337b4b113998b10ab54bd5ab1954b7c25",
+    "tools/bac_hardware/run_bac_hardware_v1.py": "0d1a7f547dc50f5d66e76d840cc93def14907cbf3f89a452f200f68209ad0bc0",
+    "tools/bac_hardware/verify_bac_hardware_children_v1.py": "ecc7b3c32716adfb19bf8e115f835dffb12468549d877561079db57a8a37e83c",
+    "tools/bac_hardware/verify_bac_hardware_v1.py": "8d4adad23b2c305ca60d17cbf7d513833cd36ce69667858adba035379a796e0d",
+    "tools/bac_hardware/owner_cuda_cross_device.py": "1e5a7344a35edb662c0d36b0189e0910d9c2b173fcba2e6d3a7c3e50470406d4"
+  },
+  "authority": {
+    "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/astra-review.json": "f7fa991baf6783ae8566489333d01b097534b36f4d1973f56b1eb52a07db2692",
+    "/home/john/hamlet/runs/pw04-step1/nyx-switch-calibration-oRaw0p20/identity.json": "0abc54c05bd06f422e51e829816cffe7f9bbcc539b189f93d19557c5e498678f",
+    "/home/john/hamlet/runs/pw04-step1/nyx-hardware-aggregate-iro3d7p3/independent-review-03.json": "a029ece5be94701e98b89f923b9fe11e631865461bc9769dd21d9e10f061c084",
+    "/home/john/hamlet/runs/pw04-step1/nyx-capture-numpy-7rnyozhr/independent-review.json": "ee81c3ae009a4bfb4943830b3a68e38b172d658cd409ce9e5c3ee70469b37960",
+    "/home/john/hamlet/runs/pw04-step1/nyx-cross-adoption-gfn4gb48/composition.json": "58eb6b0a1d9d70343b8564e1b79f384706d592281142a99fce32aab1b54cf143",
+    "/home/john/hamlet/runs/pw04-step1/nyx-module-origins-q6gfuulu/astra-review.json": "52891c5953020bcf44c65f0da324b32c2d3ca78c609a8f00c0fd293c6a2e5999"
+  },
+  "subtree_equality": {
+    "src": "83a8f98a2310b3f25a18b9261d084b95bdd00200",
+    "tests": "d3ae18da124c5097ba48a38a364d614fcd823525",
+    "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+    "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+    ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347"
+  },
+  "changed_paths": [
+    "tools/bac_hardware/bac_hardware_identity_v1.py",
+    "tools/bac_hardware/bac_hardware_protocol_v1.py",
+    "tools/bac_hardware/capture_bac_hardware_v1.py",
+    "tools/bac_hardware/control_bac_capture.py",
+    "tools/bac_hardware/owner_cuda_cross_device.py",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py",
+    "tools/bac_hardware/prepare_cuda_switch_contract.py",
+    "tools/bac_hardware/run_bac_hardware_v1.py",
+    "tools/bac_hardware/verify_bac_hardware_children_v1.py",
+    "tools/bac_hardware/verify_bac_hardware_v1.py"
+  ],
+  "product_groups": {
+    "source_files": 1052,
+    "configs": 573,
+    "artifacts": 13
+  }
+}

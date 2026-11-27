@@ -1,0 +1,150 @@
+{
+  "owner": "983020f4b274b00a61ddf82b67c905e904ac6d933337e42b247c828b04bc96ef",
+  "launcher": "d6bbdacbabf377667e3ee4a1c1a0d65cf3954f82d8501982e621a3239b09237b",
+  "cases": [
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/owner.py",
+        "flat",
+        "public",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/attempt-01/flat-public.json"
+      ],
+      "pid": 1527190,
+      "birth": "124797248",
+      "status": 0,
+      "start": "2026-11-27T20:23:04.156900+00:00",
+      "end": "2026-11-27T20:23:07.225881+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "a726028bc2123ab851fb67f55824587c74bd188696467fee61d73eb7cdc2a852"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/owner.py",
+        "flat",
+        "typed",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/attempt-01/flat-typed.json"
+      ],
+      "pid": 1527247,
+      "birth": "124797555",
+      "status": 0,
+      "start": "2026-11-27T20:23:07.226143+00:00",
+      "end": "2026-11-27T20:23:10.244786+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "c5216998334f564fab2b8d6c2d662c9182d67933004f830ed7af5be11ad93f24"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/owner.py",
+        "flat",
+        "nested-public",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/attempt-01/flat-nested-public.json"
+      ],
+      "pid": 1527312,
+      "birth": "124797857",
+      "status": 0,
+      "start": "2026-11-27T20:23:10.245047+00:00",
+      "end": "2026-11-27T20:23:13.363620+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "80532f7dd8a2aa84f68d8804050f93d6aa0f6d43344d2f4d574b93cfd5108e98"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/owner.py",
+        "flat",
+        "nested-typed",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/attempt-01/flat-nested-typed.json"
+      ],
+      "pid": 1527426,
+      "birth": "124798169",
+      "status": 0,
+      "start": "2026-11-27T20:23:13.363888+00:00",
+      "end": "2026-11-27T20:23:16.483082+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "baac520966c928e47e233f63d0b724ed84a16e29135442f1f432378b97b77491"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/owner.py",
+        "per",
+        "public",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/attempt-01/per-public.json"
+      ],
+      "pid": 1527587,
+      "birth": "124798481",
+      "status": 0,
+      "start": "2026-11-27T20:23:16.483350+00:00",
+      "end": "2026-11-27T20:23:19.552535+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "10152bbe11295d88ec9008f19a2040b07de204573fc6706c5e25f89dc5b3baae"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/owner.py",
+        "per",
+        "typed",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/attempt-01/per-typed.json"
+      ],
+      "pid": 1527629,
+      "birth": "124798788",
+      "status": 0,
+      "start": "2026-11-27T20:23:19.552799+00:00",
+      "end": "2026-11-27T20:23:22.671567+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "67c64495d85ba9b6ad8841c507cfe5639774ca89546b03e126dff85e5e58026d"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/owner.py",
+        "per",
+        "nested-public",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/attempt-01/per-nested-public.json"
+      ],
+      "pid": 1527748,
+      "birth": "124799100",
+      "status": 0,
+      "start": "2026-11-27T20:23:22.671857+00:00",
+      "end": "2026-11-27T20:23:25.540233+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "ea83e339cf841bb12a2b6bc3985f6f757165be1f19d42ebc933b427c8625bc94"
+    },
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+        "-B",
+        "-P",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/owner.py",
+        "per",
+        "nested-typed",
+        "/home/john/hamlet/runs/pw04-step1/nyx-mixed-row-final-1fq377nb/paired-controls/attempt-01/per-nested-typed.json"
+      ],
+      "pid": 1527887,
+      "birth": "124799387",
+      "status": 0,
+      "start": "2026-11-27T20:23:25.540479+00:00",
+      "end": "2026-11-27T20:23:28.659618+00:00",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "b91f2f1c1664aaefadf7c2409417eee13455fcb58731b65ea1e9e954004ceddc"
+    }
+  ]
+}

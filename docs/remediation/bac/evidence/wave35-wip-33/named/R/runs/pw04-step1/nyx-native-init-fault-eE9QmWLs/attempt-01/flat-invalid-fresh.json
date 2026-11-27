@@ -1,0 +1,100 @@
+{
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "producer": "6a902371b3b1298de5bdca23b6707ccd0d1913e368611e1eeb35615213d35c43",
+  "pid": 1546488,
+  "birth": "124847569",
+  "family": "flat",
+  "route": "invalid-fresh",
+  "physical": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "before": {
+    "status": [
+      1,
+      2,
+      false
+    ],
+    "currency": 0,
+    "ready": false,
+    "owner_revision": 1,
+    "rows": [
+      [
+        1.0,
+        2.0
+      ],
+      [
+        3.0,
+        4.0
+      ],
+      [
+        5.0,
+        6.0
+      ],
+      [
+        7.0,
+        8.0
+      ]
+    ],
+    "members": []
+  },
+  "after": {
+    "status": [
+      1,
+      2,
+      false
+    ],
+    "currency": 1,
+    "ready": true,
+    "owner_revision": 1,
+    "rows": [
+      [
+        1.0,
+        2.0
+      ],
+      [
+        3.0,
+        4.0
+      ],
+      [
+        5.0,
+        6.0
+      ],
+      [
+        7.0,
+        8.0
+      ]
+    ],
+    "members": []
+  },
+  "delegations": [
+    {
+      "operation": "init",
+      "initialized": true,
+      "result": null
+    }
+  ],
+  "exception": {
+    "type": "ValueError",
+    "message": "CUDA device index is outside initialized runtime inventory",
+    "identical": false
+  },
+  "checks": {
+    "token": "RNG preparation is stale after intervening nested work"
+  },
+  "rng_before": {
+    "python": "6955fa513b73b5e4b9520517e3a7b8977bf890967b762a2dc923aa7062f42c57",
+    "numpy": "c71763a5374042b30558ecf6e3818290df5956fb3f11a74871efcfa658a0cf45",
+    "cpu": "c6d61b607fd72760793cf55bf1bfb0a20803d283cc550915b15bea5e7a09dc2b",
+    "cuda": null
+  },
+  "rng_after": {
+    "python": "6955fa513b73b5e4b9520517e3a7b8977bf890967b762a2dc923aa7062f42c57",
+    "numpy": "c71763a5374042b30558ecf6e3818290df5956fb3f11a74871efcfa658a0cf45",
+    "cpu": "c6d61b607fd72760793cf55bf1bfb0a20803d283cc550915b15bea5e7a09dc2b",
+    "cuda": [
+      "776f81f3b294aae683bad0604395c70450eb2080f16ce552a817b92a5bd2521a",
+      "74e3d649da042cd3910975eea1129adfce000daec2a6cae0d65d565c6c70c729"
+    ]
+  }
+}

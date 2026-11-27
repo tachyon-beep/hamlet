@@ -1,0 +1,119 @@
+"""Bind one root-scheduled H4 attempt to its actual source, CPU set and physical device inventory."""
+from pathlib import Path
+from datetime import datetime,timezone,timedelta
+import json, os, subprocess, sys, platform, socket
+from importlib import metadata
+import numpy, torch
+stage=Path(__file__).resolve().parent
+work=Path('/mnt/recovery/hamlet-bac-nyx-20261128')/stage.name
+root=work/'source'; hardware=root/'tools/bac_hardware';sys.path.insert(0,str(hardware))
+import bac_hardware_protocol_v1 as p, prepare_cuda_switch_contract as decl
+repo=stage.parents[2]; authfile=stage.parent/'nyx-dedicated-schedule-6cb0hl59/schedule.json'; schedule=json.loads(authfile.read_bytes())
+ref=p.file_reference
+assert ref(authfile)['sha256']=='1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02'
+assert schedule['host']==socket.gethostname() and schedule['boot']==Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+gpus=schedule['physical_uuids'];lease=Path(schedule['runner_lease_root'])
+attempt=sys.argv[1]; base=work/'admission';out=base/attempt;out.mkdir(parents=True)
+outroot=work/'output';scratch=work/'scratch'
+for folder in (outroot,scratch,lease):folder.mkdir(exist_ok=True)
+cap=work/('capture-'+attempt); evidence=work/('controller-'+attempt);kind=sys.argv[2];jobid={'cuda-unindexed-switch':'cuda-switch','cuda-cross-device':'cuda-cross'}[kind];jobout=outroot/attempt/jobid
+jtmp=scratch/attempt/jobid;python=Path(sys.executable); prot=p.SCHEMA
+def save(n,o):
+ f=out/n
+ with f.open('x') as h:json.dump(o,h,sort_keys=True,indent=2);h.write('\n')
+ return ref(f)
+def rec(kind,**kwargs):return dict(schema=prot,kind=kind,**kwargs)
+def budget(cpu,ram,scratch,inodes):return dict(cpu_slots=cpu,ram_bytes=ram,scratch_bytes=scratch,scratch_inodes=inodes)
+def check(kind,value):p.validate_record(kind,value);return value
+def git(*args):return subprocess.check_output(['/usr/bin/git',*args],cwd=root,text=True)
+reg=git('worktree','list','--porcelain');cand=json.loads((work/'candidate.json').read_bytes())
+assert reg==cand['worktree_registry']
+registry=out/'registry.txt';registry.write_text(reg)
+availability=save('availability.json',dict(schema='bac-hardware-availability-v1',worktrees=cand['worktree_availability']))
+tools={name:ref(hardware/filename) for name,filename in dict(protocol='bac_hardware_protocol_v1.py',capture='capture_bac_hardware_v1.py',runner='run_bac_hardware_v1.py',identity='bac_hardware_identity_v1.py',verifier='verify_bac_hardware_v1.py',**{'children-verifier':'verify_bac_hardware_children_v1.py'}).items()}
+inventory={c:[] for c in ('source','tests','configs','scripts','ratchet','artifacts')}
+files={}
+for group,default in [('source_files','source'),('artifacts','artifacts'),('configs','configs')]:
+ for name,h in cand[group].items():
+  cat=default
+  if cat=='source':
+   if name=='.defaults-ratchet':cat='ratchet'
+   elif name.startswith('tests/'):cat='tests'
+   elif name.startswith('scripts/'):cat='scripts'
+  rr=ref(root/name);assert rr['sha256']==h,(name,h,rr);files[name]=(cat,rr)
+for dirname in ('src','tests'):
+ for f in (root/dirname).rglob('*.py'):
+  n=str(f.relative_to(root));files.setdefault(n,('source' if dirname=='src' else 'tests',ref(f)))
+for name,h in json.loads((work/'identity.json').read_bytes())['additional_inputs'].items():
+ rr=ref(root/name);assert rr['sha256']==h;files[name]=('scripts',rr)
+for n,(cat,rr) in sorted(files.items()):inventory[cat].append(dict(path=rr['path'],reference=rr))
+refs=[e['reference'] for rows in inventory.values() for e in rows]
+index_lock=root/'.superpowers/bac-qualification-index.lock'
+assert index_lock.parent.is_dir()
+if not index_lock.exists():
+ with index_lock.open('xb'):pass
+source=dict(authorized_root=str(root),head=cand['base_commit'],tree=cand['candidate_tree'],import_roots=[str(root/x) for x in ('src','tests','tools/bac_hardware')])
+for cmd in (['diff-index','--cached','--quiet',source['tree'],'--'],['diff-files','--quiet']):git(*cmd)
+proposal=json.loads((stage.parent/'nyx-switch-calibration-oRaw0p20/proposal/job-proposal.json').read_bytes())
+env=dict(proposal['environment'],PYTHONPATH=str(hardware)+':'+str(root/'src'),TMPDIR=str(jtmp))
+if kind=='cuda-cross-device':
+ env['TORCHINDUCTOR_CACHE_DIR']=str(jtmp/'torchinductor_john')
+affinity=sorted(os.sched_getaffinity(0));assert len(affinity)==8
+work_cpu=affinity[:4];bootstrap=f'import os; os.sched_setaffinity(0,{set(work_cpu)!r}); assert os.sched_getaffinity(0)=={set(work_cpu)!r}; print(("BAC_JOB_AFFINITY",os.getpid(),sorted(os.sched_getaffinity(0))),flush=True); '+proposal['argv'][3]
+env['CUDA_VISIBLE_DEVICES']=','.join(gpus)
+deps=[]
+for name in ('torch','numpy','pytest'):
+ dist=metadata.distribution(name)
+ if name in ('torch','numpy'):origin=Path({'torch':torch,'numpy':numpy}[name].__file__).resolve(strict=True)
+ else:origin=Path(dist.locate_file(next(f for f in dist.files if len(f.parts)==2 and f.parts[0].endswith('.dist-info') and f.name=='METADATA'))).resolve(strict=True)
+ deps.append(dict(name=name,version=dist.version,reference=ref(origin)))
+smi=Path('/usr/bin/nvidia-smi')
+driver=subprocess.check_output([str(smi),'--query-gpu=driver_version','--format=csv,noheader'],text=True).splitlines()
+vers=subprocess.check_output([str(smi),'--version'],text=True)
+import re
+smiver=re.search(r'^NVIDIA-SMI version\s*:\s*(\S+)\s*$',vers,re.M)[1]
+if kind=='cuda-cross-device':
+ from importlib import import_module
+ for n in ('torch.utils._python_dispatch','torch.utils._pytree','random','pickle','contextlib','threading','dis'):
+  module=import_module(n);path=Path(module.__file__)
+  assert path==path.resolve(strict=True),path
+  version=metadata.version('torch') if n.startswith('torch.') else platform.python_version()
+  deps.append(dict(name=n,version=version,reference=ref(path)))
+assert len(set(driver))==1
+deps.extend([dict(name='git',version=git('--version').strip(),reference=ref(Path('/usr/bin/git'))),dict(name='nvidia-smi',version=smiver,reference=ref(smi))])
+assert [str(torch.cuda.get_device_properties(i).uuid).removeprefix('GPU-') for i in range(torch.cuda.device_count())]==[u.removeprefix('GPU-') for u in gpus]
+devices=[]
+for i,u in enumerate(gpus):
+ props=torch.cuda.get_device_properties(i);devices.append(dict(logical_index=i,gpu_uuid=u,physical_parent_uuid=u,mig_uuid=None,model=props.name,vram_bytes=props.total_memory,isolation='physical-exclusive'))
+facts=save('measured-environment.json',dict(torch_build=str(torch.__version__),cuda_runtime=torch.version.cuda,driver=driver[0],devices=devices,cpu_ids=affinity,role_ids=work_cpu,authority=ref(authfile),nvidia_smi_version=vers,producer_pid=os.getpid()))
+def measured(v):return dict(state='measured',value=v,reason='',provenance=facts)
+erec=rec('environment',interpreter=ref(python),python_version=platform.python_version(),dependencies=deps,environment={k:v for k,v in env.items() if k not in ('TMPDIR','CUDA_VISIBLE_DEVICES')},platform=platform.platform(),torch_build=measured(str(torch.__version__)),cuda_runtime=measured(torch.version.cuda),driver=measured(driver[0]));environment=save('environment.json',check('environment',erec))
+validator_id,owner_path,owner_digest,witness_schema,cases,_=decl.verifier.CUDA_OWNER_DUTIES[kind]
+policy=save('policy.json',dict(schema='bac-hardware-identity-policy-v1',spec_path=str(cap/'spec.json'),command_path=str(jobout/'command.json'),runtime_path=str(jobout/'runtime-context.json'),job_id=jobid,role_id='controller',worker_roles=[],required_imports=[dict(row,phases=['end']) for row in decl.verifier.cuda_switch_imports(root,erec,owner_path)],environment_delta={'common':{'PYTEST_VERSION':metadata.version('pytest')},'worker':{}}))
+argv=[str(python),'-B','-c',bootstrap,'-c',str(root/'pyproject.toml'),'--rootdir',str(root),'-o','addopts=','-p','no:cacheprovider','-p','bac_hardware_identity_v1','-q',*cases,'--bac-identity-policy',policy['path'],'--bac-identity-policy-sha256',policy['sha256']]
+authority='John grants the two Nyx physical GPUs to BAC under scheduled exclusive access. /root/astra_b6 issues this single declared producer job under the root coordinator schedule '+ref(authfile)['sha256']
+role=dict(proposal['roles'][0]);del role['cpu_reservation_evidence']
+just=save('role-basis.json',dict(affinity=work_cpu,kernel_bound='Bootstrap sets this process affinity before imports; its Git children inherit the same set. P1/P2 discovery/orchestration have the eight-CPU allocation, with reserve and overhead.',calibration=ref(stage.parent/'nyx-switch-repaired-calibration-UJLz4sw4/measurement/result.json'),schedule=ref(authfile),actual_pool_affinity=affinity))
+bound=save('cpu-bound.json',dict(schema='bac-hardware-cpu-bound-v1',basis=role['cpu_reservation_basis'],role_id=role['id'],**{k:role[k] for k in ('role','observer','intra_op','inter_op','debug','torch_policy','cuda_policy','peak_cpu_slots')},argv=argv,environment=env,required_cases=cases,head=source['head'],tree=source['tree'],inputs=refs,justification=[just],authority=authority,bound_statement='Four kernel-enforced logical CPUs for serial real-work controller and its children.'))
+role['cpu_reservation_evidence']=bound
+schema=save('common-schema.json',dict(schema='bac-hardware-common-observation-v1'));obs=[]
+for common in ('process-custody','required-cases','source-freeze'):
+ fields=dict(required_cases=cases,validator=tools['verifier'],evidence_class='cpu',minimum_devices=0)
+ contract=save(common+'.json',check('case-contract',rec('case-contract',obligation_kind=common,witness_schema=schema,roles=[role],**fields)))
+ obs.append(dict(id=common,kind=common,contract=contract,**fields))
+iv=decl.prepare(out/'switch',role,authority,source_root=root,environment=erec,kind=kind)
+iv=json.loads(Path(iv['path']).read_bytes());iv['validators'].append(dict(id='p4-common-v1',kinds=[o['kind'] for o in obs],validator=tools['verifier'],dependencies=[tools['protocol']],contracts=[o['contract'] for o in obs],witness_schemas=[schema],evidence_classes=['cpu','cpu-standin']))
+ivref=save('validators.json',iv);obs.append(json.loads((out/'switch/obligation.json').read_bytes()))
+job=dict(proposal,id=jobid,required_collected_ids=cases,serialization_domains=["nyx-bac-dual-physical"],argv=argv,interpreter=str(python),cwd=str(root),environment=env,roles=[role],devices=[dict(device,mapping_provenance=facts) for device in devices],prerequisites=[ivref],obligations=obs,output=str(jobout),scratch=str(jtmp))
+save('job.json',check('job',job))
+now=datetime.now(timezone.utc);fmt=lambda t:t.strftime('%Y-%m-%dT%H:%M:%S.%fZ');start=fmt(now);end=fmt(now+timedelta(minutes=45))
+assert datetime.fromisoformat(schedule['window_start'])<=now<now+timedelta(minutes=45)<=datetime.fromisoformat(schedule['window_end'])
+G=1024**3
+allocation=save('allocation.json',dict(schema='bac-hardware-resource-allocation-v1',allocation_id=attempt,pool_id='nyx-bac-dedicated-dual-gpu',host=socket.gethostname(),boot_id=schedule['boot'],lease_root=str(lease),capacity=budget(8,12*G,4*G,24000),overhead=budget(2,2*G,G//2,2048),partition_basis='exclusive-pool',partition_evidence=[],authorized_cpu_ids=affinity,authorized_devices=gpus,start=start,end=end,authority=authority,no_writer_barrier=True))
+grant=save('grant.json',dict(schema='bac-hardware-source-grant-v1',**source,inputs=refs,start=start,end=end,no_writer_barrier=True,includes_untracked=True,authority=authority,allocation_grant=allocation,cpu_reservation_evidence=[bound]))
+freeze=save('freeze.json',check('source-freeze',rec('source-freeze',authorized_root=str(root),grant=grant,start=start,end=dict(state='unavailable',value=None,reason='The source freeze remains active under the bounded grants.'),no_writer_barrier=True,includes_untracked=True,index_lock=str(root/'.superpowers/bac-qualification-index.lock'),retention='Preserve all observed and refused attempts.')))
+candidate=save('candidate.json',check('candidate',rec('candidate',**source,inventory=inventory,registry=ref(registry),availability=availability,source_freeze=freeze)))
+request=save('request.json',check('admission-request',rec('admission-request',authorized_root=str(root),interpreter=ref(python),scratch_root=str(scratch),output_root=str(outroot),attempt_id=attempt,lease_root=str(lease),profile='cuda',requested_job_concurrency=1,minimum=job['budget'],reserve=budget(1,2*G,G,4096),authorized_devices=gpus,requested_visibility=env['CUDA_VISIBLE_DEVICES'],jobs=[job],source_freeze=freeze,tools=[dict(name=n,reference=v) for n,v in tools.items()],dependencies=environment)))
+for rr in [*refs,*tools.values(),candidate,request,grant,allocation]:assert ref(Path(rr['path']))==rr
+authorization=save('root-launch-authorization.json',dict(schema='bac-root-p1-controller-authorization-v1',candidate=candidate,request=request,source_authorization=grant,allocation=allocation,controller=ref(hardware/'control_bac_capture.py'),capture_directory=str(cap),evidence_directory=str(evidence),host=socket.gethostname(),boot_id=schedule['boot'],owner='root',mechanism='root-orchestration-sole-writer',authorized_writers=['p1-producer-until-wait'],start=fmt(datetime.now(timezone.utc)),end=end))
+print(json.dumps(dict(authorization=authorization,grant=grant,request=request,candidate=candidate,tree=source['tree'],allocation=allocation)))

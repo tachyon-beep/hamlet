@@ -1,0 +1,65 @@
+{
+  "mode": "causal-clock",
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "manifest": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+  "manifest_sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470",
+  "inputs": {
+    "src/townlet/exploration/rnd.py": "53cccad55acad4018518bd498206129feddc5f54113560103cab60c94659ac46",
+    "src/townlet/exploration/icm.py": "413a31b55349864cf9f25dd7ed5f22e3fac87cd28c6707efd6697e7196286e40",
+    "src/townlet/exploration/adaptive_intrinsic.py": "150a31a838ab7cba566cba388d1aeef0ad9f2c2244c26e7ca99499263731faf8",
+    "tests/test_townlet/regressions/bac/test_pw_local_service.py": "5586a2e8c81e2a683785d3288d80c486de705f0e9203902e4eff19fbea0d5115"
+  },
+  "lines": {
+    "src/townlet/exploration/rnd.py": 1128,
+    "src/townlet/exploration/icm.py": 582,
+    "src/townlet/exploration/adaptive_intrinsic.py": 352,
+    "tests/test_townlet/regressions/bac/test_pw_local_service.py": 1552
+  },
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "executable": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+  "prefix": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv",
+  "python": "3.13.18 (main, Nov 11 2026, 00:17:48) [Clang 23.1.3 ]",
+  "torch": "2.11.0+cu130",
+  "pid": 94,
+  "origins": {
+    "townlet": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/__init__.py",
+    "townlet.exploration.rnd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/exploration/rnd.py",
+    "townlet.exploration.icm": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/exploration/icm.py",
+    "townlet.exploration.adaptive_intrinsic": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/exploration/adaptive_intrinsic.py",
+    "test_pw_local_service": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_pw_local_service.py"
+  },
+  "argv": [
+    "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/review.py",
+    "causal-clock"
+  ],
+  "pytest_args": [
+    "--verbose",
+    "-m",
+    "not perf",
+    "--cov=townlet",
+    "--cov-branch",
+    "--cov-report=term-missing",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "tests/test_townlet/regressions/bac/test_pw_local_service.py::test_local_clock_ignores_idle_vector_ticks",
+    "-q",
+    "--tb=short",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/causal-clock.xml"
+  ],
+  "platform": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+  "workers": 0,
+  "threads": 1,
+  "interop_threads": 24,
+  "env": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1"
+  },
+  "start": "2026-11-27T20:30:05.814232+00:00",
+  "end": "2026-11-27T20:30:07.855158+00:00",
+  "elapsed": 2.040929665090516,
+  "returncode": 1
+}

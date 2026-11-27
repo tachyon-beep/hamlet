@@ -1,0 +1,36 @@
+{
+  "tree": "c007a0fc3615e208496af534667f0331ed4ec87d",
+  "manifest_sha256": "77ff68e99eb23d444a0a4864b6f5c1449aad89d5b9bc44c638363a0dbede6a03",
+  "args": [
+    "taskset",
+    "-c",
+    "23",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-m",
+    "perf",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "tests/test_townlet/performance/test_vtc_kernels.py",
+    "-q",
+    "--junitxml=/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/cpu-perf/result.xml"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source",
+  "env": {
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/src",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "CUDA_VISIBLE_DEVICES": ""
+  },
+  "start": "2026-11-27T19:57:53.828097+00:00",
+  "end": "2026-11-27T19:57:56.364510+00:00",
+  "pid": 1481414,
+  "returncode": 0,
+  "outputs": {
+    "result.xml": "41c16a18bfcb70c87209fe2e61037897e86d8a6310c87ef43870a61614ecba2b",
+    "log": "bc756b1bf9d97a084b943a28145539f88a46a44216f28531d9c8e4b33eed2a6d"
+  }
+}

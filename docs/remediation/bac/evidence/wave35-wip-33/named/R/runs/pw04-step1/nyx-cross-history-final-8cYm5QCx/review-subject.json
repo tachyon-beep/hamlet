@@ -1,0 +1,703 @@
+{
+  "scope": "H5/H6 private Python interpreter and observed PyTorch hardware witness on the pinned c007 product.",
+  "product": "c007a0fc3615e208496af534667f0331ed4ec87d",
+  "parent": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-phase-hCtpkAel/review-subject.json",
+    "bytes": 15461,
+    "sha256": "7d5d9ce2e6e78045a32e734d5e3619b93e48162bc2205142d703f7f729c10788"
+  },
+  "rejection": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-phase-hCtpkAel/astra-review.json",
+    "bytes": 3719,
+    "sha256": "e6ec19d72d33fdeb6dd84801861a64be0125360b60d40bd9ca378f160eac9505"
+  },
+  "incremental_patch": {
+    "base": "c3aa407bca0985f953cf8b40434c26bceeb99d6b",
+    "target": "a46f72ecaf2d5667d5846262f5d6d317464f882d",
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/repair.patch",
+    "bytes": 966762,
+    "sha256": "7bb3d9375dabf23169419c074a5ae5d9b7785d756a330a2dcf02c86da9e8e15b"
+  },
+  "cumulative_patch": {
+    "base": "904c8f8e8eea8f23a0142186ca4e098850d31c06",
+    "target": "a46f72ecaf2d5667d5846262f5d6d317464f882d",
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/tooling.patch",
+    "bytes": 775258,
+    "sha256": "017efd708a170cd69f166141f3a3c4a87a0ff466b1eea45913855575817ece6e"
+  },
+  "changed": {
+    "README.md": {
+      "before": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-phase-hCtpkAel/source/tools/bac_hardware/README.md",
+        "bytes": 6719,
+        "sha256": "180e5472b65718ffa5f732de4f4fc1ba17ae8d999c37fd8deb660ceec3684234"
+      },
+      "after": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/source/tools/bac_hardware/README.md",
+        "bytes": 7666,
+        "sha256": "db650d18395a26d36a2fbe9e616aa8be0038d77e9cb554900e022bc057b8ae50"
+      }
+    },
+    "bac_hardware_identity_v1.py": {
+      "before": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-phase-hCtpkAel/source/tools/bac_hardware/bac_hardware_identity_v1.py",
+        "bytes": 73846,
+        "sha256": "d53e7ba1a12c3cfde613ca6c7bbc41e847635accd29fbd0007ef2031331095c9"
+      },
+      "after": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/source/tools/bac_hardware/bac_hardware_identity_v1.py",
+        "bytes": 73846,
+        "sha256": "22a28b17547363b41f41244b0e199fa54dd1c9491034cae3504ec75b316332fe"
+      }
+    },
+    "fixtures/cuda_cross_device/physical.json": {
+      "before": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-phase-hCtpkAel/source/tools/bac_hardware/fixtures/cuda_cross_device/physical.json",
+        "bytes": 245785,
+        "sha256": "630aa44e8490eeedaaf579965694bf0ee6399cfe54761e8dca2be6615bf9078a"
+      },
+      "after": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/source/tools/bac_hardware/fixtures/cuda_cross_device/physical.json",
+        "bytes": 656162,
+        "sha256": "80453e1d0e7b7db08b63b9a39f31a9be97d38f649ba500fa5b9bf6008abe5e7a"
+      }
+    },
+    "owner_cuda_cross_device.py": {
+      "before": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-phase-hCtpkAel/source/tools/bac_hardware/owner_cuda_cross_device.py",
+        "bytes": 13055,
+        "sha256": "cc6f2e88a9a99e80fc36a9b8aa29376aa03163ad0c4486f66929813ce9803003"
+      },
+      "after": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/source/tools/bac_hardware/owner_cuda_cross_device.py",
+        "bytes": 18088,
+        "sha256": "1e5a7344a35edb662c0d36b0189e0910d9c2b173fcba2e6d3a7c3e50470406d4"
+      }
+    },
+    "test_cuda_cross_device.py": {
+      "before": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-phase-hCtpkAel/source/tools/bac_hardware/test_cuda_cross_device.py",
+        "bytes": 8737,
+        "sha256": "56d63f9a785c0decc34a63fad300be5c3d6879bb4e53db0db2a83182eb66fffe"
+      },
+      "after": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/source/tools/bac_hardware/test_cuda_cross_device.py",
+        "bytes": 9436,
+        "sha256": "bd7668ae47092f315505bc9d27fdd76123df218ea4cdacd5b8c1518de962426a"
+      }
+    },
+    "test_cuda_unindexed_switch.py": {
+      "before": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-phase-hCtpkAel/source/tools/bac_hardware/test_cuda_unindexed_switch.py",
+        "bytes": 17179,
+        "sha256": "19c05679514026f0d0e4fdc229519f30414ae92b4082c9dbdd2bc8eb440d7bd2"
+      },
+      "after": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/source/tools/bac_hardware/test_cuda_unindexed_switch.py",
+        "bytes": 17321,
+        "sha256": "c19a3eaaa4e436001b25c21ceb4901472425e57c28ad3cebea011a78e6ceeb7a"
+      }
+    },
+    "verify_bac_hardware_v1.py": {
+      "before": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-phase-hCtpkAel/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+        "bytes": 181628,
+        "sha256": "4653101a4a966722b10579f3a9aabe07ec8de0d7281af41648081fbebd5f6594"
+      },
+      "after": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+        "bytes": 182406,
+        "sha256": "7916e98cbd509673b8dcec73582a3824807fa0beca0a6baba886bdcb90e8cf92"
+      }
+    }
+  },
+  "positive": {
+    "canonical": [
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/current-c007a0fc-canonical/diagnostic-process.json",
+        "bytes": 16035,
+        "sha256": "08a0e247492306290d5e30c6b7b30f09ca7c023022991dd1aad1288bf45b72b8"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/current-c007a0fc-canonical/physical-windows.json",
+        "bytes": 14228,
+        "sha256": "f0789ca9c77dfd265b265db296d7ba33c378b2f087b20464462c54a7e23670a1"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/current-c007a0fc-canonical/physical.xml",
+        "bytes": 393816,
+        "sha256": "006e240df056262aa1a8ad356cf505f9882ecffaa24c51de06d8c3ca0be87fa0"
+      }
+    ],
+    "reverse-cold": [
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/current-c007a0fc-reverse-cold/diagnostic-process.json",
+        "bytes": 16035,
+        "sha256": "e23d6db8e38f64c66c5951603ef57c5f60aea1195fefa77413538f2c80bf8c22"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/current-c007a0fc-reverse-cold/physical-windows.json",
+        "bytes": 14300,
+        "sha256": "967976215d573f90f805f0b3b67fa342a73f58eda824fa08ea4014fbe87284f2"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/current-c007a0fc-reverse-cold/physical.xml",
+        "bytes": 418946,
+        "sha256": "4e3bc09961797e4fb151b81ba93c917e154b3e0e4e93034c6c3b1519e99e4121"
+      }
+    ]
+  },
+  "controls": {
+    "total": 278,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "negative_groups": {
+    "retained_original": 10,
+    "new_physical": 11,
+    "earlier_reviewer_replays": 8,
+    "overlap": "Prior reviewer replays include two positives and six negatives, some overlapping the other groups."
+  },
+  "artifacts": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/astra-factory.json",
+      "bytes": 714,
+      "sha256": "6819b38d07961c39205a05847cc556ea236920232c9ffefdadc9788285b90ff1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/astra-phase-v3.py",
+      "bytes": 3505,
+      "sha256": "ea23d6cfd6ed403990ddbe0957a7bc25df5440551d3528e52b439d0ea099dcc5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/astra-prior_install.json",
+      "bytes": 571,
+      "sha256": "cddd17303e6f0397b37e6a1cccb4c5b0b79d61a8b25faeee5803e81e0a14aa10"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/astra-prior_prepare.json",
+      "bytes": 922,
+      "sha256": "a1aa2c614dd2bfa9e1613e220974700c8900c2f58999d2850d25e9490f69e6bd"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/astra-restored_member.json",
+      "bytes": 700,
+      "sha256": "94eb223b9deed14049360ff4d63046dd88565cff5ce4e1492c7f25d33161f001"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/astra-restored_rng.json",
+      "bytes": 803,
+      "sha256": "7748559aa97686c83141c15e92a4311793c8cde141a13523a6c90a9728e84036"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/astra-restored_torch.json",
+      "bytes": 789,
+      "sha256": "e1c4db687716b3aa4caddb6bbcb572402e375421ad060e24a7570c860006ab80"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/astra-valid_install.json",
+      "bytes": 524,
+      "sha256": "f0be58a5bffada078239a128b4ca8fbd8f4372f7a9935d1c8f6933944af7c409"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/astra-valid_refusal.json",
+      "bytes": 526,
+      "sha256": "8530b4d06133eff1d6593a5c1b7d44ebb27db9b7000a4490a1f6d37489508554"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/batch.sh",
+      "bytes": 176,
+      "sha256": "5bb0daa437e3f3e714328bc4b2ea90224d0dc0ef58b1b51c3b7fe93ac085eb92"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/controls.sh",
+      "bytes": 310,
+      "sha256": "b8d84b5ac1d98292f51ca97fc37a7a5a5c366cf9a08c58702eda56e9c421eea4"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/current-c007a0fc3615e208496af534667f0331ed4ec87d-canonical.log",
+      "bytes": 231,
+      "sha256": "00311aa9c8e55dd6d87bef9d136f79f2e7b6b0580656a24ff3b1a7de09afda85"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/current-c007a0fc3615e208496af534667f0331ed4ec87d-reverse-cold.log",
+      "bytes": 234,
+      "sha256": "955eb34b77da8b9f51d2ec6a809f2fe2739a0a129dadf35d3508e6fe64bd0f35"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/fault-member-restored.json",
+      "bytes": 4430,
+      "sha256": "85da94f8793098f4c9bb6e4d3155740f8a23d8b7f451a777f181f9bc4f0d7881"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/fault-numpy-restored.json",
+      "bytes": 3712,
+      "sha256": "f08c720bf14f4bc7fd0f62ab4d5e4d2810e5f78213e2e1306260d1fe04e628b6"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/fault-owned-restored.json",
+      "bytes": 4257,
+      "sha256": "e2e157328e5e2715010918f1f51ebe388609b7a4b5f38bf5cce88b3528597fd1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/fault-preflight-entry.json",
+      "bytes": 11241,
+      "sha256": "5ab78f959da73d055872ac552d3027d59482801948a3de42b04b4885e67df965"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/fault-preflight-exit.json",
+      "bytes": 11238,
+      "sha256": "693145eb5b8c78885e251cbd065f783dfd56fbe3a60f2f552866f3026599bd89"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/fault-python-restored.json",
+      "bytes": 3556,
+      "sha256": "be1b6feb0e177bb18a9c75cacac3dce821707d7244c7a58b18ace564fef3ccc8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/fault-torch-cuda-restored.json",
+      "bytes": 4136,
+      "sha256": "3b1faa6bf66b705dc52be7279247d0a041259cb5c8e366379af4ccb219bd403b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/fault-torch-restored.json",
+      "bytes": 3889,
+      "sha256": "08747edfea42a6ed0ceb792d032551c7bc5cf2d35f326e4833899c76206a446b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/fault-worker-install.json",
+      "bytes": 11284,
+      "sha256": "9270f8d12f3b661947a07c75866fd84edb72bbc0141d330a66a9428456e4a8e5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/fault-worker-preflight.json",
+      "bytes": 11292,
+      "sha256": "ba143b54dec21795c827ed894724a4c42ff56213d7a467b51e8c6eb1dcc17a43"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/fault-worker-refusal.json",
+      "bytes": 3393,
+      "sha256": "f6840a1b42f0fb588e339123092e06a1b5e21dac8c355f072dbb255178996602"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/faults.sh",
+      "bytes": 535,
+      "sha256": "8f35c248e259fcc8a5368e3412a6b97cfacf5c70918b3fafb27e538be4062f51"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/final-controls.log",
+      "bytes": 450,
+      "sha256": "c0a8a452410ee9dda09b3c24c4ffbf232e9ca82314c00e6420e07fbb37842145"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/final-controls.xml",
+      "bytes": 34698,
+      "sha256": "e4b7062beb4c7b5de51da947ce808db1acb4ab2640ac6d3601216a135fb2f83f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/fixture.py",
+      "bytes": 463,
+      "sha256": "d5cdbd2ef5dfeaeff078b7ec975757ab7a93f2473ebf38d0e3631772c3ac7de1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/history-faults.log",
+      "bytes": 1579,
+      "sha256": "6d7d492f510fdfb786a4681962a306ac8c9539b4281f6c9bde54ae1994ed584d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/history-faults.py",
+      "bytes": 5523,
+      "sha256": "ef764103a540ebbd2a4a56da894feef9b297090b208569e14ed53c08c0aa655e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/history-faults.sh",
+      "bytes": 529,
+      "sha256": "76f43bce81a25f3200c17c67cf0dfe5af900568b4b94d9353e53179f0b9076af"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/physical-batch.py",
+      "bytes": 1172,
+      "sha256": "eb9a24386a6ff6e460d09997a95c34048270c1a1a0ca19cda434c1d891e5e598"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/physical-probe.py",
+      "bytes": 3398,
+      "sha256": "28a92b49ebf53ecd88940825ca1bc589ede57a27cd6ea3cc00b5f2908c4fb714"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/physical.sh",
+      "bytes": 538,
+      "sha256": "77ee5ccd2b7dc7773eb312fdc0e8d5cab4a3c4800017d613d02554b96bbb8185"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/prior-factory.log",
+      "bytes": 69,
+      "sha256": "8fda8a8b35f843d8c2f05e5f3d3802fcec1ff1dcfd422b91a99937f9952ef014"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/prior-prior_install.log",
+      "bytes": 75,
+      "sha256": "5158b1e8cce4e16d5296c41936d2b80c921a2599aaea7ad2aa5f56465f5ca64d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/prior-prior_prepare.log",
+      "bytes": 76,
+      "sha256": "7ee356977498cd1b7617907bcdc67162a39d5d3e0d78ff679a8417840099b728"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/prior-restored_member.log",
+      "bytes": 78,
+      "sha256": "676445713930786288122742a72d2c520f621800b1052553a5d5bd3eaa378414"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/prior-restored_rng.log",
+      "bytes": 75,
+      "sha256": "34939fd6b38df769deb2ae7299e4a4351818bbe0be9a9115951eb4238a495f39"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/prior-restored_torch.log",
+      "bytes": 77,
+      "sha256": "ec8ff92cfa8c0ec33e562c9c89a5bde5aa4e695e4e1847cc44c59202d7efda38"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/prior-valid_install.log",
+      "bytes": 29,
+      "sha256": "dc2fa66a894ca9a14af9c3b947170ee949a612751fa5deb8085a5a46c8ba72f2"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/prior-valid_refusal.log",
+      "bytes": 29,
+      "sha256": "3e12e16013351c581bbc3cbe2f633d7d5007739d1d04e3f9ce6594fc1ef9658e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/prior.sh",
+      "bytes": 669,
+      "sha256": "05b3f5181fd0a98137639ea5ef45c68f6151b084bcd716885cf1ab167c0fa673"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/repair.patch",
+      "bytes": 966762,
+      "sha256": "7bb3d9375dabf23169419c074a5ae5d9b7785d756a330a2dcf02c86da9e8e15b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/runtime-faults-final.json",
+      "bytes": 53878,
+      "sha256": "1a8937ad6bbd2e26eb6b36b78f54c4ca5b7b5e909642fafa916c8b996cd9392f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/runtime-faults-final.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/runtime-faults.py",
+      "bytes": 5238,
+      "sha256": "787bd1e142f4d315f82fcc073c0f31e9e3695c05651d15d03f5469e7e182ac82"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/seal.py",
+      "bytes": 6066,
+      "sha256": "28d1029daefc56588548139deddf73de8bb03d7499b0d46684827a7a8f152b4c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/tooling.patch",
+      "bytes": 775258,
+      "sha256": "017efd708a170cd69f166141f3a3c4a87a0ff466b1eea45913855575817ece6e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-final-8cYm5QCx/worker-edit.py",
+      "bytes": 1012,
+      "sha256": "1c6c76508c82fdcc49939cc0ed423eed6fae9f3b276ef703d7363dbdb7d6dcd9"
+    }
+  ],
+  "preserved_attempts": {
+    "lane": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL",
+    "attempts": {
+      "attempt-01": [
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-01/current-c007a0fc-canonical/diagnostic-process.json",
+          "bytes": 16029,
+          "sha256": "b8e464b6a440e587544fa12e825b12bd2f942f5b390566f7ba800b0a4496ffec"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-01/current-c007a0fc-canonical/physical.xml",
+          "bytes": 225191,
+          "sha256": "909eac58b15859d434380d755e7eb43707ace42391cae566575dcd93d0d1deea"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-01/current-c007a0fc3615e208496af534667f0331ed4ec87d-canonical.log",
+          "bytes": 221978,
+          "sha256": "963e4bf41747998a3e307e8bda39df51537d5457e454741db9579f5984394fa1"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-01/owner_cuda_cross_device.py",
+          "bytes": 16659,
+          "sha256": "84333eff71b5dfcc1d82867a2ff686d13e92cc3e804b5fcca2d8f84d2d5eddc8"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-01/verify_bac_hardware_v1.py",
+          "bytes": 182243,
+          "sha256": "608ce427d20dd4981c9f636546fc81feae2a1d4b6aec042682bf5a7c131d967a"
+        }
+      ],
+      "attempt-02": [
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-02/current-c007a0fc-canonical/diagnostic-process.json",
+          "bytes": 16029,
+          "sha256": "212fdb8c2b96fe28b98538156672f526095f9fdcfd2048981fb6d2f9b40ad1f7"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-02/current-c007a0fc-canonical/physical.xml",
+          "bytes": 474649,
+          "sha256": "aacf5691b5f034985222d1e610695d326225c869ff2e1c23a274ad34568d439c"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-02/current-c007a0fc3615e208496af534667f0331ed4ec87d-canonical.log",
+          "bytes": 78207,
+          "sha256": "1e19f357a40b2938f4f0b164adda16fc8d33984fc6f39fc770a530e65f713c7a"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-02/owner_cuda_cross_device.py",
+          "bytes": 16764,
+          "sha256": "a3d5d3a28abec82846b520f8271616b66be9f8204252a76861b621edfaf4010e"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-02/verify_bac_hardware_v1.py",
+          "bytes": 182243,
+          "sha256": "f37995719803e0332cf11ed4eccc1e53a4da0e3494969f48efbe87b1878126b9"
+        }
+      ],
+      "attempt-03": [
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/current-c007a0fc-canonical/diagnostic-process.json",
+          "bytes": 16029,
+          "sha256": "46c0fc312cd6e3e372ce9fb80db1f8e1564397168ef4e63238b5b1b80fa58df4"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/current-c007a0fc-canonical/physical-windows.json",
+          "bytes": 14084,
+          "sha256": "31b8d0e04848ff059350eb83c6eeae100e2a6ec10828f4f422aec903091f36e0"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/current-c007a0fc-canonical/physical.xml",
+          "bytes": 392135,
+          "sha256": "c776311ab87126f0cb4c4f0fe9ba4f9cc1b886920ad69e93ec5b8135c064192c"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/current-c007a0fc3615e208496af534667f0331ed4ec87d-canonical.log",
+          "bytes": 224,
+          "sha256": "8cb426db35002dae30ca105db3bbe8cb02fb7c4b1c46d57e5eb58a5742e19579"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/fault-member-restored.json",
+          "bytes": 4380,
+          "sha256": "144272ab793730de9f4884ff18e8e7003e856a5d2fe05b1eee6640461a297ac0"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/fault-numpy-restored.json",
+          "bytes": 3662,
+          "sha256": "bc712658a0481d94ad0584e2cbaef69d60fe4cd269ba275c3089880fa13559a0"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/fault-owned-restored.json",
+          "bytes": 4172,
+          "sha256": "049be28aa25412ddafa3606f58e2689fdab13d0d588d808b4462d12fbf39b780"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/fault-preflight-entry.json",
+          "bytes": 11191,
+          "sha256": "7e6d45d83c95adc1c2ce88fc55373b8f6edacf580835d13aef290e668563d89a"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/fault-preflight-exit.json",
+          "bytes": 11188,
+          "sha256": "104f0864b4c35382cb5cb051b1c3cb106a3239dfad8ec6ff5cf2639e58acb68a"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/fault-python-restored.json",
+          "bytes": 3506,
+          "sha256": "6a3eed772401d968937d4a3aa332992183f38428e4c27984cef32d05feccdeb9"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/fault-torch-cuda-restored.json",
+          "bytes": 4086,
+          "sha256": "0edcfd88bc914fed28a5eef956b23b6a89443a2456693ce11380edd5bc88ebe2"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/fault-torch-restored.json",
+          "bytes": 3839,
+          "sha256": "3d7259808a458484961fb8caba031272b2da37fed6064f7af842a108977774c7"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/fault-worker-install.json",
+          "bytes": 11140,
+          "sha256": "a596a103b6b6100097aceda1e16a1dfd7550384a30b51a0a41c2e057d3b0f009"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/fault-worker-preflight.json",
+          "bytes": 11144,
+          "sha256": "0ce4569d63dce6368cf9555673209ad84fa96a174d343060c616277336c1fa62"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/fault-worker-refusal.json",
+          "bytes": 3249,
+          "sha256": "60b01924c7872fc5087c9638f217dc49ce33f5ce49047f552a7836d1af5aa692"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/history-faults.log",
+          "bytes": 1258,
+          "sha256": "0b0573dfcf059181177f6e2ce7f4fd26ecbee380d3dbedaf18ded0b94faff99c"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/owner_cuda_cross_device.py",
+          "bytes": 17407,
+          "sha256": "911dadde98dfe38fabdd4cfee14da1b7b07a4491374494c2c59847d829112852"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/attempt-03/verify_bac_hardware_v1.py",
+          "bytes": 182243,
+          "sha256": "fd799fd71bbc5ae17a176f6d75c7e04e1da88c1aa422952d0eb333660e168f6e"
+        }
+      ]
+    },
+    "intermediate_owner": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/source/tools/bac_hardware/owner_cuda_cross_device.py",
+      "bytes": 17683,
+      "sha256": "1ef17b00f39ccd69c215fd7b479fae5ad72f571072ef2ad9ff597b8cc05612c6"
+    },
+    "intermediate_final_rows": [
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/current-c007a0fc3615e208496af534667f0331ed4ec87d-canonical.log",
+        "bytes": 225,
+        "sha256": "ed2ea2c26eb12ff481a68d3a383af8c89893264fc0f3ed9f9a755fe9f853b820"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/current-c007a0fc3615e208496af534667f0331ed4ec87d-reverse-cold.log",
+        "bytes": 228,
+        "sha256": "ac896fbed0034dac6f660c8688a59987dcd77980ffea09d1a593bd99958564b5"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/fault-member-restored.json",
+        "bytes": 4430,
+        "sha256": "ab9e875160ee04220f183d6237eb4ecf8237030b6becc071018307dda872cc8e"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/fault-numpy-restored.json",
+        "bytes": 3712,
+        "sha256": "14a9dc29f7959400bcff2eab5c374d75ea397a95a1092f272808f2450ed2f55f"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/fault-owned-restored.json",
+        "bytes": 4257,
+        "sha256": "2a8cdab68c7d84a53ac776fd4bfb020f13236c7a9e0d1dd6709a4b688b56b35b"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/fault-preflight-entry.json",
+        "bytes": 11241,
+        "sha256": "0fa3cc290457737ac86098d699d643df5b7d1aa2dffe23563ed51300b4e3cce9"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/fault-preflight-exit.json",
+        "bytes": 11238,
+        "sha256": "bd4208c0faad75bc0d53069ad36f661833f2834c573f38d0985bc0448479a35c"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/fault-python-restored.json",
+        "bytes": 3556,
+        "sha256": "ab2fac204f32208075b85aa7f09e17920f6b4d6ea7f82df9bab55cfa289526a4"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/fault-torch-cuda-restored.json",
+        "bytes": 4136,
+        "sha256": "99e3f2205314a6fa301d647b8536660629ff16615c8207823776eaa2f6d6175c"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/fault-torch-restored.json",
+        "bytes": 3889,
+        "sha256": "52674af82723c27f9f19c7fe451c0b4c9dda1aebfbf376442ea2729aaca2782b"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/fault-worker-install.json",
+        "bytes": 11182,
+        "sha256": "dcf38a83f0144ee7f707554a2ea6842463135141ac3443751ca45828c3de8fdd"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/fault-worker-preflight.json",
+        "bytes": 11186,
+        "sha256": "3ea39147b283b6022c0b864de02d95aafe90b4b52318d4fdf8ec2361907f0ee8"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/fault-worker-refusal.json",
+        "bytes": 3291,
+        "sha256": "36bdcf7ccf5af02b0c72962ba01eeb55064355cfeb8541aa317dafc0046b23c8"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/final-controls.log",
+        "bytes": 444,
+        "sha256": "7b4c5fedc5df41f7b329a06c540c93c9a0bdd258fa9a2e33cd5097335f1b79aa"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/final-controls.xml",
+        "bytes": 34698,
+        "sha256": "4cabf09b06701c66026146c05f77c73b97c0459346e93d235d5c5a986f078395"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/history-faults.log",
+        "bytes": 1269,
+        "sha256": "6e4e85148f2858838c2082181d06f0fe2508877660e3eead0e8374ad54be593b"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/runtime-faults-final.json",
+        "bytes": 53872,
+        "sha256": "471ba1ddf9256c361ba71a477e07db82aa6c9998aaf5362e884cded599fd32f3"
+      },
+      {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/runtime-faults-final.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ],
+    "intermediate_physical": {
+      "current-c007a0fc-canonical": [
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/current-c007a0fc-canonical/diagnostic-process.json",
+          "bytes": 16029,
+          "sha256": "aa0680b1a041150baf3440249e9c53290da11dda06116d1cbf26b8c2452a06f8"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/current-c007a0fc-canonical/physical-windows.json",
+          "bytes": 14084,
+          "sha256": "7a93ab08ad9728d5c6502f5bee1e700993b8e6e7fa3b0ec141f31e1b7ddf7881"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/current-c007a0fc-canonical/physical.xml",
+          "bytes": 393816,
+          "sha256": "9245c7fdcb8c1581676457fe3b202be7e56338bbee7f427cdc43c54bc970a357"
+        }
+      ],
+      "current-c007a0fc-reverse-cold": [
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/current-c007a0fc-reverse-cold/diagnostic-process.json",
+          "bytes": 16029,
+          "sha256": "71e5a09e9d12f82277b2c91fe6a34494e4b02ab7371648cfba0b084ceda3a1a2"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/current-c007a0fc-reverse-cold/physical-windows.json",
+          "bytes": 14156,
+          "sha256": "b4d57ec09daa44dcbd012a81179292ae5c25329aad98800cdcfd41cd40c0be45"
+        },
+        {
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-cross-history-Z9VJ2vOL/current-c007a0fc-reverse-cold/physical.xml",
+          "bytes": 418946,
+          "sha256": "21d3f3194be0a8320b1359f7636c3a2dc7ded272bf6f60dc99374672cb3cb564"
+        }
+      ]
+    }
+  },
+  "limits": [
+    "The CPython monitor covers observable Python instructions and calls on other interpreter threads during this serial window. Torch dispatch covers Python-issued dispatcher work. Direct native CUDA APIs, native-only worker activity, past launches completed asynchronously, and actions performed and reversed entirely inside opaque native calls are beyond this instrumentation.",
+    "Owned-state transition detection covers the live NumPy sampling generators found in this fixture and observed Python assignments or setattr calls. No claim of process-wide native RNG auditing or tamper resistance against replacement of the monitor itself.",
+    "Physical runs were supplementary, using the common BAC schedule flock on the final bytes. The first preserved attempt ran before the lock instruction. No formal allocation or package decision."
+  ]
+}

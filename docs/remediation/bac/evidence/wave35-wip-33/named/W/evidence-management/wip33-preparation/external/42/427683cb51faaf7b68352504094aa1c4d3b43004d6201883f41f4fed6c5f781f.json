@@ -1,0 +1,27 @@
+{
+  "status": "PASS; C1 component only",
+  "witness": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/seven-poison/c1-poison-child-false-parent-true/c1-poison-child-false-parent-true/parent-c1-child_false_parent_true.json",
+  "witness_sha256": "3af8d40480cd5040ae918850abf8b041b167c451b0d91fc1a0bc84162d693bbf",
+  "outer": {
+    "role": "child_false_parent_true",
+    "spec": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/seven-poison/c1-poison-child-false-parent-true-spec.json",
+    "spec_sha256": "2db5315f9fe4bc3375c79e1dd9024616dd9bb5e666477253f3a488bd4dddc1c1",
+    "argv": [
+      "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+      "-B",
+      "/home/john/bac-review-2026-11-01/qualification/run_bac_cold_checks_locked.py",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/seven-poison/c1-poison-child-false-parent-true-spec.json"
+    ],
+    "start_utc": "2026-11-27T20:32:41.591045+00:00",
+    "environment_delta": {
+      "BAC_PARENT_C1_POISON_CASE": "child_false_parent_true"
+    },
+    "orchestrator_pid": 1552619,
+    "script_sha256": "5b74a7f0f1a393829079579aa64ee663bb8f58ef363680c24ecd457eb40c4f24",
+    "launcher_pid": 1552896,
+    "launcher_start_ticks": 124854992,
+    "exit_code": 0,
+    "end_utc": "2026-11-27T20:32:47.295102+00:00"
+  },
+  "qualification": "Actual fresh child ancestry, source, profile and assertions; CPU only, not CUDA qualification"
+}

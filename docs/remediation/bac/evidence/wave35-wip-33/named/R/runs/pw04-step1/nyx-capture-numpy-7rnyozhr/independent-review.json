@@ -1,0 +1,77 @@
+{
+  "disposition": "approved for scoped P1 origin change",
+  "actual_imports": [
+    {
+      "name": "torch",
+      "version": "2.11.0",
+      "reference": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/lib/python3.13/site-packages/torch/__init__.py",
+        "bytes": 107845,
+        "sha256": "0387d8b811b289287479c8bfdf4e1dac3a71b246f938d82da1331cf2dc8bf001"
+      }
+    },
+    {
+      "name": "numpy",
+      "version": "2.5.2",
+      "reference": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/.venv/lib/python3.13/site-packages/numpy/__init__.py",
+        "bytes": 25220,
+        "sha256": "09295a80660f17925ae23765ce8cbd7ff7ceae968d5f2f89349f1cb74c0b9e11"
+      }
+    }
+  ],
+  "controls": {
+    "nested": "dependency distribution origin is ambiguous",
+    "duplicate": "dependency distribution origin is ambiguous"
+  },
+  "files": {
+    "capture_bac_hardware_v1.py": {
+      "before": {
+        "bytes": 74363,
+        "sha256": "14881d46b4b9e29a9f6a9df2764631454dba8c59ad1add876504ba39209f3c6c"
+      },
+      "after": {
+        "bytes": 74385,
+        "sha256": "6c538cacd41c11b0aef1a48fa23a14c8ce128a28bdd687c543b94b6ecf3ff5fa"
+      }
+    },
+    "run_bac_hardware_v1.py": {
+      "before": {
+        "bytes": 160697,
+        "sha256": "e157746f555cb79b1986d5107f9b47ab2343314f96bee0c30f173c16124fed57"
+      },
+      "after": {
+        "bytes": 160697,
+        "sha256": "776a440401b427b67f55c1047aed9eb0c1550876f2a9374625ad3f126f46225b"
+      }
+    },
+    "test_dependency_origin.py": {
+      "before": {
+        "bytes": 697,
+        "sha256": "0adc49c36ad646435cdac673acf576aba8acb79847a69f5a57f8c7cd0cd410b5"
+      },
+      "after": {
+        "bytes": 719,
+        "sha256": "69801b22eff1f8664f039b22197e0d20b54e133d83dde34acc06fcdb839038ba"
+      }
+    },
+    "verify_bac_hardware_v1.py": {
+      "before": {
+        "bytes": 171346,
+        "sha256": "114c19582bcdc445e0b9d2c5521c5f078c9a072df7f2ea19b63b4e761ce1d643"
+      },
+      "after": {
+        "bytes": 171346,
+        "sha256": "9b61176fed28460cba02b60333a3b87150a0cfcf824cdd0d88e03c5a76eda6af"
+      }
+    }
+  },
+  "producer_red": {
+    "bytes": 1907,
+    "sha256": "5492acf729c04d9ed37d00222c75a05ea5b1710ca87a6f2c878c069462bf63b2"
+  },
+  "independent_control": {
+    "bytes": 2105,
+    "sha256": "2abdda8c457ee86c1da5eaf98fa53cfe611b6aa35aed62b361340a06ad0d468b"
+  }
+}

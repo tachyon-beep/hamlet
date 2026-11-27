@@ -1,0 +1,216 @@
+{
+  "observation": {
+    "active_source": {
+      "device": "cuda:0",
+      "rows": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          2.0,
+          3.0
+        ],
+        [
+          4.0,
+          5.0
+        ],
+        [
+          6.0,
+          7.0
+        ]
+      ]
+    },
+    "boundaries": {
+      "admitted": {
+        "generation": 88,
+        "members": [
+          [
+            133805018230816,
+            []
+          ],
+          [
+            133805018367424,
+            []
+          ],
+          [
+            133805018377312,
+            []
+          ],
+          [
+            133805019038304,
+            []
+          ]
+        ],
+        "participant": 133805018377312,
+        "rng": {
+          "numpy": "8d880a0cee918de58a27298a223a2eac943649a3de9067710718d65d05563079",
+          "python": "908f96a0315aa4af805679793bc4df6e7956e7c5c1fb29a84d4feaa2fca4a91c",
+          "torch_cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+          "torch_cuda": [
+            "374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb",
+            "374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"
+          ]
+        }
+      },
+      "entry": {
+        "generation": 88,
+        "members": [
+          [
+            133805018230816,
+            []
+          ],
+          [
+            133805018367424,
+            []
+          ],
+          [
+            133805018377312,
+            []
+          ],
+          [
+            133805019038304,
+            []
+          ]
+        ],
+        "participant": 133805018377312,
+        "rng": {
+          "numpy": "8d880a0cee918de58a27298a223a2eac943649a3de9067710718d65d05563079",
+          "python": "908f96a0315aa4af805679793bc4df6e7956e7c5c1fb29a84d4feaa2fca4a91c",
+          "torch_cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+          "torch_cuda": [
+            "374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb",
+            "374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"
+          ]
+        }
+      },
+      "exited": {
+        "generation": 88,
+        "members": [
+          [
+            133805018230816,
+            []
+          ],
+          [
+            133805018367424,
+            []
+          ],
+          [
+            133805018377312,
+            []
+          ],
+          [
+            133805019038304,
+            []
+          ]
+        ],
+        "participant": 133805018377312,
+        "rng": {
+          "numpy": "8d880a0cee918de58a27298a223a2eac943649a3de9067710718d65d05563079",
+          "python": "908f96a0315aa4af805679793bc4df6e7956e7c5c1fb29a84d4feaa2fca4a91c",
+          "torch_cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+          "torch_cuda": [
+            "374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb",
+            "374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"
+          ]
+        }
+      },
+      "prepared": {
+        "generation": 88,
+        "members": [
+          [
+            133805018230816,
+            []
+          ],
+          [
+            133805018367424,
+            []
+          ],
+          [
+            133805018377312,
+            []
+          ],
+          [
+            133805019038304,
+            []
+          ]
+        ],
+        "participant": 133805018377312,
+        "rng": {
+          "numpy": "8d880a0cee918de58a27298a223a2eac943649a3de9067710718d65d05563079",
+          "python": "908f96a0315aa4af805679793bc4df6e7956e7c5c1fb29a84d4feaa2fca4a91c",
+          "torch_cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+          "torch_cuda": [
+            "374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb",
+            "374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"
+          ]
+        }
+      }
+    },
+    "call_history": {
+      "calls": 2167,
+      "end_ns": 1248354784537914,
+      "refusal_calls": 1828,
+      "start_ns": 1248354734754111,
+      "thread": 1540031,
+      "violations": []
+    },
+    "completions": [],
+    "end_ns": 1248354784889203,
+    "enrolled_at_entry": [],
+    "events": [],
+    "family": "sequence",
+    "operation": "undeclared",
+    "owner_sha256": "1e5a7344a35edb662c0d36b0189e0910d9c2b173fcba2e6d3a7c3e50470406d4",
+    "physical_uuids": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1540031,
+    "prepare_current": 1,
+    "prepare_selector": "cuda:1",
+    "refusal": "CUDA replay requires idle preflight for its requested inventory",
+    "schema": "bac-hardware-cross-device-owner-v4",
+    "selector_mode": "explicit",
+    "start_identity": "124833357",
+    "start_ns": 1248354734457315,
+    "wire_source": {
+      "device": "cuda:0",
+      "rows": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          2.0,
+          3.0
+        ],
+        [
+          4.0,
+          5.0
+        ],
+        [
+          6.0,
+          7.0
+        ]
+      ]
+    }
+  },
+  "report": {
+    "bytes": 594,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-01/cuda-cross/report-p-f934485fc9aa91f16b26e1d6d23acda82fefaff76e68d4aa4fa2160ae9f32d85-0e489d872add03fd5ae4df9cf9e3064c952fd67c5765cf21686c8d4b96349f1f.json",
+    "sha256": "728485032288025facb7ad6b4f7baf3e70c4eabec38d089167a95b897fdecb64"
+  },
+  "schema": "bac-hardware-cross-call-v1",
+  "window": {
+    "case_id": "tools/bac_hardware/owner_cuda_cross_device.py::test_cross_device_prepared_parent[undeclared-explicit-sequence]",
+    "end_ns": 1248354785084989,
+    "ordinal": 18,
+    "process": {
+      "bytes": 12399,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/output/cross-01/cuda-cross/process-p-f934485fc9aa91f16b26e1d6d23acda82fefaff76e68d4aa4fa2160ae9f32d85-start.json",
+      "sha256": "4b00c83da8b83a4ad01f5b13c8efeded04697c3b9f7874a95ddbfc3ba6efbf0f"
+    },
+    "start_ns": 1248354732475973
+  }
+}

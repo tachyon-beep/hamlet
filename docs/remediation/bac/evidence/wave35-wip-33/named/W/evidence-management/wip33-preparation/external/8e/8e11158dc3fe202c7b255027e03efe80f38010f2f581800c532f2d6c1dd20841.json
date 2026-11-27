@@ -1,0 +1,18 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-B",
+    "/home/john/hamlet/runs/pw04-step1/nyx-formal-switch-cross-8DTvn8UR/prepare.py",
+    "cross-01",
+    "cuda-cross-device"
+  ],
+  "start": "2026-11-27T20:28:53.478556+00:00",
+  "end": "2026-11-27T20:28:56.316917+00:00",
+  "pid": 1539501,
+  "code": 0,
+  "log": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/dispatch-cross-01/prepare.log",
+    "bytes": 1188,
+    "sha256": "274663e91951142274ead82553c473ff74e9925b9ed278f7cd839fcab48120f0"
+  }
+}

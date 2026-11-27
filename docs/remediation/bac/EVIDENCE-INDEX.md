@@ -1,5 +1,11 @@
 # BAC evidence index
 
+## 2026-11-28 — WIP33 on Nyx
+
+**PW04 remains on hold.** The c007a0fc broad CPU suite had 11,569 passes and 28 skips at 89.35% coverage. Its separate standing CPU suite had 11,575 passes and 38 skips. R180 binds the independently reviewed two-GPU replay sampling repair to product ef600b62. Two formal duties passed on tree 159144c7 with matching product bytes, verified physical exclusivity and independent receipts. The unindexed switch covered four replay families. Cross-device replay covered 24 cases. Five CUDA duties remain open at this checkpoint. [WIP33 record](evidence/wave35-wip-33.json) · [Terminal receipt](evidence/wave35-wip-33/checkpoint-receipt.json)
+
+Four targeted regression cases passed. Eight uninstrumented two-GPU public API cases reproduced the mixed-device failure before the repair. After the repair, paired runs matched same-device sample contents and RNG states. BAC has qualified 28 of 66 original packages. [Selection plan](evidence/wave35-wip-33/selection-plan.json)
+
 ## 2026-11-28 — WIP32 on Nyx
 
 **PW04 remains on hold.** R179 broad CPU on ef135eec recorded 11,463 passed, 1 failed or errored, 28 skipped and 89.35% coverage. The single failure was the unsupported version-4 replay diagnostic. The corrected cold run passed all 15 independent verifications. Six separate CPU Adam processes passed. All six static guards passed, including defaults at 600/600. The predecessor 8d457a1 standing CPU suite completed with 11,433 passed and 38 skipped. Seven formal CUDA duties and PW04 remain open. [WIP32 record](evidence/wave35-wip-32.json) · [Terminal receipt](evidence/wave35-wip-32/checkpoint-receipt.json)

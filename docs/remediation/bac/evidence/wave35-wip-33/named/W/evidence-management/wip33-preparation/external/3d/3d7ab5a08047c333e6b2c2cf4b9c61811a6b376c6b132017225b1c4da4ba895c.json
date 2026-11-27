@@ -1,0 +1,9 @@
+{
+  "admission": null,
+  "disposition": "refused",
+  "reasons": [
+    "ValueError: resource lease unavailable: [Errno 2] No such file or directory: 'bac-qualification-index.lock'"
+  ],
+  "schema": "bac-hardware-capture-result-v1",
+  "spec": null
+}

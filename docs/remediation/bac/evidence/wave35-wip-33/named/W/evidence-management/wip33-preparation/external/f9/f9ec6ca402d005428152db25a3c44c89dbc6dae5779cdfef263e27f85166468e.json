@@ -1,0 +1,16 @@
+{
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "manifest_sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470",
+  "args": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/ruff",
+    "check",
+    "."
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "start": "2026-11-27T20:27:57.921376+00:00",
+  "end": "2026-11-27T20:27:57.972709+00:00",
+  "pid": 1537083,
+  "exit_code": 0,
+  "log_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+  "template_sha256": "3ed649ac4f1b005e4bc4399bbdfc49844a066262c6509ee66cc489431afce7d8"
+}
