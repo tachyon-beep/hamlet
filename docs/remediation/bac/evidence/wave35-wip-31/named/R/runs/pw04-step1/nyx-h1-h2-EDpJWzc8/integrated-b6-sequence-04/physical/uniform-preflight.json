@@ -1,0 +1,19 @@
+{
+  "after_refusal_initialized": false,
+  "after_valid_preflight_initialized": true,
+  "family": "uniform",
+  "foreign_callbacks": [],
+  "initially_initialized": false,
+  "manifest": "5f84e1cb33646567828e4f36e6e8bb7b0b562563017c05a74252dca2e8510d25",
+  "material_unchanged": true,
+  "physical": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "pid": 1252871,
+  "probe": "a5c559f5d4c6d31051bf2c336c718c9ceab9d703b6287f766a3ca5044ef52dd2",
+  "readonly_restore": true,
+  "rejected_cuda_calls": [],
+  "start_tick": "124043068",
+  "tree": "baf439523173c5b7ce6fa2e726c7afba454ffe31"
+}

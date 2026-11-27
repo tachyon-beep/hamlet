@@ -1,0 +1,26 @@
+{
+  "name": "c1-poison-body-distinct",
+  "exit_code": 0,
+  "seconds": 6.2726940421853215,
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py::test_body_and_completion_failure_identity[distinct]",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "bac_source_identity",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/seven-poison/c1-poison-body-distinct-scratch"
+  ],
+  "log": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/seven-poison/c1-poison-body-distinct/c1-poison-body-distinct.log",
+  "sha256": "32370e151b618ac1196f697336a8e6af2417eaf26257135a60cea57df1c317e0",
+  "candidate_tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest_sha256": "e6a2bf1fdff8e506dacf0585dfd4a3eb58366a9b655e272c4e6b819f84ac9271",
+  "harness_sha256": "e84c648244050b4980728d2c64421473c3b21a21a0b5ee09826e97a3b40e78d2"
+}

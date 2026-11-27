@@ -1,0 +1,41 @@
+"""Exercise actual retained storage on a different GPU using an explicit selector change seam."""
+import os,sys,json,hashlib
+from pathlib import Path
+from unittest.mock import patch
+import torch,numpy as np
+from townlet.training import sequential_replay_buffer as seq
+root=Path.cwd();packet=root.parent;sys.path.insert(0,str(root/'tests/test_townlet/regressions/bac'))
+from test_replay_rng_custody import _episode,_options,_sequence_request
+mode,dest=sys.argv[1:]
+torch.cuda.init();torch.cuda.set_device(0)
+real=torch.cuda.synchronize
+def captured(o,source,flags=None):
+    data={k:v.to(source) for k,v in _episode().items()};mask=torch.ones(3,2,dtype=torch.bool,device=source)
+    if flags is None:flags=torch.ones(3,dtype=torch.bool,device=source)
+    o.store_captured_episode(data,next_action_masks=mask,legality_recorded=flags)
+opts=_options().model_copy(update={'retention_mode':'transition_tail' if mode=='tail' else 'whole_episode'})
+cap=4 if mode in ('evicted','tail') else 8
+owner=seq.SequentialReplayBuffer.for_prioritized_replay(cap,torch.device('cuda:0'),options=opts,action_dim=2,legality_mode='captured',alpha=.6,beta=.4,beta_annealing=False,beta_vector_tick_horizon=100,current_vector_tick=0,rng=np.random.default_rng(911),origin='authored')
+captured(owner,torch.device('cpu'))
+if mode=='priority':owner.sample_batch(_sequence_request(),lineage=None)
+owner.device=torch.device('cuda:1')
+before=owner.num_transitions
+with patch.object(torch.cuda,'synchronize',wraps=real) as spy:
+    if mode in ('bad-flags','truncated-prefix'):
+        flags=torch.ones((3,) if mode=='bad-flags' else (2,),dtype=torch.bool,device='cuda:1')
+        source=torch.device('cpu' if mode=='bad-flags' else 'cuda:0')
+        try:captured(owner,source,flags)
+        except ValueError:pass
+        else:raise AssertionError("invalid flags accepted")
+    else:captured(owner,torch.device('cpu'))
+seen=[call.args[0] for call in spy.call_args_list]
+expected={'evicted':[1],'tail':[0,1],'priority':[0,1],'untouched':[1],'bad-flags':[],'truncated-prefix':[0]}[mode]
+assert seen==expected,(mode,seen)
+if mode in ('bad-flags','truncated-prefix'):assert owner.num_transitions==before
+else:
+    assert owner.num_transitions=={'evicted':3,'tail':4,'priority':6,'untouched':6}[mode]
+    assert owner.episodes[-1]['observations'].device==torch.device('cuda:1')
+m=json.loads((packet/'candidate.json').read_bytes())
+def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+f=Path(seq.__file__).resolve();assert sha(f)==m['source_files'][str(f.relative_to(root))]
+with Path(dest).open('x') as out:json.dump(dict(tree=m['candidate_tree'],manifest=sha(packet/'candidate.json'),source=sha(f),probe=sha(Path(__file__)),scope='Explicit selector-change seam with genuine retained/stored data and delegated CUDA completions; formal switch duty open.',mode=mode,completed=seen,initial_rows=before,final_rows=owner.num_transitions,affected=[str(ep['observations'].device) for ep in owner.episodes],pid=os.getpid(),physical=[str(torch.cuda.get_device_properties(i).uuid) for i in (0,1)]),out,indent=2)

@@ -1,0 +1,252 @@
+{
+  "changed": [
+    "src/townlet/exploration/rng_custody.py",
+    "src/townlet/training/sequential_replay_buffer.py",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+    "tests/test_townlet/regressions/bac/test_rng_cuda_admission.py"
+  ],
+  "cpu_selection": [
+    "test_replay_cuda_activation.py",
+    "test_rng_cuda_admission.py",
+    "test_recurrent_replay_rng_custody.py",
+    "test_replay_rng_custody.py",
+    "test_sequence_history.py",
+    "test_sequence_inspection_native.py",
+    "test_recurrent_per.py",
+    "test_recurrent_per_native.py"
+  ],
+  "physical": [
+    {
+      "case": "direct-negative",
+      "report": {
+        "bytes": 1172,
+        "path": "recurrent-packet-02/physical/direct-negative.json",
+        "sha256": "52bd337d827dca17bc85616bfc26c72c8f356da56deffdfae84a553c8b8fd0ec"
+      }
+    },
+    {
+      "case": "prioritized-negative",
+      "report": {
+        "bytes": 1177,
+        "path": "recurrent-packet-02/physical/prioritized-negative.json",
+        "sha256": "e1310c7f3b93a9c6b3e5e49ad1dbcfdfe973b305436bca83a7d547816b7ea39b"
+      }
+    },
+    {
+      "case": "sequence-per",
+      "report": {
+        "bytes": 5807,
+        "path": "recurrent-packet-02/physical/sequence-per.json",
+        "sha256": "ac140a424a0c5fbdfb5cf32d15016145f55d7a321ae333789101edc414fee3e9"
+      }
+    },
+    {
+      "case": "sequence",
+      "report": {
+        "bytes": 5803,
+        "path": "recurrent-packet-02/physical/sequence.json",
+        "sha256": "16b1c598714561d0e9aca652d28035f1dac91b280fe0be26618dab4af585b00e"
+      }
+    },
+    {
+      "case": "uniform-negative",
+      "report": {
+        "bytes": 1173,
+        "path": "recurrent-packet-02/physical/uniform-negative.json",
+        "sha256": "74e52bf74ace1dc4fdfa32fed9d9428540dc8791bcb1e4721479da091d2d7db3"
+      }
+    }
+  ],
+  "predecessor": "c02eb64bc70ac8f220ca189c199e3717f35fbf2e",
+  "refs": [
+    {
+      "bytes": 233928,
+      "path": "recurrent-packet-02/candidate.json",
+      "sha256": "f9c6f14717fc4484626d79c5ff9cd49cc0c5b150f1119ea17d5645e8243741d0"
+    },
+    {
+      "bytes": 7954,
+      "path": "recurrent-packet-01/review-subject.json",
+      "sha256": "21e62743888a20905438de233ad0666e18ffbde1ab1d9f45acecbd8cfd9026d7"
+    },
+    {
+      "bytes": 2635,
+      "path": "recurrent-packet-01/astra-review.json",
+      "sha256": "683d37747db301f0adcad245817aaa3ae88855fea34896f5dd29e455e7e21a1e"
+    },
+    {
+      "bytes": 27029,
+      "path": "recurrent-packet-02/full.patch",
+      "sha256": "05d77c70321ccd1b569768ccd18d050b6ee6ea60c6ee2ae843dfc980d88d8789"
+    },
+    {
+      "bytes": 16806,
+      "path": "recurrent-packet-02/repair.patch",
+      "sha256": "bd118d105ed8c7c9b6756e1bd689f9486326d3be10f4892a40474f82bf76fd86"
+    },
+    {
+      "bytes": 41,
+      "path": "recurrent-packet-02/source-tree",
+      "sha256": "8bd687328d86d52bc40b69b4d1eeb83fbe480a4e52918ebe0160e23dc338aa6b"
+    },
+    {
+      "bytes": 3742,
+      "path": "recurrent-packet-02/gpu-negative.py",
+      "sha256": "e6bab4eee4759f19c9f51f4ec53e0577ce763c111c4140b1dcc2c7f8f1444beb"
+    },
+    {
+      "bytes": 4059,
+      "path": "nondefault.py",
+      "sha256": "8a0c6439db9fb6346c1b56f234ad19f4ff5fae240f269c9115ba682e1f50489a"
+    },
+    {
+      "bytes": 5281,
+      "path": "recurrent-packet-02/freeze.py",
+      "sha256": "83291c59d3e1437e22e67619a29fd67c1b37c605528c0b3f8958d32994619ffa"
+    },
+    {
+      "bytes": 51821,
+      "path": "recurrent-packet-02/source/src/townlet/exploration/rng_custody.py",
+      "sha256": "234ad3900c642511d646cdec858fc8977512c30e523b264395b33ff4e0a05879"
+    },
+    {
+      "bytes": 112088,
+      "path": "recurrent-packet-02/source/src/townlet/training/sequential_replay_buffer.py",
+      "sha256": "ee68962ae8aaaf09ff4aeedb5be1b5267ea050f0a5381f688067d0ba7a184fa1"
+    },
+    {
+      "bytes": 33750,
+      "path": "recurrent-packet-02/source/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+      "sha256": "7267f015be667ac3c1646c7cfcedc2e9583feb6962a51afb8db1b394cbd38308"
+    },
+    {
+      "bytes": 134305,
+      "path": "recurrent-packet-02/source/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py",
+      "sha256": "9c02bb94b8393bf7992ab010a408a29f199ea4da7589a000c64786036d07e8e3"
+    },
+    {
+      "bytes": 1172,
+      "path": "recurrent-packet-02/physical/direct-negative.json",
+      "sha256": "52bd337d827dca17bc85616bfc26c72c8f356da56deffdfae84a553c8b8fd0ec"
+    },
+    {
+      "bytes": 0,
+      "path": "recurrent-packet-02/physical/direct-negative.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1177,
+      "path": "recurrent-packet-02/physical/prioritized-negative.json",
+      "sha256": "e1310c7f3b93a9c6b3e5e49ad1dbcfdfe973b305436bca83a7d547816b7ea39b"
+    },
+    {
+      "bytes": 0,
+      "path": "recurrent-packet-02/physical/prioritized-negative.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 5807,
+      "path": "recurrent-packet-02/physical/sequence-per.json",
+      "sha256": "ac140a424a0c5fbdfb5cf32d15016145f55d7a321ae333789101edc414fee3e9"
+    },
+    {
+      "bytes": 0,
+      "path": "recurrent-packet-02/physical/sequence-per.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 5807,
+      "path": "recurrent-packet-01/nondefault/sequence-per.json",
+      "sha256": "0b94acae0559c2936c72169559915fb5ce3e1df2bb1bd32ae73289c2c68b3e2a"
+    },
+    {
+      "bytes": 5803,
+      "path": "recurrent-packet-02/physical/sequence.json",
+      "sha256": "16b1c598714561d0e9aca652d28035f1dac91b280fe0be26618dab4af585b00e"
+    },
+    {
+      "bytes": 0,
+      "path": "recurrent-packet-02/physical/sequence.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 5803,
+      "path": "recurrent-packet-01/nondefault/sequence.json",
+      "sha256": "d7e761fd9c6297cea62a0b30437babc95156c2f12e995e32aec2f439562b409e"
+    },
+    {
+      "bytes": 1173,
+      "path": "recurrent-packet-02/physical/uniform-negative.json",
+      "sha256": "74e52bf74ace1dc4fdfa32fed9d9428540dc8791bcb1e4721479da091d2d7db3"
+    },
+    {
+      "bytes": 0,
+      "path": "recurrent-packet-02/physical/uniform-negative.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 85637,
+      "path": "recurrent-packet-02/cpu-01.xml",
+      "sha256": "8f1d685b66fb6c6cbdcb44b3026b411b7ebedaadd262c00820fcdbdea19328cb"
+    },
+    {
+      "bytes": 689,
+      "path": "recurrent-packet-02/cpu-01.log",
+      "sha256": "fee5370ec4b3c8f3035626674a8720bc7cbe90804d4addec884afffb1df0ee1d"
+    },
+    {
+      "bytes": 13732,
+      "path": "recurrent-packet-02/red/parent-tests.xml",
+      "sha256": "ed5bd4dd5e697f326cad505c6041dd93042596119aeab1250726b0a5b8e1ebcc"
+    },
+    {
+      "bytes": 13769,
+      "path": "recurrent-packet-02/red/parent-tests.log",
+      "sha256": "88a7ca5edd6dae45b7633ac1c6e780ced13036e6977273d479870497ef37203f"
+    },
+    {
+      "bytes": 33750,
+      "path": "recurrent-packet-02/red/test_replay_cuda_activation.py",
+      "sha256": "7267f015be667ac3c1646c7cfcedc2e9583feb6962a51afb8db1b394cbd38308"
+    }
+  ],
+  "retained_limits": [
+    "Warm device controls only. Cold recurrent constructors and managed completion on stores remain unresolved. No formal CUDA allocation, H1/H2 or package promotion.",
+    "Concrete tensor subclasses, per-instance overrides and foreign containers are rejected at the public recurrent payload boundary. Private ownership internals and concurrent mutation by bypassing that boundary do not have a qualification result.",
+    "Eight CPU suites and five physical processes; no product-wide suite on this candidate."
+  ],
+  "scope": "Recurrent serialization with concrete owned payloads; supersedes the reviewed private packet 01 for this component only.",
+  "source_review": {
+    "bytes": 2635,
+    "path": "recurrent-packet-01/astra-review.json",
+    "sha256": "683d37747db301f0adcad245817aaa3ae88855fea34896f5dd29e455e7e21a1e"
+  },
+  "successor_changes": [
+    "src/townlet/training/sequential_replay_buffer.py",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py"
+  ],
+  "supplier_base_tree": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+  "tests": [
+    {
+      "failed": 0,
+      "passed": 487,
+      "report": {
+        "bytes": 85637,
+        "path": "recurrent-packet-02/cpu-01.xml",
+        "sha256": "8f1d685b66fb6c6cbdcb44b3026b411b7ebedaadd262c00820fcdbdea19328cb"
+      },
+      "total": 487
+    },
+    {
+      "failed": 5,
+      "passed": 0,
+      "report": {
+        "bytes": 13732,
+        "path": "recurrent-packet-02/red/parent-tests.xml",
+        "sha256": "ed5bd4dd5e697f326cad505c6041dd93042596119aeab1250726b0a5b8e1ebcc"
+      },
+      "total": 5
+    }
+  ],
+  "tree": "86a86d687fb3f8168d7db9cd5734601d2639941e"
+}

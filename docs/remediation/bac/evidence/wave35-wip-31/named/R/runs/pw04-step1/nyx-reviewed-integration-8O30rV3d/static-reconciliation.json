@@ -1,0 +1,38 @@
+{
+  "tree": "ff8b245b0b54d05bcc68dd610da6df25a2accf86",
+  "checks": {
+    "ruff": {
+      "record": "runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/ci-static/ruff.json",
+      "sha256": "0d48d70b149dd100b042e3092fcc91f0617d0a257235b3202904ca7dcc26a674",
+      "exit": 0
+    },
+    "black-package": {
+      "record": "runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/ci-static/black-package.json",
+      "sha256": "622332bceaee4dff5341125d625285a4a8a4a3f7975fe7e230a28362d4e71261",
+      "exit": 0
+    },
+    "compiler": {
+      "record": "runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/ci-static/compiler.json",
+      "sha256": "d419a6054ec137a4ca2b576a95d0d894280e0f01e169a9f1a9c56e42e85c901f",
+      "exit": 0
+    },
+    "defaults": {
+      "record": "runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/ci-static/defaults.json",
+      "sha256": "474e7a910e0e88cad9463c6e0274ccf2b690903588cb5903136ffa5662128cd4",
+      "exit": 1
+    },
+    "expression-doc": {
+      "record": "runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/ci-static/expression-doc.json",
+      "sha256": "885baf3c3ae5c3f2d703056333729a938c66a192dca03769fb518a8c8e13bd49",
+      "exit": 0
+    },
+    "mypy": {
+      "record": "runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/ci-static/mypy.json",
+      "sha256": "e83b6e48626fa3b0ec9856539476c488a4acdfd6e67e32055398d35b1693c5e6",
+      "exit": 0
+    }
+  },
+  "failed": [
+    "defaults"
+  ]
+}

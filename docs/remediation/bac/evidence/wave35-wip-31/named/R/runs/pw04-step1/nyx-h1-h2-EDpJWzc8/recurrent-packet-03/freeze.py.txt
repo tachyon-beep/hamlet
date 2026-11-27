@@ -1,0 +1,82 @@
+"""Seal the successor review packet, checking observations and source independent of the builders."""
+import hashlib
+import json
+import subprocess
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+packet = Path(__file__).resolve().parent
+scope = packet.parent
+source = packet / "source"
+parent = scope / "recurrent-packet-02"
+base = "1288e9145b85070ef9d2c0f2be4704221c524c25"
+predecessor = "86a86d687fb3f8168d7db9cd5734601d2639941e"
+tree = "78657540fc53697de18be0e5ef8776b483f0fa86"
+def sha(raw): return hashlib.sha256(raw).hexdigest()
+def ref(path):
+    raw = path.read_bytes()
+    return dict(path=str(path.relative_to(scope)),sha256=sha(raw),bytes=len(raw))
+def load(path): return json.loads(path.read_bytes())
+def git(*args): return subprocess.check_output(["git","-C",str(source),*args])
+assert tree == git("write-tree").decode().strip() and not git("diff")
+assert (packet/"full.patch").read_bytes() == git("diff","--binary",base,tree)
+assert (packet/"repair.patch").read_bytes() == git("diff","--binary",predecessor,tree)
+previous = parent/"review-subject.json"
+review = parent/"astra-review.json"
+assert ref(previous)["sha256"] == "3b1ff60a975cc236a8e2018b26bd2a57ee753aafd2a6d4cc297d6b559cc2afe8"
+assert ref(review)["sha256"] == "5e8b1dd34e289c5817fc67122d9115db5a4518913fc458dca73bf66e4a99606a"
+assert load(review)["decision"] == "request_repair_before_integration"
+manifest = packet/"candidate.json"
+assert load(manifest)["candidate_tree"] == tree
+files=git("diff","--name-only",base,tree).decode().splitlines()
+repair=git("diff","--name-only",predecessor,tree).decode().splitlines()
+assert len(files)==5 and len(repair)==3
+for name in files:
+    assert load(manifest)["source_files"][name] == ref(source/name)["sha256"]
+raw_probes=packet/"physical"
+refs=[manifest,previous,review,packet/"full.patch",packet/"repair.patch",packet/"source-tree",packet/"gpu-negative.py",packet/"preflight-physical.py",scope/"nondefault.py",Path(__file__),*(source/file for file in files)]
+evidence=[]
+for file in sorted(raw_probes.glob("*.json")):
+    case=load(file)
+    assert case["tree"]==tree and case["manifest"]==ref(manifest)["sha256"]
+    assert len(set(case["physical"]))==2
+    refs.extend((file,file.with_suffix(".log")))
+    if file.stem.endswith("-negative"):
+        assert case["refused"] and case["callback_calls"]==case["negative_completions"]==[] and case["serialize_completed"]==[1]
+        assert case["source"] == ref(source/"src/townlet/training/sequential_replay_buffer.py")["sha256"]
+        assert case["probe"]==ref(packet/"gpu-negative.py")["sha256"]
+        assert case["stored"]=="cuda:1" and case["current"]==0 and case["retained_before_equal_after"] and case["rng_before"]==case["rng_after"]
+    elif file.stem.endswith("-preflight"):
+        assert case["foreign_callbacks"]==[] and case["rejected_cuda_calls"]==[]
+        assert case["initially_initialized"] is False and case["after_refusal_initialized"] is False
+        assert case["after_valid_preflight_initialized"] is True and case["readonly_restore"] and case["material_unchanged"]
+        assert case["probe"]==ref(packet/"preflight-physical.py")["sha256"]
+    else:
+        orig=parent/"physical"/file.name
+        refs.append(orig)
+        original=load(orig)
+        assert original["physical"]==case["physical"] and original["rows"]==case["rows"] and original["sample"]==case["sample"]
+        assert case["source"]==ref(scope/"nondefault.py")["sha256"] and case["storage"]==case["output"]=="cuda:1"
+        assert case["phases"]["serialize"]["completed"]==[1] and case["phases"]["store"]["completed"]==[]
+        assert all(case["phases"][phase]["before"]==case["phases"][phase]["after"] for phase in ("store","serialize","prepare","install"))
+    evidence.append(dict(case=file.stem,report=ref(file)))
+assert len(evidence)==7
+tests=[]
+for xmlfile,t,f in ((packet/"cpu-01.xml",int((packet/"cpu-count").read_text()),0),(packet/"red/parent-tests.xml",5,5)):
+    cases=ET.parse(xmlfile).findall(".//testcase")
+    failures=[case for case in cases if case.find("failure") is not None]
+    assert len(cases)==t and len(failures)==f and all(c.find("error") is None and c.find("skipped") is None for c in cases)
+    tests.append(dict(total=t,passed=t-f,failed=f,report=ref(xmlfile)))
+    refs.extend([xmlfile,xmlfile.with_suffix(".log")])
+red_file=packet/"red/test_replay_cuda_activation.py"
+assert red_file.read_bytes()==(source/"tests/test_townlet/regressions/bac/test_replay_cuda_activation.py").read_bytes()
+refs.extend((red_file,packet/"cpu-count"))
+record=dict(tree=tree,predecessor=predecessor,supplier_base_tree=base,changed=files,successor_changes=repair,
+    scope="Recurrent serialization with concrete owned payloads; supersedes the reviewed private packet 02 for this component only.",source_review=ref(review),tests=tests,physical=evidence,
+    cpu_selection=["test_"+name+".py" for name in ("replay_cuda_activation","rng_cuda_admission","recurrent_replay_rng_custody","replay_rng_custody","sequence_history","sequence_inspection_native","recurrent_per","recurrent_per_native","replay_cuda_producer","native_sequential_replay_data")],
+    retained_limits=["Cold preflight on a CPU-configured recurrent owner and warm device-1 serialization controls. Cold CUDA-configured recurrent constructors and managed completion on stores remain unresolved. No formal CUDA allocation, H1/H2 or package promotion.", "Concrete tensor subclasses, per-instance overrides and foreign containers are rejected at the public recurrent payload boundary. Private ownership internals and concurrent mutation by bypassing that boundary do not have a qualification result.", "Ten CPU suites and seven physical processes; no product-wide suite on this candidate. Safe read-only dictionary views use gc.get_referents to prove the concrete backing mapping before enumerating it; callback-backed mappings are rejected."],
+    refs=[ref(p) for p in refs])
+with (packet/"review-subject.json").open("x") as out:
+    json.dump(record,out,indent=2,sort_keys=True)
+    out.write("\n")
+print(ref(packet/"review-subject.json"))

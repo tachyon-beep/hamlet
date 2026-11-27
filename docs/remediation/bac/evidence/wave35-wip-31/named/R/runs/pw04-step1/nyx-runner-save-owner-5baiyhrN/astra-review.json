@@ -1,0 +1,24 @@
+{
+  "reviewer": "astra_publication",
+  "subject_sha256": "8a0ba420403bf356f18779878080be41654a47f0c807b384567975a3a6d3496d",
+  "candidate": "492f7bd8f932ab0b1f7dbca974aaffdda6c0a408",
+  "scope": "Five bound files, 3878 whole-file lines; POSIX ordinary save failure and existing demo consumers.",
+  "verdict": "changes_requested",
+  "findings": [
+    {
+      "severity": "medium",
+      "location": "src/townlet/training/checkpoint_utils.py:publish_demo_checkpoint",
+      "finding": "Replacing an existing checkpoint and digest substitutes fresh inode permissions. Under umask 022 both files changed from explicitly restricted 0600 to 0644 on successful repeat save. Prior in-place overwrite preserves permission bits. Existing group-readable checkpoints can likewise lose readability under a stricter umask. Preserve existing restrictive/access mode under the exclusive lock before either replacement and verify a repeat save."
+    }
+  ],
+  "verification": [
+    "Verified bound SHA256 of the subject and five files.",
+    "Independent frozen-source pytest run of both listed demo unit modules: 13 passed in 22.25s. This includes overlapping writers and reader, save and rename failure, digest-before-load and normal runner resume.",
+    "Reviewed both production readers. They hold the same directory lock through verification and deserialization. Payload serialization retains filename and torch format; digest remains SHA256 plus newline.",
+    "Independent process-kill injection after digest replacement left previous payload, mismatched digest and staging directory. Verified load failed closed. Subsequent successful publication restored readability. Prior code also exposed interruption windows and had no crash consistency.",
+    "Independent permissions probe: publish; chmod both files 0600; publish again with umask 022; observed both 0644."
+  ],
+  "limitations": [
+    "Directory flock and fcntl require a cooperating POSIX environment. Rollback failure, power loss and full-suite qualification were outside this check."
+  ]
+}

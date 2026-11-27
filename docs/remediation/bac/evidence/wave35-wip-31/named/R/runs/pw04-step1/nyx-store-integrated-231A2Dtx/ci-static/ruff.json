@@ -1,0 +1,16 @@
+{
+  "tree": "c2bb5d689691b147b8b7cb45f413581a42bae74a",
+  "manifest_sha256": "2c652b3e6a5e04570e82b02c91c15fd41c72c47de98a47e98f9ffa46b87a04ed",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-integrated-231A2Dtx/source/.venv/bin/ruff",
+    "check",
+    "."
+  ],
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-store-integrated-231A2Dtx/source",
+  "start": "2026-11-27T18:37:59.913875+00:00",
+  "end": "2026-11-27T18:38:00.056322+00:00",
+  "pid": 4,
+  "exit_code": 0,
+  "log_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+  "template_sha256": "e83dadeb7ccd6f3dc18be739313849ede464a49c7b468df3a943aff77efba0c7"
+}

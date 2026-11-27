@@ -1,0 +1,551 @@
+{
+  "base_tree": "baf439523173c5b7ce6fa2e726c7afba454ffe31",
+  "changed": [
+    "src/townlet/exploration/rng_custody.py",
+    "src/townlet/training/sequential_replay_buffer.py",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+    "tests/test_townlet/regressions/bac/test_rng_cuda_admission.py"
+  ],
+  "decision": "Private store-route component for independent review. No shared files changed or formal CUDA groups qualified.",
+  "fresh_cases": 26,
+  "fresh_pass": 18,
+  "fresh_pending": [
+    "sequence-cuda-store",
+    "sequence-cuda-prepare",
+    "sequence-cuda1-store",
+    "sequence-cuda1-prepare",
+    "sequence-per-cuda-store",
+    "sequence-per-cuda-prepare",
+    "sequence-per-cuda1-store",
+    "sequence-per-cuda1-prepare"
+  ],
+  "limits": [
+    "The constructor remains eager. A separate deliberate CPU-construction/selector-assignment seam isolates the eventual first store without altering the production ctor. Cold managed store advanced currency exactly once there; first native CUDA construction remains red.",
+    "Real nonexclusive controls cannot qualify H7/H10 timing windows. Fault injection followed delegated real work.",
+    "Existing shared planning predicts possible continuations after tensor-value checks without reading tensor values in the planning pass. Exact metadata-prefix refusals and selected successful topology are directly exercised.",
+    "This packet does not migrate recurrent sample, restore, or other CUDA-touching routes."
+  ],
+  "refs": {
+    "integrated-b6-sequence-04/candidate.json": {
+      "bytes": 234256,
+      "sha256": "5f84e1cb33646567828e4f36e6e8bb7b0b562563017c05a74252dca2e8510d25"
+    },
+    "integrated-b6-sequence-04/integration-subject.json": {
+      "bytes": 24451,
+      "sha256": "318977b6c478a777a8de431220b2dc9e56b2888d3a7b00dfade409439da30bfa"
+    },
+    "integrated-b6-sequence-04/physical/sequence-per.json": {
+      "bytes": 5807,
+      "sha256": "5983b33f361fff44dacbf1ec82a9854fdeec7a63091912de2829c8b6f0b27b1b"
+    },
+    "integrated-b6-sequence-04/physical/sequence.json": {
+      "bytes": 5803,
+      "sha256": "d255176ef4837da6dded6bf6e7135c1dee6cbb8c66b70240dee265622fe03aac"
+    },
+    "nondefault.py": {
+      "bytes": 4059,
+      "sha256": "8a0c6439db9fb6346c1b56f234ad19f4ff5fae240f269c9115ba682e1f50489a"
+    },
+    "recurrent-store-01/base-tree": {
+      "bytes": 41,
+      "sha256": "7201aca4ac52928fb69d32bde87801285da7b5ff11d48f940d0e761657bce8d3"
+    },
+    "recurrent-store-01/candidate.json": {
+      "bytes": 234249,
+      "sha256": "d6e735802866abe82774f71b969a4785cd76d727010a64223dac65245c4b5053"
+    },
+    "recurrent-store-01/cold-store.py": {
+      "bytes": 4099,
+      "sha256": "11b086a99a4610a1a63240636a9fe0303bf64ef8f1e6502564c9cdbef0ce3701"
+    },
+    "recurrent-store-01/cpu-01.log": {
+      "bytes": 1755,
+      "sha256": "3fe941b321b0d1ff582a086d3500f917649eac0afe1faf732274e93ef6cd781c"
+    },
+    "recurrent-store-01/cpu-01.xml": {
+      "bytes": 236109,
+      "sha256": "6b2f3c635c7cde501a8f05ae608b9a7fcd8f8d92551f7ad3bcceefe342263556"
+    },
+    "recurrent-store-01/cpu-smoke.log": {
+      "bytes": 465,
+      "sha256": "26554a93e6d1784ed72026f7919e1ba66abf47d9d47c2fc42f49b6a9f39aaa46"
+    },
+    "recurrent-store-01/cpu-smoke.xml": {
+      "bytes": 50521,
+      "sha256": "930f8103de03cf62857a3025f4128a2738a21599a34c16f5627f9d1b364616a3"
+    },
+    "recurrent-store-01/failed-store.py": {
+      "bytes": 2196,
+      "sha256": "231d4833974093f2c46613ba3f77b099e5fc7a2bc02e8f19d5c82fc5b284f457"
+    },
+    "recurrent-store-01/fresh-matrix.log": {
+      "bytes": 574,
+      "sha256": "3fb08305c3cc40ac11750c8d0b78615fa6342b645950db77ddcb94f032caa890"
+    },
+    "recurrent-store-01/fresh-matrix/core-cuda1-already-initialized.json": {
+      "bytes": 6638,
+      "sha256": "f7fd747a9d4fa78276ee54998e04ad4e88e9fc986b7be59f4cf57df8edf58dfd"
+    },
+    "recurrent-store-01/fresh-matrix/core-cuda1-already-initialized.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/core-cuda1-fresh.json": {
+      "bytes": 6733,
+      "sha256": "9a0b3da75afdecb3099e945f187989652491a096bc2c6d952549b7ffec4424be"
+    },
+    "recurrent-store-01/fresh-matrix/core-cuda1-fresh.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/flat-cpu-prepare.json": {
+      "bytes": 4689,
+      "sha256": "d5fbf01de7f9660d2d52d7bfbee5329b3fe72057836248a485b943afa297a542"
+    },
+    "recurrent-store-01/fresh-matrix/flat-cpu-prepare.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/flat-cpu-store.json": {
+      "bytes": 5034,
+      "sha256": "133775a0f8b846e238005182a4af294bcf427b2c2a73f7d808c8cb8038695ab7"
+    },
+    "recurrent-store-01/fresh-matrix/flat-cpu-store.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/flat-cuda-prepare.json": {
+      "bytes": 7396,
+      "sha256": "081dd46c82dd8f50bb40a939f4fa2fe7e5fb9e87c54ea2f060b699704ee1074b"
+    },
+    "recurrent-store-01/fresh-matrix/flat-cuda-prepare.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/flat-cuda-store.json": {
+      "bytes": 8334,
+      "sha256": "bd6bbdbc74abec89986280a29eca0168d399060b57b6e3c7ba31b201afe1e0ae"
+    },
+    "recurrent-store-01/fresh-matrix/flat-cuda-store.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/flat-cuda1-prepare.json": {
+      "bytes": 7243,
+      "sha256": "a92569305cc2d902669732836d782ad8913b1fae915990d30bf69b139beb4e5c"
+    },
+    "recurrent-store-01/fresh-matrix/flat-cuda1-prepare.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/flat-cuda1-store.json": {
+      "bytes": 8104,
+      "sha256": "c66288079302d9f1c1b3d6e0d7dc68411b24dcb67f2c78d81619744c6b25cd55"
+    },
+    "recurrent-store-01/fresh-matrix/flat-cuda1-store.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/per-cpu-prepare.json": {
+      "bytes": 4687,
+      "sha256": "254039b0d56d921ee0f033949fb7ad816fa91fe0426d4171de3230319eee9405"
+    },
+    "recurrent-store-01/fresh-matrix/per-cpu-prepare.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/per-cpu-store.json": {
+      "bytes": 5032,
+      "sha256": "2c926fd21a450a72d4ef972a878f1910ecba57c171874ff1b7397878ebdc97a5"
+    },
+    "recurrent-store-01/fresh-matrix/per-cpu-store.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/per-cuda-prepare.json": {
+      "bytes": 7395,
+      "sha256": "1530dcdc36c63c793af825a0b2a141f73606fa96ca16cf268844180403b6dfc8"
+    },
+    "recurrent-store-01/fresh-matrix/per-cuda-prepare.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/per-cuda-store.json": {
+      "bytes": 8333,
+      "sha256": "9e3f8f70bcead36c3e762575265091583177ecf6ad4969a074b44397da4cb45e"
+    },
+    "recurrent-store-01/fresh-matrix/per-cuda-store.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/per-cuda1-prepare.json": {
+      "bytes": 7243,
+      "sha256": "12464ff4ae5010f2e9f7e8fe82abf80df94c36935cdadb0865265dffd0743e71"
+    },
+    "recurrent-store-01/fresh-matrix/per-cuda1-prepare.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/per-cuda1-store.json": {
+      "bytes": 8104,
+      "sha256": "2dba0392b1774e77924c36c5ee169ecc948e62d94720713597f704045866f4e5"
+    },
+    "recurrent-store-01/fresh-matrix/per-cuda1-store.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/result.json": {
+      "bytes": 29279,
+      "sha256": "dd87df81f243029f607a69c7f44b8bc153aeaac8179cb1e494cb0ee18680e686"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-cpu-prepare.json": {
+      "bytes": 4661,
+      "sha256": "810439076a7d54ea650ff65e5b2dd31fe95de0556067ad882d138685facfe03f"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-cpu-prepare.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-cpu-store.json": {
+      "bytes": 4925,
+      "sha256": "54bb45bb01aabd701238aba15c07eb4186505f39d77fd6b6e4788b56ed7e2cac"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-cpu-store.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-cuda-prepare.json": {
+      "bytes": 5292,
+      "sha256": "9f60db8e3449020489aecf0bd3c637c28eb659d08a2464ee65897ea2fe699099"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-cuda-prepare.log": {
+      "bytes": 1433,
+      "sha256": "a1325063a07a17de119222ada3c2354186e51d0237d85cc7a303e08afdde7927"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-cuda-store.json": {
+      "bytes": 5290,
+      "sha256": "1cdd69a46affe32200e119e429f3a9fc70d42a6a422428ca1bf82967c1ec9b40"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-cuda-store.log": {
+      "bytes": 1433,
+      "sha256": "a1325063a07a17de119222ada3c2354186e51d0237d85cc7a303e08afdde7927"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-cuda1-prepare.json": {
+      "bytes": 6100,
+      "sha256": "96c3070dea52e7ab58701c135e39d29f41d2bbc55d4dd95af2f5961cdbcbeb9c"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-cuda1-prepare.log": {
+      "bytes": 2173,
+      "sha256": "bcee585454d781c8dc96d905998250bd1f8915832c0eed1a2f5f6f91b824411d"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-cuda1-store.json": {
+      "bytes": 6098,
+      "sha256": "c610494fc867565099a24f134936d67cdf1adad2f5363c32b813c7ad70f59713"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-cuda1-store.log": {
+      "bytes": 2173,
+      "sha256": "bcee585454d781c8dc96d905998250bd1f8915832c0eed1a2f5f6f91b824411d"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-per-cpu-prepare.json": {
+      "bytes": 4665,
+      "sha256": "069b5945e6fdb915af496323b83b22139d74b88d2a299d7bc01401cb6605863c"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-per-cpu-prepare.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-per-cpu-store.json": {
+      "bytes": 4929,
+      "sha256": "3ef6cacd6e9abd6c67a176cdbe98619db6069cef21444ae6042935c312df12b3"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-per-cpu-store.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-per-cuda-prepare.json": {
+      "bytes": 5848,
+      "sha256": "37c692b98c73dca2fdeda196e9482a4b060b7febacfc8d2811fc5a36d9af7f7a"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-per-cuda-prepare.log": {
+      "bytes": 1981,
+      "sha256": "da46c4391bb6fc9b932b4486c69f92626ad5da6f2094922a108352ce124e95b4"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-per-cuda-store.json": {
+      "bytes": 5846,
+      "sha256": "efe66e2acfd8f30c90c0660516b043a7215d40287bb4c427ba37194c7e9353c6"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-per-cuda-store.log": {
+      "bytes": 1981,
+      "sha256": "da46c4391bb6fc9b932b4486c69f92626ad5da6f2094922a108352ce124e95b4"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-per-cuda1-prepare.json": {
+      "bytes": 6656,
+      "sha256": "7699136de81eeef112232f0836c541478cb1ba227b236aa0d89bad2f3914c080"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-per-cuda1-prepare.log": {
+      "bytes": 2721,
+      "sha256": "de24bdb16d4ddc93adc8133cb8f907a2b1c16263780edc516395acf1d80d3fdd"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-per-cuda1-store.json": {
+      "bytes": 6654,
+      "sha256": "94f1933017ef236f20e7fdfa5c7b160cbf008bbd2255c02ad75b96de6e24742d"
+    },
+    "recurrent-store-01/fresh-matrix/sequence-per-cuda1-store.log": {
+      "bytes": 2721,
+      "sha256": "de24bdb16d4ddc93adc8133cb8f907a2b1c16263780edc516395acf1d80d3fdd"
+    },
+    "recurrent-store-01/mypy.log": {
+      "bytes": 43,
+      "sha256": "f9b031e5c45aa702cd4fef028d465551cb20a2c4698e0913c7b00766b20ac4d8"
+    },
+    "recurrent-store-01/owner.py": {
+      "bytes": 9733,
+      "sha256": "a0e65fd8ee1ac9115a6a8bee63648ec099dd9d807f782dc7ac4e1eee3e3222a3"
+    },
+    "recurrent-store-01/physical/bad-flags.json": {
+      "bytes": 674,
+      "sha256": "31ebdc278f8687a750ece427b7cedc2cec9c2f108a2cbce1e45d220edd5fc8cb"
+    },
+    "recurrent-store-01/physical/bad-flags.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/physical/evicted.json": {
+      "bytes": 681,
+      "sha256": "a67c97d97856c6f530b7cfb02ce33a3abcc432714cf9e64d6df1e0fc234f3719"
+    },
+    "recurrent-store-01/physical/evicted.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/physical/failure.json": {
+      "bytes": 531,
+      "sha256": "b973636b4aaec995adb8958cbd1dfd567f644d2a37bc63c200e5479e9eef0d71"
+    },
+    "recurrent-store-01/physical/failure.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/physical/priority.json": {
+      "bytes": 703,
+      "sha256": "2ccdfde75f5dbeb17ed8d75b3f1f1dc3b6fa2e0ca126371e1ed9f544e6b352d4"
+    },
+    "recurrent-store-01/physical/priority.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/physical/real-store.log": {
+      "bytes": 218,
+      "sha256": "20edb24767baaec1736307bd358259137670382ca944b68053274f37bc61f646"
+    },
+    "recurrent-store-01/physical/real-store.xml": {
+      "bytes": 1749,
+      "sha256": "de3267088bca99467f5e219872ac81d21eeb6a12f66b7f55ff3c9351bdb3f85d"
+    },
+    "recurrent-store-01/physical/sequence-cold-cuda.json": {
+      "bytes": 1414,
+      "sha256": "86e48b94cfe0be5ddeb2c924c4efe8cbe94a408fb283368d1b6739715f8f4914"
+    },
+    "recurrent-store-01/physical/sequence-cold-cuda.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/physical/sequence-cold-cuda1.json": {
+      "bytes": 1416,
+      "sha256": "bd24c43e3cd793b4d3ce1d10775a9da7ea77cd337e4d3fd5949d4f4b65ea9320"
+    },
+    "recurrent-store-01/physical/sequence-cold-cuda1.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/physical/sequence-per-cold-cuda.json": {
+      "bytes": 1418,
+      "sha256": "cbc808ace58a1e593c00db80b62040cccca6abef43f69fcdadc838de80a6b9ad"
+    },
+    "recurrent-store-01/physical/sequence-per-cold-cuda.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/physical/sequence-per-cold-cuda1.json": {
+      "bytes": 1420,
+      "sha256": "e44c802a028df2f2aee81e5e13333667654c898524111b93775f22c95fec2928"
+    },
+    "recurrent-store-01/physical/sequence-per-cold-cuda1.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/physical/sequence-per.json": {
+      "bytes": 5823,
+      "sha256": "e50ff82a965c4c67897f5cc9947747f3c7b21ccbd69861a2099a639e641f760f"
+    },
+    "recurrent-store-01/physical/sequence-per.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/physical/sequence.json": {
+      "bytes": 5819,
+      "sha256": "bb42d84fc30ec7a022b0e489772d69f13272abdcb51c39f96b4f3bea45c6ddbf"
+    },
+    "recurrent-store-01/physical/sequence.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/physical/tail.json": {
+      "bytes": 699,
+      "sha256": "62657b85e31dce3269ee22ae7c116a06452163eb175f21b81761e78052c56773"
+    },
+    "recurrent-store-01/physical/tail.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/physical/truncated-prefix.json": {
+      "bytes": 690,
+      "sha256": "0b52e9ee1ffe4b1260ad6a26e058481de791a3a0e7239a691ccabfae4b7958a0"
+    },
+    "recurrent-store-01/physical/truncated-prefix.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/physical/untouched.json": {
+      "bytes": 697,
+      "sha256": "a4f6442f4fd641d171be1e42801461995d37699f5a151fbdd1a72271936e91eb"
+    },
+    "recurrent-store-01/physical/untouched.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/red/real-store.log": {
+      "bytes": 23601,
+      "sha256": "ac037c9c5a321af0707db9902df16bb889cc975bb9606f08441c2ccdce0ea0a8"
+    },
+    "recurrent-store-01/red/real-store.xml": {
+      "bytes": 23987,
+      "sha256": "54013a11481dc2672323eaa854919145f784d00086fe96f85996aefebd031762"
+    },
+    "recurrent-store-01/red/sequence-cold-cuda.json": {
+      "bytes": 1289,
+      "sha256": "a29977b59a73603b4038b1bff714c9bb08243ab06250f19c95fa1d2a1d31dcdb"
+    },
+    "recurrent-store-01/red/sequence-cold-cuda.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/red/sequence-cold-cuda1.json": {
+      "bytes": 1291,
+      "sha256": "ff3d24293eec651f21d4b899d472ce2292739479592af7c8c916b32cc20ed691"
+    },
+    "recurrent-store-01/red/sequence-cold-cuda1.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/red/sequence-per-cold-cuda.json": {
+      "bytes": 1293,
+      "sha256": "0960114a19de60f9916a430225c5b101e367c63b2dd16718b05a9822ce10471f"
+    },
+    "recurrent-store-01/red/sequence-per-cold-cuda.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/red/sequence-per-cold-cuda1.json": {
+      "bytes": 1295,
+      "sha256": "277ac33c67fa80999b9b3b9caa41fd5a59e258ded966fb86c6db43ad45723f75"
+    },
+    "recurrent-store-01/red/sequence-per-cold-cuda1.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-01/red/test_store.py": {
+      "bytes": 42005,
+      "sha256": "f4bd0799826827e2092beff773ad4c5acfcb69b67e78799b6838d3d7a8a4ef65"
+    },
+    "recurrent-store-01/retained-scope.py": {
+      "bytes": 3071,
+      "sha256": "b829aa48154184f7ad3638aa161d26b9554f006649004456b48a1a505765fa9d"
+    },
+    "recurrent-store-01/run-cpu.sh": {
+      "bytes": 737,
+      "sha256": "66c153c56d27746150cb058e07b3cf5a157c8b870e392df136bbfede3fc330cc"
+    },
+    "recurrent-store-01/run.py": {
+      "bytes": 1881,
+      "sha256": "73e73903cc1cdd40a54ad8001df21957f8492df3614d5c705b540d177c5e21bf"
+    },
+    "recurrent-store-01/source-tree": {
+      "bytes": 41,
+      "sha256": "aacb416813e0d03e7ccf110681887623f32ac60db2d116ce48edfba51f094bf7"
+    },
+    "recurrent-store-01/source/src/townlet/exploration/rng_custody.py": {
+      "bytes": 52849,
+      "sha256": "4ce919fc335bbfa6e45c50035b5cb36ade7fe8a9bea69f50b9b6ffb2506ebd7e"
+    },
+    "recurrent-store-01/source/src/townlet/training/sequential_replay_buffer.py": {
+      "bytes": 118197,
+      "sha256": "4673b16b668f63ecd4e55c9f54e9dd19f8211a39a86f7008d24b602b7ea728f7"
+    },
+    "recurrent-store-01/source/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py": {
+      "bytes": 42005,
+      "sha256": "f4bd0799826827e2092beff773ad4c5acfcb69b67e78799b6838d3d7a8a4ef65"
+    },
+    "recurrent-store-01/source/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py": {
+      "bytes": 134874,
+      "sha256": "b66c7a360fe76fd7af8376fb61a65c0598f3bf104d722b14f686e6bf77fa9e9f"
+    },
+    "recurrent-store-01/store.patch": {
+      "bytes": 27897,
+      "sha256": "5ed56b1e1c18e3503f09389bd73d39d36c80e7111680bf2f2162368c70ddddaa"
+    }
+  },
+  "retained_scope": {
+    "bad-flags": [],
+    "evicted": [
+      1
+    ],
+    "priority": [
+      0,
+      1
+    ],
+    "tail": [
+      0,
+      1
+    ],
+    "truncated-prefix": [
+      0
+    ],
+    "untouched": [
+      1
+    ]
+  },
+  "scope": "Two healthy-only recurrent public store contracts using source-prefix validation, concrete per-call targets and coordinated completion. Ordinary, explicit unconstrained, captured uniform, and captured prioritized callers were exercised.",
+  "suites": {
+    "cpu_owners": {
+      "failed": [],
+      "passed": 1369,
+      "tests": 1369
+    },
+    "cpu_smoke": {
+      "failed": [],
+      "passed": 280,
+      "tests": 280
+    },
+    "gpu_previous": {
+      "failed": [
+        "test_recurrent_store_completes_exact_devices_and_owns_rows[cpu-source-direct]",
+        "test_recurrent_store_completes_exact_devices_and_owns_rows[cpu-source-unconstrained]",
+        "test_recurrent_store_completes_exact_devices_and_owns_rows[cpu-source-uniform]",
+        "test_recurrent_store_completes_exact_devices_and_owns_rows[cpu-source-prioritized]",
+        "test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-direct]",
+        "test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-unconstrained]",
+        "test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-uniform]",
+        "test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-prioritized]"
+      ],
+      "passed": 0,
+      "tests": 8
+    },
+    "gpu_store": {
+      "failed": [],
+      "passed": 8,
+      "tests": 8
+    }
+  },
+  "trial_tree": "33961b0d4e3205f9f4ac22a71d3ebfb9327c0772"
+}

@@ -1,0 +1,193 @@
+{
+  "candidate_tree": "c2bb5d689691b147b8b7cb45f413581a42bae74a",
+  "observed_at": "2026-11-27T19:12:54.502598+00:00",
+  "source": {
+    "bytes": 234344,
+    "path": "runs/pw04-step1/nyx-store-integrated-231A2Dtx/candidate.json",
+    "root": "R",
+    "sha256": "2c652b3e6a5e04570e82b02c91c15fd41c72c47de98a47e98f9ffa46b87a04ed"
+  },
+  "suites": {
+    "broad": {
+      "status": "no process start receipt in named candidate directory at freeze",
+      "terminal": null
+    },
+    "cold": {
+      "launcher_exit": 1,
+      "per_job": [
+        {
+          "exit": 1,
+          "name": "scope-cpu",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "private-bank",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "oracle-cpu",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "native-runners",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "custody",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "outcomes",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "lanes",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "direct-consumers",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "direct-checkpoints",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "adam-rnd",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "adam-adaptive",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "adam-icm",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "adam-q_factory",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "stochastic_instance_hook_is_detected_and_removed",
+          "status": "failed"
+        },
+        {
+          "exit": 1,
+          "name": "sparse_cpu_adam_refusal_preserves_global_rng",
+          "status": "failed"
+        }
+      ],
+      "total_jobs": 15
+    },
+    "standing-cpu": {
+      "status": "no process start receipt in named candidate directory at freeze",
+      "terminal": null
+    },
+    "static_exit_by_check": {
+      "black-package": {
+        "exit_code": 0,
+        "log": {
+          "bytes": 58,
+          "path": "runs/pw04-step1/nyx-store-integrated-231A2Dtx/ci-static/black-package.log",
+          "root": "R",
+          "sha256": "cc288d14d131c68d201ef5aaae055b880105c3f34167958d2e6ff46eb226db6b"
+        },
+        "process": {
+          "bytes": 688,
+          "path": "runs/pw04-step1/nyx-store-integrated-231A2Dtx/ci-static/black-package.json",
+          "root": "R",
+          "sha256": "72d9e2984f1271b8bc2515970e636b28dad3392fd9c980d15171a7d5dba2e31e"
+        }
+      },
+      "compiler": {
+        "exit_code": 0,
+        "log": {
+          "bytes": 5290,
+          "path": "runs/pw04-step1/nyx-store-integrated-231A2Dtx/ci-static/compiler.log",
+          "root": "R",
+          "sha256": "778099ea4b1c2ee816950d632ae48e4fdfb93d85741b5e9dda88e7fc53fbd956"
+        },
+        "process": {
+          "bytes": 675,
+          "path": "runs/pw04-step1/nyx-store-integrated-231A2Dtx/ci-static/compiler.json",
+          "root": "R",
+          "sha256": "72437196bfe31c9fa34c2a2387cb611b7f3558f8168e30f1ad176f4403aabb11"
+        }
+      },
+      "defaults": {
+        "exit_code": 1,
+        "log": {
+          "bytes": 1082,
+          "path": "runs/pw04-step1/nyx-store-integrated-231A2Dtx/ci-static/defaults.log",
+          "root": "R",
+          "sha256": "3597766314069dd567afd78e50abfb4b6d556ebfd45b023875cbc8083ea12cfb"
+        },
+        "process": {
+          "bytes": 783,
+          "path": "runs/pw04-step1/nyx-store-integrated-231A2Dtx/ci-static/defaults.json",
+          "root": "R",
+          "sha256": "603ea7bf2a4ff8161dc52c783291332b7e8f9815d9c4ff08a8f17ab2b4e24a08"
+        }
+      },
+      "expression-doc": {
+        "exit_code": 0,
+        "log": {
+          "bytes": 61,
+          "path": "runs/pw04-step1/nyx-store-integrated-231A2Dtx/ci-static/expression-doc.log",
+          "root": "R",
+          "sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf"
+        },
+        "process": {
+          "bytes": 698,
+          "path": "runs/pw04-step1/nyx-store-integrated-231A2Dtx/ci-static/expression-doc.json",
+          "root": "R",
+          "sha256": "a6a226bf32da61030b05304c65020759c6c3024488826005d68b68fcaa3bf221"
+        }
+      },
+      "mypy": {
+        "exit_code": 1,
+        "log": {
+          "bytes": 1374,
+          "path": "runs/pw04-step1/nyx-store-integrated-231A2Dtx/ci-static/mypy.log",
+          "root": "R",
+          "sha256": "690085e9326b1110918cef22ef7105aee83733c8f715098d1d7641e7de9bf9ce"
+        },
+        "process": {
+          "bytes": 679,
+          "path": "runs/pw04-step1/nyx-store-integrated-231A2Dtx/ci-static/mypy.json",
+          "root": "R",
+          "sha256": "d5f57618aca7be87a6a3bd604ae634173a5891ecc655ab4020ecb784b1ebfb6c"
+        }
+      },
+      "ruff": {
+        "exit_code": 0,
+        "log": {
+          "bytes": 19,
+          "path": "runs/pw04-step1/nyx-store-integrated-231A2Dtx/ci-static/ruff.log",
+          "root": "R",
+          "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+        },
+        "process": {
+          "bytes": 654,
+          "path": "runs/pw04-step1/nyx-store-integrated-231A2Dtx/ci-static/ruff.json",
+          "root": "R",
+          "sha256": "43a400c84a4f3ac866fd9ce1a13a106f417d03f9076f5207850c66bb58e28a59"
+        }
+      }
+    }
+  }
+}

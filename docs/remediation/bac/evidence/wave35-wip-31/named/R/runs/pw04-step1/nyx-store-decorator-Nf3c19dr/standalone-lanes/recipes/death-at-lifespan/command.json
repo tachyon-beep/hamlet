@@ -1,0 +1,18 @@
+{
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/source/.venv/bin/python",
+    "-P",
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/source/scripts/check_episode_lanes.py",
+    "_produce",
+    "--source-root",
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/source",
+    "--config-root",
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/source/configs/test/episode_lanes",
+    "--recipe",
+    "death-at-lifespan",
+    "--output",
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/death-at-lifespan"
+  ],
+  "exit_status": 0,
+  "pythonpath": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/source/src"
+}

@@ -1,0 +1,2 @@
+bac-ff8b-cpu-interval-01.service; invocation 7bc86f36cf49447eb19d7ee8e41a341a
+Exit 1 in run-interval-03.py line 33 before capture, admission, or workload. Combined cgroup/affinity check failed.

@@ -1,0 +1,94 @@
+{
+  "predecessor_tree": "ff8b245b0b54d05bcc68dd610da6df25a2accf86",
+  "candidate_tree": "1b6d3b233748699123f5685771556b10e7fb8b13",
+  "changed_files": {
+    "src/townlet/training/prioritized_replay_buffer.py": {
+      "bytes": 73636,
+      "sha256": "1ff1bc6395ad002c2d73ddb19019c66a5265323e8a535ba320a03e41b0cc8ced"
+    },
+    "src/townlet/training/replay_buffer.py": {
+      "bytes": 43599,
+      "sha256": "fcd4972eaa35bc92b86bff2c0e9227ba1ca14f3e2990ac932d6adbb5ad096266"
+    },
+    "src/townlet/training/replay_contract.py": {
+      "bytes": 52852,
+      "sha256": "8af40d5c568d09a776c63a1da3a59c3b436e49eb9ff567617c56587f36591665"
+    },
+    "src/townlet/training/sequential_replay_buffer.py": {
+      "bytes": 113315,
+      "sha256": "9f7faf798187e96c64b6d39b3da9ba6de927244106c27d396bc8b90e5df09a5c"
+    }
+  },
+  "pytest": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "2",
+    "tests": "1084",
+    "time": "71.007",
+    "timestamp": "2026-11-28T05:28:30.939956+11:00",
+    "hostname": "nyx"
+  },
+  "skips": [
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_post_poison_serialization",
+      "name": "test_post_poison_serialization_on_ready_device[flat]",
+      "time": "0.000"
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_post_poison_serialization",
+      "name": "test_post_poison_serialization_on_ready_device[per]",
+      "time": "0.000"
+    }
+  ],
+  "artifacts": {
+    "repair.patch": {
+      "bytes": 11606,
+      "sha256": "4eb24e4289ce4e109b48d9364ad12ff5ee90f9b2db2bedf03058dc600e0c9d62"
+    },
+    "source-tree": {
+      "bytes": 41,
+      "sha256": "7ba2c60b0fa81e66939c8890bdc4bc7415cc54c1fc2208d4f86e671c5659681a"
+    },
+    "defaults.log": {
+      "bytes": 233,
+      "sha256": "28926e5402ec687be09d6dad9b3f98c895d14b2fc3085e6958b554e275a683f0"
+    },
+    "ruff.log": {
+      "bytes": 19,
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    "black.log": {
+      "bytes": 56,
+      "sha256": "26a5fd9505f2b5608a20c4fed4b4c4795e0783d03b72ade02a6af34dae8ad086"
+    },
+    "mypy-package.log": {
+      "bytes": 843,
+      "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605"
+    },
+    "owner.xml": {
+      "bytes": 184629,
+      "sha256": "c98e4c4afdb22dbda3863327464a67f58ed8441ac4108fa661ade5614c13ee1e"
+    },
+    "owner.log": {
+      "bytes": 1416,
+      "sha256": "1e99cb013fe88700014029aa17310aa7cc4acc84ad4916391d39ffe716dcca33"
+    },
+    "archive-controls.json": {
+      "bytes": 1506,
+      "sha256": "82c324c63de03d7ee35bc6a784184813375a77624311440dc352ef5e59315f06"
+    },
+    "archive-flat-supervised.json": {
+      "bytes": 417,
+      "sha256": "7f4f2637197c223edca1d499ddd51eeb7b6936cd44720d2bf872599e6088fabb"
+    },
+    "archive-per-supervised.json": {
+      "bytes": 416,
+      "sha256": "731c1f22ef621534134ed24ffa426277ee94d21bf516448e4a438c5b7deee3ba"
+    },
+    "selectors.json": {
+      "bytes": 2903,
+      "sha256": "15b4902d6e4a5a1d122ffe2d0856aa5afa41126a46cafb2fbd1d4b54058e66df"
+    }
+  }
+}

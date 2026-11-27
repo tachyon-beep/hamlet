@@ -1,0 +1,169 @@
+{
+  "family": "flat",
+  "selector": "cpu",
+  "direction": "store",
+  "tree": "33961b0d4e3205f9f4ac22a71d3ebfb9327c0772",
+  "manifest": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-store-01/candidate.json",
+    "bytes": 234249,
+    "sha256": "d6e735802866abe82774f71b969a4785cd76d727010a64223dac65245c4b5053"
+  },
+  "pid": 1272350,
+  "ppid": 1272349,
+  "birth": "124099402",
+  "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "interpreter": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-store-01/source/.venv/bin/python",
+  "torch": "2.11.0+cu130",
+  "cuda_visible": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+  "start": 1795804007049884060,
+  "probe": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-store-01/owner.py",
+    "bytes": 9733,
+    "sha256": "a0e65fd8ee1ac9115a6a8bee63648ec099dd9d807f782dc7ac4e1eee3e3222a3"
+  },
+  "phases": {
+    "empty-owner": {
+      "initialized_before": false,
+      "initialized_after": false,
+      "cuda_calls": {}
+    },
+    "store-first": {
+      "initialized_before": false,
+      "initialized_after": false,
+      "cuda_calls": {}
+    },
+    "prepare": {
+      "initialized_before": false,
+      "initialized_after": false,
+      "cuda_calls": {}
+    },
+    "install": {
+      "initialized_before": false,
+      "initialized_after": false,
+      "cuda_calls": {}
+    },
+    "sample": {
+      "initialized_before": false,
+      "initialized_after": false,
+      "cuda_calls": {}
+    }
+  },
+  "sources": {
+    "townlet": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-store-01/source/src/townlet/__init__.py",
+      "bytes": 188,
+      "sha256": "802316b1b3acf1050d09751438d90c55ea11466a35a233fbbd2c1574c89ff80b"
+    },
+    "townlet.exploration.rng_custody": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-store-01/source/src/townlet/exploration/rng_custody.py",
+      "bytes": 52849,
+      "sha256": "4ce919fc335bbfa6e45c50035b5cb36ade7fe8a9bea69f50b9b6ffb2506ebd7e"
+    },
+    "townlet.training.replay_buffer": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-store-01/source/src/townlet/training/replay_buffer.py",
+      "bytes": 43419,
+      "sha256": "86c67d260e5ed36b224ea06049d1810f3d62b44ccb77029c83ed5ca84e66f10e"
+    },
+    "townlet.training.prioritized_replay_buffer": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-store-01/source/src/townlet/training/prioritized_replay_buffer.py",
+      "bytes": 73366,
+      "sha256": "7a33466852b2db79c55c503e53b9136a157ec257a4c39ba5eca5622910f4dfb3"
+    },
+    "townlet.training.sequential_replay_buffer": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-store-01/source/src/townlet/training/sequential_replay_buffer.py",
+      "bytes": 118197,
+      "sha256": "4673b16b668f63ecd4e55c9f54e9dd19f8211a39a86f7008d24b602b7ea728f7"
+    },
+    "townlet.training.replay_contract": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-store-01/source/src/townlet/training/replay_contract.py",
+      "bytes": 52688,
+      "sha256": "fffce20b9e94e5f54b9b9330da7e94b37545a3d2d04507b2d0e8ee2195b67cf4"
+    },
+    "test_replay_rng_custody": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-store-01/source/tests/test_townlet/regressions/bac/test_replay_rng_custody.py",
+      "bytes": 51766,
+      "sha256": "09db5e1bef2492e1a833e7781a0fe806cb583e69e70c791705d42b57b0815d52"
+    },
+    "test_replay_cuda_producer": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-store-01/source/tests/test_townlet/regressions/bac/test_replay_cuda_producer.py",
+      "bytes": 123958,
+      "sha256": "e629acf35a89bb5719945b4c8c9a5578de2dc1c69791038ba2072bb71dabe801"
+    },
+    "test_rng_cuda_admission": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-store-01/source/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py",
+      "bytes": 134874,
+      "sha256": "b66c7a360fe76fd7af8376fb61a65c0598f3bf104d722b14f686e6bf77fa9e9f"
+    }
+  },
+  "stored": {
+    "device": "cpu",
+    "rows": [
+      [
+        1.0,
+        2.0
+      ],
+      [
+        3.0,
+        4.0
+      ],
+      [
+        5.0,
+        6.0
+      ],
+      [
+        7.0,
+        8.0
+      ]
+    ]
+  },
+  "installed": {
+    "device": "cpu",
+    "rows": [
+      [
+        1.0,
+        2.0
+      ],
+      [
+        3.0,
+        4.0
+      ],
+      [
+        5.0,
+        6.0
+      ],
+      [
+        7.0,
+        8.0
+      ]
+    ]
+  },
+  "sample": {
+    "device": "cpu",
+    "values": [
+      [
+        7.0,
+        8.0
+      ],
+      [
+        3.0,
+        4.0
+      ]
+    ],
+    "rewards": [
+      40.0,
+      20.0
+    ],
+    "masks": [
+      [
+        false,
+        false
+      ],
+      [
+        false,
+        true
+      ]
+    ]
+  },
+  "status": "passed",
+  "end": 1795804007056038789
+}

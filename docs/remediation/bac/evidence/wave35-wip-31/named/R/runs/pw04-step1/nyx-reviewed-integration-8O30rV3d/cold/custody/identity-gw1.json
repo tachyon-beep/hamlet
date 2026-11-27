@@ -1,0 +1,8 @@
+{
+  "sha": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate_tree": "ff8b245b0b54d05bcc68dd610da6df25a2accf86",
+  "module": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/src/townlet/__init__.py",
+  "worker": "gw1",
+  "torch": "2.11.0+cu130",
+  "threads": 1
+}

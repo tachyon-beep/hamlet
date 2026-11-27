@@ -1,0 +1,63 @@
+/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/source/.venv/lib/python3.13/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+  warner(PytestBenchmarkWarning(text))
+bringing up nodes...
+bringing up nodes...
+
+...........F....................................                         [100%]
+=================================== FAILURES ===================================
+__________ test_runner_requires_checkpoint_digest_before_pickle_load ___________
+[gw0] linux -- Python 3.13.18 /home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/source/.venv/bin/python
+
+completed_runner = (<townlet.demo.runner.DemoRunner object at 0x7ccdfac23750>, PosixPath('/tmp/pytest-of-john/pytest-646/popen-gw0/test_runner_requires_checkpoin0/checkpoints/checkpoint_ep00007.pt'))
+
+    def test_runner_requires_checkpoint_digest_before_pickle_load(completed_runner):
+        runner, path = completed_runner
+        Path(str(path) + ".sha256").unlink()
+>       with patch.object(runner_module, "safe_torch_load") as loader:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/source/tests/test_townlet/unit/demo/test_runner_vfs_hash.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/unittest/mock.py:1503: in __enter__
+    original, local = self.get_original()
+                      ^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <unittest.mock._patch object at 0x7ccdfac23610>
+
+    def get_original(self):
+        target = self.getter()
+        name = self.attribute
+    
+        original = DEFAULT
+        local = False
+    
+        try:
+            original = target.__dict__[name]
+        except (AttributeError, KeyError):
+            original = getattr(target, name, DEFAULT)
+        else:
+            local = True
+    
+        if name in _builtins and isinstance(target, ModuleType):
+            self.create = True
+    
+        if not self.create and original is DEFAULT:
+>           raise AttributeError(
+                "%s does not have the attribute %r" % (target, name)
+            )
+E           AttributeError: <module 'townlet.demo.runner' from '/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/source/src/townlet/demo/runner.py'> does not have the attribute 'safe_torch_load'
+
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/unittest/mock.py:1473: AttributeError
+- generated xml file: /home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/owners-final.xml -
+=========================== short test summary info ============================
+FAILED tests/test_townlet/unit/demo/test_runner_vfs_hash.py::test_runner_requires_checkpoint_digest_before_pickle_load
+1 failed, 47 passed in 33.67s

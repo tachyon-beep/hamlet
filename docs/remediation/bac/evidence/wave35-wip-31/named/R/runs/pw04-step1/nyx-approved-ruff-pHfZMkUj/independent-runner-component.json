@@ -1,0 +1,59 @@
+{
+  "reviewer": "astra_runner",
+  "component_only": true,
+  "subject": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "comparison_tree": "b4e35fa299c616455351e167a41ac6ad1970cea9",
+  "inventory": [
+    {
+      "path": "src/townlet/demo/runner.py",
+      "lines": 1372,
+      "ff03": "576b1b7e3100120f5cc6bd3a068cb3eddac8751b795bc18dc4b7dca5684ca541",
+      "b4e35fa": "576b1b7e3100120f5cc6bd3a068cb3eddac8751b795bc18dc4b7dca5684ca541",
+      "candidate04_delta_record": "4f05e0eec706c4b64efc0b7adc3ebd7117446f0d17e419648a1ed812e1158018"
+    },
+    {
+      "path": "src/townlet/environment/viewer_world.py",
+      "lines": 95,
+      "ff03": "c66144f3561f218fcb336edd8196a35b33a8d660b832610e76ff7a6d9862b00c",
+      "b4e35fa": "c66144f3561f218fcb336edd8196a35b33a8d660b832610e76ff7a6d9862b00c",
+      "candidate04_delta_record": null
+    },
+    {
+      "path": "tests/test_townlet/regressions/bac/test_restore_installation_outcomes.py",
+      "lines": 693,
+      "ff03": "4bb474770eebea82f7fef5782c2e5d10cba1a2e15e7e1b87d8ee6d0a2b168648",
+      "b4e35fa": "4bb474770eebea82f7fef5782c2e5d10cba1a2e15e7e1b87d8ee6d0a2b168648",
+      "candidate04_delta_record": "1a34bac5304e2bfbb02ca137918c53fc2f9b9357b9c1daa6b7c602b45e3cc532"
+    },
+    {
+      "path": "tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py",
+      "lines": 1358,
+      "ff03": "f914fddf1e7aecc8332985e9d204f3c42e33394340785cd6a1862a32d1f415f6",
+      "b4e35fa": "f914fddf1e7aecc8332985e9d204f3c42e33394340785cd6a1862a32d1f415f6",
+      "candidate04_delta_record": "141c02de6dbf48bff6d3b95f927bf628b0603465e2774c7c255f9b575f54e149"
+    }
+  ],
+  "charged_lines": 3518,
+  "findings": [
+    {
+      "location": "src/townlet/demo/runner.py:578-584, 1317-1318,1337-1341",
+      "finding": "Periodic and final save can select the same episode pathname. In-place torch.save destroys the prior verified checkpoint if serialization raises, leaving a mismatched sidecar. Independent of nested payload preflight and separate from package acceptance.",
+      "probe": "Frozen .venv, PYTHONPATH=src; actual DemoRunner.save_checkpoint unbound on a minimal receiver with temporary directory, mocked database and retained episode 1 plus a three-element tensor. First save and actual digest verification succeeded. Patch Tensor.__reduce_ex__ to raise OSError during second save. Old 1718-byte checkpoint became 707 bytes; required digest verification raised ValueError.",
+      "scope": "File publication mechanism exercised. Probe payload was a minimal serialization input. Existing 4 genuine runner round trips are separate."
+    }
+  ],
+  "observations": [
+    "Runner captures owned boundary components then world and RNG, validates before retaining. Load checks digest, identity, runtime fields, budget, boundary and continuation before staging child data. Composed publication delegates to component owners; nested optimizer validation belongs to the population review.",
+    "ViewerWorld.install_view validates snapshot, projects producer rows, computes cursors/draws and validates layout before persistent restore and world publication. Viewer refuses training boundary authority. ViewerWorld only was inspected; extraction caller bodies were outside source inventory.",
+    "Outcome completion test spawns a fresh process, checks sealed completion failure after complete bank publication, joined child exit and unchanged parent domain. Custody cases check real invocation completion flags and exception identity before exclusive witness creation. All seven separately launched poison witnesses recorded verified and exit zero.",
+    "Existing local-service JUnit contains four passing shared runner checkpoint round trips (flat/recurrent, uniform/PER). Existing cold lane results are separate and overlapping."
+  ],
+  "evidence": {
+    "candidate.json": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a",
+    "candidate04-reviewed-source-delta.json": "9546a497ff4cefa9582c407feed041792df5ac7d90919121a48e8947253156dd",
+    "cold-summary.json": "81b20f5aafdb5861e1f1bd4a3d9aa32d825ca32a66fecdd497b0a54f20934f5d",
+    "local-service/result.xml": "3d718f84814ad0c99da1ded95750662bcc8a56b127f9bcfc01e292e1fa3f7e92",
+    "seven-poison/summary.json": "bdd8e4b11fec02ba8c455e6b19fab594f6459adc862fc668ee36dd04f0f5c29f",
+    "broad.xml": "dc3e60bdfec7aa5391abdc5857030e6f09169e1c62e5b88183795e117f5822be"
+  }
+}

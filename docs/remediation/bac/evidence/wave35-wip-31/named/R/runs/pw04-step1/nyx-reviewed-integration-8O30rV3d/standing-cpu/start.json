@@ -1,0 +1,32 @@
+{
+  "start": "2026-11-27T18:52:16.349714+00:00",
+  "pid": 123,
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "tests",
+    "-q",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-n",
+    "4",
+    "--dist",
+    "worksteal",
+    "-p",
+    "pw04_process_probe",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/standing-cpu/result.xml",
+    "--tb=short"
+  ],
+  "env": {
+    "PYTHONPATH": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/standing-cpu:/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/src",
+    "CUDA_VISIBLE_DEVICES": "",
+    "PYTORCH_NVML_BASED_CUDA_CHECK": "1",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "TMPDIR": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/standing-cpu/tmp"
+  },
+  "probe": "bc579d7d8c2c1c95338844db512526177346f18ca98dfd9e99d68a8ad2499bf0"
+}

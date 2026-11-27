@@ -1,0 +1,110 @@
+[
+  {
+    "path": "src/townlet/training/prioritized_replay_buffer.py",
+    "method": "historical_archives",
+    "mutation": false,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/prioritized_replay_buffer.py",
+    "method": "install_historical_archive",
+    "mutation": true,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/prioritized_replay_buffer.py",
+    "method": "push",
+    "mutation": true,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/prioritized_replay_buffer.py",
+    "method": "push_recorded",
+    "mutation": true,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/prioritized_replay_buffer.py",
+    "method": "declare_unconstrained_action_dim",
+    "mutation": true,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/prioritized_replay_buffer.py",
+    "method": "readiness",
+    "mutation": false,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/prioritized_replay_buffer.py",
+    "method": "update_priorities",
+    "mutation": true,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/prioritized_replay_buffer.py",
+    "method": "update_unit_priorities",
+    "mutation": true,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/prioritized_replay_buffer.py",
+    "method": "serialize",
+    "mutation": false,
+    "ordinary_serialization": true
+  },
+  {
+    "path": "src/townlet/training/prioritized_replay_buffer.py",
+    "method": "validate_serialized",
+    "mutation": false,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/replay_buffer.py",
+    "method": "historical_archives",
+    "mutation": false,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/replay_buffer.py",
+    "method": "install_historical_archive",
+    "mutation": true,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/replay_buffer.py",
+    "method": "push",
+    "mutation": true,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/replay_buffer.py",
+    "method": "push_recorded",
+    "mutation": true,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/replay_buffer.py",
+    "method": "readiness",
+    "mutation": false,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/replay_buffer.py",
+    "method": "serialize",
+    "mutation": false,
+    "ordinary_serialization": true
+  },
+  {
+    "path": "src/townlet/training/replay_buffer.py",
+    "method": "validate_serialized",
+    "mutation": false,
+    "ordinary_serialization": false
+  },
+  {
+    "path": "src/townlet/training/sequential_replay_buffer.py",
+    "method": "serialize",
+    "mutation": false,
+    "ordinary_serialization": false
+  }
+]

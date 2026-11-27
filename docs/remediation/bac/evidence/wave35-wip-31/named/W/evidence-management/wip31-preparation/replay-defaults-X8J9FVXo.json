@@ -1,0 +1,109 @@
+{
+  "candidate_tree": "1b6d3b233748699123f5685771556b10e7fb8b13",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 1506,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/archive-controls.json",
+      "root": "R",
+      "sha256": "82c324c63de03d7ee35bc6a784184813375a77624311440dc352ef5e59315f06"
+    },
+    {
+      "bytes": 417,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/archive-flat-supervised.json",
+      "root": "R",
+      "sha256": "7f4f2637197c223edca1d499ddd51eeb7b6936cd44720d2bf872599e6088fabb"
+    },
+    {
+      "bytes": 417,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/archive-flat.json",
+      "root": "R",
+      "sha256": "259ca38b3b1a00db829664316109385c6f53bfaee6fa4ad9b8a9e2f4a123d178"
+    },
+    {
+      "bytes": 416,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/archive-per-supervised.json",
+      "root": "R",
+      "sha256": "731c1f22ef621534134ed24ffa426277ee94d21bf516448e4a438c5b7deee3ba"
+    },
+    {
+      "bytes": 416,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/archive-per.json",
+      "root": "R",
+      "sha256": "d44bc8be8573eead8e72fbb6ac3217750c089391e519927f345857d5cf114b5e"
+    },
+    {
+      "bytes": 3444,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/astra-review.json",
+      "root": "R",
+      "sha256": "445d7e7e64b0e3dc88517b267a8253dc474ff9ab5cbf7699a2f6d9ffae2b39e5"
+    },
+    {
+      "bytes": 56,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/black.log",
+      "root": "R",
+      "sha256": "26a5fd9505f2b5608a20c4fed4b4c4795e0783d03b72ade02a6af34dae8ad086"
+    },
+    {
+      "bytes": 233,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/defaults.log",
+      "root": "R",
+      "sha256": "28926e5402ec687be09d6dad9b3f98c895d14b2fc3085e6958b554e275a683f0"
+    },
+    {
+      "bytes": 843,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/mypy-package.log",
+      "root": "R",
+      "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605"
+    },
+    {
+      "bytes": 43,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/mypy.log",
+      "root": "R",
+      "sha256": "71144743c83babea384888a735db0c4daba3d4d7b7942b6839984bd5c21b52bb"
+    },
+    {
+      "bytes": 1416,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/owner.log",
+      "root": "R",
+      "sha256": "1e99cb013fe88700014029aa17310aa7cc4acc84ad4916391d39ffe716dcca33"
+    },
+    {
+      "bytes": 184629,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/owner.xml",
+      "root": "R",
+      "sha256": "c98e4c4afdb22dbda3863327464a67f58ed8441ac4108fa661ade5614c13ee1e"
+    },
+    {
+      "bytes": 958,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/primary-defaults.log",
+      "root": "R",
+      "sha256": "79a5d1f96645c3eb206ef709397216496ac013abdf5b09ff32d84814ab18f5f6"
+    },
+    {
+      "bytes": 11606,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/repair.patch",
+      "root": "R",
+      "sha256": "4eb24e4289ce4e109b48d9364ad12ff5ee90f9b2db2bedf03058dc600e0c9d62"
+    },
+    {
+      "bytes": 19,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/ruff.log",
+      "root": "R",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "bytes": 3083,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/seal.json",
+      "root": "R",
+      "sha256": "a0213d938194ae8b2ffedd04817320e8484631b4bdbd3c63570d346332ae3ff7"
+    },
+    {
+      "bytes": 2903,
+      "path": "runs/pw04-step1/replay-defaults-X8J9FVXo/selectors.json",
+      "root": "R",
+      "sha256": "15b4902d6e4a5a1d122ffe2d0856aa5afa41126a46cafb2fbd1d4b54058e66df"
+    }
+  ],
+  "scope": "Independent review of scoped replay defaults cleanup; include observed prior defaults failures and updated process outputs."
+}

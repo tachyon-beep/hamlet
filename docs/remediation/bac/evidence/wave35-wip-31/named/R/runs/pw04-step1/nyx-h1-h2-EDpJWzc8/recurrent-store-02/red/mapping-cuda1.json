@@ -1,0 +1,55 @@
+{
+  "tree": "33961b0d4e3205f9f4ac22a71d3ebfb9327c0772",
+  "source": "4673b16b668f63ecd4e55c9f54e9dd19f8211a39a86f7008d24b602b7ea728f7",
+  "manifest": "d6e735802866abe82774f71b969a4785cd76d727010a64223dac65245c4b5053",
+  "probe": "8a83c05df46e2e6a77528bb81722a65dd0a69293a0cb1a3932a8f8646bd76968",
+  "pid": 1281876,
+  "start_tick": "124130951",
+  "selector": "cuda:1",
+  "physical": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "cases": [
+    {
+      "layout": "dense",
+      "boundary": "planning",
+      "ops": [
+        "aten.unbind.int"
+      ],
+      "managed_completions": 0,
+      "rows": 0
+    },
+    {
+      "layout": "dense",
+      "boundary": "public",
+      "ops": [
+        "aten.unbind.int",
+        "aten.unbind.int"
+      ],
+      "managed_completions": 0,
+      "rows": 0
+    },
+    {
+      "layout": "sparse",
+      "boundary": "planning",
+      "ops": [
+        "aten.unbind.int"
+      ],
+      "managed_completions": 0,
+      "rows": 0
+    },
+    {
+      "layout": "sparse",
+      "boundary": "public",
+      "ops": [
+        "aten.unbind.int",
+        "aten.unbind.int"
+      ],
+      "managed_completions": 0,
+      "rows": 0
+    }
+  ],
+  "valid_view_row_count": 3,
+  "valid_view_storage": "cuda:1"
+}

@@ -1,0 +1,23 @@
+{
+  "reviewer": "independent Astra",
+  "subject_sha256": "3b1ff60a975cc236a8e2018b26bd2a57ee753aafd2a6d4cc297d6b559cc2afe8",
+  "subject_bytes": 8997,
+  "tree": "86a86d687fb3f8168d7db9cd5734601d2639941e",
+  "decision": "request_repair_before_integration",
+  "verified": [
+    "Independently checked digest and length of all 30 subject references. Submitted CPU JUnit 487 tests with zero skips, failures or errors. Independently ran sequence/manifest/recurrent activation tests in frozen source: 8 passed, 66 deselected, including all five new tests and their ordinary controls.",
+    "Both submitted uniform and prioritized healthy physical traces synchronize ordinal 1 on serialization. All three physical refusal records report zero callbacks and negative completions, unchanged retained bytes and RNG, and subsequent serialization completion [1]. These are artifact checks, not new exclusive-host trials.",
+    "Direct serialize validates retained episode and archive content before its device walk. The previous public store subclass defect now rejects before consuming the tensor. The exact type/no-instance-overrides requirement also detects exact tensors with instance hooks."
+  ],
+  "findings": [
+    {
+      "location": "sequential_replay_buffer.py:_replay_inventory, replay_contract.py:replay_cuda_preflight",
+      "observation": "Inherited public cuda_preflight does not pass retained values through the new guard. In both frozen checkouts, replace owner.episodes[0]['observations'] with a tensor subclass whose device property raises AssertionError. Entering owner.cuda_preflight(anticipated_devices=()) executes that property. The trial succeeds in rejecting it on direct serialize, but leaves the same payload executable on preflight. Reproduction requires editing the public episodes collection after ingestion. Apply retained validation before device discovery across inherited preflight and stage/install routes, including staged content as applicable."
+    },
+    {
+      "location": "sequential_replay_buffer.py:_validate_serialized and public Mapping signatures",
+      "observation": "Differential CPU probe with the ordinary uniform snapshot wrapped in types.MappingProxyType over its built-in dict: predecessor validate_serialized(..., expected_obs_dim=1) succeeds; successor raises ValueError requiring plain built-in containers. This is a concrete capability loss at a still-advertised Mapping interface. Deliberate exact-container restriction can be appropriate since proxies can conceal an executable mapping. Make the revised contract explicit in types, callable docs and tests, or preserve required safe mappings under a defensible normalization rule."
+    }
+  ],
+  "scope": "Earlier five negative tests are fixed. Cold constructors and store completion, formal physical-host qualification and package acceptance remain separate."
+}

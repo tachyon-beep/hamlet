@@ -1,0 +1,14 @@
+{
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/runtime/bin/hardware-python",
+    "-B",
+    "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/prepare-admission-03.py",
+    "golden-compile-02",
+    "seal"
+  ],
+  "start": "2026-11-27T18:24:48.857158+00:00",
+  "end": "2026-11-27T18:24:51.105335+00:00",
+  "pid": 1268434,
+  "exit": 1,
+  "log_sha256": "0508add3f2be31d7f2407ae0dab9c49c318a14dd0d5282977c73261a08621057"
+}

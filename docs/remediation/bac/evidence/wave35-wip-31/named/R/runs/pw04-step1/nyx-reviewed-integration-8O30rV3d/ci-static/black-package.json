@@ -1,0 +1,18 @@
+{
+  "tree": "ff8b245b0b54d05bcc68dd610da6df25a2accf86",
+  "manifest_sha256": "b5762a518989225772668c4d5cff91472c8518494b089f561382df08a7eca717",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/.venv/bin/black",
+    "--check",
+    "src",
+    "tests",
+    "scripts"
+  ],
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source",
+  "start": "2026-11-27T18:21:38.072125+00:00",
+  "end": "2026-11-27T18:21:42.434765+00:00",
+  "pid": 41,
+  "exit_code": 0,
+  "log_sha256": "cc288d14d131c68d201ef5aaae055b880105c3f34167958d2e6ff46eb226db6b",
+  "template_sha256": "1d927d75c753792315076ab0287f4733283300f8ee20781f42b72d74d3eafb30"
+}

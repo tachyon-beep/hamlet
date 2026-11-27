@@ -1,0 +1,33 @@
+{
+  "callback_calls": [],
+  "current": 0,
+  "family": "prioritized",
+  "manifest": "6812e1df55a0509e3733b885f7089f0bcec7a1066f9bef16cb6683d12b35076d",
+  "negative_completions": [],
+  "physical": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "pid": 1222802,
+  "probe": "e6bab4eee4759f19c9f51f4ec53e0577ce763c111c4140b1dcc2c7f8f1444beb",
+  "refused": true,
+  "retained_before_equal_after": true,
+  "returned_type": "torch.Tensor",
+  "rng_after": [
+    "ee52e8c83b112e8ac358fe02616326c8bef2ba02109855526d002b422e64d231",
+    "8a669f3d0e80fc6eeed67a4a7891595a0bf147f6e0da685cd8cc0ee874d15746",
+    "03e34aabf3a009c6c6d344d5ecbbe8d3341b2dbb9e194dcacf063b9d4d1496a5"
+  ],
+  "rng_before": [
+    "ee52e8c83b112e8ac358fe02616326c8bef2ba02109855526d002b422e64d231",
+    "8a669f3d0e80fc6eeed67a4a7891595a0bf147f6e0da685cd8cc0ee874d15746",
+    "03e34aabf3a009c6c6d344d5ecbbe8d3341b2dbb9e194dcacf063b9d4d1496a5"
+  ],
+  "serialize_completed": [
+    1
+  ],
+  "source": "668da6c48244b7464f841c397b06ceca7b98852f08554e67b9794d65f558099c",
+  "start_tick": "123940575",
+  "stored": "cuda:1",
+  "tree": "78657540fc53697de18be0e5ef8776b483f0fa86"
+}

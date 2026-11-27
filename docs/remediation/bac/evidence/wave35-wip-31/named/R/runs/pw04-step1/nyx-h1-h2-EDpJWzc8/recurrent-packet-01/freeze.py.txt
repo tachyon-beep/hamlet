@@ -1,0 +1,64 @@
+"""Verify the component observations and freeze a source-bound independent review subject."""
+import hashlib
+import json
+import subprocess
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+packet = Path(__file__).resolve().parent
+scope = packet.parent
+source = packet / "source"
+base = "1288e9145b85070ef9d2c0f2be4704221c524c25"
+tree = "c02eb64bc70ac8f220ca189c199e3717f35fbf2e"
+
+def git(*args):
+    return subprocess.check_output(["git", "-C", str(source), *args])
+
+def reference(path):
+    raw = path.read_bytes()
+    return {"path": str(path.relative_to(scope)), "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}
+
+assert git("write-tree").decode().strip() == tree
+assert not git("diff")
+changed = git("diff", "--cached", "--name-only", base).decode().splitlines()
+assert len(changed) == 4
+patch = packet / "serialize-packet.patch"
+assert git("diff", "--binary", base, tree) == patch.read_bytes()
+manifest = packet / "candidate.json"
+source_files = json.loads(manifest.read_bytes())["source_files"]
+for name in changed:
+    assert source_files[name] == reference(source/name)["sha256"]
+attempts = []
+refs = [patch,manifest,packet/"source-tree",packet/"tree",Path(__file__),*(source/name for name in changed),
+        scope/"nondefault.py",scope/"fresh-component.json",scope/"obligation-observations.json",scope/"recurrent-repair-plan.md"]
+for stem, failures in (("suites",5),("suites-attempt02",0)):
+    xml,log = packet/(stem+".xml"),packet/(stem+".log")
+    tests = ET.parse(xml).findall(".//testcase")
+    failed = [t for t in tests if t.find("failure") is not None]
+    assert len(tests)==281 and len(failed)==failures
+    assert all(t.find("error") is None and t.find("skipped") is None for t in tests)
+    assert all("FileNotFoundError" in t.find("failure").get("message","") or "FileNotFoundError" in (t.find("failure").text or "") for t in failed)
+    attempts.append(dict(selection=[f"test_{name}.py" for name in ("replay_cuda_activation","rng_cuda_admission","recurrent_replay_rng_custody","replay_rng_custody")],total=len(tests),passed=len(tests)-len(failed),failed=[t.attrib["name"] for t in failed],junit=reference(xml),log=reference(log)))
+    refs.extend((xml,log))
+real = []
+for family in ("sequence","sequence-per"):
+    before_file = scope/"nondefault-01"/(family+".json")
+    after_file = packet/"nondefault"/(family+".json")
+    baseline,trial = [json.loads(f.read_bytes()) for f in (before_file,after_file)]
+    assert baseline["tree"]==base and trial["tree"]==tree
+    assert trial["manifest"]==reference(manifest)["sha256"]
+    assert trial["source"]==reference(scope/"nondefault.py")["sha256"]
+    assert baseline["physical"]==trial["physical"] and len(set(trial["physical"]))==2
+    for data in (baseline,trial):
+        assert data["storage"]==data["output"]=="cuda:1" and data["actual_current"]==0 and data["member_devices"]==[1]
+        assert data["phases"]["serialize"]["before"]==data["phases"]["serialize"]["after"]
+        assert data["phases"]["store"]["completed"]==[]
+    assert baseline["phases"]["serialize"]["completed"]==[] and trial["phases"]["serialize"]["completed"]==[1]
+    assert baseline["rows"]==trial["rows"] and baseline["sample"]==trial["sample"]
+    real.append(dict(family=family,baseline=reference(before_file),trial=reference(after_file),gpu_uuids=trial["physical"]))
+    refs.extend((before_file,after_file,packet/"nondefault"/(family+".log")))
+rec = dict(scope="Private component review of healthy-only recurrent serialization, including prioritized serialization. No integration, H1/H2 or package qualification.",base_tree=base,trial_tree=tree,changed=changed,attempts=attempts,physical=real,retained_gaps=["Both recurrent stores still lack managed completion. Eight source-baseline cold recurrent constructor topologies fail.", "No formal exclusive hardware allocation or independent qualification. Review must consider wrong owner binding, poison, eager import and exact source-only inventory.", "This test retry binds its cold child via a trial-local symlink to the frozen source baseline virtual environment. Its source assertions execute in the trial checkout.", "A private packet-02 checkout was staged from this tree. It contains no later source edit or evidence."], references=[reference(p) for p in refs])
+with (packet/"review-subject.json").open("x") as out:
+    json.dump(rec,out,indent=2,sort_keys=True)
+    out.write("\n")
+print(json.dumps(reference(packet/"review-subject.json")))

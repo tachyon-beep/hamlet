@@ -1,5 +1,11 @@
 # BAC implementation status
 
+## Current recovery status
+
+BAC recovery is active on Nyx. Of the 66 original packages, 28 are qualified and 38 remain. PW04 is on hold. WIP31 records the R178 checks on candidate `8d457a189cd27aee5f55960b032ae5f9ccf78ed7` and preserves the source identity of each earlier component. [WIP31 checkpoint](evidence/wave35-wip-31.json) · [Evidence index](EVIDENCE-INDEX.md)
+
+## Historical November handoff
+
 **Hardware migration, 2026-11-19:** [Curated recovery instructions](hardware-migration-2026-11-19/README.md) preserve useful plans, decisions, tools and exact published-evidence mappings without bulk scratch data. The [oracle scope decision is now approved](hardware-migration-2026-11-19/ORACLE-APPROVAL.md); implementation remains paused until John directs resumption. This is durability work only, not new package qualification.
 
 **PAUSED — user quota request after R175.** Finish only the in-flight WIP28 checkpoint; no further implementation or qualification until John resumes. PW04 and final acceptance gates remain open.

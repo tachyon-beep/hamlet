@@ -1,0 +1,24 @@
+{
+  "pid": 1268950,
+  "utc": "2026-11-27T18:26:17.573846+00:00",
+  "group": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/bac-ff8b-cpu-interval-03.service",
+  "members": [
+    "1268950"
+  ],
+  "affinity": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "limits": {
+    "cpu.max": "800000 100000",
+    "memory.max": "10737418240",
+    "memory.swap.max": "0"
+  },
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14"
+}

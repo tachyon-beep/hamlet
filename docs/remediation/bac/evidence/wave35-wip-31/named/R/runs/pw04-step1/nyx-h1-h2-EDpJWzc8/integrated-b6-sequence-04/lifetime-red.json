@@ -1,0 +1,27 @@
+{
+  "tree": "a02c824569d630556a7a5e897226ad033d73ef2c",
+  "manifest": "b69b848050be66b93d3bec3b8a7d17bd1d5ffdeda8a5d5d9c229410a44a23bf6",
+  "source": "e6b75c9083424eb2991c18f180eb15749e6e8d3b9c0ff7d28e78f84741bcebab",
+  "probe": "c618ccb614ba2cbcb0a736c19088c90ddaa7e0f105ab4063a30a461255d5b82b",
+  "pid": 4,
+  "cases": {
+    "flat": {
+      "held_until_collection": true,
+      "closure_causes": [
+        "ReplayCustody._replay_cuda_devices.<locals>.visit"
+      ]
+    },
+    "per": {
+      "held_until_collection": true,
+      "closure_causes": [
+        "ReplayCustody._replay_cuda_devices.<locals>.visit"
+      ]
+    },
+    "sequence": {
+      "held_until_collection": true,
+      "closure_causes": [
+        "ReplayCustody._replay_cuda_devices.<locals>.visit"
+      ]
+    }
+  }
+}

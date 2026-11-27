@@ -1,0 +1,55 @@
+"""Instrument a deliberately deferred selector on a real canonical owner to isolate store bootstrap."""
+import os,sys,json,hashlib,random
+from pathlib import Path
+import numpy as np
+import torch
+from townlet.training import sequential_replay_buffer as seq
+from townlet.exploration import rng_custody as core
+root=Path.cwd(); packet=root.parent
+sys.path.insert(0,str(root/'tests/test_townlet/regressions/bac'))
+from test_rng_cuda_admission import Owner,register,prepare_token,validate_token
+from test_replay_rng_custody import _episode,_options
+selector,family,mode,out=sys.argv[1:]
+src=Path(seq.__file__).resolve()
+m=json.loads((packet/'candidate.json').read_bytes())
+def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+assert sha(src)==m['source_files'][str(src.relative_to(root))]
+assert not torch.cuda.is_initialized()
+dom=core.process_rng_domain();peer_owner=Owner();peer=register(dom,peer_owner,())
+options=dict(options=_options(),action_dim=2,legality_mode='captured')
+if family=='sequence':owner=seq.SequentialReplayBuffer.for_replay(8,torch.device('cpu'),**options)
+else:owner=seq.SequentialReplayBuffer.for_prioritized_replay(8,torch.device('cpu'),**options,alpha=.6,beta=.4,beta_annealing=False,beta_vector_tick_horizon=100,current_vector_tick=0,rng=np.random.default_rng(911),origin='authored')
+# The original constructor remains eager. Isolate its future successor's initially empty membership only.
+owner.device=torch.device(selector)
+assert dom._members[owner.rng_participant].cuda_devices==()
+token=prepare_token(dom,peer)
+assert not torch.cuda.is_initialized()
+values=_episode(); masks=torch.ones(3,2,dtype=torch.bool);rec=torch.ones(3,dtype=torch.bool)
+def store():owner.store_captured_episode(values,next_action_masks=masks,legality_recorded=rec)
+def rng():
+    n=np.random.get_state()
+    return [hashlib.sha256(repr(random.getstate()).encode()).hexdigest(),hashlib.sha256(n[1].tobytes()+repr(n[2:]).encode()).hexdigest(),hashlib.sha256(torch.get_rng_state().numpy().tobytes()).hexdigest()]
+def watch(fn):
+    logs=[]
+    def event(frame,evt,arg):
+        if evt=='call' and frame.f_globals.get('__name__')=='torch.cuda' and frame.f_code.co_name in ('init','synchronize'):
+            logs.append([frame.f_code.co_name,frame.f_locals.get('device')])
+    sys.setprofile(event)
+    try:fn()
+    finally:sys.setprofile(None)
+    return logs
+initial=dom._currency;before=rng();first=watch(store);after1=dom._currency
+t=owner.episodes[0]['observations'];index=0 if selector=='cuda' else 1
+assert t.device==torch.device('cuda',index) and torch.equal(t.cpu(),values['observations']) and torch.cuda.is_initialized() and before==rng()
+try:validate_token(dom,peer,token)
+except ValueError as err: stale='stale' in str(err).lower() or 'currency' in str(err).lower() or 'current' in str(err).lower()
+else: stale=False
+valid=prepare_token(dom,peer); before2=dom._currency; later=watch(store); after2=dom._currency
+validate_token(dom,peer,valid)
+assert before2==after2 and owner.num_transitions==6 and before==rng()
+green=mode=='green'
+assert stale is green and after1-initial==int(green)
+assert [x for x in first if x[0]=='synchronize']==([['synchronize',index]] if green else [])
+assert [x for x in later if x[0]=='synchronize']==([['synchronize',index]] if green else [])
+assert len([x for x in first if x[0]=='init'])==int(green) and all(x[0]!='init' for x in later)
+with Path(out).open('x') as f:json.dump(dict(scope='Real canonical store, with explicit public selector assignment after cold CPU construction. Not a production CUDA-constructor pass.',tree=m['candidate_tree'],manifest=sha(packet/'candidate.json'),source=sha(src),probe=sha(Path(__file__)),family=family,selector=selector,index=index,pid=os.getpid(),birth=Path('/proc/self/stat').read_text().rsplit(')',1)[1].split()[19],first=first,later=later,currency_delta=after1-initial,stale=stale,warm_valid=True,rows=t.cpu().tolist(),member_after_store=list(dom._members[owner.rng_participant].cuda_devices),real_uuid=str(torch.cuda.get_device_properties(index).uuid),ambient_before=before,ambient_after=rng()),f,indent=2)

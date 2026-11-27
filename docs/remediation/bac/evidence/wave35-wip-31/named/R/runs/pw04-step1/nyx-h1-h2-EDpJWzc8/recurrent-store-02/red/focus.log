@@ -1,0 +1,261 @@
+FFFF....                                                                 [100%]
+=================================== FAILURES ===================================
+_____ test_direct_store_nonmapping_never_dispatches_tensor_ops[dense-plan] _____
+
+entry = 'plan', layout = 'dense'
+
+    @pytest.mark.parametrize("entry", ("plan", "public"))
+    @pytest.mark.parametrize("layout", ("dense", "sparse"))
+    def test_direct_store_nonmapping_never_dispatches_tensor_ops(entry: str, layout: str) -> None:
+        from torch.utils._python_dispatch import TorchDispatchMode
+    
+        class NoTensorOps(TorchDispatchMode):
+            def __torch_dispatch__(self, func: Any, types: Any, args: Any = (), kwargs: Any = None) -> Any:
+                pytest.fail(f"non-mapping episode dispatched {func}")
+    
+        owner = SequentialReplayBuffer(8, torch.device("cpu"))
+        bad = torch.eye(2)
+        if layout == "sparse":
+            bad = bad.to_sparse()
+        with NoTensorOps():
+            if entry == "plan":
+>               assert owner._device_plan("store_episode", (bad,), {}, admitted=False) == (None, ())
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+../../recurrent-store-02/red/test_replay_cuda_activation.py:867: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/training/replay_contract.py:571: in _device_plan
+    device, values = self._replay_inventory(route, args, kwargs)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/sequential_replay_buffer.py:991: in _replay_inventory
+    return self._store_inventory(route, args, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/sequential_replay_buffer.py:1024: in _store_inventory
+    self._legacy_store_length(episode, prefix=prefix)
+src/townlet/training/sequential_replay_buffer.py:434: in _legacy_store_length
+    episode_keys = set(episode)
+                   ^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/torch/_tensor.py:1223: in __iter__
+    return iter(self.unbind(0))
+                ^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/torch/_compile.py:54: in inner
+    return disable_fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/torch/_dynamo/eval_frame.py:1263: in _fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_replay_cuda_activation.test_direct_store_nonmapping_never_dispatches_tensor_ops.<locals>.NoTensorOps object at 0x7aeb6273b380>
+func = <OpOverload(op='aten.unbind', overload='int')>, types = ()
+args = (tensor([[1., 0.],
+        [0., 1.]]),), kwargs = {}
+
+    def __torch_dispatch__(self, func: Any, types: Any, args: Any = (), kwargs: Any = None) -> Any:
+>       pytest.fail(f"non-mapping episode dispatched {func}")
+E       Failed: non-mapping episode dispatched aten.unbind.int
+
+../../recurrent-store-02/red/test_replay_cuda_activation.py:859: Failed
+____ test_direct_store_nonmapping_never_dispatches_tensor_ops[dense-public] ____
+
+entry = 'public', layout = 'dense'
+
+    @pytest.mark.parametrize("entry", ("plan", "public"))
+    @pytest.mark.parametrize("layout", ("dense", "sparse"))
+    def test_direct_store_nonmapping_never_dispatches_tensor_ops(entry: str, layout: str) -> None:
+        from torch.utils._python_dispatch import TorchDispatchMode
+    
+        class NoTensorOps(TorchDispatchMode):
+            def __torch_dispatch__(self, func: Any, types: Any, args: Any = (), kwargs: Any = None) -> Any:
+                pytest.fail(f"non-mapping episode dispatched {func}")
+    
+        owner = SequentialReplayBuffer(8, torch.device("cpu"))
+        bad = torch.eye(2)
+        if layout == "sparse":
+            bad = bad.to_sparse()
+        with NoTensorOps():
+            if entry == "plan":
+                assert owner._device_plan("store_episode", (bad,), {}, admitted=False) == (None, ())
+            else:
+                with pytest.raises(ValueError, match="mapping"):
+>                   owner.store_episode(bad)
+
+../../recurrent-store-02/red/test_replay_cuda_activation.py:870: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/training/replay_contract.py:830: in guarded
+    with exclusion, self._local_operation(method.__name__, args, kwargs, mutation=mutation):
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py:141: in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:623: in _local_operation
+    device, sources = self._device_plan(route, args, kwargs, admitted=False)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:571: in _device_plan
+    device, values = self._replay_inventory(route, args, kwargs)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/sequential_replay_buffer.py:991: in _replay_inventory
+    return self._store_inventory(route, args, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/sequential_replay_buffer.py:1024: in _store_inventory
+    self._legacy_store_length(episode, prefix=prefix)
+src/townlet/training/sequential_replay_buffer.py:434: in _legacy_store_length
+    episode_keys = set(episode)
+                   ^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/torch/_tensor.py:1223: in __iter__
+    return iter(self.unbind(0))
+                ^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/torch/_compile.py:54: in inner
+    return disable_fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/torch/_dynamo/eval_frame.py:1263: in _fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_replay_cuda_activation.test_direct_store_nonmapping_never_dispatches_tensor_ops.<locals>.NoTensorOps object at 0x7aeb570a2510>
+func = <OpOverload(op='aten.unbind', overload='int')>, types = ()
+args = (tensor([[1., 0.],
+        [0., 1.]]),), kwargs = {}
+
+    def __torch_dispatch__(self, func: Any, types: Any, args: Any = (), kwargs: Any = None) -> Any:
+>       pytest.fail(f"non-mapping episode dispatched {func}")
+E       Failed: non-mapping episode dispatched aten.unbind.int
+
+../../recurrent-store-02/red/test_replay_cuda_activation.py:859: Failed
+____ test_direct_store_nonmapping_never_dispatches_tensor_ops[sparse-plan] _____
+
+entry = 'plan', layout = 'sparse'
+
+    @pytest.mark.parametrize("entry", ("plan", "public"))
+    @pytest.mark.parametrize("layout", ("dense", "sparse"))
+    def test_direct_store_nonmapping_never_dispatches_tensor_ops(entry: str, layout: str) -> None:
+        from torch.utils._python_dispatch import TorchDispatchMode
+    
+        class NoTensorOps(TorchDispatchMode):
+            def __torch_dispatch__(self, func: Any, types: Any, args: Any = (), kwargs: Any = None) -> Any:
+                pytest.fail(f"non-mapping episode dispatched {func}")
+    
+        owner = SequentialReplayBuffer(8, torch.device("cpu"))
+        bad = torch.eye(2)
+        if layout == "sparse":
+            bad = bad.to_sparse()
+        with NoTensorOps():
+            if entry == "plan":
+>               assert owner._device_plan("store_episode", (bad,), {}, admitted=False) == (None, ())
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+../../recurrent-store-02/red/test_replay_cuda_activation.py:867: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/training/replay_contract.py:571: in _device_plan
+    device, values = self._replay_inventory(route, args, kwargs)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/sequential_replay_buffer.py:991: in _replay_inventory
+    return self._store_inventory(route, args, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/sequential_replay_buffer.py:1024: in _store_inventory
+    self._legacy_store_length(episode, prefix=prefix)
+src/townlet/training/sequential_replay_buffer.py:434: in _legacy_store_length
+    episode_keys = set(episode)
+                   ^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/torch/_tensor.py:1223: in __iter__
+    return iter(self.unbind(0))
+                ^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/torch/_compile.py:54: in inner
+    return disable_fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/torch/_dynamo/eval_frame.py:1263: in _fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_replay_cuda_activation.test_direct_store_nonmapping_never_dispatches_tensor_ops.<locals>.NoTensorOps object at 0x7aeb570a2660>
+func = <OpOverload(op='aten.unbind', overload='int')>, types = ()
+args = (tensor(indices=tensor([[0, 1],
+                       [0, 1]]),
+       values=tensor([1., 1.]),
+       size=(2, 2), nnz=2, layout=torch.sparse_coo),)
+kwargs = {}
+
+    def __torch_dispatch__(self, func: Any, types: Any, args: Any = (), kwargs: Any = None) -> Any:
+>       pytest.fail(f"non-mapping episode dispatched {func}")
+E       Failed: non-mapping episode dispatched aten.unbind.int
+
+../../recurrent-store-02/red/test_replay_cuda_activation.py:859: Failed
+___ test_direct_store_nonmapping_never_dispatches_tensor_ops[sparse-public] ____
+
+entry = 'public', layout = 'sparse'
+
+    @pytest.mark.parametrize("entry", ("plan", "public"))
+    @pytest.mark.parametrize("layout", ("dense", "sparse"))
+    def test_direct_store_nonmapping_never_dispatches_tensor_ops(entry: str, layout: str) -> None:
+        from torch.utils._python_dispatch import TorchDispatchMode
+    
+        class NoTensorOps(TorchDispatchMode):
+            def __torch_dispatch__(self, func: Any, types: Any, args: Any = (), kwargs: Any = None) -> Any:
+                pytest.fail(f"non-mapping episode dispatched {func}")
+    
+        owner = SequentialReplayBuffer(8, torch.device("cpu"))
+        bad = torch.eye(2)
+        if layout == "sparse":
+            bad = bad.to_sparse()
+        with NoTensorOps():
+            if entry == "plan":
+                assert owner._device_plan("store_episode", (bad,), {}, admitted=False) == (None, ())
+            else:
+                with pytest.raises(ValueError, match="mapping"):
+>                   owner.store_episode(bad)
+
+../../recurrent-store-02/red/test_replay_cuda_activation.py:870: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/training/replay_contract.py:830: in guarded
+    with exclusion, self._local_operation(method.__name__, args, kwargs, mutation=mutation):
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py:141: in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:623: in _local_operation
+    device, sources = self._device_plan(route, args, kwargs, admitted=False)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:571: in _device_plan
+    device, values = self._replay_inventory(route, args, kwargs)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/sequential_replay_buffer.py:991: in _replay_inventory
+    return self._store_inventory(route, args, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/sequential_replay_buffer.py:1024: in _store_inventory
+    self._legacy_store_length(episode, prefix=prefix)
+src/townlet/training/sequential_replay_buffer.py:434: in _legacy_store_length
+    episode_keys = set(episode)
+                   ^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/torch/_tensor.py:1223: in __iter__
+    return iter(self.unbind(0))
+                ^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/torch/_compile.py:54: in inner
+    return disable_fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/torch/_dynamo/eval_frame.py:1263: in _fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_replay_cuda_activation.test_direct_store_nonmapping_never_dispatches_tensor_ops.<locals>.NoTensorOps object at 0x7aeb570a3380>
+func = <OpOverload(op='aten.unbind', overload='int')>, types = ()
+args = (tensor(indices=tensor([[0, 1],
+                       [0, 1]]),
+       values=tensor([1., 1.]),
+       size=(2, 2), nnz=2, layout=torch.sparse_coo),)
+kwargs = {}
+
+    def __torch_dispatch__(self, func: Any, types: Any, args: Any = (), kwargs: Any = None) -> Any:
+>       pytest.fail(f"non-mapping episode dispatched {func}")
+E       Failed: non-mapping episode dispatched aten.unbind.int
+
+../../recurrent-store-02/red/test_replay_cuda_activation.py:859: Failed
+- generated xml file: /home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-store-02/red/focus.xml -
+=========================== short test summary info ============================
+FAILED ../../recurrent-store-02/red/test_replay_cuda_activation.py::test_direct_store_nonmapping_never_dispatches_tensor_ops[dense-plan]
+FAILED ../../recurrent-store-02/red/test_replay_cuda_activation.py::test_direct_store_nonmapping_never_dispatches_tensor_ops[dense-public]
+FAILED ../../recurrent-store-02/red/test_replay_cuda_activation.py::test_direct_store_nonmapping_never_dispatches_tensor_ops[sparse-plan]
+FAILED ../../recurrent-store-02/red/test_replay_cuda_activation.py::test_direct_store_nonmapping_never_dispatches_tensor_ops[sparse-public]
+4 failed, 4 passed, 95 deselected in 2.49s

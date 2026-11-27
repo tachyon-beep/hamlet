@@ -1,0 +1,169 @@
+diff --git a/src/townlet/training/replay_contract.py b/src/townlet/training/replay_contract.py
+index c3c26f5ba..2ad805786 100644
+--- a/src/townlet/training/replay_contract.py
++++ b/src/townlet/training/replay_contract.py
+@@ -649,6 +649,12 @@ def replay_cuda_preflight(*, owners: tuple[ReplayCustody, ...], anticipated_devi
+     with process_rng_domain().admission(lineage=None) as gate:
+         for owner in pinned:
+             gate.enroll(participant=owner.rng_participant, cuda_devices=())
++        # Check all source inventories before a requested selector can initialize CUDA.
++        # Resolution runs outside owner locks; the locked pass below rechecks the
++        # actual material before publishing the union for the preflight body.
++        for owner in pinned:
++            with owner._owner_operation(mutation=False):
++                owner._device_plan("preflight", (), {}, admitted=True)
+         resolved = {
+             gate.resolve_cuda(device=device)
+             for device in (*anticipated_devices, *(owner.device for owner in pinned))
+diff --git a/src/townlet/training/sequential_replay_buffer.py b/src/townlet/training/sequential_replay_buffer.py
+index 2d9ff412d..2faab635c 100644
+--- a/src/townlet/training/sequential_replay_buffer.py
++++ b/src/townlet/training/sequential_replay_buffer.py
+@@ -14,6 +14,7 @@ transitions to maintain temporal structure for recurrent networks.
+ 
+ from __future__ import annotations
+ 
++import gc
+ import math
+ import random
+ from collections import deque  # MED-02: Use deque for O(1) popleft
+@@ -202,7 +203,7 @@ class _PreparedSequenceState(_SequentialRestoreCandidate):
+ 
+ 
+ def _require_plain_payload(value: object) -> None:
+-    """Check concrete transport nodes before any overridable access or tensor operation."""
++    """Accept concrete data and read-only views over concrete dictionaries before tensor access."""
+     active: set[int] = set()
+     checked: set[int] = set()
+ 
+@@ -214,6 +215,14 @@ def _require_plain_payload(value: object) -> None:
+             if object.__getattribute__(node, "__dict__"):
+                 raise ValueError("recurrent replay requires plain tensors without instance overrides")
+             return
++        if kind is MappingProxyType:
++            # A proxy can delegate every mapping operation to arbitrary Python.
++            # Inspect the interpreter-held referent before invoking the mapping.
++            referents = gc.get_referents(node)
++            if len(referents) != 1 or not any(type(referents[0]) is allowed for allowed in (dict, MappingProxyType)):
++                raise ValueError("recurrent replay requires a read-only view over a plain dictionary")
++            visit(referents[0])
++            return
+         if not any(kind is allowed for allowed in (dict, list, tuple, deque)):
+             raise ValueError("recurrent replay requires plain built-in containers, scalars and tensors")
+         identity = id(node)
+@@ -889,7 +898,7 @@ class SequentialReplayBuffer(ReplayCustody):
+ 
+     @replay_read
+     def validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ValidatedSequentialState:
+-        """Own exact5/inspection/current6/7 structure without drawing or installation."""
++        """Own exact5/inspection/current6/7 data, including read-only views over plain dictionaries."""
+         return self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
+ 
+     @replay_prepare
+@@ -901,7 +910,7 @@ class SequentialReplayBuffer(ReplayCustody):
+ 
+     @replay_prepare
+     def prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None, lineage: RNGOperation | None) -> object:
+-        """Validate and materialize the one candidate that will be installed."""
++        """Validate a plain dictionary or read-only view and materialize its one installation candidate."""
+         return self._prepare_serialized(state, expected_obs_dim=expected_obs_dim)
+ 
+     def load_prepared(self, candidate: object, *, lineage: RNGOperation | None) -> None:
+@@ -957,11 +966,21 @@ class SequentialReplayBuffer(ReplayCustody):
+     def _replay_inventory(
+         self, route: str, args: tuple[object, ...], kwargs: Mapping[str, object]
+     ) -> tuple[torch.device | None, tuple[object, ...]]:
++        _require_plain_payload(self.episodes)
++        _require_plain_archives(self._historical_archives)
+         retained: tuple[object, ...] = (self.episodes, self._historical_archives)
+         if route == "serialize":
+-            _require_plain_payload(self.episodes)
+-            _require_plain_archives(self._historical_archives)
+             return None, retained
++        # The shared admitted plan adds every still-live authenticated payload.
++        # Check them before its generic traversal can ask a foreign tensor for device metadata.
++        for material in (
++            *(record[2] for record in self._replay_prepared.values()),
++            *(record.payload for record in self._replay_native_data.values()),
++        ):
++            if type(material) is not _PreparedSequenceState:
++                raise ValueError("recurrent replay requires concrete staged sequence material")
++            _require_plain_payload(material.episodes)
++            _require_plain_archives(material.archives)
+         if route == "stage_native_restore":
+             state = self._replay_argument(args, kwargs, 0, "state")
+             _require_plain_payload(state)
+diff --git a/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py b/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py
+index 9b5d6256e..8ddaf1ba5 100644
+--- a/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py
++++ b/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py
+@@ -680,3 +680,69 @@ def test_recurrent_foreign_nested_archive_refuses_before_cloning_or_inventory()
+     owner._historical_archives = (archive,)
+     with pytest.raises(ValueError, match="plain"):
+         owner.serialize()
++
++
++@pytest.mark.parametrize("location", ("live", "prepared", "native"))
++def test_recurrent_preflight_checks_plain_material_before_device_resolution(location: str, monkeypatch: pytest.MonkeyPatch) -> None:
++    from pathlib import Path
++
++    from test_native_sequential_replay_data import native_pair, stage
++    from test_replay_rng_custody import _sequence_qualified
++
++    from townlet.training.replay_contract import replay_cuda_preflight
++    from townlet.universe.compiler import UniverseCompiler
++
++    if location == "native":
++        compiled = UniverseCompiler().compile(Path("configs/test/bac_remediation/recurrent"), primary_level="L0_0_minimal", use_cache=False)
++        _, target, plan, state = native_pair(compiled, populated=True)
++        owner = target.population.replay_buffer
++        handle = stage(target, plan, state)
++        rows = owner._replay_native_data[handle].payload.episodes
++    else:
++        owner = _sequence_qualified(prioritized=False)
++        rows = owner.episodes
++        if location == "prepared":
++            handle = owner.prepare_serialized(owner.serialize(), expected_obs_dim=1, lineage=None)
++            rows = owner._prepared_payload(handle).episodes
++
++    class ForeignTensor(torch.Tensor):
++        @property
++        def device(self) -> torch.device:
++            pytest.fail("preflight read foreign tensor device")
++
++    rows[0]["observations"] = rows[0]["observations"].as_subclass(ForeignTensor)
++    peer = SequentialReplayBuffer(8, torch.device("cpu"))
++    monkeypatch.setattr(torch, "cuda", _NoCUDA())
++    with pytest.raises(ValueError, match="plain"):
++        with owner.cuda_preflight(anticipated_devices=()):
++            pytest.fail("published invalid single-owner preflight")
++    with pytest.raises(ValueError, match="plain"):
++        with replay_cuda_preflight(owners=(peer, owner), anticipated_devices=(torch.device("cuda:0"),)):
++            pytest.fail("published invalid multi-owner preflight")
++
++
++@pytest.mark.parametrize("prioritized", (False, True))
++def test_recurrent_readonly_snapshot_round_trip(prioritized: bool) -> None:
++    from test_replay_rng_custody import _assert_same_transport, _sequence_qualified
++
++    owner = _sequence_qualified(prioritized=prioritized)
++    expected = owner.serialize()
++    snapshot = owner.serialize()
++    snapshot["episodes"] = [MappingProxyType(row) for row in snapshot["episodes"]]
++    view = MappingProxyType(MappingProxyType(snapshot))
++    dto = owner.validate_serialized(view, expected_obs_dim=1)
++    snapshot["episodes"][0]["observations"].fill_(123)
++    owner.load_prepared(owner.materialize_validated(dto, lineage=None), lineage=None)
++    _assert_same_transport(owner.serialize(), expected)
++    owner.load_prepared(owner.prepare_serialized(MappingProxyType(expected), expected_obs_dim=1, lineage=None), lineage=None)
++    _assert_same_transport(owner.serialize(), expected)
++
++    class ForeignMapping(dict):
++        def items(self) -> Any:
++            pytest.fail("read-only proxy delegated to foreign mapping")
++
++        def __iter__(self) -> Any:
++            pytest.fail("read-only proxy iterated foreign mapping")
++
++    with pytest.raises(ValueError, match="plain"):
++        owner.validate_serialized(MappingProxyType(ForeignMapping(expected)), expected_obs_dim=1)

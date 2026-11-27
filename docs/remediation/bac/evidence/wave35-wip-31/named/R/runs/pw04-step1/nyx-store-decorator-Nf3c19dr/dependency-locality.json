@@ -1,0 +1,8 @@
+{
+  "deduplicated": 21497,
+  "copied": 1,
+  "checked_bytes": 5005080597,
+  "sorted_path_digest": "bf9afec2fb3984e0a309a687f14ca602d36f389e85b8df0dd0294ffe75f9e2d1",
+  "prior": "/home/john/hamlet/runs/pw04-step1/nyx-store-integrated-231A2Dtx",
+  "lock_sha256": "98b07642f47eea90f79c96c00a85bfed9ae209958de3aa9bcd729a3f077f1aa8"
+}

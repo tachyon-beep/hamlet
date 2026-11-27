@@ -1,0 +1,27 @@
+{
+  "status": "PASS; C1 component only",
+  "witness": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/seven-poison/c1-poison-diagnostic-completion/c1-poison-diagnostic-completion/parent-c1-diagnostic_completion.json",
+  "witness_sha256": "27c4fc4ec05a988f82d8e74c01e4ef6f283525bfc6bc68d0c9bb58380b8ae542",
+  "outer": {
+    "role": "diagnostic_completion",
+    "spec": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/seven-poison/c1-poison-diagnostic-completion-spec.json",
+    "spec_sha256": "74b86e252c852f03ffeadd9fd9737050b7babab87f24d675427fb975edbdf108",
+    "argv": [
+      "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/.venv/bin/python",
+      "-B",
+      "/home/john/bac-review-2026-11-01/qualification/run_bac_cold_checks_locked.py",
+      "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/seven-poison/c1-poison-diagnostic-completion-spec.json"
+    ],
+    "start_utc": "2026-11-27T18:41:34.191813+00:00",
+    "environment_delta": {
+      "BAC_PARENT_C1_POISON_CASE": "diagnostic_completion"
+    },
+    "orchestrator_pid": 4,
+    "script_sha256": "5b74a7f0f1a393829079579aa64ee663bb8f58ef363680c24ecd457eb40c4f24",
+    "launcher_pid": 303,
+    "launcher_start_ticks": 124188252,
+    "exit_code": 0,
+    "end_utc": "2026-11-27T18:41:40.732469+00:00"
+  },
+  "qualification": "Actual fresh child ancestry, source, profile and assertions; CPU only, not CUDA qualification"
+}

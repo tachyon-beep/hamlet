@@ -1,5 +1,11 @@
 # BAC evidence index
 
+## 2026-11-28 — WIP31 on Nyx
+
+**PW04 remains on hold.** The R178 candidate `8d457a189cd27aee5f55960b032ae5f9ccf78ed7` passed 11,427 broad CPU tests with 28 skipped and 89.35% branch-inclusive coverage. All 15 cold jobs passed independent verification. The defaults guard recorded 602 allowed occurrences against a ceiling of 600. The standing CPU run was in progress at the freeze. [WIP31 record](evidence/wave35-wip-31.json) · [Terminal receipt](evidence/wave35-wip-31/checkpoint-receipt.json)
+
+Astra reviewed the checkpoint. Three focused recurrent storage cases passed. The seven formal CUDA duties remain open. BAC has qualified 28 of 66 original packages. [Selection plan](evidence/wave35-wip-31/selection-plan.json)
+
 ## 2026-11-28 — WIP30 on Nyx
 
 **PW04 remains on hold.** Astra accepted the R177 checkpoint on optimizer candidate `3e7f1755d0f23a162382ffb44cc292bdf1e16823`. Seven targeted cases passed, including rejection of a corrupt native checkpoint before it changed the receiver. The full CPU suite on that exact optimizer candidate remained open at the checkpoint. BAC has qualified 28 of 66 original packages. [WIP30 record](evidence/wave35-wip-30.json) · [Terminal receipt](evidence/wave35-wip-30/checkpoint-receipt.json)

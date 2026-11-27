@@ -1,0 +1,332 @@
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+_ test_recurrent_preflight_checks_plain_material_before_device_resolution[live] _
+
+location = 'live'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x706d303c7e10>
+
+    @pytest.mark.parametrize("location", ("live", "prepared", "native"))
+    def test_recurrent_preflight_checks_plain_material_before_device_resolution(location: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        from pathlib import Path
+    
+        from test_native_sequential_replay_data import native_pair, stage
+        from test_replay_rng_custody import _sequence_qualified
+    
+        from townlet.training.replay_contract import replay_cuda_preflight
+        from townlet.universe.compiler import UniverseCompiler
+    
+        if location == "native":
+            compiled = UniverseCompiler().compile(Path("configs/test/bac_remediation/recurrent"), primary_level="L0_0_minimal", use_cache=False)
+            _, target, plan, state = native_pair(compiled, populated=True)
+            owner = target.population.replay_buffer
+            handle = stage(target, plan, state)
+            rows = owner._replay_native_data[handle].payload.episodes
+        else:
+            owner = _sequence_qualified(prioritized=False)
+            rows = owner.episodes
+            if location == "prepared":
+                handle = owner.prepare_serialized(owner.serialize(), expected_obs_dim=1, lineage=None)
+                rows = owner._prepared_payload(handle).episodes
+    
+        class ForeignTensor(torch.Tensor):
+            @property
+            def device(self) -> torch.device:
+                pytest.fail("preflight read foreign tensor device")
+    
+        rows[0]["observations"] = rows[0]["observations"].as_subclass(ForeignTensor)
+        peer = SequentialReplayBuffer(8, torch.device("cpu"))
+        monkeypatch.setattr(torch, "cuda", _NoCUDA())
+        with pytest.raises(ValueError, match="plain"):
+>           with owner.cuda_preflight(anticipated_devices=()):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+../../recurrent-packet-03/red/test_replay_cuda_activation.py:717: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py:141: in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:559: in cuda_preflight
+    with replay_cuda_preflight(owners=(self,), anticipated_devices=anticipated_devices):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py:141: in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:661: in replay_cuda_preflight
+    _, sources = owner._device_plan("preflight", (), {}, admitted=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:461: in _device_plan
+    return device, self._replay_cuda_devices(values)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:448: in _replay_cuda_devices
+    visit(value)
+src/townlet/training/replay_contract.py:445: in visit
+    visit(child)
+src/townlet/training/replay_contract.py:445: in visit
+    visit(child)
+src/townlet/training/replay_contract.py:438: in visit
+    if value.device.type == "cuda":
+       ^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[preflight read foreign tensor device raised in repr()] ForeignTensor object at 0x706d2f888ff0>
+
+    @property
+    def device(self) -> torch.device:
+>       pytest.fail("preflight read foreign tensor device")
+E       Failed: preflight read foreign tensor device
+
+../../recurrent-packet-03/red/test_replay_cuda_activation.py:711: Failed
+_ test_recurrent_preflight_checks_plain_material_before_device_resolution[prepared] _
+
+location = 'prepared'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x706d2f4043e0>
+
+    @pytest.mark.parametrize("location", ("live", "prepared", "native"))
+    def test_recurrent_preflight_checks_plain_material_before_device_resolution(location: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        from pathlib import Path
+    
+        from test_native_sequential_replay_data import native_pair, stage
+        from test_replay_rng_custody import _sequence_qualified
+    
+        from townlet.training.replay_contract import replay_cuda_preflight
+        from townlet.universe.compiler import UniverseCompiler
+    
+        if location == "native":
+            compiled = UniverseCompiler().compile(Path("configs/test/bac_remediation/recurrent"), primary_level="L0_0_minimal", use_cache=False)
+            _, target, plan, state = native_pair(compiled, populated=True)
+            owner = target.population.replay_buffer
+            handle = stage(target, plan, state)
+            rows = owner._replay_native_data[handle].payload.episodes
+        else:
+            owner = _sequence_qualified(prioritized=False)
+            rows = owner.episodes
+            if location == "prepared":
+                handle = owner.prepare_serialized(owner.serialize(), expected_obs_dim=1, lineage=None)
+                rows = owner._prepared_payload(handle).episodes
+    
+        class ForeignTensor(torch.Tensor):
+            @property
+            def device(self) -> torch.device:
+                pytest.fail("preflight read foreign tensor device")
+    
+        rows[0]["observations"] = rows[0]["observations"].as_subclass(ForeignTensor)
+        peer = SequentialReplayBuffer(8, torch.device("cpu"))
+        monkeypatch.setattr(torch, "cuda", _NoCUDA())
+        with pytest.raises(ValueError, match="plain"):
+>           with owner.cuda_preflight(anticipated_devices=()):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+../../recurrent-packet-03/red/test_replay_cuda_activation.py:717: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py:141: in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:559: in cuda_preflight
+    with replay_cuda_preflight(owners=(self,), anticipated_devices=anticipated_devices):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py:141: in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:661: in replay_cuda_preflight
+    _, sources = owner._device_plan("preflight", (), {}, admitted=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:461: in _device_plan
+    return device, self._replay_cuda_devices(values)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:448: in _replay_cuda_devices
+    visit(value)
+src/townlet/training/replay_contract.py:445: in visit
+    visit(child)
+src/townlet/training/replay_contract.py:445: in visit
+    visit(child)
+src/townlet/training/replay_contract.py:445: in visit
+    visit(child)
+src/townlet/training/replay_contract.py:438: in visit
+    if value.device.type == "cuda":
+       ^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[preflight read foreign tensor device raised in repr()] ForeignTensor object at 0x706d2f901db0>
+
+    @property
+    def device(self) -> torch.device:
+>       pytest.fail("preflight read foreign tensor device")
+E       Failed: preflight read foreign tensor device
+
+../../recurrent-packet-03/red/test_replay_cuda_activation.py:711: Failed
+_ test_recurrent_preflight_checks_plain_material_before_device_resolution[native] _
+
+location = 'native'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x706d2f9efd10>
+
+    @pytest.mark.parametrize("location", ("live", "prepared", "native"))
+    def test_recurrent_preflight_checks_plain_material_before_device_resolution(location: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        from pathlib import Path
+    
+        from test_native_sequential_replay_data import native_pair, stage
+        from test_replay_rng_custody import _sequence_qualified
+    
+        from townlet.training.replay_contract import replay_cuda_preflight
+        from townlet.universe.compiler import UniverseCompiler
+    
+        if location == "native":
+            compiled = UniverseCompiler().compile(Path("configs/test/bac_remediation/recurrent"), primary_level="L0_0_minimal", use_cache=False)
+            _, target, plan, state = native_pair(compiled, populated=True)
+            owner = target.population.replay_buffer
+            handle = stage(target, plan, state)
+            rows = owner._replay_native_data[handle].payload.episodes
+        else:
+            owner = _sequence_qualified(prioritized=False)
+            rows = owner.episodes
+            if location == "prepared":
+                handle = owner.prepare_serialized(owner.serialize(), expected_obs_dim=1, lineage=None)
+                rows = owner._prepared_payload(handle).episodes
+    
+        class ForeignTensor(torch.Tensor):
+            @property
+            def device(self) -> torch.device:
+                pytest.fail("preflight read foreign tensor device")
+    
+        rows[0]["observations"] = rows[0]["observations"].as_subclass(ForeignTensor)
+        peer = SequentialReplayBuffer(8, torch.device("cpu"))
+        monkeypatch.setattr(torch, "cuda", _NoCUDA())
+        with pytest.raises(ValueError, match="plain"):
+>           with owner.cuda_preflight(anticipated_devices=()):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+../../recurrent-packet-03/red/test_replay_cuda_activation.py:717: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py:141: in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:559: in cuda_preflight
+    with replay_cuda_preflight(owners=(self,), anticipated_devices=anticipated_devices):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py:141: in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:661: in replay_cuda_preflight
+    _, sources = owner._device_plan("preflight", (), {}, admitted=True)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:461: in _device_plan
+    return device, self._replay_cuda_devices(values)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/replay_contract.py:448: in _replay_cuda_devices
+    visit(value)
+src/townlet/training/replay_contract.py:445: in visit
+    visit(child)
+src/townlet/training/replay_contract.py:445: in visit
+    visit(child)
+src/townlet/training/replay_contract.py:445: in visit
+    visit(child)
+src/townlet/training/replay_contract.py:438: in visit
+    if value.device.type == "cuda":
+       ^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <[preflight read foreign tensor device raised in repr()] ForeignTensor object at 0x706d23f4fb10>
+
+    @property
+    def device(self) -> torch.device:
+>       pytest.fail("preflight read foreign tensor device")
+E       Failed: preflight read foreign tensor device
+
+../../recurrent-packet-03/red/test_replay_cuda_activation.py:711: Failed
+______________ test_recurrent_readonly_snapshot_round_trip[False] ______________
+
+prioritized = False
+
+    @pytest.mark.parametrize("prioritized", (False, True))
+    def test_recurrent_readonly_snapshot_round_trip(prioritized: bool) -> None:
+        from test_replay_rng_custody import _assert_same_transport, _sequence_qualified
+    
+        owner = _sequence_qualified(prioritized=prioritized)
+        expected = owner.serialize()
+        snapshot = owner.serialize()
+        snapshot["episodes"] = [MappingProxyType(row) for row in snapshot["episodes"]]
+        view = MappingProxyType(MappingProxyType(snapshot))
+>       dto = owner.validate_serialized(view, expected_obs_dim=1)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+../../recurrent-packet-03/red/test_replay_cuda_activation.py:733: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/training/replay_contract.py:708: in guarded
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/sequential_replay_buffer.py:893: in validate_serialized
+    return self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/sequential_replay_buffer.py:1956: in _validate_serialized
+    _require_plain_payload(state)
+src/townlet/training/sequential_replay_buffer.py:236: in _require_plain_payload
+    visit(value)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = mappingproxy(mappingproxy({'replay_kind': 'sequential', 'format_version': 6, 'capacity': 8, 'num_transitions': 3, 'act...e_id': 0, 'start_offset': 0, 'original_length': 3, 'transition_ids': tensor([0, 1, 2])})], 'historical_archives': []}))
+
+    def visit(node: object) -> None:
+        kind = type(node)
+        if node is None or any(kind is allowed for allowed in (str, bool, int, float, bytes)):
+            return
+        if kind is torch.Tensor:
+            if object.__getattribute__(node, "__dict__"):
+                raise ValueError("recurrent replay requires plain tensors without instance overrides")
+            return
+        if not any(kind is allowed for allowed in (dict, list, tuple, deque)):
+>           raise ValueError("recurrent replay requires plain built-in containers, scalars and tensors")
+E           ValueError: recurrent replay requires plain built-in containers, scalars and tensors
+
+src/townlet/training/sequential_replay_buffer.py:218: ValueError
+______________ test_recurrent_readonly_snapshot_round_trip[True] _______________
+
+prioritized = True
+
+    @pytest.mark.parametrize("prioritized", (False, True))
+    def test_recurrent_readonly_snapshot_round_trip(prioritized: bool) -> None:
+        from test_replay_rng_custody import _assert_same_transport, _sequence_qualified
+    
+        owner = _sequence_qualified(prioritized=prioritized)
+        expected = owner.serialize()
+        snapshot = owner.serialize()
+        snapshot["episodes"] = [MappingProxyType(row) for row in snapshot["episodes"]]
+        view = MappingProxyType(MappingProxyType(snapshot))
+>       dto = owner.validate_serialized(view, expected_obs_dim=1)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+../../recurrent-packet-03/red/test_replay_cuda_activation.py:733: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/training/replay_contract.py:708: in guarded
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/sequential_replay_buffer.py:893: in validate_serialized
+    return self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/training/sequential_replay_buffer.py:1956: in _validate_serialized
+    _require_plain_payload(state)
+src/townlet/training/sequential_replay_buffer.py:236: in _require_plain_payload
+    visit(value)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = mappingproxy(mappingproxy({'replay_kind': 'sequential', 'format_version': 7, 'capacity': 8, 'num_transitions': 3, 'act...983651843996252106, 'inc': 27494222438246939243530610901005887455}, 'has_uint32': 0, 'uinteger': 0}}, 'domains': []}}))
+
+    def visit(node: object) -> None:
+        kind = type(node)
+        if node is None or any(kind is allowed for allowed in (str, bool, int, float, bytes)):
+            return
+        if kind is torch.Tensor:
+            if object.__getattribute__(node, "__dict__"):
+                raise ValueError("recurrent replay requires plain tensors without instance overrides")
+            return
+        if not any(kind is allowed for allowed in (dict, list, tuple, deque)):
+>           raise ValueError("recurrent replay requires plain built-in containers, scalars and tensors")
+E           ValueError: recurrent replay requires plain built-in containers, scalars and tensors
+
+src/townlet/training/sequential_replay_buffer.py:218: ValueError
+- generated xml file: /home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-03/red/parent-tests.xml -
+=========================== short test summary info ============================
+FAILED ../../recurrent-packet-03/red/test_replay_cuda_activation.py::test_recurrent_preflight_checks_plain_material_before_device_resolution[live]
+FAILED ../../recurrent-packet-03/red/test_replay_cuda_activation.py::test_recurrent_preflight_checks_plain_material_before_device_resolution[prepared]
+FAILED ../../recurrent-packet-03/red/test_replay_cuda_activation.py::test_recurrent_preflight_checks_plain_material_before_device_resolution[native]
+FAILED ../../recurrent-packet-03/red/test_replay_cuda_activation.py::test_recurrent_readonly_snapshot_round_trip[False]
+FAILED ../../recurrent-packet-03/red/test_replay_cuda_activation.py::test_recurrent_readonly_snapshot_round_trip[True]
+5 failed, 74 deselected in 6.96s

@@ -1,0 +1,35 @@
+import hashlib,json,sys,os
+from pathlib import Path
+from unittest.mock import patch
+import torch
+from townlet.training import sequential_replay_buffer as seq
+from townlet.exploration.rng_custody import process_rng_domain
+root=Path.cwd();packet=root.parent;sys.path.insert(0,str(root/'tests/test_townlet/regressions/bac'))
+from test_replay_rng_custody import _episode,_options
+out=Path(sys.argv[1])
+torch.cuda.init(); torch.cuda.set_device(0)
+owner,peer=[seq.SequentialReplayBuffer.for_replay(8,torch.device('cuda:1'),options=_options(),action_dim=2,legality_mode='captured') for _ in range(2)]
+values={k:v.to('cuda:0') for k,v in _episode().items()}
+mask=torch.ones(3,2,dtype=torch.bool,device='cuda:0'); flags=torch.ones(3,dtype=torch.bool,device='cuda:0')
+def store(o): o.store_captured_episode(values,next_action_masks=mask,legality_recorded=flags)
+real=torch.cuda.synchronize;calls=[];error=RuntimeError("fault after genuine completion of index 0")
+def sync(i):
+    real(i);calls.append(i)
+    if i==0: raise error
+with patch.object(torch.cuda,'synchronize',sync):
+    try:store(owner)
+    except RuntimeError as e:assert e is error
+    else:raise AssertionError("genuine store completion skipped")
+assert calls==[0,1] and process_rng_domain().status()[2]
+try:owner.clear()
+except RuntimeError as e: assert 'quarantined' in str(e)
+else:raise AssertionError("no quarantine")
+with patch.object(torch.cuda,'synchronize',wraps=real) as spy:
+    try:store(peer)
+    except RuntimeError as e:assert 'poison' in str(e).lower()
+    else:raise AssertionError("unapproved post-poison GPU store")
+    assert spy.call_count==0 and peer.num_transitions==0
+def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+m=json.loads((packet/'candidate.json').read_bytes());path=Path(seq.__file__).resolve()
+assert sha(path)==m['source_files'][str(path.relative_to(root))]
+with out.open('x') as f:json.dump(dict(tree=m['candidate_tree'],manifest=sha(packet/'candidate.json'),probe=sha(Path(__file__)),source=sha(path),pid=os.getpid(),real_sync=calls,quarantined=True,healthy_peer_refused=True,peer_rows=peer.num_transitions,physical=[str(torch.cuda.get_device_properties(i).uuid) for i in (0,1)]),f,indent=2)

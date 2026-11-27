@@ -1,0 +1,127 @@
+{
+  "current_tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+  "current_manifest": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/candidate.json",
+    "bytes": 234342,
+    "sha256": "e6a2bf1fdff8e506dacf0585dfd4a3eb58366a9b655e272c4e6b819f84ac9271"
+  },
+  "current_result": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/local-service/result.xml",
+    "bytes": 46243,
+    "sha256": "7d17894141028fa78067d180d1063a8174f8fb73c1f2e5bfb6bc7d1d78709af4"
+  },
+  "current_execution": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/local-service/execution.json",
+    "bytes": 1132,
+    "sha256": "9048710364b79fb079be272f34ae071324be770a251e1e4c3dd9b3313bd0ad82"
+  },
+  "predecessor": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/named-pw04-red-green.json",
+    "bytes": 6231,
+    "sha256": "26c9d35fd5a28a914db7a8b3437fa81833a1a31237cf1ec5864ae75eb14a299b"
+  },
+  "checks": {
+    "test_local_clock_ignores_idle_vector_ticks": {
+      "failed_source": "0afbccc7148ee33ad50d65a9a2e6d4d533302618",
+      "published_manifest": {
+        "path": "docs/remediation/bac/evidence/wave20-wip-01.json",
+        "bytes": 267467,
+        "sha256": "0b146ad94c0958edb90f3c25471c26772dfb8c7a1e18dfc1e8530b660a71ac4f"
+      },
+      "result": {
+        "path": "docs/remediation/bac/evidence/wave20-wip-01/qualification/wave20-r0-red/red-result.json",
+        "bytes": 918,
+        "sha256": "1e4ad6999a97fcb0507a44315817563e7818d3b819a3ce6ff7c71791651957c5"
+      },
+      "original_log": {
+        "path": "docs/remediation/bac/evidence/wave20-wip-01/qualification/wave20-r0-red/red.log",
+        "bytes": 362352,
+        "sha256": "b7b24787d4dffb46092e9ec1f4bf90cafc2743dd70e1d8a60a25fe02910303c0"
+      },
+      "failed_cases": [
+        "test_local_clock_ignores_idle_vector_ticks[False-rnd]",
+        "test_local_clock_ignores_idle_vector_ticks[False-icm]",
+        "test_local_clock_ignores_idle_vector_ticks[False-adaptive]",
+        "test_local_clock_ignores_idle_vector_ticks[True-rnd]",
+        "test_local_clock_ignores_idle_vector_ticks[True-icm]",
+        "test_local_clock_ignores_idle_vector_ticks[True-adaptive]"
+      ],
+      "current_passed_cases": [
+        "test_local_clock_ignores_idle_vector_ticks[False-adaptive]",
+        "test_local_clock_ignores_idle_vector_ticks[False-icm]",
+        "test_local_clock_ignores_idle_vector_ticks[False-rnd]",
+        "test_local_clock_ignores_idle_vector_ticks[True-adaptive]",
+        "test_local_clock_ignores_idle_vector_ticks[True-icm]",
+        "test_local_clock_ignores_idle_vector_ticks[True-rnd]"
+      ]
+    },
+    "test_backend_losses_and_quotas_are_world_local": {
+      "failed_source": "0afbccc7148ee33ad50d65a9a2e6d4d533302618",
+      "published_manifest": {
+        "path": "docs/remediation/bac/evidence/wave20-wip-01.json",
+        "bytes": 267467,
+        "sha256": "0b146ad94c0958edb90f3c25471c26772dfb8c7a1e18dfc1e8530b660a71ac4f"
+      },
+      "result": {
+        "path": "docs/remediation/bac/evidence/wave20-wip-01/qualification/wave20-r0-red/red-result.json",
+        "bytes": 918,
+        "sha256": "1e4ad6999a97fcb0507a44315817563e7818d3b819a3ce6ff7c71791651957c5"
+      },
+      "original_log": {
+        "path": "docs/remediation/bac/evidence/wave20-wip-01/qualification/wave20-r0-red/red.log",
+        "bytes": 362352,
+        "sha256": "b7b24787d4dffb46092e9ec1f4bf90cafc2743dd70e1d8a60a25fe02910303c0"
+      },
+      "failed_cases": [
+        "test_backend_losses_and_quotas_are_world_local[service_before_admit-rnd]",
+        "test_backend_losses_and_quotas_are_world_local[service_before_admit-icm]",
+        "test_backend_losses_and_quotas_are_world_local[service_before_admit-adaptive]",
+        "test_backend_losses_and_quotas_are_world_local[drop_oldest-rnd]",
+        "test_backend_losses_and_quotas_are_world_local[drop_oldest-icm]",
+        "test_backend_losses_and_quotas_are_world_local[drop_oldest-adaptive]",
+        "test_backend_losses_and_quotas_are_world_local[drop_newest-rnd]",
+        "test_backend_losses_and_quotas_are_world_local[drop_newest-icm]",
+        "test_backend_losses_and_quotas_are_world_local[drop_newest-adaptive]"
+      ],
+      "current_passed_cases": [
+        "test_backend_losses_and_quotas_are_world_local[drop_newest-adaptive]",
+        "test_backend_losses_and_quotas_are_world_local[drop_newest-icm]",
+        "test_backend_losses_and_quotas_are_world_local[drop_newest-rnd]",
+        "test_backend_losses_and_quotas_are_world_local[drop_oldest-adaptive]",
+        "test_backend_losses_and_quotas_are_world_local[drop_oldest-icm]",
+        "test_backend_losses_and_quotas_are_world_local[drop_oldest-rnd]",
+        "test_backend_losses_and_quotas_are_world_local[service_before_admit-adaptive]",
+        "test_backend_losses_and_quotas_are_world_local[service_before_admit-icm]",
+        "test_backend_losses_and_quotas_are_world_local[service_before_admit-rnd]"
+      ]
+    },
+    "test_shared_runner_checkpoint_still_roundtrips": {
+      "failed_source": "a37cf18fcebb24c6c34165fafa4df6876e5494c7",
+      "published_manifest": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-26.json",
+        "bytes": 494434,
+        "sha256": "5e778dd2efe4b620419ef0ed5a29634c0c5309a2fe68e07477b5279ec97e2ad7"
+      },
+      "result": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-26/named/Q/wave35-r155-runner-progress-run-attempt-1/runner-progress-result.json",
+        "bytes": 1292,
+        "sha256": "822bb10dbd9439b3dbcd399eddb9bcd4414ad67d5dffe7735a1feacea5fc4722"
+      },
+      "original_log": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-26/named/Q/wave35-r155-runner-progress-run-attempt-1/runner-progress.log",
+        "bytes": 1281,
+        "sha256": "af081c003840a3984bb06b8c0154b93f1d6ed91bea7dac8d6f02da570e9c6140"
+      },
+      "failed_cases": [
+        "test_shared_runner_checkpoint_still_roundtrips"
+      ],
+      "current_passed_cases": [
+        "test_shared_runner_checkpoint_still_roundtrips[flat-per]",
+        "test_shared_runner_checkpoint_still_roundtrips[flat-uniform]",
+        "test_shared_runner_checkpoint_still_roundtrips[recurrent-per]",
+        "test_shared_runner_checkpoint_still_roundtrips[recurrent-uniform]"
+      ]
+    }
+  },
+  "scope": "Earlier observed failures and current observed passes for named PW04 requirements. Runner parameterization expanded since R155."
+}

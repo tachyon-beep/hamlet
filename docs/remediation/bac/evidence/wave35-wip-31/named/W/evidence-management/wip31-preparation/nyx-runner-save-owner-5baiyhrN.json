@@ -1,0 +1,211 @@
+{
+  "candidate_tree": "492f7bd8f932ab0b1f7dbca974aaffdda6c0a408",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 4391,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/independent-runner-component.json",
+      "root": "R",
+      "sha256": "427c2cc9065410e648c197596b2a163c80da5519f75e62a0ca6f4dea937f0c77"
+    },
+    {
+      "bytes": 2041,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/astra-review.json",
+      "root": "R",
+      "sha256": "b1aafa38f81627e62ecc7c7c799e64fb4f4295c80d9cd021c3a53dee08a58f98"
+    },
+    {
+      "bytes": 1625,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/bind.py",
+      "root": "R",
+      "sha256": "cbc918f6e9a47ed4cf29f2176a0b4e50a6ea42987eb8d6d7e696c56e19897efb"
+    },
+    {
+      "bytes": 56,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/black.log",
+      "root": "R",
+      "sha256": "25369eabb8c122f861d58ddb255f81f4b9ee797f42f3882975bef953218258ed"
+    },
+    {
+      "bytes": 234200,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/candidate.json",
+      "root": "R",
+      "sha256": "0fb966f18749e2a8759effc191e8b23c188039303fd3098699428c45cb86b95f"
+    },
+    {
+      "bytes": 2134,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/identity.json",
+      "root": "R",
+      "sha256": "fc98ff81111a97bbd095dadae4f2795af74ea00292792524573e52abbf90ba87"
+    },
+    {
+      "bytes": 843,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/mypy.log",
+      "root": "R",
+      "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605"
+    },
+    {
+      "bytes": 1928,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/owners.log",
+      "root": "R",
+      "sha256": "f4a69ae2d8c37068eb8cc1c2f1ec43885dd9d706aa7b82448e2867fba41e2d1e"
+    },
+    {
+      "bytes": 7972,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/owners.xml",
+      "root": "R",
+      "sha256": "7fe0b9e4f9d8fd19abeb01b0e1e58c2897c81c0ae4fbe40acba2ee20cdb80693"
+    },
+    {
+      "bytes": 963,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/process_probe.py",
+      "root": "R",
+      "sha256": "f49694afa1262eb7223908d1d375be170f83e440de52f723f697ab1e65991c67"
+    },
+    {
+      "bytes": 13055,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/repair.patch",
+      "root": "R",
+      "sha256": "0bf0e0f8cf9bcbe8d32760ef18ce146b645a0080fdc9034ca5a92546ee0afa13"
+    },
+    {
+      "bytes": 9913,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/review-subject.json",
+      "root": "R",
+      "sha256": "8a0ba420403bf356f18779878080be41654a47f0c807b384567975a3a6d3496d"
+    },
+    {
+      "bytes": 19,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/ruff.log",
+      "root": "R",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "bytes": 4322,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/seal.py",
+      "root": "R",
+      "sha256": "58a998e6d9db788d3c29e56780ce53687da4dac205bdd95019d46153bbf5a40a"
+    },
+    {
+      "bytes": 54805,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/src/townlet/demo/live_inference.py",
+      "root": "R",
+      "sha256": "81c4ae1f7c69ac924d4579f29bbff1891d9ea05b000efc51440144a0badee770"
+    },
+    {
+      "bytes": 72774,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/src/townlet/demo/runner.py",
+      "root": "R",
+      "sha256": "9fb96782ff7bfaba26cb0ec395c0ebec6d2d10699fd5c19c531150d3092c030c"
+    },
+    {
+      "bytes": 44601,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/src/townlet/training/checkpoint_utils.py",
+      "root": "R",
+      "sha256": "610c1544269d4cb3de9f5d636a3c5ef721665a530d234771e74beff9940affc9"
+    },
+    {
+      "bytes": 10218,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/tests/test_townlet/unit/demo/test_runner_seeding.py",
+      "root": "R",
+      "sha256": "a1ad851e2ef5de4a586e76b1cb60fda0d802afc32a148160abb90618a7586e5f"
+    },
+    {
+      "bytes": 3503,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/tests/test_townlet/unit/demo/test_runner_vfs_hash.py",
+      "root": "R",
+      "sha256": "f9d19575c6adc127c54217c180a9dc1f96d903dfaba8eeb225ed24b97815eb84"
+    },
+    {
+      "bytes": 900,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/witness.json",
+      "root": "R",
+      "sha256": "23766a48a64b494e6753f6cba804cee4410fce9e0688474ccf5a8b8eb8753f3e"
+    },
+    {
+      "bytes": 213,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/witness.log",
+      "root": "R",
+      "sha256": "9016c941778238db9861e0778503bc0746ee1a7d9e3aa01832c30f7b4b14cb36"
+    },
+    {
+      "bytes": 537,
+      "path": "runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/witness.xml",
+      "root": "R",
+      "sha256": "ca7acd21c6210f4f18d5ffdd5a39474e65102ff305aefc9163a2646205f4f281"
+    },
+    {
+      "bytes": 213,
+      "path": "runs/pw04-step1/nyx-runner-save-yXovI5zH/final-witness.log",
+      "root": "R",
+      "sha256": "db254b2c98627074129d095c74eae9b3398f4479ad3386842ffda5f55b88ea2d"
+    },
+    {
+      "bytes": 537,
+      "path": "runs/pw04-step1/nyx-runner-save-yXovI5zH/final-witness.xml",
+      "root": "R",
+      "sha256": "2fbca614c35be68041b291239ae68edbc7f4d64f84433bbb1c746f7ccbe0f4e0"
+    },
+    {
+      "bytes": 4079,
+      "path": "runs/pw04-step1/nyx-runner-save-yXovI5zH/focused.log",
+      "root": "R",
+      "sha256": "76d5865068235c98325cf7762832747ff2da4ca3ec24ba03fd4a282eddff3ab5"
+    },
+    {
+      "bytes": 9166,
+      "path": "runs/pw04-step1/nyx-runner-save-yXovI5zH/focused.xml",
+      "root": "R",
+      "sha256": "05e1193bb0e9517c1acbca8f7958246b7f5e56cc4a49235d57ac8f063b617c20"
+    },
+    {
+      "bytes": 205,
+      "path": "runs/pw04-step1/nyx-runner-save-yXovI5zH/green.log",
+      "root": "R",
+      "sha256": "acd2b574b65fe146507b9ddc07b927912d42917922ba2e89859252739a35cbc3"
+    },
+    {
+      "bytes": 537,
+      "path": "runs/pw04-step1/nyx-runner-save-yXovI5zH/green.xml",
+      "root": "R",
+      "sha256": "00373e0c9b52021a62f456df8cab5fd3f77e8308b4b8d6e2ee9db5d623c6a7e2"
+    },
+    {
+      "bytes": 1839,
+      "path": "runs/pw04-step1/nyx-runner-save-yXovI5zH/identity.json",
+      "root": "R",
+      "sha256": "7d46e2b58cf946b5398cb5a86f7f2dd1fb13a30861deb2c10b07d14d39149dbf"
+    },
+    {
+      "bytes": 1161,
+      "path": "runs/pw04-step1/nyx-runner-save-yXovI5zH/intermediate.log",
+      "root": "R",
+      "sha256": "1a265e5ea2fce419d5a519cdefdf9bb382bfc6e5180b04651efbe316d71abd0d"
+    },
+    {
+      "bytes": 4405,
+      "path": "runs/pw04-step1/nyx-runner-save-yXovI5zH/owners-final.log",
+      "root": "R",
+      "sha256": "3a8669850486fb3d24464d026c83f49b35de9f837540a427c000d103ce50b35d"
+    },
+    {
+      "bytes": 10223,
+      "path": "runs/pw04-step1/nyx-runner-save-yXovI5zH/owners-final.xml",
+      "root": "R",
+      "sha256": "b689cafa1cf24452e4500d7a5739a54beb1a24d7ca0fd5aa97ebd726ff5c410a"
+    },
+    {
+      "bytes": 2672,
+      "path": "runs/pw04-step1/nyx-runner-save-yXovI5zH/red.log",
+      "root": "R",
+      "sha256": "0501aafa9255431cb8ab676b57dec289ff82666dbb7529a52ca7b11871c950ae"
+    },
+    {
+      "bytes": 3301,
+      "path": "runs/pw04-step1/nyx-runner-save-yXovI5zH/red.xml",
+      "root": "R",
+      "sha256": "df45e21d83489bdfe49e13864837d43e5d0a224d3b62220e5425bca886392047"
+    }
+  ],
+  "scope": "Initial save-owner review requested changes. Prior file permission modes during checkpoint publication remained a real defect."
+}

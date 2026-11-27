@@ -1,0 +1,105 @@
+{
+  "scope": "Two-line successor component review",
+  "reviewer": "astra_replay_defaults",
+  "verdict": "PASS",
+  "subject": {
+    "parent": "c2bb5d689691b147b8b7cb45f413581a42bae74a",
+    "tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+    "file": "src/townlet/training/sequential_replay_buffer.py",
+    "old_sha256": "fc6a508168d677e0c5ac845ef5fcabb6445d82ff2e303f29caaa7b6d81949ad2",
+    "new_sha256": "e403a4ba914af70e1bfc9300e837ae6eaccefee28ac1104cdae93f0afe0d1d11",
+    "patch_sha256": "367a70dae931f2511e5fb93049cf8d2cc600bff339caf90e7ead39ac009c4230"
+  },
+  "decorators": {
+    "replay_buffer.historical_archives": {
+      "mutation": false,
+      "ordinary_serialization": false
+    },
+    "replay_buffer.install_historical_archive": {
+      "mutation": true,
+      "ordinary_serialization": false
+    },
+    "replay_buffer.push": {
+      "mutation": true,
+      "ordinary_serialization": false
+    },
+    "replay_buffer.push_recorded": {
+      "mutation": true,
+      "ordinary_serialization": false
+    },
+    "replay_buffer.readiness": {
+      "mutation": false,
+      "ordinary_serialization": false
+    },
+    "replay_buffer.serialize": {
+      "mutation": false,
+      "ordinary_serialization": true
+    },
+    "replay_buffer.validate_serialized": {
+      "mutation": false,
+      "ordinary_serialization": false
+    },
+    "sequential_replay_buffer.store_episode": {
+      "mutation": true,
+      "ordinary_serialization": false
+    },
+    "sequential_replay_buffer.serialize": {
+      "mutation": false,
+      "ordinary_serialization": false
+    },
+    "sequential_replay_buffer.store_captured_episode": {
+      "mutation": true,
+      "ordinary_serialization": false
+    },
+    "prioritized_replay_buffer.historical_archives": {
+      "mutation": false,
+      "ordinary_serialization": false
+    },
+    "prioritized_replay_buffer.install_historical_archive": {
+      "mutation": true,
+      "ordinary_serialization": false
+    },
+    "prioritized_replay_buffer.push": {
+      "mutation": true,
+      "ordinary_serialization": false
+    },
+    "prioritized_replay_buffer.push_recorded": {
+      "mutation": true,
+      "ordinary_serialization": false
+    },
+    "prioritized_replay_buffer.declare_unconstrained_action_dim": {
+      "mutation": true,
+      "ordinary_serialization": false
+    },
+    "prioritized_replay_buffer.readiness": {
+      "mutation": false,
+      "ordinary_serialization": false
+    },
+    "prioritized_replay_buffer.update_priorities": {
+      "mutation": true,
+      "ordinary_serialization": false
+    },
+    "prioritized_replay_buffer.update_unit_priorities": {
+      "mutation": true,
+      "ordinary_serialization": false
+    },
+    "prioritized_replay_buffer.serialize": {
+      "mutation": false,
+      "ordinary_serialization": true
+    },
+    "prioritized_replay_buffer.validate_serialized": {
+      "mutation": false,
+      "ordinary_serialization": false
+    }
+  },
+  "findings": [],
+  "analysis": "Both writes retain mutation=True, normal owner admission, per-route CUDA completion and replay revision accounting. False keeps stores outside ordinary serialization classification. The explicit true routes remain flat and PER serialization.",
+  "cpu_evidence": "98 passed, 10 skipped in primary-cpu.log",
+  "independent_physical_check": {
+    "command": ".venv/bin/python -m pytest -o addopts='' -q tests/test_townlet/regressions/bac/test_replay_cuda_activation.py -k recurrent_store_completes_exact_devices_and_owns_rows",
+    "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source",
+    "exit": 0,
+    "result": "8 passed, 95 deselected in 0.51s",
+    "checks": "Two physical devices, direct/unconstrained/uniform/prioritized stores from CPU or peer, exact synchronization indices, owned rows, target residency and unchanged RNG."
+  }
+}

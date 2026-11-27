@@ -1,0 +1,57 @@
+"""Delegate every captured operation to Torch and compare the same public and planning boundaries."""
+import hashlib,json,os,sys
+from pathlib import Path
+from types import MappingProxyType
+from unittest.mock import patch
+import torch
+from torch.utils._python_dispatch import TorchDispatchMode
+from townlet.training import sequential_replay_buffer as seq
+root=Path.cwd(); manifest_path=root.parent/'candidate.json';manifest=json.loads(manifest_path.read_bytes())
+def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+src=Path(seq.__file__).resolve(); assert sha(src)==manifest['source_files'][str(src.relative_to(root))]
+sys.path.insert(0,str(root/'tests/test_townlet/regressions/bac'))
+from test_replay_rng_custody import _episode,_options
+role,selector,dest=sys.argv[1:]
+device=torch.device(selector); physical=[]
+if device.type=='cuda':
+    torch.cuda.init()
+    torch.cuda.set_device(0)
+    physical=[str(torch.cuda.get_device_properties(i).uuid) for i in (0,1)]
+    assert device.index==1 and len(set(physical))==2
+owner=seq.SequentialReplayBuffer(8,device)
+class ObserveDispatch(TorchDispatchMode):
+    def __init__(self):
+        super().__init__()
+        self.ops=[]
+    def __torch_dispatch__(self,func,types,args=(),kwargs=None):
+        self.ops.append(str(func))
+        return func(*args,**(kwargs or {}))
+cases=[]
+for layout in ('dense','sparse'):
+    tensor=torch.eye(2,device=device)
+    if layout=='sparse':tensor=tensor.to_sparse()
+    for boundary in ('planning','public'):
+        obs=ObserveDispatch()
+        with patch.object(torch.cuda,'synchronize',wraps=torch.cuda.synchronize) as sync,obs:
+            if boundary=='planning':
+                assert owner._device_plan('store_episode',(tensor,),{},admitted=False)==(None,())
+            else:
+                try:owner.store_episode(tensor)
+                except ValueError as error:refusal=str(error)
+                else:raise AssertionError('invalid non-mapping input accepted')
+        assert owner.num_transitions==0 and not sync.call_count
+        if role=='red':assert 'aten.unbind.int' in obs.ops,(layout,boundary,obs.ops)
+        else:
+            assert not obs.ops
+            if boundary=='public':assert 'plain episode mapping' in refusal
+        cases.append(dict(layout=layout,boundary=boundary,ops=obs.ops,managed_completions=sync.call_count,rows=owner.num_transitions))
+# Healthy ordinary application of the exact same route on the actual selected device.
+rows=_episode()
+with patch.object(torch.cuda,'synchronize',wraps=torch.cuda.synchronize) as sync:
+    owner.store_episode(MappingProxyType(rows))
+assert [c.args[0] for c in sync.call_args_list]==([1] if device.type=='cuda' else [])
+rows['observations'].zero_()
+assert owner.num_transitions==3 and torch.equal(owner.episodes[0]['observations'].cpu(),_episode()['observations'])
+if device.type=='cuda':assert torch.cuda.current_device()==0
+with Path(dest).open('x') as out:
+    json.dump(dict(tree=manifest['candidate_tree'],source=sha(src),manifest=sha(manifest_path),probe=sha(Path(__file__)),pid=os.getpid(),start_tick=Path('/proc/self/stat').read_text().rsplit(')',1)[1].split()[19],selector=selector,physical=physical,cases=cases,valid_view_row_count=owner.num_transitions,valid_view_storage=str(owner.episodes[0]['observations'].device)),out,indent=2)

@@ -1,0 +1,235 @@
+{
+  "producer": "astra_runner",
+  "scope": "Ordinary CPU demo checkpoint publication and locked runner/viewer reads; component qualification subject only.",
+  "parent_tree": "3e7f1755d0f23a162382ffb44cc292bdf1e16823",
+  "candidate_tree": "492f7bd8f932ab0b1f7dbca974aaffdda6c0a408",
+  "identity": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/identity.json",
+    "bytes": 2134,
+    "sha256": "fc98ff81111a97bbd095dadae4f2795af74ea00292792524573e52abbf90ba87"
+  },
+  "manifest": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/candidate.json",
+    "bytes": 234200,
+    "sha256": "0fb966f18749e2a8759effc191e8b23c188039303fd3098699428c45cb86b95f"
+  },
+  "patch": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/repair.patch",
+    "bytes": 13055,
+    "sha256": "0bf0e0f8cf9bcbe8d32760ef18ce146b645a0080fdc9034ca5a92546ee0afa13"
+  },
+  "finding": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/independent-runner-component.json",
+    "bytes": 4391,
+    "sha256": "427c2cc9065410e648c197596b2a163c80da5519f75e62a0ca6f4dea937f0c77"
+  },
+  "charged_whole_file_lines": 3878,
+  "attempts": {
+    "parent_production_red": {
+      "cases": 1,
+      "outcomes": {
+        "failure": [
+          "test_checkpoint_publication_survives_interrupted_save"
+        ],
+        "error": [],
+        "skipped": []
+      },
+      "junit": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/red.xml",
+        "bytes": 3301,
+        "sha256": "df45e21d83489bdfe49e13864837d43e5d0a224d3b62220e5425bca886392047"
+      },
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/red.log",
+        "bytes": 2672,
+        "sha256": "0501aafa9255431cb8ab676b57dec289ff82666dbb7529a52ca7b11871c950ae"
+      }
+    },
+    "intermediate_closed_database": {
+      "cases": 31,
+      "outcomes": {
+        "failure": [
+          "test_checkpoint_publication_survives_interrupted_save"
+        ],
+        "error": [],
+        "skipped": []
+      },
+      "junit": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/focused.xml",
+        "bytes": 9166,
+        "sha256": "05e1193bb0e9517c1acbca8f7958246b7f5e56cc4a49235d57ac8f063b617c20"
+      },
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/focused.log",
+        "bytes": 4079,
+        "sha256": "76d5865068235c98325cf7762832747ff2da4ca3ec24ba03fd4a282eddff3ab5"
+      }
+    },
+    "first_repair_controls": {
+      "cases": 2,
+      "outcomes": {
+        "failure": [],
+        "error": [],
+        "skipped": []
+      },
+      "junit": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/green.xml",
+        "bytes": 537,
+        "sha256": "00373e0c9b52021a62f456df8cab5fd3f77e8308b4b8d6e2ee9db5d623c6a7e2"
+      },
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/green.log",
+        "bytes": 205,
+        "sha256": "acd2b574b65fe146507b9ddc07b927912d42917922ba2e89859252739a35cbc3"
+      }
+    },
+    "first_frozen_owner_attempt": {
+      "cases": 48,
+      "outcomes": {
+        "failure": [
+          "test_runner_requires_checkpoint_digest_before_pickle_load"
+        ],
+        "error": [],
+        "skipped": []
+      },
+      "junit": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/owners-final.xml",
+        "bytes": 10223,
+        "sha256": "b689cafa1cf24452e4500d7a5739a54beb1a24d7ca0fd5aa97ebd726ff5c410a"
+      },
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/owners-final.log",
+        "bytes": 4405,
+        "sha256": "3a8669850486fb3d24464d026c83f49b35de9f837540a427c000d103ce50b35d"
+      }
+    },
+    "first_frozen_process": {
+      "cases": 2,
+      "outcomes": {
+        "failure": [],
+        "error": [],
+        "skipped": []
+      },
+      "junit": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/final-witness.xml",
+        "bytes": 537,
+        "sha256": "2fbca614c35be68041b291239ae68edbc7f4d64f84433bbb1c746f7ccbe0f4e0"
+      },
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/final-witness.log",
+        "bytes": 213,
+        "sha256": "db254b2c98627074129d095c74eae9b3398f4479ad3386842ffda5f55b88ea2d"
+      }
+    },
+    "successor_owners": {
+      "cases": 48,
+      "outcomes": {
+        "failure": [],
+        "error": [],
+        "skipped": []
+      },
+      "junit": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/owners.xml",
+        "bytes": 7972,
+        "sha256": "7fe0b9e4f9d8fd19abeb01b0e1e58c2897c81c0ae4fbe40acba2ee20cdb80693"
+      },
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/owners.log",
+        "bytes": 1928,
+        "sha256": "f4a69ae2d8c37068eb8cc1c2f1ec43885dd9d706aa7b82448e2867fba41e2d1e"
+      }
+    },
+    "successor_process": {
+      "cases": 2,
+      "outcomes": {
+        "failure": [],
+        "error": [],
+        "skipped": []
+      },
+      "junit": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/witness.xml",
+        "bytes": 537,
+        "sha256": "ca7acd21c6210f4f18d5ffdd5a39474e65102ff305aefc9163a2646205f4f281"
+      },
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/witness.log",
+        "bytes": 213,
+        "sha256": "9016c941778238db9861e0778503bc0746ee1a7d9e3aa01832c30f7b4b14cb36"
+      }
+    }
+  },
+  "source": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/src/townlet/demo/live_inference.py",
+      "bytes": 54805,
+      "sha256": "81c4ae1f7c69ac924d4579f29bbff1891d9ea05b000efc51440144a0badee770"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/src/townlet/demo/runner.py",
+      "bytes": 72774,
+      "sha256": "9fb96782ff7bfaba26cb0ec395c0ebec6d2d10699fd5c19c531150d3092c030c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/src/townlet/training/checkpoint_utils.py",
+      "bytes": 44601,
+      "sha256": "610c1544269d4cb3de9f5d636a3c5ef721665a530d234771e74beff9940affc9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/tests/test_townlet/unit/demo/test_runner_seeding.py",
+      "bytes": 10218,
+      "sha256": "a1ad851e2ef5de4a586e76b1cb60fda0d802afc32a148160abb90618a7586e5f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/tests/test_townlet/unit/demo/test_runner_vfs_hash.py",
+      "bytes": 3503,
+      "sha256": "f9d19575c6adc127c54217c180a9dc1f96d903dfaba8eeb225ed24b97815eb84"
+    }
+  ],
+  "first_candidate_identity": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/identity.json",
+    "bytes": 1839,
+    "sha256": "7d46e2b58cf946b5398cb5a86f7f2dd1fb13a30861deb2c10b07d14d39149dbf"
+  },
+  "intermediate_test_log": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-yXovI5zH/intermediate.log",
+    "bytes": 1161,
+    "sha256": "1a265e5ea2fce419d5a519cdefdf9bb382bfc6e5180b04651efbe316d71abd0d"
+  },
+  "process_witness": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/witness.json",
+    "bytes": 900,
+    "sha256": "23766a48a64b494e6753f6cba804cee4410fce9e0688474ccf5a8b8eb8753f3e"
+  },
+  "process_plugin": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/process_probe.py",
+    "bytes": 963,
+    "sha256": "f49694afa1262eb7223908d1d375be170f83e440de52f723f697ab1e65991c67"
+  },
+  "static_checks": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/ruff.log",
+      "bytes": 19,
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/black.log",
+      "bytes": 56,
+      "sha256": "25369eabb8c122f861d58ddb255f81f4b9ee797f42f3882975bef953218258ed"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/mypy.log",
+      "bytes": 843,
+      "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605"
+    }
+  ],
+  "observations": [
+    "Ordinary seven-episode run writes original checkpoint. Tensor serialization interruption leaves payload and sidecar byte-identical, required digest verification and load recover original timestamp; fresh target directory stays empty.",
+    "Payload publication OSError after sidecar publication restores old digest and unchanged payload or removes the orphan digest for a new target. Successful replacement contains updated timestamp, passes verification and resumes a fresh ordinary runner.",
+    "Concurrent control pauses a writer after publishing the sidecar; an overlapping reader and second writer both wait on directory flock. Reader receives a complete matching generation, and final loaded value belongs to second writer.",
+    "Earlier failing intermediate used a closed database after run cleanup; successor reopens actual database. First frozen owner test patched the old import site; successor patches actual shared utility and preserves its no-unpickle assertion."
+  ],
+  "limits": [
+    "Caught serialization failures and caught payload rename OSError under a cooperating POSIX filesystem. A process kill, machine crash, rollback failure or noncooperating writer can interrupt the two-name protocol. No crash-atomicity or durability claim.",
+    "Selected owner and witness cases overlap. Cross-candidate and repeated outcomes are not additive. Independent review and full candidate or hardware qualification are separate."
+  ]
+}

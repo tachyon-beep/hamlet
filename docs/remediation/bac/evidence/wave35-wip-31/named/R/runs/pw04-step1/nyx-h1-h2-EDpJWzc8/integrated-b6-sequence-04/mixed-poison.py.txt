@@ -1,0 +1,49 @@
+from pathlib import Path
+from unittest.mock import patch
+import hashlib,json,os,sys
+import numpy as np
+import torch
+from townlet.exploration import rng_custody
+from townlet.training.replay_buffer import ReplayBuffer
+from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
+root=Path.cwd();p=root.parent
+sys.path.insert(0,str(root/'tests/test_townlet/regressions/bac'))
+from test_replay_cuda_producer import _owner,_push,_rows
+from test_replay_rng_custody import _options,_episode
+family,dest=sys.argv[1:]
+torch.cuda.init();torch.cuda.set_device(0)
+target=torch.device("cuda:1")
+origin=_owner("flat",target);healthy=_owner("per",target)
+for owner in (origin,healthy): _push(owner,_rows(),recorded=True)
+options=dict(options=_options(),action_dim=2,legality_mode="captured")
+if family=="sequence": recurrent=SequentialReplayBuffer.for_replay(8,target,**options)
+else: recurrent=SequentialReplayBuffer.for_prioritized_replay(8,target,**options,alpha=.6,beta=.4,beta_annealing=False,beta_vector_tick_horizon=100,current_vector_tick=0,rng=np.random.default_rng(911),origin="authored")
+recurrent.store_captured_episode(_episode(),next_action_masks=torch.ones(3,2,dtype=torch.bool),legality_recorded=torch.ones(3,dtype=torch.bool))
+assert recurrent.serialize()['num_transitions']==3
+domain=rng_custody.process_rng_domain()
+real_sync=torch.cuda.synchronize
+injected=RuntimeError('mixed-policy completion fault')
+def fail(i):
+    real_sync(i)
+    raise injected
+with patch.object(torch.cuda,"synchronize",fail):
+    try:origin.serialize()
+    except RuntimeError as e:assert e is injected
+    else:raise AssertionError("fault not observed")
+assert domain.status()[2]
+with patch.object(torch.cuda,"synchronize",wraps=real_sync) as sync:
+    try:recurrent.serialize()
+    except RuntimeError as e:assert 'poison' in str(e).lower()
+    else:raise AssertionError("recurrent owner acquired unapproved permission")
+    assert sync.call_count==0
+    assert healthy.serialize()["size_current"]>0
+    sync.assert_called_once_with(1)
+m=json.loads((p/"candidate.json").read_bytes())
+def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+for module in (rng_custody,sys.modules[SequentialReplayBuffer.__module__],sys.modules[ReplayBuffer.__module__]):
+    f=Path(module.__file__).resolve()
+    assert digest(f)==m['source_files'][str(f.relative_to(root))]
+result=dict(tree=m['candidate_tree'],probe=digest(Path(__file__)),manifest=digest(p/'candidate.json'),pid=os.getpid(),family=family,
+            actual_uuids=[str(torch.cuda.get_device_properties(i).uuid) for i in (0,1)],cold_before=False,poison_observed=True,
+            recurrent_refused=True,recurrent_completions=[],per_allowed=True,per_completed=[1],domain_still_poisoned=domain.status()[2])
+with Path(dest).open("x") as out:json.dump(result,out,indent=2,sort_keys=True)

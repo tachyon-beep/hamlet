@@ -1,0 +1,336 @@
+{
+  "base_tree": "baf439523173c5b7ce6fa2e726c7afba454ffe31",
+  "changed_against_reviewed_predecessor": [
+    "src/townlet/training/sequential_replay_buffer.py",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py"
+  ],
+  "limits": [
+    "Fresh physical bootstrap probes use a deliberate selector-assignment seam; genuine CUDA cold construction remains open. The 26-case matrix belongs exclusively to the named predecessor; its constructor and factory methods are byte-identical.",
+    "No exclusive device lease or formal H1\u2013H12/package disposition. Public callback-backed mapping inputs are outside the documented concrete-dictionary contract."
+  ],
+  "observations": {
+    "physical-cpu": {
+      "dense-planning": [],
+      "dense-public": [],
+      "sparse-planning": [],
+      "sparse-public": []
+    },
+    "physical-cuda1": {
+      "dense-planning": [],
+      "dense-public": [],
+      "sparse-planning": [],
+      "sparse-public": []
+    },
+    "red-cpu": {
+      "dense-planning": [
+        "aten.unbind.int"
+      ],
+      "dense-public": [
+        "aten.unbind.int",
+        "aten.unbind.int"
+      ],
+      "sparse-planning": [
+        "aten.unbind.int"
+      ],
+      "sparse-public": [
+        "aten.unbind.int",
+        "aten.unbind.int"
+      ]
+    },
+    "red-cuda1": {
+      "dense-planning": [
+        "aten.unbind.int"
+      ],
+      "dense-public": [
+        "aten.unbind.int",
+        "aten.unbind.int"
+      ],
+      "sparse-planning": [
+        "aten.unbind.int"
+      ],
+      "sparse-public": [
+        "aten.unbind.int",
+        "aten.unbind.int"
+      ]
+    }
+  },
+  "prior_matrix": {
+    "pass": 18,
+    "tree": "33961b0d4e3205f9f4ac22a71d3ebfb9327c0772",
+    "unresolved_native_cuda_constructor_cases": [
+      "sequence-cuda-store",
+      "sequence-cuda-prepare",
+      "sequence-cuda1-store",
+      "sequence-cuda1-prepare",
+      "sequence-per-cuda-store",
+      "sequence-per-cuda-prepare",
+      "sequence-per-cuda1-store",
+      "sequence-per-cuda1-prepare"
+    ]
+  },
+  "references": {
+    "recurrent-store-01/astra-review.json": {
+      "bytes": 2553,
+      "sha256": "e5ce2393ce54688264405dbb622dd284bab352f7ef8c240653d1f3401e780ce4"
+    },
+    "recurrent-store-01/candidate.json": {
+      "bytes": 234249,
+      "sha256": "d6e735802866abe82774f71b969a4785cd76d727010a64223dac65245c4b5053"
+    },
+    "recurrent-store-01/cold-store.py": {
+      "bytes": 4099,
+      "sha256": "11b086a99a4610a1a63240636a9fe0303bf64ef8f1e6502564c9cdbef0ce3701"
+    },
+    "recurrent-store-01/failed-store.py": {
+      "bytes": 2196,
+      "sha256": "231d4833974093f2c46613ba3f77b099e5fc7a2bc02e8f19d5c82fc5b284f457"
+    },
+    "recurrent-store-01/retained-scope.py": {
+      "bytes": 3071,
+      "sha256": "b829aa48154184f7ad3638aa161d26b9554f006649004456b48a1a505765fa9d"
+    },
+    "recurrent-store-01/review-subject.json": {
+      "bytes": 22908,
+      "sha256": "d0935225f63e5662e928f3da4050bcee06623047607cfbef9ff2023b3304d33b"
+    },
+    "recurrent-store-02/black.log": {
+      "bytes": 110,
+      "sha256": "03d00033b9972283222bd2b718f533edb891976a25372dbfa56b76c0070f5da7"
+    },
+    "recurrent-store-02/candidate.json": {
+      "bytes": 234249,
+      "sha256": "7326c7a310debfb4ec7e5004abd09cf4101d72a5e3cf1da49b8663ffcbd7cbce"
+    },
+    "recurrent-store-02/cpu-01.log": {
+      "bytes": 1755,
+      "sha256": "9c1d2d52251e3da8e9d27cd9e667735cfc543dbcc6cb0f5810631a9c72c568fd"
+    },
+    "recurrent-store-02/cpu-01.xml": {
+      "bytes": 237524,
+      "sha256": "b840b0b2d4bf2de76d2c01da6005d2276145c2e01b7b7ea151a7f9748e8358a8"
+    },
+    "recurrent-store-02/focus.log": {
+      "bytes": 219,
+      "sha256": "3a70e962ad19b68f2b935463adaca7cbb5877fe3664c9e541ca4d4ccc17864bc"
+    },
+    "recurrent-store-02/focus.xml": {
+      "bytes": 1654,
+      "sha256": "24b8681cd203c7714284065bd3d78ad2061607c615805718d08b7b73987fd298"
+    },
+    "recurrent-store-02/mapping-boundary.py": {
+      "bytes": 3320,
+      "sha256": "8a83c05df46e2e6a77528bb81722a65dd0a69293a0cb1a3932a8f8646bd76968"
+    },
+    "recurrent-store-02/mypy.log": {
+      "bytes": 42,
+      "sha256": "5d4b6d285b77932e3d08212c3b4974d0a803f98ec60408ac6ccf6a063fa6c19e"
+    },
+    "recurrent-store-02/physical/bad-flags.json": {
+      "bytes": 674,
+      "sha256": "cc75ffe0e8135df4116d3a0582635fc27d544bf1d995f29590651aaac1ff4234"
+    },
+    "recurrent-store-02/physical/bad-flags.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/physical/evicted.json": {
+      "bytes": 681,
+      "sha256": "3454db238714f8fbe810989496aca5bff836555c6820dc45beeef37ef52232d3"
+    },
+    "recurrent-store-02/physical/evicted.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/physical/failure.json": {
+      "bytes": 531,
+      "sha256": "28a364cdbe5e034dda65735329791337e3ac6d3415e94b2bc5503a4be1b78288"
+    },
+    "recurrent-store-02/physical/failure.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/physical/mapping-cpu.json": {
+      "bytes": 990,
+      "sha256": "ddf6902f06f19638624bbe09f691e72085582118783ee816a70d9237f0f51568"
+    },
+    "recurrent-store-02/physical/mapping-cpu.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/physical/mapping-cuda1.json": {
+      "bytes": 1086,
+      "sha256": "3acc2194237171e46d20feb62328e5d6912e64505819dd33fc7a16bcb3eb95f2"
+    },
+    "recurrent-store-02/physical/mapping-cuda1.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/physical/priority.json": {
+      "bytes": 703,
+      "sha256": "179c10c835b392ce1cb0c3f702f1d675b21d9f3dc07aa1572371348b8e45dc5e"
+    },
+    "recurrent-store-02/physical/priority.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/physical/real-store.log": {
+      "bytes": 218,
+      "sha256": "b2b37bdeaa27169f14f7e072ce3911ed610b1b4f2bc87de37254f84631c8872d"
+    },
+    "recurrent-store-02/physical/real-store.xml": {
+      "bytes": 1749,
+      "sha256": "3274f7a16b9ed1bc23b3279a733b28e4e57f939fec12ddad0845bfd163179a37"
+    },
+    "recurrent-store-02/physical/sequence-cold-cuda.json": {
+      "bytes": 1414,
+      "sha256": "e6be79b84f6c2d4f5e3e0e29534f0d602d1f9f70fe4feed0792e6737e8295a27"
+    },
+    "recurrent-store-02/physical/sequence-cold-cuda.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/physical/sequence-cold-cuda1.json": {
+      "bytes": 1416,
+      "sha256": "171f62f60ef6ab77b827cf76078dd30298ebed26b18c7103e723f9f4fb0101c1"
+    },
+    "recurrent-store-02/physical/sequence-cold-cuda1.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/physical/sequence-per-cold-cuda.json": {
+      "bytes": 1418,
+      "sha256": "f4e3b2811d375d21e76c08c7dc653af07082f9af73dc42f3ac14febcd14cd990"
+    },
+    "recurrent-store-02/physical/sequence-per-cold-cuda.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/physical/sequence-per-cold-cuda1.json": {
+      "bytes": 1420,
+      "sha256": "ade93f885cc0dd2de400c649d78d04fff5499545c9f3396792b265b1ce4ed866"
+    },
+    "recurrent-store-02/physical/sequence-per-cold-cuda1.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/physical/tail.json": {
+      "bytes": 699,
+      "sha256": "3b2b1aa77bfc8fb50114f604bae48e5032d4241cc467c08493049795ff01692e"
+    },
+    "recurrent-store-02/physical/tail.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/physical/truncated-prefix.json": {
+      "bytes": 690,
+      "sha256": "74587ab9d6b7e2cdf879c2b83426cbdbf1fbdeab427015c23b0887b25129503e"
+    },
+    "recurrent-store-02/physical/truncated-prefix.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/physical/untouched.json": {
+      "bytes": 697,
+      "sha256": "83e21728a2e7a0daa16d289867ffee2ba07cad6abc4951a1534b6837e5e93933"
+    },
+    "recurrent-store-02/physical/untouched.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/red/focus.log": {
+      "bytes": 14077,
+      "sha256": "bf82674cf07e53f67e1b59d133ba1b53bc50d25e52113f831809d7e353357491"
+    },
+    "recurrent-store-02/red/focus.xml": {
+      "bytes": 14674,
+      "sha256": "58f736d4a0dd1f70ca005c6ed824fad4818bb5f22dd422ab5db1405a1b1d2b87"
+    },
+    "recurrent-store-02/red/mapping-cpu.json": {
+      "bytes": 1176,
+      "sha256": "0be0e25d1815e701d9308bf00b3041db8f6fc42e40689004ccc1cc248ceddc95"
+    },
+    "recurrent-store-02/red/mapping-cpu.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/red/mapping-cuda1.json": {
+      "bytes": 1272,
+      "sha256": "7e645c2e37ad889f0117ce96845b52e9399d41f1fe9aa5674559ac2aa2356c4c"
+    },
+    "recurrent-store-02/red/mapping-cuda1.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "recurrent-store-02/red/test_replay_cuda_activation.py": {
+      "bytes": 44893,
+      "sha256": "2512834fceb91ce158b52e424dc4d8e649f91c63a85bedca793460a9a3ae08eb"
+    },
+    "recurrent-store-02/repair.patch": {
+      "bytes": 8381,
+      "sha256": "dfbfd553e09b1ef7ad91037f34dc071eb5e09d13b72ace281a4328bab7fa92ba"
+    },
+    "recurrent-store-02/ruff.log": {
+      "bytes": 19,
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    "recurrent-store-02/run-cpu.sh": {
+      "bytes": 737,
+      "sha256": "66c153c56d27746150cb058e07b3cf5a157c8b870e392df136bbfede3fc330cc"
+    },
+    "recurrent-store-02/seal.py": {
+      "bytes": 6509,
+      "sha256": "db985b32f970949d042e62dba844e6c03ca2f4d9ed9a9fc83eb73384a5a690e8"
+    },
+    "recurrent-store-02/source-tree": {
+      "bytes": 41,
+      "sha256": "3065d927fb90cf670ed5b255de8174c22e723d1618fe73e785ac25d3da64af4f"
+    },
+    "recurrent-store-02/source/src/townlet/training/sequential_replay_buffer.py": {
+      "bytes": 118646,
+      "sha256": "833d1c8af844cc5bb9ffe656c6f6d6c5c12295356625e69c671aec45ecea7ecb"
+    },
+    "recurrent-store-02/source/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py": {
+      "bytes": 44893,
+      "sha256": "2512834fceb91ce158b52e424dc4d8e649f91c63a85bedca793460a9a3ae08eb"
+    },
+    "recurrent-store-02/store.patch": {
+      "bytes": 32880,
+      "sha256": "1e1f3d7b3ec6733472cf65ec68b0bf96444cee3abc0aba589034719c7a47cece"
+    }
+  },
+  "reviewed_previous_tree": "33961b0d4e3205f9f4ac22a71d3ebfb9327c0772",
+  "scope": "Repair malformed recurrent episode mappings before iteration, preserving retained ownership of valid dictionaries and read-only views. No primary source edits or package acceptance.",
+  "target_tree": "c3bb8e96ba6f33bbbde0add9a40bb88b3151b768",
+  "tests": {
+    "cpu": {
+      "failed": [],
+      "passed": 1377,
+      "tests": 1377
+    },
+    "focus": {
+      "failed": [],
+      "passed": 8,
+      "tests": 8
+    },
+    "physical": {
+      "failed": [],
+      "passed": 8,
+      "tests": 8
+    },
+    "previous": {
+      "failed": [
+        "test_direct_store_nonmapping_never_dispatches_tensor_ops[dense-plan]",
+        "test_direct_store_nonmapping_never_dispatches_tensor_ops[dense-public]",
+        "test_direct_store_nonmapping_never_dispatches_tensor_ops[sparse-plan]",
+        "test_direct_store_nonmapping_never_dispatches_tensor_ops[sparse-public]"
+      ],
+      "passed": 4,
+      "tests": 8
+    }
+  },
+  "unchanged_constructor_and_factory_hashes": {
+    "__init__": "b819d3822df9dfdf212bf96678edfe4ad82d01defaa51d2fa360483a86ffd755",
+    "for_prioritized_replay": "ce7003811c6b229f1eb20c71558a4d0b4a18b0acbc7cd13f0a38aa2b561e1e45",
+    "for_replay": "49ed2c3f57e562d7f01670750e0c9ac9086e1ea527d1390cd0f8fd212fd78984"
+  }
+}

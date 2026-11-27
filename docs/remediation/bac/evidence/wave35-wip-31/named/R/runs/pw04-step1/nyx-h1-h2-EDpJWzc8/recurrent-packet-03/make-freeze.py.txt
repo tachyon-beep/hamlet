@@ -1,0 +1,25 @@
+from pathlib import Path
+root=Path(__file__).parent
+s=(root.parent/"recurrent-packet-02/freeze.py").read_text()
+s=s.replace('parent = scope / "recurrent-packet-01"', 'parent = scope / "recurrent-packet-02"')
+s=s.replace('predecessor = "c02eb64bc70ac8f220ca189c199e3717f35fbf2e"', 'predecessor = "86a86d687fb3f8168d7db9cd5734601d2639941e"')
+s=s.replace('tree = "86a86d687fb3f8168d7db9cd5734601d2639941e"', 'tree = "78657540fc53697de18be0e5ef8776b483f0fa86"')
+s=s.replace('21e62743888a20905438de233ad0666e18ffbde1ab1d9f45acecbd8cfd9026d7','3b1ff60a975cc236a8e2018b26bd2a57ee753aafd2a6d4cc297d6b559cc2afe8').replace('683d37747db301f0adcad245817aaa3ae88855fea34896f5dd29e455e7e21a1e','5e8b1dd34e289c5817fc67122d9115db5a4518913fc458dca73bf66e4a99606a')
+s=s.replace('== "request_repair"', '== "request_repair_before_integration"')
+s=s.replace('len(files)==4 and len(repair)==2','len(files)==5 and len(repair)==3')
+s=s.replace('packet/"gpu-negative.py",scope/"nondefault.py"','packet/"gpu-negative.py",packet/"preflight-physical.py",scope/"nondefault.py"')
+s=s.replace('    else:\n        orig=parent/"nondefault"/file.name','''    elif file.stem.endswith("-preflight"):
+        assert case["foreign_callbacks"]==[] and case["rejected_cuda_calls"]==[]
+        assert case["initially_initialized"] is False and case["after_refusal_initialized"] is False
+        assert case["after_valid_preflight_initialized"] is True and case["readonly_restore"] and case["material_unchanged"]
+        assert case["probe"]==ref(packet/"preflight-physical.py")["sha256"]
+    else:
+        orig=parent/"physical"/file.name''')
+s=s.replace('len(evidence)==5','len(evidence)==7')
+s=s.replace('((packet/"cpu-01.xml",487,0)','((packet/"cpu-01.xml",int((packet/"cpu-count").read_text()),0)')
+s=s.replace('supersedes the reviewed private packet 01','supersedes the reviewed private packet 02')
+s=s.replace('"recurrent_per","recurrent_per_native")','"recurrent_per","recurrent_per_native","replay_cuda_producer","native_sequential_replay_data")')
+s=s.replace('"Warm device controls only. Cold recurrent constructors and managed completion on stores remain unresolved.', '"Cold preflight on a CPU-configured recurrent owner and warm device-1 serialization controls. Cold CUDA-configured recurrent constructors and managed completion on stores remain unresolved.')
+s=s.replace('Eight CPU suites and five physical processes; no product-wide suite on this candidate.', 'Ten CPU suites and seven physical processes; no product-wide suite on this candidate. Safe read-only dictionary views use gc.get_referents to prove the concrete backing mapping before enumerating it; callback-backed mappings are rejected.')
+s=s.replace('refs.append(red_file)','refs.extend((red_file,packet/"cpu-count"))')
+(root/"freeze.py").write_text(s)

@@ -1,0 +1,20 @@
+{
+  "authorized_root": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source",
+  "end": {
+    "reason": "Freeze is active; final observation has not occurred. Source and allocation grants expire independently.",
+    "state": "unavailable",
+    "value": null
+  },
+  "grant": {
+    "bytes": 432430,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/golden-compile-03/source-grant.json",
+    "sha256": "5bea97e1601e98c7d66121f32453b1d0ec2ac4e08341a3bb8bce4e439f742d3c"
+  },
+  "includes_untracked": true,
+  "index_lock": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/.superpowers/bac-qualification-index.lock",
+  "kind": "source-freeze",
+  "no_writer_barrier": true,
+  "retention": "Preserve every attempt and retain the no-writer interval through its last source witness.",
+  "schema": "bac-hardware-v1",
+  "start": "2026-11-27T18:25:16.101024Z"
+}

@@ -1,0 +1,553 @@
+{
+  "candidate_tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 918,
+      "path": "docs/remediation/bac/evidence/wave20-wip-01/qualification/wave20-r0-red/red-result.json",
+      "root": "R",
+      "sha256": "1e4ad6999a97fcb0507a44315817563e7818d3b819a3ce6ff7c71791651957c5"
+    },
+    {
+      "bytes": 362352,
+      "path": "docs/remediation/bac/evidence/wave20-wip-01/qualification/wave20-r0-red/red.log",
+      "root": "R",
+      "sha256": "b7b24787d4dffb46092e9ec1f4bf90cafc2743dd70e1d8a60a25fe02910303c0"
+    },
+    {
+      "bytes": 1292,
+      "path": "docs/remediation/bac/evidence/wave35-wip-26/named/Q/wave35-r155-runner-progress-run-attempt-1/runner-progress-result.json",
+      "root": "R",
+      "sha256": "822bb10dbd9439b3dbcd399eddb9bcd4414ad67d5dffe7735a1feacea5fc4722"
+    },
+    {
+      "bytes": 1281,
+      "path": "docs/remediation/bac/evidence/wave35-wip-26/named/Q/wave35-r155-runner-progress-run-attempt-1/runner-progress.log",
+      "root": "R",
+      "sha256": "af081c003840a3984bb06b8c0154b93f1d6ed91bea7dac8d6f02da570e9c6140"
+    },
+    {
+      "bytes": 6231,
+      "path": "runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/named-pw04-red-green.json",
+      "root": "R",
+      "sha256": "26c9d35fd5a28a914db7a8b3437fa81833a1a31237cf1ec5864ae75eb14a299b"
+    },
+    {
+      "bytes": 234342,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/candidate.json",
+      "root": "R",
+      "sha256": "e6a2bf1fdff8e506dacf0585dfd4a3eb58366a9b655e272c4e6b819f84ac9271"
+    },
+    {
+      "bytes": 1177,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/cpu-perf/execution.json",
+      "root": "R",
+      "sha256": "2b8d9def6119a531d4beba59b7d02e967528c1be34d686857b300b9f413b2d9c"
+    },
+    {
+      "bytes": 961,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/cpu-perf/log",
+      "root": "R",
+      "sha256": "f5170f0e903368dd1f20686e1a0348e2c1e2a8e3d9c22439be839a37eb2ef0e1"
+    },
+    {
+      "bytes": 399,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/cpu-perf/result.xml",
+      "root": "R",
+      "sha256": "5cb3e98cf5ae4ecad3587a3b0ac3d1d8949a326ed3712efbb41e2b2adc2a3b2a"
+    },
+    {
+      "bytes": 1132,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/local-service/execution.json",
+      "root": "R",
+      "sha256": "9048710364b79fb079be272f34ae071324be770a251e1e4c3dd9b3313bd0ad82"
+    },
+    {
+      "bytes": 1260,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/local-service/log",
+      "root": "R",
+      "sha256": "43bbe24d64d8be6690f524fa8b88189093bb9a43d74b1c6f306ea693ddeddb63"
+    },
+    {
+      "bytes": 46243,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/local-service/result.xml",
+      "root": "R",
+      "sha256": "7d17894141028fa78067d180d1063a8174f8fb73c1f2e5bfb6bc7d1d78709af4"
+    },
+    {
+      "bytes": 6495,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/named-pw04-red-green.json",
+      "root": "R",
+      "sha256": "4e2a3ba90ec16bab09ea84fe1e89ac7db8e88533ee13d61783d74e709c23296e"
+    },
+    {
+      "bytes": 1340,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/oracle-current/execution.json",
+      "root": "R",
+      "sha256": "819cedf92646bce55027e82a0bfc3562d4793e7b720f6b9a2d6d52d3a94207d9"
+    },
+    {
+      "bytes": 2141,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/oracle-current/log",
+      "root": "R",
+      "sha256": "3983b7b6908f07eba252ea2d51ee14d1ae8cf3ae19c28f5db988d786dc8e9aa7"
+    },
+    {
+      "bytes": 39840,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/oracle-current/result.xml",
+      "root": "R",
+      "sha256": "ae933d604bf01efe09e160ccb06d1f991864558ad288c6e2c5e925428b463af2"
+    },
+    {
+      "bytes": 15852,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/owner-criterion-cases.json",
+      "root": "R",
+      "sha256": "9cffbf2bbbb642daa1880fc405076a01a1e841aab718134ad0660608a4d141ea"
+    },
+    {
+      "bytes": 408,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/adam-adaptive.identity.json",
+      "root": "R",
+      "sha256": "dfdba063fd6b62a16f4e3e27e822ff941749209a932ddc14b78a7ec309f90573"
+    },
+    {
+      "bytes": 1402,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/adam-adaptive.log",
+      "root": "R",
+      "sha256": "74b721558e2bb3427d7a858c9e9be768c4bd5e2e5d1ce2962f28dbed6d1c0e99"
+    },
+    {
+      "bytes": 401,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/adam-adaptive.xml",
+      "root": "R",
+      "sha256": "15f1118c701737d3417a3db5cdab0e78c92017cd83ddb5c4c18eddc2059890b0"
+    },
+    {
+      "bytes": 408,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/adam-icm.identity.json",
+      "root": "R",
+      "sha256": "3cb428779c4ac6b743062656c4810b0645b742201555a79b8e8608ebb8aaf179"
+    },
+    {
+      "bytes": 1388,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/adam-icm.log",
+      "root": "R",
+      "sha256": "28162e13d7723fdef09fefc23213549136d77c22329515a4174e88fa17a47922"
+    },
+    {
+      "bytes": 396,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/adam-icm.xml",
+      "root": "R",
+      "sha256": "704c4a4e5a31534ed6ab710fd7977d85c9d4941bfbac67446d3394a3e9501bf0"
+    },
+    {
+      "bytes": 409,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/adam-q_factory.identity.json",
+      "root": "R",
+      "sha256": "afd98cba686e0c28db28b16fa458113d128e39cdc218916cd7bcf5b49f194793"
+    },
+    {
+      "bytes": 1408,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/adam-q_factory.log",
+      "root": "R",
+      "sha256": "f46fb6d3677678046b005332f354e9cb0e8b373dcb08bf41e235f71473ae032b"
+    },
+    {
+      "bytes": 402,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/adam-q_factory.xml",
+      "root": "R",
+      "sha256": "c348fb6661e836f561ef93461c519af46caf43815e3c951c4e86c5c5f33646f9"
+    },
+    {
+      "bytes": 408,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/adam-rnd.identity.json",
+      "root": "R",
+      "sha256": "08978fe7206c6d02ac44efd24e120c8a76a3750f60b8eb5600af310185423ff3"
+    },
+    {
+      "bytes": 1387,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/adam-rnd.log",
+      "root": "R",
+      "sha256": "2a6b47c2470f2cd1e1dbba6e332d2863ab956ffdba11a654c12336175656b93d"
+    },
+    {
+      "bytes": 396,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/adam-rnd.xml",
+      "root": "R",
+      "sha256": "d3dd844a9f373f489a97a2961c372cec02124b042d06450e419a0217e804ab4e"
+    },
+    {
+      "bytes": 713,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/adam_identity.py",
+      "root": "R",
+      "sha256": "2c95b03766f106625a0a04e99e3eb6ed87342eb0e95e04490632374c631088fb"
+    },
+    {
+      "bytes": 3228,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/run.py",
+      "root": "R",
+      "sha256": "62fb7eca012abbfeb6fc317644a3ab5c70e924d7aa988682b486ff2ca3c965a4"
+    },
+    {
+      "bytes": 409,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/sparse_cpu_adam_refusal_preserves_global_rng.identity.json",
+      "root": "R",
+      "sha256": "1c8fae76dda35467129184de31486e92bc36d851bd8eb590f7b65d39b9aa0dcc"
+    },
+    {
+      "bytes": 1988,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/sparse_cpu_adam_refusal_preserves_global_rng.log",
+      "root": "R",
+      "sha256": "9fbdf54eb3a55d0c92109d503be28f6099fdc85f59a25d9dd9cb94b2eda6f895"
+    },
+    {
+      "bytes": 394,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/sparse_cpu_adam_refusal_preserves_global_rng.xml",
+      "root": "R",
+      "sha256": "5e0c2a34f68f5ebf5cd98172a7483ef10d4534816fab9e898feafb1e2677f4dc"
+    },
+    {
+      "bytes": 409,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/stochastic_instance_hook_is_detected_and_removed.identity.json",
+      "root": "R",
+      "sha256": "76c649d2485afbbe71ee96e344e5d4693e108a6294a9c1ee768e654b91662cf6"
+    },
+    {
+      "bytes": 1526,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/stochastic_instance_hook_is_detected_and_removed.log",
+      "root": "R",
+      "sha256": "1982ae866d5e02a3df9893955b8f6b076e648f0ce4179afd9673acc097d29724"
+    },
+    {
+      "bytes": 398,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/stochastic_instance_hook_is_detected_and_removed.xml",
+      "root": "R",
+      "sha256": "b912ef34781afd8dd129f4492fc5ce02afa4d928b57d0020ccd9e6c6e0345a66"
+    },
+    {
+      "bytes": 18390,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/serial-adam-observations/summary.json",
+      "root": "R",
+      "sha256": "31084ea07e47be779172a1989cfceeec93999436b0665b6ed9c1b07e5c187e7c"
+    },
+    {
+      "bytes": 267467,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/docs/remediation/bac/evidence/wave20-wip-01.json",
+      "root": "R",
+      "sha256": "0b146ad94c0958edb90f3c25471c26772dfb8c7a1e18dfc1e8530b660a71ac4f"
+    },
+    {
+      "bytes": 494434,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/docs/remediation/bac/evidence/wave35-wip-26.json",
+      "root": "R",
+      "sha256": "5e778dd2efe4b620419ef0ed5a29634c0c5309a2fe68e07477b5279ec97e2ad7"
+    },
+    {
+      "bytes": 28911,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md",
+      "root": "R",
+      "sha256": "ff490a070d39d47f688be9c624fac4543d7d9359a87513f5ddbe0bb5ffaa8a70"
+    },
+    {
+      "bytes": 276,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/identity.json",
+      "root": "R",
+      "sha256": "96f0496ca2aeb459bf899e995a104471ad4dd080e58a1ddb9a5c68136e112865"
+    },
+    {
+      "bytes": 2586,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/install.log",
+      "root": "R",
+      "sha256": "8a715ae5e9ac48771bdb21f3af0b66510f8a5af9ea9a57d111468dd23b33f28b"
+    },
+    {
+      "bytes": 1118,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/launch.log",
+      "root": "R",
+      "sha256": "37bdef3538e022bb853e190dd580c5fb4e291d398938691ae40bfba443c3d3cc"
+    },
+    {
+      "bytes": 199476,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/authored-two-five/capture.json",
+      "root": "R",
+      "sha256": "6d2d8c90270769b415ba0d4c1578300371152ea873fa115a03bb09b4dbe74b75"
+    },
+    {
+      "bytes": 841,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/authored-two-five/command.json",
+      "root": "R",
+      "sha256": "30c1155a467255bdb141a3de48d96b7515416fb21eafc4b3a571c778e40a802f"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/authored-two-five/stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/authored-two-five/stdout.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 37000,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/authored-two-five-result.json",
+      "root": "R",
+      "sha256": "e65ebdb4bc3e7344e7fac0803cdeb60b7213354c0ee6b1df2918e08b18d926cf"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/authored-two-five.stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 271,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/authored-two-five.stdout.log",
+      "root": "R",
+      "sha256": "f875724c0bd96416c50576d7ca00269031929f2e2b86c9b8898ca0b349a0f5d1"
+    },
+    {
+      "bytes": 171077,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/budget-six/capture.json",
+      "root": "R",
+      "sha256": "1f21cfc6f14f51e852d0f0a96c027469a312bded3b29784a0e13b785202d6c51"
+    },
+    {
+      "bytes": 827,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/budget-six/command.json",
+      "root": "R",
+      "sha256": "8b63149cdd6c07cb36dfe8b30bccd8171ff352dbd8d9d9c349ee300e2261fcd2"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/budget-six/stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/budget-six/stdout.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 37054,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/budget-six-result.json",
+      "root": "R",
+      "sha256": "b7fda7b234ad85dee05f6dab27a9ae1e264802caca086aadf5555ddb7572ff14"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/budget-six.stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 257,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/budget-six.stdout.log",
+      "root": "R",
+      "sha256": "5ea31bb0ded411a025c0fee5e44878179ea96e5d240e2d75a5fff86186a9510a"
+    },
+    {
+      "bytes": 164644,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/death-at-lifespan/capture.json",
+      "root": "R",
+      "sha256": "fbfa479987f6abb71d92728fca5e5dc0334299d02b6fd13274ce5ef36e32a54d"
+    },
+    {
+      "bytes": 841,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/death-at-lifespan/command.json",
+      "root": "R",
+      "sha256": "51031c1e6631e7c72ce0536ac56489df293aeef09993536a452ae39a1ad353b7"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/death-at-lifespan/stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/death-at-lifespan/stdout.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 35068,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/death-at-lifespan-result.json",
+      "root": "R",
+      "sha256": "a52f8f8fab9e6a8f7123b7abd3bf8874936ca8df7129dc0d752e0604709f563f"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/death-at-lifespan.stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 271,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/death-at-lifespan.stdout.log",
+      "root": "R",
+      "sha256": "46e30b2b76a3cd229eeff08e96e0e5e7ee96bd805e3ad515cdc6295cd484bcce"
+    },
+    {
+      "bytes": 175,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/environment.json",
+      "root": "R",
+      "sha256": "d2f59b0b3cd697cab8fc6b08457567e881432945ee61c9dee6d9d6629dd2291a"
+    },
+    {
+      "bytes": 165804,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/healthy-retirement/capture.json",
+      "root": "R",
+      "sha256": "3152a23f4219ad646a1d7097d6531a05bcb28682efdbdb04244b8bcd825e8468"
+    },
+    {
+      "bytes": 843,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/healthy-retirement/command.json",
+      "root": "R",
+      "sha256": "b21ad4aca9513a76def751cdbf2a7b860fb0835880cae0ac0138652e6b8a09e6"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/healthy-retirement/stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/healthy-retirement/stdout.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 35073,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/healthy-retirement-result.json",
+      "root": "R",
+      "sha256": "2bc248a92c566ae164cbb098a06062c2b80ebc72b4974b272dac0e5bfca0ccb1"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/healthy-retirement.stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 273,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/healthy-retirement.stdout.log",
+      "root": "R",
+      "sha256": "b26db9c7376588a2fa69561c3900dc7749a20126f6c0affe1f9ac7d4c3a7c9e0"
+    },
+    {
+      "bytes": 164254,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/passive-two-five/capture.json",
+      "root": "R",
+      "sha256": "2ccfb1a5bda6d7aa15064dc55d7f55a7dc496af5df568dc0c1c3cf273babf031"
+    },
+    {
+      "bytes": 839,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/passive-two-five/command.json",
+      "root": "R",
+      "sha256": "a841e13f9de127ba5f4535ee242a3be641f53622f815ed714267047f0c789d7d"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/passive-two-five/stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/passive-two-five/stdout.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 35063,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/passive-two-five-result.json",
+      "root": "R",
+      "sha256": "5bb433a83379a15a08b50843704d6c92d3c1a0ac626a4ada8bdda50cfdfb4642"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/passive-two-five.stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 269,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/passive-two-five.stdout.log",
+      "root": "R",
+      "sha256": "5b4fcb3fdcefe17e9a20977413a1041d42a097f03c71b99979999af734dc3ae1"
+    },
+    {
+      "bytes": 11565,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/postflight.json",
+      "root": "R",
+      "sha256": "ed189145166462fe4def3224784fcb095b29e0fe8d74f11f967860a0e336282c"
+    },
+    {
+      "bytes": 9896,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/preflight.json",
+      "root": "R",
+      "sha256": "cc2d0cd85dcb85aae0c1f8399a611cf4f640a74752c52b411fd383cb162f0ddb"
+    },
+    {
+      "bytes": 13674,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/readings-verifier.py",
+      "root": "R",
+      "sha256": "7e826216fb5eee868f0ad10498e2957cb4f96bfc004230c8379e86a24b338f2d"
+    },
+    {
+      "bytes": 354164,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/two-episodes-reset/capture.json",
+      "root": "R",
+      "sha256": "54f23389fa09531838c17f1921aed495020c7611e2f173093870a8d07de0f3c7"
+    },
+    {
+      "bytes": 843,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/two-episodes-reset/command.json",
+      "root": "R",
+      "sha256": "cea1a309f2171d503fc5acbf1cfd05402465e71e1642cebc7c8134d5d3e66ea4"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/two-episodes-reset/stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/two-episodes-reset/stdout.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 37237,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/two-episodes-reset-result.json",
+      "root": "R",
+      "sha256": "5dd409cb7aea3f4fa7f44392e92ed2b70e2d9b568d38bb5217d5dc3b7ee25125"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/two-episodes-reset.stderr.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 274,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/recipes/two-episodes-reset.stdout.log",
+      "root": "R",
+      "sha256": "6871c3d7c8435f0dd0fc51416f17fe562b09c965f4341590172f9d30d1df974a"
+    },
+    {
+      "bytes": 6392,
+      "path": "runs/pw04-step1/nyx-store-decorator-Nf3c19dr/standalone-lanes/run-lanes.py",
+      "root": "R",
+      "sha256": "3f9d300ddee730e785090f0c65570d21be1abff49395617760497d362a26bbf3"
+    }
+  ],
+  "scope": "Standalone named local service, current oracle and sizing checks, six independently observed CPU Adam cases, and six standalone lane recipes on 8d. These controls overlap with cold/broad selections."
+}

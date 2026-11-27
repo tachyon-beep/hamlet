@@ -6,7 +6,7 @@
     "sha256": "778eb89176aced5619cb4978bca1585b79d574676967674be800c64770056129"
   },
   "chain_semantics": "Natural publication-label order; links authenticate exact checkpoint bytes, not inferred Git ancestry or current-source equivalence. Missing wave labels are not synthesized.",
-  "current_local_candidate": "3e7f1755d0f23a162382ffb44cc292bdf1e16823",
+  "current_local_candidate": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
   "entries": [
     {
       "artifact_checks": {
@@ -2191,14 +2191,54 @@
         "sha256": "900ae19a06ff7757176398a469aa865dccbe6d944bc968b2718367660ef9a605"
       },
       "publication": "Local evidence record. New-source remote CI remains open."
+    },
+    {
+      "id": "wave35-wip-31",
+      "manifest": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-31.json",
+        "bytes": 686614,
+        "sha256": "301f01b9a50e6d2b1722269c856ae0fb5e4c217fce30d725da44c84f802de3b7"
+      },
+      "previous_record": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-30.json",
+        "sha256": "f3c1193a7d961c0e886ac1639b59e11c14f984e290b6e3639c2b8a3fcffc6924"
+      },
+      "previous_catalog_entry": "wave35-wip-30",
+      "identity": {
+        "evidence_base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+        "evidence_candidate_tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+        "execution_subtrees": {
+          ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+          "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+          "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+          "src": "30a9a54410cf5fdc9d0ee3dbd1172fc67a41d3fb",
+          "tests": "48a00b09c44e0a2aaaf34226f56aa2a040927f3a"
+        }
+      },
+      "status": "Independent PW04 HOLD. Bounded WIP31 evidence publication.",
+      "packet": "R178 records three passing focused cases, 15 verified cold jobs and a broad CPU run with 11,427 passed, 28 skipped and 89.35% coverage on 8d457a1. The defaults guard failed at 602 against 600. The standing CPU run was in progress at the evidence freeze. Seven formal CUDA duties and PW04 remain open.",
+      "round": 178,
+      "receipt_pointer": "#/receipt",
+      "package_accounting": {
+        "qualified": 28,
+        "remaining": 38,
+        "total": 66
+      },
+      "qualified_progress": "28 qualified / 38 remaining / 66 original packages",
+      "selection_plan": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-31/selection-plan.json",
+        "bytes": 685885,
+        "sha256": "a810d604a544d5793294798a5077e9f12b9dc551537cfa6f44035cbac8195c05"
+      },
+      "publication": "Local evidence record. New-source remote CI remains open."
     }
   ],
   "latest_verified_remote_publication_at_assembly": "wave35-wip-28",
   "current_checkpoint": {
-    "path": "docs/remediation/bac/evidence/wave35-wip-30.json",
-    "bytes": 343125,
-    "sha256": "f3c1193a7d961c0e886ac1639b59e11c14f984e290b6e3639c2b8a3fcffc6924",
-    "candidate_tree": "3e7f1755d0f23a162382ffb44cc292bdf1e16823",
+    "path": "docs/remediation/bac/evidence/wave35-wip-31.json",
+    "bytes": 686614,
+    "sha256": "301f01b9a50e6d2b1722269c856ae0fb5e4c217fce30d725da44c84f802de3b7",
+    "candidate_tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
     "publication": "Local evidence record. New-source remote CI remains open."
   },
   "latest_verified_remote_commit_at_assembly": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d"

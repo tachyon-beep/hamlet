@@ -1,0 +1,24 @@
+{
+  "reviewer": "independent Astra",
+  "subject_sha256": "21e62743888a20905438de233ad0666e18ffbde1ab1d9f45acecbd8cfd9026d7",
+  "subject_bytes": 7954,
+  "tree": "c02eb64bc70ac8f220ca189c199e3717f35fbf2e",
+  "decision": "request_repair",
+  "scope": "Healthy recurrent serialization only, uniform and prioritized. No package, H1/H2, exclusive host or cold construction qualification.",
+  "integrity": "All 23 reference digests and sizes matched. Git tree delta lists exactly the four declared files. Existing descriptor entries are unchanged in the patch. Shared replay_contract local wrapper inspected as fifth source.",
+  "tests": [
+    "JUnit independent parse: first 281 cases, five named cold child failures; second 281 cases zero failures. Retry overlaps first.",
+    "Independent trial source execution: pytest test_replay_cuda_activation.py -k 'sequence or manifest' with clean addopts: 3 passed, 66 deselected."
+  ],
+  "physical": "Both submitted families on matching two named UUIDs, current ordinal 0, storage cuda:1. Serialization completion [] at baseline and [1] in trial with equal ambient hashes before and after. Raw report verification only.",
+  "edge_probes": [
+    "Empty CPU owner serialized empty episodes. Synthetic staged-only CUDA:4 tensor metadata was excluded as expected. Nested retained mapping/list metadata selected ordinal 4; actual serialization raised RuntimeError on reviewer host without GPUs before body. Wrong-device physical failure paths unqualified."
+  ],
+  "finding": {
+    "severity": "blocking",
+    "location": "sequential_replay_buffer.py:411,553",
+    "mechanism": "A public store_episode accepts a torch.Tensor subclass. The detach/to/clone ownership copy preserves its type. serialize executes its override and exports a subclass instance. Inventory also evaluates its overridable device property before admission. Therefore the descriptor's owned payload and ambient RNG assumptions do not follow from canonical owner identity.",
+    "repro": "CPU owner capacity 8. Marker(torch.Tensor) overrides detach to append 1 and delegate to super. Store two valid rows with observations=torch.ones((2,1)).as_subclass(Marker), long actions, float rewards, bool dones and float next_observations. Clear markers after store, serialize. Observed markers [1], serialized observations type Marker. No manual internal mutation in this reproduction.",
+    "repair": "Enforce callback-free concrete payloads before invoking tensor or container methods on the serialization path, including inventory. Cover public ingestion, configured sequence paths, and foreign nested/archive payloads with tests."
+  }
+}

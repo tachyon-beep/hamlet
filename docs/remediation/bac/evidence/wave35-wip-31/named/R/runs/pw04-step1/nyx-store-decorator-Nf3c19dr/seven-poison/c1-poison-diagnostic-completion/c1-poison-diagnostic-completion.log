@@ -1,0 +1,11 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+rootdir: /home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source
+configfile: pyproject.toml
+plugins: asyncio-1.4.0, hypothesis-6.165.3, cov-7.1.0, anyio-4.14.2, xdist-3.8.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 1 item
+
+tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py . [100%]
+
+============================== 1 passed in 2.09s ===============================

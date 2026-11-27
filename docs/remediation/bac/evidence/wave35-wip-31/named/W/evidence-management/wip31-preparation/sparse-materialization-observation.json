@@ -1,0 +1,13 @@
+{
+  "candidate_tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 583,
+      "path": "runs/pw04-step1/wip31-r178-38ofy7c2/sparse-physical-observation.json",
+      "root": "R",
+      "sha256": "5de7ef0760f387b9f123d3499e56d97a1fd89e54f241add9b0459b511049648a"
+    }
+  ],
+  "scope": "Physical source-root inventory confirmed that zero of the 133,671 skipped historical evidence paths were materialized at observation. Executed application and fixture hashes are independently bound."
+}

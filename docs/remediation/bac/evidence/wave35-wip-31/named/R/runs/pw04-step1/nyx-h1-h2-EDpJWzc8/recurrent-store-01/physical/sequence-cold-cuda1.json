@@ -1,0 +1,54 @@
+{
+  "scope": "Real canonical store, with explicit public selector assignment after cold CPU construction. Not a production CUDA-constructor pass.",
+  "tree": "33961b0d4e3205f9f4ac22a71d3ebfb9327c0772",
+  "manifest": "d6e735802866abe82774f71b969a4785cd76d727010a64223dac65245c4b5053",
+  "source": "4673b16b668f63ecd4e55c9f54e9dd19f8211a39a86f7008d24b602b7ea728f7",
+  "probe": "11b086a99a4610a1a63240636a9fe0303bf64ef8f1e6502564c9cdbef0ce3701",
+  "family": "sequence",
+  "selector": "cuda:1",
+  "index": 1,
+  "pid": 1269734,
+  "birth": "124093811",
+  "first": [
+    [
+      "init",
+      null
+    ],
+    [
+      "synchronize",
+      1
+    ]
+  ],
+  "later": [
+    [
+      "synchronize",
+      1
+    ]
+  ],
+  "currency_delta": 1,
+  "stale": true,
+  "warm_valid": true,
+  "rows": [
+    [
+      1.0
+    ],
+    [
+      2.0
+    ],
+    [
+      3.0
+    ]
+  ],
+  "member_after_store": [],
+  "real_uuid": "d5b931ca-445e-0e51-004f-ead3b68d6ece",
+  "ambient_before": [
+    "e21541822fcb9e9982318511078d8e85af664a93495afff4237c5160ffc6701a",
+    "77470c916e0db2624de35f983302c5daac92b45d06d6431e57f034adab1fb823",
+    "f46caa03266885470b0602c2d49ba2eb362ed150fba792d8358a4f5006a0a2e0"
+  ],
+  "ambient_after": [
+    "e21541822fcb9e9982318511078d8e85af664a93495afff4237c5160ffc6701a",
+    "77470c916e0db2624de35f983302c5daac92b45d06d6431e57f034adab1fb823",
+    "f46caa03266885470b0602c2d49ba2eb362ed150fba792d8358a4f5006a0a2e0"
+  ]
+}

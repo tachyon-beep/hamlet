@@ -1,0 +1,36 @@
+{
+  "attempt_id": "golden-compile-03",
+  "case_id": "tests/test_townlet/integration/test_golden_path_smoke.py::test_compile_l0_0_minimal_no_cache",
+  "contract": {
+    "bytes": 1438,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/golden-compile-03/required-cases-contract.json",
+    "sha256": "bf7f4355101342356dd99c6854d5f5a3575a0bcf6b8f86277d9944c4a6bbd937"
+  },
+  "evidence_class": "cpu",
+  "job_id": "golden-compile",
+  "kind": "obligation-evidence",
+  "obligation_id": "required-cases",
+  "obligation_kind": "required-cases",
+  "payload": {
+    "bytes": 2900,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/common-97402637205cbc5e4724dcbdf0d4ca96d748711a60fca2f8879543c703b2874d-payload.json",
+    "sha256": "7c710abbcb78ad7c504146d4a7db5e6e7b5dc15257952bae86c42d572dd73c7c"
+  },
+  "producer_process": {
+    "bytes": 71600,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/process-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-start.json",
+    "sha256": "09d45977d3a595056461f099ab45520b091e868044c6b631a4633a25d996a1d6"
+  },
+  "related_attempts": [],
+  "schema": "bac-hardware-v1",
+  "spec": {
+    "bytes": 10711,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/capture-golden-compile-03/spec.json",
+    "sha256": "19ffb5be83b0497d5a17e59cd2a2cdcff95d5df306d33773690d8a55d50c38e2"
+  },
+  "validator": {
+    "bytes": 158188,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/.superpowers/hardware-tools/verify_bac_hardware_v1.py",
+    "sha256": "f0aa44ffbd7fa0870a54904ce3bc8245fea29a6d59a17ba3b256ec1365c6fb5f"
+  }
+}

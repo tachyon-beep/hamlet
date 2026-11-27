@@ -1,0 +1,74 @@
+{
+  "role": "terminal",
+  "producer": "/root/checkpoint",
+  "reviewer": "/root/astra_publication",
+  "independent": true,
+  "scope": "R178 exact three-case primary runtime and declared components with actual source-specific identities. Original PW04 package remains HOLD.",
+  "reviewed_subject": [
+    {
+      "bytes": 311374,
+      "path": "wave35/WIP31-QUALIFICATION-SUBJECT-v1.json",
+      "root": "W",
+      "sha256": "6dcb88a16a3a58d06ae926ccb70ac346b99b1e37992e590b0cb0b9d367c90f45"
+    },
+    {
+      "bytes": 234342,
+      "path": "wave35/r178-candidate.json",
+      "root": "W",
+      "sha256": "e6a2bf1fdff8e506dacf0585dfd4a3eb58366a9b655e272c4e6b819f84ac9271"
+    },
+    {
+      "bytes": 19374,
+      "path": "wave35/WIP31-CHECKPOINT-CONTRACT-v1.json",
+      "root": "W",
+      "sha256": "1de20c488a2524bddcecec4012963b211d855afdbf4ca903430483b6e0257865"
+    }
+  ],
+  "disposition": "Accept bounded R178 evidence for checkpoint selection. PW04 remains HOLD. Original package accounting remains 28 qualified, 38 remaining, 66 total.",
+  "independence_basis": "Independently checked frozen bytes, source/index, runtime witnesses and raw JUnit. I authored the two earlier bounded demo-save component reviews. I did not produce the terminal subject, contract, evidence selection or qualifying execution.",
+  "audit": {
+    "candidate_tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+    "head_tree": "f437b8f460c15e49768622d2c3e4a89e617d1cbf",
+    "primary": "Attempt 1 refused before pytest. Attempt 2 records three distinct CPU recurrent-store cases, one controller/import PID and birth tick, zero workers, all passed. Scope is limited to the exact selected cases.",
+    "manifest_group_sizes": {
+      "source_files": 1044,
+      "configs": 573,
+      "artifacts": 13
+    },
+    "component_receipts": 18,
+    "verified_selection_inputs": 1003,
+    "source_specific_suite_evidence": {
+      "ff8b245b0b54d05bcc68dd610da6df25a2accf86": {
+        "broad": {
+          "passed": 11414,
+          "skipped": 28
+        },
+        "standing-cpu": {
+          "passed": 11420,
+          "skipped": 30
+        }
+      },
+      "c2bb5d689691b147b8b7cb45f413581a42bae74a": {
+        "broad": "no process start receipt in named candidate directory at freeze",
+        "standing-cpu": "no process start receipt in named candidate directory at freeze"
+      },
+      "8d457a189cd27aee5f55960b032ae5f9ccf78ed7": {
+        "broad": {
+          "passed": 11427,
+          "skipped": 28
+        },
+        "standing-cpu": "started; terminal result missing at freeze"
+      }
+    },
+    "prior_failures": "Preserve the prior access-mode finding and same-owner successor scope, prior defaults refusals, the integrated defaults ratchet failure, historical differential disagreements and eight unresolved native cold CUDA construction cases on 33961b0. Missing or in-progress attempts at freeze supply no terminal credit.",
+    "accounting": "CPU selections overlap. No cross-tree credits, additive test totals, package acceptance or hardware qualification.",
+    "remaining": [
+      "Adjudicate PW04 with independent bounded review and complete remaining technical findings on their respective source trees.",
+      "Complete any outstanding exact-source broad and standing verification. Preserve coverage and per-case overlap independently for each candidate and selection.",
+      "Resolve or explicitly adjudicate previously recorded historical differential disagreements. Formal seven-duty hardware qualification requires a host-enforced exclusive interval, actual source/process custody and independent terminal verification.",
+      "Correct the 602/600 whitelisted defaults ratchet on the integrated 8d candidate and rerun all six individual guards on the new exact tree. The earlier reviewed cleanup passed only at its own source.",
+      "Eight retained native cold recurrent-CUDA construction cases on 33961b0 remain unresolved; the 18 passes and later selector-assignment seam do not cover them. Keep 33961b0 withheld and obtain a separate disposition for any ongoing sample/prepare packet.",
+      "Complete the 38 remaining original packages, final slow and learning gates, full release review, remote source identity and CI."
+    ]
+  }
+}

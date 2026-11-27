@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="31" time="82.966" timestamp="2026-11-28T05:10:53.408781+11:00" hostname="nyx"><testcase classname="tests.test_townlet.unit.demo.test_runner_seeding" name="test_runner_init_seeds_every_stream_from_training_config" time="1.194" /><testcase classname="tests.test_townlet.unit.demo.test_runner_seeding" name="test_checkpoint_carries_the_seed" time="3.583" /><testcase classname="tests.test_townlet.unit.demo.test_runner_seeding" name="test_checkpoint_save_requires_initialized_components_before_flushing" time="0.942" /><testcase classname="tests.test_townlet.unit.demo.test_runner_seeding" name="test_checkpoint_load_requires_initialized_components_even_without_files" time="0.726" /><testcase classname="tests.test_townlet.unit.demo.test_runner_seeding" name="test_runner_load_refuses_outer_schema_change_before_mutation[missing]" time="1.698" /><testcase classname="tests.test_townlet.unit.demo.test_runner_seeding" name="test_runner_load_refuses_outer_schema_change_before_mutation[unknown]" time="1.770" /><testcase classname="tests.test_townlet.unit.demo.test_runner_seeding" name="test_runner_refuses_malformed_curriculum_before_population_mutation" time="2.953" /><testcase classname="tests.test_townlet.unit.demo.test_runner_seeding" name="test_checkpoint_publication_survives_interrupted_save" time="2.189"><failure message="RuntimeError: Database connection is closed. Cannot perform database operations after close() has been called. Create a new DemoDatabase instance.">tmp_path = PosixPath('/tmp/pytest-of-john/pytest-642/test_checkpoint_publication_su0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x70f5ee63c950&gt;
+
+    def test_checkpoint_publication_survives_interrupted_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -&gt; None:
+        from townlet.training.checkpoint_utils import verify_checkpoint_digest
+    
+        with _make_runner(tmp_path) as producer:
+            producer.run()
+            path = producer.checkpoint_dir / "checkpoint_ep00007.pt"
+            sidecar = path.with_suffix(".pt.sha256")
+            original = path.read_bytes(), sidecar.read_bytes()
+            timestamp = producer._last_native_checkpoint["timestamp"]
+            producer._last_native_checkpoint["timestamp"] = timestamp + 1
+    
+            def interrupt(*args, **kwargs):
+                raise OSError("injected serialization interruption")
+    
+            with monkeypatch.context() as patch:
+                patch.setattr(torch.Tensor, "__reduce_ex__", interrupt)
+                with pytest.raises(OSError, match="serialization interruption"):
+                    producer.save_checkpoint()
+                assert (path.read_bytes(), sidecar.read_bytes()) == original
+                assert verify_checkpoint_digest(path)
+                assert torch.load(path, weights_only=False)["timestamp"] == timestamp
+                fresh = tmp_path / "fresh"
+                fresh.mkdir()
+                patch.setattr(producer, "checkpoint_dir", fresh)
+                with pytest.raises(OSError, match="serialization interruption"):
+                    producer.save_checkpoint()
+                assert list(fresh.iterdir()) == []
+    
+            replace = Path.replace
+    
+            def refuse_payload(staged, target):
+                if target == path:
+                    raise OSError("injected publication interruption")
+                return replace(staged, target)
+    
+            with monkeypatch.context() as patch:
+                patch.setattr(Path, "replace", refuse_payload)
+                with pytest.raises(OSError, match="publication interruption"):
+                    producer.save_checkpoint()
+            assert (path.read_bytes(), sidecar.read_bytes()) == original
+&gt;           producer.save_checkpoint()
+
+tests/test_townlet/unit/demo/test_runner_seeding.py:193: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/demo/runner.py:583: in save_checkpoint
+    self.db.set_system_state("last_checkpoint", str(checkpoint_path))
+src/townlet/demo/database.py:51: in call
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/demo/database.py:593: in set_system_state
+    self._ensure_open()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;townlet.demo.database.DemoDatabase object at 0x70f5ee663550&gt;
+
+    def _ensure_open(self):
+        """Ensure database connection is open.
+    
+        Raises:
+            RuntimeError: If database connection is closed
+        """
+        if self._closed:
+&gt;           raise RuntimeError(
+                "Database connection is closed. Cannot perform database operations "
+                "after close() has been called. Create a new DemoDatabase instance."
+            )
+E           RuntimeError: Database connection is closed. Cannot perform database operations after close() has been called. Create a new DemoDatabase instance.
+
+src/townlet/demo/database.py:488: RuntimeError</failure></testcase><testcase classname="tests.test_townlet.unit.demo.test_runner_vfs_hash" name="test_runner_checkpoint_vfs_hash_mismatch[False]" time="2.090" /><testcase classname="tests.test_townlet.unit.demo.test_runner_vfs_hash" name="test_runner_checkpoint_vfs_hash_mismatch[True]" time="1.903" /><testcase classname="tests.test_townlet.unit.demo.test_runner_vfs_hash" name="test_both_checkpoint_consumers_call_the_shared_identity_guard" time="3.897" /><testcase classname="tests.test_townlet.unit.demo.test_runner_vfs_hash" name="test_runner_requires_checkpoint_digest_before_pickle_load" time="1.898" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_serving_refuses_population_version_five_before_network_load" time="4.022" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_serving_path_accepts_matching_checkpoint" time="2.456" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_completed_view_serves_successive_world_episodes[feedforward]" time="2.357" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_completed_view_serves_successive_world_episodes[dueling]" time="2.918" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_completed_view_serves_successive_world_episodes[token_set]" time="2.609" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_completed_view_serves_successive_world_episodes[recurrent]" time="3.021" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_serving_path_uses_canonical_top_level_epsilon" time="2.473" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_serving_path_refuses_filename_payload_episode_mismatch_before_mutation" time="2.647" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_serving_path_refuses_outer_schema_change_before_mutation[missing]" time="3.867" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_serving_path_refuses_outer_schema_change_before_mutation[unknown]" time="2.456" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_serving_path_refuses_incomplete_population_payload_before_mutation" time="2.517" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_serving_path_refuses_malformed_curriculum_before_network_mutation" time="2.497" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_serving_path_refuses_network_action_shape_mismatch_before_mutation" time="2.529" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_serving_path_rejects_checkpoint_from_mutated_universe" time="3.489" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_dimension_checks_provably_cannot_catch_a_universe_swap" time="1.761" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_viewer_selection_between_training_ticks_preserves_next_checkpoint" time="8.500" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_spawned_viewer_startup_preserves_training_rng" time="5.222" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_unified_server_raises_when_inference_server_never_starts" time="0.024" /><testcase classname="tests.test_townlet.integration.test_live_inference_checkpoint_identity" name="test_serving_path_rejects_wrong_format_version" time="2.457" /></testsuite></testsuites>

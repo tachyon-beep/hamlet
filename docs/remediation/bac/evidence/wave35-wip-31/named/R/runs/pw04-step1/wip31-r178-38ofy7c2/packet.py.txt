@@ -1,0 +1,103 @@
+from pathlib import Path
+import importlib.util,json,os,re,sys
+from collections import Counter
+from run import stage,r,source_dir,w,q,live_w,write,read,cp,digest,source,now
+p=stage.parent
+gpu=p/"nyx-reviewed-integration-8O30rV3d"
+b6=p/"nyx-store-integrated-231A2Dtx"
+latest=source_dir
+owners=p/"nyx-h1-h2-EDpJWzc8"
+previous=p/"wip30-r177-8278T2JM"
+tree=lambda d:read(d/"candidate.json")["candidate_tree"]
+roots={"W":w,"Q":q,"R":r}
+chain=r/"docs/remediation/bac/evidence/checkpoint-chain.json"
+tool_src=live_w/"evidence-management/bac_checkpoint_contract.py"
+s=importlib.util.spec_from_file_location("selector",tool_src)
+tool=importlib.util.module_from_spec(s)
+s.loader.exec_module(tool)
+mp=w/"wave35/r178-candidate.json"
+work=w/"evidence-management/wip31-preparation"
+def ref(f):
+    f=f.resolve(strict=True)
+    for k,t in roots.items():
+        if f.is_relative_to(t):return {"root":k,"path":str(f.relative_to(t)),"bytes":f.stat().st_size,"sha256":digest(f)}
+    raise ValueError(f)
+def path(x):return roots[x["root"]]/x["path"]
+def exact(f,x):
+    a=ref(f)
+    assert x["sha256"]==a["sha256"] and x.get("bytes",a["bytes"])==a["bytes"],(f,x)
+    return a
+def links(data):
+    if isinstance(data,dict):
+        if isinstance(data.get("path"),str) and re.fullmatch("[0-9a-f]{64}",str(data.get("sha256",""))):yield data
+        for v in data.values():yield from links(v)
+    if isinstance(data,list):
+        for v in data:yield from links(v)
+def onehop(files):
+    added=[]
+    excluded=[]
+    for f in files:
+        if f.suffix!=".json":continue
+        for item in links(read(f)):
+            name=item["path"]
+            options=[Path(name)] if Path(name).is_absolute() else [f.parent/name,f.parent.parent/name,f.parent/"source"/name,r/name,p/name]
+            found=next((v for v in options if v.is_file() and digest(v)==item["sha256"]),None)
+            if not found:raise ValueError((f,name))
+            binding=exact(found,item)
+            if found.name.startswith("ffmpeg-linux-"):
+                excluded.append(dict(binding,reason="Third-party standalone executable for the separate optional video observation. Bytes were rehashed; this checkpoint makes no video component claim."))
+            else:added.append(found)
+    return added,excluded
+def components(n,ct,scope,initial,expand=()):
+    more,ex=onehop(expand)
+    inputs=sorted(set(f.resolve() for f in [*initial,*expand,*more]))
+    obj={"candidate_tree":ct,"scope":scope,"named_inputs":[ref(f) for f in inputs],"external_or_out_of_scope":ex}
+    f=work/(n+".json")
+    if f.exists():assert read(f)==obj,f
+    else:write(f,obj)
+    return dict(ref(f),scope=scope,candidate_tree=ct)
+def files(d):
+    return sorted(x for x in d.iterdir() if x.is_file() and not x.is_symlink())
+def subtree_files(d):
+    if not d.is_dir():return []
+    return sorted(f for f in d.rglob("*") if f.is_file() and not f.is_symlink() and "__pycache__" not in f.parts and len(f.relative_to(d).parts)<5 and f.suffix in (".json",".log",".xml",".py",".csv",".sh",".txt",".patch",".md"))
+def component_dir(d,sc):
+    ff=[f for f in files(d) if f.suffix in (".json",".log",".xml",".py",".patch",".sh",".md")]
+    raw=ff+[f for name in ("red","physical","fresh-matrix") for f in subtree_files(d/name)]
+    candidates=[f for f in ff if f.name in ("review-subject.json","integration-subject.json","astra-review.json","seal.json")]
+    ct=tree(d) if (d/"candidate.json").is_file() else read(d/"seal.json")["candidate_tree"]
+    return components(d.name,ct,sc,raw,candidates)
+def static_components():
+    work.mkdir(exist_ok=True)
+    cs=[]
+    for name,sc in [
+      ("nyx-runner-save-owner-5baiyhrN","Initial save-owner review requested changes. Prior file permission modes during checkpoint publication remained a real defect."),
+      ("nyx-runner-access-zgCDJexF","Reviewed ordinary same-owner POSIX demo publication. Preserve prior permission tests and the bounded access model."),
+      ("recurrent-packet-01","First recurrent packet review requested repair; its evidence stays at this original source."),
+      ("recurrent-packet-02","Second recurrent packet review requested repair before integration."),
+      ("recurrent-packet-03","Approved bounded recurrent serialization component on its exact private source. Cold CUDA owner construction and native store completion remain open."),
+      ("integrated-b6-sequence-04","Bounded physical integration, controller ownership and lifetime controls. Actual real-device diagnostics were executed without exclusive allocation."),
+      ("recurrent-store-01","Withheld independent review of 33961b0. Preserve 18 earlier positive matrix cases and eight unresolved native cold-CUDA construction failures (sequence and sequence-PER, cuda and cuda:1, store and prepare)."),
+      ("recurrent-store-02","Bounded store-route repair approved on c3bb8e96. Its predecessor matrix remains attached to 33961b0. Selector-assignment test seam and direct cold constructor behavior have distinct scope."),
+      ("replay-defaults-X8J9FVXo","Independent review of scoped replay defaults cleanup; include observed prior defaults failures and updated process outputs.")]:
+       d=(p/name) if (p/name).is_dir() else owners/name
+       cs.append(component_dir(d,sc))
+    defaults=p/"nyx-integrated-b6-eIZIQy84/ci-static"
+    ff=[defaults/"defaults.json",defaults/"defaults.log",gpu/"ci-static/defaults.json",gpu/"ci-static/defaults.log"]
+    for f in ff[::2]: assert digest(f.with_suffix(".log"))==read(f)["log_sha256"] and read(f)["exit_code"]==1
+    cs.append(components("prior-defaults-refusals",tree(gpu),"Observed nonzero defaults exits on b4e and ff8b independently, before the defaults repair. Each log retains the exact source tree.",ff))
+    golden=gpu/"golden-compile-03-assessment.json"
+    term=Path(read(golden)["terminal"]["path"])
+    extra=subtree_files(Path(str(term)+".components"))
+    cs.append(components("nyx-cpu-golden",tree(gpu),"Independent P4 for one Nyx CPU golden compile on ff8b under the measured grant and exact process custody; retains earlier unsuccessful attempts.",[gpu/"candidate.json",*extra],[golden,term]))
+    delta=[latest/"astra-review.json",latest/"candidate-delta.json",latest/"dependency-locality.json"]
+    sel=[*files(latest/"cuda-skipped-selection"),*files(latest/"direct-fault-controls-02"),*files(latest/"direct-fault-controls")]
+    sel += [f for f in files(latest) if f.name in ("primary-cpu.log","primary-cpu.xml","post-poison-physical.log","post-poison-physical.xml","recurrent-store-physical.log","recurrent-store-physical.xml","environment-verified.json","candidate.json")]
+    sel += [f for f in subtree_files(latest/"seven-poison") if "objects" not in f.parts]
+    cs.append(components("corrected-recurrent-decorator",tree(latest),"Independent exact two-line derivative of c2bb5d6 correcting recurrent decorators; restores module import. Native CPU, physical CUDA store controls, post-poison controls and formerly CPU-skipped cases use this actual 8d457a1 candidate. No exclusive lease or full package disposition.",sel,delta))
+    cs.append(components("sparse-checkout-execution",tree(latest),"All 1,044 source paths, 573 configurations and 13 protected artifacts hash verified. The checkout's 133,671 skip-worktree paths reside under the historical evidence directory. Their absence in the checkout means a literal all-files scoping claim must disclose the sparse source.",[stage/"sparse-paths.json",mp,w/"wave35/r178-fixture-resource-preflight.json",latest/"candidate-delta.json",latest/"candidate.json"]))
+    return cs
+if __name__=="__main__":
+    cs=static_components()
+    write(stage/"settled-components.json",cs)
+    print(len(cs),[(c["path"],len(read(path(c))["named_inputs"])) for c in cs])

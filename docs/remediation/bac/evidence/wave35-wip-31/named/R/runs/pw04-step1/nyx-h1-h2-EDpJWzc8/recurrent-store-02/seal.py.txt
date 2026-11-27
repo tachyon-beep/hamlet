@@ -1,0 +1,74 @@
+"""Verify the dated review, exact patches, matched physical refusals and the successor's owner checks."""
+from pathlib import Path
+import ast,hashlib,json,subprocess
+from xml.etree import ElementTree as ET
+
+p=Path(__file__).resolve().parent; d=p.parent; old=d/'recurrent-store-01'; src=p/'source'
+tree='c3bb8e96ba6f33bbbde0add9a40bb88b3151b768'; prev='33961b0d4e3205f9f4ac22a71d3ebfb9327c0772'; base='baf439523173c5b7ce6fa2e726c7afba454ffe31'
+refs={}
+def ref(path):
+    raw=path.read_bytes(); digest=hashlib.sha256(raw).hexdigest()
+    refs[str(path.relative_to(d))]=dict(bytes=len(raw),sha256=digest)
+    return digest
+def obj(path): ref(path);return json.loads(path.read_bytes())
+def git(*args): return subprocess.check_output(['git','-C',str(src),*args])
+def suite(path,count,failed=0):
+    ref(path);ref(path.with_suffix('.log')); nodes=ET.parse(path).findall('.//testcase')
+    failures=[n.get('name') for n in nodes if n.find('failure') is not None]
+    assert len(nodes)==count and len(failures)==failed and all(n.find('error') is n.find('skipped') is None for n in nodes)
+    return dict(tests=count,passed=count-failed,failed=failures)
+assert tree==git('write-tree').decode().strip() and not git('diff')
+assert git('diff','--binary',prev,tree)==(p/'repair.patch').read_bytes()
+assert git('diff','--binary',base,tree)==(p/'store.patch').read_bytes()
+assert ref(p/'repair.patch')=='dfbfd553e09b1ef7ad91037f34dc071eb5e09d13b72ace281a4328bab7fa92ba' and ref(p/'store.patch')=='1e1f3d7b3ec6733472cf65ec68b0bf96444cee3abc0aba589034719c7a47cece'
+assert ref(old/'review-subject.json')=='d0935225f63e5662e928f3da4050bcee06623047607cfbef9ff2023b3304d33b'
+assert ref(old/'astra-review.json')=='e5ce2393ce54688264405dbb622dd284bab352f7ef8c240653d1f3401e780ce4'
+m=obj(p/'candidate.json'); mref=ref(p/'candidate.json'); prior_manifest=obj(old/'candidate.json'); prior_ref=ref(old/'candidate.json')
+assert m['candidate_tree']==tree and prior_manifest['candidate_tree']==prev
+names=git('diff','--name-only',prev,tree).decode().splitlines(); assert len(names)==2
+for name in names: assert ref(src/name)==m['source_files'][name]
+assert (p/'red/test_replay_cuda_activation.py').read_bytes()==(src/'tests/test_townlet/regressions/bac/test_replay_cuda_activation.py').read_bytes()
+ref(p/'red/test_replay_cuda_activation.py')
+ref(p/'mapping-boundary.py')
+for f in (p/'run-cpu.sh', p/'source-tree',p/'ruff.log', p/'black.log',p/'mypy.log',Path(__file__)):ref(f)
+assert 'no issues found' in (p/'mypy.log').read_text() and 'All checks passed' in (p/'ruff.log').read_text()
+suites=dict(previous=suite(p/'red/focus.xml',8,4),focus=suite(p/'focus.xml',8),cpu=suite(p/'cpu-01.xml',1377),physical=suite(p/'physical/real-store.xml',8))
+observations={}
+for selector in ('cpu','cuda1'):
+    for role in ('red','physical'):
+        file=p/role/('mapping-'+selector+'.json'); record=obj(file);ref(file.with_suffix('.log'))
+        assert record['tree']==(prev if role=='red' else tree) and record['manifest']==(prior_ref if role=='red' else mref)
+        assert record['source']==(prior_manifest if role=='red' else m)['source_files']['src/townlet/training/sequential_replay_buffer.py']
+        assert record['probe']==ref(p/'mapping-boundary.py')
+        assert record['valid_view_row_count']==3 and record['valid_view_storage']==('cpu' if selector=='cpu' else 'cuda:1')
+        for c in record['cases']:
+            assert c['rows']==c['managed_completions']==0
+            assert c['ops']==(['aten.unbind.int']*(1 if c['boundary']=='planning' else 2) if role=='red' else [])
+        assert len(record['cases'])==4
+        observations[(role+'-'+selector)]={c['layout']+'-'+c['boundary']:c['ops'] for c in record['cases']}
+        if selector=='cuda1': assert len(set(record['physical']))==2
+for name,expected in [('evicted',[1]),('tail',[0,1]),('priority',[0,1]),('untouched',[1]),('bad-flags',[]),('truncated-prefix',[0])]:
+    f=p/'physical'/(name+'.json');r=obj(f);ref(f.with_suffix('.log'))
+    assert r['tree']==tree and r['manifest']==mref and r['probe']==ref(old/'retained-scope.py') and r['completed']==expected
+f=p/'physical/failure.json';r=obj(f);ref(f.with_suffix('.log'));assert r['tree']==tree and r['manifest']==mref and r['probe']==ref(old/'failed-store.py')
+assert r['real_sync']==[0,1] and r['quarantined'] and r['healthy_peer_refused'] and r['peer_rows']==0
+for family in ('sequence','sequence-per'):
+    for selector in ('cuda','cuda1'):
+        f=p/'physical'/(family+'-cold-'+selector+'.json');r=obj(f);ref(f.with_suffix('.log'))
+        assert r['tree']==tree and r['manifest']==mref and r['probe']==ref(old/'cold-store.py')
+        assert r['stale'] and r['currency_delta']==1 and r['warm_valid'] and r['ambient_before']==r['ambient_after']
+prior_subject=obj(old/'review-subject.json')
+assert prior_subject['fresh_pass']==18 and len(prior_subject['fresh_pending'])==8
+path='src/townlet/training/sequential_replay_buffer.py'
+def factory_source(root):
+    data=(root/path).read_text()
+    cls=next(t for t in ast.parse(data).body if isinstance(t,ast.ClassDef) and t.name=='SequentialReplayBuffer')
+    return {fn.name:hashlib.sha256(ast.get_source_segment(data,fn).encode()).hexdigest() for fn in cls.body if isinstance(fn,ast.FunctionDef) and fn.name in ('__init__','for_replay','for_prioritized_replay')}
+factories=factory_source(src);assert factories==factory_source(old/'source') and len(factories)==3
+record=dict(base_tree=base,reviewed_previous_tree=prev,target_tree=tree,changed_against_reviewed_predecessor=names,
+    scope='Repair malformed recurrent episode mappings before iteration, preserving retained ownership of valid dictionaries and read-only views. No primary source edits or package acceptance.',
+    tests=suites,observations=observations,unchanged_constructor_and_factory_hashes=factories,
+    prior_matrix={'tree':prev,'pass':18,'unresolved_native_cuda_constructor_cases':prior_subject['fresh_pending']},
+    limits=['Fresh physical bootstrap probes use a deliberate selector-assignment seam; genuine CUDA cold construction remains open. The 26-case matrix belongs exclusively to the named predecessor; its constructor and factory methods are byte-identical.', 'No exclusive device lease or formal H1–H12/package disposition. Public callback-backed mapping inputs are outside the documented concrete-dictionary contract.'],references=refs)
+with (p/'review-subject.json').open('x') as out:json.dump(record,out,indent=2,sort_keys=True);out.write('\n')
+print(ref(p/'review-subject.json'))

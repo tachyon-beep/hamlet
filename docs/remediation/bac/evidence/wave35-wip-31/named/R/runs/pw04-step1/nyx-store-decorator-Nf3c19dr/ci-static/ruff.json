@@ -1,0 +1,16 @@
+{
+  "tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+  "manifest_sha256": "e6a2bf1fdff8e506dacf0585dfd4a3eb58366a9b655e272c4e6b819f84ac9271",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/.venv/bin/ruff",
+    "check",
+    "."
+  ],
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source",
+  "start": "2026-11-27T18:41:17.180954+00:00",
+  "end": "2026-11-27T18:41:17.238750+00:00",
+  "pid": 12,
+  "exit_code": 0,
+  "log_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+  "template_sha256": "e83dadeb7ccd6f3dc18be739313849ede464a49c7b468df3a943aff77efba0c7"
+}

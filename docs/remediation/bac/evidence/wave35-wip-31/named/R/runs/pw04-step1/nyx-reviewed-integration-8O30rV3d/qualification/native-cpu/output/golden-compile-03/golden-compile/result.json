@@ -1,0 +1,217 @@
+{
+  "attempt_id": "golden-compile-03",
+  "collected_ids": [
+    "tests/test_townlet/integration/test_golden_path_smoke.py::test_compile_l0_0_minimal_no_cache"
+  ],
+  "command": {
+    "bytes": 2675,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/command.json",
+    "sha256": "4625e90431ceb6b33723e59516a9910377de95c8df0d13fe3be151ba72145f4d"
+  },
+  "disposition": "successful",
+  "elapsed_ns": {
+    "reason": "",
+    "state": "measured",
+    "value": 15305338824
+  },
+  "end": {
+    "reason": "",
+    "state": "measured",
+    "value": "2026-11-27T18:26:14.243208Z"
+  },
+  "exit_code": 0,
+  "inventory": [
+    {
+      "bytes": 522,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/collection-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914.json",
+      "sha256": "dada8a25af978bed73ff546a326afa6a5bffde9b6a42a49cff8357b8f47a81b8"
+    },
+    {
+      "bytes": 2675,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/command.json",
+      "sha256": "4625e90431ceb6b33723e59516a9910377de95c8df0d13fe3be151ba72145f4d"
+    },
+    {
+      "bytes": 1867,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/common-8e7cd0c8d5a79ae6808735655ef980cca9ebe8c71b34ba8b42b2940cf5199c11-evidence.json",
+      "sha256": "da7a8dcdd92197581103838c2f37e4f7867e0386c1d8b2e4abdff05b44629fff"
+    },
+    {
+      "bytes": 2899,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/common-8e7cd0c8d5a79ae6808735655ef980cca9ebe8c71b34ba8b42b2940cf5199c11-payload.json",
+      "sha256": "82a6566c3906f157dc35c446607ce8c51e7b42e053dda40dafe0e5b29fcb0b61"
+    },
+    {
+      "bytes": 1870,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/common-97402637205cbc5e4724dcbdf0d4ca96d748711a60fca2f8879543c703b2874d-evidence.json",
+      "sha256": "1fcc8164d28186aea62da20cbb03ff7384a0c24596e913354bb891d202e5cd5d"
+    },
+    {
+      "bytes": 2900,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/common-97402637205cbc5e4724dcbdf0d4ca96d748711a60fca2f8879543c703b2874d-payload.json",
+      "sha256": "7c710abbcb78ad7c504146d4a7db5e6e7b5dc15257952bae86c42d572dd73c7c"
+    },
+    {
+      "bytes": 1873,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/common-f47933e378fe59aebbb50bb6f10b78a5e5761a197746ea6297391071cd8ecd03-evidence.json",
+      "sha256": "6f9811523c98189311fedad3eb52b641012e0989431c240e9b4c65e7251e03d6"
+    },
+    {
+      "bytes": 2901,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/common-f47933e378fe59aebbb50bb6f10b78a5e5761a197746ea6297391071cd8ecd03-payload.json",
+      "sha256": "c102f159dbaee7423c766f2e4735576a06b01b50bc7594e9a78329dbaee58ae9"
+    },
+    {
+      "bytes": 11593,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/completion.json",
+      "sha256": "e68e2a94680f4ad88c82448793f257ba6c683ae81714c875e13f4047f11064c3"
+    },
+    {
+      "bytes": 1683,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/launch.json",
+      "sha256": "ce4d6f60597b437f9ecc347c35d1e467602b9b0685853dfa9be6236230f0e479"
+    },
+    {
+      "bytes": 72612,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/process-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-end.json",
+      "sha256": "7236fc844fbb86e3f71a79bd629383cd6994a2cab0c5592301fb4850fc7914e4"
+    },
+    {
+      "bytes": 3915,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/process-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-observation-end.json",
+      "sha256": "fa2851c90c70ade0774ccd3d04f43d3edbaef8265c42981e1c7a7301fa793f6f"
+    },
+    {
+      "bytes": 3917,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/process-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-observation-start.json",
+      "sha256": "80c43d7e15eee01888d16f7b95fd8974fbba20316c19c0270f9bb7db2c225598"
+    },
+    {
+      "bytes": 71600,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/process-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-start.json",
+      "sha256": "09d45977d3a595056461f099ab45520b091e868044c6b631a4633a25d996a1d6"
+    },
+    {
+      "bytes": 611,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/report-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-0255044138a1749237ee9c52e65affb2e1db69771c5a9774dcc7c33715cd4892.json",
+      "sha256": "415d0d8427b6860b91b06dd98474ec3d3408710aa6ac3b61771e0de269ebfae5"
+    },
+    {
+      "bytes": 615,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/report-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-89ed408c7d24c584c7f51c22df7f1a1f2f3604c46e88171f5ff98d4f6cb6bad9.json",
+      "sha256": "e5cfdcd36b10bdca68bcb6ac897635785a663f863ff7cc515bb906e1aabcf1bb"
+    },
+    {
+      "bytes": 612,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/report-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-d5d31c86703e99240b67d90d02a059d2f198ff6693e472679b238ebb3aea8315.json",
+      "sha256": "984ada11f41473db761558e0be50556d321ca7b0e267f35312db92a48079be07"
+    },
+    {
+      "bytes": 1534,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/runtime-context.json",
+      "sha256": "3fb28a4587240905e71e7430cb7f56effbc03663e3ba5f89786b33effe2f13ba"
+    },
+    {
+      "bytes": 431969,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/source-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-end.json",
+      "sha256": "4119511fd4784d5e3b94bb6e92150d606eebbca6c09a1075d3229b7b36c63ddc"
+    },
+    {
+      "bytes": 431969,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/source-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-start.json",
+      "sha256": "6b7289ea5c5b8607ab1442577e3745b29c26a4e33547dc25d5efaff04dc4a8da"
+    },
+    {
+      "bytes": 98,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/stdout.log",
+      "sha256": "9e06e75314832422b4599039f434e4302030856f18fc60cab5dd64e6e9edb2c2"
+    },
+    {
+      "bytes": 1331,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/wait.json",
+      "sha256": "ffb81c3ed1a7a1ea2809ee7d0fb9dd1da860c5f29080e8e579b49ae07fbcdc9a"
+    }
+  ],
+  "job_id": "golden-compile",
+  "kind": "job-result",
+  "log": {
+    "bytes": 98,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/stdout.log",
+    "sha256": "9e06e75314832422b4599039f434e4302030856f18fc60cab5dd64e6e9edb2c2"
+  },
+  "obligation_records": [
+    {
+      "bytes": 1873,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/common-f47933e378fe59aebbb50bb6f10b78a5e5761a197746ea6297391071cd8ecd03-evidence.json",
+      "sha256": "6f9811523c98189311fedad3eb52b641012e0989431c240e9b4c65e7251e03d6"
+    },
+    {
+      "bytes": 1870,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/common-97402637205cbc5e4724dcbdf0d4ca96d748711a60fca2f8879543c703b2874d-evidence.json",
+      "sha256": "1fcc8164d28186aea62da20cbb03ff7384a0c24596e913354bb891d202e5cd5d"
+    },
+    {
+      "bytes": 1867,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/common-8e7cd0c8d5a79ae6808735655ef980cca9ebe8c71b34ba8b42b2940cf5199c11-evidence.json",
+      "sha256": "da7a8dcdd92197581103838c2f37e4f7867e0386c1d8b2e4abdff05b44629fff"
+    }
+  ],
+  "outcomes": [
+    {
+      "call": "passed",
+      "case_id": "tests/test_townlet/integration/test_golden_path_smoke.py::test_compile_l0_0_minimal_no_cache",
+      "evidence": [
+        {
+          "bytes": 611,
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/report-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-0255044138a1749237ee9c52e65affb2e1db69771c5a9774dcc7c33715cd4892.json",
+          "sha256": "415d0d8427b6860b91b06dd98474ec3d3408710aa6ac3b61771e0de269ebfae5"
+        },
+        {
+          "bytes": 615,
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/report-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-89ed408c7d24c584c7f51c22df7f1a1f2f3604c46e88171f5ff98d4f6cb6bad9.json",
+          "sha256": "e5cfdcd36b10bdca68bcb6ac897635785a663f863ff7cc515bb906e1aabcf1bb"
+        },
+        {
+          "bytes": 612,
+          "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/report-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-d5d31c86703e99240b67d90d02a059d2f198ff6693e472679b238ebb3aea8315.json",
+          "sha256": "984ada11f41473db761558e0be50556d321ca7b0e267f35312db92a48079be07"
+        }
+      ],
+      "setup": "passed",
+      "teardown": "passed"
+    }
+  ],
+  "process_records": [
+    {
+      "bytes": 72612,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/process-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-end.json",
+      "sha256": "7236fc844fbb86e3f71a79bd629383cd6994a2cab0c5592301fb4850fc7914e4"
+    },
+    {
+      "bytes": 71600,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/process-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-start.json",
+      "sha256": "09d45977d3a595056461f099ab45520b091e868044c6b631a4633a25d996a1d6"
+    }
+  ],
+  "reason": "",
+  "schema": "bac-hardware-v1",
+  "signal": 0,
+  "source_witnesses": [
+    {
+      "bytes": 431969,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/source-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-end.json",
+      "sha256": "4119511fd4784d5e3b94bb6e92150d606eebbca6c09a1075d3229b7b36c63ddc"
+    },
+    {
+      "bytes": 431969,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/output/golden-compile-03/golden-compile/source-p-429603a6747893c9eace734aca15ccd260d60435bb7ae687bee27475c1582914-start.json",
+      "sha256": "6b7289ea5c5b8607ab1442577e3745b29c26a4e33547dc25d5efaff04dc4a8da"
+    }
+  ],
+  "spec": {
+    "bytes": 10711,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/capture-golden-compile-03/spec.json",
+    "sha256": "19ffb5be83b0497d5a17e59cd2a2cdcff95d5df306d33773690d8a55d50c38e2"
+  },
+  "start": "2026-11-27T18:25:58.937855Z"
+}

@@ -1,0 +1,295 @@
+{
+  "tree": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+  "manifest": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/candidate.json",
+    "sha256": "07bb7761810903ea9cc03214292b739fc00deddc9538cf38879d4833cef5c48a",
+    "bytes": 233869
+  },
+  "launcher": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/run.py",
+    "sha256": "eec83375d238f088723fbdc350795878053301124e9f45d6b648fe3ff800c651",
+    "bytes": 1909
+  },
+  "owner": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/owner.py",
+    "sha256": "018ab2210ed18d496a9218393a63131f8e5bb331bb0ad1157c4dfbc4d5c55821",
+    "bytes": 9733
+  },
+  "validator": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/verify.py",
+    "sha256": "5c4d16f790b694203dd6ccf29d9501e175102bc89b455442ac70097a776eed2d",
+    "bytes": 4280
+  },
+  "source": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/result.json",
+    "sha256": "ad6cddf3cfd9d2799c702f7a0522eb5a883de4009ec53afd4984511abdff50ee",
+    "bytes": 26965
+  },
+  "scope": "H1 and H2 nonexclusive fresh-process component evidence with observed CUDA initialization and continuation. Eight actual recurrent construction failures. No formal physical duty admitted.",
+  "counts": {
+    "passed": 18,
+    "failed": 8
+  },
+  "rows": [
+    {
+      "case": "flat-cpu-store",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/flat-cpu-store.json",
+        "bytes": 4938,
+        "sha256": "1ce185a66f4884b3d775d86833673fd21ce9b916d59f362425bf8d48979b4742"
+      }
+    },
+    {
+      "case": "flat-cpu-prepare",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/flat-cpu-prepare.json",
+        "bytes": 4593,
+        "sha256": "94fc04db71dffd502e2bbeb529592736170e1a2c1dc7bed134e0c1cd0105614e"
+      }
+    },
+    {
+      "case": "flat-cuda-store",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/flat-cuda-store.json",
+        "bytes": 8238,
+        "sha256": "eb02b1a899bab5e1f6915e0edab579e92ed41e0bbcaa90c072952811a86cf8f3"
+      }
+    },
+    {
+      "case": "flat-cuda-prepare",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/flat-cuda-prepare.json",
+        "bytes": 7300,
+        "sha256": "0f8351cb2dc5c79f165fb51f68d1e328c3d638e527dfe394ec7bb02cf218bfcb"
+      }
+    },
+    {
+      "case": "flat-cuda1-store",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/flat-cuda1-store.json",
+        "bytes": 8010,
+        "sha256": "c2607cab784fd36687975c068477ea6d937e95436f068e30b3d0f5f886243a94"
+      }
+    },
+    {
+      "case": "flat-cuda1-prepare",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/flat-cuda1-prepare.json",
+        "bytes": 7148,
+        "sha256": "4480add7a0d10499f047f702f8c7be1f943e5013bf4a4b174a7c4ca13476d81b"
+      }
+    },
+    {
+      "case": "per-cpu-store",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/per-cpu-store.json",
+        "bytes": 4936,
+        "sha256": "f668e71603adb9963183a89c95caef0f5a540ab5012fe7167319fd3adf17abe8"
+      }
+    },
+    {
+      "case": "per-cpu-prepare",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/per-cpu-prepare.json",
+        "bytes": 4591,
+        "sha256": "a8ba92c0b78a6f818987bfa3b5733beffdb71a0351a8b01b88af74e4b093d82c"
+      }
+    },
+    {
+      "case": "per-cuda-store",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/per-cuda-store.json",
+        "bytes": 8237,
+        "sha256": "9c61eb685dba058d1043091ffe5518e2628ccf0f75fa84aa50132f63dd395b83"
+      }
+    },
+    {
+      "case": "per-cuda-prepare",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/per-cuda-prepare.json",
+        "bytes": 7299,
+        "sha256": "13a1da1b283fab41fb5d9467bb419c381544aa8e7c77f41fd67ee03f6e3a1b2e"
+      }
+    },
+    {
+      "case": "per-cuda1-store",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/per-cuda1-store.json",
+        "bytes": 8008,
+        "sha256": "4ac64d54eaa7f9dbdb146c622bd8b05db4dd09f8799054e87040cf5c551e7138"
+      }
+    },
+    {
+      "case": "per-cuda1-prepare",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/per-cuda1-prepare.json",
+        "bytes": 7147,
+        "sha256": "36fc34ce3a814101a22de72c6de062c5a6265a8acf39c6737ce75ae56a3cfda4"
+      }
+    },
+    {
+      "case": "sequence-cpu-store",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/sequence-cpu-store.json",
+        "bytes": 4829,
+        "sha256": "5ae6d5b8dd1c208c1d1a68f6f205131719ebd0aade8c115eb974b80329092dc4"
+      }
+    },
+    {
+      "case": "sequence-cpu-prepare",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/sequence-cpu-prepare.json",
+        "bytes": 4565,
+        "sha256": "a6274059d8b744fd19741c3f79e93a897544ab80067eac4f350d3bf9950bf2c8"
+      }
+    },
+    {
+      "case": "sequence-cuda-store",
+      "result": "failed",
+      "meaning": "ValueError: CUDA replay custody requires an explicit initialized device index",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/sequence-cuda-store.json",
+        "bytes": 5115,
+        "sha256": "92685f510b9470347e8574af53246bff0664f42f5fd4dad3af1636d5594e543c"
+      }
+    },
+    {
+      "case": "sequence-cuda-prepare",
+      "result": "failed",
+      "meaning": "ValueError: CUDA replay custody requires an explicit initialized device index",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/sequence-cuda-prepare.json",
+        "bytes": 5117,
+        "sha256": "b667a187ac3dbc90e9f967c8a5d6fd1c0c53b8bd5d38d3139cffd87b5604d416"
+      }
+    },
+    {
+      "case": "sequence-cuda1-store",
+      "result": "failed",
+      "meaning": "ValueError: Initialize explicitly declared RNG devices before registration",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/sequence-cuda1-store.json",
+        "bytes": 5909,
+        "sha256": "1866f153784aa35c7cfe5d156ef1305663cac2a55c674037d75d5ccd58d8c2b1"
+      }
+    },
+    {
+      "case": "sequence-cuda1-prepare",
+      "result": "failed",
+      "meaning": "ValueError: Initialize explicitly declared RNG devices before registration",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/sequence-cuda1-prepare.json",
+        "bytes": 5911,
+        "sha256": "57dcc73c06fed65f0a4c2bd20f240c6efa65c8c0f878ba1e4ee09f1989beb051"
+      }
+    },
+    {
+      "case": "sequence-per-cpu-store",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/sequence-per-cpu-store.json",
+        "bytes": 4833,
+        "sha256": "44be1852b344728fa9423d59cd137f71c7c0e9d5bba537c6a13ceb053c80899e"
+      }
+    },
+    {
+      "case": "sequence-per-cpu-prepare",
+      "result": "passed",
+      "meaning": "H1 ordinary physical rows, serialization, installation and tensor sampling verified",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/sequence-per-cpu-prepare.json",
+        "bytes": 4569,
+        "sha256": "eb2ba149458fb8171bd860cd2e4426004c94d85d42f3e7d743d8e29970f360bb"
+      }
+    },
+    {
+      "case": "sequence-per-cuda-store",
+      "result": "failed",
+      "meaning": "ValueError: CUDA replay custody requires an explicit initialized device index",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/sequence-per-cuda-store.json",
+        "bytes": 5664,
+        "sha256": "7c66ad4db76fa911a9864cc142f8510211df3a287ddedc0ce47359537d97a462"
+      }
+    },
+    {
+      "case": "sequence-per-cuda-prepare",
+      "result": "failed",
+      "meaning": "ValueError: CUDA replay custody requires an explicit initialized device index",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/sequence-per-cuda-prepare.json",
+        "bytes": 5666,
+        "sha256": "3c6c8ac1ce0c489d97413cd41f11e33daf359109ade27cd47162b423c764a3fc"
+      }
+    },
+    {
+      "case": "sequence-per-cuda1-store",
+      "result": "failed",
+      "meaning": "ValueError: Initialize explicitly declared RNG devices before registration",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/sequence-per-cuda1-store.json",
+        "bytes": 6458,
+        "sha256": "369932acaa9dd645e00a022e59e2f6e559a68b184e608520966cb53e8d60211d"
+      }
+    },
+    {
+      "case": "sequence-per-cuda1-prepare",
+      "result": "failed",
+      "meaning": "ValueError: Initialize explicitly declared RNG devices before registration",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/sequence-per-cuda1-prepare.json",
+        "bytes": 6460,
+        "sha256": "087f11caf217bfb1307b27884aed9d565b7be9f547f884b0f511d78c081e783a"
+      }
+    },
+    {
+      "case": "core-cuda1-fresh",
+      "result": "passed",
+      "meaning": "H2 fresh invalidated exactly once",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/core-cuda1-fresh.json",
+        "bytes": 6637,
+        "sha256": "e5527c6f6b1e0fb194bf9be5643b94d12a3a3b6a79e0562e7ee68c047aee4c26"
+      }
+    },
+    {
+      "case": "core-cuda1-already-initialized",
+      "result": "passed",
+      "meaning": "H2 prior GPU states and both subsequent token/draw continuations held",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/attempt-01/core-cuda1-already-initialized.json",
+        "bytes": 6542,
+        "sha256": "eac2c5d2bf1b64e46bf7a5bcc131fec8c8230e084b38252c0abc5ba80b69fe05"
+      }
+    }
+  ]
+}

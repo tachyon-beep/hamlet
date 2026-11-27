@@ -1,0 +1,32 @@
+{
+  "name": "direct-checkpoints",
+  "exit_code": 0,
+  "seconds": 6.101228071143851,
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "bac_source_identity",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/direct-checkpoints-scratch",
+    "-m",
+    "not gpu and not perf",
+    "tests/test_townlet/integration/test_checkpointing.py::TestExplorationCheckpointing::test_adaptive_intrinsic_exploration_checkpoint_completeness",
+    "tests/test_townlet/integration/test_checkpointing.py::TestExplorationCheckpointing::test_exploration_checkpoint_preserves_epsilon_decay",
+    "tests/test_townlet/integration/test_data_flows.py::TestRewardPipeline::test_exploration_intrinsic_reward_combined",
+    "tests/test_townlet/integration/test_data_flows.py::TestRewardPipeline::test_combined_reward_stored_in_replay_buffer"
+  ],
+  "log": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/cold/direct-checkpoints.log",
+  "sha256": "82f218491031bf769dc09cde0312b3112ce3b359610e4a6e57da84404e5f4712",
+  "candidate_tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest_sha256": "e6a2bf1fdff8e506dacf0585dfd4a3eb58366a9b655e272c4e6b819f84ac9271",
+  "harness_sha256": "e84c648244050b4980728d2c64421473c3b21a21a0b5ee09826e97a3b40e78d2"
+}

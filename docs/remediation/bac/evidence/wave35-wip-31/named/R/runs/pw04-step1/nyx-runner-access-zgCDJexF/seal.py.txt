@@ -1,0 +1,45 @@
+from pathlib import Path
+import hashlib
+import json
+import subprocess
+from xml.etree import ElementTree as ET
+
+root=Path(__file__).resolve().parent
+prior=root.parent/"nyx-runner-save-owner-5baiyhrN"
+def ref(p):
+    return dict(path=str(p),bytes=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+def attempt(name):
+    cases=list(ET.parse(root/(name+".xml")).iter("testcase"))
+    return dict(cases=len(cases),failed=[c.get("name") for c in cases if c.find("error") is not None or c.find("failure") is not None],
+                skipped=[c.get("name") for c in cases if c.find("skipped") is not None],xml=ref(root/(name+".xml")),log=ref(root/(name+".log")))
+
+identity=json.loads((root/"identity.json").read_bytes())
+assert identity["base_tree"]=="492f7bd8f932ab0b1f7dbca974aaffdda6c0a408"
+assert subprocess.check_output(["git","write-tree"],cwd=root/"source",text=True).strip()==identity["target_tree"]
+assert subprocess.check_output(["git","diff","--name-only"],cwd=root/"source")==b""
+assert all(ref(Path(f["path"]))==f for f in identity["paths"])
+runs={name:attempt(name) for name in ("red","green","owners","witness")}
+assert len(runs["red"]["failed"])==3
+assert all(not runs[n]["failed"] and not runs[n]["skipped"] for n in ("green","owners","witness"))
+assert runs["owners"]["cases"]==51 and runs["witness"]["cases"]==5
+witness=json.loads((root/"witness.json").read_bytes())
+assert witness["exit_code"]==0 and witness["tests_collected"]==5 and all(ref(Path(p))["sha256"]==h for p,h in witness["source_hashes"].items())
+host=json.loads((root/"host-storage-witness.json").read_bytes())
+assert host["replaced_before"]==host["replaced_after"]
+assert host["replaced_before"][0]["group"]!=host["replaced_before"][1]["group"]
+assert host["replaced_before"][0]["acl"] and host["replaced_before"][1]["acl"] is None
+assert len(host["real_denials"])==2 and all(f["errno"]==13 for f in host["real_denials"])
+assert "All checks passed" in (root/"ruff.log").read_text() and "would be left unchanged" in (root/"black.log").read_text()
+assert "Success: no issues found in 204 source files" in (root/"mypy.log").read_text()
+packet=dict(scope="Access preservation on ordinary demo checkpoint publication; component-only producer evidence for independent review.",
+    candidate_tree=identity["target_tree"],parent_tree=identity["base_tree"],review_request=ref(prior/"astra-review.json"),parent_record=ref(prior/"review-subject.json"),
+    identity=ref(root/"identity.json"),manifest=ref(root/"candidate.json"),patch=ref(root/"repair.patch"),files=identity["paths"],whole_file_lines=identity["whole_file_lines"],
+    attempts=runs,process=[ref(root/n) for n in ("process_probe.py","witness.json")],static_checks=[ref(root/n) for n in ("ruff.log","black.log","mypy.log")],
+    storage_probes=[ref(root/n) for n in ("storage_probe.py","storage.log","storage_probe_v2.py","storage-v2.log","storage-witness.json","host_storage_probe.py","host-storage-witness.json")],
+    findings=["Existing destinations are opened for write without truncation; under the existing directory lock each staged file adopts its own predecessor's UID, GID, mode and POSIX access ACL before any rename. Missing prior ACL removes inherited extended access entries on the staged replacement.",
+    "Both fresh umasks matched direct file and digest creation; crossed umasks preserved distinct explicit 0600 and 0640 on repeat save. Interleaved writers preserved these individual modes. A simulated digest metadata error left the old pair unchanged and staged files cleaned.",
+    "Actual host storage preserved payload group %s and digest group %s and different ACLs. Fresh files inherited the same default ACL as direct save. Actual EACCES on existing read-only payload or digest preserved both inodes, access data, original bytes and successful verified load."%(host["replaced_before"][0]["group"],host["replaced_before"][1]["group"])],
+    limitations=["Sandbox initially rejected unmapped named ACL identity and distinct unmapped GID. Revised sandbox probe used a mapped ACL identity, and the separate host-account probe exercised distinct actual GIDs. Owner UID remained the invoking user; distinct owner transfer was not exercised and inability to set an owner causes a prepublication refusal.",
+    "Only POSIX ownership, mode and system.posix_acl_access are covered. Existing noncooperating writers, double failure during rollback, abrupt process death and machine-crash durability remain outside this two-name protocol. Runs overlap."])
+with (root/"review-subject.json").open("x") as f: json.dump(packet,f,indent=2)
+print(ref(root/"review-subject.json"))

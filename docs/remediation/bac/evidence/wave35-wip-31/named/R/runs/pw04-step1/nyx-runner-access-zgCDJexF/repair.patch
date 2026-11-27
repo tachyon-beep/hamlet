@@ -1,0 +1,133 @@
+diff --git a/src/townlet/training/checkpoint_utils.py b/src/townlet/training/checkpoint_utils.py
+index f6567f45f..cb43fb2d5 100644
+--- a/src/townlet/training/checkpoint_utils.py
++++ b/src/townlet/training/checkpoint_utils.py
+@@ -8,6 +8,7 @@ import logging
+ import math
+ import os
+ import pickle
++import stat
+ from collections.abc import Iterator, Mapping
+ from contextlib import contextmanager
+ from dataclasses import dataclass
+@@ -771,6 +772,28 @@ def load_verified_demo_checkpoint(checkpoint_path: Path) -> Any:
+         return safe_torch_load(checkpoint_path, allow_unsafe_pickle=True)
+ 
+ 
++def _preserve_checkpoint_access(destination: Path, staged: Path) -> None:
++    """Require write access and preserve each replaced file's ownership and POSIX access ACL."""
++    try:
++        descriptor = os.open(destination, os.O_WRONLY)
++    except FileNotFoundError:
++        return
++    try:
++        source = os.fstat(descriptor)
++        target = staged.stat()
++        if (target.st_uid, target.st_gid) != (source.st_uid, source.st_gid):
++            os.chown(staged, source.st_uid, source.st_gid)
++        staged.chmod(stat.S_IMODE(source.st_mode))
++        acl = "system.posix_acl_access"
++        if acl in os.listxattr(descriptor):
++            os.setxattr(staged, acl, os.getxattr(descriptor, acl))
++        elif acl in os.listxattr(staged):
++            # A newly staged inode may inherit an ACL that the destination never had.
++            os.removexattr(staged, acl)
++    finally:
++        os.close(descriptor)
++
++
+ def publish_demo_checkpoint(checkpoint: dict[str, Any], checkpoint_path: Path) -> None:
+     """Stage a complete file and digest before publishing the discoverable episode."""
+     directory = checkpoint_path.parent
+@@ -782,9 +805,12 @@ def publish_demo_checkpoint(checkpoint: dict[str, Any], checkpoint_path: Path) -
+         previous = Path(staging) / "previous.sha256"
+         # Serialize publishers of the pair without introducing a discoverable lock file.
+         with _demo_checkpoint_lock(directory, operation=fcntl.LOCK_EX):
++            staged_digest = _digest_path(staged)
++            _preserve_checkpoint_access(checkpoint_path, staged)
++            _preserve_checkpoint_access(digest, staged_digest)
+             if digest.exists():
+                 previous.hardlink_to(digest)
+-            _digest_path(staged).replace(digest)
++            staged_digest.replace(digest)
+             try:
+                 staged.replace(checkpoint_path)
+             except OSError:
+diff --git a/tests/test_townlet/unit/demo/test_runner_seeding.py b/tests/test_townlet/unit/demo/test_runner_seeding.py
+index e2edabff8..5b1295444 100644
+--- a/tests/test_townlet/unit/demo/test_runner_seeding.py
++++ b/tests/test_townlet/unit/demo/test_runner_seeding.py
+@@ -216,12 +216,16 @@ def test_checkpoint_publication_survives_interrupted_save(tmp_path: Path, monkey
+ def test_checkpoint_reader_and_writers_share_publication_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+     import fcntl
+     from concurrent.futures import ThreadPoolExecutor
++    from stat import S_IMODE
+     from threading import Event
+ 
+     from townlet.training.checkpoint_utils import load_verified_demo_checkpoint, publish_demo_checkpoint
+ 
+     path = tmp_path / "checkpoint_ep00001.pt"
+     publish_demo_checkpoint({"value": 1}, path)
++    digest = path.with_suffix(".pt.sha256")
++    path.chmod(0o600)
++    digest.chmod(0o640)
+     sidecar_published, release = Event(), Event()
+     reader_waiting, writer_waiting = Event(), Event()
+     replace, flock = Path.replace, fcntl.flock
+@@ -254,3 +258,56 @@ def test_checkpoint_reader_and_writers_share_publication_lock(tmp_path: Path, mo
+         second.result()
+         assert reader.result()["value"] in {2, 3}
+     assert load_verified_demo_checkpoint(path)["value"] == 3
++    assert (S_IMODE(path.stat().st_mode), S_IMODE(digest.stat().st_mode)) == (0o600, 0o640)
++
++
++@pytest.mark.parametrize("creation_mask,repeat_mask", [(0o022, 0o077), (0o077, 0o022)])
++def test_checkpoint_preserves_individual_access_modes(tmp_path: Path, creation_mask: int, repeat_mask: int) -> None:
++    import os
++    import stat
++
++    from townlet.training.checkpoint_utils import load_verified_demo_checkpoint, publish_demo_checkpoint
++
++    path = tmp_path / "checkpoint_ep00001.pt"
++    sidecar = path.with_suffix(".pt.sha256")
++    original_mask = os.umask(creation_mask)
++    try:
++        reference = tmp_path / "reference.pt"
++        torch.save({"value": 0}, reference)
++        persist_checkpoint_digest(reference)
++        publish_demo_checkpoint({"value": 1}, path)
++        assert stat.S_IMODE(path.stat().st_mode) == stat.S_IMODE(reference.stat().st_mode)
++        assert stat.S_IMODE(sidecar.stat().st_mode) == stat.S_IMODE(reference.with_suffix(".pt.sha256").stat().st_mode)
++        path.chmod(0o600)
++        sidecar.chmod(0o640)
++        os.umask(repeat_mask)
++        publish_demo_checkpoint({"value": 2}, path)
++    finally:
++        os.umask(original_mask)
++    assert load_verified_demo_checkpoint(path)["value"] == 2
++    assert stat.S_IMODE(path.stat().st_mode) == 0o600
++    assert stat.S_IMODE(sidecar.stat().st_mode) == 0o640
++
++
++def test_checkpoint_access_setup_refuses_before_publication(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
++    from townlet.training.checkpoint_utils import load_verified_demo_checkpoint, publish_demo_checkpoint
++
++    path = tmp_path / "checkpoint_ep00001.pt"
++    digest = path.with_suffix(".pt.sha256")
++    publish_demo_checkpoint({"value": 1}, path)
++    path.chmod(0o640)
++    digest.chmod(0o600)
++    before = [(p.read_bytes(), p.stat().st_ino, p.stat().st_mode) for p in (path, digest)]
++    chmod = Path.chmod
++
++    def refuse_digest_mode(staged, mode):
++        if staged.name == digest.name:
++            raise PermissionError("injected digest permission failure")
++        return chmod(staged, mode)
++
++    monkeypatch.setattr(Path, "chmod", refuse_digest_mode)
++    with pytest.raises(PermissionError, match="digest permission failure"):
++        publish_demo_checkpoint({"value": 2}, path)
++    assert [(p.read_bytes(), p.stat().st_ino, p.stat().st_mode) for p in (path, digest)] == before
++    assert set(tmp_path.iterdir()) == {path, digest}
++    assert load_verified_demo_checkpoint(path)["value"] == 1

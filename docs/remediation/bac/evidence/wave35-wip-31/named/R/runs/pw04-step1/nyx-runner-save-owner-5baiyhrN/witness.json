@@ -1,0 +1,30 @@
+{
+  "pid": 67,
+  "ppid": 2,
+  "start_ticks": "124021643",
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source",
+  "argv": [
+    ".venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "process_probe",
+    "-q",
+    "tests/test_townlet/unit/demo/test_runner_seeding.py",
+    "-k",
+    "publication",
+    "--junitxml=../witness.xml"
+  ],
+  "source_hashes": {
+    "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/src/townlet/demo/runner.py": "9fb96782ff7bfaba26cb0ec395c0ebec6d2d10699fd5c19c531150d3092c030c",
+    "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/src/townlet/training/checkpoint_utils.py": "610c1544269d4cb3de9f5d636a3c5ef721665a530d234771e74beff9940affc9"
+  },
+  "torch": "2.11.0+cu130",
+  "threads": 1,
+  "tests_collected": 2,
+  "exit_code": 0
+}

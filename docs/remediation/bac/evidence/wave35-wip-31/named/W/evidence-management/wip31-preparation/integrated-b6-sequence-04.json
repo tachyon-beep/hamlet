@@ -1,0 +1,475 @@
+{
+  "candidate_tree": "baf439523173c5b7ce6fa2e726c7afba454ffe31",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 2146,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/astra-review.json",
+      "root": "R",
+      "sha256": "1a2c96694586bca1be967e292af689e355425c7bacc1b4e95061e7ceaa40d7cd"
+    },
+    {
+      "bytes": 385,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/black.log",
+      "root": "R",
+      "sha256": "f147e236156eb3fb6dd1caf81efc830a59b5408407623fab9d43ef467d3c825e"
+    },
+    {
+      "bytes": 234256,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/candidate.json",
+      "root": "R",
+      "sha256": "5f84e1cb33646567828e4f36e6e8bb7b0b562563017c05a74252dca2e8510d25"
+    },
+    {
+      "bytes": 1681,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/cpu-01.log",
+      "root": "R",
+      "sha256": "862977674f93dc91894a7af5c01c1be2de78c58dd7e24935bdde892b150c680a"
+    },
+    {
+      "bytes": 235202,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/cpu-01.xml",
+      "root": "R",
+      "sha256": "037bab3cff23a7c13213cd859b785827baef2e5891da129bca7b6aaedda413ad"
+    },
+    {
+      "bytes": 3742,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/gpu-negative.py",
+      "root": "R",
+      "sha256": "e6bab4eee4759f19c9f51f4ec53e0577ce763c111c4140b1dcc2c7f8f1444beb"
+    },
+    {
+      "bytes": 6967,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/integration-fix.patch",
+      "root": "R",
+      "sha256": "9d5e75b842446db2a6e053426d3c76c6bdf5cfc67e9991406ea5b20fa5925e3e"
+    },
+    {
+      "bytes": 24451,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/integration-subject.json",
+      "root": "R",
+      "sha256": "318977b6c478a777a8de431220b2dc9e56b2888d3a7b00dfade409439da30bfa"
+    },
+    {
+      "bytes": 587,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/lifetime-green.json",
+      "root": "R",
+      "sha256": "e8fbadb4da3387bfec16f7f3f6700aaff099277a3013a2ef49bb5f3951a771d8"
+    },
+    {
+      "bytes": 2005,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/lifetime-probe.py",
+      "root": "R",
+      "sha256": "c618ccb614ba2cbcb0a736c19088c90ddaa7e0f105ab4063a30a461255d5b82b"
+    },
+    {
+      "bytes": 785,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/lifetime-red.json",
+      "root": "R",
+      "sha256": "7948ae13e0b1841e8ac58af14a6e1df6c8e3084295ac6e0f8b2af610f6fdde75"
+    },
+    {
+      "bytes": 3385,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/lifetime.patch",
+      "root": "R",
+      "sha256": "2a5a1451d31748c5b7debbdcf68bbf4620d125ef222f69965f323cd54d1bf8a5"
+    },
+    {
+      "bytes": 2847,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/mixed-poison.py",
+      "root": "R",
+      "sha256": "3177058de594e937a27962aa5aac7f4bd07954aff05df018f7df61a699137e8b"
+    },
+    {
+      "bytes": 43,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/mypy.log",
+      "root": "R",
+      "sha256": "e317872697c2cbfdefa321527a6efe73290dff3a390b0fa8723b87092eccba6a"
+    },
+    {
+      "bytes": 217,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/b6.log",
+      "root": "R",
+      "sha256": "0704155cbb6781f1ef4716d0e838712aeac223da3331b03cfa9da08d16b6eaec"
+    },
+    {
+      "bytes": 1066,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/b6.xml",
+      "root": "R",
+      "sha256": "ca6405636ee1a61ee55a339f96675802ae2053f78ecdc2942282f3e2a6dac6f4"
+    },
+    {
+      "bytes": 1172,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/direct-negative.json",
+      "root": "R",
+      "sha256": "9ecf53771dbdc225171c78247229c1c4f86a684abcb0e0c1e9ed4c1966921ab4"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/direct-negative.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 443,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/flat-archive.json",
+      "root": "R",
+      "sha256": "f780a3fe32434fe81112d967704cc9bb4895cab280ad3178a4007716ccae0f36"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/flat-archive.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 3915,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/foreign/flat.failure.json",
+      "root": "R",
+      "sha256": "5058af309e8aa89d7199df4826cc3f5b2257a6d8dbf3e090c2a9057d5a50b371"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/foreign/flat.failure.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 156,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/foreign/gpus.csv",
+      "root": "R",
+      "sha256": "365a954436fd38c0dddedae4a26e5dfaa8fc8ffe51fecff82ad8fa889f3235b7"
+    },
+    {
+      "bytes": 1651,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/foreign/jobs.json",
+      "root": "R",
+      "sha256": "609bfdb9851625c9f736bc5043ab320ac79c36d7cea0315c179b510cd77dd6b8"
+    },
+    {
+      "bytes": 4000,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/foreign/per.failure.json",
+      "root": "R",
+      "sha256": "b84dbf9f2787c2871a1162083075cc68d79d2ebf741d8ecc19aa539b06ab0dbf"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/foreign/per.failure.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 29,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/foreign.log",
+      "root": "R",
+      "sha256": "3e4409176702d3eb5bb7a4b7e493179e51807a49bc936808dfe4ed7e0b6f215e"
+    },
+    {
+      "bytes": 4474,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/ordinary/flat.failure.json",
+      "root": "R",
+      "sha256": "469d7c597870bd1d3cd4a651697c151a9b37db9f6676be9b62a66cb07942adac"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/ordinary/flat.failure.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 156,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/ordinary/gpus.csv",
+      "root": "R",
+      "sha256": "365a954436fd38c0dddedae4a26e5dfaa8fc8ffe51fecff82ad8fa889f3235b7"
+    },
+    {
+      "bytes": 1631,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/ordinary/jobs.json",
+      "root": "R",
+      "sha256": "a8d0fec446c040a598173bf07152444a2ac9a57303a0f609f2bf2ffeed504f62"
+    },
+    {
+      "bytes": 4473,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/ordinary/per.failure.json",
+      "root": "R",
+      "sha256": "dc9957a51b69e43919f8479014778c939074b5f0bb69e1ca4f6e163c53a36fdd"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/ordinary/per.failure.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 29,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/ordinary.log",
+      "root": "R",
+      "sha256": "3e4409176702d3eb5bb7a4b7e493179e51807a49bc936808dfe4ed7e0b6f215e"
+    },
+    {
+      "bytes": 442,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/per-archive.json",
+      "root": "R",
+      "sha256": "3bcf5f28aeaad0cdddc7f39f727431c9afd9e2b3bf586e018ece477436a5f290"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/per-archive.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1177,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/prioritized-negative.json",
+      "root": "R",
+      "sha256": "dea6f1962e1f758791508104d7b5597cf71868e627bf5bcf497aa9a8075321a3"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/prioritized-negative.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 630,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/prioritized-preflight.json",
+      "root": "R",
+      "sha256": "4d27fc8014eaa65af8be45a14247055da4460c1fedceb0240dda25c2ab5fbba4"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/prioritized-preflight.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 14968,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/processes.json",
+      "root": "R",
+      "sha256": "3473f2d9e196d236ef301a9c45a81c764bbe58e818031414914c4b1de4772b95"
+    },
+    {
+      "bytes": 570,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/sequence-mixed.json",
+      "root": "R",
+      "sha256": "4f72db00582a5953779faf07c78d33737c37945df487fa20bb7eb0a49daaf430"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/sequence-mixed.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 574,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/sequence-per-mixed.json",
+      "root": "R",
+      "sha256": "ab61ec0f0f2ca1af9daea538ecd53f04e33548923a1efa3fb3d3e4dfe5921a3a"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/sequence-per-mixed.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 5807,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/sequence-per.json",
+      "root": "R",
+      "sha256": "5983b33f361fff44dacbf1ec82a9854fdeec7a63091912de2829c8b6f0b27b1b"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/sequence-per.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 5803,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/sequence.json",
+      "root": "R",
+      "sha256": "d255176ef4837da6dded6bf6e7135c1dee6cbb8c66b70240dee265622fe03aac"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/sequence.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1173,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/uniform-negative.json",
+      "root": "R",
+      "sha256": "d3a8dcdc0edbfc7fff146f22e2f9dc391a01281c5a8669f255832f64606c4d2b"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/uniform-negative.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 626,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/uniform-preflight.json",
+      "root": "R",
+      "sha256": "70f6f3db8148f4d6c7bb214106c046c9cb8cf4169d24e3a18e069c521a359842"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/uniform-preflight.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 316,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/unverified/flat.unknown.json",
+      "root": "R",
+      "sha256": "444d86aee2c91b3b17ca79daf0aa82f9042294830f18579537a406eb9eaeb0e5"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/unverified/flat.unknown.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 156,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/unverified/gpus.csv",
+      "root": "R",
+      "sha256": "365a954436fd38c0dddedae4a26e5dfaa8fc8ffe51fecff82ad8fa889f3235b7"
+    },
+    {
+      "bytes": 1637,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/unverified/jobs.json",
+      "root": "R",
+      "sha256": "c01bc68928d46547d28ad7c77628483210cec2ad2df243834a11e670bb20a9cc"
+    },
+    {
+      "bytes": 316,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/unverified/per.unknown.json",
+      "root": "R",
+      "sha256": "bcc2a3e57490d033e2c72d641d4bffdaf3716130f76ba9ed1b7f669a0c48a782"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/unverified/per.unknown.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 29,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical/unverified.log",
+      "root": "R",
+      "sha256": "2a210b12a5dbe1297185b9378ea87960bae676b972e97af07375e9037f1ad98b"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/physical-launch.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 3119,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/preflight-physical.py",
+      "root": "R",
+      "sha256": "a5c559f5d4c6d31051bf2c336c718c9ceab9d703b6287f766a3ca5044ef52dd2"
+    },
+    {
+      "bytes": 3410,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/red/lifetime.log",
+      "root": "R",
+      "sha256": "a8a8124a182ef377aab222580f4643c2bbc6e32f110f7181821bfaacb2c2503c"
+    },
+    {
+      "bytes": 4162,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/red/lifetime.xml",
+      "root": "R",
+      "sha256": "9c676c92f8d4bc3a8fa0cbf504dee97cabf1739595953e923585882c0cd5c99e"
+    },
+    {
+      "bytes": 384,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/red/sequence-per.log",
+      "root": "R",
+      "sha256": "74da032d88186439d603f590f5c6eca567caedfe269db39dcfe4ed7082eaed91"
+    },
+    {
+      "bytes": 384,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/red/sequence.log",
+      "root": "R",
+      "sha256": "74da032d88186439d603f590f5c6eca567caedfe269db39dcfe4ed7082eaed91"
+    },
+    {
+      "bytes": 38023,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/red/test_replay_cuda_activation.py",
+      "root": "R",
+      "sha256": "1d848850cf4b05769e72281836837f033ca3ed9b1927c3b81a59a93111eb48f7"
+    },
+    {
+      "bytes": 42460,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/repair.patch",
+      "root": "R",
+      "sha256": "edb215661b93a420d3aa6d4cb07d0f6e581a70a94d3fb551dfa8925b01a385c2"
+    },
+    {
+      "bytes": 214,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/repeat-1.log",
+      "root": "R",
+      "sha256": "2bbdd0677b33813e65472ca013d77511efaf6b2ca40e6674a77b270d975a3431"
+    },
+    {
+      "bytes": 1133,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/repeat-1.xml",
+      "root": "R",
+      "sha256": "d1ea06bfc4729612560c3493821e7cb2457a11eea0d30a5e955c04a3987e58a3"
+    },
+    {
+      "bytes": 214,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/repeat-2.log",
+      "root": "R",
+      "sha256": "04a965fae6e3664f4d36df93ab5226c51bfb3a6f2cb1699324147a49854a9e31"
+    },
+    {
+      "bytes": 1133,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/repeat-2.xml",
+      "root": "R",
+      "sha256": "18a05223701dec5d4055e28453e840f7f526e7036323c259f9b453f6d1799e5e"
+    },
+    {
+      "bytes": 214,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/repeat-3.log",
+      "root": "R",
+      "sha256": "4ef82a0fe6192d15f42f67236315f643391974c454003852bacf1744a7ed5706"
+    },
+    {
+      "bytes": 1133,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/repeat-3.xml",
+      "root": "R",
+      "sha256": "bba783e634798df8896b80601033ddc598a5c8a1cf977e2ccf58958b25dd7a02"
+    },
+    {
+      "bytes": 19,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/ruff.log",
+      "root": "R",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "bytes": 737,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/run-cpu.sh",
+      "root": "R",
+      "sha256": "66c153c56d27746150cb058e07b3cf5a157c8b870e392df136bbfede3fc330cc"
+    },
+    {
+      "bytes": 2910,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/run-physical.py",
+      "root": "R",
+      "sha256": "1a08530ce53a1db12b708e51e33be28b144e4ad51b830d3f4faf42fbac19328e"
+    },
+    {
+      "bytes": 8562,
+      "path": "runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/seal.py",
+      "root": "R",
+      "sha256": "8fa3f032b1745baf93683d724a44dfac11bce9d0d2a0e2e7e38bec3653705a41"
+    }
+  ],
+  "scope": "Bounded physical integration, controller ownership and lifetime controls. Actual real-device diagnostics were executed without exclusive allocation."
+}

@@ -1,0 +1,23 @@
+{
+  "reviewer": "astra_publication",
+  "subject_sha256": "1c120ef60442a4d10ef68fc1fbdc7137980cdb221657a32e56aa99d2a97c2523",
+  "candidate": "e714db53cefafee6a64c4c66b1d0c469a2a85821",
+  "verdict": "approved for ordinary same-owner POSIX demo publication",
+  "findings": [],
+  "closed_finding": "Existing payload and sidecar retain independently assigned permissions under changing umasks. Access preparation occurs before either published name changes.",
+  "verified_files": {
+    "src/townlet/demo/live_inference.py": "81c4ae1f7c69ac924d4579f29bbff1891d9ea05b000efc51440144a0badee770",
+    "src/townlet/demo/runner.py": "9fb96782ff7bfaba26cb0ec395c0ebec6d2d10699fd5c19c531150d3092c030c",
+    "src/townlet/training/checkpoint_utils.py": "c74836986109294bd880b915f52f07fa2e7915dd6f41a2fec770a23aed884784",
+    "tests/test_townlet/unit/demo/test_runner_seeding.py": "354f5d6f8747d81d2aef3257102b8e722dc049a866a07233fce7cdd2e7a4aa5a",
+    "tests/test_townlet/unit/demo/test_runner_vfs_hash.py": "f9d19575c6adc127c54217c180a9dc1f96d903dfaba8eeb225ed24b97815eb84"
+  },
+  "independent_tests": [
+    "Both demo unit modules on this frozen source: 16 passed in 22.07 seconds, including caught failures, two writers and one reader, same-runner save and fresh-runner restore.",
+    "Separate successful replacement under each of umasks 022, 077, 002 preserved payload 0600 and digest 0640, and each matching generation loaded."
+  ],
+  "limits": [
+    "A group-writable destination owned by a different account may previously have permitted in-place writes. This version explicitly fails before publication if it cannot reproduce ownership. Cross-owner replacement is unqualified.",
+    "Ordinary files and cooperating readers on the tested POSIX filesystem. The previously observed process-kill window, residual staging directory, and fail-closed digest mismatch remain. No crash durability or full-suite claim."
+  ]
+}

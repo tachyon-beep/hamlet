@@ -1,0 +1,18 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________ test_checkpoint_publication_survives_interrupted_save _____________
+tests/test_townlet/unit/demo/test_runner_seeding.py:193: in test_checkpoint_publication_survives_interrupted_save
+    producer.save_checkpoint()
+src/townlet/demo/runner.py:582: in save_checkpoint
+    self.db.set_system_state("last_checkpoint", str(checkpoint_path))
+src/townlet/demo/database.py:51: in call
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/demo/database.py:593: in set_system_state
+    self._ensure_open()
+src/townlet/demo/database.py:488: in _ensure_open
+    raise RuntimeError(
+E   RuntimeError: Database connection is closed. Cannot perform database operations after close() has been called. Create a new DemoDatabase instance.
+=========================== short test summary info ============================
+FAILED tests/test_townlet/unit/demo/test_runner_seeding.py::test_checkpoint_publication_survives_interrupted_save
+1 failed, 7 deselected in 3.34s

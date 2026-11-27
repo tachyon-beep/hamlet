@@ -1,0 +1,18 @@
+{
+  "absent_on_disk_count": 133671,
+  "archive_prefix": "docs/remediation/bac/evidence/",
+  "index_tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+  "materialized_under_skip_worktree": [],
+  "native_manifest": {
+    "bytes": 234342,
+    "path": "wave35/r178-candidate.json",
+    "root": "W",
+    "sha256": "e6a2bf1fdff8e506dacf0585dfd4a3eb58366a9b655e272c4e6b819f84ac9271"
+  },
+  "observed_at": "2026-11-27T18:47:27.015491+00:00",
+  "skip_worktree_count": 133671,
+  "tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+  "unique_roots": [
+    "docs/remediation/bac/evidence"
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "scope": "Four-file component review",
+  "reviewer": "astra_replay_defaults",
+  "verdict": "PASS",
+  "seal_sha256": "a0213d938194ae8b2ffedd04817320e8484631b4bdbd3c63570d346332ae3ff7",
+  "predecessor_tree": "ff8b245b0b54d05bcc68dd610da6df25a2accf86",
+  "candidate_tree": "1b6d3b233748699123f5685771556b10e7fb8b13",
+  "all_seal_artifact_and_source_hashes_verified": true,
+  "git_diff_matches_sealed_patch": true,
+  "routes": {
+    "src/townlet/training/prioritized_replay_buffer.py": {
+      "historical_archives": {
+        "mutation": "False",
+        "ordinary_serialization": "False"
+      },
+      "install_historical_archive": {
+        "mutation": "True",
+        "ordinary_serialization": "False"
+      },
+      "push": {
+        "mutation": "True",
+        "ordinary_serialization": "False"
+      },
+      "push_recorded": {
+        "mutation": "True",
+        "ordinary_serialization": "False"
+      },
+      "declare_unconstrained_action_dim": {
+        "mutation": "True",
+        "ordinary_serialization": "False"
+      },
+      "readiness": {
+        "mutation": "False",
+        "ordinary_serialization": "False"
+      },
+      "update_priorities": {
+        "mutation": "True",
+        "ordinary_serialization": "False"
+      },
+      "update_unit_priorities": {
+        "mutation": "True",
+        "ordinary_serialization": "False"
+      },
+      "serialize": {
+        "mutation": "False",
+        "ordinary_serialization": "True"
+      },
+      "validate_serialized": {
+        "mutation": "False",
+        "ordinary_serialization": "False"
+      }
+    },
+    "src/townlet/training/replay_buffer.py": {
+      "historical_archives": {
+        "mutation": "False",
+        "ordinary_serialization": "False"
+      },
+      "install_historical_archive": {
+        "mutation": "True",
+        "ordinary_serialization": "False"
+      },
+      "push": {
+        "mutation": "True",
+        "ordinary_serialization": "False"
+      },
+      "push_recorded": {
+        "mutation": "True",
+        "ordinary_serialization": "False"
+      },
+      "readiness": {
+        "mutation": "False",
+        "ordinary_serialization": "False"
+      },
+      "serialize": {
+        "mutation": "False",
+        "ordinary_serialization": "True"
+      },
+      "validate_serialized": {
+        "mutation": "False",
+        "ordinary_serialization": "False"
+      }
+    },
+    "src/townlet/training/sequential_replay_buffer.py": {
+      "serialize": {
+        "mutation": "False",
+        "ordinary_serialization": "False"
+      }
+    }
+  },
+  "findings": [],
+  "reasoning": "Exact class identity still precedes vars(self). Exact dict, exact str keys and non-callable values are equivalent under the previous short-circuit order. Health rejection and custody exclusion remain the same. Only flat and PER serialize enter the audited classifier. Recurrent serialize keeps the ordinary local path.",
+  "owner_suite": "1082 passed, 2 skipped in sealed evidence",
+  "independent_run": {
+    "cwd": "/home/john/hamlet/runs/pw04-step1/replay-defaults-X8J9FVXo/source",
+    "command": ".venv/bin/python -m pytest -o addopts='' -q tests/test_townlet/regressions/bac/test_post_poison_serialization.py",
+    "result": "5 passed in 3.39s, including both physical CUDA tests",
+    "exit_code": 0
+  },
+  "ratchet": "600/600, no new defaults; guard and whitelist outside diff",
+  "limits": "No independent recurrent physical-device run. Component review only."
+}

@@ -1,0 +1,101 @@
+{
+  "argv": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/runtime/bin/hardware-python",
+    "-B",
+    "-c",
+    "import random,sys,numpy,torch,pytest; random.seed(0); numpy.random.seed(0); torch.random.default_generator.manual_seed(0); torch.set_num_interop_threads(1); raise SystemExit(pytest.main(sys.argv[1:]))",
+    "-c",
+    "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/pyproject.toml",
+    "--rootdir",
+    "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "bac_hardware_identity_v1",
+    "-q",
+    "tests/test_townlet/integration/test_golden_path_smoke.py::test_compile_l0_0_minimal_no_cache",
+    "--bac-identity-policy",
+    "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/golden-compile-03/policy.json",
+    "--bac-identity-policy-sha256",
+    "d077636a5a105cd4f50c80994d9f0fd8254ef2999fe0bb17a254951eb9ff5d3b"
+  ],
+  "case": "tests/test_townlet/integration/test_golden_path_smoke.py::test_compile_l0_0_minimal_no_cache",
+  "controller_concurrency": 1,
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "GIT_CONFIG_COUNT": "2",
+    "GIT_CONFIG_KEY_0": "index.threads",
+    "GIT_CONFIG_KEY_1": "core.preloadIndex",
+    "GIT_CONFIG_VALUE_0": "1",
+    "GIT_CONFIG_VALUE_1": "false",
+    "LC_ALL": "C",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OMP_THREAD_LIMIT": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/usr/bin:/bin",
+    "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+    "PYTHONHASHSEED": "0",
+    "PYTHONPATH": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/.superpowers/hardware-tools",
+    "PYTORCH_NVML_BASED_CUDA_CHECK": "1",
+    "TMPDIR": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/qualification/native-cpu/scratch/golden-compile-03/golden-compile"
+  },
+  "execution": {
+    "bytes": 2252,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/measure-04/execution.json",
+    "sha256": "66312cc8c4c92d4cb2687e90a9950054397235490050c680611fb488ccbeaa43"
+  },
+  "measured_case_body": {
+    "bytes": 1053,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/measure-04/children.log",
+    "sha256": "6ce3a66426a14e14d82963b73792cb1fd2ae8ac32e8d5002095ef8fba8aafb52"
+  },
+  "operations": [
+    "One CPython pytest controller performs one synchronous compiler call. No training, process pool or background observer.",
+    "The compiler invokes git rev-parse HEAD synchronously. The ordinary identity recorder invokes git rev-parse and diff-index sequentially at each phase.",
+    "git index.threads=1 and core.preloadIndex=false apply to all workload subprocesses. Torch interop=1 and OMP/MKL/OpenBLAS=1.",
+    "Empty visible devices under the NVML-based availability check maps to an empty device list before entering any native driver call.",
+    "Four slots conservatively cover the single controller, its one outstanding Git invocation and two margin slots. This is an accepted-case contract, not an OS quota."
+  ],
+  "replacement_roles": 0,
+  "source": [
+    {
+      "bytes": 45210,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/src/townlet/universe/compiler.py",
+      "sha256": "521a72dd6d0a155c89a216fa038828cc8054520714a58cc0e0420c2da9d09e92"
+    },
+    {
+      "bytes": 1828,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/tests/conftest.py",
+      "sha256": "5f06b30c39d0c83949e8726ed7009e5c77f368c279a7aa4f99d9a5238bd6d794"
+    },
+    {
+      "bytes": 1569,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/tests/test_townlet/conftest.py",
+      "sha256": "547e94c867a2cf27690b87e7b49f5bfd5d9e9389e2308001084859b379805601"
+    },
+    {
+      "bytes": 3777,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/tests/test_townlet/integration/test_golden_path_smoke.py",
+      "sha256": "87f4dc2e8414fd4a794d4abc3c5692fe56b242c2806cc979172ea37cf342c0e9"
+    },
+    {
+      "bytes": 68281,
+      "path": "/srv/experiments/john/cache/uv/archive-v0/7SsqyiWVcvg0sqoW/torch/cuda/__init__.py",
+      "sha256": "9d6ebdf17ea55ae566dc01682878645ab870f96d613d1ef8ad31c317b5400c12"
+    },
+    {
+      "bytes": 71022,
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/.superpowers/hardware-tools/bac_hardware_identity_v1.py",
+      "sha256": "0491fde4488f655ed7832352132d1555bd58a7eee6eb51d5779b5078f7a9b725"
+    },
+    {
+      "bytes": 4547768,
+      "path": "/usr/bin/git",
+      "sha256": "ed8b2df973b28c0fb773b9c0dc0816d3ee2b3835bb932d9153c21417bb51b362"
+    }
+  ],
+  "xdist_workers": 0
+}

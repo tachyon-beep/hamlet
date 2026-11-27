@@ -1,0 +1,16 @@
+{
+  "tree": "c2bb5d689691b147b8b7cb45f413581a42bae74a",
+  "manifest_sha256": "2c652b3e6a5e04570e82b02c91c15fd41c72c47de98a47e98f9ffa46b87a04ed",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-integrated-231A2Dtx/source/.venv/bin/python",
+    "scripts/gen_expression_functions_doc.py",
+    "--check"
+  ],
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-store-integrated-231A2Dtx/source",
+  "start": "2026-11-27T18:39:07.582958+00:00",
+  "end": "2026-11-27T18:39:08.542926+00:00",
+  "pid": 135,
+  "exit_code": 0,
+  "log_sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf",
+  "template_sha256": "5291ee381e1705ca5ca1f42b860c87c35da2daf93c3cf29d807ef906c3cdc2b9"
+}

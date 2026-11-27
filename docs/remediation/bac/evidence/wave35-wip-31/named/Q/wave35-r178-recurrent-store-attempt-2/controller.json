@@ -1,0 +1,37 @@
+{
+  "birth_ticks": "124203042",
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/wip31-r178-38ofy7c2/tmp",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/wip31-r178-38ofy7c2/qualification/wave35-r178-recurrent-store-attempt-2/junit.xml",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_every_contract_binds_real_canonical_owner[sequence-store_episode]",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_every_contract_binds_real_canonical_owner[sequence-store_captured_episode]",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_recurrent_store_signature_and_metadata_failures_make_no_cuda_calls"
+  ],
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source",
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "/home/john/hamlet/runs/pw04-step1/wip31-r178-38ofy7c2:/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/src",
+    "R178_CAPTURE": "/home/john/hamlet/runs/pw04-step1/wip31-r178-38ofy7c2/qualification/wave35-r178-recurrent-store-attempt-2",
+    "R178_TREE": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7"
+  },
+  "host": "nyx",
+  "launcher_pid": 2,
+  "pid": 30,
+  "start": "2026-11-27T18:44:02.090284+00:00"
+}

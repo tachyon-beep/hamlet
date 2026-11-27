@@ -1,0 +1,286 @@
+diff --git a/src/townlet/demo/live_inference.py b/src/townlet/demo/live_inference.py
+index c75f6343f..90118f751 100644
+--- a/src/townlet/demo/live_inference.py
++++ b/src/townlet/demo/live_inference.py
+@@ -35,12 +35,11 @@ from townlet.substrate.gridnd import GridNDSubstrate
+ from townlet.training.checkpoint_utils import (
+     assert_checkpoint_identity,
+     latest_demo_checkpoint,
+-    safe_torch_load,
++    load_verified_demo_checkpoint,
+     validate_demo_checkpoint_payload,
+     validate_demo_checkpoint_runtime_fields,
+     validate_demo_continuation_fields,
+     validate_demo_world_boundary,
+-    verify_checkpoint_digest,
+ )
+ from townlet.universe.compiled import CompiledUniverse
+ from townlet.universe.compiler import UniverseCompiler
+@@ -422,11 +421,7 @@ class LiveInferenceServer:
+         # Load checkpoint
+         logger.info(f"Loading checkpoint: {latest_checkpoint.name} (episode {episode_num})")
+ 
+-        verify_checkpoint_digest(latest_checkpoint, required=True)
+-        # Live inference loads training-side demo checkpoints whose digest we
+-        # have just verified; those checkpoints embed trusted Python state
+-        # (population, exploration, curriculum) that requires pickle loading.
+-        checkpoint = safe_torch_load(latest_checkpoint, allow_unsafe_pickle=True)
++        checkpoint = load_verified_demo_checkpoint(latest_checkpoint)
+ 
+         # WS-1 task 5 (hamlet-1029f99f4b): the serving path ran ZERO identity guards —
+         # digest verification above is INTEGRITY (file not corrupted), not IDENTITY
+diff --git a/src/townlet/demo/runner.py b/src/townlet/demo/runner.py
+index 72242d4fd..9b524f80e 100644
+--- a/src/townlet/demo/runner.py
++++ b/src/townlet/demo/runner.py
+@@ -30,13 +30,12 @@ from townlet.training.checkpoint_utils import (
+     assert_checkpoint_identity,
+     attach_universe_metadata,
+     latest_demo_checkpoint,
+-    persist_checkpoint_digest,
+-    safe_torch_load,
++    load_verified_demo_checkpoint,
++    publish_demo_checkpoint,
+     validate_demo_checkpoint_payload,
+     validate_demo_checkpoint_runtime_fields,
+     validate_demo_continuation_fields,
+     validate_demo_native_boundary,
+-    verify_checkpoint_digest,
+ )
+ from townlet.training.episode import RunnerCompletionReason, freeze_lane_outcome
+ from townlet.training.native_rng import NativeRNGState
+@@ -576,8 +575,7 @@ class DemoRunner:
+         if checkpoint is None:
+             raise RuntimeError("No genuine native boundary has been captured")
+         checkpoint_path = self.checkpoint_dir / f"checkpoint_ep{checkpoint['episode']:05d}.pt"
+-        torch.save(checkpoint, checkpoint_path)
+-        persist_checkpoint_digest(checkpoint_path)
++        publish_demo_checkpoint(checkpoint, checkpoint_path)
+         logger.info(f"Checkpoint saved: {checkpoint_path}")
+ 
+         # Update system state
+@@ -605,9 +603,7 @@ class DemoRunner:
+         _, latest_checkpoint = latest
+         logger.info(f"Loading checkpoint: {latest_checkpoint}")
+ 
+-        verify_checkpoint_digest(latest_checkpoint, required=True)
+-        # The verified digest pins the trusted Python payload we unpickle below.
+-        checkpoint = safe_torch_load(latest_checkpoint, allow_unsafe_pickle=True)
++        checkpoint = load_verified_demo_checkpoint(latest_checkpoint)
+         validate_demo_checkpoint_payload(checkpoint)
+ 
+         # WS-1 task 5: the shared identity gate (format version, VFS ABI, dimensions,
+diff --git a/src/townlet/training/checkpoint_utils.py b/src/townlet/training/checkpoint_utils.py
+index ef8f37d51..f6567f45f 100644
+--- a/src/townlet/training/checkpoint_utils.py
++++ b/src/townlet/training/checkpoint_utils.py
+@@ -2,13 +2,17 @@
+ 
+ from __future__ import annotations
+ 
++import fcntl
+ import hashlib
+ import logging
+ import math
++import os
+ import pickle
+-from collections.abc import Mapping
++from collections.abc import Iterator, Mapping
++from contextlib import contextmanager
+ from dataclasses import dataclass
+ from pathlib import Path
++from tempfile import TemporaryDirectory
+ from typing import Any
+ 
+ import torch
+@@ -749,6 +753,48 @@ def persist_checkpoint_digest(checkpoint_path: Path) -> str:
+     return digest
+ 
+ 
++@contextmanager
++def _demo_checkpoint_lock(directory: Path, *, operation: int) -> Iterator[None]:
++    """Coordinate file and sidecar access across runner and viewer processes."""
++    descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
++    try:
++        fcntl.flock(descriptor, operation)
++        yield
++    finally:
++        os.close(descriptor)
++
++
++def load_verified_demo_checkpoint(checkpoint_path: Path) -> Any:
++    """Keep the verified generation pinned while loading trusted training state."""
++    with _demo_checkpoint_lock(checkpoint_path.parent, operation=fcntl.LOCK_SH):
++        verify_checkpoint_digest(checkpoint_path, required=True)
++        return safe_torch_load(checkpoint_path, allow_unsafe_pickle=True)
++
++
++def publish_demo_checkpoint(checkpoint: dict[str, Any], checkpoint_path: Path) -> None:
++    """Stage a complete file and digest before publishing the discoverable episode."""
++    directory = checkpoint_path.parent
++    with TemporaryDirectory(dir=directory, prefix=".checkpoint-") as staging:
++        staged = Path(staging) / checkpoint_path.name
++        torch.save(checkpoint, staged)
++        persist_checkpoint_digest(staged)
++        digest = _digest_path(checkpoint_path)
++        previous = Path(staging) / "previous.sha256"
++        # Serialize publishers of the pair without introducing a discoverable lock file.
++        with _demo_checkpoint_lock(directory, operation=fcntl.LOCK_EX):
++            if digest.exists():
++                previous.hardlink_to(digest)
++            _digest_path(staged).replace(digest)
++            try:
++                staged.replace(checkpoint_path)
++            except OSError:
++                if previous.exists():
++                    previous.replace(digest)
++                else:
++                    digest.unlink()
++                raise
++
++
+ def verify_checkpoint_digest(checkpoint_path: Path, *, required: bool = True) -> bool:
+     """Verify the checkpoint SHA256 digest.
+ 
+diff --git a/tests/test_townlet/unit/demo/test_runner_seeding.py b/tests/test_townlet/unit/demo/test_runner_seeding.py
+index b802b5483..e2edabff8 100644
+--- a/tests/test_townlet/unit/demo/test_runner_seeding.py
++++ b/tests/test_townlet/unit/demo/test_runner_seeding.py
+@@ -15,6 +15,7 @@ import torch
+ 
+ from tests.test_townlet.integration.test_live_inference_checkpoint_identity import _copy_pack
+ from townlet.config.world_roster import WorldRosterDeclaration
++from townlet.demo.database import DemoDatabase
+ from townlet.demo.runner import DemoRunner
+ from townlet.determinism import seed_all
+ from townlet.training.checkpoint_utils import DEMO_CHECKPOINT_KEYS, persist_checkpoint_digest
+@@ -148,3 +149,108 @@ def test_runner_refuses_malformed_curriculum_before_population_mutation(tmp_path
+         assert receiver.population._checkpoint_revision == before["revision"]
+         for name, value in receiver.population.q_network.state_dict().items():
+             assert torch.equal(value, before["weights"][name])
++
++
++def test_checkpoint_publication_survives_interrupted_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
++    from townlet.training.checkpoint_utils import verify_checkpoint_digest
++
++    with _make_runner(tmp_path) as producer:
++        producer.run()
++        # run() closes its database after the final save. Reopen it for the retry.
++        producer.db = DemoDatabase(producer.db_path)
++        path = producer.checkpoint_dir / "checkpoint_ep00007.pt"
++        sidecar = path.with_suffix(".pt.sha256")
++        original = path.read_bytes(), sidecar.read_bytes()
++        timestamp = producer._last_native_checkpoint["timestamp"]
++        producer._last_native_checkpoint["timestamp"] = timestamp + 1
++
++        def interrupt(*args, **kwargs):
++            raise OSError("injected serialization interruption")
++
++        with monkeypatch.context() as patch:
++            patch.setattr(torch.Tensor, "__reduce_ex__", interrupt)
++            with pytest.raises(OSError, match="serialization interruption"):
++                producer.save_checkpoint()
++            assert (path.read_bytes(), sidecar.read_bytes()) == original
++            assert verify_checkpoint_digest(path)
++            assert torch.load(path, weights_only=False)["timestamp"] == timestamp
++            fresh = tmp_path / "fresh"
++            fresh.mkdir()
++            patch.setattr(producer, "checkpoint_dir", fresh)
++            with pytest.raises(OSError, match="serialization interruption"):
++                producer.save_checkpoint()
++            assert list(fresh.iterdir()) == []
++
++        replace = Path.replace
++
++        def refuse_payload(staged, target):
++            if target.name == path.name:
++                raise OSError("injected publication interruption")
++            return replace(staged, target)
++
++        with monkeypatch.context() as patch:
++            patch.setattr(Path, "replace", refuse_payload)
++            with pytest.raises(OSError, match="publication interruption"):
++                producer.save_checkpoint()
++            patch.setattr(producer, "checkpoint_dir", fresh)
++            with pytest.raises(OSError, match="publication interruption"):
++                producer.save_checkpoint()
++            assert list(fresh.iterdir()) == []
++        assert (path.read_bytes(), sidecar.read_bytes()) == original
++        producer.save_checkpoint()
++        assert verify_checkpoint_digest(path)
++        assert torch.load(path, weights_only=False)["timestamp"] == timestamp + 1
++
++    with DemoRunner(
++        config_dir=producer.config_dir,
++        db_path=tmp_path / "receiver.db",
++        checkpoint_dir=path.parent,
++        max_episodes=7,
++        world_roster=producer.world_roster,
++        level_name=LEVEL,
++    ) as receiver:
++        receiver.run()
++        assert receiver.current_episode == 7
++
++
++def test_checkpoint_reader_and_writers_share_publication_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
++    import fcntl
++    from concurrent.futures import ThreadPoolExecutor
++    from threading import Event
++
++    from townlet.training.checkpoint_utils import load_verified_demo_checkpoint, publish_demo_checkpoint
++
++    path = tmp_path / "checkpoint_ep00001.pt"
++    publish_demo_checkpoint({"value": 1}, path)
++    sidecar_published, release = Event(), Event()
++    reader_waiting, writer_waiting = Event(), Event()
++    replace, flock = Path.replace, fcntl.flock
++
++    def pause_after_sidecar(staged, target):
++        result = replace(staged, target)
++        if target == path.with_suffix(".pt.sha256") and not sidecar_published.is_set():
++            sidecar_published.set()
++            assert release.wait(10)
++        return result
++
++    def observe_lock(fd, operation):
++        if sidecar_published.is_set():
++            (reader_waiting if operation == fcntl.LOCK_SH else writer_waiting).set()
++        return flock(fd, operation)
++
++    monkeypatch.setattr(Path, "replace", pause_after_sidecar)
++    monkeypatch.setattr(fcntl, "flock", observe_lock)
++    with ThreadPoolExecutor(max_workers=3) as pool:
++        first = pool.submit(publish_demo_checkpoint, {"value": 2}, path)
++        try:
++            assert sidecar_published.wait(10)
++            reader = pool.submit(load_verified_demo_checkpoint, path)
++            second = pool.submit(publish_demo_checkpoint, {"value": 3}, path)
++            assert reader_waiting.wait(10) and writer_waiting.wait(10)
++            assert not reader.done() and not second.done()
++        finally:
++            release.set()
++        first.result()
++        second.result()
++        assert reader.result()["value"] in {2, 3}
++    assert load_verified_demo_checkpoint(path)["value"] == 3
+diff --git a/tests/test_townlet/unit/demo/test_runner_vfs_hash.py b/tests/test_townlet/unit/demo/test_runner_vfs_hash.py
+index 1bdb3c6d8..3b7e1213e 100644
+--- a/tests/test_townlet/unit/demo/test_runner_vfs_hash.py
++++ b/tests/test_townlet/unit/demo/test_runner_vfs_hash.py
+@@ -11,6 +11,7 @@ from townlet.config.world_roster import WorldRosterDeclaration
+ from townlet.demo import live_inference
+ from townlet.demo import runner as runner_module
+ from townlet.demo.runner import DemoRunner
++from townlet.training import checkpoint_utils
+ from townlet.training.checkpoint_utils import assert_checkpoint_identity, persist_checkpoint_digest
+ 
+ 
+@@ -78,7 +79,7 @@ async def test_both_checkpoint_consumers_call_the_shared_identity_guard(complete
+ def test_runner_requires_checkpoint_digest_before_pickle_load(completed_runner):
+     runner, path = completed_runner
+     Path(str(path) + ".sha256").unlink()
+-    with patch.object(runner_module, "safe_torch_load") as loader:
++    with patch.object(checkpoint_utils, "safe_torch_load") as loader:
+         with pytest.raises(FileNotFoundError, match="Missing checksum file"):
+             runner.load_checkpoint()
+         loader.assert_not_called()

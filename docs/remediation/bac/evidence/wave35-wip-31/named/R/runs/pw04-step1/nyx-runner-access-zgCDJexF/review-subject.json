@@ -1,0 +1,184 @@
+{
+  "scope": "Access preservation on ordinary demo checkpoint publication; component-only producer evidence for independent review.",
+  "candidate_tree": "e714db53cefafee6a64c4c66b1d0c469a2a85821",
+  "parent_tree": "492f7bd8f932ab0b1f7dbca974aaffdda6c0a408",
+  "review_request": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/astra-review.json",
+    "bytes": 2041,
+    "sha256": "b1aafa38f81627e62ecc7c7c799e64fb4f4295c80d9cd021c3a53dee08a58f98"
+  },
+  "parent_record": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/review-subject.json",
+    "bytes": 9913,
+    "sha256": "8a0ba420403bf356f18779878080be41654a47f0c807b384567975a3a6d3496d"
+  },
+  "identity": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/identity.json",
+    "bytes": 1389,
+    "sha256": "2d34b64dd3deabc23276beddc5ce5db1c0917bf5a317138821cee875257aeab3"
+  },
+  "manifest": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/candidate.json",
+    "bytes": 234192,
+    "sha256": "5157c18c941dcc0f70c676182989e366ba46c33774bad117fc7ee495e7c5f02d"
+  },
+  "patch": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/repair.patch",
+    "bytes": 6329,
+    "sha256": "7990141d9f70d6b0c1c48424b30f5cb81e7bb1407c866ca47dc3277a4b7d2968"
+  },
+  "files": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/source/src/townlet/training/checkpoint_utils.py",
+      "bytes": 45691,
+      "sha256": "c74836986109294bd880b915f52f07fa2e7915dd6f41a2fec770a23aed884784"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/source/tests/test_townlet/unit/demo/test_runner_seeding.py",
+      "bytes": 12783,
+      "sha256": "354f5d6f8747d81d2aef3257102b8e722dc049a866a07233fce7cdd2e7a4aa5a"
+    }
+  ],
+  "whole_file_lines": 1252,
+  "attempts": {
+    "red": {
+      "cases": 3,
+      "failed": [
+        "test_checkpoint_preserves_individual_access_modes[18-63]",
+        "test_checkpoint_preserves_individual_access_modes[63-18]",
+        "test_checkpoint_access_setup_refuses_before_publication"
+      ],
+      "skipped": [],
+      "xml": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/red.xml",
+        "bytes": 8128,
+        "sha256": "c0432e996ab5ef9971b0e83749c0293af503fcc275be1db29b5925817120d441"
+      },
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/red.log",
+        "bytes": 7547,
+        "sha256": "0dcf80bfd77809e3d739d9d1d969e2e07d2add47acb4f2b5d4446dd691e2e9d0"
+      }
+    },
+    "green": {
+      "cases": 3,
+      "failed": [],
+      "skipped": [],
+      "xml": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/green.xml",
+        "bytes": 688,
+        "sha256": "649bf0950844b6b11cf42ac0fb827be5826fa3ecb045268f5db7d33337cd4bc2"
+      },
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/green.log",
+        "bytes": 207,
+        "sha256": "6bc27ad5e6e09b8b553ac4bc195d24124c923113d5412834b39eee4e6fc8f59a"
+      }
+    },
+    "owners": {
+      "cases": 51,
+      "failed": [],
+      "skipped": [],
+      "xml": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/owners.xml",
+        "bytes": 8421,
+        "sha256": "5f2ee3c77c90e1d57e3ac11b6a058ff57000f583d18e2d324079d0b38b2225ba"
+      },
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/owners.log",
+        "bytes": 1924,
+        "sha256": "539d58d89a4c4d380b59352796fad2870dc401ad7d567437456f16423b4cc84a"
+      }
+    },
+    "witness": {
+      "cases": 5,
+      "failed": [],
+      "skipped": [],
+      "xml": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/witness.xml",
+        "bytes": 986,
+        "sha256": "4a74cdc1e09998afdd0ac8b8cb07997b81387f9b136afe9f0e9dbf47e26f8272"
+      },
+      "log": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/witness.log",
+        "bytes": 209,
+        "sha256": "ebec285171e990fb7e5eaddf4417f8c30d33e6878c566d421b285b9cf4997435"
+      }
+    }
+  },
+  "process": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/process_probe.py",
+      "bytes": 963,
+      "sha256": "f49694afa1262eb7223908d1d375be170f83e440de52f723f697ab1e65991c67"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/witness.json",
+      "bytes": 919,
+      "sha256": "612757f2f81c5048a13fa15c656393a4936eb1871955a5674aa5eb538b54e79a"
+    }
+  ],
+  "static_checks": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/ruff.log",
+      "bytes": 19,
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/black.log",
+      "bytes": 56,
+      "sha256": "b9cf511501d306d2bd8355ccb165c8ddc0a6fdd62d7c72c4a7b1795cf8934c8c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/mypy.log",
+      "bytes": 843,
+      "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605"
+    }
+  ],
+  "storage_probes": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/storage_probe.py",
+      "bytes": 3086,
+      "sha256": "e065e4fb255604ddd578ee15b36ac4dac348930241460647ad25c8676a46e08b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/storage.log",
+      "bytes": 983,
+      "sha256": "9e85467c62f0fdc0550f530e8c201611f39336373ca6d275d77ff2538f1c6804"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/storage_probe_v2.py",
+      "bytes": 3212,
+      "sha256": "d373f86a9fbc99a3804b4d16830af3c85c3884ed8c8807cdafd95e07ed67a5b4"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/storage-v2.log",
+      "bytes": 816,
+      "sha256": "96ed5e9778daa4a5a8aa6ad9047642e1378e6109ec0605ee74184b45d4ca90ff"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/storage-witness.json",
+      "bytes": 1929,
+      "sha256": "280564d2d16742b80cd642deb3357b82df910ed2d70f6cc94d0937e07449ed9e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/host_storage_probe.py",
+      "bytes": 3269,
+      "sha256": "c93310ba82751fbfd6a8dff89ab738df2f0922a13a6e4727224458644ab86329"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-runner-access-zgCDJexF/host-storage-witness.json",
+      "bytes": 1811,
+      "sha256": "b6c59196cec6f6b8252cbc6d26533662f8027ce559b9c45957c10117b3d1617f"
+    }
+  ],
+  "findings": [
+    "Existing destinations are opened for write without truncation; under the existing directory lock each staged file adopts its own predecessor's UID, GID, mode and POSIX access ACL before any rename. Missing prior ACL removes inherited extended access entries on the staged replacement.",
+    "Both fresh umasks matched direct file and digest creation; crossed umasks preserved distinct explicit 0600 and 0640 on repeat save. Interleaved writers preserved these individual modes. A simulated digest metadata error left the old pair unchanged and staged files cleaned.",
+    "Actual host storage preserved payload group 4 and digest group 1000 and different ACLs. Fresh files inherited the same default ACL as direct save. Actual EACCES on existing read-only payload or digest preserved both inodes, access data, original bytes and successful verified load."
+  ],
+  "limitations": [
+    "Sandbox initially rejected unmapped named ACL identity and distinct unmapped GID. Revised sandbox probe used a mapped ACL identity, and the separate host-account probe exercised distinct actual GIDs. Owner UID remained the invoking user; distinct owner transfer was not exercised and inability to set an owner causes a prepublication refusal.",
+    "Only POSIX ownership, mode and system.posix_acl_access are covered. Existing noncooperating writers, double failure during rollback, abrupt process death and machine-crash durability remain outside this two-name protocol. Runs overlap."
+  ]
+}

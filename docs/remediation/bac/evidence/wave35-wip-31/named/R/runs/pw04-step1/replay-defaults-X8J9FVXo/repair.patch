@@ -1,0 +1,206 @@
+diff --git a/src/townlet/training/prioritized_replay_buffer.py b/src/townlet/training/prioritized_replay_buffer.py
+index fd7dc3165ed4450be75db9c3fc57351d6cdf6b60..08099e55c0068d9cab5183160ef6cb40efeb9579 100644
+--- a/src/townlet/training/prioritized_replay_buffer.py
++++ b/src/townlet/training/prioritized_replay_buffer.py
+@@ -443,7 +443,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
+         return self.size_current
+ 
+     @property
+-    @replay_local(mutation=False)
++    @replay_local(mutation=False, ordinary_serialization=False)
+     def historical_archives(self) -> tuple[history.HistoricalReplayArchive, ...]:
+         return tuple(self._own_archive(archive) for archive in self._historical_archives)
+ 
+@@ -475,7 +475,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
+                 result.append(owned)
+         return tuple(result)
+ 
+-    @replay_local(mutation=True)
++    @replay_local(mutation=True, ordinary_serialization=False)
+     def install_historical_archive(self, archive: history.HistoricalReplayArchive) -> None:
+         archives = self._merge_archives((archive,))
+         self._historical_archives = archives
+@@ -527,7 +527,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
+             prefix.require(lambda: bool(torch.isfinite(value).all()), f"{name} must contain only finite values", (value,))
+         return batch_size
+ 
+-    @replay_local(mutation=True)
++    @replay_local(mutation=True, ordinary_serialization=False)
+     def push(
+         self, observations: torch.Tensor, actions: torch.Tensor, rewards: RewardTensor, next_observations: torch.Tensor, dones: torch.Tensor
+     ) -> None:
+@@ -537,7 +537,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
+             masks = torch.ones((*dones.shape, self.action_dim), dtype=torch.bool, device=dones.device)
+         self._push(observations, actions, rewards, next_observations, dones, masks)
+ 
+-    @replay_local(mutation=True)
++    @replay_local(mutation=True, ordinary_serialization=False)
+     def push_recorded(
+         self,
+         observations: torch.Tensor,
+@@ -552,7 +552,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
+         validate_successor_masks(next_action_masks, dones, action_dim=next_action_masks.shape[1])
+         self._push(observations, actions, rewards, next_observations, dones, next_action_masks)
+ 
+-    @replay_local(mutation=True)
++    @replay_local(mutation=True, ordinary_serialization=False)
+     def declare_unconstrained_action_dim(self, *, action_dim: int) -> None:
+         """Explicitly declare all actions legal for existing unconstrained live rows."""
+         self._require_int(action_dim, "action_dim", minimum=1, maximum=2**63 - 1)
+@@ -698,7 +698,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
+         if request.sampling_mode != self._sampler.mode:
+             raise ValueError("PER request sampling_mode differs from configured mode; use configure_sampling explicitly")
+ 
+-    @replay_local(mutation=False)
++    @replay_local(mutation=False, ordinary_serialization=False)
+     def readiness(self, request: ReplayRequest) -> ReplayReadiness:
+         return self._readiness(request)
+ 
+@@ -759,13 +759,13 @@ class PrioritizedReplayBuffer(ReplayCustody):
+             **components,
+         )
+ 
+-    @replay_local(mutation=True)
++    @replay_local(mutation=True, ordinary_serialization=False)
+     def update_priorities(self, indices: np.ndarray, td_errors: torch.Tensor) -> None:
+         """Update immediate physical slots; durable callers use stable unit IDs."""
+         priorities, maximum = self._prepare_priority_update(indices, td_errors, stable=False)
+         self.priorities, self.max_priority = priorities, maximum
+ 
+-    @replay_local(mutation=True)
++    @replay_local(mutation=True, ordinary_serialization=False)
+     def update_unit_priorities(self, unit_ids: np.ndarray, td_errors: torch.Tensor) -> None:
+         """Reject retired IDs rather than updating a new occupant of their slot."""
+         priorities, maximum = self._prepare_priority_update(unit_ids, td_errors, stable=True)
+@@ -1262,7 +1262,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
+     def _prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _PrioritizedRestoreCandidate:
+         return self._materialize_serialized(self._validate_serialized(state, expected_obs_dim=expected_obs_dim))
+ 
+-    @replay_local(mutation=False)
++    @replay_local(mutation=False, ordinary_serialization=False)
+     def validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ValidatedPrioritizedState:
+         """Pure strict current/old validation; never archives, materializes or installs."""
+         return self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
+diff --git a/src/townlet/training/replay_buffer.py b/src/townlet/training/replay_buffer.py
+index 72d85e3051f7cbaf660d2ce7ece3cebb5e8e2e9e..9acc1df1c0b96c233839848692099151e0d06b24 100644
+--- a/src/townlet/training/replay_buffer.py
++++ b/src/townlet/training/replay_buffer.py
+@@ -214,7 +214,7 @@ class ReplayBuffer(ReplayCustody):
+         return self.size
+ 
+     @property
+-    @replay_local(mutation=False)
++    @replay_local(mutation=False, ordinary_serialization=False)
+     def historical_archives(self) -> tuple[history.HistoricalReplayArchive, ...]:
+         """Return owned frozen records without exposing the installed records."""
+         return tuple(self._own_archive(archive) for archive in self._historical_archives)
+@@ -238,7 +238,7 @@ class ReplayBuffer(ReplayCustody):
+                 result.append(archive)
+         return tuple(result)
+ 
+-    @replay_local(mutation=True)
++    @replay_local(mutation=True, ordinary_serialization=False)
+     def install_historical_archive(self, archive: history.HistoricalReplayArchive) -> None:
+         """Validate the complete source domain, digest and rows before mutation."""
+         archives = self._merge_archives((archive,))
+@@ -286,7 +286,7 @@ class ReplayBuffer(ReplayCustody):
+             prefix.require(lambda: bool(torch.isfinite(tensor_value).all()), f"{name} must contain only finite values", (tensor_value,))
+         return batch_size
+ 
+-    @replay_local(mutation=True)
++    @replay_local(mutation=True, ordinary_serialization=False)
+     def push(
+         self,
+         observations: torch.Tensor,
+@@ -305,7 +305,7 @@ class ReplayBuffer(ReplayCustody):
+             masks = torch.ones((*dones.shape, self.action_dim), dtype=torch.bool, device=dones.device)
+         self._push(observations, actions, rewards, next_observations, dones, masks)
+ 
+-    @replay_local(mutation=True)
++    @replay_local(mutation=True, ordinary_serialization=False)
+     def push_recorded(
+         self,
+         observations: torch.Tensor,
+@@ -412,7 +412,7 @@ class ReplayBuffer(ReplayCustody):
+         ):
+             raise ValueError("uniform replay supports flat transitions sampled uniformly without replacement")
+ 
+-    @replay_local(mutation=False)
++    @replay_local(mutation=False, ordinary_serialization=False)
+     def readiness(self, request: ReplayRequest) -> ReplayReadiness:
+         return self._readiness(request)
+ 
+@@ -768,7 +768,7 @@ class ReplayBuffer(ReplayCustody):
+     def _prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ReplayRestoreCandidate:
+         return self._materialize_serialized(self._validate_serialized(state, expected_obs_dim=expected_obs_dim))
+ 
+-    @replay_local(mutation=False)
++    @replay_local(mutation=False, ordinary_serialization=False)
+     def validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int) -> _ValidatedReplayState:
+         """Pure exact validation, including supported pre-capture inspection."""
+         return self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
+diff --git a/src/townlet/training/replay_contract.py b/src/townlet/training/replay_contract.py
+index 9a6591ff21eb1686bbe5a0552a240f3692c15c79..11eb5e1773c1b824664a31d2d0165e3329be57b3 100644
+--- a/src/townlet/training/replay_contract.py
++++ b/src/townlet/training/replay_contract.py
+@@ -10,7 +10,7 @@ must supply their declared all-legal mask; constrained old history is archival.
+ import sys
+ from collections import OrderedDict
+ from collections.abc import Callable, Iterator, Mapping
+-from contextlib import ExitStack, contextmanager, nullcontext
++from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext
+ from dataclasses import dataclass, fields, replace
+ from functools import wraps
+ from os import getpid
+@@ -587,11 +587,15 @@ class ReplayCustody:
+         domain = process_rng_domain()
+         flat = sys.modules.get("townlet.training.replay_buffer")
+         per = sys.modules.get("townlet.training.prioritized_replay_buffer")
+-        canonical = (flat is not None and type(self) is vars(flat).get("ReplayBuffer")) or (
++        ordinary_owner = False
++        if (flat is not None and type(self) is vars(flat).get("ReplayBuffer")) or (
+             per is not None and type(self) is vars(per).get("PrioritizedReplayBuffer")
+-        )
+-        data = vars(self) if canonical else None
+-        if type(data) is not dict or any(type(key) is not str for key in data) or any(callable(value) for value in data.values()):
++        ):
++            data = vars(self)
++            ordinary_owner = (
++                type(data) is dict and all(type(key) is str for key in data) and all(not callable(value) for value in data.values())
++            )
++        if not ordinary_owner:
+             with domain._serialization_health() as healthy:
+                 if not healthy:
+                     raise RuntimeError("Post-poison serialization requires an exact ordinary replay owner")
+@@ -819,14 +823,16 @@ def replay_cuda_preflight(*, owners: tuple[ReplayCustody, ...], anticipated_devi
+ 
+ 
+ def replay_local[Owner: ReplayCustody, Result, **Arguments](
+-    *, mutation: bool, ordinary_serialization: bool = False
++    *, mutation: bool, ordinary_serialization: bool
+ ) -> Callable[[Callable[Concatenate[Owner, Arguments], Result]], Callable[Concatenate[Owner, Arguments], Result]]:
+     """Reserve post-poison ordinary-data classification for the audited serializers."""
+ 
+     def decorate(method: Callable[Concatenate[Owner, Arguments], Result]) -> Callable[Concatenate[Owner, Arguments], Result]:
+         @wraps(method)
+         def guarded(self: Owner, /, *args: Arguments.args, **kwargs: Arguments.kwargs) -> Result:
+-            exclusion = ReplayCustody._serialization_exclusion(self) if ordinary_serialization else nullcontext()
++            exclusion: AbstractContextManager[None] = nullcontext()
++            if ordinary_serialization:
++                exclusion = ReplayCustody._serialization_exclusion(self)
+             with exclusion, self._local_operation(method.__name__, args, kwargs, mutation=mutation):
+                 return method(self, *args, **kwargs)
+ 
+diff --git a/src/townlet/training/sequential_replay_buffer.py b/src/townlet/training/sequential_replay_buffer.py
+index 2faab635c4fdc8088cb9a3c732521590b39bc5a5..f386677aaca2f593e8a62f2ec31188d8b0fdc2e6 100644
+--- a/src/townlet/training/sequential_replay_buffer.py
++++ b/src/townlet/training/sequential_replay_buffer.py
+@@ -591,7 +591,7 @@ class SequentialReplayBuffer(ReplayCustody):
+ 
+         return batch
+ 
+-    @replay_local(mutation=False)
++    @replay_local(mutation=False, ordinary_serialization=False)
+     def serialize(self) -> dict[str, Any]:
+         """Own exact5/inspection transport or qualified uniform6/prioritized7 state."""
+         if self._configured:

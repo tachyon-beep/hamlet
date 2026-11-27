@@ -1,0 +1,167 @@
+diff --git a/src/townlet/training/sequential_replay_buffer.py b/src/townlet/training/sequential_replay_buffer.py
+index 04db3b796..405f3abfc 100644
+--- a/src/townlet/training/sequential_replay_buffer.py
++++ b/src/townlet/training/sequential_replay_buffer.py
+@@ -245,6 +245,13 @@ def _require_plain_payload(value: object) -> None:
+     visit(value)
+ 
+ 
++def _require_plain_episode(episode: object) -> None:
++    """Reject non-mappings before iteration can dispatch tensor kernels or user code."""
++    if type(episode) is not dict and type(episode) is not MappingProxyType:
++        raise ValueError("recurrent replay requires a plain episode mapping")
++    _require_plain_payload(episode)
++
++
+ def _require_plain_archives(archives: object) -> None:
+     if type(archives) is not tuple:
+         raise ValueError("prepare_archived_import requires an immutable tuple of archive records")
+@@ -378,9 +385,9 @@ class SequentialReplayBuffer(ReplayCustody):
+         }
+ 
+     @replay_local(mutation=True)
+-    def store_episode(self, episode: Episode) -> None:
++    def store_episode(self, episode: Mapping[str, Any]) -> None:
+         """
+-        Store a complete episode.
++        Store a complete episode from a plain dictionary or a read-only view over one.
+ 
+         CRIT-07: Now requires 'rewards' key with pre-composed totals.
+         WS-1(c): 'next_observations' is REQUIRED - the boundary bootstrap needs the
+@@ -401,13 +408,11 @@ class SequentialReplayBuffer(ReplayCustody):
+         Raises:
+             ValueError: If episode structure is invalid
+         """
+-        _require_plain_payload(episode)
+         if self._configured:
++            _require_plain_episode(episode)
+             if self.legality_mode != "unconstrained":
+                 raise HistoricalLegalityUnavailable("captured replay requires store_captured_episode with actual successor legality")
+             assert self.action_dim is not None
+-            if not isinstance(episode, Mapping):
+-                raise ValueError("unconstrained episode must be a mapping with bool dones")
+             dones = episode.get("dones")
+             if not isinstance(dones, torch.Tensor) or dones.dtype != torch.bool or dones.ndim != 1:
+                 raise ValueError("unconstrained episode requires bool[rows] dones")
+@@ -429,7 +434,8 @@ class SequentialReplayBuffer(ReplayCustody):
+             oldest_episode = self.episodes.popleft()  # O(1) instead of O(n) pop(0)
+             self.num_transitions -= len(oldest_episode["observations"])
+ 
+-    def _legacy_store_length(self, episode: Episode, *, prefix: ReplayPrefix) -> int:
++    def _legacy_store_length(self, episode: Mapping[str, Any], *, prefix: ReplayPrefix) -> int:
++        _require_plain_episode(episode)
+         # Validate the preserved newly-authored legacy transport domain.
+         episode_keys = set(episode)
+         missing_keys = _REQUIRED_EPISODE_KEYS - episode_keys
+@@ -1019,14 +1025,15 @@ class SequentialReplayBuffer(ReplayCustody):
+         recorded = cast(torch.Tensor, kwargs.get("legality_recorded"))
+         prefix = ReplayPrefix(planning=True)
+         try:
+-            _require_plain_payload((episode, masks, recorded))
+             if route == "store_episode" and not self._configured:
+                 self._legacy_store_length(episode, prefix=prefix)
+                 return self.device, (episode,)
++            _require_plain_episode(episode)
++            _require_plain_payload((masks, recorded))
+             policy, action_dim = self._configuration()
+             adapter = route == "store_episode"
+             if adapter:
+-                if self.legality_mode != "unconstrained" or not isinstance(episode, Mapping):
++                if self.legality_mode != "unconstrained":
+                     return None, ()
+                 dones = episode.get("dones")
+                 if not isinstance(dones, torch.Tensor) or dones.dtype != torch.bool or dones.ndim != 1:
+@@ -1551,12 +1558,14 @@ class SequentialReplayBuffer(ReplayCustody):
+     def store_captured_episode(
+         self, episode: Mapping[str, Any], *, next_action_masks: torch.Tensor, legality_recorded: torch.Tensor
+     ) -> None:
++        """Store captured successor legality with rows supplied as a plain mapping or its read-only view."""
+         self._store_captured_episode(episode, next_action_masks=next_action_masks, legality_recorded=legality_recorded)
+ 
+     def _store_captured_episode(
+         self, episode: Mapping[str, Any], *, next_action_masks: torch.Tensor, legality_recorded: torch.Tensor
+     ) -> None:
+-        _require_plain_payload((episode, next_action_masks, legality_recorded))
++        _require_plain_episode(episode)
++        _require_plain_payload((next_action_masks, legality_recorded))
+         policy, action_dim = self._configuration()
+         width = self._observation_width()
+         rows = self._captured_rows(
+diff --git a/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py b/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py
+index f1bf6fb7c..cb19d47ea 100644
+--- a/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py
++++ b/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py
+@@ -847,3 +847,73 @@ def test_recurrent_store_signature_and_metadata_failures_make_no_cuda_calls(monk
+             legality_recorded=torch.ones(3, dtype=torch.bool),
+         )
+     assert owner.num_transitions == 0
++
++
++@pytest.mark.parametrize("entry", ("plan", "public"))
++@pytest.mark.parametrize("layout", ("dense", "sparse"))
++def test_direct_store_nonmapping_never_dispatches_tensor_ops(entry: str, layout: str) -> None:
++    from torch.utils._python_dispatch import TorchDispatchMode
++
++    class NoTensorOps(TorchDispatchMode):
++        def __torch_dispatch__(self, func: Any, types: Any, args: Any = (), kwargs: Any = None) -> Any:
++            pytest.fail(f"non-mapping episode dispatched {func}")
++
++    owner = SequentialReplayBuffer(8, torch.device("cpu"))
++    bad = torch.eye(2)
++    if layout == "sparse":
++        bad = bad.to_sparse()
++    with NoTensorOps():
++        if entry == "plan":
++            assert owner._device_plan("store_episode", (bad,), {}, admitted=False) == (None, ())
++        else:
++            with pytest.raises(ValueError, match="mapping"):
++                owner.store_episode(bad)
++    assert owner.num_transitions == 0
++
++
++@pytest.mark.parametrize("family", ("direct", "unconstrained", "uniform", "prioritized"))
++def test_recurrent_store_plain_and_read_only_episode_mappings(family: str) -> None:
++    from test_replay_rng_custody import _episode, _options, _sequence_qualified
++
++    cpu = torch.device("cpu")
++    if family == "direct":
++        owner = SequentialReplayBuffer(8, cpu)
++    elif family == "unconstrained":
++        owner = SequentialReplayBuffer.for_replay(8, cpu, options=_options(), action_dim=2, legality_mode="unconstrained")
++    else:
++        owner = _sequence_qualified(prioritized=family == "prioritized")
++        owner.clear()
++    masks = torch.ones(3, 2, dtype=torch.bool)
++    flags = torch.ones(3, dtype=torch.bool)
++
++    def store(episode: Any) -> None:
++        if family in ("direct", "unconstrained"):
++            owner.store_episode(episode)
++        else:
++            owner.store_captured_episode(episode, next_action_masks=masks, legality_recorded=flags)
++
++    class ForeignMapping(dict):
++        def __iter__(self) -> Iterator[Any]:
++            pytest.fail("store iterated a foreign mapping")
++
++        def items(self) -> Any:
++            pytest.fail("store read a foreign mapping")
++
++    class NotMapping:
++        def __getattribute__(self, name: str) -> Any:
++            pytest.fail(f"store queried non-mapping attribute {name}")
++
++        def __iter__(self) -> Iterator[Any]:
++            pytest.fail("store iterated a non-mapping")
++
++    rows = _episode()
++    for invalid in (NotMapping(), ForeignMapping(rows), MappingProxyType(ForeignMapping(rows))):
++        with pytest.raises(ValueError, match="plain"):
++            store(invalid)
++    assert owner.num_transitions == 0
++    store(rows)
++    store(MappingProxyType(MappingProxyType(rows)))
++    expected = rows["observations"].clone()
++    rows["observations"].zero_()
++    copies = owner.serialize()["episodes"]
++    assert len(copies) == 2 and all(torch.equal(row["observations"], expected) for row in copies)

@@ -1,0 +1,48 @@
+{
+  "scope": "Broad CPU process identity and thread settings",
+  "tree": "ff8b245b0b54d05bcc68dd610da6df25a2accf86",
+  "pytest_exit": 0,
+  "controller_pid": 11,
+  "witnesses": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/broad-process-probe/controller.json",
+      "sha256": "242f663895dfa6e73bc54f42923f99a6c8a13988ed2e85213147237db2570011",
+      "bytes": 659
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/broad-process-probe/gw0.json",
+      "sha256": "0ee9d4a47c2b148f4034636b24c9ee7b89825eb9265417b83fd43e7d123e03de",
+      "bytes": 652
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/broad-process-probe/gw1.json",
+      "sha256": "68861ef3c0b5743c657b21c42bcfb22319f5e05200f14b130f9a2f91843eaa75",
+      "bytes": 652
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/broad-process-probe/gw2.json",
+      "sha256": "2282db42c0122dcf98b9c902398f03498476701622feeca15ea33b71e3214c3f",
+      "bytes": 652
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/broad-process-probe/gw3.json",
+      "sha256": "c03bd005fb154a394cdd65116563cdb0c5eacc556170b134a556d89fec33a212",
+      "bytes": 652
+    }
+  ],
+  "probe": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/broad-process-probe/pw04_process_probe.py",
+    "sha256": "bc579d7d8c2c1c95338844db512526177346f18ca98dfd9e99d68a8ad2499bf0",
+    "bytes": 1230
+  },
+  "verifier": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/verify-broad-processes.py",
+    "sha256": "eef2c3e03966ae9ce7d5214651ed9dd6f50fe7f6d42acb3c49f5581fc1b11889",
+    "bytes": 2309
+  },
+  "reconciliation": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/broad-reconciliation.json",
+    "sha256": "931994c1bb0de5409a81402de5eb5e50d72c66eab0a1e9b6d3393190f44c394d",
+    "bytes": 1605
+  }
+}

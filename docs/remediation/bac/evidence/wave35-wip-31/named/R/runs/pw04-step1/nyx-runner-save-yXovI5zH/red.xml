@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="3.620" timestamp="2026-11-28T05:10:37.100799+11:00" hostname="nyx"><testcase classname="tests.test_townlet.unit.demo.test_runner_seeding" name="test_checkpoint_publication_survives_interrupted_save" time="3.439"><failure message="AssertionError: assert (b'PK\x03\x04...e86e0fc31a\n') == (b'PK\x03\x04...e86e0fc31a\n')&#10;  &#10;  At index 0 diff: b'PK\x03\x04\x00\x00\x08\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x1a\x00\x08\x00checkpoint_ep00007/versionFB\x04\x00ZZZZ3\nPK\x07\x08\xd1\x9egU\x02\x00\x00\x00\x02\x00\x00\x00PK\x03\x04\x00\x00\x08\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x1c\x004\x00checkpoint_ep00007/byteorderFB0\x00ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZlittlePK\x07\x08\x85=\xe3\x19\x06\x00\x00\x00\x06\x00\x00\x00PK\x03\x04\x00\x00\x08\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x0...&#10;  &#10;  ...Full output truncated (2 lines hidden), use '-vv' to show">tmp_path = PosixPath('/tmp/pytest-of-john/pytest-641/test_checkpoint_publication_su0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x77016c693820&gt;
+
+    def test_checkpoint_publication_survives_interrupted_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -&gt; None:
+        from townlet.training.checkpoint_utils import verify_checkpoint_digest
+    
+        with _make_runner(tmp_path) as producer:
+            producer.run()
+            path = producer.checkpoint_dir / "checkpoint_ep00007.pt"
+            sidecar = path.with_suffix(".pt.sha256")
+            original = path.read_bytes(), sidecar.read_bytes()
+            timestamp = producer._last_native_checkpoint["timestamp"]
+            producer._last_native_checkpoint["timestamp"] = timestamp + 1
+    
+            def interrupt(*args, **kwargs):
+                raise OSError("injected serialization interruption")
+    
+            with monkeypatch.context() as patch:
+                patch.setattr(torch.Tensor, "__reduce_ex__", interrupt)
+                with pytest.raises(OSError, match="serialization interruption"):
+                    producer.save_checkpoint()
+&gt;               assert (path.read_bytes(), sidecar.read_bytes()) == original
+E               AssertionError: assert (b'PK\x03\x04...e86e0fc31a\n') == (b'PK\x03\x04...e86e0fc31a\n')
+E                 
+E                 At index 0 diff: b'PK\x03\x04\x00\x00\x08\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x1a\x00\x08\x00checkpoint_ep00007/versionFB\x04\x00ZZZZ3\nPK\x07\x08\xd1\x9egU\x02\x00\x00\x00\x02\x00\x00\x00PK\x03\x04\x00\x00\x08\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x1c\x004\x00checkpoint_ep00007/byteorderFB0\x00ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZlittlePK\x07\x08\x85=\xe3\x19\x06\x00\x00\x00\x06\x00\x00\x00PK\x03\x04\x00\x00\x08\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x0...
+E                 
+E                 ...Full output truncated (2 lines hidden), use '-vv' to show
+
+tests/test_townlet/unit/demo/test_runner_seeding.py:171: AssertionError</failure></testcase></testsuite></testsuites>

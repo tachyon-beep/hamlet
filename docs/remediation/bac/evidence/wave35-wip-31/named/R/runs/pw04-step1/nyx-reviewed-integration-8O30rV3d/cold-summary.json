@@ -1,0 +1,187 @@
+{
+  "start": "2026-11-27T18:23:32.336425+00:00",
+  "end": "2026-11-27T18:27:55.497388+00:00",
+  "launcher_exit": 0,
+  "jobs": [
+    {
+      "name": "scope-cpu",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 506,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "92db2eb3acb2b9f27566892bf06c1379df39490dd83759f655c302c4c626a1a8"
+    },
+    {
+      "name": "private-bank",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 84,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "6074982b69e9545d5231580c25511158a246bb4264c941a4d4ed5526e7b27bdc"
+    },
+    {
+      "name": "oracle-cpu",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 72,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "316a6408294a56a235535fc90bba3a51b4d6792bd983317927ca5ca0f172015d"
+    },
+    {
+      "name": "native-runners",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 551,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "79b5b50abe32656fec726a66eafa237ee9f70ed3ae2319f2249d1b702e87d1ca"
+    },
+    {
+      "name": "custody",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 371,
+        "skipped": 7,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "9c619dabdd3d3c45705fd30ee301a297af0e6dbf3819ccd948ebc55d48274796"
+    },
+    {
+      "name": "outcomes",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 64,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "0074b3bf28c7602523d16a53861e7f6fa4b1ecb0b68523dad3689084198ff132"
+    },
+    {
+      "name": "lanes",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 161,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "bb5727d960da57ce2bb6f2efc0d6902c2cff6d91620d8d569061061dceed5da6"
+    },
+    {
+      "name": "direct-consumers",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 34,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "c4f2d97ab449aa14dd346ff26a1a755c3d890995c744a67ee865c76af214cc4a"
+    },
+    {
+      "name": "direct-checkpoints",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 4,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "2ed5b3153199ba16abc646a4d2d492ff15f87652a1d539dac6a2b9ca65d6d4aa"
+    },
+    {
+      "name": "adam-rnd",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 1,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "b2e36bc1bb7d47a6568fda899be921c6b2701dd6a08f1c905c35ebb0a41724c1"
+    },
+    {
+      "name": "adam-adaptive",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 1,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "29ab20d92d8695b27a9a685fea8ea7124416d842be2e60c385d05933c9bf5d07"
+    },
+    {
+      "name": "adam-icm",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 1,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "2a1a5cfdf073d090a359f67e73a049ada1ae5715e1443f32ecfdff40e80ab4a6"
+    },
+    {
+      "name": "adam-q_factory",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 1,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "459f48069863e555f9d87cf5c51e50b7148c962480e7dc4b4faaae0769fa3fa4"
+    },
+    {
+      "name": "stochastic_instance_hook_is_detected_and_removed",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 1,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "d487b873da94991bc9e69d12f57b345c3f3b3621fc6ea0c96a56fc94a98508f7"
+    },
+    {
+      "name": "sparse_cpu_adam_refusal_preserves_global_rng",
+      "verifier_exit": 0,
+      "counts": {
+        "passed": 1,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "warnings": 1
+      },
+      "receipt_sha256": "24e7afd0201a8b609198ab4032410a527c1ba1e62dc83cdb58d2e42278a597be"
+    }
+  ]
+}

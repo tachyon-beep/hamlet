@@ -1,0 +1,48 @@
+from pathlib import Path
+import hashlib
+import json
+import subprocess
+from xml.etree import ElementTree as ET
+
+root = Path(__file__).resolve().parent
+first = root.parent / "nyx-runner-save-yXovI5zH"
+
+def ref(path):
+    return dict(path=str(path), bytes=path.stat().st_size, sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+
+def run(directory, name):
+    cases = list(ET.parse(directory / (name + ".xml")).iter("testcase"))
+    outcomes = {key: [c.get("name") for c in cases if c.find(key) is not None] for key in ("failure", "error", "skipped")}
+    return dict(cases=len(cases), outcomes=outcomes, junit=ref(directory / (name + ".xml")), log=ref(directory / (name + ".log")))
+
+identity = json.loads((root / "identity.json").read_bytes())
+assert subprocess.check_output(["git","write-tree"],cwd=root/"source",text=True).strip()==identity["target_tree"]
+assert not subprocess.check_output(["git","diff","--name-only"],cwd=root/"source")
+for source in identity["paths"]:
+    assert ref(Path(source["path"])) == source
+witness = json.loads((root/"witness.json").read_bytes())
+assert witness["tests_collected"] == 2 and witness["exit_code"] == 0 and witness["threads"] == 1
+assert all(ref(Path(p))["sha256"] == h for p,h in witness["source_hashes"].items())
+attempts = dict(parent_production_red=run(first,"red"),intermediate_closed_database=run(first,"focused"),
+                first_repair_controls=run(first,"green"),first_frozen_owner_attempt=run(first,"owners-final"),
+                first_frozen_process=run(first,"final-witness"),successor_owners=run(root,"owners"),successor_process=run(root,"witness"))
+for name in ("successor_owners","successor_process"):
+    assert all(not failures for failures in attempts[name]["outcomes"].values())
+assert "All checks passed" in (root/"ruff.log").read_text()
+assert "would be left unchanged" in (root/"black.log").read_text()
+assert "Success: no issues found" in (root/"mypy.log").read_text()
+packet=dict(producer="astra_runner",scope="Ordinary CPU demo checkpoint publication and locked runner/viewer reads; component qualification subject only.",
+    parent_tree=identity["base_tree"],candidate_tree=identity["target_tree"],identity=ref(root/"identity.json"),manifest=ref(root/"candidate.json"),
+    patch=ref(root/"repair.patch"),finding=ref(root.parent/"nyx-approved-ruff-pHfZMkUj"/"independent-runner-component.json"),
+    charged_whole_file_lines=identity["whole_file_lines"],attempts=attempts,source=identity["paths"],
+    first_candidate_identity=ref(first/"identity.json"),intermediate_test_log=ref(first/"intermediate.log"),
+    process_witness=ref(root/"witness.json"),process_plugin=ref(root/"process_probe.py"),static_checks=[ref(root/n) for n in ("ruff.log","black.log","mypy.log")],
+    observations=["Ordinary seven-episode run writes original checkpoint. Tensor serialization interruption leaves payload and sidecar byte-identical, required digest verification and load recover original timestamp; fresh target directory stays empty.",
+    "Payload publication OSError after sidecar publication restores old digest and unchanged payload or removes the orphan digest for a new target. Successful replacement contains updated timestamp, passes verification and resumes a fresh ordinary runner.",
+    "Concurrent control pauses a writer after publishing the sidecar; an overlapping reader and second writer both wait on directory flock. Reader receives a complete matching generation, and final loaded value belongs to second writer.",
+    "Earlier failing intermediate used a closed database after run cleanup; successor reopens actual database. First frozen owner test patched the old import site; successor patches actual shared utility and preserves its no-unpickle assertion."],
+    limits=["Caught serialization failures and caught payload rename OSError under a cooperating POSIX filesystem. A process kill, machine crash, rollback failure or noncooperating writer can interrupt the two-name protocol. No crash-atomicity or durability claim.",
+    "Selected owner and witness cases overlap. Cross-candidate and repeated outcomes are not additive. Independent review and full candidate or hardware qualification are separate."])
+with (root/"review-subject.json").open("x") as f:
+    json.dump(packet,f,indent=2)
+print(ref(root/"review-subject.json"))

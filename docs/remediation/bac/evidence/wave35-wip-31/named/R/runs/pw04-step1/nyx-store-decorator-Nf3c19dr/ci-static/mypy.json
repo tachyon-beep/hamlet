@@ -1,0 +1,16 @@
+{
+  "tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+  "manifest_sha256": "e6a2bf1fdff8e506dacf0585dfd4a3eb58366a9b655e272c4e6b819f84ac9271",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/.venv/bin/mypy",
+    "src/townlet",
+    "--show-error-codes"
+  ],
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source",
+  "start": "2026-11-27T18:42:30.693771+00:00",
+  "end": "2026-11-27T18:42:45.336397+00:00",
+  "pid": 144,
+  "exit_code": 0,
+  "log_sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605",
+  "template_sha256": "1b9e1d10cd8de81f9cb5a168148e34f53243fd5d44d84f0f338b79ad426e1b6f"
+}

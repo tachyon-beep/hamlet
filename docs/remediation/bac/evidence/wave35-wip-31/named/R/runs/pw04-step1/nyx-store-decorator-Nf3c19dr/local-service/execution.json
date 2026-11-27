@@ -1,0 +1,31 @@
+{
+  "tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
+  "manifest_sha256": "e6a2bf1fdff8e506dacf0585dfd4a3eb58366a9b655e272c4e6b819f84ac9271",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "tests/test_townlet/regressions/bac/test_pw_local_service.py",
+    "-q",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/local-service/result.xml"
+  ],
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source",
+  "env": {
+    "PYTHONPATH": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/src",
+    "CUDA_VISIBLE_DEVICES": "",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1"
+  },
+  "start": "2026-11-27T18:45:45.255607+00:00",
+  "end": "2026-11-27T18:46:21.210383+00:00",
+  "pid": 5,
+  "returncode": 0,
+  "outputs": {
+    "result.xml": "7d17894141028fa78067d180d1063a8174f8fb73c1f2e5bfb6bc7d1d78709af4",
+    "log": "43bbe24d64d8be6690f524fa8b88189093bb9a43d74b1c6f306ea693ddeddb63"
+  }
+}

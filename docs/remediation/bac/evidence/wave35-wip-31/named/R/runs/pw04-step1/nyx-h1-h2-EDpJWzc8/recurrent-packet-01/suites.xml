@@ -1,0 +1,971 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="5" skipped="0" tests="281" time="37.375" timestamp="2026-11-28T04:45:29.567788+11:00" hostname="nyx"><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_exact_source_manifest_and_immutable_descriptors" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[sequence-serialize]" time="0.083" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[flat-push]" time="0.091" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[flat-push_recorded]" time="0.087" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[flat-readiness]" time="0.091" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[flat-serialize]" time="0.088" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[flat-validate_serialized]" time="0.091" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[flat-load_for_mode]" time="0.086" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[flat-historical_archives]" time="0.090" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[flat-install_historical_archive]" time="0.095" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[per-push]" time="0.086" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[per-push_recorded]" time="0.091" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[per-declare_unconstrained_action_dim]" time="0.084" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[per-readiness]" time="0.077" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[per-serialize]" time="0.075" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[per-validate_serialized]" time="0.081" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[per-historical_archives]" time="0.073" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[per-install_historical_archive]" time="0.082" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[per-update_priorities]" time="0.100" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_binds_real_canonical_owner[per-update_unit_priorities]" time="0.104" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[sequence-serialize]" time="0.094" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[flat-push]" time="0.094" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[flat-push_recorded]" time="0.099" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[flat-readiness]" time="0.084" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[flat-serialize]" time="0.078" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[flat-validate_serialized]" time="0.077" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[flat-load_for_mode]" time="0.077" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[flat-historical_archives]" time="0.090" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[flat-install_historical_archive]" time="0.078" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[per-push]" time="0.083" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[per-push_recorded]" time="0.087" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[per-declare_unconstrained_action_dim]" time="0.089" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[per-readiness]" time="0.086" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[per-serialize]" time="0.083" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[per-validate_serialized]" time="0.096" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[per-historical_archives]" time="0.100" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[per-install_historical_archive]" time="0.095" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[per-update_priorities]" time="0.095" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_every_contract_refuses_other_real_family[per-update_unit_priorities]" time="0.092" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_unlisted_identity_refuses_before_cuda[subclass-flat]" time="0.090" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_unlisted_identity_refuses_before_cuda[subclass-per]" time="0.092" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_unlisted_identity_refuses_before_cuda[name_spoof-flat]" time="0.093" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_unlisted_identity_refuses_before_cuda[name_spoof-per]" time="0.085" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_unlisted_identity_refuses_before_cuda[unknown_participant-flat]" time="0.085" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_unlisted_identity_refuses_before_cuda[unknown_participant-per]" time="0.098" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_unlisted_identity_refuses_before_cuda[unknown_contract-flat]" time="0.084" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_unlisted_identity_refuses_before_cuda[unknown_contract-per]" time="0.079" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_second_public_local_gate_still_refuses[flat]" time="0.083" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_second_public_local_gate_still_refuses[per]" time="0.083" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_resolved_policy_identity_survives_sequential_instances[flat]" time="0.081" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_resolved_policy_identity_survives_sequential_instances[per]" time="0.077" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_resolved_policy_does_not_pin_retired_canonical_owner[flat]" time="0.082" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_resolved_policy_does_not_pin_retired_canonical_owner[per]" time="0.094" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_failed_canonical_lookup_does_not_cache_success[flat]" time="0.089" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_failed_canonical_lookup_does_not_cache_success[per]" time="0.090" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_cpu_backed_source_fixture_preserves_real_values" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_real_serialize_dispatch_owns_rows_and_completes_only_source[flat]" time="0.095" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_real_serialize_dispatch_owns_rows_and_completes_only_source[per]" time="0.086" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_real_priority_dispatch_preserves_algorithm_and_source_completion[physical]" time="0.088" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_real_priority_dispatch_preserves_algorithm_and_source_completion[stable]" time="0.090" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_cpu_local_data_work_does_not_resolve_cuda_contracts[flat]" time="0.090" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_cpu_local_data_work_does_not_resolve_cuda_contracts[per]" time="0.081" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_real_plain_push_owns_numeric_rows_and_declares_legal_masks[flat]" time="0.096" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_real_plain_push_owns_numeric_rows_and_declares_legal_masks[per]" time="0.103" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_real_flat_load_for_mode_completes_validation_before_install" time="0.100" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_cpu_archive_fixture_preserves_nonempty_per_rows" time="0.098" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_cpu_backed_cuda_archive_fixture_has_verified_owned_rows" time="0.092" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_real_per_historical_property_clones_nonempty_cuda_archive" time="0.090" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_cuda_activation" name="test_real_stale_unit_priority_refusal_preserves_numeric_state" time="0.086" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_existing_cpu_registration_and_completion_query_no_cuda" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_existing_released_prepare_install_currentness" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_existing_nested_currency_distinguishes_sibling_from_open_prepare" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_public_required_signatures_and_empty_manifest" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_descriptor_cache_keeps_active_gate_binding" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_new_capabilities_have_no_public_constructor[RNGAdmission]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_new_capabilities_have_no_public_constructor[LocalCUDAGate]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_new_capabilities_have_no_public_constructor[LocalCUDAContract]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_idle_admission_is_not_lineage_and_escaped_gate_refuses" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_admission_rejects_fabricated_lineage[lineage0]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_admission_rejects_fabricated_lineage[False]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_admission_rejects_fabricated_lineage[operation]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_gate_lineage_and_active_enrollment_bootstrap_rules" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_initialized_resolve_and_noop_enroll_preserve_real_token" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_actual_expansion_keeps_participant_owner_and_invalidates_token" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_invalid_enrollment_is_atomic[devices0]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_invalid_enrollment_is_atomic[devices1]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_invalid_enrollment_is_atomic[devices2]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_invalid_enrollment_is_atomic[devices3]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_invalid_enrollment_is_atomic[devices4]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_invalid_enrollment_is_atomic[devices5]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_structurally_invalid_resolve_precedes_cuda_queries[device0]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_structurally_invalid_resolve_precedes_cuda_queries[cuda]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_structurally_invalid_resolve_precedes_cuda_queries[device2]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_invalid_index_before_or_after_init_keeps_exact_phase[False]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_invalid_index_before_or_after_init_keeps_exact_phase[True]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_first_init_invalidates_without_operation_revision_and_dynamic_selection" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_bootstrap_reentry_refused_before_callbacks" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_mixed_operation_completion_union[False]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_mixed_operation_completion_union[True]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_operation_rejects_invalid_subset_before_body[devices0]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_operation_rejects_invalid_subset_before_body[devices1]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_operation_rejects_invalid_subset_before_body[devices2]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_operation_rejects_invalid_subset_before_body[devices3]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_operation_rejects_invalid_subset_before_body[devices4]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_subset_cpu_path_never_queries_cuda" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_required_api" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_historical_result_preserves_real_token_and_retirement" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_lifecycle_refusals_leave_completed_result_stable" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_entry_failure_has_no_outcome_or_reuse" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_issuance_rejects_forged_arguments_without_cuda" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_unissued_subclass_and_copy_refuse" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_wrong_thread_refuses_before_held_locks" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_unused_handle_does_not_pin_owner" time="0.093" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_completed_handle_releases_execution_references" time="0.184" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_nonempty_completion_matches_existing_operation" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_nested_siblings_keep_lineage_and_receipts" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_nested_currency_preserves_currentness_rules[device_operation]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_nested_currency_preserves_currentness_rules[device_invocation]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_thread_object_rejects_numeric_alias" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_device_invocation_registry_lifetime_and_lock_paths" time="0.089" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_actual_gate_blocks_other_thread_and_cross_thread_capability" time="0.051" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_contract_rejects_unrelated_subclass_and_name_spoof[OtherOwner]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_contract_rejects_unrelated_subclass_and_name_spoof[ChildOwner]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_contract_rejects_unrelated_subclass_and_name_spoof[Owner]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_contract_cannot_be_caller_declared[contract0]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_contract_cannot_be_caller_declared[test_cuda_leaf]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_contract_cannot_be_caller_declared[True]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_unissued_identity_and_unknown_participant_refuse_before_cuda" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_gate_live_thread_copy_unissued_and_expired_authentication" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_empty_completion_queries_no_cuda" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_active_parent_refuses_bootstrap" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_exact_owner_instances_and_noncopyable_contract" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_completion_body_error_identity_and_no_currency_change" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_completion_validates_before_body[devices0]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_completion_validates_before_body[devices1]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_completion_validates_before_body[devices2]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_completion_validates_before_body[devices3]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_completion_validates_before_body[devices4]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_completion_validates_before_body[devices5]" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_completion_scope_reentry_expiry_and_no_retroactive_device" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_parent_token_owner_revision_and_no_enrollment_authority" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_local_pin_and_owner_exclusion_through_completion" time="0.051" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[bootstrap_failure]" time="1.511" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[runtime_query_failure]" time="1.464" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[local_completion_single]" time="1.529" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[local_completion_multiple_body]" time="1.498" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[local_completion_duplicate_parent]" time="1.440" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[poison_unknown_ready]" time="1.443" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[poison_ready_qualified]" time="1.508" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[poison_ready_healthy_only]" time="1.518" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[operation_body_completion]" time="1.475" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[invocation_same_error]" time="1.452" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[invocation_child_failure]" time="1.484" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[invocation_parent_failure]" time="1.409" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[invocation_reported_failure]" time="1.295" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[invocation_phase_reference]" time="1.372" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_poison_protocol[invocation_phase_failure]" time="1.324" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_isolated_inherited_pid_gate_refusal" time="1.655" /><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_fresh_process_canonical_import_order[core]" time="0.022"><failure message="FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'">tmp_path = PosixPath('/tmp/pytest-of-john/pytest-623/test_fresh_process_canonical_i0')
+entry = 'core'
+
+    @pytest.mark.parametrize("entry", ["core", "flat", "per"])
+    def test_fresh_process_canonical_import_order(tmp_path: Path, entry: str) -&gt; None:
+&gt;       _run_cold_import_probe(tmp_path, "qualify", entry)
+
+tests/test_townlet/regressions/bac/test_rng_cuda_admission.py:2881: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_townlet/regressions/bac/test_rng_cuda_admission.py:2803: in _run_cold_import_probe
+    process = subprocess.Popen(argv, cwd=root, env=child_env, stdout=stdout, stderr=stderr, start_new_session=True)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/subprocess.py:1040: in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;Popen: returncode: 255 args: ['/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-...&gt;
+args = ['/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python', '-I', '-c', 'impo...                "cuda_calls": cuda_calls[0], "sentinel_identity": torch.cuda is sentinel}})\n', 'qualify', 'core', ...]
+executable = b'/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'
+preexec_fn = None, close_fds = True, pass_fds = ()
+cwd = PosixPath('/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source')
+env = {'BAC_QUAL_MANIFEST': '/tmp/pytest-of-john/pytest-623/test_fresh_process_canonical_i0/local-manifest.json', 'BAC_QUAL_... '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source', 'BAC_QUAL_SHA': 'unqualified', ...}
+startupinfo = None, creationflags = 0, shell = False, p2cread = -1
+p2cwrite = -1, c2pread = -1, c2pwrite = 16, errread = -1, errwrite = 17
+restore_signals = True, gid = None, gids = None, uid = None, umask = -1
+start_new_session = True, process_group = -1
+
+    def _execute_child(self, args, executable, preexec_fn, close_fds,
+                       pass_fds, cwd, env,
+                       startupinfo, creationflags, shell,
+                       p2cread, p2cwrite,
+                       c2pread, c2pwrite,
+                       errread, errwrite,
+                       restore_signals,
+                       gid, gids, uid, umask,
+                       start_new_session, process_group):
+        """Execute program (POSIX version)"""
+    
+        if isinstance(args, (str, bytes)):
+            args = [args]
+        elif isinstance(args, os.PathLike):
+            if shell:
+                raise TypeError('path-like args is not allowed when '
+                                'shell is true')
+            args = [args]
+        else:
+            args = list(args)
+    
+        if shell:
+            # On Android the default shell is at '/system/bin/sh'.
+            unix_shell = ('/system/bin/sh' if
+                      hasattr(sys, 'getandroidapilevel') else '/bin/sh')
+            args = [unix_shell, "-c"] + args
+            if executable:
+                args[0] = executable
+    
+        if executable is None:
+            executable = args[0]
+    
+        sys.audit("subprocess.Popen", executable, args, cwd, env)
+    
+        if (_USE_POSIX_SPAWN
+                and os.path.dirname(executable)
+                and preexec_fn is None
+                and (not close_fds or _HAVE_POSIX_SPAWN_CLOSEFROM)
+                and not pass_fds
+                and cwd is None
+                and (p2cread == -1 or p2cread &gt; 2)
+                and (c2pwrite == -1 or c2pwrite &gt; 2)
+                and (errwrite == -1 or errwrite &gt; 2)
+                and not start_new_session
+                and process_group == -1
+                and gid is None
+                and gids is None
+                and uid is None
+                and umask &lt; 0):
+            self._posix_spawn(args, executable, env, restore_signals, close_fds,
+                              p2cread, p2cwrite,
+                              c2pread, c2pwrite,
+                              errread, errwrite)
+            return
+    
+        orig_executable = executable
+    
+        # For transferring possible exec failure from child to parent.
+        # Data format: "exception name:hex errno:description"
+        # Pickle is not used; it is complex and involves memory allocation.
+        errpipe_read, errpipe_write = os.pipe()
+        # errpipe_write must not be in the standard io 0, 1, or 2 fd range.
+        low_fds_to_close = []
+        while errpipe_write &lt; 3:
+            low_fds_to_close.append(errpipe_write)
+            errpipe_write = os.dup(errpipe_write)
+        for low_fd in low_fds_to_close:
+            os.close(low_fd)
+        try:
+            try:
+                # We must avoid complex work that could involve
+                # malloc or free in the child process to avoid
+                # potential deadlocks, thus we do all this here.
+                # and pass it to fork_exec()
+    
+                if env is not None:
+                    env_list = []
+                    for k, v in env.items():
+                        k = os.fsencode(k)
+                        if b'=' in k:
+                            raise ValueError("illegal environment variable name")
+                        env_list.append(k + b'=' + os.fsencode(v))
+                else:
+                    env_list = None  # Use execv instead of execve.
+                executable = os.fsencode(executable)
+                if os.path.dirname(executable):
+                    executable_list = (executable,)
+                else:
+                    # This matches the behavior of os._execvpe().
+                    executable_list = tuple(
+                        os.path.join(os.fsencode(dir), executable)
+                        for dir in os.get_exec_path(env))
+                fds_to_keep = set(pass_fds)
+                fds_to_keep.add(errpipe_write)
+                self.pid = _fork_exec(
+                        args, executable_list,
+                        close_fds, tuple(sorted(map(int, fds_to_keep))),
+                        cwd, env_list,
+                        p2cread, p2cwrite, c2pread, c2pwrite,
+                        errread, errwrite,
+                        errpipe_read, errpipe_write,
+                        restore_signals, start_new_session,
+                        process_group, gid, gids, uid, umask,
+                        preexec_fn, _USE_VFORK)
+                self._child_created = True
+            finally:
+                # be sure the FD is closed no matter what
+                os.close(errpipe_write)
+    
+            self._close_pipe_fds(p2cread, p2cwrite,
+                                 c2pread, c2pwrite,
+                                 errread, errwrite)
+    
+            # Wait for exec to fail or succeed; possibly raising an
+            # exception (limited in size)
+            errpipe_data = bytearray()
+            while True:
+                part = os.read(errpipe_read, 50000)
+                errpipe_data += part
+                if not part or len(errpipe_data) &gt; 50000:
+                    break
+        finally:
+            # be sure the FD is closed no matter what
+            os.close(errpipe_read)
+    
+        if errpipe_data:
+            try:
+                pid, sts = os.waitpid(self.pid, 0)
+                if pid == self.pid:
+                    self._handle_exitstatus(sts)
+                else:
+                    self.returncode = sys.maxsize
+            except ChildProcessError:
+                pass
+    
+            try:
+                exception_name, hex_errno, err_msg = (
+                        errpipe_data.split(b':', 2))
+                # The encoding here should match the encoding
+                # written in by the subprocess implementations
+                # like _posixsubprocess
+                err_msg = err_msg.decode()
+            except ValueError:
+                exception_name = b'SubprocessError'
+                hex_errno = b'0'
+                err_msg = 'Bad exception data from child: {!r}'.format(
+                              bytes(errpipe_data))
+            child_exception_type = getattr(
+                    builtins, exception_name.decode('ascii'),
+                    SubprocessError)
+            if issubclass(child_exception_type, OSError) and hex_errno:
+                errno_num = int(hex_errno, 16)
+                if err_msg == "noexec:chdir":
+                    err_msg = ""
+                    # The error must be from chdir(cwd).
+                    err_filename = cwd
+                elif err_msg == "noexec":
+                    err_msg = ""
+                    err_filename = None
+                else:
+                    err_filename = orig_executable
+                if errno_num != 0:
+                    err_msg = os.strerror(errno_num)
+                if err_filename is not None:
+&gt;                   raise child_exception_type(errno_num, err_msg, err_filename)
+E                   FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'
+
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/subprocess.py:1992: FileNotFoundError</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_fresh_process_canonical_import_order[flat]" time="0.022"><failure message="FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'">tmp_path = PosixPath('/tmp/pytest-of-john/pytest-623/test_fresh_process_canonical_i1')
+entry = 'flat'
+
+    @pytest.mark.parametrize("entry", ["core", "flat", "per"])
+    def test_fresh_process_canonical_import_order(tmp_path: Path, entry: str) -&gt; None:
+&gt;       _run_cold_import_probe(tmp_path, "qualify", entry)
+
+tests/test_townlet/regressions/bac/test_rng_cuda_admission.py:2881: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_townlet/regressions/bac/test_rng_cuda_admission.py:2803: in _run_cold_import_probe
+    process = subprocess.Popen(argv, cwd=root, env=child_env, stdout=stdout, stderr=stderr, start_new_session=True)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/subprocess.py:1040: in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;Popen: returncode: 255 args: ['/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-...&gt;
+args = ['/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python', '-I', '-c', 'impo...                "cuda_calls": cuda_calls[0], "sentinel_identity": torch.cuda is sentinel}})\n', 'qualify', 'flat', ...]
+executable = b'/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'
+preexec_fn = None, close_fds = True, pass_fds = ()
+cwd = PosixPath('/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source')
+env = {'BAC_QUAL_MANIFEST': '/tmp/pytest-of-john/pytest-623/test_fresh_process_canonical_i1/local-manifest.json', 'BAC_QUAL_... '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source', 'BAC_QUAL_SHA': 'unqualified', ...}
+startupinfo = None, creationflags = 0, shell = False, p2cread = -1
+p2cwrite = -1, c2pread = -1, c2pwrite = 16, errread = -1, errwrite = 17
+restore_signals = True, gid = None, gids = None, uid = None, umask = -1
+start_new_session = True, process_group = -1
+
+    def _execute_child(self, args, executable, preexec_fn, close_fds,
+                       pass_fds, cwd, env,
+                       startupinfo, creationflags, shell,
+                       p2cread, p2cwrite,
+                       c2pread, c2pwrite,
+                       errread, errwrite,
+                       restore_signals,
+                       gid, gids, uid, umask,
+                       start_new_session, process_group):
+        """Execute program (POSIX version)"""
+    
+        if isinstance(args, (str, bytes)):
+            args = [args]
+        elif isinstance(args, os.PathLike):
+            if shell:
+                raise TypeError('path-like args is not allowed when '
+                                'shell is true')
+            args = [args]
+        else:
+            args = list(args)
+    
+        if shell:
+            # On Android the default shell is at '/system/bin/sh'.
+            unix_shell = ('/system/bin/sh' if
+                      hasattr(sys, 'getandroidapilevel') else '/bin/sh')
+            args = [unix_shell, "-c"] + args
+            if executable:
+                args[0] = executable
+    
+        if executable is None:
+            executable = args[0]
+    
+        sys.audit("subprocess.Popen", executable, args, cwd, env)
+    
+        if (_USE_POSIX_SPAWN
+                and os.path.dirname(executable)
+                and preexec_fn is None
+                and (not close_fds or _HAVE_POSIX_SPAWN_CLOSEFROM)
+                and not pass_fds
+                and cwd is None
+                and (p2cread == -1 or p2cread &gt; 2)
+                and (c2pwrite == -1 or c2pwrite &gt; 2)
+                and (errwrite == -1 or errwrite &gt; 2)
+                and not start_new_session
+                and process_group == -1
+                and gid is None
+                and gids is None
+                and uid is None
+                and umask &lt; 0):
+            self._posix_spawn(args, executable, env, restore_signals, close_fds,
+                              p2cread, p2cwrite,
+                              c2pread, c2pwrite,
+                              errread, errwrite)
+            return
+    
+        orig_executable = executable
+    
+        # For transferring possible exec failure from child to parent.
+        # Data format: "exception name:hex errno:description"
+        # Pickle is not used; it is complex and involves memory allocation.
+        errpipe_read, errpipe_write = os.pipe()
+        # errpipe_write must not be in the standard io 0, 1, or 2 fd range.
+        low_fds_to_close = []
+        while errpipe_write &lt; 3:
+            low_fds_to_close.append(errpipe_write)
+            errpipe_write = os.dup(errpipe_write)
+        for low_fd in low_fds_to_close:
+            os.close(low_fd)
+        try:
+            try:
+                # We must avoid complex work that could involve
+                # malloc or free in the child process to avoid
+                # potential deadlocks, thus we do all this here.
+                # and pass it to fork_exec()
+    
+                if env is not None:
+                    env_list = []
+                    for k, v in env.items():
+                        k = os.fsencode(k)
+                        if b'=' in k:
+                            raise ValueError("illegal environment variable name")
+                        env_list.append(k + b'=' + os.fsencode(v))
+                else:
+                    env_list = None  # Use execv instead of execve.
+                executable = os.fsencode(executable)
+                if os.path.dirname(executable):
+                    executable_list = (executable,)
+                else:
+                    # This matches the behavior of os._execvpe().
+                    executable_list = tuple(
+                        os.path.join(os.fsencode(dir), executable)
+                        for dir in os.get_exec_path(env))
+                fds_to_keep = set(pass_fds)
+                fds_to_keep.add(errpipe_write)
+                self.pid = _fork_exec(
+                        args, executable_list,
+                        close_fds, tuple(sorted(map(int, fds_to_keep))),
+                        cwd, env_list,
+                        p2cread, p2cwrite, c2pread, c2pwrite,
+                        errread, errwrite,
+                        errpipe_read, errpipe_write,
+                        restore_signals, start_new_session,
+                        process_group, gid, gids, uid, umask,
+                        preexec_fn, _USE_VFORK)
+                self._child_created = True
+            finally:
+                # be sure the FD is closed no matter what
+                os.close(errpipe_write)
+    
+            self._close_pipe_fds(p2cread, p2cwrite,
+                                 c2pread, c2pwrite,
+                                 errread, errwrite)
+    
+            # Wait for exec to fail or succeed; possibly raising an
+            # exception (limited in size)
+            errpipe_data = bytearray()
+            while True:
+                part = os.read(errpipe_read, 50000)
+                errpipe_data += part
+                if not part or len(errpipe_data) &gt; 50000:
+                    break
+        finally:
+            # be sure the FD is closed no matter what
+            os.close(errpipe_read)
+    
+        if errpipe_data:
+            try:
+                pid, sts = os.waitpid(self.pid, 0)
+                if pid == self.pid:
+                    self._handle_exitstatus(sts)
+                else:
+                    self.returncode = sys.maxsize
+            except ChildProcessError:
+                pass
+    
+            try:
+                exception_name, hex_errno, err_msg = (
+                        errpipe_data.split(b':', 2))
+                # The encoding here should match the encoding
+                # written in by the subprocess implementations
+                # like _posixsubprocess
+                err_msg = err_msg.decode()
+            except ValueError:
+                exception_name = b'SubprocessError'
+                hex_errno = b'0'
+                err_msg = 'Bad exception data from child: {!r}'.format(
+                              bytes(errpipe_data))
+            child_exception_type = getattr(
+                    builtins, exception_name.decode('ascii'),
+                    SubprocessError)
+            if issubclass(child_exception_type, OSError) and hex_errno:
+                errno_num = int(hex_errno, 16)
+                if err_msg == "noexec:chdir":
+                    err_msg = ""
+                    # The error must be from chdir(cwd).
+                    err_filename = cwd
+                elif err_msg == "noexec":
+                    err_msg = ""
+                    err_filename = None
+                else:
+                    err_filename = orig_executable
+                if errno_num != 0:
+                    err_msg = os.strerror(errno_num)
+                if err_filename is not None:
+&gt;                   raise child_exception_type(errno_num, err_msg, err_filename)
+E                   FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'
+
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/subprocess.py:1992: FileNotFoundError</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_fresh_process_canonical_import_order[per]" time="0.021"><failure message="FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'">tmp_path = PosixPath('/tmp/pytest-of-john/pytest-623/test_fresh_process_canonical_i2')
+entry = 'per'
+
+    @pytest.mark.parametrize("entry", ["core", "flat", "per"])
+    def test_fresh_process_canonical_import_order(tmp_path: Path, entry: str) -&gt; None:
+&gt;       _run_cold_import_probe(tmp_path, "qualify", entry)
+
+tests/test_townlet/regressions/bac/test_rng_cuda_admission.py:2881: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_townlet/regressions/bac/test_rng_cuda_admission.py:2803: in _run_cold_import_probe
+    process = subprocess.Popen(argv, cwd=root, env=child_env, stdout=stdout, stderr=stderr, start_new_session=True)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/subprocess.py:1040: in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;Popen: returncode: 255 args: ['/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-...&gt;
+args = ['/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python', '-I', '-c', 'impo...                 "cuda_calls": cuda_calls[0], "sentinel_identity": torch.cuda is sentinel}})\n', 'qualify', 'per', ...]
+executable = b'/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'
+preexec_fn = None, close_fds = True, pass_fds = ()
+cwd = PosixPath('/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source')
+env = {'BAC_QUAL_MANIFEST': '/tmp/pytest-of-john/pytest-623/test_fresh_process_canonical_i2/local-manifest.json', 'BAC_QUAL_... '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source', 'BAC_QUAL_SHA': 'unqualified', ...}
+startupinfo = None, creationflags = 0, shell = False, p2cread = -1
+p2cwrite = -1, c2pread = -1, c2pwrite = 16, errread = -1, errwrite = 17
+restore_signals = True, gid = None, gids = None, uid = None, umask = -1
+start_new_session = True, process_group = -1
+
+    def _execute_child(self, args, executable, preexec_fn, close_fds,
+                       pass_fds, cwd, env,
+                       startupinfo, creationflags, shell,
+                       p2cread, p2cwrite,
+                       c2pread, c2pwrite,
+                       errread, errwrite,
+                       restore_signals,
+                       gid, gids, uid, umask,
+                       start_new_session, process_group):
+        """Execute program (POSIX version)"""
+    
+        if isinstance(args, (str, bytes)):
+            args = [args]
+        elif isinstance(args, os.PathLike):
+            if shell:
+                raise TypeError('path-like args is not allowed when '
+                                'shell is true')
+            args = [args]
+        else:
+            args = list(args)
+    
+        if shell:
+            # On Android the default shell is at '/system/bin/sh'.
+            unix_shell = ('/system/bin/sh' if
+                      hasattr(sys, 'getandroidapilevel') else '/bin/sh')
+            args = [unix_shell, "-c"] + args
+            if executable:
+                args[0] = executable
+    
+        if executable is None:
+            executable = args[0]
+    
+        sys.audit("subprocess.Popen", executable, args, cwd, env)
+    
+        if (_USE_POSIX_SPAWN
+                and os.path.dirname(executable)
+                and preexec_fn is None
+                and (not close_fds or _HAVE_POSIX_SPAWN_CLOSEFROM)
+                and not pass_fds
+                and cwd is None
+                and (p2cread == -1 or p2cread &gt; 2)
+                and (c2pwrite == -1 or c2pwrite &gt; 2)
+                and (errwrite == -1 or errwrite &gt; 2)
+                and not start_new_session
+                and process_group == -1
+                and gid is None
+                and gids is None
+                and uid is None
+                and umask &lt; 0):
+            self._posix_spawn(args, executable, env, restore_signals, close_fds,
+                              p2cread, p2cwrite,
+                              c2pread, c2pwrite,
+                              errread, errwrite)
+            return
+    
+        orig_executable = executable
+    
+        # For transferring possible exec failure from child to parent.
+        # Data format: "exception name:hex errno:description"
+        # Pickle is not used; it is complex and involves memory allocation.
+        errpipe_read, errpipe_write = os.pipe()
+        # errpipe_write must not be in the standard io 0, 1, or 2 fd range.
+        low_fds_to_close = []
+        while errpipe_write &lt; 3:
+            low_fds_to_close.append(errpipe_write)
+            errpipe_write = os.dup(errpipe_write)
+        for low_fd in low_fds_to_close:
+            os.close(low_fd)
+        try:
+            try:
+                # We must avoid complex work that could involve
+                # malloc or free in the child process to avoid
+                # potential deadlocks, thus we do all this here.
+                # and pass it to fork_exec()
+    
+                if env is not None:
+                    env_list = []
+                    for k, v in env.items():
+                        k = os.fsencode(k)
+                        if b'=' in k:
+                            raise ValueError("illegal environment variable name")
+                        env_list.append(k + b'=' + os.fsencode(v))
+                else:
+                    env_list = None  # Use execv instead of execve.
+                executable = os.fsencode(executable)
+                if os.path.dirname(executable):
+                    executable_list = (executable,)
+                else:
+                    # This matches the behavior of os._execvpe().
+                    executable_list = tuple(
+                        os.path.join(os.fsencode(dir), executable)
+                        for dir in os.get_exec_path(env))
+                fds_to_keep = set(pass_fds)
+                fds_to_keep.add(errpipe_write)
+                self.pid = _fork_exec(
+                        args, executable_list,
+                        close_fds, tuple(sorted(map(int, fds_to_keep))),
+                        cwd, env_list,
+                        p2cread, p2cwrite, c2pread, c2pwrite,
+                        errread, errwrite,
+                        errpipe_read, errpipe_write,
+                        restore_signals, start_new_session,
+                        process_group, gid, gids, uid, umask,
+                        preexec_fn, _USE_VFORK)
+                self._child_created = True
+            finally:
+                # be sure the FD is closed no matter what
+                os.close(errpipe_write)
+    
+            self._close_pipe_fds(p2cread, p2cwrite,
+                                 c2pread, c2pwrite,
+                                 errread, errwrite)
+    
+            # Wait for exec to fail or succeed; possibly raising an
+            # exception (limited in size)
+            errpipe_data = bytearray()
+            while True:
+                part = os.read(errpipe_read, 50000)
+                errpipe_data += part
+                if not part or len(errpipe_data) &gt; 50000:
+                    break
+        finally:
+            # be sure the FD is closed no matter what
+            os.close(errpipe_read)
+    
+        if errpipe_data:
+            try:
+                pid, sts = os.waitpid(self.pid, 0)
+                if pid == self.pid:
+                    self._handle_exitstatus(sts)
+                else:
+                    self.returncode = sys.maxsize
+            except ChildProcessError:
+                pass
+    
+            try:
+                exception_name, hex_errno, err_msg = (
+                        errpipe_data.split(b':', 2))
+                # The encoding here should match the encoding
+                # written in by the subprocess implementations
+                # like _posixsubprocess
+                err_msg = err_msg.decode()
+            except ValueError:
+                exception_name = b'SubprocessError'
+                hex_errno = b'0'
+                err_msg = 'Bad exception data from child: {!r}'.format(
+                              bytes(errpipe_data))
+            child_exception_type = getattr(
+                    builtins, exception_name.decode('ascii'),
+                    SubprocessError)
+            if issubclass(child_exception_type, OSError) and hex_errno:
+                errno_num = int(hex_errno, 16)
+                if err_msg == "noexec:chdir":
+                    err_msg = ""
+                    # The error must be from chdir(cwd).
+                    err_filename = cwd
+                elif err_msg == "noexec":
+                    err_msg = ""
+                    err_filename = None
+                else:
+                    err_filename = orig_executable
+                if errno_num != 0:
+                    err_msg = os.strerror(errno_num)
+                if err_filename is not None:
+&gt;                   raise child_exception_type(errno_num, err_msg, err_filename)
+E                   FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'
+
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/subprocess.py:1992: FileNotFoundError</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_cold_import_probe_faults[preloaded]" time="0.021"><failure message="FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'">tmp_path = PosixPath('/tmp/pytest-of-john/pytest-623/test_cold_import_probe_faults_0')
+fault = 'preloaded'
+
+    @pytest.mark.parametrize("fault", ["preloaded", "cuda_touch"])
+    def test_cold_import_probe_faults(tmp_path: Path, fault: str) -&gt; None:
+&gt;       _run_cold_import_probe(tmp_path, "preflight_" + fault, "core")
+
+tests/test_townlet/regressions/bac/test_rng_cuda_admission.py:2886: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_townlet/regressions/bac/test_rng_cuda_admission.py:2803: in _run_cold_import_probe
+    process = subprocess.Popen(argv, cwd=root, env=child_env, stdout=stdout, stderr=stderr, start_new_session=True)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/subprocess.py:1040: in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;Popen: returncode: 255 args: ['/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-...&gt;
+args = ['/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python', '-I', '-c', 'impo...    "cuda_calls": cuda_calls[0], "sentinel_identity": torch.cuda is sentinel}})\n', 'preflight_preloaded', 'core', ...]
+executable = b'/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'
+preexec_fn = None, close_fds = True, pass_fds = ()
+cwd = PosixPath('/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source')
+env = {'BAC_QUAL_MANIFEST': '/tmp/pytest-of-john/pytest-623/test_cold_import_probe_faults_0/local-manifest.json', 'BAC_QUAL_... '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source', 'BAC_QUAL_SHA': 'unqualified', ...}
+startupinfo = None, creationflags = 0, shell = False, p2cread = -1
+p2cwrite = -1, c2pread = -1, c2pwrite = 16, errread = -1, errwrite = 17
+restore_signals = True, gid = None, gids = None, uid = None, umask = -1
+start_new_session = True, process_group = -1
+
+    def _execute_child(self, args, executable, preexec_fn, close_fds,
+                       pass_fds, cwd, env,
+                       startupinfo, creationflags, shell,
+                       p2cread, p2cwrite,
+                       c2pread, c2pwrite,
+                       errread, errwrite,
+                       restore_signals,
+                       gid, gids, uid, umask,
+                       start_new_session, process_group):
+        """Execute program (POSIX version)"""
+    
+        if isinstance(args, (str, bytes)):
+            args = [args]
+        elif isinstance(args, os.PathLike):
+            if shell:
+                raise TypeError('path-like args is not allowed when '
+                                'shell is true')
+            args = [args]
+        else:
+            args = list(args)
+    
+        if shell:
+            # On Android the default shell is at '/system/bin/sh'.
+            unix_shell = ('/system/bin/sh' if
+                      hasattr(sys, 'getandroidapilevel') else '/bin/sh')
+            args = [unix_shell, "-c"] + args
+            if executable:
+                args[0] = executable
+    
+        if executable is None:
+            executable = args[0]
+    
+        sys.audit("subprocess.Popen", executable, args, cwd, env)
+    
+        if (_USE_POSIX_SPAWN
+                and os.path.dirname(executable)
+                and preexec_fn is None
+                and (not close_fds or _HAVE_POSIX_SPAWN_CLOSEFROM)
+                and not pass_fds
+                and cwd is None
+                and (p2cread == -1 or p2cread &gt; 2)
+                and (c2pwrite == -1 or c2pwrite &gt; 2)
+                and (errwrite == -1 or errwrite &gt; 2)
+                and not start_new_session
+                and process_group == -1
+                and gid is None
+                and gids is None
+                and uid is None
+                and umask &lt; 0):
+            self._posix_spawn(args, executable, env, restore_signals, close_fds,
+                              p2cread, p2cwrite,
+                              c2pread, c2pwrite,
+                              errread, errwrite)
+            return
+    
+        orig_executable = executable
+    
+        # For transferring possible exec failure from child to parent.
+        # Data format: "exception name:hex errno:description"
+        # Pickle is not used; it is complex and involves memory allocation.
+        errpipe_read, errpipe_write = os.pipe()
+        # errpipe_write must not be in the standard io 0, 1, or 2 fd range.
+        low_fds_to_close = []
+        while errpipe_write &lt; 3:
+            low_fds_to_close.append(errpipe_write)
+            errpipe_write = os.dup(errpipe_write)
+        for low_fd in low_fds_to_close:
+            os.close(low_fd)
+        try:
+            try:
+                # We must avoid complex work that could involve
+                # malloc or free in the child process to avoid
+                # potential deadlocks, thus we do all this here.
+                # and pass it to fork_exec()
+    
+                if env is not None:
+                    env_list = []
+                    for k, v in env.items():
+                        k = os.fsencode(k)
+                        if b'=' in k:
+                            raise ValueError("illegal environment variable name")
+                        env_list.append(k + b'=' + os.fsencode(v))
+                else:
+                    env_list = None  # Use execv instead of execve.
+                executable = os.fsencode(executable)
+                if os.path.dirname(executable):
+                    executable_list = (executable,)
+                else:
+                    # This matches the behavior of os._execvpe().
+                    executable_list = tuple(
+                        os.path.join(os.fsencode(dir), executable)
+                        for dir in os.get_exec_path(env))
+                fds_to_keep = set(pass_fds)
+                fds_to_keep.add(errpipe_write)
+                self.pid = _fork_exec(
+                        args, executable_list,
+                        close_fds, tuple(sorted(map(int, fds_to_keep))),
+                        cwd, env_list,
+                        p2cread, p2cwrite, c2pread, c2pwrite,
+                        errread, errwrite,
+                        errpipe_read, errpipe_write,
+                        restore_signals, start_new_session,
+                        process_group, gid, gids, uid, umask,
+                        preexec_fn, _USE_VFORK)
+                self._child_created = True
+            finally:
+                # be sure the FD is closed no matter what
+                os.close(errpipe_write)
+    
+            self._close_pipe_fds(p2cread, p2cwrite,
+                                 c2pread, c2pwrite,
+                                 errread, errwrite)
+    
+            # Wait for exec to fail or succeed; possibly raising an
+            # exception (limited in size)
+            errpipe_data = bytearray()
+            while True:
+                part = os.read(errpipe_read, 50000)
+                errpipe_data += part
+                if not part or len(errpipe_data) &gt; 50000:
+                    break
+        finally:
+            # be sure the FD is closed no matter what
+            os.close(errpipe_read)
+    
+        if errpipe_data:
+            try:
+                pid, sts = os.waitpid(self.pid, 0)
+                if pid == self.pid:
+                    self._handle_exitstatus(sts)
+                else:
+                    self.returncode = sys.maxsize
+            except ChildProcessError:
+                pass
+    
+            try:
+                exception_name, hex_errno, err_msg = (
+                        errpipe_data.split(b':', 2))
+                # The encoding here should match the encoding
+                # written in by the subprocess implementations
+                # like _posixsubprocess
+                err_msg = err_msg.decode()
+            except ValueError:
+                exception_name = b'SubprocessError'
+                hex_errno = b'0'
+                err_msg = 'Bad exception data from child: {!r}'.format(
+                              bytes(errpipe_data))
+            child_exception_type = getattr(
+                    builtins, exception_name.decode('ascii'),
+                    SubprocessError)
+            if issubclass(child_exception_type, OSError) and hex_errno:
+                errno_num = int(hex_errno, 16)
+                if err_msg == "noexec:chdir":
+                    err_msg = ""
+                    # The error must be from chdir(cwd).
+                    err_filename = cwd
+                elif err_msg == "noexec":
+                    err_msg = ""
+                    err_filename = None
+                else:
+                    err_filename = orig_executable
+                if errno_num != 0:
+                    err_msg = os.strerror(errno_num)
+                if err_filename is not None:
+&gt;                   raise child_exception_type(errno_num, err_msg, err_filename)
+E                   FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'
+
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/subprocess.py:1992: FileNotFoundError</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_rng_cuda_admission" name="test_cold_import_probe_faults[cuda_touch]" time="0.021"><failure message="FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'">tmp_path = PosixPath('/tmp/pytest-of-john/pytest-623/test_cold_import_probe_faults_1')
+fault = 'cuda_touch'
+
+    @pytest.mark.parametrize("fault", ["preloaded", "cuda_touch"])
+    def test_cold_import_probe_faults(tmp_path: Path, fault: str) -&gt; None:
+&gt;       _run_cold_import_probe(tmp_path, "preflight_" + fault, "core")
+
+tests/test_townlet/regressions/bac/test_rng_cuda_admission.py:2886: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_townlet/regressions/bac/test_rng_cuda_admission.py:2803: in _run_cold_import_probe
+    process = subprocess.Popen(argv, cwd=root, env=child_env, stdout=stdout, stderr=stderr, start_new_session=True)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/subprocess.py:1040: in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;Popen: returncode: 255 args: ['/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-...&gt;
+args = ['/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python', '-I', '-c', 'impo...   "cuda_calls": cuda_calls[0], "sentinel_identity": torch.cuda is sentinel}})\n', 'preflight_cuda_touch', 'core', ...]
+executable = b'/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'
+preexec_fn = None, close_fds = True, pass_fds = ()
+cwd = PosixPath('/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source')
+env = {'BAC_QUAL_MANIFEST': '/tmp/pytest-of-john/pytest-623/test_cold_import_probe_faults_1/local-manifest.json', 'BAC_QUAL_... '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source', 'BAC_QUAL_SHA': 'unqualified', ...}
+startupinfo = None, creationflags = 0, shell = False, p2cread = -1
+p2cwrite = -1, c2pread = -1, c2pwrite = 16, errread = -1, errwrite = 17
+restore_signals = True, gid = None, gids = None, uid = None, umask = -1
+start_new_session = True, process_group = -1
+
+    def _execute_child(self, args, executable, preexec_fn, close_fds,
+                       pass_fds, cwd, env,
+                       startupinfo, creationflags, shell,
+                       p2cread, p2cwrite,
+                       c2pread, c2pwrite,
+                       errread, errwrite,
+                       restore_signals,
+                       gid, gids, uid, umask,
+                       start_new_session, process_group):
+        """Execute program (POSIX version)"""
+    
+        if isinstance(args, (str, bytes)):
+            args = [args]
+        elif isinstance(args, os.PathLike):
+            if shell:
+                raise TypeError('path-like args is not allowed when '
+                                'shell is true')
+            args = [args]
+        else:
+            args = list(args)
+    
+        if shell:
+            # On Android the default shell is at '/system/bin/sh'.
+            unix_shell = ('/system/bin/sh' if
+                      hasattr(sys, 'getandroidapilevel') else '/bin/sh')
+            args = [unix_shell, "-c"] + args
+            if executable:
+                args[0] = executable
+    
+        if executable is None:
+            executable = args[0]
+    
+        sys.audit("subprocess.Popen", executable, args, cwd, env)
+    
+        if (_USE_POSIX_SPAWN
+                and os.path.dirname(executable)
+                and preexec_fn is None
+                and (not close_fds or _HAVE_POSIX_SPAWN_CLOSEFROM)
+                and not pass_fds
+                and cwd is None
+                and (p2cread == -1 or p2cread &gt; 2)
+                and (c2pwrite == -1 or c2pwrite &gt; 2)
+                and (errwrite == -1 or errwrite &gt; 2)
+                and not start_new_session
+                and process_group == -1
+                and gid is None
+                and gids is None
+                and uid is None
+                and umask &lt; 0):
+            self._posix_spawn(args, executable, env, restore_signals, close_fds,
+                              p2cread, p2cwrite,
+                              c2pread, c2pwrite,
+                              errread, errwrite)
+            return
+    
+        orig_executable = executable
+    
+        # For transferring possible exec failure from child to parent.
+        # Data format: "exception name:hex errno:description"
+        # Pickle is not used; it is complex and involves memory allocation.
+        errpipe_read, errpipe_write = os.pipe()
+        # errpipe_write must not be in the standard io 0, 1, or 2 fd range.
+        low_fds_to_close = []
+        while errpipe_write &lt; 3:
+            low_fds_to_close.append(errpipe_write)
+            errpipe_write = os.dup(errpipe_write)
+        for low_fd in low_fds_to_close:
+            os.close(low_fd)
+        try:
+            try:
+                # We must avoid complex work that could involve
+                # malloc or free in the child process to avoid
+                # potential deadlocks, thus we do all this here.
+                # and pass it to fork_exec()
+    
+                if env is not None:
+                    env_list = []
+                    for k, v in env.items():
+                        k = os.fsencode(k)
+                        if b'=' in k:
+                            raise ValueError("illegal environment variable name")
+                        env_list.append(k + b'=' + os.fsencode(v))
+                else:
+                    env_list = None  # Use execv instead of execve.
+                executable = os.fsencode(executable)
+                if os.path.dirname(executable):
+                    executable_list = (executable,)
+                else:
+                    # This matches the behavior of os._execvpe().
+                    executable_list = tuple(
+                        os.path.join(os.fsencode(dir), executable)
+                        for dir in os.get_exec_path(env))
+                fds_to_keep = set(pass_fds)
+                fds_to_keep.add(errpipe_write)
+                self.pid = _fork_exec(
+                        args, executable_list,
+                        close_fds, tuple(sorted(map(int, fds_to_keep))),
+                        cwd, env_list,
+                        p2cread, p2cwrite, c2pread, c2pwrite,
+                        errread, errwrite,
+                        errpipe_read, errpipe_write,
+                        restore_signals, start_new_session,
+                        process_group, gid, gids, uid, umask,
+                        preexec_fn, _USE_VFORK)
+                self._child_created = True
+            finally:
+                # be sure the FD is closed no matter what
+                os.close(errpipe_write)
+    
+            self._close_pipe_fds(p2cread, p2cwrite,
+                                 c2pread, c2pwrite,
+                                 errread, errwrite)
+    
+            # Wait for exec to fail or succeed; possibly raising an
+            # exception (limited in size)
+            errpipe_data = bytearray()
+            while True:
+                part = os.read(errpipe_read, 50000)
+                errpipe_data += part
+                if not part or len(errpipe_data) &gt; 50000:
+                    break
+        finally:
+            # be sure the FD is closed no matter what
+            os.close(errpipe_read)
+    
+        if errpipe_data:
+            try:
+                pid, sts = os.waitpid(self.pid, 0)
+                if pid == self.pid:
+                    self._handle_exitstatus(sts)
+                else:
+                    self.returncode = sys.maxsize
+            except ChildProcessError:
+                pass
+    
+            try:
+                exception_name, hex_errno, err_msg = (
+                        errpipe_data.split(b':', 2))
+                # The encoding here should match the encoding
+                # written in by the subprocess implementations
+                # like _posixsubprocess
+                err_msg = err_msg.decode()
+            except ValueError:
+                exception_name = b'SubprocessError'
+                hex_errno = b'0'
+                err_msg = 'Bad exception data from child: {!r}'.format(
+                              bytes(errpipe_data))
+            child_exception_type = getattr(
+                    builtins, exception_name.decode('ascii'),
+                    SubprocessError)
+            if issubclass(child_exception_type, OSError) and hex_errno:
+                errno_num = int(hex_errno, 16)
+                if err_msg == "noexec:chdir":
+                    err_msg = ""
+                    # The error must be from chdir(cwd).
+                    err_filename = cwd
+                elif err_msg == "noexec":
+                    err_msg = ""
+                    err_filename = None
+                else:
+                    err_filename = orig_executable
+                if errno_num != 0:
+                    err_msg = os.strerror(errno_num)
+                if err_filename is not None:
+&gt;                   raise child_exception_type(errno_num, err_msg, err_filename)
+E                   FileNotFoundError: [Errno 2] No such file or directory: '/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/recurrent-packet-01/source/.venv/bin/python'
+
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/subprocess.py:1992: FileNotFoundError</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_validated_width_rechecks_current_destination[uniform]" time="0.003" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_validated_width_rechecks_current_destination[priority]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_validated_width_rechecks_current_destination[inspection]" time="0.005" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_mutated_captured_dto_cannot_gain_authority[nonfinite-uniform]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_mutated_captured_dto_cannot_gain_authority[nonfinite-priority]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_mutated_captured_dto_cannot_gain_authority[successor-uniform]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_mutated_captured_dto_cannot_gain_authority[successor-priority]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_mutated_captured_dto_cannot_gain_authority[transition-id-uniform]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_mutated_captured_dto_cannot_gain_authority[transition-id-priority]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_mutated_captured_dto_cannot_gain_authority[fragment-offset-uniform]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_mutated_captured_dto_cannot_gain_authority[fragment-offset-priority]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_mutated_captured_dto_cannot_gain_authority[extra-row-key-uniform]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_mutated_captured_dto_cannot_gain_authority[extra-row-key-priority]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_mutated_priority_dto_provenance_cannot_gain_authority" time="0.003" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_mutated_inspection_dto_cannot_gain_authority" time="0.003" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_legacy_selected_original_state_is_revalidated" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_valid_dto_preserves_selected_restore_capability[uniform]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_valid_dto_preserves_selected_restore_capability[priority]" time="0.004" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_valid_dto_preserves_selected_restore_capability[inspection]" time="0.005" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_valid_dto_preserves_selected_restore_capability[legacy]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_captured6_dto_adapts_to_prioritized_destination" time="0.004" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_same_outer_lineage_can_prepare_and_install[uniform]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_same_outer_lineage_can_prepare_and_install[priority]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_nested_preparation_refuses_intervening_work[sibling-sample-uniform]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_nested_preparation_refuses_intervening_work[sibling-sample-priority]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_nested_preparation_refuses_intervening_work[owner-storage-uniform]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_nested_preparation_refuses_intervening_work[owner-storage-priority]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_staging_fault_preserves_live_state_and_healthy_use[episode-copy]" time="0.004" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_staging_fault_preserves_live_state_and_healthy_use[archive-merge]" time="0.009" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_staging_fault_preserves_live_state_and_healthy_use[policy-copy]" time="0.004" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_staging_fault_preserves_live_state_and_healthy_use[priority-copy]" time="0.004" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_partial_publication_quarantines_all_managed_routes" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_install_owns_input_and_retained_candidate_material[uniform]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_install_owns_input_and_retained_candidate_material[priority]" time="0.003" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[priority-update-successive-PCG64]" time="0.005" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[priority-update-successive-PCG64DXSM]" time="0.005" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[priority-update-successive-MT19937]" time="0.008" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[priority-update-successive-Philox]" time="0.006" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[priority-update-successive-SFC64]" time="0.005" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[priority-update-independent-PCG64]" time="0.005" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[priority-update-independent-PCG64DXSM]" time="0.005" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[priority-update-independent-MT19937]" time="0.008" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[priority-update-independent-Philox]" time="0.005" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[priority-update-independent-SFC64]" time="0.005" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[store-refresh-successive-PCG64]" time="0.005" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[store-refresh-successive-PCG64DXSM]" time="0.006" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[store-refresh-successive-MT19937]" time="0.009" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[store-refresh-successive-Philox]" time="0.006" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[store-refresh-successive-SFC64]" time="0.006" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[store-refresh-independent-PCG64]" time="0.005" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[store-refresh-independent-PCG64DXSM]" time="0.005" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[store-refresh-independent-MT19937]" time="0.010" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[store-refresh-independent-Philox]" time="0.006" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_recurrent_support_draw_preserves_ambient_and_persistent_stream[store-refresh-independent-SFC64]" time="0.005" /><testcase classname="tests.test_townlet.regressions.bac.test_recurrent_replay_rng_custody" name="test_isolated_recurrent_scratch_work_cannot_heal_common_poison" time="1.573" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_healthy_flat_recorded_rows_and_both_sample_apis" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_healthy_per_recorded_rows_and_both_sample_apis[global]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_healthy_per_recorded_rows_and_both_sample_apis[owned-generator]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_healthy_recurrent_direct_episode_and_sample" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_healthy_per_live_active_prefix_matches_serialized_rows" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_healthy_recurrent_qualified_readiness_and_sample[uniform]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_healthy_recurrent_qualified_readiness_and_sample[owned-generator-priority]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_direct_ambient_sample_waits_for_registered_peer[flat]" time="0.502" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_direct_ambient_sample_waits_for_registered_peer[per]" time="0.503" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_direct_ambient_sample_waits_for_registered_peer[recurrent]" time="0.502" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_explicit_lineage_refuses_unrelated_reentry_and_allows_authentic_nesting" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_same_owner_clear_waits_until_real_sample_finishes" time="0.502" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_flat_prepared_restore_is_stale_after_same_owner_clear" time="0.003" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_flat_prepared_restore_is_one_use" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_per_prepared_restore_is_bound_to_issuing_owner" time="0.008" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_flat_prepared_restore_refuses_intervening_peer_operation" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_validated_replay_cannot_bless_stale_destination_width[flat]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_validated_replay_cannot_bless_stale_destination_width[per]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_mutated_validation_material_cannot_gain_prepared_authority[flat-nonfinite]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_mutated_validation_material_cannot_gain_prepared_authority[flat-illegal-successor]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_mutated_validation_material_cannot_gain_prepared_authority[per-nonfinite]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_mutated_validation_material_cannot_gain_prepared_authority[per-illegal-successor]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_mutated_validation_material_cannot_gain_prepared_authority[per-priorities]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_mutated_validation_material_cannot_gain_prepared_authority[per-ids]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_prepared_replay_has_no_public_material_constructor" time="0.000" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_prepared_replay_has_no_writable_payload_storage" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_prepared_handle_substitution_refuses_and_fresh_handle_publishes_once[fabricated-flat]" time="0.003" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_prepared_handle_substitution_refuses_and_fresh_handle_publishes_once[fabricated-per]" time="0.003" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_prepared_handle_substitution_refuses_and_fresh_handle_publishes_once[copied-flat]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_prepared_handle_substitution_refuses_and_fresh_handle_publishes_once[copied-per]" time="0.003" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_prepared_handle_substitution_refuses_and_fresh_handle_publishes_once[reinitialized-flat]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_prepared_handle_substitution_refuses_and_fresh_handle_publishes_once[reinitialized-per]" time="0.003" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_same_held_outer_lineage_prepares_and_installs_replay[flat]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_same_held_outer_lineage_prepares_and_installs_replay[per]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_held_outer_preparation_refuses_intervening_work[sibling-sample-flat]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_held_outer_preparation_refuses_intervening_work[sibling-sample-per]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_held_outer_preparation_refuses_intervening_work[owner-mutation-flat]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_held_outer_preparation_refuses_intervening_work[owner-mutation-per]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_reinitialized_authentic_handle_cannot_substitute_other_issued_material[flat]" time="0.003" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_reinitialized_authentic_handle_cannot_substitute_other_issued_material[per]" time="0.004" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_replay_staging_fault_preserves_full_live_state_and_healthy_use[tensor-copy-flat]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_replay_staging_fault_preserves_full_live_state_and_healthy_use[tensor-copy-per]" time="0.004" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_replay_staging_fault_preserves_full_live_state_and_healthy_use[archive-copy-flat]" time="0.009" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_replay_staging_fault_preserves_full_live_state_and_healthy_use[archive-copy-per]" time="0.014" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_per_generator_staging_fault_preserves_full_live_state_and_healthy_use" time="0.004" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_partial_replay_publication_quarantines_sample_prepare_install_and_clear[flat]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_partial_replay_publication_quarantines_sample_prepare_install_and_clear[per]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_installed_replay_owns_bytes_independent_of_input_and_retained_candidate[flat]" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_installed_replay_owns_bytes_independent_of_input_and_retained_candidate[per]" time="0.003" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_owned_per_sampling_advances_only_its_transport_generator" time="0.004" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_recurrent_priority_sampling_advances_only_its_transport_generator" time="0.004" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_direct_configured_per_uses_global_numpy_not_its_owned_generator" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_global_sample_primitives_advance_their_selected_ambient_stream" time="0.002" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_isolated_replay_poison_refuses_all_direct_samplers" time="1.482" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_peer_retirement_across_replay_restore[single-load-flat]" time="0.198" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_peer_retirement_across_replay_restore[single-load-per]" time="0.179" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_peer_retirement_across_replay_restore[single-load-sequence]" time="0.200" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_peer_retirement_across_replay_restore[mode-load-flat]" time="0.121" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_peer_retirement_across_replay_restore[mode-load-per]" time="0.177" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_peer_retirement_across_replay_restore[mode-load-sequence]" time="0.115" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_peer_retirement_across_replay_restore[released-preparation-flat]" time="0.067" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_peer_retirement_across_replay_restore[released-preparation-per]" time="0.063" /><testcase classname="tests.test_townlet.regressions.bac.test_replay_rng_custody" name="test_peer_retirement_across_replay_restore[released-preparation-sequence]" time="0.061" /></testsuite></testsuites>

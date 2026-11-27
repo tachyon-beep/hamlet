@@ -1,0 +1,31 @@
+from pathlib import Path
+p=Path(__file__).parent/'source/src/townlet/training/sequential_replay_buffer.py';s=p.read_text()
+idx=s.index('class SequentialReplayBuffer(ReplayCustody):')
+s=s[:idx]+'''def _require_priority_material(state: _PriorityState) -> None:
+    if type(state) is not _PriorityState or type(state.config) is not _PriorityConfig or type(state.domains) is not tuple:
+        raise ValueError("recurrent replay requires concrete priority state")
+    for field in fields(_PriorityConfig):
+        _require_plain_payload(getattr(state.config, field.name))
+    _require_plain_payload((state.beta, state.current_vector_tick, state.max_priority, state.next_unit_id, state.initialization))
+    if type(state.rng) is not np.random.Generator or not any(type(state.rng.bit_generator) is family for family in _RNG_FAMILIES.values()):
+        raise ValueError("recurrent replay requires a concrete portable priority generator")
+    for domain in state.domains:
+        if type(domain) is not _PriorityDomain or type(domain.priorities) is not np.ndarray or domain.priorities.dtype != np.float64:
+            raise ValueError("recurrent replay requires concrete numeric priority domains")
+        _require_plain_payload((domain.sequence_length, domain.window_keys, domain.unit_ids))
+
+
+'''+s[idx:]
+s=s.replace('        transport = {\n            "replay_kind": SEQUENTIAL_REPLAY_BUFFER_KIND,\n            "format_version": SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION,', '''        _require_plain_payload((state.action_dim, state.legality_mode, state.next_episode_id, state.next_transition_id))
+        policy = self._resolved_options(state.replay_options)
+        if state.priority is not None:
+            _require_priority_material(state.priority)
+        transport = {
+            "replay_kind": SEQUENTIAL_REPLAY_BUFFER_KIND,
+            "format_version": SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION,''',1)
+s=s.replace('"replay_options": state.replay_options.model_dump()', '"replay_options": policy.model_dump()',1).replace('self._priority_payload(state.priority, state.replay_options)','self._priority_payload(state.priority, policy)',1)
+s=s.replace('        if isinstance(value, ReplayOptions):\n            result = ReplayOptions.model_validate(value.model_dump())\n        elif isinstance(value, Mapping):', '''        if type(value) is ReplayOptions:
+            value = {name: object.__getattribute__(value, name) for name in ReplayOptions.model_fields}
+        _require_plain_payload(value)
+        if isinstance(value, Mapping):''')
+p.write_text(s)

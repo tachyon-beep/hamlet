@@ -1,0 +1,18 @@
+{
+  "tree": "c3bb8e96ba6f33bbbde0add9a40bb88b3151b768",
+  "manifest": "7326c7a310debfb4ec7e5004abd09cf4101d72a5e3cf1da49b8663ffcbd7cbce",
+  "probe": "231d4833974093f2c46613ba3f77b099e5fc7a2bc02e8f19d5c82fc5b284f457",
+  "source": "833d1c8af844cc5bb9ffe656c6f6d6c5c12295356625e69c671aec45ecea7ecb",
+  "pid": 1282352,
+  "real_sync": [
+    0,
+    1
+  ],
+  "quarantined": true,
+  "healthy_peer_refused": true,
+  "peer_rows": 0,
+  "physical": [
+    "6198007d-505f-920d-088c-957818fc0988",
+    "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ]
+}

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="3" time="0.254" timestamp="2026-11-28T05:16:52.157883+11:00" hostname="nyx"><testcase classname="tests.test_townlet.unit.demo.test_runner_seeding" name="test_checkpoint_preserves_individual_access_modes[18-63]" time="0.003"><failure message="AssertionError: assert 384 == 416&#10; +  where 384 = &lt;built-in function S_IMODE&gt;(33152)&#10; +    where &lt;built-in function S_IMODE&gt; = &lt;module 'stat' (frozen)&gt;.S_IMODE&#10; +    and   33152 = os.stat_result(st_mode=33152, st_ino=15872988, st_dev=43, st_nlink=1, st_uid=1000, st_gid=1000, st_size=65, st_atime=1795803412, st_mtime=1795803412, st_ctime=1795803412).st_mode&#10; +      where os.stat_result(st_mode=33152, st_ino=15872988, st_dev=43, st_nlink=1, st_uid=1000, st_gid=1000, st_size=65, st_atime=1795803412, st_mtime=1795803412, st_ctime=1795803412) = stat()&#10; +        where stat = PosixPath('/tmp/pytest-of-john/pytest-653/test_checkpoint_preserves_indi0/checkpoint_ep00001.pt.sha256').stat">tmp_path = PosixPath('/tmp/pytest-of-john/pytest-653/test_checkpoint_preserves_indi0')
+creation_mask = 18, repeat_mask = 63
+
+    @pytest.mark.parametrize("creation_mask,repeat_mask", [(0o022, 0o077), (0o077, 0o022)])
+    def test_checkpoint_preserves_individual_access_modes(tmp_path: Path, creation_mask: int, repeat_mask: int) -&gt; None:
+        import os
+        import stat
+    
+        from townlet.training.checkpoint_utils import load_verified_demo_checkpoint, publish_demo_checkpoint
+    
+        path = tmp_path / "checkpoint_ep00001.pt"
+        sidecar = path.with_suffix(".pt.sha256")
+        original_mask = os.umask(creation_mask)
+        try:
+            reference = tmp_path / "reference.pt"
+            torch.save({"value": 0}, reference)
+            persist_checkpoint_digest(reference)
+            publish_demo_checkpoint({"value": 1}, path)
+            assert stat.S_IMODE(path.stat().st_mode) == stat.S_IMODE(reference.stat().st_mode)
+            assert stat.S_IMODE(sidecar.stat().st_mode) == stat.S_IMODE(reference.with_suffix(".pt.sha256").stat().st_mode)
+            path.chmod(0o600)
+            sidecar.chmod(0o640)
+            os.umask(repeat_mask)
+            publish_demo_checkpoint({"value": 2}, path)
+        finally:
+            os.umask(original_mask)
+        assert load_verified_demo_checkpoint(path)["value"] == 2
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+&gt;       assert stat.S_IMODE(sidecar.stat().st_mode) == 0o640
+E       AssertionError: assert 384 == 416
+E        +  where 384 = &lt;built-in function S_IMODE&gt;(33152)
+E        +    where &lt;built-in function S_IMODE&gt; = &lt;module 'stat' (frozen)&gt;.S_IMODE
+E        +    and   33152 = os.stat_result(st_mode=33152, st_ino=15872988, st_dev=43, st_nlink=1, st_uid=1000, st_gid=1000, st_size=65, st_atime=1795803412, st_mtime=1795803412, st_ctime=1795803412).st_mode
+E        +      where os.stat_result(st_mode=33152, st_ino=15872988, st_dev=43, st_nlink=1, st_uid=1000, st_gid=1000, st_size=65, st_atime=1795803412, st_mtime=1795803412, st_ctime=1795803412) = stat()
+E        +        where stat = PosixPath('/tmp/pytest-of-john/pytest-653/test_checkpoint_preserves_indi0/checkpoint_ep00001.pt.sha256').stat
+
+tests/test_townlet/unit/demo/test_runner_seeding.py:284: AssertionError</failure></testcase><testcase classname="tests.test_townlet.unit.demo.test_runner_seeding" name="test_checkpoint_preserves_individual_access_modes[63-18]" time="0.002"><failure message="AssertionError: assert 420 == 384&#10; +  where 420 = &lt;built-in function S_IMODE&gt;(33188)&#10; +    where &lt;built-in function S_IMODE&gt; = &lt;module 'stat' (frozen)&gt;.S_IMODE&#10; +    and   33188 = os.stat_result(st_mode=33188, st_ino=15873016, st_dev=43, st_nlink=1, st_uid=1000, st_gid=1000, st_size=1327, st_atime=1795803412, st_mtime=1795803412, st_ctime=1795803412).st_mode&#10; +      where os.stat_result(st_mode=33188, st_ino=15873016, st_dev=43, st_nlink=1, st_uid=1000, st_gid=1000, st_size=1327, st_atime=1795803412, st_mtime=1795803412, st_ctime=1795803412) = stat()&#10; +        where stat = PosixPath('/tmp/pytest-of-john/pytest-653/test_checkpoint_preserves_indi1/checkpoint_ep00001.pt').stat">tmp_path = PosixPath('/tmp/pytest-of-john/pytest-653/test_checkpoint_preserves_indi1')
+creation_mask = 63, repeat_mask = 18
+
+    @pytest.mark.parametrize("creation_mask,repeat_mask", [(0o022, 0o077), (0o077, 0o022)])
+    def test_checkpoint_preserves_individual_access_modes(tmp_path: Path, creation_mask: int, repeat_mask: int) -&gt; None:
+        import os
+        import stat
+    
+        from townlet.training.checkpoint_utils import load_verified_demo_checkpoint, publish_demo_checkpoint
+    
+        path = tmp_path / "checkpoint_ep00001.pt"
+        sidecar = path.with_suffix(".pt.sha256")
+        original_mask = os.umask(creation_mask)
+        try:
+            reference = tmp_path / "reference.pt"
+            torch.save({"value": 0}, reference)
+            persist_checkpoint_digest(reference)
+            publish_demo_checkpoint({"value": 1}, path)
+            assert stat.S_IMODE(path.stat().st_mode) == stat.S_IMODE(reference.stat().st_mode)
+            assert stat.S_IMODE(sidecar.stat().st_mode) == stat.S_IMODE(reference.with_suffix(".pt.sha256").stat().st_mode)
+            path.chmod(0o600)
+            sidecar.chmod(0o640)
+            os.umask(repeat_mask)
+            publish_demo_checkpoint({"value": 2}, path)
+        finally:
+            os.umask(original_mask)
+        assert load_verified_demo_checkpoint(path)["value"] == 2
+&gt;       assert stat.S_IMODE(path.stat().st_mode) == 0o600
+E       AssertionError: assert 420 == 384
+E        +  where 420 = &lt;built-in function S_IMODE&gt;(33188)
+E        +    where &lt;built-in function S_IMODE&gt; = &lt;module 'stat' (frozen)&gt;.S_IMODE
+E        +    and   33188 = os.stat_result(st_mode=33188, st_ino=15873016, st_dev=43, st_nlink=1, st_uid=1000, st_gid=1000, st_size=1327, st_atime=1795803412, st_mtime=1795803412, st_ctime=1795803412).st_mode
+E        +      where os.stat_result(st_mode=33188, st_ino=15873016, st_dev=43, st_nlink=1, st_uid=1000, st_gid=1000, st_size=1327, st_atime=1795803412, st_mtime=1795803412, st_ctime=1795803412) = stat()
+E        +        where stat = PosixPath('/tmp/pytest-of-john/pytest-653/test_checkpoint_preserves_indi1/checkpoint_ep00001.pt').stat
+
+tests/test_townlet/unit/demo/test_runner_seeding.py:283: AssertionError</failure></testcase><testcase classname="tests.test_townlet.unit.demo.test_runner_seeding" name="test_checkpoint_access_setup_refuses_before_publication" time="0.001"><failure message="Failed: DID NOT RAISE &lt;class 'PermissionError'&gt;">tmp_path = PosixPath('/tmp/pytest-of-john/pytest-653/test_checkpoint_access_setup_r0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x7dfa24148180&gt;
+
+    def test_checkpoint_access_setup_refuses_before_publication(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -&gt; None:
+        from townlet.training.checkpoint_utils import load_verified_demo_checkpoint, publish_demo_checkpoint
+    
+        path = tmp_path / "checkpoint_ep00001.pt"
+        digest = path.with_suffix(".pt.sha256")
+        publish_demo_checkpoint({"value": 1}, path)
+        path.chmod(0o640)
+        digest.chmod(0o600)
+        before = [(p.read_bytes(), p.stat().st_ino, p.stat().st_mode) for p in (path, digest)]
+        chmod = Path.chmod
+    
+        def refuse_digest_mode(staged, mode):
+            if staged.name == digest.name:
+                raise PermissionError("injected digest permission failure")
+            return chmod(staged, mode)
+    
+        monkeypatch.setattr(Path, "chmod", refuse_digest_mode)
+&gt;       with pytest.raises(PermissionError, match="digest permission failure"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'PermissionError'&gt;
+
+tests/test_townlet/unit/demo/test_runner_seeding.py:304: Failed</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,22 @@
+{
+  "job": "direct-checkpoints",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate_tree": "ff8b245b0b54d05bcc68dd610da6df25a2accf86",
+  "exit_code": 0,
+  "counts": {
+    "passed": 4,
+    "skipped": 0,
+    "xfailed": 0,
+    "xpassed": 0,
+    "warnings": 0
+  },
+  "wall_seconds": 8.601986187044531,
+  "source_guards": 1044,
+  "process_identities": 1,
+  "config_digests": 573,
+  "protected_artifacts": 13,
+  "worktree_registry_records": 1,
+  "worktrees_available": 1,
+  "source_index_import_threads_fixture_custody": "PASS",
+  "scope": "Only this named executable evidence; no package release or whole-BAC completion implied"
+}

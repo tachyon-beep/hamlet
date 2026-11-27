@@ -1,0 +1,29 @@
+{
+  "name": "adam-icm",
+  "exit_code": 0,
+  "seconds": 5.700502583058551,
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "bac_source_identity",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/adam-icm-scratch",
+    "-m",
+    "not gpu and not perf",
+    "tests/test_townlet/regressions/bac/test_cpu_adam_rng_profile.py::test_cpu_adam_public_steps_preserve_global_rng[icm]"
+  ],
+  "log": "/home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/cold/adam-icm.log",
+  "sha256": "dee7a466b788f8e44f5b65a9d6abe65c53357f71ce411610af3f7b152309f52f",
+  "candidate_tree": "ff8b245b0b54d05bcc68dd610da6df25a2accf86",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest_sha256": "b5762a518989225772668c4d5cff91472c8518494b089f561382df08a7eca717",
+  "harness_sha256": "e84c648244050b4980728d2c64421473c3b21a21a0b5ee09826e97a3b40e78d2"
+}
