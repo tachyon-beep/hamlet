@@ -1,0 +1,37 @@
+{
+  "candidate_tree": "3e7f1755d0f23a162382ffb44cc292bdf1e16823",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 234352,
+      "path": "runs/pw04-step1/nyx-integrated-optimizer-ESojKDU6/candidate.json",
+      "root": "R",
+      "sha256": "7b351299a50c0087d4445c55dec85443efcf42b47034ddd23ed4e5a8b7dceb1a"
+    },
+    {
+      "bytes": 299,
+      "path": "runs/pw04-step1/nyx-integrated-optimizer-ESojKDU6/population.log",
+      "root": "R",
+      "sha256": "458b712a0c124353463e55b494408ea63d0949a3dacddf8b21d068beccd627db"
+    },
+    {
+      "bytes": 18614,
+      "path": "runs/pw04-step1/nyx-integrated-optimizer-ESojKDU6/population.xml",
+      "root": "R",
+      "sha256": "711aecbe30d4570e72cbde762d83cde04b03807053a980aa16703056d650fa7c"
+    },
+    {
+      "bytes": 6713,
+      "path": "runs/pw04-step1/nyx-integrated-optimizer-ESojKDU6/reviewed-source-comparison.json",
+      "root": "R",
+      "sha256": "770e65d085a5d228d2ff2e8f2120ee4f00b28fa4ad09e38347b0975750395a76"
+    },
+    {
+      "bytes": 999,
+      "path": "evidence-management/wip30-preparation/nyx-integrated-optimizer-ESojKDU6-suite-state-v1.json",
+      "root": "W",
+      "sha256": "bfe5da0a41490232d9b9f72605f0f5b46ac30986da1b57e568e9cdd80cd5b17f"
+    }
+  ],
+  "scope": "Source-specific CPU checkpoint status at freeze. Only completed, witnessed runs supply terminal counts. CPU selections overlap."
+}

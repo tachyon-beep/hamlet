@@ -1,0 +1,29 @@
+{
+  "name": "sparse_cpu_adam_refusal_preserves_global_rng",
+  "exit_code": 0,
+  "seconds": 4.882032528985292,
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "bac_source_identity",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/sparse_cpu_adam_refusal_preserves_global_rng-scratch",
+    "-m",
+    "not gpu and not perf",
+    "tests/test_townlet/regressions/bac/test_cpu_adam_rng_profile.py::test_sparse_cpu_adam_refusal_preserves_global_rng"
+  ],
+  "log": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/cold/sparse_cpu_adam_refusal_preserves_global_rng.log",
+  "sha256": "3417b23d18038903f6aa4bb93e3c1eec5978cdbaa3a683ffeebf22d9d5e08772",
+  "candidate_tree": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest_sha256": "07bb7761810903ea9cc03214292b739fc00deddc9538cf38879d4833cef5c48a",
+  "harness_sha256": "e84c648244050b4980728d2c64421473c3b21a21a0b5ee09826e97a3b40e78d2"
+}

@@ -1,0 +1,91 @@
+{
+  "start": "2026-11-27T17:34:27.556312+00:00",
+  "end": "2026-11-27T17:34:31.968250+00:00",
+  "cell": {
+    "params": {
+      "pack": "configs/test/items_smoke",
+      "level": "L0_smoke",
+      "num_agents": 4,
+      "steps": 100,
+      "seed": 42,
+      "device": "cuda"
+    },
+    "expected": null,
+    "pack_divergence": "DIV-015",
+    "hash_divergences": [
+      {
+        "register_ref": "DIV-009",
+        "hash_fields": [
+          "actions_hash",
+          "pack_brain_hash",
+          "transition_graph_hash"
+        ]
+      },
+      {
+        "register_ref": "DIV-010",
+        "hash_fields": [
+          "variable_schema_hash",
+          "vfs_hash"
+        ]
+      },
+      {
+        "register_ref": "DIV-012",
+        "hash_fields": [
+          "brain_hash",
+          "environment_hash",
+          "stratum_hash"
+        ]
+      },
+      {
+        "register_ref": "DIV-008",
+        "hash_fields": [
+          "observation_schema_hash",
+          "variable_schema_hash",
+          "vfs_hash",
+          "token_type_schema_hash",
+          "layout_hash"
+        ]
+      },
+      {
+        "register_ref": "DIV-014",
+        "hash_fields": [
+          "environment_hash",
+          "observation_schema_hash",
+          "variable_schema_hash",
+          "vfs_hash"
+        ]
+      },
+      {
+        "register_ref": "DIV-015",
+        "hash_fields": [
+          "variable_schema_hash",
+          "vfs_hash"
+        ]
+      }
+    ],
+    "stream_divergence": {
+      "register_ref": "DIV-008",
+      "streams": [
+        "obs"
+      ]
+    },
+    "scripted_actions": false
+  },
+  "verdict": {
+    "kind": "NEW_SIDE_ERROR",
+    "cell_id": "items_smoke:L0_smoke:cuda:seed42",
+    "detail": {
+      "side": "new",
+      "failure_kind": "crashed",
+      "stderr": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/source/src/townlet/oracle/driver.py\", line 258, in main\n    run_trace(\n    ~~~~~~~~~^\n        pack=args.pack,\n        ^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        actions_path=args.actions,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/source/src/townlet/oracle/driver.py\", line 169, in run_trace\n    raise ValueError(f\"all worlds finished before requested step {index + 1} of {steps}\")\nValueError: all worlds finished before requested step 43 of 100\n"
+    },
+    "register_refs": []
+  },
+  "artifacts": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/oracle-matrix/cuda/cell-08/items_smoke_L0_smoke_cuda_seed42.old.npz",
+      "bytes": 6025,
+      "sha256": "7c2a1178a83aff63f95dfe45f81d63a46a55dc89904119a0956620998383cde1"
+    }
+  ]
+}

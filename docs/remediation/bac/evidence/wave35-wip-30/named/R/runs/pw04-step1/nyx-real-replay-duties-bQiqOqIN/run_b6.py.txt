@@ -1,0 +1,45 @@
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+w=Path(__file__).resolve().parent
+a=w.parent/'nyx-forty-step-device-PO1boqwX'
+source=Path(sys.argv[2]).resolve()
+record=json.loads((a/'candidate.json').read_text())
+assert record['candidate_tree']=='1288e9145b85070ef9d2c0f2be4704221c524c25'
+dest=w/sys.argv[1]
+dest.mkdir()
+gpu_csv=subprocess.check_output(['nvidia-smi','--query-gpu=uuid,pci.bus_id,compute_mode,display_active','--format=csv,noheader'],text=True)
+(dest/'gpus.csv').write_text(gpu_csv)
+gpus=[l.split(',')[0] for l in gpu_csv.splitlines()]
+assert len(gpus)==len(set(gpus))==2
+cases=sys.argv[3:] or [f'{family}.{scenario}' for family in ('flat','per') for scenario in ('baseline','first','nondefault','cross','async','failure')]
+records=[]
+for case in cases:
+    family,scenario=case.split('.')
+    # Matched baseline and lazy initialization see the same single physical card.
+    scope=gpus
+    logfile=dest/(case+'.log')
+    payload=dest/(case+'.json')
+    argv=[str(a/'source/.venv/bin/python'),str(w/'b6_trial.py'),family,scenario,str(payload)]
+    env=dict(os.environ,PYTHONPATH=str(source/'src'),CUDA_VISIBLE_DEVICES=','.join(scope),OMP_NUM_THREADS='1',MKL_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1')
+    before=time.monotonic_ns()
+    with logfile.open('x') as stream:
+        p=subprocess.Popen(argv,cwd=source,env=env,stdout=stream,stderr=subprocess.STDOUT)
+        birth=Path(f'/proc/{p.pid}/stat').read_text().rsplit(')',1)[1].split()[19]
+        try:code=p.wait(timeout=35)
+        except subprocess.TimeoutExpired:
+            p.kill();p.wait()
+            code=-9
+    after=time.monotonic_ns()
+    obs=json.loads(payload.read_text()) if payload.exists() else None
+    if obs:
+        assert obs['pid']==p.pid and obs['birth']==birth and before<=obs['start_ns']<obs['end_ns']<=after
+    records.append(dict(case=case,pid=p.pid,birth=birth,argv=argv,physical=scope,code=code,start=before,end=after,
+       output_sha256=hashlib.sha256(payload.read_bytes()).hexdigest() if payload.exists() else None,log_sha256=hashlib.sha256(logfile.read_bytes()).hexdigest()))
+    print(case,code,flush=True)
+    with (dest/'jobs.json').open('w') as f:json.dump(records,f,indent=2)

@@ -1,0 +1,169 @@
+{
+  "candidate_tree": "3e7f1755d0f23a162382ffb44cc292bdf1e16823",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 5786,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/independent-population-component.json",
+      "root": "R",
+      "sha256": "03b544ba952654cffc4bb341842bb1bc92d172dbfc0f2c00ad191cf33aea12a0"
+    },
+    {
+      "bytes": 234352,
+      "path": "runs/pw04-step1/nyx-integrated-optimizer-ESojKDU6/candidate.json",
+      "root": "R",
+      "sha256": "7b351299a50c0087d4445c55dec85443efcf42b47034ddd23ed4e5a8b7dceb1a"
+    },
+    {
+      "bytes": 6713,
+      "path": "runs/pw04-step1/nyx-integrated-optimizer-ESojKDU6/reviewed-source-comparison.json",
+      "root": "R",
+      "sha256": "770e65d085a5d228d2ff2e8f2120ee4f00b28fa4ad09e38347b0975750395a76"
+    },
+    {
+      "bytes": 2586,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/astra-review.json",
+      "root": "R",
+      "sha256": "23fb4b58d759219d86463078008bcc9af2645e78c1e9eeaefc6de909dfd06738"
+    },
+    {
+      "bytes": 1628,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/bind.py",
+      "root": "R",
+      "sha256": "3ad565f9452ab49d1c749ffaffb63df5f639d9719a5f3327224324797b8d9655"
+    },
+    {
+      "bytes": 56,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/black.log",
+      "root": "R",
+      "sha256": "45a468fa6205768496f23f1716ebb7575e9b723449d2099b88bf2afef60b721f"
+    },
+    {
+      "bytes": 234186,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/candidate.json",
+      "root": "R",
+      "sha256": "8e6f84179bdd01eac3addbf80b81f658fc74c20db1bc33ef4321e3e00f473d65"
+    },
+    {
+      "bytes": 193,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/focused.log",
+      "root": "R",
+      "sha256": "6d43b7b77b22ec9ea0decc8fe0c01f2e8a629c805c7397f08797d91d02689c2e"
+    },
+    {
+      "bytes": 1673,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/focused.xml",
+      "root": "R",
+      "sha256": "c57a412d9422e8e402e905b7789dcb84c7ba9611b89d0458f3f71e7a69018a1e"
+    },
+    {
+      "bytes": 604,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/green.log",
+      "root": "R",
+      "sha256": "abf0bd8ada1bfa714a7f3bcf068dbe83bc7925e791fa8a10589a5f29e4b415b2"
+    },
+    {
+      "bytes": 64610,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/green.xml",
+      "root": "R",
+      "sha256": "3567d6cf628a8e33844cf2d3d6e5796d9cbd2d72293e827adaaf271cae18e7f7"
+    },
+    {
+      "bytes": 1644,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/identity.json",
+      "root": "R",
+      "sha256": "c048fe12d432bd7d4e6e39403e6631d6ad458ce4f86a90e5dec8189d15eeff6a"
+    },
+    {
+      "bytes": 843,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/mypy.log",
+      "root": "R",
+      "sha256": "947a52bc58d22186beb25813f13d7455e9232e0a1bb31a14482ecd30100ced09"
+    },
+    {
+      "bytes": 200,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/native-witness.log",
+      "root": "R",
+      "sha256": "2d3806f7cabebca1a50e7f18d38cd7c14c77ba04bcedc914f218c2674d58be05"
+    },
+    {
+      "bytes": 423,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/native-witness.xml",
+      "root": "R",
+      "sha256": "6de04b82d6cd6ca56e3792daec42d18d09e7828a55294a30d587a5e5a08b80ba"
+    },
+    {
+      "bytes": 833,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/process_probe.py",
+      "root": "R",
+      "sha256": "8eadc66766b5f611aa811489e41c57eefba084e850f8d5aeb416e9450c2434ba"
+    },
+    {
+      "bytes": 23394,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/red.log",
+      "root": "R",
+      "sha256": "46d73802fd24150cadfc844506ce35c5c70b9d2d80cdef551e83c82aab23b4c3"
+    },
+    {
+      "bytes": 22348,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/red.xml",
+      "root": "R",
+      "sha256": "abcfd18f9f5a7eeee2b557896f03b59d37a918111a1140b1cc51963ad2753f2c"
+    },
+    {
+      "bytes": 6018,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/repair.patch",
+      "root": "R",
+      "sha256": "691301fd36156bd3e2bf95526cb1867d79ac48b3ac4d880f227e2de77392ea67"
+    },
+    {
+      "bytes": 7263,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/review-subject.json",
+      "root": "R",
+      "sha256": "68e62d0a81ee905c7de7a4c34c47f3fa1d666a41a711fa9d2801e46a5156a3ae"
+    },
+    {
+      "bytes": 19,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/ruff.log",
+      "root": "R",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "bytes": 2866,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/seal.py",
+      "root": "R",
+      "sha256": "efe89b56701f80b93cabebe8840e7ca9b475c0893a8d8e693bc939732e272f30"
+    },
+    {
+      "bytes": 194319,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/source/src/townlet/population/vectorized.py",
+      "root": "R",
+      "sha256": "544efd938a1411c039fc15f1ae9e726d2ae9daa11d136f89bf7ef38889eb1d43"
+    },
+    {
+      "bytes": 7803,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/source/tests/test_townlet/regressions/bac/test_population_optimizer_history.py",
+      "root": "R",
+      "sha256": "b4d422712a66c681be4ba65214e5434b72d631efbe1222aeea4daabd381167e1"
+    },
+    {
+      "bytes": 36334,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/source/tests/test_townlet/regressions/bac/test_rnd_service.py",
+      "root": "R",
+      "sha256": "5fef1a4d21dd0f878c4c1355c2c5d21f1ef1428be8bf70c605393bc1c3976055"
+    },
+    {
+      "bytes": 41,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/tree",
+      "root": "R",
+      "sha256": "4c4f04955540f47ccc10ddca8d821516bb6ad40e550f55fbce35e12f8b877a04"
+    },
+    {
+      "bytes": 906,
+      "path": "runs/pw04-step1/nyx-pop-moment-w3CyGefs/witness.json",
+      "root": "R",
+      "sha256": "bc2fd6d42056c211268774b0178948f17b1f984f762b6e1037bf6279b6899876"
+    }
+  ],
+  "scope": "Three-file native population optimizer second-moment validation, retained red/green attempts, live process witness and independent approval for integration; process identity and assessed scope stay attached to the specific source directory."
+}

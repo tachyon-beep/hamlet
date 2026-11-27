@@ -1,0 +1,40 @@
+"""Compare full ordinary-pack trajectories until terminal, using four real worlds."""
+from pathlib import Path
+from hashlib import sha256
+import json
+import sys
+import torch
+from tests.test_townlet.integration.test_determinism import _worlds, L0
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from townlet.determinism import seed_all
+from townlet.universe.compiler import UniverseCompiler
+
+out=Path(__file__).resolve().parent
+root=out.parent/'source'
+u=UniverseCompiler().compile(root/'configs/default_curriculum',primary_level=L0,use_cache=False)
+def trace(seed,device):
+    seed_all(seed)
+    env=_worlds(u,4,device,seed)
+    obs,step=start_manual_episode(env,training_seed=seed)
+    digest=sha256(obs.cpu().numpy().tobytes())
+    ticks=0
+    while not env.dones.all().item():
+        assert ticks<1000, 'authored episode exceeded the training horizon'
+        legal=env.get_action_masks().cpu()
+        legal[env.dones.cpu(),env.action_ids['WAIT']]=True
+        actions=torch.multinomial(legal.float(),1).squeeze(1).to(env.device)
+        result=step(actions)
+        for t in (actions,result.observations,result.rewards,result.dones):
+            digest.update(t.cpu().numpy().tobytes())
+        ticks+=1
+    return dict(steps=ticks,terminal=env.dones.tolist(),digest=digest.hexdigest())
+device=sys.argv[1]
+rows={}
+for seed in (42,43):
+    first=trace(seed,device)
+    second=trace(seed,device)
+    assert first==second and all(first['terminal'])
+    rows[seed]=first
+assert rows[42]['digest']!=rows[43]['digest']
+with (out/(device+'.json')).open('x') as stream:
+    json.dump(dict(scope='Canonical unmodified authored pack from reset to actual all-world termination, two independent traces per seed.',device=device,tree=(out.parent/'source-tree').read_text().strip(),probe_sha256=sha256(Path(__file__).read_bytes()).hexdigest(),results=rows),stream,indent=2)

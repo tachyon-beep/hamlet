@@ -1,0 +1,9 @@
+"""Run serial positive and refusal controls on one sealed private revision."""
+import json, subprocess,sys
+from pathlib import Path
+p=Path(__file__).resolve().parent
+root=p/'b6-guarded-serialize-04'
+assert subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD^{tree}'],text=True).strip()=='2a717f1833695d7dca399df37ebf5ae3f93bafee'
+for tool, folder, case in [('run_b6.py','final-positive','failure'),('run_b6_hostile_extended.py','final-foreign','failure'),('run_not_ready.py','final-not-ready','unknown')]:
+    subprocess.run([sys.executable,str(p/tool),folder,str(root),'flat.'+case,'per.'+case],check=True)
+    assert all(row['code']==0 for row in json.loads((p/folder/'jobs.json').read_text()))

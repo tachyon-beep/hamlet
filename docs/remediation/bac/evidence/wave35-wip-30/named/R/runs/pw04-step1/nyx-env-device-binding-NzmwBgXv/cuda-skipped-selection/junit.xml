@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="14" time="7.120" timestamp="2026-11-28T04:27:10.585485+11:00" hostname="nyx"><testcase classname="tests.test_townlet.unit.training.test_prioritized_replay_buffer.TestPrioritizedReplayBufferStatsAPI" name="test_stats_cuda_device" time="0.133" /><testcase classname="tests.test_townlet.unit.training.test_replay_buffers.TestReplayBufferDeviceHandling" name="test_cuda_buffer_storage" time="0.025" /><testcase classname="tests.test_townlet.unit.training.test_replay_buffers.TestReplayBufferDeviceHandling" name="test_cuda_sampling" time="0.013" /><testcase classname="tests.test_townlet.unit.training.test_replay_buffers.TestReplayBufferStatsAPI" name="test_stats_cuda_device" time="0.001" /><testcase classname="tests.test_townlet.unit.training.test_replay_buffers.TestSequentialDeviceHandling" name="test_cuda_storage" time="0.032" /><testcase classname="tests.test_townlet.regressions.bac.test_pw_clock_stamp" name="test_step_stamp_cuda_ownership_when_available" time="0.013" /><testcase classname="tests.test_townlet.regressions.bac.test_pw_rng_binding" name="test_binding_cuda_domain" time="0.030" /><testcase classname="tests.test_townlet.regressions.bac.test_pw_rng_domains" name="test_used_cuda_domain_restoration_when_hardware_available" time="0.005" /><testcase classname="tests.test_townlet.integration.test_determinism" name="test_same_seed_produces_identical_trace_cuda" time="5.602" /><testcase classname="tests.test_townlet.integration.test_determinism" name="test_different_seed_produces_different_trace_cuda" time="0.871"><failure message="ValueError: manual vector requires at least one active physical world">universe = CompiledUniverse(metadata=UniverseMetadata(universe_name='Complete Reference Example', schema_version='1.0', primary_l..._minimal:training', 'drive': 'level:L0_0_minimal:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+
+    @requires_cuda
+    def test_different_seed_produces_different_trace_cuda(universe: CompiledUniverse) -&gt; None:
+&gt;       assert _trace_hash(universe, 42, device="cuda") != _trace_hash(universe, 43, device="cuda")
+                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_townlet/integration/test_determinism.py:101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_townlet/integration/test_determinism.py:69: in _trace_hash
+    result = step(actions)
+             ^^^^^^^^^^^^^
+tests/test_townlet/helpers/manual_episode.py:59: in step
+    return session.step(accepted=accepted, actions=actions, depletion_multiplier=1.0)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/manual_physical.py:101: in step
+    return env._step_manual(session=self, accepted=accepted, actions=actions, depletion_multiplier=depletion_multiplier)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/parent_custody.py:56: in guarded
+    return method(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/vectorized_env.py:775: in _step_manual
+    return session._step(accepted, actions, depletion_multiplier)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;townlet.environment.manual_physical.ManualPhysicalSession object at 0x74495b1faea0&gt;
+accepted = WorldAcceptedEpisode(world_ids=('trace-world-0', 'trace-world-1', 'trace-world-2', 'trace-world-3'), world_episode_seq...tch_episode=0, _owner=&lt;townlet.environment.vectorized_env.VectorizedHamletEnv object at 0x74495b313610&gt;, _generation=1)
+actions = tensor([9, 9, 9, 9], device='cuda:0'), depletion_multiplier = 1.0
+
+    def _step(self, accepted: WorldAcceptedEpisode, actions: torch.Tensor, depletion_multiplier: float) -&gt; ManualPhysicalStepResult:
+        env = self._check()
+        self._current(accepted)
+        if env._manual_close_prepared is not None:
+            raise ValueError("manual physical completion is already prepared")
+        if (
+            not isinstance(actions, torch.Tensor)
+            or actions.layout != torch.strided
+            or actions.dtype != torch.int64
+            or actions.device != env.device
+            or actions.shape != (env.num_agents,)
+            or bool(((actions &lt; 0) | (actions &gt;= env.action_dim)).any())
+        ):
+            raise ValueError("manual actions require the actual compiled int64 action geometry")
+        if isinstance(depletion_multiplier, bool) or not isinstance(depletion_multiplier, Real) or not math.isfinite(depletion_multiplier):
+            raise ValueError("manual depletion multiplier must be finite and numeric")
+        active = ~env.dones.detach().clone()
+        if not bool(active.any()):
+&gt;           raise ValueError("manual vector requires at least one active physical world")
+E           ValueError: manual vector requires at least one active physical world
+
+src/townlet/environment/manual_physical.py:187: ValueError</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_world_vfs_identity" name="test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape0-argument_shape0-cuda]" time="0.013" /><testcase classname="tests.test_townlet.regressions.bac.test_world_vfs_identity" name="test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape1-argument_shape1-cuda]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_world_vfs_identity" name="test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape2-argument_shape2-cuda]" time="0.001" /><testcase classname="tests.test_townlet.regressions.bac.test_world_vfs_identity" name="test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape3-argument_shape3-cuda]" time="0.001" /></testsuite></testsuites>

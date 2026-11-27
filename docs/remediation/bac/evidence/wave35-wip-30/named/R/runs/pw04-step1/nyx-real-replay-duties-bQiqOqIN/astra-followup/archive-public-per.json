@@ -1,0 +1,10 @@
+{
+  "family": "per",
+  "pid": 5,
+  "birth": "123910553",
+  "source": "/home/john/hamlet/runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-guarded-serialize-05/src/townlet/training/replay_contract.py",
+  "source_sha256": "d69f76ba2b8a26fda825c73d6e6d270359719f6878e13ce67f5e7567e816fef4",
+  "ordinary_before_and_after": true,
+  "marked_refusal": "Post-poison replay serialization requires ordinary owned data",
+  "cuda_initialized": false
+}

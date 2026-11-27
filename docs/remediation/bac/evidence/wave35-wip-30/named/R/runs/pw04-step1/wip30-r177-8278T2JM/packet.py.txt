@@ -1,0 +1,88 @@
+from pathlib import Path
+import importlib.util,json,os,re,sys
+from collections import Counter
+from run import stage,r,source_dir,w,q,live_w,write,read,cp,digest,source,now
+p=stage.parent
+gpu=p/"nyx-forty-step-device-PO1boqwX"
+b6=p/"nyx-integrated-b6-eIZIQy84"
+owners=p/"nyx-real-replay-duties-bQiqOqIN"
+b6r=owners/"astra-followup"
+latest=p/"nyx-integrated-optimizer-ESojKDU6"
+tree=lambda d:read(d/"candidate.json")["candidate_tree"]
+roots={"W":w,"Q":q,"R":r}
+chain=r/"docs/remediation/bac/evidence/checkpoint-chain.json"
+tool_src=live_w/"evidence-management/bac_checkpoint_contract.py"
+s=importlib.util.spec_from_file_location("selector",tool_src)
+tool=importlib.util.module_from_spec(s)
+s.loader.exec_module(tool)
+mp=w/"wave35/r177-candidate.json"
+work=w/"evidence-management/wip30-preparation"
+def ref(f):
+    f=f.resolve(strict=True)
+    for k,t in roots.items():
+        if f.is_relative_to(t):return {"root":k,"path":str(f.relative_to(t)),"bytes":f.stat().st_size,"sha256":digest(f)}
+    raise ValueError(f)
+def path(x):return roots[x["root"]]/x["path"]
+def exact(f,x):
+    a=ref(f)
+    assert x["sha256"]==a["sha256"] and x.get("bytes",a["bytes"])==a["bytes"],(f,x)
+    return a
+def links(data):
+    if isinstance(data,dict):
+        if isinstance(data.get("path"),str) and re.fullmatch("[0-9a-f]{64}",str(data.get("sha256",""))):yield data
+        for v in data.values():yield from links(v)
+    if isinstance(data,list):
+        for v in data:yield from links(v)
+def onehop(files):
+    added=[]
+    excluded=[]
+    for f in files:
+        if f.suffix!=".json":continue
+        for item in links(read(f)):
+            name=item["path"]
+            options=[Path(name)] if Path(name).is_absolute() else [f.parent/name,r/name]
+            found=next((v for v in options if v.is_file() and digest(v)==item["sha256"]),None)
+            if not found:raise ValueError((f,name))
+            binding=exact(found,item)
+            if found.name.startswith("ffmpeg-linux-"):
+                excluded.append(dict(binding,reason="Third-party standalone executable for the separate optional video observation. Bytes were rehashed; this checkpoint makes no video component claim."))
+            else:added.append(found)
+    return added,excluded
+def components(n,ct,scope,initial,expand=()):
+    more,ex=onehop(expand)
+    inputs=sorted(set(f.resolve() for f in [*initial,*expand,*more]))
+    obj={"candidate_tree":ct,"scope":scope,"named_inputs":[ref(f) for f in inputs],"external_or_out_of_scope":ex}
+    f=work/(n+".json")
+    if f.exists():assert read(f)==obj,f
+    else:write(f,obj)
+    return dict(ref(f),scope=scope,candidate_tree=ct)
+def files(d):
+    return sorted(x for x in d.iterdir() if x.is_file() and not x.is_symlink())
+def static_components():
+    work.mkdir(exist_ok=True)
+    g=[gpu/"astra-cuda-repair-review.json",gpu/"cuda-repair-component-subject.json"]
+    cuda=components("physical-cuda-device",tree(gpu),"Bounded two-path CUDA device ownership and determinism repair, physical 14-case follow-up plus retained intermediate failures and fresh reviewer falsification",
+        [gpu/"candidate.json",gpu/"cuda-determinism-repair.patch",*files(gpu/"cuda-skipped-selection")],g)
+    hist=[gpu/"oracle-matrix"/k/"result.json" for k in ["cpu","cuda"]]
+    for f in hist:
+        cells=read(f)["cells"]
+        assert len(cells)==10 and Counter(x["kind"] for x in cells)==({"OLD_SIDE_ERROR":10} if f.parent.name=="cpu" else {"OLD_SIDE_ERROR":9,"NEW_SIDE_ERROR":1})
+    oracle=components("cpu-cuda-historical-oracle",tree(gpu),"Twenty source-specific historical differential attempts, ten CPU and ten physical CUDA under the November legal-action scenario; ten CPU old-side errors, nine CUDA old-side errors, one CUDA new-side error. CUDA diagnostic uses a historical driver independently reviewed on CPU. No completed side-to-side agreement.",
+        [gpu/"oracle-matrix/run.py",gpu/"oracle-matrix/cpu.log",gpu/"oracle-matrix/cuda.log"],hist)
+    b0=[owners/"b6-independent-review-subject.json",owners/"astra-b6-review.json"]
+    t0=read(b0[0])["candidate_tree"]
+    prev=components("b6-initial-review",t0,"Earlier B6 candidate and independent review; preserve withheld serialization scope and the earlier control attempts on their actual trees.",
+        [*files(owners/"b6-red-01")],b0)
+    br=[b6r/"review-subject.json",b6r/"astra-b6-review.json"]
+    assert read(br[0])["candidate_tree"]==read(br[1])["candidate_tree"]==tree(b6)
+    bc=components("b6-followup-physical-controls",tree(b6),"Reviewed exact B6 serialization routes with six fresh physical controls on two devices. Review supports integration of these routes. Run-interval hardware qualification and package release remain open.",
+        [b6/"candidate.json",*files(b6r),*[f for n in ("ordinary","foreign","unverified") for f in files(b6r/n)]],br)
+    md=[source_dir/"review-subject.json",source_dir/"astra-review.json"]
+    assert read(md[0])["candidate_tree"]==read(md[1])["candidate_tree"]==tree(latest)
+    pop=components("population-raw-moment-admission",tree(source_dir),"Three-file native population optimizer second-moment validation, retained red/green attempts, live process witness and independent approval for integration; process identity and assessed scope stay attached to the specific source directory.",
+       [*files(source_dir),latest/"candidate.json",latest/"reviewed-source-comparison.json"],md)
+    return [cuda,oracle,prev,bc,pop]
+if __name__=="__main__":
+    result=static_components()
+    write(stage/"settled-components.json",result)
+    print([(c["path"],len(read(path(c))["named_inputs"])) for c in result])

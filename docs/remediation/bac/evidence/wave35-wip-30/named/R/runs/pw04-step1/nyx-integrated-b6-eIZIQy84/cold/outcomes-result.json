@@ -1,0 +1,30 @@
+{
+  "name": "outcomes",
+  "exit_code": 0,
+  "seconds": 38.23362356587313,
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "bac_source_identity",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/outcomes-scratch",
+    "-m",
+    "not gpu and not perf",
+    "tests/test_townlet/regressions/bac/test_outcome_clocks.py",
+    "tests/test_townlet/unit/oracle/test_episode_lane_comparator.py"
+  ],
+  "log": "/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/cold/outcomes.log",
+  "sha256": "bcac783302364f0de85a65f43bb7d40b1cfa32d5e8fabcd8b4fcd00bad9d7782",
+  "candidate_tree": "b4e35fa299c616455351e167a41ac6ad1970cea9",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest_sha256": "a58c417d3d9ad647346ac968fa8dd6a27db820d0ff2253e2b053ef3153a653d1",
+  "harness_sha256": "e84c648244050b4980728d2c64421473c3b21a21a0b5ee09826e97a3b40e78d2"
+}

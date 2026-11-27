@@ -1,0 +1,25 @@
+{
+  "pid": 5,
+  "ppid": 2,
+  "birth": "123968984",
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-pop-moment-w3CyGefs/source",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-pop-moment-w3CyGefs/source/.venv/lib/python3.13/site-packages/pytest/__main__.py",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "process_probe",
+    "-q",
+    "tests/test_townlet/regressions/bac/test_rnd_service.py::test_native_runner_checkpoint_retains_tail_and_rejects_corruption[pop_negative_square]",
+    "--junitxml=/home/john/hamlet/runs/pw04-step1/nyx-pop-moment-w3CyGefs/native-witness.xml"
+  ],
+  "source": "/home/john/hamlet/runs/pw04-step1/nyx-pop-moment-w3CyGefs/source/src/townlet/population/vectorized.py",
+  "sha256": "544efd938a1411c039fc15f1ae9e726d2ae9daa11d136f89bf7ef38889eb1d43",
+  "torch": "2.11.0+cu130",
+  "threads": 1,
+  "scope": "CPU",
+  "cases": 1,
+  "exit_code": 0
+}

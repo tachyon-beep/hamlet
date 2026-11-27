@@ -1,0 +1,325 @@
+{
+  "candidate_tree": "b4e35fa299c616455351e167a41ac6ad1970cea9",
+  "external_or_out_of_scope": [],
+  "named_inputs": [
+    {
+      "bytes": 16620,
+      "path": "docs/remediation/bac/evidence/wave35-wip-17/named/W/wave35-preparation/T18e-R0-REPLAY-CUDA-LOCAL-GATE-PROTOCOL.md",
+      "root": "R",
+      "sha256": "9990b731aec576d32d527d24f9cc9cfd18bd29fb4b7207dde4e9db3a0a77033f"
+    },
+    {
+      "bytes": 14403,
+      "path": "docs/remediation/bac/evidence/wave35-wip-22/named/W/wave35-preparation/T18e-R0-CUDA-HARDWARE-QUALIFICATION-MATRIX.md",
+      "root": "R",
+      "sha256": "90cc7d802073b859e39e904ee84ec1d155398a203e10e430afb6aa0b9fdfdba7"
+    },
+    {
+      "bytes": 234197,
+      "path": "runs/pw04-step1/nyx-integrated-b6-eIZIQy84/candidate.json",
+      "root": "R",
+      "sha256": "a58c417d3d9ad647346ac968fa8dd6a27db820d0ff2253e2b053ef3153a653d1"
+    },
+    {
+      "bytes": 2493,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-b6-review.json",
+      "root": "R",
+      "sha256": "cef386c6f24048e41a0fa924f84748abf1f706f9a4ea743761c2e07dd792303b"
+    },
+    {
+      "bytes": 20088,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/app.patch",
+      "root": "R",
+      "sha256": "4f1386f8af0a91dc0651e32487d1abac9c76a399c5a3114b763dc545bb660c5f"
+    },
+    {
+      "bytes": 441,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/archive-public-flat.json",
+      "root": "R",
+      "sha256": "59d1c6ce24597c2e9ad35e541ab36982bc149ed433336353334889c4105a7903"
+    },
+    {
+      "bytes": 440,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/archive-public-per.json",
+      "root": "R",
+      "sha256": "adeca082a12ca563fc5b014108a5c114e86e8c603234927d075d3742f6bada00"
+    },
+    {
+      "bytes": 1912,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/archive-public.py",
+      "root": "R",
+      "sha256": "8cf992071e3fd414f977a67e7dbe7cb3105207b9820e70151ee2f0dc56a8d326"
+    },
+    {
+      "bytes": 2300,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/astra-b6-review.json",
+      "root": "R",
+      "sha256": "c42fd3ad89a4d7e07ab368e983f05e009dfd80c507536a4b5cd74874360e05a0"
+    },
+    {
+      "bytes": 1346,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/cpu.log",
+      "root": "R",
+      "sha256": "530db62693327a8014b9971ff7a8a9d57943ed9562bcbbc4db638352b6c2b5ba"
+    },
+    {
+      "bytes": 182035,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/cpu.xml",
+      "root": "R",
+      "sha256": "819ba47a711f7f6782845e6809f828bf806cad76ca397019ad59ab1b6efeece1"
+    },
+    {
+      "bytes": 3908,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/delta.patch",
+      "root": "R",
+      "sha256": "1028c75a933b52f936b6ee0fbbbfff2554d55b15a8629b11e72859382c865dc1"
+    },
+    {
+      "bytes": 3935,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/foreign/flat.failure.json",
+      "root": "R",
+      "sha256": "70326d3eca2f5b1a1df26055d27cc0af320b8085a3c800207cd863038fe0d76e"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/foreign/flat.failure.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 156,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/foreign/gpus.csv",
+      "root": "R",
+      "sha256": "365a954436fd38c0dddedae4a26e5dfaa8fc8ffe51fecff82ad8fa889f3235b7"
+    },
+    {
+      "bytes": 1637,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/foreign/jobs.json",
+      "root": "R",
+      "sha256": "aba1c2f89ec51bc94440d9b09e1d88f40aae3fdc1fd2c0ee2b76cfc93b598185"
+    },
+    {
+      "bytes": 4020,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/foreign/per.failure.json",
+      "root": "R",
+      "sha256": "8aea24653cecfc135e229485c7edf6a82bf8f726b9d6c671a26d8e6e42ed5a7d"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/foreign/per.failure.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 4927,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/freeze.py",
+      "root": "R",
+      "sha256": "bf224665f728425af6376bae4286338345f55b85e156a84c44769ad77bd9930d"
+    },
+    {
+      "bytes": 843,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/mypy.log",
+      "root": "R",
+      "sha256": "947a52bc58d22186beb25813f13d7455e9232e0a1bb31a14482ecd30100ced09"
+    },
+    {
+      "bytes": 4494,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/ordinary/flat.failure.json",
+      "root": "R",
+      "sha256": "1169a826daf182109df0a85dae84f8015c263b9bdffb981408616afc66a57859"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/ordinary/flat.failure.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 156,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/ordinary/gpus.csv",
+      "root": "R",
+      "sha256": "365a954436fd38c0dddedae4a26e5dfaa8fc8ffe51fecff82ad8fa889f3235b7"
+    },
+    {
+      "bytes": 1617,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/ordinary/jobs.json",
+      "root": "R",
+      "sha256": "c222295e222a9cf61e0e2dc2e867f9bfaff2b46f3bbebb628de501b0af5515aa"
+    },
+    {
+      "bytes": 4493,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/ordinary/per.failure.json",
+      "root": "R",
+      "sha256": "96cd8807ef7efa9e29efe2045599df405c826931d9361c6f75dd626b8a26a165"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/ordinary/per.failure.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 218,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/public-gpu.log",
+      "root": "R",
+      "sha256": "7179102977adbc4a554a20e0115003689a31e30faba921d3ec3b91fb2e17930f"
+    },
+    {
+      "bytes": 1066,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/public-gpu.xml",
+      "root": "R",
+      "sha256": "32491905ca18104eccc5791398986d1cdc01e42f4f910862c7797c2c8ab5bcfd"
+    },
+    {
+      "bytes": 3110,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/red.log",
+      "root": "R",
+      "sha256": "17a4e59f30e6d47895791e5b1a2683ed5f2f8fe73896b5a53c53b72b2ff7beb8"
+    },
+    {
+      "bytes": 3451,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/red.xml",
+      "root": "R",
+      "sha256": "f35e2df7ad6ae71f13e9de11325829edc70e5535c65667d0b631a609355bab49"
+    },
+    {
+      "bytes": 15483,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/review-subject.json",
+      "root": "R",
+      "sha256": "3654173fe0f19b96e30b875a475e3912ff832e9dafbb972e16d32d8de65bb519"
+    },
+    {
+      "bytes": 1054,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/run-physical.py",
+      "root": "R",
+      "sha256": "ca83196484f4c60a3c19ddc1c9a6a59111af3338c0239d1a0078d09e19e14a42"
+    },
+    {
+      "bytes": 715,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/source.json",
+      "root": "R",
+      "sha256": "c600cd76545b0c209355bf8e7368c8880e16665e24ef0ab728e86670c908a335"
+    },
+    {
+      "bytes": 75,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/style.log",
+      "root": "R",
+      "sha256": "9bf40f64446e9747e577d17ab75a522e494e2fd2085af0cce73338f04f0d94f2"
+    },
+    {
+      "bytes": 316,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/unverified/flat.unknown.json",
+      "root": "R",
+      "sha256": "3c9b13451109cc4923102fa797aea88c78848af69b00b01b049b6e728e5e408d"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/unverified/flat.unknown.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 156,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/unverified/gpus.csv",
+      "root": "R",
+      "sha256": "365a954436fd38c0dddedae4a26e5dfaa8fc8ffe51fecff82ad8fa889f3235b7"
+    },
+    {
+      "bytes": 1623,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/unverified/jobs.json",
+      "root": "R",
+      "sha256": "db3b8ed7daadb9998747cbfa29e87a130840d52e53bdbd890f377a85100165c7"
+    },
+    {
+      "bytes": 316,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/unverified/per.unknown.json",
+      "root": "R",
+      "sha256": "bad3e640f5bc15f848f6c9395158495e3e491b3e0eef1541973fdf13d35b36a2"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/astra-followup/unverified/per.unknown.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 51507,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-guarded-serialize-05/src/townlet/exploration/rng_custody.py",
+      "root": "R",
+      "sha256": "c46173f76f1d76427c2c565603c16f657fdbfc1b984d0312b46a460ea6c45d1c"
+    },
+    {
+      "bytes": 51930,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-guarded-serialize-05/src/townlet/training/replay_contract.py",
+      "root": "R",
+      "sha256": "d69f76ba2b8a26fda825c73d6e6d270359719f6878e13ce67f5e7567e816fef4"
+    },
+    {
+      "bytes": 4494,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-guarded-serialize-05/tests/test_townlet/regressions/bac/test_post_poison_serialization.py",
+      "root": "R",
+      "sha256": "9100b377f1da0572c725667a687a05eb0eefbc91c7e1efebe071e9e320bc56d7"
+    },
+    {
+      "bytes": 29911,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-guarded-serialize-05/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+      "root": "R",
+      "sha256": "1bb71f3023381d90a0f753b67b551fd1a93940c9ffa33e4d7fcecaf6237a73b6"
+    },
+    {
+      "bytes": 134124,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-guarded-serialize-05/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py",
+      "root": "R",
+      "sha256": "9200020c88bc27786b6f014c4a058a7641527921c38d04c1a95c97b87b72427c"
+    },
+    {
+      "bytes": 19671,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-independent-review-subject.json",
+      "root": "R",
+      "sha256": "3d049415ade4f52709fb4cc5c74d8c53fa78406c671bbcf4e113b6780900204f"
+    },
+    {
+      "bytes": 11860,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6_hostile_extended.py",
+      "root": "R",
+      "sha256": "6fe2fd11e07d5c0c17edc781efd8dff414b3a12bfd3edb69ef1e682221431d1e"
+    },
+    {
+      "bytes": 10062,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6_trial.py",
+      "root": "R",
+      "sha256": "6492d5ad957a14dfd0c62b6233c296578d772700b51a2f203725478402813637"
+    },
+    {
+      "bytes": 2042,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/not_ready.py",
+      "root": "R",
+      "sha256": "f9b13fef0409003c690f6aa6437dfa26ad9c6168dc9dd16bd1518c8c3e89058b"
+    },
+    {
+      "bytes": 4520,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/revise-astra.py",
+      "root": "R",
+      "sha256": "608bc9996550be339b6e63e95b00f99ef7dfc5137dfcc3f82bbdcfefa027589a"
+    },
+    {
+      "bytes": 2243,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/run_b6.py",
+      "root": "R",
+      "sha256": "4d1cfde9cb688a7ae9bdc3349a29a02ac63d447f12b8cedc3b2b2309746974cb"
+    },
+    {
+      "bytes": 2254,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/run_b6_hostile_extended.py",
+      "root": "R",
+      "sha256": "6a8d8992e463c871c6bd996557da1a7920762857e21ba34fec16be5f2e473978"
+    },
+    {
+      "bytes": 2244,
+      "path": "runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/run_not_ready.py",
+      "root": "R",
+      "sha256": "1e933457d7b8fd732a8c8de28ef5ea334da76adfcd6eefc564c69fd6b6709514"
+    }
+  ],
+  "scope": "Reviewed exact B6 serialization routes with six fresh physical controls on two devices. Review supports integration of these routes. Run-interval hardware qualification and package release remain open."
+}

@@ -1,0 +1,28 @@
+{
+  "scope": "Canonical unmodified authored pack from reset to actual all-world termination, two independent traces per seed.",
+  "device": "cuda",
+  "tree": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+  "probe_sha256": "0e91226242ad0fcee181f217ad2661fe5e08c7bb6436add7e77d7300b1776d94",
+  "results": {
+    "42": {
+      "steps": 49,
+      "terminal": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "digest": "cff1492f7d674b78e425a9837279786a3d5b67d8dcea7e2c67dbe86988723d90"
+    },
+    "43": {
+      "steps": 39,
+      "terminal": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "digest": "d5d43ab296319ffe5bf3006235c8e0a89e269f1bed59f63c04d6a99474b51cc4"
+    }
+  }
+}

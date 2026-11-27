@@ -6,7 +6,7 @@
     "sha256": "778eb89176aced5619cb4978bca1585b79d574676967674be800c64770056129"
   },
   "chain_semantics": "Natural publication-label order; links authenticate exact checkpoint bytes, not inferred Git ancestry or current-source equivalence. Missing wave labels are not synthesized.",
-  "current_local_candidate": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "current_local_candidate": "3e7f1755d0f23a162382ffb44cc292bdf1e16823",
   "entries": [
     {
       "artifact_checks": {
@@ -2151,14 +2151,54 @@
         "sha256": "4e3f03cdf023e2b6ee2f6418a2ecfd8946f3a262e7ce61a067bed4e623bb086c"
       },
       "publication": "Local evidence record. New-source remote CI remains open."
+    },
+    {
+      "id": "wave35-wip-30",
+      "manifest": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-30.json",
+        "bytes": 343125,
+        "sha256": "f3c1193a7d961c0e886ac1639b59e11c14f984e290b6e3639c2b8a3fcffc6924"
+      },
+      "previous_record": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-29.json",
+        "sha256": "300af166cdf470b7e9f823ef4ae069249f15134634accda630f83b413591a556"
+      },
+      "previous_catalog_entry": "wave35-wip-29",
+      "identity": {
+        "evidence_base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+        "evidence_candidate_tree": "3e7f1755d0f23a162382ffb44cc292bdf1e16823",
+        "execution_subtrees": {
+          ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+          "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+          "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+          "src": "220d54d7a7eff2eb935ef00eceef02c8424c4e07",
+          "tests": "288776036c246ae7c71a85e91a5d5f6d351279ab"
+        }
+      },
+      "status": "Independent PW04 HOLD. Bounded WIP30 evidence publication.",
+      "packet": "R177 records seven passing optimizer checkpoint cases on 3e7f1755. The 1288 and b4e broad CPU runs passed on their respective trees. The b4e defaults guard failed. All twenty historical CPU/CUDA matrix comparisons ended in errors. Seven formal CUDA duties and PW04 remain open.",
+      "round": 177,
+      "receipt_pointer": "#/receipt",
+      "package_accounting": {
+        "qualified": 28,
+        "remaining": 38,
+        "total": 66
+      },
+      "qualified_progress": "28 qualified / 38 remaining / 66 original packages",
+      "selection_plan": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-30/selection-plan.json",
+        "bytes": 342738,
+        "sha256": "900ae19a06ff7757176398a469aa865dccbe6d944bc968b2718367660ef9a605"
+      },
+      "publication": "Local evidence record. New-source remote CI remains open."
     }
   ],
   "latest_verified_remote_publication_at_assembly": "wave35-wip-28",
   "current_checkpoint": {
-    "path": "docs/remediation/bac/evidence/wave35-wip-29.json",
-    "bytes": 796802,
-    "sha256": "300af166cdf470b7e9f823ef4ae069249f15134634accda630f83b413591a556",
-    "candidate_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+    "path": "docs/remediation/bac/evidence/wave35-wip-30.json",
+    "bytes": 343125,
+    "sha256": "f3c1193a7d961c0e886ac1639b59e11c14f984e290b6e3639c2b8a3fcffc6924",
+    "candidate_tree": "3e7f1755d0f23a162382ffb44cc292bdf1e16823",
     "publication": "Local evidence record. New-source remote CI remains open."
   },
   "latest_verified_remote_commit_at_assembly": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d"

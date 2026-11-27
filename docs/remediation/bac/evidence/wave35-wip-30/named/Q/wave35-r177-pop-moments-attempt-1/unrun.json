@@ -1,0 +1,8 @@
+{
+  "candidate_tree": "3e7f1755d0f23a162382ffb44cc292bdf1e16823",
+  "launcher_sha256": "3d1fde0b896c71aff66993b0afd18738b0e72e196caa4a374485181841608078",
+  "observed_controller_log": "AssertionError: assert len(ids)==len(set(ids))==8",
+  "reason": "Launcher exited 1 before invoking pytest: expected 8 distinct tests, but the six optimizer/dtype combinations plus one native case total seven; the native-witness JUnit repeats the same native test.",
+  "status": "UNRUN",
+  "unavailable": "No pytest execution time, PID, duration, exit or counts. Actual outer Python launcher exited 1 at test identity cardinality assertion."
+}

@@ -1,0 +1,26 @@
+{
+  "actual_ids": [
+    "tests/test_townlet/regressions/bac/test_population_optimizer_history.py::test_real_optimizer_moments_preserve_signed_channels_and_refuse_negative_squares[dtype0-adam]",
+    "tests/test_townlet/regressions/bac/test_population_optimizer_history.py::test_real_optimizer_moments_preserve_signed_channels_and_refuse_negative_squares[dtype0-adamw]",
+    "tests/test_townlet/regressions/bac/test_population_optimizer_history.py::test_real_optimizer_moments_preserve_signed_channels_and_refuse_negative_squares[dtype0-rmsprop]",
+    "tests/test_townlet/regressions/bac/test_population_optimizer_history.py::test_real_optimizer_moments_preserve_signed_channels_and_refuse_negative_squares[dtype1-adam]",
+    "tests/test_townlet/regressions/bac/test_population_optimizer_history.py::test_real_optimizer_moments_preserve_signed_channels_and_refuse_negative_squares[dtype1-adamw]",
+    "tests/test_townlet/regressions/bac/test_population_optimizer_history.py::test_real_optimizer_moments_preserve_signed_channels_and_refuse_negative_squares[dtype1-rmsprop]",
+    "tests/test_townlet/regressions/bac/test_rnd_service.py::test_native_runner_checkpoint_retains_tail_and_rejects_corruption[pop_negative_square]"
+  ],
+  "candidate_tree": "3e7f1755d0f23a162382ffb44cc292bdf1e16823",
+  "counts": {
+    "error": 0,
+    "failure": 0,
+    "passed": 7,
+    "skipped": 0
+  },
+  "matching_node_set": true,
+  "postflight_protected": {
+    "artifacts": 13,
+    "configs": 573,
+    "source_files": 1044
+  },
+  "same_controller_and_import_pid": 29,
+  "worker_count": 0
+}

@@ -1,0 +1,138 @@
+from packet import *
+from xml.etree import ElementTree as ET
+base=read(mp)["base_commit"]
+t=tree(source_dir)
+prior=read(live_w/"wave35/WIP29-CHECKPOINT-CONTRACT-v1.json")
+predecessor=read(chain)["entries"][-1]
+assert predecessor["id"]=="wave35-wip-29" and predecessor["round"]==176
+sealed=w/"wave35/WIP30-CHECKPOINT-CONTRACT-v1.json"
+subject=w/"wave35/WIP30-QUALIFICATION-SUBJECT-v1.json"
+pre=w/"wave35/WIP30-PRE-REVIEW-RECEIPT-v1.json"
+plan_path=stage/"WIP30-DRAFT-SELECTION-PLAN-v1.json"
+def subtrees():
+    import subprocess
+    return {n:subprocess.check_output(["git","rev-parse",f"{t}:{n}"],cwd=source,text=True).strip() for n in ("src","tests","configs","scripts",".defaults-ratchet")}
+def suite_component(d):
+    inventory=[]
+    summary={}
+    for n in ("standing-cpu","broad"):
+        folder=d/"standing-cpu" if n=="standing-cpu" else d
+        if n=="broad":
+            start=folder/"broad-start.json"; end=folder/"broad-end.json"; verify=folder/"broad-process-verification.json"
+            names=("broad-start.json","broad-end.json","broad.log","broad.xml","broad-reconciliation.json","broad-process-verification.json","coverage.json","run-broad.py","verify-broad-processes.py","reconcile-terminal-v2.py")
+            witness=d/"broad-process-probe"
+        else:
+            start=folder/"start.json"; end=folder/"end.json"; verify=folder/"reconciliation.json";names=("start.json","end.json","queued.json","result.xml","log","source-postflight.json","matched-controls.json","reconciliation.json","run.py","verify.py","check-source.py","identify-controls.py","pw04_process_probe.py");witness=folder
+        if start.exists() and end.exists():
+            inventory.extend(folder/y for y in names if (folder/y).is_file())
+            inventory.extend(y for y in sorted(witness.glob("*.json")) if y.name in {"controller.json","gw0.json","gw1.json","gw2.json","gw3.json"})
+            assert read(end)["returncode"]==0 or not verify.exists()
+            junit=folder/("broad.xml" if n=="broad" else "result.xml")
+            cases=list(ET.parse(junit).iter("testcase"))
+            c=Counter("failed" if v.find("failure") is not None else "error" if v.find("error") is not None else "skipped" if v.find("skipped") is not None else "passed" for v in cases)
+            summary[n]={"status":"terminal process recorded","start":ref(start),"end":ref(end),"counts":dict(c),"junit":ref(junit),"verifier":ref(verify) if verify.is_file() else None}
+        elif start.exists():
+            inventory.append(start)
+            summary[n]={"status":"started; terminal result missing at freeze","start":ref(start),"terminal":None}
+        else:
+            summary[n]={"status":"no process start receipt in named candidate directory at freeze","terminal":None}
+    if d==latest and (latest/"population.xml").is_file():
+        inventory.extend([latest/"population.log",latest/"population.xml",latest/"reviewed-source-comparison.json"])
+        cases=list(ET.parse(latest/"population.xml").iter("testcase"))
+        summary["standalone_population"]={"testcases":len(cases),"failed":sum(v.find("failure") is not None or v.find("error") is not None for v in cases),"xml":ref(latest/"population.xml"),"scope":"Independent narrow run, not a broad result."}
+    guards=d/"ci-static"
+    if guards.is_dir():
+        values={}
+        for f in sorted(guards.glob("*.json")):
+            rec=read(f)
+            if not {"tree","exit_code","log_sha256"}<=rec.keys():continue
+            assert rec["tree"]==tree(d) and digest(f.with_suffix(".log"))==rec["log_sha256"]
+            inventory.extend([f,f.with_suffix(".log")])
+            values[f.stem]={"exit_code":rec["exit_code"],"process":ref(f),"log":ref(f.with_suffix(".log"))}
+        if (guards/"run.py").is_file():inventory.append(guards/"run.py")
+        summary["static_exit_by_check"]=values
+        if (d/"static-reconciliation.json").is_file():inventory.append(d/"static-reconciliation.json")
+        if d==b6:
+            hits=re.findall(r": (ASG00[12]):", (guards/"defaults.log").read_text())
+            assert Counter(hits)=={"ASG001":1,"ASG002":2}
+            summary["defaults_failures_by_code"]=dict(Counter(hits))
+    cold=d/"cold-summary.json"
+    if cold.is_file():
+        j=read(cold);inventory.extend([cold,d/"check-cold.py",d/"cold-spec.json",d/"cold-launch.log"])
+        for row in j["jobs"]:
+            key=row["name"]
+            for suffix in ("-result.json","-custody.json",".log"):
+                f=d/"cold"/(key+suffix)
+                if f.is_file():inventory.append(f)
+            if (d/"cold"/key).is_dir():
+                inventory.extend(f for f in (d/"cold"/key).glob("*.json") if f.is_file())
+        summary["cold"]={"total_jobs":len(j["jobs"]),"launcher_exit":j["launcher_exit"],"per_job":j["jobs"]}
+    snap=work/(d.name+"-suite-state-v1.json")
+    write(snap,{"observed_at":now(),"candidate_tree":tree(d),"source":ref(d/"candidate.json"),"suites":summary})
+    return components(d.name+"-suite-capture",tree(d),"Source-specific CPU checkpoint status at freeze. Only completed, witnessed runs supply terminal counts. CPU selections overlap.",
+                     [d/"candidate.json",snap,*inventory]),ref(snap)
+def build():
+    cs=read(stage/"settled-components.json")
+    observations=[]
+    for d in (gpu,b6,latest):
+        c,obs=suite_component(d)
+        cs.append(c)
+        observations.append(obs)
+    catalog=[*prior["catalog"],{"checkpoint_id":predecessor["id"],"format":"checkpoint-publication-v1","interval":[176,176],"manifest":predecessor["manifest"],"selection_plan":predecessor["selection_plan"]}]
+    spec=dict(prior,checkpoint_id="wave35-wip-30",interval_start=177,terminal_round=177,catalog=catalog,required_components=cs)
+    write(sealed,spec)
+    c,b=tool.load_contract(roots,sealed)
+    _,old,oldplan,chain_hash,invhash=tool._lookup(roots,c,chain)
+    first=q/"wave35-r177-pop-moments-attempt-1"
+    last=q/"wave35-r177-pop-moments-attempt-2"
+    x=read(last/"result.json"); controller=read(last/"controller.json")
+    env=controller["environment"];hw={"host":controller["host"],"scope":"CPU only, no xdist","devices_hidden":env["CUDA_VISIBLE_DEVICES"]==""}
+    evidence={}
+    for c_ in cs:
+        for rr in read(path(c_))["named_inputs"]:
+            exact(path(rr),rr)
+            evidence[(rr["root"],rr["path"])]=rr
+    docs=[dict(v,role="named_component_artifact_for_terminal_review") for v in evidence.values()]
+    for f in [r/"docs/remediation/bac/EVIDENCE-PROCESS.md",r/"docs/remediation/bac/NO-COMPAT-EXECUTION-AMENDMENT.md",r/"docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md",
+              r/"docs/remediation/bac/hardware-migration-2026-11-19/ORACLE-APPROVAL.md",stage/"packet.py",Path(__file__).resolve(),tool_src]:
+        docs.append(dict(ref(f),role="governing_document_or_checkpoint_tool"))
+    deps=[ref(stage/n) for n in ("run-attempt-1.py","run.py","identity_probe.py")]
+    common={"round":177,"candidate_manifest":ref(mp),"candidate_tree":t,"base_commit":base,"hardware":hw,"environment":env,"execution_subtrees":subtrees()}
+    firstrow=dict(common,id="attempt-1",path=first.name,status="UNRUN",record_id="no-pytest-process",record=ref(first/"unrun.json"),
+      command=None,started_at=None,ended_at=None,counts=None,duration_seconds=None,exit_code=None,process_custody=[],
+      unrun_reason=read(first/"unrun.json")["reason"],descendants=tool.descendants(q,first.name))
+    lastrow=dict(common,id="attempt-2",path=last.name,status="PASSED",record_id="native-pop-seven-distinct",record=ref(last/"result.json"),
+      command=x["command"],started_at=x["started_at"],ended_at=x["ended_at"],counts=x["counts"],duration_seconds=x["seconds"],exit_code=x["exit_code"],
+      process_topology="single_process",actual_worker_count=0,process_custody=[dict(ref(last/"controller.json"),role="controller"),dict(ref(last/"import-thread.json"),role="import_thread_debug")],
+      log_paths=[ref(last/"pytest.log"),ref(last/"junit.xml")],result=ref(last/"result.json"),verifier=ref(last/"verifier.json"),descendants=tool.descendants(q,last.name))
+    name="seven-unique-population-moment-and-native-owner-cases"
+    checks=[{"check":name,"check_kind":"runtime","qualifying":True,"scope":"Seven exact CPU POP owner cases only","status":"PASSED","terminal_attempt":"attempt-2","attempts":[firstrow,lastrow],"required_dependencies":deps}]
+    entries=[dict(round=177,path=i["path"],status=i["status"],kind="attempt") for i in (firstrow,lastrow)]
+    payload={k:c[k] for k in ("checkpoint_id","series","interval_start","terminal_round")}
+    payload.update(schema="bac-checkpoint-qualification-subject-v1",status="FROZEN FOR INDEPENDENT TERMINAL REVIEW",producer="/root/checkpoint",candidate_manifest=ref(mp),base_commit=base,candidate_tree=t,
+      execution_subtrees=subtrees(),contract=b,component_receipts=cs,attempt_index=checks,interval_entries=entries,scope="R177 exact seven-case primary runtime and declared components with actual source-specific identities. Original PW04 package remains HOLD.",
+      suite_observations=observations,documents=docs,dependencies=[dict(z,role="forward execution or refusal capture",required_by=[name]) for z in deps],package_accounting={"qualified":28,"remaining":38,"total":66},
+      required_next=["Adjudicate PW04 with independent bounded review and complete remaining technical findings on their respective source trees.",
+                     "Complete any outstanding exact-source broad and standing verification. Preserve coverage and per-case overlap independently for each candidate and selection.",
+                     "Resolve or explicitly adjudicate historical differential disagreements. Formal seven-duty hardware qualification requires a host-enforced exclusive interval, actual source/process custody and independent terminal verification.",
+                     "Resolve the b4e defaults guard failure on its own source and rerun the individual static commands before any later green claim.",
+                     "Complete the 38 remaining original packages, final slow and learning gates, full release review, remote source identity and CI."],
+      predecessor={"manifest":old,"plan":oldplan,"chain_sha256":chain_hash,"baseline_sha256":invhash})
+    write(subject,payload)
+    draft=dict(payload,schema="bac-checkpoint-terminal-receipt-v1",status="PRE-REVIEW; terminal adjudication pending",review_subject=ref(subject),reviews=[])
+    # Ask the full validator to check runtime custody and every earlier gate; a real independent review must supply its own terminal disposition.
+    try:
+        tool.validate_receipt(dict(draft,status="SEALED FOR EVIDENCE SELECTION"),roots,mp,{p.name for p in q.iterdir()},c,b)
+    except ValueError as failure:
+        if str(failure)!="terminal review missing":raise
+    else:raise AssertionError("unexpected premature terminal acceptance")
+    write(pre,draft)
+    proposed=tool.plan(r,w,q,sealed,chain,pre,draft=True)
+    write(plan_path,proposed)
+    hashes={x["sha256"] for x in tool.receipt_refs(draft)}
+    assert all(v["sha256"] in hashes and v["sha256"] in proposed["objects"] for v in evidence.values())
+    write(stage/"readiness.json",{"status":"FROZEN FOR INDEPENDENT TERMINAL REVIEW; DRAFT SELECTION ONLY","roots":{k:str(v) for k,v in roots.items()},"contract":ref(sealed),"subject":ref(subject),"candidate":ref(mp),
+      "draft_receipt":ref(pre),"draft_plan":ref(plan_path),"new_and_reused":proposed["metrics"],"named_aliases":len(evidence),"raw_unique":len({v["sha256"] for v in evidence.values()}),
+      "qualifying_primary_cases":x["counts"],"scope":"No assembly, publication, new package qualification or remote operation."})
+    print(ref(subject),ref(mp),proposed["metrics"])
+if __name__=="__main__":build()

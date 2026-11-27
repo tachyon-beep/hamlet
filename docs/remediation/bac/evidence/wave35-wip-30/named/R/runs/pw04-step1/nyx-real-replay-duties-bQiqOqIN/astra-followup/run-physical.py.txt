@@ -1,0 +1,11 @@
+import json,os,subprocess,sys
+from pathlib import Path
+d=Path(__file__).resolve().parent;p=d.parent;w=p/'b6-guarded-serialize-05'
+q=json.loads((d/'source.json').read_text())
+assert subprocess.check_output(['git','-C',str(w),'rev-parse','HEAD^{tree}'],text=True).strip()==q['tree']
+for tool,name,scenario in [('run_b6.py','ordinary','failure'),('run_b6_hostile_extended.py','foreign','failure'),('run_not_ready.py','unverified','unknown')]:
+ subprocess.run([sys.executable,str(p/tool),str(d/name),str(w),'flat.'+scenario,'per.'+scenario],check=True)
+ assert all(j['code']==0 for j in json.loads((d/name/'jobs.json').read_text()))
+env=dict(os.environ, CUDA_VISIBLE_DEVICES='GPU-6198007d-505f-920d-088c-957818fc0988',OMP_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1')
+with (d/'public-gpu.log').open('x') as log:
+ subprocess.run([str(w/'.venv/bin/python'),'-m','pytest','-o','addopts=','-q','tests/test_townlet/regressions/bac/test_post_poison_serialization.py','--junitxml='+str(d/'public-gpu.xml')],env=env,cwd=w,stdout=log,stderr=subprocess.STDOUT,check=True)

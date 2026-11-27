@@ -1,0 +1,195 @@
+"""Bounded owner diagnostics; each family and scenario runs in a fresh process."""
+import hashlib
+import json
+import os
+import random
+import sys
+import threading
+import time
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+import torch
+
+root = Path.cwd()
+sys.path.insert(0, str(root/'tests/test_townlet/regressions/bac'))
+from test_replay_cuda_producer import _assert_tree_equal, _owner, _push, _rows
+from townlet.exploration.rng_custody import process_rng_domain
+
+family, scenario, output = sys.argv[1:]
+domain = process_rng_domain()
+assert not torch.cuda.is_initialized()
+torch.set_num_interop_threads(1)
+torch.random.default_generator.manual_seed(911)
+torch.cuda.manual_seed_all(721)
+np.random.seed(811)
+random.seed(711)
+def digest(tensor):
+    return hashlib.sha256(tensor.cpu().numpy().tobytes()).hexdigest()
+def state(cpu_only=False):
+    np_state = np.random.get_state()
+    return {"python":hashlib.sha256(repr(random.getstate()).encode()).hexdigest(),
+            "numpy":{"algorithm":np_state[0],"key_sha256":hashlib.sha256(np_state[1].tobytes()).hexdigest(),"position":np_state[2],"has_gaussian":np_state[3],"cached_gaussian":np_state[4]},"cpu":digest(torch.get_rng_state()),
+            "cuda":[] if cpu_only else [digest(t) for t in torch.cuda.get_rng_state_all()]}
+def denied(fn, msg):
+    try:
+        fn()
+    except RuntimeError as exc:
+        assert msg in str(exc), str(exc)
+        return str(exc)
+    raise AssertionError(f"expected {msg!r} denial")
+def clock(): return time.monotonic_ns()
+obs={"family":family,"scenario":scenario,"pid":os.getpid(),"birth":Path("/proc/self/stat").read_text().rsplit(")",1)[1].split()[19],
+     "start_ns":clock(),"torch":torch.__version__,"source_inputs":{}}
+for key in ('townlet.training.replay_buffer','townlet.training.prioritized_replay_buffer','townlet.training.replay_contract',
+            'townlet.exploration.rng_custody','test_replay_cuda_producer'):
+    path=Path(sys.modules[key].__file__).resolve()
+    assert path.is_relative_to(root)
+    obs['source_inputs'][key]={"path":str(path),"sha256":hashlib.sha256(path.read_bytes()).hexdigest()}
+def write():
+    with Path(output).open("x") as f: json.dump(obs,f,indent=2);f.write("\n")
+try:
+    obs["cpu_before"]=state(True)
+    cpu=_owner(family,torch.device("cpu"))
+    _push(cpu,_rows(),recorded=True)
+    assert not torch.cuda.is_initialized()
+    data=_rows()
+    device=torch.device("cuda:0"); owner=_owner(family,device)
+    assert not torch.cuda.is_initialized()
+    obs["cpu_construction_initialized_cuda"]=torch.cuda.is_initialized()
+    if scenario=="baseline":
+        torch.cuda.init()
+    else:
+        _push(owner,data,recorded=True)
+    assert torch.cuda.is_initialized()
+    obs["after_initialization"]=state()
+    assert obs["cpu_before"] == (obs["after_initialization"] | {"cuda":[]})
+    obs["physical_uuids"]=["GPU-"+str(torch.cuda.get_device_properties(i).uuid).removeprefix("GPU-") for i in range(torch.cuda.device_count())]
+    assert obs["physical_uuids"] == os.environ["CUDA_VISIBLE_DEVICES"].split(",")
+    if scenario=="nondefault":
+        other=_owner(family,torch.device("cuda:1"))
+        with torch.cuda.device(0):
+            _push(other,data,recorded=True)
+            assert other.observations.device == torch.device("cuda:1")
+            assert torch.cuda.current_device()==0
+            assert torch.equal(other.observations.cpu(),data["observations"])
+            obs["explicit_owner_storage"]=str(other.observations.device)
+            obs["runtime_selected"]=torch.cuda.current_device()
+        obs["after_nondefault"]=state()
+        assert obs["after_nondefault"]==obs["after_initialization"]
+    elif scenario=="cross":
+        state0=owner.serialize()
+        dev1=torch.device("cuda:1")
+        for mutate in (False,True):
+            owner.device=dev1 if not mutate else device
+            with owner.cuda_preflight(anticipated_devices=(device,dev1)):
+                with domain.operation(participant=owner.rng_participant,operation_kind="prepare",lineage=None) as parent:
+                    prep=owner.prepare_serialized(state0,expected_obs_dim=2,lineage=parent)
+                    token=domain.current_token(participant=owner.rng_participant,operation=parent)
+                    owner.device=device if not mutate else dev1
+                    if mutate: owner.clear()
+                    domain.validate_current(token=token,operation=parent)
+                    if not mutate:
+                        owner.load_prepared(prep,lineage=parent)
+                        assert owner.observations.device == dev1
+                        _assert_tree_equal(owner.serialize(),state0)
+                        obs["installed_device"]=str(owner.observations.device)
+                    else:
+                        try: owner.load_prepared(prep,lineage=parent)
+                        except ValueError as exc:
+                            assert "destination changed" in str(exc)
+                            obs["owner_revision_refusal"]=str(exc)
+                        else: raise AssertionError("stale prepared state installed")
+                        assert len(owner)==0
+            obs["validated_parent_currentness"]=True
+    elif scenario in ("async","failure"):
+        other=_owner(family,device)
+        _push(other,data,recorded=True)
+        assert torch.equal(other.observations.cpu(),data["observations"])
+        original_sync=torch.cuda.synchronize
+        injected=RuntimeError("injected after delegated real CUDA synchronization")
+        completion=threading.Event(); peer_probed=threading.Event()
+        timeline=[]; worker_errors=[]; peer_errors=[]
+        def stamp(label): timeline.append((label,clock()))
+        def synchronize(index):
+            assert index == 0
+            marker=torch.cuda.Event()
+            with torch.cuda.device(index):
+                torch.cuda._sleep(100_000_000)
+                marker.record()
+            assert not marker.query()
+            stamp("pending_real_device_event");completion.set()
+            assert peer_probed.wait(5)
+            original_sync(index)
+            assert marker.query()
+            stamp("delegated_sync_complete")
+            if scenario=="failure": raise injected
+        def worker():
+            try: owner.serialize()
+            except BaseException as exc: worker_errors.append(exc)
+        def peer():
+            try:
+                assert completion.wait(5)
+                acquired=owner._replay_lock.acquire(blocking=False)
+                if acquired: owner._replay_lock.release()
+                assert not acquired
+                stamp("peer_refused_actual_owner_lock")
+                peer_probed.set()
+                owner.clear()
+                stamp("peer_clear_completed")
+            except BaseException as exc:
+                peer_errors.append(exc)
+        with patch.object(torch.cuda,"synchronize",synchronize):
+            threads=[threading.Thread(target=worker),threading.Thread(target=peer)]
+            for thread in threads:thread.start()
+            for thread in threads:thread.join(10)
+            assert not any(thread.is_alive() for thread in threads)
+        obs["timeline"]=timeline
+        assert [entry[0] for entry in timeline][:3]==["pending_real_device_event","peer_refused_actual_owner_lock","delegated_sync_complete"]
+        obs["worker_errors"]=[repr(e) for e in worker_errors];obs["peer_errors"]=[repr(e) for e in peer_errors]
+        if scenario=="failure":
+            assert worker_errors==[injected] and len(peer_errors)==1 and "quarantined" in str(peer_errors[0])
+            assert domain.status()[2]
+            obs["fault_identity_preserved"]=worker_errors[0] is injected
+            obs["post_poison_quarantined_owner"]=denied(owner.clear,"quarantined")
+            snapshot_before=state()
+            revision=other._replay_revision
+            calls=[]
+            issued=[]
+            def sync(index):
+                calls.append(index)
+                return original_sync(index)
+            with patch.object(torch.cuda,"synchronize",sync):
+                for selected in (0,1):
+                    with torch.cuda.device(selected):
+                        issued.append(other.serialize())
+                        assert torch.cuda.current_device()==selected
+                        assert torch.equal(issued[-1]["observations"],data["observations"])
+                        assert issued[-1]["observations"].device.type=="cpu"
+            assert calls==[0,0]
+            assert other._replay_revision==revision and state()==snapshot_before
+            assert issued[0]["observations"].data_ptr()!=issued[1]["observations"].data_ptr()
+            issued[0]["observations"].fill_(0)
+            assert torch.equal(other.observations.cpu(),data["observations"])
+            obs.update(post_poison_serialized_syncs=calls,post_poison_owner_revision=revision,
+                       post_poison_rng=snapshot_before,post_poison_other_RNG_state_preserved=True,
+                       post_poison_origins_independent=True,post_poison_domain=list(domain.status()))
+            obs["post_poison_unqualified_readiness"]=denied(lambda: other.readiness(__import__("test_replay_cuda_producer")._request(family)),"previously READY qualified route")
+            obs["post_poison_sample_refused"]=denied(lambda: other.sample(2,lineage=None),"poison")
+            _push(cpu,_rows(),recorded=True)
+            assert len(cpu)==4 and domain.status()[2]
+            obs["post_poison_cpu_local_rows"]=len(cpu)
+            obs["B6_capability"]="ready independent ordinary GPU rows serialize"
+        else:
+            assert not worker_errors and not peer_errors and len(owner)==0 and not domain.status()[2]
+            assert timeline[-1][0]=="peer_clear_completed"
+    elif scenario not in ("baseline","first"):
+        raise ValueError(scenario)
+    obs["result"]="pass"
+except BaseException as exc:
+    obs.update(result="failed",error=str(exc),error_type=type(exc).__name__)
+    raise
+finally:
+    obs["end_ns"]=clock()
+    write()

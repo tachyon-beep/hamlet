@@ -1,0 +1,48 @@
+{
+  "scope": "Broad CPU process identity and thread settings",
+  "tree": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+  "pytest_exit": 0,
+  "controller_pid": 5266,
+  "witnesses": [
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/broad-process-probe/controller.json",
+      "sha256": "c46b0f490ba7f5a302d56df53393353a5fa2af29abea88933ba75f234b06421e",
+      "bytes": 657
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/broad-process-probe/gw0.json",
+      "sha256": "b97a6bd547576c26a807f086c52d8d7fa2582c2d58895fc4c11a7212b3183dd6",
+      "bytes": 650
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/broad-process-probe/gw1.json",
+      "sha256": "b5bd85367dc8a36ef5a9eed39584cea1d58f579ba919a2d2c21018f790872b2e",
+      "bytes": 650
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/broad-process-probe/gw2.json",
+      "sha256": "604292229ece80865477d27e0092c21c04fc0421cf65c29f42562ee35df259dd",
+      "bytes": 650
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/broad-process-probe/gw3.json",
+      "sha256": "e9878f2846e3725e2cc40812c42334e6718b5e3a7deafac51a2752abfd603fd4",
+      "bytes": 650
+    }
+  ],
+  "probe": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/broad-process-probe/pw04_process_probe.py",
+    "sha256": "bc579d7d8c2c1c95338844db512526177346f18ca98dfd9e99d68a8ad2499bf0",
+    "bytes": 1230
+  },
+  "verifier": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/verify-broad-processes.py",
+    "sha256": "eef2c3e03966ae9ce7d5214651ed9dd6f50fe7f6d42acb3c49f5581fc1b11889",
+    "bytes": 2309
+  },
+  "reconciliation": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/broad-reconciliation.json",
+    "sha256": "889835938d1adfb76cd0f8d87b172429191914491fefd0a7c7174bdf20f70b86",
+    "bytes": 1605
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "subject": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+  "reviewer": "Independent population component reviewer (astra_population), separate from authors",
+  "implementation_inventory": [
+    "src/townlet/population/vectorized.py"
+  ],
+  "charged_lines": 3720,
+  "scope": "Technical component assessment only. Other implementation and test bodies were not opened. Other tree comparisons are hashes only.",
+  "candidate04_sha256": "c95cbda0192d2d33a604d6aedb56e0000611bcb5dbb759f14da7f88d7b6ff764",
+  "identities": [
+    {
+      "tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src/townlet/population/vectorized.py",
+      "sha256": "882020e48d6508096cca4b1e949d2f965e8a9b841ca1e8d0ddb20879fca32d7f"
+    },
+    {
+      "tree": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/source/src/townlet/population/vectorized.py",
+      "sha256": "882020e48d6508096cca4b1e949d2f965e8a9b841ca1e8d0ddb20879fca32d7f"
+    },
+    {
+      "tree": "b4e35fa299c616455351e167a41ac6ad1970cea9",
+      "path": "runs/pw04-step1/nyx-integrated-b6-eIZIQy84/source/src/townlet/population/vectorized.py",
+      "sha256": "882020e48d6508096cca4b1e949d2f965e8a9b841ca1e8d0ddb20879fca32d7f"
+    }
+  ],
+  "evidence_sha256": {
+    "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/owner-criterion-cases.json": "ee5a4cb6889d14833a24d09a9124194b7b61f38d198efa1446844984a2081392",
+    "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/named-pw04-red-green.json": "03082ba849fd177079267ceb7bafdc3284c4104bb9aecca3e54fd9c51b5a5253",
+    "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/candidate04-reviewed-source-delta.json": "9546a497ff4cefa9582c407feed041792df5ac7d90919121a48e8947253156dd",
+    "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/local-service/result.xml": "3d718f84814ad0c99da1ded95750662bcc8a56b127f9bcfc01e292e1fa3f7e92",
+    "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/local-service/execution.json": "ed2fa513f45abd4f315ee9c8c3300525945e4967ec9633c3d6a2acee45d38334",
+    "runs/pw04-step1/PW04-CPU-REVIEW.md": "2645f6afd80261647bfc4e61c41c1e92d961eb4e43944380a9ec5975945f2073",
+    "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md": "ff490a070d39d47f688be9c624fac4543d7d9359a87513f5ddbe0bb5ffaa8a70",
+    "docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/pw04-native-runner-independent-review.md": "9ab0b3906e56ca6100a047c9a727fa31ccf4b3029764cfe1377fdaeb2d3b3ec7"
+  },
+  "component_result": "Refusal-before-publication criterion has a reproduced population learner defect.",
+  "findings": [
+    {
+      "severity": "high",
+      "location": "vectorized.py:2775-2801, 2913-2945, 3354-3358, 3480-3487",
+      "finding": "A finite negative Adam second moment passes the population optimizer and history checks. The installed value makes the next real learning update nonfinite.",
+      "experiment": "Frozen interpreter, PYTHONPATH=src, CPU. Initialize one float32 parameter [1] and torch.optim.Adam. Assign grad [1], step once, deepcopy optimizer.state_dict(), fill state[0].exp_avg_sq with -1. Call VectorizedPopulation._validate_optimizer_checkpoint_state and _validate_optimizer_update_history with counts [1], counter 1, scheduler None. Load into the optimizer, step again with grad [1].",
+      "observed": "Validator returned (0.001,); history validation returned normally; next Parameter value [nan]. This exercised real population validators and PyTorch Adam, not a composed runner installation.",
+      "repair": "Validate nonnegative raw second moments before staging for supported optimizer families; include a real corrupted Q learner checkpoint with unchanged receiver and a next-update positive control. Keep signed first moments admissible."
+    }
+  ],
+  "behavioral_readout": [
+    "1902-1950 and 2343-2440: selection restricts eligible rows, recurrent hidden state preserves inactive slots, returned context/stamp must match owned active-on-entry, flat and recurrent replay take only those rows including newly terminal transitions. Backend service is delegated on authenticated context/stamp.",
+    "3116-3125 and 3314-3331: real replay owner validates current format before native plan issuance; recurrent PER tick tied to POP total_steps. 3515-3594: unbound path reconstructs a separate replay through owner APIs before exposing its prepared handle.",
+    "909-913, 2913-2945, 3126-3184: actual gradient participation counts, lazy moments, Adam steps, scheduler epoch, lifetime/update origin and clock ledger checked. 3332-3402 stages copies then remaps to existing receiving Parameters. 3463-3513 authenticates plan/finalizer, copies weights and installs model and history. Post-install exceptions mark failure and poison.",
+    "3437-3462: ordinary world service positions are summed against eligible transitions; initialized-origin skips that comparison. Successor, last accepted identity and completion content correlate with POP cadence. Aggregate predictor receipt fields are recorded at execution and this local check alone does not derive their truth from bank history."
+  ],
+  "supplied_interface_evidence": "Named current results cover shared flat/recurrent uniform/PER ordinary runner roundtrips and backend deep negative variance. Earlier CPU and runner reports apply to their named subjects. BANK semantics, replay-owner internal validation, outer runner authority and initialized-history baselines require their owners. No rerun of the composed suite for this component report.",
+  "applicability": "File-level observations transfer to the two matching successor file digests. Whole-tree execution and supplier behavior require separate evidence per candidate."
+}

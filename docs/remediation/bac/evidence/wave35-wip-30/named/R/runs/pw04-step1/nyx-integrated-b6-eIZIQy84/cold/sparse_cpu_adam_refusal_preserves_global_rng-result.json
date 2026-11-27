@@ -1,0 +1,29 @@
+{
+  "name": "sparse_cpu_adam_refusal_preserves_global_rng",
+  "exit_code": 0,
+  "seconds": 4.8722990970127285,
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "bac_source_identity",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/sparse_cpu_adam_refusal_preserves_global_rng-scratch",
+    "-m",
+    "not gpu and not perf",
+    "tests/test_townlet/regressions/bac/test_cpu_adam_rng_profile.py::test_sparse_cpu_adam_refusal_preserves_global_rng"
+  ],
+  "log": "/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/cold/sparse_cpu_adam_refusal_preserves_global_rng.log",
+  "sha256": "3a4f1160f259dd5cd102af54f035134da46df47092d6e9991f7bc70b26b5f5f8",
+  "candidate_tree": "b4e35fa299c616455351e167a41ac6ad1970cea9",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest_sha256": "a58c417d3d9ad647346ac968fa8dd6a27db820d0ff2253e2b053ef3153a653d1",
+  "harness_sha256": "e84c648244050b4980728d2c64421473c3b21a21a0b5ee09826e97a3b40e78d2"
+}

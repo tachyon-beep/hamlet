@@ -1,0 +1,13 @@
+{
+  "base": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+  "tree": "2a717f1833695d7dca399df37ebf5ae3f93bafee",
+  "commit": "bdf8eb54f0b54eb0d0964778a7969d692c72ff1a",
+  "source_paths": [
+    "src/townlet/exploration/rng_custody.py",
+    "src/townlet/training/replay_contract.py",
+    "tests/test_townlet/regressions/bac/test_post_poison_serialization.py",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+    "tests/test_townlet/regressions/bac/test_rng_cuda_admission.py"
+  ],
+  "scope": "private; exact-source checks queued"
+}

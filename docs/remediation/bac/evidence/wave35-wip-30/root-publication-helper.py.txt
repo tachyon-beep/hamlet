@@ -1,0 +1,77 @@
+"""Materialize the independently reviewed R177 navigation and publication record."""
+from datetime import UTC, datetime
+from pathlib import Path
+import hashlib
+import json
+import os
+import subprocess
+import tempfile
+
+stage=Path(__file__).resolve().parent
+r=stage.parents[2]
+e=r/'docs/remediation/bac/evidence'
+a=e/'wave35-wip-30'
+index=e.parent/'EVIDENCE-INDEX.md'
+chain=e/'checkpoint-chain.json'
+mfile=a.with_suffix('.json')
+planfile=stage/'WIP30-SELECTION-PLAN-v1.json'
+review=stage/'work/wave35/WIP30-INDEPENDENT-TERMINAL-REVIEW-v1.json'
+subject=stage/'work/wave35/WIP30-QUALIFICATION-SUBJECT-v1.json'
+def read(p):return json.loads(p.read_bytes())
+def digest(p):
+    with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def ref(p):return dict(path=str(p.relative_to(r)),bytes=p.stat().st_size,sha256=digest(p))
+def save(p,b):
+    if isinstance(b,dict): b=(json.dumps(b,indent=2)+'\n').encode()
+    with p.open('xb') as f:f.write(b)
+def checked_replace(p,old,new):
+    assert p.read_bytes()==old
+    with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as f:f.write(new)
+    os.chmod(f.name,p.stat().st_mode&0o777)
+    os.replace(f.name,p)
+def copy(p,name):
+    dest=a/name
+    save(dest,p.read_bytes())
+    assert digest(dest)==digest(p)
+    return ref(dest)
+pl=read(planfile); ass=read(stage/'assembly-report.json')
+original=chain.read_bytes(); nav=index.read_bytes(); c=json.loads(original)
+assert c['entries'][-1]['id']=='wave35-wip-29' and digest(chain)==ass['chain_prior_sha256']==pl['chain']['sha256']
+assert digest(planfile)==ass['selection_plan_sha256']
+assert pl['objects']==ass['objects'] and pl['inputs']==ass['inputs']
+assert pl['metrics']==dict(input_paths=495,new_objects=376,reused_objects=30,unique_objects=406)
+for h,o in pl['objects'].items():
+    p=r/o['path']
+    assert p.resolve()==p and p.stat().st_size==o['bytes'] and digest(p)==h,p
+for row in pl['inputs']:
+    p=Path(row['original'])
+    assert digest(p)==row['sha256'] and p.stat().st_size==row['bytes']
+s=read(subject); receipt=read(a/'checkpoint-receipt.json')
+assert digest(review)=='02fd63c948b4c0c246acf9c41a8bb00caa7ccadcaff9b90ab1f5b9096be92dc9'
+assert {k for k in s.keys()|receipt.keys() if s.get(k)!=receipt.get(k)}=={'schema','status','review_subject','reviews'}
+assert digest(subject)==receipt['review_subject']['sha256']
+assert digest(review)==receipt['reviews'][0]['sha256']
+assert 'PW04 remains HOLD' in read(review)['disposition']
+assert s['package_accounting']==dict(qualified=28,remaining=38,total=66)
+assert nav.startswith(b'# BAC evidence index\n\n') and b'WIP30 on Nyx' not in nav
+status='Independent PW04 HOLD. Bounded WIP30 evidence publication.'
+summary='R177 records seven passing optimizer checkpoint cases on 3e7f1755. The 1288 and b4e broad CPU runs passed on their respective trees. The b4e defaults guard failed. All twenty historical CPU/CUDA matrix comparisons ended in errors. Seven formal CUDA duties and PW04 remain open.'
+record={k:pl[k] for k in ('checkpoint_id','series','interval','contract','catalog','required_components','review_subject','candidate_manifest','receipt','base_commit','candidate_tree','execution_subtrees','inputs','objects')}
+record.update(schema='bac-checkpoint-publication-v1',round=177,previous_record=pl['previous_checkpoint'],selection_plan=copy(planfile,'selection-plan.json'),assembly_report=copy(stage/'assembly-report.json','assembly-report.json'),independent_final_seal_comparison=copy(stage/'independent-final-seal.json','independent-final-seal-comparison.json'),root_verification=copy(stage/'root-source-guard.json','root-source-and-capture-verification.json'),publication_helper=copy(Path(__file__),'root-publication-helper.py.txt'),prepared_at_utc=datetime.now(UTC).isoformat(),status=status,package_accounting=s['package_accounting'],metrics=pl['metrics'],summary=summary,metadata_limitations=s['required_next'],publication=dict(scope='Local evidence record',branch=subprocess.check_output(['git','branch','--show-current'],cwd=r,text=True).strip(),remote_publication=None))
+save(mfile,record)
+entry=dict(id=pl['checkpoint_id'],manifest=ref(mfile),previous_record=record['previous_record'],previous_catalog_entry='wave35-wip-29',identity=dict(evidence_base_commit=pl['base_commit'],evidence_candidate_tree=pl['candidate_tree'],execution_subtrees=pl['execution_subtrees']),status=status,packet=summary,round=177,receipt_pointer='#/receipt',package_accounting=s['package_accounting'],qualified_progress='28 qualified / 38 remaining / 66 original packages',selection_plan=record['selection_plan'],publication='Local evidence record. New-source remote CI remains open.')
+c['entries'].append(entry)
+c['current_checkpoint']={**ref(mfile),'candidate_tree':pl['candidate_tree'],'publication':entry['publication']}
+c['current_local_candidate']=pl['candidate_tree']
+lead=b'# BAC evidence index\n\n'
+delta="""## 2026-11-28 — WIP30 on Nyx
+
+**PW04 remains on hold.** Astra accepted the R177 checkpoint on optimizer candidate `3e7f1755d0f23a162382ffb44cc292bdf1e16823`. Seven targeted cases passed, including rejection of a corrupt native checkpoint before it changed the receiver. The full CPU suite on that exact optimizer candidate remained open at the checkpoint. BAC has qualified 28 of 66 original packages. [WIP30 record](evidence/wave35-wip-30.json) · [Terminal receipt](evidence/wave35-wip-30/checkpoint-receipt.json)
+
+The earlier CUDA device repair passed all 14 physical follow-up cases. Broad CPU runs passed 11,384 cases on `1288e914` and 11,387 on `b4e35fa2`, each with 28 skips. Coverage was 89.36% and 89.31% respectively. The defaults guard reported three violations on `b4e35fa2`. Ten CPU and ten CUDA historical comparisons ended in errors. The seven formal CUDA duties remain open. [Selection plan](evidence/wave35-wip-30/selection-plan.json)
+
+"""
+checked_replace(chain,original,(json.dumps(c,indent=2)+'\n').encode())
+checked_replace(index,nav,lead+delta.encode()+nav[len(lead):])
+assert read(chain)['current_checkpoint']['sha256']==digest(mfile)
+print(ref(mfile))

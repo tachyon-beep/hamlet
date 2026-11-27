@@ -1,5 +1,11 @@
 # BAC evidence index
 
+## 2026-11-28 — WIP30 on Nyx
+
+**PW04 remains on hold.** Astra accepted the R177 checkpoint on optimizer candidate `3e7f1755d0f23a162382ffb44cc292bdf1e16823`. Seven targeted cases passed, including rejection of a corrupt native checkpoint before it changed the receiver. The full CPU suite on that exact optimizer candidate remained open at the checkpoint. BAC has qualified 28 of 66 original packages. [WIP30 record](evidence/wave35-wip-30.json) · [Terminal receipt](evidence/wave35-wip-30/checkpoint-receipt.json)
+
+The earlier CUDA device repair passed all 14 physical follow-up cases. Broad CPU runs passed 11,384 cases on `1288e914` and 11,387 on `b4e35fa2`, each with 28 skips. Coverage was 89.36% and 89.31% respectively. The defaults guard reported three violations on `b4e35fa2`. Ten CPU and ten CUDA historical comparisons ended in errors. The seven formal CUDA duties remain open. [Selection plan](evidence/wave35-wip-30/selection-plan.json)
+
 ## 2026-11-28 — WIP29 on Nyx
 
 **PW04 remains on hold.** Astra approved publication of R176 on tree `ff03cf36c2a5ed09431454418374f2b0e3ea068d`. The broad CPU run passed 11,384 tests with 28 skipped and 89.36% branch-inclusive coverage. The standing CPU run passed 11,390 with 28 skipped. The selections share 11,412 cases. All 15 cold jobs passed independent verification, and Nyx qualified for the single CPU golden compile. [WIP29 record](evidence/wave35-wip-29.json) · [Selection plan](evidence/wave35-wip-29/selection-plan.json)

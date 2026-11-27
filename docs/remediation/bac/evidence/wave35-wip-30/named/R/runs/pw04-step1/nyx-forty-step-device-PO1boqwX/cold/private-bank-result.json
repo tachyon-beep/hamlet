@@ -1,0 +1,29 @@
+{
+  "name": "private-bank",
+  "exit_code": 0,
+  "seconds": 18.305148154962808,
+  "command": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "bac_source_identity",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/private-bank-scratch",
+    "-m",
+    "not gpu and not perf",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py"
+  ],
+  "log": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/cold/private-bank.log",
+  "sha256": "96ccff1169b027cb51e446f420a6e46c1fad2b618d9933d05efdbf6960602d03",
+  "candidate_tree": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "manifest_sha256": "07bb7761810903ea9cc03214292b739fc00deddc9538cf38879d4833cef5c48a",
+  "harness_sha256": "e84c648244050b4980728d2c64421473c3b21a21a0b5ee09826e97a3b40e78d2"
+}

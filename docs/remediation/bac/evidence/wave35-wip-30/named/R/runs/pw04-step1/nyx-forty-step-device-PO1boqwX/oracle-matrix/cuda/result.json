@@ -1,0 +1,120 @@
+{
+  "scope": "Ordinary official scenario with freshly executed per-side drivers. CUDA is diagnostic without an exclusive interval. The historical driver has CPU-scoped independent review.",
+  "candidate": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/candidate.json",
+    "bytes": 233869,
+    "sha256": "07bb7761810903ea9cc03214292b739fc00deddc9538cf38879d4833cef5c48a"
+  },
+  "historical_source": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/old-source.json",
+    "bytes": 134790,
+    "sha256": "17b5603a840b9568f3872c49df0bdc057e614a90ef49a27888586e40fd2c23c5"
+  },
+  "historical_review": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-historical-side-K3U3yKdW/astra-historical-review.json",
+    "bytes": 8332,
+    "sha256": "e5ebed47ea29942708db0054ad6d6f17e7a8736a6572b9deb2fd507a4776c77e"
+  },
+  "launcher": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/source/../oracle-matrix/run.py",
+    "bytes": 2548,
+    "sha256": "746d5b873a500285cfec6bba36fce3908565758ba7ec187936f4f6b074810867"
+  },
+  "pid": 1162783,
+  "device": "cuda",
+  "uuid": "6198007d-505f-920d-088c-957818fc0988",
+  "start": "2026-11-27T17:34:04.000705+00:00",
+  "end": "2026-11-27T17:34:34.084337+00:00",
+  "cells": [
+    {
+      "cell": "L0_0_minimal",
+      "kind": "OLD_SIDE_ERROR",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/oracle-matrix/cuda/cell-00/verdict.json",
+        "bytes": 2477,
+        "sha256": "82cfa07b923f1fb7723201d0a397db7bc9d859b87c4b22b410649dc3c24065d6"
+      }
+    },
+    {
+      "cell": "L0_5_dual_resource",
+      "kind": "OLD_SIDE_ERROR",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/oracle-matrix/cuda/cell-01/verdict.json",
+        "bytes": 2489,
+        "sha256": "7a221b760ebaaeb91bd5ce3c28f91cf3a7bc733989eb278b94bd5fc7b1e369c9"
+      }
+    },
+    {
+      "cell": "L1_full_observability",
+      "kind": "OLD_SIDE_ERROR",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/oracle-matrix/cuda/cell-02/verdict.json",
+        "bytes": 2495,
+        "sha256": "3e07a34edcb945768b329f6950c9b981a29c7456b147a3bbc83a556874e4a87c"
+      }
+    },
+    {
+      "cell": "L2_partial_observability",
+      "kind": "OLD_SIDE_ERROR",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/oracle-matrix/cuda/cell-03/verdict.json",
+        "bytes": 2501,
+        "sha256": "8ba0440a8dd198c294d255a7b6509eb0455b70ee80dd3ed3a8b849b648d724a6"
+      }
+    },
+    {
+      "cell": "L3_temporal_mechanics",
+      "kind": "OLD_SIDE_ERROR",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/oracle-matrix/cuda/cell-04/verdict.json",
+        "bytes": 2495,
+        "sha256": "06febcf692b9b50fc3961e65266402eafdd1938315bba54bc513bdc5a483ddc4"
+      }
+    },
+    {
+      "cell": "L1_full_observability",
+      "kind": "OLD_SIDE_ERROR",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/oracle-matrix/cuda/cell-05/verdict.json",
+        "bytes": 2498,
+        "sha256": "85ef5b05c5fcf34b74ae6424b6fc8a629bc769c6c6cfb9c8abdf5f7321fb1a6e"
+      }
+    },
+    {
+      "cell": "L2_partial_observability",
+      "kind": "OLD_SIDE_ERROR",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/oracle-matrix/cuda/cell-06/verdict.json",
+        "bytes": 2518,
+        "sha256": "a80f037601dfa334ba7a37d3ee061a24c4b1b3328214cc1867ec20da5db25d0b"
+      }
+    },
+    {
+      "cell": "L1_full_observability",
+      "kind": "OLD_SIDE_ERROR",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/oracle-matrix/cuda/cell-07/verdict.json",
+        "bytes": 2494,
+        "sha256": "50817f15f381699886ca6ad4c18628753e7b8bb289c72e8a40a284ef6342b134"
+      }
+    },
+    {
+      "cell": "L0_smoke",
+      "kind": "NEW_SIDE_ERROR",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/oracle-matrix/cuda/cell-08/verdict.json",
+        "bytes": 2749,
+        "sha256": "37eae35973248a7c97b1baaeaec242e4279934b48077d1ce220d43a219fc3302"
+      }
+    },
+    {
+      "cell": "L0_effects",
+      "kind": "OLD_SIDE_ERROR",
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/oracle-matrix/cuda/cell-09/verdict.json",
+        "bytes": 2450,
+        "sha256": "cb8507f33572cc0e8c66aa20265afd846e219f0a733e02a04d9596b7d40ddd7f"
+      }
+    }
+  ]
+}

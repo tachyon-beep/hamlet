@@ -1,0 +1,17 @@
+from pathlib import Path
+import hashlib, json, os, sys
+
+def pytest_sessionfinish(session,exitstatus):
+    import torch
+    import townlet
+    import townlet.population.vectorized as pop
+    d=Path(os.environ["R177_CAPTURE"])
+    root=Path.cwd()
+    paths=[Path(m.__file__).resolve() for m in (townlet,pop)]
+    assert paths==[root/"src/townlet/__init__.py",root/"src/townlet/population/vectorized.py"]
+    assert torch.get_num_threads()==1 and os.environ["CUDA_VISIBLE_DEVICES"]==""
+    with (d/"import-thread.json").open("x") as f:
+        json.dump(dict(pid=os.getpid(),ppid=os.getppid(),birth_ticks=Path("/proc/self/stat").read_text().rsplit(")",1)[1].split()[19],
+            tree=os.environ["R177_TREE"],source_paths={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},
+            python=sys.executable,torch=torch.__version__,threads=torch.get_num_threads(),cwd=str(root),argv=sys.argv,
+            passed_exit=int(exitstatus),collected=session.testscollected),f,indent=2)

@@ -1,0 +1,19 @@
+{
+  "utc": "2026-11-27T18:03:40.427035+00:00",
+  "host": "nyx",
+  "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "worker": "gw0",
+  "pid": 1707,
+  "ppid": 1679,
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/source",
+  "module": "/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/source/src/townlet/__init__.py",
+  "module_sha256": "802316b1b3acf1050d09751438d90c55ea11466a35a233fbbd2c1574c89ff80b",
+  "torch_threads": 1,
+  "env": {
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "CUDA_VISIBLE_DEVICES": ""
+  },
+  "special_qualification_environment": []
+}

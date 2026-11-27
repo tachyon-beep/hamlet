@@ -1,0 +1,17 @@
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import sys
+
+def pytest_sessionfinish(session, exitstatus):
+    import torch
+    from townlet.population import vectorized
+    root=Path(__file__).resolve().parent
+    source=Path(vectorized.__file__).resolve()
+    assert source==root/'source/src/townlet/population/vectorized.py'
+    with (root/'witness.json').open('x') as f:
+        json.dump(dict(pid=os.getpid(),ppid=os.getppid(),birth=Path('/proc/self/stat').read_text().rsplit(')',1)[1].split()[19],
+                       cwd=os.getcwd(),args=sys.argv,source=str(source),sha256=sha256(source.read_bytes()).hexdigest(),
+                       torch=torch.__version__,threads=torch.get_num_threads(),scope='CPU',cases=session.testscollected,
+                       exit_code=int(exitstatus)),f,indent=2)

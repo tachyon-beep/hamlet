@@ -1,0 +1,78 @@
+diff --git a/src/townlet/environment/vectorized_env.py b/src/townlet/environment/vectorized_env.py
+index 120b87a112815d6aa7055612360a2c5869860f1a..ca2da6979359bb8d16655c6f984e3a442e17c7b9 100644
+--- a/src/townlet/environment/vectorized_env.py
++++ b/src/townlet/environment/vectorized_env.py
+@@ -407,6 +407,8 @@ class VectorizedHamletEnv:
+         if device is None:
+             raise ValueError("VectorizedHamletEnv requires an explicit device; cannot default to CPU/GPU.")
+         torch_device = torch.device(device) if isinstance(device, str) else device
++        if torch_device.type == "cuda" and torch_device.index is None:
++            torch_device = torch.device("cuda", torch.cuda.current_device())
+ 
+         level = universe.get_level(level_name)
+         self.level_name = level_name
+diff --git a/tests/test_townlet/integration/test_determinism.py b/tests/test_townlet/integration/test_determinism.py
+index 4be3645b333ceff41199f83b71fa9f27fcba4707..32085b0e645c39c8b3abf844f17c3be0b8948d2d 100644
+--- a/tests/test_townlet/integration/test_determinism.py
++++ b/tests/test_townlet/integration/test_determinism.py
+@@ -26,6 +26,7 @@ from pathlib import Path
+ 
+ import pytest
+ import torch
++import yaml
+ 
+ from tests.test_townlet.helpers.manual_episode import start_manual_episode
+ from townlet.config.world_roster import WorldRosterDeclaration
+@@ -38,11 +39,20 @@ L0 = "L0_0_minimal"
+ 
+ 
+ @pytest.fixture(scope="module")
+-def universe() -> CompiledUniverse:
+-    return UniverseCompiler().compile(SOURCE_PACK, primary_level=L0, use_cache=False)
++def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
++    # The determinism experiment needs all 40 physical steps even when none of
++    # the sampled actions recharge a world. Give each lane enough starting energy.
++    pack = tmp_path_factory.mktemp("forty-step-trace") / "default_curriculum"
++    shutil.copytree(SOURCE_PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
++    bars_path = pack / "levels" / L0 / "bars.yaml"
++    bars = yaml.safe_load(bars_path.read_text())
++    energy = next(meter for meter in bars["bars"]["meters"] if meter["name"] == "energy")
++    energy["initial"] = energy["bounds"]["max"] = 4.0
++    bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
++    return UniverseCompiler().compile(pack, primary_level=L0, use_cache=False)
+ 
+ 
+-def _worlds(universe: CompiledUniverse, count: int, device: str):
++def _worlds(universe: CompiledUniverse, count: int, device: str, seed: int):
+     ids = tuple(f"trace-world-{lane}" for lane in range(count))
+     return universe.create_environment(
+         level_name=L0,
+@@ -50,14 +60,14 @@ def _worlds(universe: CompiledUniverse, count: int, device: str):
+         device=torch.device(device),
+         world_roster=WorldRosterDeclaration(ids),
+         lane_world_ids=ids,
+-        training_seed=universe.get_level(L0).training.seed,
++        training_seed=seed,
+     )
+ 
+ 
+ def _trace_hash(universe: CompiledUniverse, seed: int, steps: int = 40, device: str = "cpu") -> str:
+     seed_all(seed)
+-    env = _worlds(universe, 4, device)
+-    obs, step = start_manual_episode(env)
++    env = _worlds(universe, 4, device, seed)
++    obs, step = start_manual_episode(env, training_seed=seed)
+     digest = hashlib.sha256()
+     digest.update(obs.cpu().numpy().tobytes())
+     for _ in range(steps):
+@@ -116,8 +126,8 @@ def _forced_fallback_placement(universe: CompiledUniverse, perturb: int) -> tupl
+     # Perturb ONLY Python's global RNG. If any placement path still consumes it,
+     # the two runs of this helper diverge.
+     random.seed(perturb)
+-    env = _worlds(universe, 45, "cpu")
+-    start_manual_episode(env)
++    env = _worlds(universe, 45, "cpu", 42)
++    start_manual_episode(env, training_seed=42)
+     assert env.randomize_affordances
+     affordance_cells = {tuple(pos.tolist()) for pos in env.affordances.values()}
+     assert len(affordance_cells) == len(env.affordances), "affordances must take distinct cells"

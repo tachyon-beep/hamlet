@@ -1,0 +1,24 @@
+{
+  "reviewer": "astra_population; reviewer of the original finding, independent of optimizer repair author",
+  "subject_sha256": "68e62d0a81ee905c7de7a4c34c47f3fa1d666a41a711fa9d2801e46a5156a3ae",
+  "candidate_tree": "3e7f1755d0f23a162382ffb44cc292bdf1e16823",
+  "base_tree": "b4e35fa299c616455351e167a41ac6ad1970cea9",
+  "scope": "Three-file CPU population second-moment repair, charged 4664 whole-file lines",
+  "decision": "Approve integration of this repair. Original negative raw second-moment population finding resolved.",
+  "provenance": "Recomputed subject hash and every referenced byte count and SHA-256. Inspected three-file patch and native runner test including refusal and continued learning assertions.",
+  "analysis": [
+    "Production checks raw optimizer tensor after shape, dtype and finiteness gates. Adam/AdamW exp_avg_sq, AMSGrad max_exp_avg_sq and RMSprop square_avg must be componentwise nonnegative. AMSGrad maximum is also bounded below by current square. Real and imaginary optimizer channels checked separately, with no sign restriction on the first moment, momentum or centered grad_avg.",
+    "Valid zero moments and equal AMSGrad bounds are permitted. Fresh or unused parameter histories keep previous lazy-state handling. These numeric checks execute before staging optimizer data or publishing model weights.",
+    "Runner test recomputes artifact digest, changes Q weights as an installation canary, damages a genuine trained learner second moment and requires exp_avg_sq failure plus equality of receiver snapshots including owner/parameter identities and process RNG. Untouched artifact restores and its subsequent episode matches uninterrupted population and backend history."
+  ],
+  "independent_execution": {
+    "selection": "Complete test_population_optimizer_history.py plus test_rnd_service.py::test_native_runner_checkpoint_retains_tail_and_rejects_corruption[pop_negative_square]",
+    "environment": "Frozen source/.venv/bin/python, PYTHONPATH=src, CUDA_VISIBLE_DEVICES empty, OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1, --no-cov -p no:cacheprovider",
+    "passed": 46,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 10.33,
+    "additional_cpu_probe": "120 accepted states after real steps across float16/bfloat16/float32/float64/complex64/complex128; Adam, AMSGrad Adam and AdamW, centered momentum RMSprop and momentum SGD; gradients -2, 0, 1, -0.5 with opposite imaginary channel when complex."
+  },
+  "limits": "CPU behavioral scope. Counts overlap producer attempts. No package-wide, CUDA or release qualification."
+}

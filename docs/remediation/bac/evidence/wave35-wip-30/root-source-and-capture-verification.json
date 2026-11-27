@@ -1,0 +1,52 @@
+{
+  "candidate": {
+    "path": "/home/john/hamlet/runs/pw04-step1/wip30-r177-8278T2JM/work/wave35/r177-candidate.json",
+    "bytes": 234186,
+    "sha256": "8e6f84179bdd01eac3addbf80b81f658fc74c20db1bc33ef4321e3e00f473d65"
+  },
+  "review_subject": {
+    "path": "/home/john/hamlet/runs/pw04-step1/wip30-r177-8278T2JM/work/wave35/WIP30-QUALIFICATION-SUBJECT-v1.json",
+    "bytes": 155258,
+    "sha256": "1eae86d732b3f4dab8b43a6d56a37ab9fe4cd896df7d8eda366c206b85ddc70b"
+  },
+  "contract": {
+    "path": "/home/john/hamlet/runs/pw04-step1/wip30-r177-8278T2JM/work/wave35/WIP30-CHECKPOINT-CONTRACT-v1.json",
+    "bytes": 14324,
+    "sha256": "ae1d1dcf052e96a531ad197d9de069bbbe289af6a02ab9ba9dfba4c6eabfddd6"
+  },
+  "input_groups": {
+    "source_files": 1044,
+    "configs": 573,
+    "artifacts": 13
+  },
+  "cpu": [
+    {
+      "tree": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+      "broad": [
+        11384,
+        28
+      ],
+      "standing": [
+        11390,
+        28
+      ],
+      "shared": 11412,
+      "coverage": 89.36072972406832
+    },
+    {
+      "tree": "b4e35fa299c616455351e167a41ac6ad1970cea9",
+      "broad": [
+        11387,
+        28
+      ],
+      "standing": [
+        11393,
+        30
+      ],
+      "shared": 11415,
+      "coverage": 89.31167327728541
+    }
+  ],
+  "validated_pre_review_inputs": 494,
+  "scope": "Independent root verification of frozen input bytes and source-specific CPU evidence."
+}

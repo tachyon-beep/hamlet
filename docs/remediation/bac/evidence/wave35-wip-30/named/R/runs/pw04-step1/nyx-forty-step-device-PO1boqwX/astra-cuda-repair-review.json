@@ -1,0 +1,53 @@
+{
+  "reviewer": "Astra",
+  "disposition": "Qualified bounded two-path CUDA device and determinism repair.",
+  "subject": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/cuda-repair-component-subject.json",
+    "bytes": 14060,
+    "sha256": "7bbf866f4f46e99b41db7567765ba3fb9ffec1159afc62dfd98eb0553c2f183c"
+  },
+  "candidate": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/candidate.json",
+    "bytes": 233869,
+    "sha256": "07bb7761810903ea9cc03214292b739fc00deddc9538cf38879d4833cef5c48a"
+  },
+  "tree": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+  "delta": [
+    "src/townlet/environment/vectorized_env.py",
+    "tests/test_townlet/integration/test_determinism.py"
+  ],
+  "attempts": [
+    {
+      "tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
+      "passed": 12,
+      "failed": [
+        "tests.test_townlet.integration.test_determinism::test_same_seed_produces_identical_trace_cuda",
+        "tests.test_townlet.integration.test_determinism::test_different_seed_produces_different_trace_cuda"
+      ]
+    },
+    {
+      "tree": "6b6b93afcf408f8e6f93cb63b973bccdb57a0b3c",
+      "passed": 13,
+      "failed": [
+        "tests.test_townlet.integration.test_determinism::test_different_seed_produces_different_trace_cuda"
+      ]
+    },
+    {
+      "tree": "2319a396484264b598a1533d4b42c31632adcdea",
+      "passed": 13,
+      "failed": [
+        "tests.test_townlet.integration.test_determinism::test_different_seed_produces_different_trace_cuda"
+      ]
+    },
+    {
+      "tree": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+      "passed": 14,
+      "failed": []
+    }
+  ],
+  "device": "Explicit required device. Only unindexed CUDA is resolved against current_device at ENV creation. Resolved ordinal flows into substrate, env.device and subsequent tensor allocation. CPU and indexed CUDA retain explicit values.",
+  "fresh_physical_falsification": "Used the frozen fixture and two actual GPUs. For indices 1 then 0, constructed a four-world environment with unindexed cuda and seed 43, switched ambient GPU to the opposite index before session activation, then dispatched 40 consecutive real WAIT vectors. At every vector observations, rewards and dones remained on the construction GPU, all four lanes were active after step 40 in both runs.",
+  "determinism": "Fixed 40 iterations call real manual session.step with legal CPU-drawn actions. SHA-256 includes reset observations and each subsequent observation/reward/done. Global sampling seed, ENV training seed, and BANK descriptor receive the same declared seed. Equality and inequality compare runs within a device. Different-seed contrast changes sampler and environment together and cannot attribute differences to either individually.",
+  "fixture": "Temporary copy changes authored energy initial/max from 1.0 to 4.0 for bounded traces; original pack remains exact. The unchanged authored pack terminal probe repeats each seed twice per device and includes actions in its trajectory digest. Seeds 42/43 end on CPU vectors 43/41, CUDA 49/39. Thus seed 43 on CUDA cannot supply the unmodified 40-vector experiment.",
+  "limits": "Component only. Device-switch falsification covers a 40-step physical session across both ordinals. No exclusive-interval qualification, cross-device bit equality, terminal PW04, or release acceptance. Video evidence is a separate external-ffmpeg component."
+}

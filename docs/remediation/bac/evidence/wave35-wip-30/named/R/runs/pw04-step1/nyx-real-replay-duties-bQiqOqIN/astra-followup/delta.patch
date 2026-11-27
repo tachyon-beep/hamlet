@@ -1,0 +1,86 @@
+diff --git a/src/townlet/training/replay_contract.py b/src/townlet/training/replay_contract.py
+index f6426e9ac..31efb84b9 100644
+--- a/src/townlet/training/replay_contract.py
++++ b/src/townlet/training/replay_contract.py
+@@ -240,6 +240,8 @@ def _cpu_archive_data(value: object, active: set[int]) -> bool:
+         return True
+     if not any(type(value) is kind for kind in (tuple, list, dict, OrderedDict)) or id(value) in active:
+         return False
++    if type(value) is OrderedDict and vars(value):
++        return False
+     active.add(id(value))
+     try:
+         if type(value) is dict or type(value) is OrderedDict:
+@@ -277,7 +279,7 @@ def _ordinary_serializer_cpu_only(owner: "ReplayCustody") -> bool | None:
+         if type(data["beta_annealing"]) is not bool:
+             return None
+         if any(
+-            type(data[key]) is not np.ndarray or data[key].dtype != dtype
++            type(data[key]) is not np.ndarray or data[key].dtype.metadata is not None or data[key].dtype != dtype
+             for key, dtype in (("priorities", np.float32), ("unit_ids", np.int64))
+         ):
+             return None
+diff --git a/tests/test_townlet/regressions/bac/test_post_poison_serialization.py b/tests/test_townlet/regressions/bac/test_post_poison_serialization.py
+index 950f0dd34..967e8d1c3 100644
+--- a/tests/test_townlet/regressions/bac/test_post_poison_serialization.py
++++ b/tests/test_townlet/regressions/bac/test_post_poison_serialization.py
+@@ -4,15 +4,18 @@ from __future__ import annotations
+ 
+ import subprocess
+ import sys
++from collections import OrderedDict
+ from pathlib import Path
+ from unittest.mock import patch
+ 
++import numpy as np
+ import pytest
+ import torch
+ 
+ from townlet.exploration.rng_custody import process_rng_domain
+ from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
+ from townlet.training.replay_buffer import ReplayBuffer
++from townlet.training.replay_contract import _cpu_archive_data, _ordinary_serializer_cpu_only
+ from townlet.training.state import RewardTensor
+ 
+ 
+@@ -54,6 +57,17 @@ def _exercise(family: str) -> None:
+     assert healthy._replay_revision == revision and domain.status()[2]
+     assert torch.equal(torch.get_rng_state(), before_cpu) and torch.equal(torch.cuda.get_rng_state(0), before_gpu)
+ 
++    if isinstance(healthy, PrioritizedReplayBuffer):
++        for key in ("priorities", "unit_ids"):
++            values_before = getattr(healthy, key)
++            marked = values_before.view(np.dtype(values_before.dtype, metadata={"diagnostic": []}))
++            setattr(healthy, key, marked)
++            try:
++                with pytest.raises(RuntimeError, match="ordinary owned data"):
++                    healthy.serialize()
++            finally:
++                setattr(healthy, key, values_before)
++
+     class ForeignTensor(torch.Tensor):
+         @classmethod
+         def __torch_function__(cls, *args, **kwargs):
+@@ -64,6 +78,22 @@ def _exercise(family: str) -> None:
+         healthy.serialize()
+ 
+ 
++def test_cpu_archive_requires_attribute_free_ordered_dictionary() -> None:
++    plain = OrderedDict([("value", torch.tensor(1))])
++    assert _cpu_archive_data({"nested": plain}, set())
++    setattr(plain, "diagnostic", "inert marker")
++    assert not _cpu_archive_data({"nested": plain}, set())
++
++
++@pytest.mark.parametrize("key", ("priorities", "unit_ids"))
++def test_per_metadata_requires_unannotated_dtype(key: str) -> None:
++    owner = PrioritizedReplayBuffer(2, 1.0, 0.0, False, torch.device("cpu"))
++    assert _ordinary_serializer_cpu_only(owner) is True
++    array = getattr(owner, key)
++    setattr(owner, key, array.view(np.dtype(array.dtype, metadata={"diagnostic": []})))
++    assert _ordinary_serializer_cpu_only(owner) is None
++
++
+ @pytest.mark.gpu
+ @pytest.mark.parametrize("family", ("flat", "per"))
+ def test_post_poison_serialization_on_ready_device(family: str) -> None:

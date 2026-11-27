@@ -1,0 +1,38 @@
+{
+  "tree": "b4e35fa299c616455351e167a41ac6ad1970cea9",
+  "checks": {
+    "ruff": {
+      "record": "runs/pw04-step1/nyx-integrated-b6-eIZIQy84/ci-static/ruff.json",
+      "sha256": "af23f07258056463fef678269064d9627b3f3c385d9ab813935d124c22d460ce",
+      "exit": 0
+    },
+    "black-package": {
+      "record": "runs/pw04-step1/nyx-integrated-b6-eIZIQy84/ci-static/black-package.json",
+      "sha256": "33f4d2ecf65f48d222a42ea6b99a2588b674018717c0b0e801aa020c61ccd669",
+      "exit": 0
+    },
+    "compiler": {
+      "record": "runs/pw04-step1/nyx-integrated-b6-eIZIQy84/ci-static/compiler.json",
+      "sha256": "060c3b984464f9576b24d6a6907e59b8d7b586786774b033c765e2688909adab",
+      "exit": 0
+    },
+    "defaults": {
+      "record": "runs/pw04-step1/nyx-integrated-b6-eIZIQy84/ci-static/defaults.json",
+      "sha256": "708920052310cf0a92a70914296a23eb16683b232db20c23d11e8425f2b928c5",
+      "exit": 1
+    },
+    "expression-doc": {
+      "record": "runs/pw04-step1/nyx-integrated-b6-eIZIQy84/ci-static/expression-doc.json",
+      "sha256": "f48fca238b7dce08fda9a615e3bf0f5c41bf9e19d60e9ea976ace678c7d4a44c",
+      "exit": 0
+    },
+    "mypy": {
+      "record": "runs/pw04-step1/nyx-integrated-b6-eIZIQy84/ci-static/mypy.json",
+      "sha256": "da21072086a52d271aa95cafb3f321ba1a5ab84f577d7823c2bd5e999c9ed8c1",
+      "exit": 0
+    }
+  },
+  "failed": [
+    "defaults"
+  ]
+}

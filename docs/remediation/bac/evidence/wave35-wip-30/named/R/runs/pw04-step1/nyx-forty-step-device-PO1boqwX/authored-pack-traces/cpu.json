@@ -1,0 +1,28 @@
+{
+  "scope": "Canonical unmodified authored pack from reset to actual all-world termination, two independent traces per seed.",
+  "device": "cpu",
+  "tree": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+  "probe_sha256": "0e91226242ad0fcee181f217ad2661fe5e08c7bb6436add7e77d7300b1776d94",
+  "results": {
+    "42": {
+      "steps": 43,
+      "terminal": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "digest": "ee628ce1dc3f2ff92721fcdcf9cd2a7af0b7ae183972fc734f0dfeaa1e32f18c"
+    },
+    "43": {
+      "steps": 41,
+      "terminal": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "digest": "855e8b75787ace48efba208bb95f8679da2be06c7ee61528da154246bdd97853"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "pid": 1197140,
+  "birth": "123857430",
+  "start_ns": 1238575310073370,
+  "refused": "Poisoned local CUDA access requires a previously READY qualified route",
+  "result": "pass",
+  "cuda_calls": [],
+  "initialized": true,
+  "ready": false,
+  "domain": [
+    1,
+    1,
+    true
+  ],
+  "end_ns": 1238575658138246
+}

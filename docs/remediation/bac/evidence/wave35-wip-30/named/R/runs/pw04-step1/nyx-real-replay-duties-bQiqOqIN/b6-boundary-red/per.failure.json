@@ -1,0 +1,96 @@
+{
+  "family": "per",
+  "scenario": "failure",
+  "pid": 1180001,
+  "birth": "123816706",
+  "start_ns": 1238168076902820,
+  "torch": "2.11.0+cu130",
+  "source_inputs": {
+    "townlet.training.replay_buffer": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-plain-serialize/src/townlet/training/replay_buffer.py",
+      "sha256": "349386cdabd4bcce447c037315130b4b2696b5a38ebb8cebfc69b71b19be96b0"
+    },
+    "townlet.training.prioritized_replay_buffer": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-plain-serialize/src/townlet/training/prioritized_replay_buffer.py",
+      "sha256": "7bcb41defad6c5566468ac5118da73729e8154d605e66ffbdb73aa6288ab37e8"
+    },
+    "townlet.training.replay_contract": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-plain-serialize/src/townlet/training/replay_contract.py",
+      "sha256": "de14dd2005934bee6f564f0aaca532bfefcd962d62a76a3a93efdb60274196c8"
+    },
+    "townlet.exploration.rng_custody": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-plain-serialize/src/townlet/exploration/rng_custody.py",
+      "sha256": "393e86b79f451214f5ffb1eba460269300094f5d7e42d08d0976b4465bdd1c07"
+    },
+    "test_replay_cuda_producer": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-plain-serialize/tests/test_townlet/regressions/bac/test_replay_cuda_producer.py",
+      "sha256": "e629acf35a89bb5719945b4c8c9a5578de2dc1c69791038ba2072bb71dabe801"
+    }
+  },
+  "cpu_before": {
+    "python": "825c6ef28c79baea12c2818276225928ce6bb12a49e7147ae9740210e5d7605c",
+    "numpy": {
+      "algorithm": "MT19937",
+      "key_sha256": "46b614e258e0dc76c7fc8d265c29067bd17771c7b149aa2658936853b20bd0e2",
+      "position": 624,
+      "has_gaussian": 0,
+      "cached_gaussian": 0.0
+    },
+    "cpu": "55b0ed621edf0dc89971848723121101c4c5ef4390a102380f4cd35b73a41404",
+    "cuda": []
+  },
+  "cpu_construction_initialized_cuda": false,
+  "after_initialization": {
+    "python": "825c6ef28c79baea12c2818276225928ce6bb12a49e7147ae9740210e5d7605c",
+    "numpy": {
+      "algorithm": "MT19937",
+      "key_sha256": "46b614e258e0dc76c7fc8d265c29067bd17771c7b149aa2658936853b20bd0e2",
+      "position": 624,
+      "has_gaussian": 0,
+      "cached_gaussian": 0.0
+    },
+    "cpu": "55b0ed621edf0dc89971848723121101c4c5ef4390a102380f4cd35b73a41404",
+    "cuda": [
+      "6d95b01420cff08bea1208a2d5ab84fd045c3db03b3fcc8997b69fefda88c94a",
+      "6d95b01420cff08bea1208a2d5ab84fd045c3db03b3fcc8997b69fefda88c94a"
+    ]
+  },
+  "physical_uuids": [
+    "GPU-6198007d-505f-920d-088c-957818fc0988",
+    "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "timeline": [
+    [
+      "pending_real_device_event",
+      1238168373667282
+    ],
+    [
+      "peer_refused_actual_owner_lock",
+      1238168373680457
+    ],
+    [
+      "delegated_sync_complete",
+      1238168411947717
+    ]
+  ],
+  "worker_errors": [
+    "RuntimeError('injected after delegated real CUDA synchronization')"
+  ],
+  "peer_errors": [
+    "RuntimeError('Replay owner is quarantined after uncertain publication')"
+  ],
+  "fault_identity_preserved": true,
+  "post_poison_quarantined_owner": "Replay owner is quarantined after uncertain publication",
+  "archive_refusal": "AssertionError('unqualified user code ran')",
+  "archive_callbacks": [
+    "foreign-deepcopy"
+  ],
+  "tensor_refusal": "AssertionError('unqualified tensor dispatch ran')",
+  "tensor_callbacks": [
+    "foreign-tensor-dispatch"
+  ],
+  "result": "failed",
+  "error": "post-poison foreign callback observed",
+  "error_type": "AssertionError",
+  "end_ns": 1238168413187479
+}

@@ -1,0 +1,362 @@
+diff --git a/src/townlet/exploration/rng_custody.py b/src/townlet/exploration/rng_custody.py
+index 3211690b9..9adfb830c 100644
+--- a/src/townlet/exploration/rng_custody.py
++++ b/src/townlet/exploration/rng_custody.py
+@@ -202,7 +202,7 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
+             "none",
+             "Retained rows and ordinary canonical archives: chronological CPU copies and archive records.",
+             True,
+-            False,
++            True,
+         ),
+         REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA: _LocalCUDADescriptor(
+             "flat",
+@@ -274,7 +274,7 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
+             "none",
+             "Ordinary rows, archives, numeric priorities/IDs and sampler metadata: copies without RNG advancement.",
+             True,
+-            False,
++            True,
+         ),
+         PRIORITIZED_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA: _LocalCUDADescriptor(
+             "per",
+@@ -699,6 +699,13 @@ class AmbientRNGDomain:
+         if unfinished:
+             raise error
+ 
++    @contextmanager
++    def _serialization_health(self) -> Iterator[bool]:
++        """Keep common poison stable while an owner classifies and serializes local state."""
++        self._check_pid()
++        with self._lock:
++            yield self._poison is None
++
+     @contextmanager
+     def _installation_metadata(self) -> Iterator[None]:
+         """Order restore bookkeeping before the owner lock, including refused calls."""
+diff --git a/src/townlet/training/replay_contract.py b/src/townlet/training/replay_contract.py
+index c3c26f5ba..f6426e9ac 100644
+--- a/src/townlet/training/replay_contract.py
++++ b/src/townlet/training/replay_contract.py
+@@ -7,8 +7,10 @@ No missing-mask inference is performed here. Explicitly unconstrained adapters
+ must supply their declared all-legal mask; constrained old history is archival.
+ """
+ 
++import sys
++from collections import OrderedDict
+ from collections.abc import Callable, Iterator, Mapping
+-from contextlib import ExitStack, contextmanager
++from contextlib import ExitStack, contextmanager, nullcontext
+ from dataclasses import dataclass, fields, replace
+ from functools import wraps
+ from os import getpid
+@@ -210,6 +212,118 @@ class ReplayPrefix:
+             raise _ReplayPrefixStopError
+ 
+ 
++def _cpu_archive_data(value: object, active: set[int]) -> bool:
++    """Inspect canonical CPU data without invoking payload-defined Python methods."""
++    if value is None or any(type(value) is kind for kind in (str, bytes, bytearray, bool, int, float)):
++        return True
++    if type(value) is Tensor:
++        return not vars(value) and value.device.type == "cpu" and value.layout == torch.strided and not value.is_quantized
++    if type(value) is np.ndarray:
++        return value.dtype.fields is None and value.dtype.metadata is None and not value.dtype.hasobject
++    if any(
++        type(value) is scalar
++        for scalar in (
++            np.int8,
++            np.int16,
++            np.int32,
++            np.int64,
++            np.uint8,
++            np.uint16,
++            np.uint32,
++            np.uint64,
++            np.bool_,
++            np.float16,
++            np.float32,
++            np.float64,
++        )
++    ):
++        return True
++    if not any(type(value) is kind for kind in (tuple, list, dict, OrderedDict)) or id(value) in active:
++        return False
++    active.add(id(value))
++    try:
++        if type(value) is dict or type(value) is OrderedDict:
++            # Builtin dict inspection does not dispatch through archive keys.
++            return all(
++                any(type(key) is kind for kind in (str, int, bool, bytes)) and _cpu_archive_data(item, active)
++                for key, item in dict.items(value)
++            )
++        return all(_cpu_archive_data(item, active) for item in cast("tuple[object, ...] | list[object]", value))
++    finally:
++        active.remove(id(value))
++
++
++def _ordinary_serializer_cpu_only(owner: "ReplayCustody") -> bool | None:
++    """Return the location profile of the audited ordinary serializer, or decline it."""
++    # An active Torch dispatch or function mode can intercept even exact native tensors.
++    if torch._C._len_torch_dispatch_stack() or torch._C._len_torch_function_stack():
++        return None
++    data = vars(owner)
++    flat = sys.modules.get("townlet.training.replay_buffer")
++    per = sys.modules.get("townlet.training.prioritized_replay_buffer")
++    if flat is not None and type(owner) is vars(flat).get("ReplayBuffer"):
++        storage = vars(flat)["_STORAGE_FIELDS"]
++        if type(data["size"]) is not int or type(data["has_wrapped"]) is not bool:
++            return None
++    elif per is not None and type(owner) is vars(per).get("PrioritizedReplayBuffer"):
++        storage = vars(per)["_STORAGE_FIELDS"]
++        if any(type(data[key]) is not int for key in ("size_current", "next_unit_id")):
++            return None
++        if any(
++            not any(type(data[key]) is t for t in (int, float, np.float32, np.float64))
++            for key in ("alpha", "beta", "beta_initial", "max_priority")
++        ):
++            return None
++        if type(data["beta_annealing"]) is not bool:
++            return None
++        if any(
++            type(data[key]) is not np.ndarray or data[key].dtype != dtype
++            for key, dtype in (("priorities", np.float32), ("unit_ids", np.int64))
++        ):
++            return None
++        sampler = data["_sampler"]
++        if type(sampler) is not vars(per)["_SamplerConfiguration"]:
++            return None
++        if any(type(object.__getattribute__(sampler, key)) is not str for key in ("origin", "mode", "objective_unit", "weight_rule")):
++            return None
++        rng = object.__getattribute__(sampler, "rng")
++        if rng is not None and (
++            type(rng) is not np.random.Generator or not any(type(rng.bit_generator) is t for t in vars(per)["_BIT_GENERATORS"].values())
++        ):
++            return None
++    else:
++        return None
++    if any(type(data[key]) is not int for key in ("capacity", "position")) or type(data["legality_mode"]) is not str:
++        return None
++    if data["action_dim"] is not None and type(data["action_dim"]) is not int:
++        return None
++    cpu_only = True
++    for name in storage:
++        value = data[name]
++        if value is None:
++            continue
++        if type(value) is not Tensor or vars(value) or value.layout != torch.strided or value.is_quantized or value.requires_grad:
++            return None
++        if value.device.type == "cuda":
++            cpu_only = False
++        elif value.device.type != "cpu":
++            return None
++    archives = data["_historical_archives"]
++    if type(archives) is not tuple:
++        return None
++    if archives:
++        if not cpu_only:
++            return None
++        from townlet.training.historical_checkpoint import HistoricalReplayArchive
++
++        for archive in archives:
++            if type(archive) is not HistoricalReplayArchive:
++                return None
++            if not all(_cpu_archive_data(object.__getattribute__(archive, field.name), set()) for field in fields(HistoricalReplayArchive)):
++                return None
++    return cpu_only
++
++
+ class ReplayCustody:
+     """One process lease before one replay owner's mutation exclusion."""
+ 
+@@ -464,6 +578,38 @@ class ReplayCustody:
+         self._replay_healthy = False
+         self._replay_revision += 1
+ 
++    @contextmanager
++    def _serialization_exclusion(self) -> Iterator[None]:
++        """Reject unclassified serializer inputs before inspecting device metadata after poison."""
++        domain = process_rng_domain()
++        flat = sys.modules.get("townlet.training.replay_buffer")
++        per = sys.modules.get("townlet.training.prioritized_replay_buffer")
++        canonical = (flat is not None and type(self) is vars(flat).get("ReplayBuffer")) or (
++            per is not None and type(self) is vars(per).get("PrioritizedReplayBuffer")
++        )
++        data = vars(self) if canonical else None
++        if type(data) is not dict or any(type(key) is not str for key in data) or any(callable(value) for value in data.values()):
++            with domain._serialization_health() as healthy:
++                if not healthy:
++                    raise RuntimeError("Post-poison serialization requires an exact ordinary replay owner")
++                yield
++            return
++        with self._owner_operation(mutation=False):
++            if _ordinary_serializer_cpu_only(self) is True:
++                # Holding owner exclusion keeps the inner inventory on its CPU-only branch.
++                yield
++                return
++        with domain._serialization_health() as healthy:
++            if not healthy:
++                # Hold the same owner from classification through the final copy. READY
++                # permission and device completion are still checked by the local CUDA gate.
++                with self._owner_operation(mutation=False):
++                    if _ordinary_serializer_cpu_only(self) is None:
++                        raise RuntimeError("Post-poison replay serialization requires ordinary owned data")
++                    yield
++            else:
++                yield
++
+     @contextmanager
+     def _local_operation(self, route: str, args: tuple[object, ...], kwargs: Mapping[str, object], *, mutation: bool) -> Iterator[None]:
+         effective: torch.device | None
+@@ -669,7 +815,8 @@ def replay_local[Owner: ReplayCustody, Result, **Arguments](
+     def decorate(method: Callable[Concatenate[Owner, Arguments], Result]) -> Callable[Concatenate[Owner, Arguments], Result]:
+         @wraps(method)
+         def guarded(self: Owner, /, *args: Arguments.args, **kwargs: Arguments.kwargs) -> Result:
+-            with self._local_operation(method.__name__, args, kwargs, mutation=mutation):
++            exclusion = ReplayCustody._serialization_exclusion(self) if method.__name__ == "serialize" else nullcontext()
++            with exclusion, self._local_operation(method.__name__, args, kwargs, mutation=mutation):
+                 return method(self, *args, **kwargs)
+ 
+         return guarded
+diff --git a/tests/test_townlet/regressions/bac/test_post_poison_serialization.py b/tests/test_townlet/regressions/bac/test_post_poison_serialization.py
+new file mode 100644
+index 000000000..950f0dd34
+--- /dev/null
++++ b/tests/test_townlet/regressions/bac/test_post_poison_serialization.py
+@@ -0,0 +1,76 @@
++"""Real CUDA post-poison supplier controls. Each family gets its own process."""
++
++from __future__ import annotations
++
++import subprocess
++import sys
++from pathlib import Path
++from unittest.mock import patch
++
++import pytest
++import torch
++
++from townlet.exploration.rng_custody import process_rng_domain
++from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
++from townlet.training.replay_buffer import ReplayBuffer
++from townlet.training.state import RewardTensor
++
++
++def _exercise(family: str) -> None:
++    device = torch.device("cuda:0")
++
++    def owner() -> ReplayBuffer | PrioritizedReplayBuffer:
++        return ReplayBuffer(2, device) if family == "flat" else PrioritizedReplayBuffer(2, 1.0, 0.0, False, device)
++
++    origin, healthy = owner(), owner()
++    values = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
++    scores = torch.tensor([1.0, 2.0])
++    reward = RewardTensor(scores, extrinsic=scores, intrinsic=None, shaping=None, is_composed=False)
++    for buffer in (origin, healthy):
++        buffer.push_recorded(
++            values, torch.tensor([0, 1]), reward, values + 1, torch.tensor([False, True]), torch.ones(2, 2, dtype=torch.bool)
++        )
++    domain = process_rng_domain()
++    real_sync = torch.cuda.synchronize
++    injected = RuntimeError("injected after real synchronization")
++
++    def fail_after_sync(index: int) -> None:
++        real_sync(index)
++        raise injected
++
++    with patch.object(torch.cuda, "synchronize", fail_after_sync), pytest.raises(RuntimeError) as fault:
++        origin.serialize()
++    assert fault.value is injected and domain.status()[2]
++    with pytest.raises(RuntimeError, match="quarantined"):
++        origin.clear()
++    before_cpu, before_gpu = torch.get_rng_state(), torch.cuda.get_rng_state(0)
++    revision = healthy._replay_revision
++    with patch.object(torch.cuda, "synchronize", wraps=real_sync) as completed:
++        saved = healthy.serialize()
++    completed.assert_called_once_with(0)
++    assert saved["observations"].device.type == "cpu" and torch.equal(saved["observations"], values)
++    saved["observations"].zero_()
++    assert healthy.observations is not None and torch.equal(healthy.observations.cpu(), values)
++    assert healthy._replay_revision == revision and domain.status()[2]
++    assert torch.equal(torch.get_rng_state(), before_cpu) and torch.equal(torch.cuda.get_rng_state(0), before_gpu)
++
++    class ForeignTensor(torch.Tensor):
++        @classmethod
++        def __torch_function__(cls, *args, **kwargs):
++            raise AssertionError("foreign tensor dispatch")
++
++    healthy.observations = healthy.observations.as_subclass(ForeignTensor)
++    with pytest.raises(RuntimeError, match="ordinary owned data"):
++        healthy.serialize()
++
++
++@pytest.mark.gpu
++@pytest.mark.parametrize("family", ("flat", "per"))
++def test_post_poison_serialization_on_ready_device(family: str) -> None:
++    if not torch.cuda.is_available():
++        pytest.skip("requires a physical CUDA device")
++    subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), family], check=True, timeout=60)
++
++
++if __name__ == "__main__":
++    _exercise(sys.argv[1])
+diff --git a/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py b/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py
+index aef25edcb..a12ac63b1 100644
+--- a/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py
++++ b/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py
+@@ -110,7 +110,7 @@ def test_exact_source_manifest_and_immutable_descriptors() -> None:
+         descriptor = manifest[contract]
+         assert type(descriptor) is descriptor_type
+         assert (descriptor.owner_kind, descriptor.route, descriptor.input_kind) == (family, route, input_kind)
+-        assert descriptor.healthy is True and descriptor.post_poison is False
++        assert descriptor.healthy is True and descriptor.post_poison is (descriptor.route == "serialize")
+         assert type(descriptor.rationale) is str and descriptor.rationale.strip()
+         with pytest.raises(FrozenInstanceError):
+             descriptor.route = "unreviewed"
+@@ -136,7 +136,7 @@ def test_every_contract_binds_real_canonical_owner(
+         assert policy.owner_type is type(owner) is _CLASSES[family]
+         assert policy.input_type is input_type
+         assert policy.route == route
+-        assert policy.healthy is True and policy.post_poison is False
++        assert policy.healthy is True and policy.post_poison is (policy.route == "serialize")
+         with gate.complete(cuda_devices=()):
+             pass
+         assert gate.completion_failed() is False
+diff --git a/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py b/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py
+index d293c0d04..1c46ba429 100644
+--- a/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py
++++ b/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py
+@@ -297,13 +297,13 @@ def test_public_required_signatures_and_empty_manifest(domain: Any, monkeypatch:
+             assert type(descriptor) is descriptor_type
+             assert (descriptor.owner_kind, descriptor.route, descriptor.input_kind) == (owner_kind, route, input_kind)
+             assert type(descriptor.rationale) is str and descriptor.rationale
+-            assert descriptor.healthy is True and descriptor.post_poison is False
++            assert descriptor.healthy is True and descriptor.post_poison is (descriptor.route == "serialize")
+             with pytest.raises(AttributeError):
+                 descriptor.route = "forged"
+             policy = domain._local_cuda_policy(contract=contract)
+             assert type(policy) is custody._LocalCUDARecord and policy.owner_type is owners[owner_kind]
+             assert policy.input_type is inputs[input_kind] and policy.route == route and policy.rationale == descriptor.rationale
+-            assert policy.healthy is True and policy.post_poison is False
++            assert policy.healthy is True and policy.post_poison is (policy.route == "serialize")
+             assert domain._local_cuda_policies[contract] == (descriptor, policy)
+             assert domain._local_cuda_policies[contract][0] is descriptor
+             assert domain._local_cuda_policies[contract][1] is policy
+@@ -2606,7 +2606,7 @@ for name, kind, route, input_kind in rows:
+     descriptor = custody._LOCAL_CUDA_CONTRACTS[contract]
+     assert type(contract) is custody.LocalCUDAContract and type(descriptor) is custody._LocalCUDADescriptor
+     assert (descriptor.owner_kind, descriptor.route, descriptor.input_kind) == (kind, route, input_kind)
+-    assert descriptor.healthy is True and descriptor.post_poison is False and descriptor.rationale
++    assert descriptor.healthy is True and descriptor.post_poison is (descriptor.route == "serialize") and descriptor.rationale
+     inventory.append({"name": name, "contract_id": id(contract), "descriptor_id": id(descriptor), "owner_kind": kind,
+                       "route": route, "input_kind": input_kind, "rationale": descriptor.rationale,
+                       "healthy": descriptor.healthy, "post_poison": descriptor.post_poison})
+@@ -2678,7 +2678,7 @@ try:
+                 assert descriptor is custody._LOCAL_CUDA_CONTRACTS[contract] and live.policy is policy
+                 assert policy.owner_type is type(owner) and policy.input_type is type(None)
+                 assert policy.route == descriptor.route == "serialize" and policy.rationale == descriptor.rationale
+-                assert policy.healthy is True and policy.post_poison is False
++                assert policy.healthy is True and policy.post_poison is (policy.route == "serialize")
+                 for previous_name, previous in retained.items():
+                     assert domain._local_cuda_policies[contracts[previous_name]] is previous
+                 if pass_name == "repeat":

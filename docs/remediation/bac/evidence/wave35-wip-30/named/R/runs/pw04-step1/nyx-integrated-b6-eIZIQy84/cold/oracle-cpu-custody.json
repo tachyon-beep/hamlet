@@ -1,0 +1,22 @@
+{
+  "job": "oracle-cpu",
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate_tree": "b4e35fa299c616455351e167a41ac6ad1970cea9",
+  "exit_code": 0,
+  "counts": {
+    "passed": 72,
+    "skipped": 0,
+    "xfailed": 0,
+    "xpassed": 0,
+    "warnings": 0
+  },
+  "wall_seconds": 39.755299244076014,
+  "source_guards": 1044,
+  "process_identities": 1,
+  "config_digests": 573,
+  "protected_artifacts": 13,
+  "worktree_registry_records": 1,
+  "worktrees_available": 1,
+  "source_index_import_threads_fixture_custody": "PASS",
+  "scope": "Only this named executable evidence; no package release or whole-BAC completion implied"
+}

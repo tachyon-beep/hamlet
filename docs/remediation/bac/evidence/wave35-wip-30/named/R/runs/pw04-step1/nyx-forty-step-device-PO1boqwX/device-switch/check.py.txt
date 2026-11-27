@@ -1,0 +1,24 @@
+import hashlib
+import json
+from pathlib import Path
+import torch
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.universe.compiler import UniverseCompiler
+
+out=Path(__file__).resolve().parent
+src=out.parent/'source'
+u=UniverseCompiler().compile(src/'configs/default_curriculum',primary_level='L0_0_minimal',use_cache=False)
+assert torch.cuda.device_count()==2
+rows=[]
+for initial in (1,0):
+    with torch.cuda.device(initial):
+        env=u.create_environment(level_name='L0_0_minimal',num_agents=1,device='cuda',world_roster=WorldRosterDeclaration(('world-A',)),training_seed=42,lane_world_ids=('world-A',))
+    with torch.cuda.device(1-initial):
+        obs,step=start_manual_episode(env,training_seed=42)
+        result=step(torch.tensor([env.action_ids['WAIT']],device=env.device))
+        seen=[str(t.device) for t in (obs,env.positions,env.meters,result.observations,result.rewards,result.dones)]
+        assert all(x==str(torch.device('cuda',initial)) for x in seen)
+        rows.append(dict(selected_at_creation=initial,ambient_at_step=torch.cuda.current_device(),environment=str(env.device),tensor_devices=seen,uuid=str(torch.cuda.get_device_properties(initial).uuid)))
+p=out.parent/'candidate.json'
+with (out/'result.json').open('x') as f:json.dump(dict(tree=json.loads(p.read_text())['candidate_tree'],manifest_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),probe_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),scope='Diagnostic environment creation and subsequent physical step after unindexed device selection changes. No exclusive allocation.',observations=rows),f,indent=2)

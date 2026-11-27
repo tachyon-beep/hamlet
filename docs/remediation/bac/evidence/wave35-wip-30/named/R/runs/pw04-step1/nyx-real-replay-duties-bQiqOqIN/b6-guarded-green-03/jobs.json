@@ -1,0 +1,44 @@
+[
+  {
+    "case": "flat.failure",
+    "pid": 1192949,
+    "birth": "123847535",
+    "argv": [
+      "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/source/.venv/bin/python",
+      "/home/john/hamlet/runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6_trial.py",
+      "flat",
+      "failure",
+      "/home/john/hamlet/runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-guarded-green-03/flat.failure.json"
+    ],
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "code": 0,
+    "start": 1238475353870957,
+    "end": 1238477622051485,
+    "output_sha256": "7ba0bf69bc74a03fb5d33a7140212f1b193d80fc6d5e84a104ecad4ff61fa118",
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "case": "per.failure",
+    "pid": 1192992,
+    "birth": "123847762",
+    "argv": [
+      "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/source/.venv/bin/python",
+      "/home/john/hamlet/runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6_trial.py",
+      "per",
+      "failure",
+      "/home/john/hamlet/runs/pw04-step1/nyx-real-replay-duties-bQiqOqIN/b6-guarded-green-03/per.failure.json"
+    ],
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "code": 0,
+    "start": 1238477622575146,
+    "end": 1238479640202412,
+    "output_sha256": "797edae012fc30f6d1083388bb02ed776e470983187e152c3512e066a693b4c8",
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+]

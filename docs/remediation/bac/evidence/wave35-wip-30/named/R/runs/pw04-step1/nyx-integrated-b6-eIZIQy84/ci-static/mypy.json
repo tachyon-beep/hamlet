@@ -1,0 +1,16 @@
+{
+  "tree": "b4e35fa299c616455351e167a41ac6ad1970cea9",
+  "manifest_sha256": "a58c417d3d9ad647346ac968fa8dd6a27db820d0ff2253e2b053ef3153a653d1",
+  "args": [
+    "/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/source/.venv/bin/mypy",
+    "src/townlet",
+    "--show-error-codes"
+  ],
+  "cwd": "/home/john/hamlet/runs/pw04-step1/nyx-integrated-b6-eIZIQy84/source",
+  "start": "2026-11-27T18:00:56.473828+00:00",
+  "end": "2026-11-27T18:01:16.900969+00:00",
+  "pid": 137,
+  "exit_code": 0,
+  "log_sha256": "947a52bc58d22186beb25813f13d7455e9232e0a1bb31a14482ecd30100ced09",
+  "template_sha256": "1b9e1d10cd8de81f9cb5a168148e34f53243fd5d44d84f0f338b79ad426e1b6f"
+}

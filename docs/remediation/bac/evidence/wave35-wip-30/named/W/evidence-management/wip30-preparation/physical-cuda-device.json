@@ -1,0 +1,171 @@
+{
+  "candidate_tree": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+  "external_or_out_of_scope": [
+    {
+      "bytes": 79826272,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/video-export/tool/imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-v7.0.2",
+      "reason": "Third-party standalone executable for the separate optional video observation. Bytes were rehashed; this checkpoint makes no video component claim.",
+      "root": "R",
+      "sha256": "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99"
+    }
+  ],
+  "named_inputs": [
+    {
+      "bytes": 233861,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/candidate.json",
+      "root": "R",
+      "sha256": "e193ed9fd799f02602e2e9841216917354d74e0856c9bf66abec56afe323d71a"
+    },
+    {
+      "bytes": 6158,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/cuda-skipped-selection/junit.xml",
+      "root": "R",
+      "sha256": "3e0cadf1200f2285125ea952c512c11525c141a7c945acbeb15b2f884cb443b9"
+    },
+    {
+      "bytes": 5204,
+      "path": "runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/cuda-skipped-selection/result.json",
+      "root": "R",
+      "sha256": "af90a708478bbe3a1061617e8f2e4d524fb8c0505df78ff53a64d98a49942987"
+    },
+    {
+      "bytes": 233871,
+      "path": "runs/pw04-step1/nyx-env-device-binding-NzmwBgXv/candidate.json",
+      "root": "R",
+      "sha256": "610eda8a9ff437514a81e12328d10a4e92cc4c347c2fca317d15794fd1879889"
+    },
+    {
+      "bytes": 6111,
+      "path": "runs/pw04-step1/nyx-env-device-binding-NzmwBgXv/cuda-skipped-selection/junit.xml",
+      "root": "R",
+      "sha256": "5cb5781aca9d280957f1c8bef35938061231df31fed5d23c9faef2c3eeb0b77b"
+    },
+    {
+      "bytes": 5238,
+      "path": "runs/pw04-step1/nyx-env-device-binding-NzmwBgXv/cuda-skipped-selection/result.json",
+      "root": "R",
+      "sha256": "1d4fc0ea626bbe078cb2a95e8bcba46cae73813ba5b7383891aeff2a367691e3"
+    },
+    {
+      "bytes": 3430,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/astra-cuda-repair-review.json",
+      "root": "R",
+      "sha256": "4d85a8580fe7c3f6a293723aa6bbac987f135bce73474503f7bb2361057746de"
+    },
+    {
+      "bytes": 1892,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/authored-pack-traces/check.py",
+      "root": "R",
+      "sha256": "0e91226242ad0fcee181f217ad2661fe5e08c7bb6436add7e77d7300b1776d94"
+    },
+    {
+      "bytes": 716,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/authored-pack-traces/cpu.json",
+      "root": "R",
+      "sha256": "af4c01f0a3d5cf04e44ca8dc894c48bf0dbf28220765da362d95d81e083806ab"
+    },
+    {
+      "bytes": 717,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/authored-pack-traces/cuda.json",
+      "root": "R",
+      "sha256": "8b3c5421415d906ee47a15682592161e8890731b069d7f8879860165885b705e"
+    },
+    {
+      "bytes": 233869,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/candidate.json",
+      "root": "R",
+      "sha256": "07bb7761810903ea9cc03214292b739fc00deddc9538cf38879d4833cef5c48a"
+    },
+    {
+      "bytes": 3991,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/cuda-determinism-repair.patch",
+      "root": "R",
+      "sha256": "bbe46e7810d5bfbb680933fa6ed25f734384c6faffba94ccf725a75f2e8f3661"
+    },
+    {
+      "bytes": 14060,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/cuda-repair-component-subject.json",
+      "root": "R",
+      "sha256": "7bbf866f4f46e99b41db7567765ba3fb9ffec1159afc62dfd98eb0553c2f183c"
+    },
+    {
+      "bytes": 2501,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/cuda-skipped-selection/junit.xml",
+      "root": "R",
+      "sha256": "e93339643ef46b99285c39389c8c6290bf03a79b11583ba073c7d0afce0c9a6b"
+    },
+    {
+      "bytes": 221,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/cuda-skipped-selection/pytest.log",
+      "root": "R",
+      "sha256": "9a54d4c37618221d2eb95d4865d0af472bb6f9e297e1d8de9d786bd3347bc4f8"
+    },
+    {
+      "bytes": 5229,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/cuda-skipped-selection/result.json",
+      "root": "R",
+      "sha256": "f82ea56c9b8aaf2ca6efaa7ce3d7b79de87a04ce2ab751dee9bac536bb170b5a"
+    },
+    {
+      "bytes": 2240,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/cuda-skipped-selection/run.py",
+      "root": "R",
+      "sha256": "e761d026508e6c2e241a7240827450865d668faac8015be648d6738c55f50ac9"
+    },
+    {
+      "bytes": 1711,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/device-switch/check.py",
+      "root": "R",
+      "sha256": "7de01912a0284d54fc9c28b02efe91dd62c1ca8c49f1565a8e612ca358ffb988"
+    },
+    {
+      "bytes": 997,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/device-switch/result.json",
+      "root": "R",
+      "sha256": "d5193a518ecdc0d866e9e1741fbe0bbda41e305d843f410dcc5089f1f76e0605"
+    },
+    {
+      "bytes": 282,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/video-export/install.log",
+      "root": "R",
+      "sha256": "f614b3d81f8e1687d18b999b610ee70fd73f1606599c4873a53fa3cdbc542fa7"
+    },
+    {
+      "bytes": 2338,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/video-export/junit.xml",
+      "root": "R",
+      "sha256": "8439ab67eb68e522054e8c198e7bfbfdb3e26b5685a5ed1c2c8480aaf19e201e"
+    },
+    {
+      "bytes": 211,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/video-export/pytest.log",
+      "root": "R",
+      "sha256": "dff9ed9e50ec117e81854946259791efb890a2c58b4eccd0099929899c3fd59c"
+    },
+    {
+      "bytes": 1210,
+      "path": "runs/pw04-step1/nyx-forty-step-device-PO1boqwX/video-export/version.log",
+      "root": "R",
+      "sha256": "389368da4bcd4e22d7bf9134f3a8c24dd36027de7d963015230969a87c9e3339"
+    },
+    {
+      "bytes": 233869,
+      "path": "runs/pw04-step1/nyx-world-seed-device-JYzhliqR/candidate.json",
+      "root": "R",
+      "sha256": "bdae0436bd056026765e674b8eba94adc68fef84a7883ef21eae296c885ffe10"
+    },
+    {
+      "bytes": 6111,
+      "path": "runs/pw04-step1/nyx-world-seed-device-JYzhliqR/cuda-skipped-selection/junit.xml",
+      "root": "R",
+      "sha256": "cc878f10f06806b22219e9b7972c19248b1366d27b69d163248ad75f6e4cd4b1"
+    },
+    {
+      "bytes": 5231,
+      "path": "runs/pw04-step1/nyx-world-seed-device-JYzhliqR/cuda-skipped-selection/result.json",
+      "root": "R",
+      "sha256": "5c7baa10c15a98313a91c5e09b5a35644a37ca0b8d1edcee77406493c9638104"
+    }
+  ],
+  "scope": "Bounded two-path CUDA device ownership and determinism repair, physical 14-case follow-up plus retained intermediate failures and fresh reviewer falsification"
+}

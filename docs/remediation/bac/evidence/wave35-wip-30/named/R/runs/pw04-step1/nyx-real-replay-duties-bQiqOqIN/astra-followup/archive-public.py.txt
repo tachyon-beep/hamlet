@@ -1,0 +1,41 @@
+"""Check canonical CPU archive serialization with an inert OrderedDict marker."""
+from collections import OrderedDict
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+
+import torch
+
+w=Path.cwd()
+sys.path.insert(0,str(w/'tests/test_townlet/regressions/bac'))
+from test_replay_cuda_producer import _owner,_legacy_transport
+from townlet.exploration.rng_custody import process_rng_domain
+from townlet.training import replay_contract
+family=sys.argv[1]; out=Path(sys.argv[2])
+owner=_owner(family,torch.device("cpu"))
+candidate=owner.prepare_serialized(_legacy_transport(family),expected_obs_dim=2,lineage=None)
+owner.load_prepared(candidate,lineage=None)
+archive,=owner._historical_archives
+ordinary=OrderedDict(object.__getattribute__(archive,"source_formats"))
+object.__setattr__(archive,"source_formats",ordinary)
+domain=process_rng_domain()
+with domain.operation(participant=owner.rng_participant,operation_kind="prepare",lineage=None) as parent:
+    domain.poison(operation=parent,error=RuntimeError("CPU archive scope control"))
+assert len(owner.serialize()["historical_archives"])==1
+ordinary.diagnostic="inert attribute"
+try:
+    owner.serialize()
+except RuntimeError as exc:
+    assert "ordinary owned data" in str(exc)
+    refusal=str(exc)
+else:raise AssertionError("marked archive entered post-poison serialization")
+del ordinary.diagnostic
+assert len(owner.serialize()["historical_archives"])==1 and domain.status()[2] and not torch.cuda.is_initialized()
+source=Path(replay_contract.__file__).resolve()
+assert source.is_relative_to(w)
+with out.open('x') as f:
+    json.dump({"family":family,"pid":os.getpid(),"birth":Path('/proc/self/stat').read_text().rsplit(')',1)[1].split()[19],
+        "source":str(source),"source_sha256":hashlib.sha256(source.read_bytes()).hexdigest(),
+        "ordinary_before_and_after":True,"marked_refusal":refusal,"cuda_initialized":False},f,indent=2)

@@ -1,0 +1,17 @@
+{
+  "base": "1288e9145b85070ef9d2c0f2be4704221c524c25",
+  "previous": "2a717f1833695d7dca399df37ebf5ae3f93bafee",
+  "tree": "b4e35fa299c616455351e167a41ac6ad1970cea9",
+  "commit": "b17ed26bd8c0920c1a8da3436bfab490823ddf7c",
+  "changed_since_review": [
+    "src/townlet/training/replay_contract.py",
+    "tests/test_townlet/regressions/bac/test_post_poison_serialization.py"
+  ],
+  "source_paths": [
+    "src/townlet/exploration/rng_custody.py",
+    "src/townlet/training/replay_contract.py",
+    "tests/test_townlet/regressions/bac/test_post_poison_serialization.py",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+    "tests/test_townlet/regressions/bac/test_rng_cuda_admission.py"
+  ]
+}
