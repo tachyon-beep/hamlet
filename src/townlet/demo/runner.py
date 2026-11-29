@@ -18,6 +18,7 @@ import torch
 from townlet.config.exploration_policy import ExplorationRuntime, build_exploration
 from townlet.config.resolved_launch import resolve_launch
 from townlet.config.world_roster import WorldRecord, WorldRosterDeclaration, canonical_bytes
+from townlet.curriculum.adversarial import CompletionCurriculum
 from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.factory import build_curriculum
 from townlet.demo.database import DemoDatabase
@@ -370,6 +371,8 @@ class DemoRunner:
         population, runtime, curriculum, env = self.population, self.exploration, self.curriculum, self.env
         if population is None or runtime is None or curriculum is None or env is None:
             raise RuntimeError("Episode completion requires initialized training components")
+        if not isinstance(curriculum, CompletionCurriculum):
+            raise RuntimeError("Episode completion requires an owned completion curriculum")
         accepted = self.accepted_episode
         events = tuple(sorted(population.completed_outcomes, key=lambda event: event.outcome.agent_idx))
         if not events:
@@ -401,13 +404,11 @@ class DemoRunner:
         env.freeze_episode_close(close)
         work["stage"] = "curriculum_in_progress"
         curriculum.commit_prepared_episode_outcomes(curriculum_prepared)
-        curriculum_state = curriculum.checkpoint_state()
-        curriculum.validate_checkpoint_state(curriculum_state)
-        committed = {tuple(entry["identity"]): entry["fingerprint"] for entry in curriculum_state["completion"]["events"]}
-        if any(
-            committed.get((event.batch_episode, event.outcome.agent_idx)) != reading.fingerprint for event, reading in zip(events, frozen)
-        ):
-            raise RuntimeError("Curriculum did not retain the actual population completions")
+        curriculum.validate_committed_episode_outcomes(
+            prepared=curriculum_prepared,
+            identities=tuple((event.batch_episode, event.outcome.agent_idx) for event in events),
+            outcomes=frozen,
+        )
         work["stage"] = "curiosity_in_progress"
         retirement = runtime.commit_completion(prepared=bank_prepared)
         work.update(retirement=retirement, stage="population_in_progress")
