@@ -23,12 +23,12 @@ import bac_hardware_protocol_v1 as protocol
 COMMON = frozenset(("process-custody", "source-freeze", "required-cases"))
 PHASES = ("setup", "call", "teardown")
 STRICT = frozenset(("strict-child-core", "strict-child-producer", "rng-custody", "fork-three-trials", "phase-pair"))
-CAPTURE_SHA256 = "9e05e1f7f54574666e3047282d6d16a49aeec15ac22ac295f14d1ec46e28cd97"
-P5_SHA256 = "ecc7b3c32716adfb19bf8e115f835dffb12468549d877561079db57a8a37e83c"
-PROTOCOL_SHA256 = "88e3b8caa077c218aec5efa7d9ce8b43dff6fdf4fe3da70f747bf22d52c9fdb2"
+CAPTURE_SHA256 = "eb0566a542888bbb75f79b8750edae0ad2dc69eff3d02e24c6e3e0159afb64a4"
+P5_SHA256 = "1168525a2637508e7132052f8a8c5430c0d45567a894a0bebc37b05d5f3ee8cb"
+PROTOCOL_SHA256 = "56c08687347b1981ba658f4bce08c578ddc62fda7cb91da3fda06eeace90a2d0"
 
 
-class IncompleteEvidence(ValueError):
+class IncompleteEvidenceError(ValueError):
     """A terminal attempt lacks a witness; this is never qualification."""
 
 
@@ -103,10 +103,10 @@ def read_bytes(reference):
             os.close(fd)
 
 
-def decode(data):
+def decode(data, *, container=dict):
     try:
         value = json.loads(data, object_pairs_hook=pairs, parse_constant=lambda _: (_ for _ in ()).throw(ValueError("nonfinite JSON")))
-        require(type(value) is dict, "JSON object required")
+        require(type(value) is container, "JSON object required" if container is dict else "JSON array required")
         return value
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError("unreadable JSON record") from exc
@@ -284,7 +284,8 @@ def initial(spec_path, job_id):
     grant = load(freeze["grant"])
     exact(
         grant,
-        "schema authorized_root head tree import_roots inputs start end no_writer_barrier includes_untracked authority allocation_grant cpu_reservation_evidence",
+        'schema authorized_root head tree import_roots inputs start end no_writer_barrier includes_untracked authority '
+        'allocation_grant cpu_reservation_evidence',
         "source grant",
     )
     require(
@@ -455,7 +456,8 @@ def capture_authority(spec_ref, spec, request, candidate, dependencies, raw, sta
     grant = take(freeze["grant"])
     exact(
         grant,
-        "schema authorized_root head tree import_roots inputs start end no_writer_barrier includes_untracked authority allocation_grant cpu_reservation_evidence",
+        'schema authorized_root head tree import_roots inputs start end no_writer_barrier includes_untracked authority '
+        'allocation_grant cpu_reservation_evidence',
         "capture grant",
     )
     active(grant)
@@ -509,7 +511,8 @@ def capture_authority(spec_ref, spec, request, candidate, dependencies, raw, sta
     allocation = take(grant["allocation_grant"])
     exact(
         allocation,
-        "schema allocation_id pool_id host boot_id lease_root capacity overhead partition_basis partition_evidence authorized_cpu_ids authorized_devices start end authority no_writer_barrier",
+        'schema allocation_id pool_id host boot_id lease_root capacity overhead partition_basis partition_evidence '
+        'authorized_cpu_ids authorized_devices start end authority no_writer_barrier',
         "capture allocation",
     )
     require(
@@ -576,14 +579,17 @@ def capture_authority(spec_ref, spec, request, candidate, dependencies, raw, sta
     return allocation, retained
 
 
+NATIVE_DISCOVERY = "bac-hardware-discovery-linux-v2"
 WSL_DISCOVERY = "bac-hardware-discovery-wsl2-v1"
 
 
 def verify_discovery_platform(platform, schema):
+    if schema == NATIVE_DISCOVERY:
+        require(platform.startswith("Linux-") and "microsoft" not in platform.lower(), "native Linux environment/discovery mismatch")
     require(("wsl2" in platform.lower()) == (schema == WSL_DISCOVERY), "capture environment/discovery platform mismatch")
 
 
-def verify_wsl_topology(witness, root, leaf):
+def verify_cgroup_topology(witness, root, leaf, *, native=False):
     """Reconstruct both cgroup mount views and the discovery process membership."""
     exact(
         witness,
@@ -591,7 +597,13 @@ def verify_wsl_topology(witness, root, leaf):
         "capture WSL2 witness",
     )
     require(all(type(value) is str and "\x00" not in value for value in witness.values()), "capture WSL2 witness text")
-    require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)+-microsoft-standard-WSL2", witness["kernel_release"]), "capture WSL2 release")
+    release = witness["kernel_release"]
+    if native:
+        version = re.fullmatch(r"[0-9]+(?:\.[0-9]+)+[A-Za-z0-9._+-]*", release)
+        require(version and "microsoft" not in release.lower(), "capture native Linux release")
+        require(root != leaf, "capture native root-only membership")
+    else:
+        require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)+-microsoft-standard-WSL2", release), "capture WSL2 release")
     require(witness["cgroup_namespace"] == "cgroup:[4026531835]", "capture WSL2 initial namespace")
     require(root == Path("/sys/fs/cgroup"), "capture WSL2 root")
     require({"cpu", "cpuset", "memory"} <= set(witness["controllers"].split()), "capture WSL2 root controllers")
@@ -648,10 +660,14 @@ def capture_resources(raw, raw_ref, request, admission, spec, allocation):
     require(raw["ancestry_complete"] is True and type(raw["cgroups"]) is list and raw["cgroups"], "capture complete ancestry")
     root, leaf = capture_path(raw["cgroup_root"]), capture_path(raw["cgroup_leaf"])
     wsl = raw["schema"] == WSL_DISCOVERY
+    native = raw["schema"] == NATIVE_DISCOVERY
+    require((admission["schema"] == protocol.NATIVE_ADMISSION_SCHEMA) == native, "capture native schema mismatch")
+    if native:
+        verify_cgroup_topology(raw["linux_cgroup"], root, leaf, native=True)
     require((admission["schema"] == protocol.WSL2_ADMISSION_SCHEMA) == wsl, "capture admission/discovery schema mismatch")
     if wsl:
         require(raw["profile"] == request["profile"] == spec["profile"] == "cpu", "WSL2 GPU competing workload visibility unavailable")
-        verify_wsl_topology(raw["wsl2"], root, leaf)
+        verify_cgroup_topology(raw["wsl2"], root, leaf)
     require((wsl or leaf != root) and leaf.is_relative_to(root), "capture hidden ancestry")
     ancestors, current = [str(leaf)], leaf
     while current != root:
@@ -662,13 +678,27 @@ def capture_resources(raw, raw_ref, request, admission, spec, allocation):
     current_memory = None
     if wsl:
         cpus.intersection_update(cpuset(raw["wsl2"]["online_cpus"]))
+    if native:
+        cpus.intersection_update(cpuset(raw["linux_cgroup"]["online_cpus"]))
+        supplied = set(raw["linux_cgroup"]["controllers"].split())
     for group in raw["cgroups"]:
-        exact(group, "path cpu_max cpuset memory_max memory_current", "capture cgroup")
-        subset = cpuset(group["cpuset"])
+        exact(group, "path cpu_max cpuset memory_max memory_current" + (" controllers subtree_control" if native else ""), "capture cgroup")
+        if native:
+            require(type(group["controllers"]) is str and type(group["subtree_control"]) is str, "missing controller inventory")
+            enabled = set(group["controllers"].split())
+            require(enabled == supplied and {"cpu", "memory"} <= enabled, "capture native controller mismatch")
+            supplied = set(group["subtree_control"].split())
+            require(supplied <= enabled, "capture invalid subtree delegation")
+        if native and "cpuset" not in enabled:
+            require(converted and group["cpuset"] is None, "capture nondelegated cpuset")
+            subset = set(converted[-1]["cpuset"]["value"])
+        else:
+            subset = cpuset(group["cpuset"])
         cpus.intersection_update(subset)
-        if wsl and group["path"] == str(root):
+        if (native or wsl) and group["path"] == str(root):
             require(all(group[k] is None for k in ("cpu_max", "memory_max", "memory_current")), "capture WSL2 root controller interface")
-            absent = fact(None, "WSL2 guest root has no cgroup controller limit", "unsupported")
+            reason = "native cgroup v2 root has no controller limit" if native else "WSL2 guest root has no cgroup controller limit"
+            absent = fact(None, reason, "unsupported")
             converted.append(
                 dict(path=group["path"], cpu_quota_us=absent, cpu_period_us=absent, memory_limit_bytes=absent, cpuset=fact(sorted(subset)))
             )
@@ -939,7 +969,7 @@ def capture_custody(spec_ref, spec, request, admission, candidate, dependencies,
         "schema profile identity at argv interpreter cwd inherited_visibility effective_visibility tmpdir cgroup_root cgroup_leaf "
         "ancestry_complete cgroups affinity meminfo scratch_free_bytes scratch_free_inodes cpu_topology numa_topology gpu_topology "
         "competing_workloads torch_build cuda_runtime driver devices probe_errors commands python_version dependencies torch_origin"
-        + (" wsl2" if raw.get("schema") == WSL_DISCOVERY else ""),
+        + (" linux_cgroup" if raw.get("schema") == NATIVE_DISCOVERY else " wsl2" if raw.get("schema") == WSL_DISCOVERY else ""),
         "raw discovery",
     )
     verify_discovery_platform(dependencies["platform"], raw["schema"])
@@ -949,7 +979,7 @@ def capture_custody(spec_ref, spec, request, admission, candidate, dependencies,
         "inherited visibility type",
     )
     require(
-        raw["schema"] in ("bac-hardware-discovery-v1", WSL_DISCOVERY)
+        raw["schema"] in ("bac-hardware-discovery-v1", WSL_DISCOVERY, NATIVE_DISCOVERY)
         and decode(wrapper["stdout"].encode()) == raw
         and wrapper["identity"] == raw["identity"]
         and raw["profile"] == spec["profile"]
@@ -1074,7 +1104,20 @@ def capture_custody(spec_ref, spec, request, admission, candidate, dependencies,
     capture_resources(raw, files["discovery.json"], request, admission, spec, allocation)
     if spec["profile"] == "cuda":
         capture_cuda(raw, request, admission, dependencies, wrapper["end"])
-    prefix = [git_ref["path"], "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.pager=cat", "-c", "index.threads=1", "-c", "core.preloadIndex=false", "-C", spec["authorized_root"]]
+    prefix = [
+        git_ref["path"],
+        "--no-optional-locks",
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "core.pager=cat",
+        "-c",
+        "index.threads=1",
+        "-c",
+        "core.preloadIndex=false",
+        "-C",
+        spec["authorized_root"],
+    ]
     tails = [["rev-parse", "HEAD"], ["diff-index", "--cached", "--quiet", candidate["tree"], "--"], ["worktree", "list", "--porcelain"]]
     inputs = [
         row["reference"]
@@ -1266,7 +1309,8 @@ def processes(result, spec_ref, spec, job, command_ref, candidate, freeze, grant
         context = raw["context"]
         exact(
             context,
-            "schema spec command trusted_grant job_id role_id required_imports worker_roles environment_delta parent_start replacement_start lifecycle worker_identity policy runtime",
+            'schema spec command trusted_grant job_id role_id required_imports worker_roles environment_delta parent_start '
+            'replacement_start lifecycle worker_identity policy runtime',
             "context",
         )
         require(
@@ -1373,7 +1417,7 @@ def processes(result, spec_ref, spec, job, command_ref, candidate, freeze, grant
     starts = []
     for phases in by_id.values():
         if set(phases) != {"start", "end"}:
-            raise IncompleteEvidence("missing process start/end")
+            raise IncompleteEvidenceError("missing process start/end")
         sr, start, raw_start = phases["start"]
         _er, end, raw_end = phases["end"]
         for field in (
@@ -1478,7 +1522,11 @@ def owner_context(process, raw, result, spec_ref, spec, job, command_ref, candid
     )
     canonical = []
     for obligation in job["obligations"]:
-        if obligation["kind"] in ("strict-child-core", "strict-child-producer") and launch["case_id"] in obligation["required_cases"]:
+        if (
+            obligation["kind"]
+            in ("strict-child-core", "strict-child-producer", "cuda-fresh-initialization", "cuda-nondefault-rng", "cuda-injected-failures")
+            and launch["case_id"] in obligation["required_cases"]
+        ):
             contract = load(obligation["contract"], "case-contract")
             require(all(r in job["roles"] for r in contract["roles"]), "owner canonical role subset")
             for left, right in (
@@ -1525,7 +1573,25 @@ def owner_context(process, raw, result, spec_ref, spec, job, command_ref, candid
     unique([item["name"] for item in launch["inherited_imports"]], "owner inherited imports")
     for item in launch["inherited_imports"]:
         protocol.validate_record("named-reference", item)
-        require(item["reference"] in allowed, "owner inherited import source")
+        if item["reference"] not in allowed:
+            require(
+                any(
+                    (process["role_id"], o["kind"])
+                    in (
+                        ("fresh-child", "cuda-fresh-initialization"),
+                        ("rng-child", "cuda-nondefault-rng"),
+                        ("fault-child", "cuda-injected-failures"),
+                    )
+                    and o["contract"] == launch["owner_contract"]
+                    for o in job["obligations"]
+                ),
+                "owner inherited import source",
+            )
+            dependencies = load(spec["dependencies"], "environment")["dependencies"]
+            require(item["name"] in {"numpy", "torch"}
+                    and any(d["name"] == item["name"] and d["reference"] == item["reference"] for d in dependencies)
+                    and any(d["name"] == item["name"] and d["reference"] == item["reference"] for d in context["required_imports"]),
+                    "fresh external import must match admitted dependency and declared import")
     claim_ref = raw["owner_claim"][0]
     claim = load(claim_ref)
     exact(claim, "schema launch identity role_id at monotonic_ns", "owner claim")
@@ -1847,6 +1913,12 @@ def owner_completion(completion, result, by_ref, raws, spec, job, candidate, dep
             outcome_ref = payload["acknowledgement"]["outcome"]
             outcome = load(outcome_ref)
             members += [outcome_ref, outcome["preflight"], payload["parent_baseline"]]
+        if payload.get("schema") in (
+            "bac-hardware-cuda-fresh-payload-v1",
+            "bac-hardware-cuda-indexed-rng-payload-v1",
+            "bac-hardware-cuda-fault-payload-v1",
+        ):
+            members.append(payload["observation"])
         if payload.get("schema") == "bac-hardware-replay-result-v1":
             members.append(payload["acknowledgement"]["result"])
         if payload.get("schema") != "bac-hardware-core-result-v1":
@@ -2121,7 +2193,8 @@ def sealed_capture_references(custody_ref, spec_ref, spec, candidate, dependenci
     admission = load(spec["admission"], "admission")
     if custody_ref is None:
         require(
-            admission["schema"] != protocol.WSL2_ADMISSION_SCHEMA, "WSL2 attempt requires an independently pinned capture custody manifest"
+            admission["schema"] not in (protocol.WSL2_ADMISSION_SCHEMA, protocol.NATIVE_ADMISSION_SCHEMA),
+            "platform-specific attempt requires an independently pinned capture custody manifest"
         )
         return [terminal_ref]
     directory = Path(spec_ref["path"]).parent
@@ -2280,12 +2353,13 @@ def parent_observations(result, spec_ref, spec, job, command_ref):
             "lease identity types",
         )
         require(type(lease["lock_name"]) is str and re.fullmatch(r"[0-9a-f]{64}\.lock", lease["lock_name"]), "lease lock name")
-    unique([l["fd"] for l in launch["inherited_leases"]], "inherited descriptor")
-    unique([l["lock_name"] for l in launch["inherited_leases"]], "inherited lock")
+    unique([lease["fd"] for lease in launch["inherited_leases"]], "inherited descriptor")
+    unique([lease["lock_name"] for lease in launch["inherited_leases"]], "inherited lock")
     waited = load(ref(Path(job["output"]) / "wait.json"))
     exact(
         waited,
-        "schema attempt_id job_id spec command launch identity exit_code signal interruption_reason start end start_monotonic_ns end_monotonic_ns",
+        'schema attempt_id job_id spec command launch identity exit_code signal interruption_reason start end '
+        'start_monotonic_ns end_monotonic_ns',
         "wait",
     )
     require(waited["schema"] == "bac-hardware-runner-wait-v1", "wait schema")
@@ -2353,20 +2427,66 @@ def validator_inventory(job, tools):
     reference, inventory = inventories[0]
     exact(inventory, "schema authority validators", "validator inventory")
     require(type(inventory["authority"]) is str and inventory["authority"].strip(), "inventory authority statement")
-    require(type(inventory["validators"]) is list and 1 <= len(inventory["validators"]) <= 2, "finite validator inventory")
+    require(type(inventory["validators"]) is list and 1 <= len(inventory["validators"]) <= 9, "finite validator inventory")
     entries = {}
     for entry in inventory["validators"]:
         exact(entry, "id kinds validator dependencies contracts witness_schemas evidence_classes", "validator entry")
         name = entry["id"]
         require(
-            name in ("p4-common-v1", "p5-strict-v1") and name not in entries, "unknown/duplicate validator ID; arbitrary dispatch forbidden"
+            name
+            in (
+                "p4-common-v1",
+                "p5-strict-v1",
+                "p4-cuda-switch-v1",
+                "p4-cuda-cross-v1",
+                "p4-cuda-async-v1",
+                "p4-b6-v1",
+                "p4-cuda-fresh-v1",
+                "p4-cuda-nondefault-rng-v1",
+                "p4-cuda-injected-failures-v1",
+            )
+            and name not in entries,
+            "unknown/duplicate validator ID; arbitrary dispatch forbidden",
         )
-        same_set(entry["kinds"], list(COMMON if name == "p4-common-v1" else STRICT), "validator kinds")
-        expected = tools["verifier"] if name == "p4-common-v1" else ref(Path(__file__).with_name("verify_bac_hardware_children_v1.py"))
+        same_set(
+            entry["kinds"],
+            list(
+                {
+                    "p4-common-v1": COMMON,
+                    "p5-strict-v1": STRICT,
+                    "p4-cuda-switch-v1": ("cuda-unindexed-switch",),
+                    "p4-cuda-cross-v1": ("cuda-cross-device",),
+                    "p4-cuda-async-v1": ("cuda-async-completion",),
+                    "p4-b6-v1": ("post-poison-b6",),
+                    "p4-cuda-fresh-v1": ("cuda-fresh-initialization",),
+                    "p4-cuda-nondefault-rng-v1": ("cuda-nondefault-rng",),
+                    "p4-cuda-injected-failures-v1": ("cuda-injected-failures",),
+                }[name]
+            ),
+            "validator kinds",
+        )
+        expected = tools["verifier"] if name != "p5-strict-v1" else ref(Path(__file__).with_name("verify_bac_hardware_children_v1.py"))
         require(entry["validator"] == expected and entry["dependencies"] == [tools["protocol"]], "validator source/dependency pins")
         require(tools["protocol"]["sha256"] == PROTOCOL_SHA256, "validator protocol literal pin")
-        require(name == "p4-common-v1" or expected["sha256"] == P5_SHA256, "validator P5 literal pin")
-        require(entry["evidence_classes"] == ["cpu", "cpu-standin"], "validator evidence classes")
+        require(name != "p5-strict-v1" or expected["sha256"] == P5_SHA256, "validator P5 literal pin")
+        require(
+            entry["evidence_classes"]
+            == (
+                ["real-cuda"]
+                if name
+                in (
+                    "p4-cuda-switch-v1",
+                    "p4-cuda-cross-v1",
+                    "p4-cuda-async-v1",
+                    "p4-b6-v1",
+                    "p4-cuda-fresh-v1",
+                    "p4-cuda-nondefault-rng-v1",
+                    "p4-cuda-injected-failures-v1",
+                )
+                else ["cpu", "cpu-standin"]
+            ),
+            "validator evidence classes",
+        )
         for field in ("contracts", "witness_schemas"):
             unique(entry[field], "validator " + field)
             require(entry[field], "missing validator " + field)
@@ -2374,6 +2494,1881 @@ def validator_inventory(job, tools):
                 protocol.validate_record("reference", item)
         entries[name] = entry
     return entries
+
+
+SWITCH_OWNER_PATH = "tools/bac_hardware/owner_cuda_unindexed_switch.py"
+SWITCH_FAMILIES = ("flat", "per", "sequence", "sequence-per")
+SWITCH_CASES = [f"{SWITCH_OWNER_PATH}::test_unindexed_replay_switch[{family}]" for family in SWITCH_FAMILIES]
+SWITCH_OWNER_SHA256 = "47c9ad1eceb2c0201f0dab0f0672072d8adf4fe0cc2ae16ff0d58ede1c6b91f4"
+SWITCH_SCHEMA = "bac-hardware-unindexed-switch-v1"
+
+
+CROSS_OWNER_PATH = "tools/bac_hardware/owner_cuda_cross_device.py"
+CROSS_OWNER_SHA256 = "f339e9111eea674b4dec20445586b880803e4f93432fab3169992598f308b1fb"
+CROSS_SCHEMA = "bac-hardware-cross-device-owner-v4"
+CROSS_CASE_MODES = {
+    f"{CROSS_OWNER_PATH}::test_cross_device_prepared_parent[{operation}-{selector}-{family}]": (operation, selector, family)
+    for operation in ("install", "stale", "undeclared")
+    for selector in ("explicit", "unindexed")
+    for family in SWITCH_FAMILIES
+}
+ASYNC_OWNER_PATH = "tools/bac_hardware/owner_cuda_async_completion.py"
+ASYNC_OWNER_SHA256 = "fc676781c699207cb9a91e32ffd1e76ac110be097b738f82e95b69a99b459492"
+ASYNC_MODES = {
+    f"{ASYNC_OWNER_PATH}::test_replay_completion[{family}-{route}-{scope}]": [family, route, scope]
+    for scope, families, routes in [
+        ("single", ("flat", "per", "sequence", "sequence-per"), ("sample", "prepare", "serialize", "nested-sample")),
+        ("dual", ("flat","per"), ("prepare", "sample", "nested-prepare", "nested-sample")),
+    ]
+    for family in families for route in routes
+}
+ASYNC_MODES.update({
+    f"{ASYNC_OWNER_PATH}::test_union_completion[{scope}-{index}]": [scope, index]
+    for scope in ("full", "subset") for index in (0, 1)
+})
+
+
+ASYNC_MODES[ASYNC_OWNER_PATH + "::test_empty_cpu_completion"] = ["cpu-empty"]
+ASYNC_CLEARED_SHA256 = {
+    "flat-False": "adf7b0b1b9d756854af93dbd6fa28488d44311778abaccbb678e4ee06223db38",
+    "flat-True": "adf7b0b1b9d756854af93dbd6fa28488d44311778abaccbb678e4ee06223db38",
+    "per-False": "c65379dffe90bb73753f9c7e9ac735fb947652b5378ceab606833da257952c9a",
+    "per-True": "c65379dffe90bb73753f9c7e9ac735fb947652b5378ceab606833da257952c9a",
+    "sequence-False": "1cda9a209a114fb11f8ce106299587a4cbd71468d11cdd9cde9bf28e3d5962f5",
+    "sequence-True": "1cda9a209a114fb11f8ce106299587a4cbd71468d11cdd9cde9bf28e3d5962f5",
+    "sequence-per-False": "09fef7e1a3a9d9fb657c77ea5918c15312d8914075d1ef8904b11086f9d5b75b",
+    "sequence-per-True": "4f804abb6b4e5527e5cf7c93fc555b2348df04de0c349ff75682b7ee73f122aa",
+    "cpu-empty": "adf7b0b1b9d756854af93dbd6fa28488d44311778abaccbb678e4ee06223db38"
+}
+ASYNC_ATEN_SHA256 = {
+    "test_replay_completion[flat-sample-single]": "2193a41c3a39f0eec52b7817f66c62e50f5f1a6e3a8aea2689e37b6f7567dad1",
+    "test_replay_completion[flat-prepare-single]": "33411a106414009932ba0d11a8c268bbdc5e097db9106bebda9c20e4544f50d0",
+    "test_replay_completion[flat-serialize-single]": "220af6c6f56ba4b0ae827e0640d276aa02a6ced777ea4fbf7de8a174fec59045",
+    "test_replay_completion[flat-nested-sample-single]": "2193a41c3a39f0eec52b7817f66c62e50f5f1a6e3a8aea2689e37b6f7567dad1",
+    "test_replay_completion[per-sample-single]": "71e89aa78d8ae6c451a360e2450d99ce4026c434947796ddc27197ae26d809a8",
+    "test_replay_completion[per-prepare-single]": "33411a106414009932ba0d11a8c268bbdc5e097db9106bebda9c20e4544f50d0",
+    "test_replay_completion[per-serialize-single]": "e4a33a4e01a816f06c3246d091cc357b91f06b73a455c2c2e7583daf15471f9e",
+    "test_replay_completion[per-nested-sample-single]": "71e89aa78d8ae6c451a360e2450d99ce4026c434947796ddc27197ae26d809a8",
+    "test_replay_completion[sequence-sample-single]": "d9ad0b158e2620a0fcfe6e034f1b06e3883fbbf3634160b566de00bd00fcb3f1",
+    "test_replay_completion[sequence-prepare-single]": "88a22b8cc37758161bac8a5a9908c4828da2ef842b0caa4e44db2399fe9ce838",
+    "test_replay_completion[sequence-serialize-single]": "3e8cb0ac1d3d5d9a70f30e9c294193b02a6a0e8a9f3eefcb8a1797922d813e8a",
+    "test_replay_completion[sequence-nested-sample-single]": "d9ad0b158e2620a0fcfe6e034f1b06e3883fbbf3634160b566de00bd00fcb3f1",
+    "test_replay_completion[sequence-per-sample-single]": "4c652992026365fa52ec3e5a90330c013e0bcbfece6fc7aaa69fb9a76660b60e",
+    "test_replay_completion[sequence-per-prepare-single]": "88a22b8cc37758161bac8a5a9908c4828da2ef842b0caa4e44db2399fe9ce838",
+    "test_replay_completion[sequence-per-serialize-single]": "3e8cb0ac1d3d5d9a70f30e9c294193b02a6a0e8a9f3eefcb8a1797922d813e8a",
+    "test_replay_completion[sequence-per-nested-sample-single]": "4c652992026365fa52ec3e5a90330c013e0bcbfece6fc7aaa69fb9a76660b60e",
+    "test_replay_completion[flat-prepare-dual]": "c9c44a57bf23f09a0960bf4718a4134367f0e7da71632a4d1701771f90c8c219",
+    "test_replay_completion[flat-sample-dual]": "c1aec3289648c9e62a6883f11298e7ad7d3e60b16e5b8871829613e9a9800039",
+    "test_replay_completion[flat-nested-prepare-dual]": "c9c44a57bf23f09a0960bf4718a4134367f0e7da71632a4d1701771f90c8c219",
+    "test_replay_completion[flat-nested-sample-dual]": "c1aec3289648c9e62a6883f11298e7ad7d3e60b16e5b8871829613e9a9800039",
+    "test_replay_completion[per-prepare-dual]": "c9c44a57bf23f09a0960bf4718a4134367f0e7da71632a4d1701771f90c8c219",
+    "test_replay_completion[per-sample-dual]": "d52d7fe97d0e89eeb94d288ecf05585451c98d0bb1d6f2593925f128a5f10fd4",
+    "test_replay_completion[per-nested-prepare-dual]": "c9c44a57bf23f09a0960bf4718a4134367f0e7da71632a4d1701771f90c8c219",
+    "test_replay_completion[per-nested-sample-dual]": "d52d7fe97d0e89eeb94d288ecf05585451c98d0bb1d6f2593925f128a5f10fd4"
+}
+
+
+def async_fingerprint(value):
+    return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+
+
+def validate_async_observation(payload, case, identity, physical):
+    exact(payload, "schema case physical pid birth start_ns end_ns details owner", "CUDA async witness")
+    mode = ASYNC_MODES[case]
+    require(payload["schema"] == "bac-async-owner-v1" and payload["owner"] == ASYNC_OWNER_SHA256 and
+            type(payload["pid"]) is int and payload["pid"] == identity["pid"] and
+            payload["birth"] == identity["start_identity"] and payload["physical"] == physical and
+            json.dumps(payload["case"]) == json.dumps(mode), "async process/source/physical/case binding")
+    start, end = payload["start_ns"], payload["end_ns"]
+    require(type(start) is int and type(end) is int and 0 < start < end, "async interval")
+    def timestamp(value):
+        return type(value) is int and start < value < end
+    details = payload["details"]
+    if mode == ["cpu-empty"]:
+        exact(details,"accesses remaining serialized","empty CPU operation")
+        require(
+            details["accesses"] == []
+            and type(details["remaining"]) is int
+            and details["remaining"] == 0
+            and async_fingerprint(details["serialized"]) == ASYNC_CLEARED_SHA256["cpu-empty"],
+            "empty operation touched CUDA or changed state",
+        )
+        return
+    if len(mode) == 2:
+        _, parent = mode
+        child = 1 - parent
+        exact(details, "queues calls unrelated_pending values", "outer-union data")
+        require(details["unrelated_pending"] is True and details["values"] == [[1.0] * 8] * 2 and
+                all(type(v) is float for row in details["values"] for v in row), "unrelated parent work or final values")
+        queues, calls = details["queues"], details["calls"]
+        require(type(queues) is list and len(queues) == 2 and type(calls) is list and len(calls) == 3, "outer-union events")
+        prev = start
+        for row, index, tag in zip(queues, (parent, child), ("parent", "child")):
+            exact(row,"index tag at pending","stream enqueue")
+            require(type(row["index"]) is int and row["index"] == index and row["tag"] == tag and row["pending"] is True and
+                    timestamp(row["at"]) and prev < row["at"], "stream enqueue order")
+            prev = row["at"]
+        for j, (row, index) in enumerate(zip(calls,(child,0,1))):
+            exact(row,"index phase start end already_completed done","stream completion")
+            require(type(row["index"]) is int and row["index"] == index and row["phase"] == ("nested" if j == 0 else "outer") and
+                    row["done"] is True and row["already_completed"] is (j != 0 and index == child) and
+                    timestamp(row["start"]) and timestamp(row["end"]) and prev < row["start"] < row["end"], "nested/outer synchronization")
+            prev = row["end"]
+        return
+    family, route, scope = mode
+    exact(details, "intervals events operations completions remaining storage_cleared serialized", "replay exclusion data")
+    require(type(details["remaining"]) is int and details["remaining"] == 0 and details["storage_cleared"] is True, "post-clear storage")
+    require(
+        async_fingerprint(details["serialized"]) == ASYNC_CLEARED_SHA256[f"{family}-{'sample' in route}"],
+        "serialized outcome differs from serial CPU control",
+    )
+    batch = ([1] if "prepare" in route else [0,1]) if scope == "dual" else [0]
+    expected = batch + (([0,1] if scope == "dual" else [0]) if route.startswith("nested-") else [])
+    calls, ops, events = details["completions"], details["operations"], details["events"]
+    require(type(calls) is list and len(calls) == len(expected) and type(ops) is list and ops and type(events) is list, "replay inventory")
+    labels = ["clear_at_lock"] + ["before_sync","after_sync"] * len(calls) + ["clear_body","cleared"]
+    require(len(events) == len(labels), "exclusion event count")
+    previous = start
+    for event, label in zip(events,labels):
+        require(
+            type(event) is list and len(event) == 2 and event[0] == label and timestamp(event[1]) and previous < event[1],
+            "clear/final completion order",
+        )
+        previous = event[1]
+    intervals = details["intervals"]
+    nested = route.startswith("nested-")
+    require(type(intervals) is dict and set(intervals) == ({"leaf","outer"} if nested else {"leaf"}), "operation phase inventory")
+    for span in intervals.values():
+        require(type(span) is list and len(span)==2 and all(timestamp(t) for t in span) and span[0]<span[1],"operation span")
+    leaf_start, leaf_end = intervals["leaf"]
+    if nested:
+        require(intervals["outer"][0] < leaf_start < leaf_end < intervals["outer"][1],"nested operation lifetime")
+    previous = start
+    for op in ops:
+        require(
+            type(op) is list
+            and len(op) == 3
+            and type(op[0]) is str
+            and op[0].startswith("aten.")
+            and type(op[1]) is int
+            and op[1] in batch
+            and timestamp(op[2])
+            and previous <= op[2]
+            and leaf_start < op[2] < leaf_end
+            and op[2] < events[-2][1],
+            "replay tensor operation outside leaf or owner exclusion",
+        )
+        previous = op[2]
+    require(
+        async_fingerprint([op[:2] for op in ops]) == ASYNC_ATEN_SHA256[case.split("::")[-1]],
+        "replay operation differs from calibrated route",
+    )
+    require({op[1] for op in ops} == set(batch), "actual replay tensor devices")
+    for i,(row,index) in enumerate(zip(calls,expected)):
+        exact(
+            row,
+            'index phase covered_dispatch dispatch_event_complete producer_stream marker_stream pending complete enqueued '
+            'before after pending_at_sync had_replay_tensor value',
+            "replay completion",
+        )
+        phase = "leaf" if i < len(batch) else "outer"
+        left,right = intervals[phase]
+        require(
+            row["phase"] == phase
+            and left < row["enqueued"] < row["after"] < right
+            and (phase == "leaf" or leaf_end < row["enqueued"])
+            and row["after"] < events[-2][1],
+            "completion crosses operation or clear boundary",
+        )
+        matching = [j for j,op in enumerate(ops) if op[1] == index]
+        if matching:
+            last = matching[-1]
+            require(type(row["covered_dispatch"]) is int and row["covered_dispatch"]==last and ops[last][2]<row["enqueued"] and
+                    row["dispatch_event_complete"] is True and type(row["producer_stream"]) is int and row["producer_stream"]>=0 and
+                    type(row["marker_stream"]) is int and row["marker_stream"]>0 and row["producer_stream"]!=row["marker_stream"],
+                    "last dispatch lacks same-target completion inside its operation")
+        else:
+            require(row["covered_dispatch"] is None and row["dispatch_event_complete"] is None and row["producer_stream"] is None and
+                    type(row["marker_stream"]) is int and row["marker_stream"]>0,"fabricated replay dispatch")
+        require(type(row["index"]) is int and row["index"]==index and
+                row["pending"] is True and row["pending_at_sync"] is True and row["complete"] is True and
+                row["had_replay_tensor"] is (index in batch) and type(row["value"]) is list and len(row["value"])==1 and
+                type(row["value"][0]) is float and 7.0 <= row["value"][0] <= 15.0 and
+                all(timestamp(row[k]) for k in ("enqueued","before","after")) and
+                row["enqueued"] < events[1+2*i][1] < row["before"] < row["after"] < events[2+2*i][1] and
+                (not i or calls[i-1]["after"] < row["enqueued"]) and
+                (not row["had_replay_tensor"] or any(op[1]==index and op[2]<row["enqueued"] for op in ops)),
+                "pending replay-derived marker and exclusion interval")
+
+
+B6_PATH = "tools/bac_hardware/owner_post_poison_b6.py"
+B6_SHA = "6464febd2f617e7235447bc03473eae8daf5ed76fe1cfdee8af4e434f51ba16d"
+B6_CASE = B6_PATH + "::test_post_poison_ready_suppliers"
+B6_SCHEMA = "bac-post-poison-b6-v1"
+CUDA_OWNER_DUTIES = {
+    "cuda-async-completion": (
+        "p4-cuda-async-v1",
+        ASYNC_OWNER_PATH,
+        ASYNC_OWNER_SHA256,
+        "bac-async-owner-v1",
+        list(ASYNC_MODES),
+        "bac-async-call-v1",
+    ),
+    "post-poison-b6": ("p4-b6-v1", B6_PATH, B6_SHA, B6_SCHEMA, [B6_CASE], "bac-hardware-b6-call-v1"),
+    "cuda-unindexed-switch": (
+        "p4-cuda-switch-v1",
+        SWITCH_OWNER_PATH,
+        SWITCH_OWNER_SHA256,
+        SWITCH_SCHEMA,
+        SWITCH_CASES,
+        "bac-hardware-switch-call-v2",
+    ),
+    "cuda-cross-device": (
+        "p4-cuda-cross-v1",
+        CROSS_OWNER_PATH,
+        CROSS_OWNER_SHA256,
+        CROSS_SCHEMA,
+        list(CROSS_CASE_MODES),
+        "bac-hardware-cross-call-v1",
+    ),
+}
+
+
+def cuda_switch_imports(root, environment, owner_path=SWITCH_OWNER_PATH):
+    imports = [{"name": Path(owner_path).stem, "reference": ref(root / owner_path)}]
+    dependencies = ("torch", "numpy")
+    if owner_path == B6_PATH:
+        dependencies += ("random", "pickle")
+    if owner_path == ASYNC_OWNER_PATH:
+        imports.append({"name": "owner_cuda_cross_device", "reference": ref(root / CROSS_OWNER_PATH)})
+    if owner_path in (CROSS_OWNER_PATH, ASYNC_OWNER_PATH):
+
+        dependencies += ("torch.utils._python_dispatch", "torch.utils._pytree", "random", "pickle", "contextlib", "threading", "dis")
+    for name in dependencies:
+        matches = [row["reference"] for row in environment["dependencies"] if row["name"] == name]
+        require(len(matches) == 1, f"unique {name} runtime origin required")
+        imports.append({"name": name, "reference": matches[0]})
+    for module in ("townlet.training.replay_buffer", "townlet.training.prioritized_replay_buffer",
+                   "townlet.training.replay_contract", "townlet.exploration.rng_custody", "townlet.training.state",
+                   "townlet.training.sequential_replay_buffer", "townlet.config.bac_options"):
+        if owner_path == B6_PATH and module in ("townlet.training.sequential_replay_buffer", "townlet.config.bac_options"):
+            continue
+        imports.append({"name": module, "reference": ref(root / "src" / (module.replace(".", "/") + ".py"))})
+    return imports
+
+
+def switch_physical_uuids(devices):
+    return physical_device_uuids(devices,2)
+
+
+def physical_device_uuids(devices,count):
+    require(type(devices) is list and len(devices) == count, "admitted physical device count")
+    physical = []
+    for index, device in enumerate(devices):
+        uuid = device["gpu_uuid"]
+        require(
+            type(uuid) is str and re.fullmatch(r"GPU-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", uuid) is not None,
+            "malformed physical GPU UUID",
+        )
+        require(
+            type(device["logical_index"]) is int
+            and device["logical_index"] == index
+            and device["physical_parent_uuid"] == uuid
+            and device["mig_uuid"] is None
+            and device["isolation"] == "physical-exclusive",
+            "two whole physical devices required",
+        )
+        physical.append(uuid)
+    require(len(set(physical)) == count, "distinct physical GPU UUIDs required")
+    return physical
+
+
+def validate_cuda_switch_observation(payload, case, identity, physical):
+    require(case in SWITCH_CASES, "unregistered replay owner case")
+    require(
+        type(payload) is dict
+        and payload.keys()
+        == {
+            "schema",
+            "family",
+            "pid",
+            "start_identity",
+            "owner_sha256",
+            "physical_uuids",
+            "observations",
+        },
+        "closed unindexed replay witness",
+    )
+    require(payload["schema"] == SWITCH_SCHEMA and payload["owner_sha256"] == SWITCH_OWNER_SHA256, "unexpected owner source or schema")
+    require(payload["family"] == SWITCH_FAMILIES[SWITCH_CASES.index(case)], "wrong replay owner family")
+    require(
+        type(payload["pid"]) is int
+        and payload["pid"] > 0
+        and payload["pid"] == identity["pid"]
+        and payload["start_identity"] == identity["start_identity"],
+        "replay owner process birth mismatch",
+    )
+    require(len(physical) == 2 and physical[0] != physical[1] and payload["physical_uuids"] == physical, "logical/physical mapping differs")
+    records = payload["observations"]
+    require(type(records) is list and len(records) == 3, "exact switch trace required")
+    previous = 0
+    for turn, (row, target) in enumerate(zip(records, (0, 1, 0), strict=True)):
+        require(
+            type(row) is dict
+            and row.keys()
+            == {
+                "selected",
+                "selector",
+                "storage_device",
+                "rows",
+                "start_ns",
+                "end_ns",
+                "sample_device",
+                "sample_rows",
+                "enrolled_before",
+                "enrolled_after_push",
+                "enrolled_after_sample",
+                "completed_push_devices",
+                "completed_sample_devices",
+            },
+            "closed switch step required",
+        )
+        require(
+            type(row["start_ns"]) is int and type(row["end_ns"]) is int and previous < row["start_ns"] < row["end_ns"],
+            "nonsequential owner operations",
+        )
+        previous = row["end_ns"]
+        require(
+            type(row["selected"]) is int
+            and row["selected"] == target
+            and row["selector"] == "cuda"
+            and row["storage_device"] == f"cuda:{target}",
+            "selected and actual CUDA storage must follow unindexed switching",
+        )
+        before = ([], [0], [0, 1])[turn]
+        after = ([0], [0, 1], [0, 1])[turn]
+        for field, expected_devices in (("enrolled_before", before), ("enrolled_after_push", before), ("enrolled_after_sample", after),
+                                        ("completed_push_devices", [target]), ("completed_sample_devices", [target])):
+            require(type(row[field]) is list and all(type(index) is int for index in row[field]) and row[field] == expected_devices,
+                    "wrong actual membership or per-call completion")
+        require(row["sample_device"] == f"cuda:{target}", "sample returned on wrong device")
+        values = row["rows"]
+        require(type(values) is list and len(values) == 4, "observed four replay rows required")
+        for i, pair in enumerate(values):
+            require(
+                type(pair) is list
+                and len(pair) == 2
+                and all(type(v) is float for v in pair)
+                and pair == [10 * turn + 2 * i, 10 * turn + 2 * i + 1],
+                "replay output differs from independent expected rows",
+            )
+        sampled = row["sample_rows"]
+        recurrent = payload["family"] in ("sequence", "sequence-per")
+        if recurrent:
+            require(type(sampled) is list and len(sampled) == 1, "one recurrent window required")
+            sampled = sampled[0]
+        require(type(sampled) is list and len(sampled) == 2 and all(type(pair) is list and len(pair) == 2 and
+                all(type(v) is float for v in pair) and pair in values for pair in sampled) and sampled[0] != sampled[1],
+                "invalid sampled rows")
+        if recurrent:
+            require(any(sampled == values[offset:offset + 2] for offset in range(3)), "invalid recurrent window order")
+
+
+def cross_boundaries(payload, operation):
+    states = payload.get("boundaries")
+    phases = {"entry", "admitted", "prepared", "exited"}
+    if operation != "undeclared":
+        phases.update(("before_install", "installed"))
+    require(type(states) is dict and states.keys() == phases, "missing cross-device membership or RNG boundary")
+    for state in states.values():
+        exact(state, "rng generation participant members", "cross-device state boundary")
+        require(type(state["generation"]) is int and state["generation"] >= 0 and
+                type(state["participant"]) is int and state["participant"] > 0, "invalid membership identity")
+        members = state["members"]
+        require(type(members) is list and members, "missing membership inventory")
+        ids = []
+        for member in members:
+            require(type(member) is list and len(member) == 2 and type(member[0]) is int and member[0] > 0
+                    and type(member[1]) is list and all(type(i) is int and i in (0, 1) for i in member[1])
+                    and sorted(set(member[1])) == member[1], "invalid membership binding")
+            ids.append(member[0])
+        require(ids == sorted(set(ids)) and state["participant"] in ids, "invalid participant inventory")
+        rng = state["rng"]
+        exact(rng, "python numpy torch_cpu torch_cuda", "ambient RNG channels")
+        require(type(rng["torch_cuda"]) is list and len(rng["torch_cuda"]) == 2, "two CUDA RNG channels required")
+        for digest in [rng["python"], rng["numpy"], rng["torch_cpu"], *rng["torch_cuda"]]:
+            require(type(digest) is str and re.fullmatch("[0-9a-f]{64}", digest) is not None, "invalid RNG state digest")
+    entry = states["entry"]
+    who = entry["participant"]
+    require(dict(entry["members"])[who] == [], "unexpected initial CUDA membership")
+    expected = dict(entry, members=[[pid, ([0, 1] if pid == who and operation != "undeclared" else devices)]
+                                    for pid, devices in entry["members"]],
+                    generation=entry["generation"] + int(operation != "undeclared"))
+    require(all(state == expected for name, state in states.items() if name != "entry"),
+            "ambient RNG or admitted membership changed")
+
+
+def cross_dispatch(payload, operation, installs):
+    events = payload.get("events")
+    require(type(events) is list, "missing ordered CUDA dispatch trace")
+    phases = ("prepare", "mutation", "validate", "install", "parent")
+    position = 0
+    pending = set()
+    observed_sync = []
+    transfer = clone = False
+    for event in events:
+        require(type(event) is list and len(event) >= 2 and event[0] in phases, "invalid CUDA phase")
+        phase, kind = event[:2]
+        require(phases.index(phase) >= position, "CUDA phase order")
+        position = phases.index(phase)
+        if kind == "sync":
+            require(len(event) == 3 and type(event[2]) is int and event[2] in (0, 1), "invalid completed device")
+            pending.discard((phase, event[2]))
+            observed_sync.append([phase, event[2]])
+            continue
+        require(kind == "dispatch" and len(event) == 6 and type(event[2]) is str and event[2], "invalid dispatcher observation")
+        for devices in event[3:]:
+            require(type(devices) is list and all(type(i) is int and i in (0, 1) for i in devices)
+                    and devices == sorted(set(devices)), "invalid dispatcher device indices")
+        touched = set().union(*event[3:])
+        allowed = {0, 1} if phase == "prepare" and operation != "undeclared" else ({1} if phase == "install" and installs else set())
+        require(touched and touched <= allowed, "CUDA work outside the active operation inventory")
+        pending.update((phase, i) for i in touched)
+        transfer |= phase == "prepare" and event[2:] == ["aten._to_copy.default", [0], [1], [1]]
+        clone |= phase == "install" and event[2:] == ["aten.clone.default", [1], [], [1]]
+    require(not pending and observed_sync == payload["completions"], "missing or misattributed inner CUDA completion")
+    require(transfer == (operation != "undeclared") and clone == installs, "required device transfer or installed clone absent")
+
+
+def b6_archive(family):
+    """Derive the wire values from the public push fixture using CPU scalars."""
+    import struct
+
+    def wire(kind, dtype, shape, layout, values):
+        packed = struct.pack("<" + layout * len(values), *values)
+        return [kind, dtype, shape, hashlib.sha256(packed).hexdigest()]
+
+    def tensor(dtype, shape, layout, values):
+        return wire("tensor", "torch." + dtype, shape, layout, values)
+
+    base = 11 if family == "flat" else 21
+    data = dict(format_version=5 if family == "flat" else 6, replay_kind="standard" if family == "flat" else "prioritized",
+                position=0, capacity=2, action_dim=2, historical_archives=[], legality_mode="recorded",
+                observations=tensor("float32", [2, 2], "f", range(base, base+4)),
+                next_observations=tensor("float32", [2, 2], "f", range(base+1, base+5)),
+                rewards=tensor("float32",[2],"f",[1,2]), actions=tensor("int64",[2],"q",[0,1]),
+                dones=tensor("bool",[2],"?",[False,True]), next_action_masks=tensor("bool",[2,2],"?",[True]*4),
+                legality_recorded=tensor("bool",[2],"?",[True,True]))
+    for component in ("extrinsic","intrinsic","shaping"):
+        present = component == "extrinsic"
+        data["rewards_"+component] = data["rewards"] if present else None
+        data["rewards_"+component+"_present"] = tensor("bool",[2],"?",[present,present])
+    if family == "flat":
+        data["size"] = 2
+    else:
+        data.update(alpha=1.0,beta=0.0,beta_initial=0.0,beta_annealing=False,max_priority=1.0,next_unit_id=2,size_current=2,
+                    priorities=wire("ndarray","<f4",[2],"f",[1,1]),unit_ids=wire("ndarray","<i8",[2],"q",[0,1]),
+                    sampling_mode="successive_without_replacement",sampling_objective_unit="transition",
+                    sampling_origin="legacy-constructor",sampling_weight_rule="successive_conditional_residual_v1",
+                    sampling_rng=dict(bit_generator=None,ownership="numpy_global_legacy",state=None))
+    return data
+
+
+def validate_b6_observation(payload, case, identity, physical):
+    exact(
+        payload,
+        "schema pid start_identity owner_sha256 physical_uuids start_ns end_ns fault cause refusal before after suppliers refusals",
+        "B6 witness",
+    )
+    require(case == B6_CASE and payload["schema"] == B6_SCHEMA and payload["owner_sha256"] == B6_SHA, "B6 source")
+    require(type(payload["pid"]) is int and payload["pid"] == identity["pid"] and payload["start_identity"] == identity["start_identity"]
+            and payload["physical_uuids"] == physical, "B6 process and physical mapping")
+    require(payload["cause"] == "BAC B6 fault after successful native completion" and
+            payload["refusal"] == "Replay owner is quarantined after uncertain publication", "B6 fault/quarantine")
+    require(payload["refusals"] == dict.fromkeys(("flat","per","priorities","unit_ids"),
+            "Post-poison replay serialization requires ordinary owned data"), "B6 ordinary data refusal")
+    rng = payload["before"]
+    exact(rng, "python numpy cpu cuda", "B6 ambient streams")
+    require(payload["after"] == rng and isinstance(rng["cuda"],list) and len(rng["cuda"]) == 2, "B6 ambient RNG restoration")
+    states = [rng["python"],rng["numpy"],rng["cpu"],*rng["cuda"]]
+    require(all(type(h) is str and re.fullmatch("[0-9a-f]{64}",h) for h in states) and len(set(states)) == 5, "B6 seeded RNG states")
+    exact(payload["suppliers"], "flat per", "B6 suppliers")
+    start, terminal = payload["start_ns"], payload["end_ns"]
+    require(type(start) is int and type(terminal) is int and 0 < start < terminal, "B6 case interval")
+    intervals = [(payload["fault"],0)]
+    for target, family in enumerate(("flat","per")):
+        row = payload["suppliers"][family]
+        exact(row, "interval target before after revision retained mutated", "B6 supplier")
+        # JSON encoding keeps booleans, integers and floats distinct.
+        expected = json.dumps(b6_archive(family),sort_keys=True)
+        require(all(json.dumps(row[k],sort_keys=True) == expected for k in ("before","after")), "B6 archive bytes")
+        base = 11 + 10 * target
+        require(type(row["target"]) is int and row["target"] == target and row["revision"] == [1,1] and
+                all(type(v) is int for v in row["revision"]), "B6 owner revision")
+        require(row["retained"] == [[base,base+1],[base+2,base+3]] and row["mutated"] == [[0.,0.],[0.,0.]], "B6 archive independence")
+        intervals.append((row["interval"],target))
+    for interval, target in intervals:
+        exact(interval, "start_ns end_ns events", "B6 call interval")
+        times = [interval["start_ns"]]
+        events = interval["events"]
+        require(isinstance(events,list) and len(events) == 14, "B6 observed 13 CPU copies and one completion")
+        for event, name in zip(events, ["tensor.cpu"]*13+["sync"], strict=True):
+            require(
+                isinstance(event, list) and len(event) == 3 and event[1:] == [name, [target]] and type(event[2][0]) is int,
+                "B6 copy and native return order",
+            )
+            times.append(event[0])
+        times.append(interval["end_ns"])
+        require(all(type(t) is int for t in times) and start < times[0] and times[-1] < terminal and
+                all(a<b for a,b in zip(times,times[1:])), "B6 phase lifetime")
+        start = times[-1]
+
+
+def validate_cuda_cross_observation(payload, case, identity, physical):
+    """Check every field from the pinned serial two-GPU producer against its case."""
+    require(case in CROSS_CASE_MODES and type(payload) is dict, "unregistered cross-device case or malformed observation")
+    operation, selector, family = CROSS_CASE_MODES[case]
+    start, end = payload.get("start_ns"), payload.get("end_ns")
+    require(type(start) is int and type(end) is int and 0 < start < end, "invalid cross-device observation interval")
+    require(type(identity["pid"]) is int and identity["pid"] > 0 and type(identity["start_identity"]) is str and
+            len(physical) == 2 and physical[0] != physical[1], "invalid cross-device producer or physical mapping")
+    recurrent = family in ("sequence", "sequence-per")
+    rows = [[float(i), float(i + 1)] for i in (0, 2, 4, 6)]
+    source, target = ({"device": device, "rows": rows} for device in ("cuda:0", "cuda:1"))
+    # Freshly constructed lazy replay owners have no enrolled CUDA devices in any family.
+    enrolled = []
+    expected = dict(schema=CROSS_SCHEMA, family=family, operation=operation, selector_mode=selector,
+                    pid=identity["pid"], start_identity=identity["start_identity"], owner_sha256=CROSS_OWNER_SHA256,
+                    physical_uuids=physical, start_ns=start, end_ns=end, active_source=source, wire_source=source,
+                    prepare_current=1, prepare_selector="cuda:1" if selector == "explicit" else "cuda",
+                    enrolled_at_entry=enrolled)
+    history = payload.get("call_history")
+    require(type(history) is dict and set(history) == {"thread", "start_ns", "end_ns", "calls", "refusal_calls", "violations"},
+            "missing interpreter call history")
+    require(all(type(history[k]) is int for k in ("thread", "start_ns", "end_ns", "calls", "refusal_calls"))
+            and history["thread"] == identity["pid"] and start < history["start_ns"] < history["end_ns"] < end
+            and 0 <= history["refusal_calls"] <= history["calls"] and history["calls"] > 0
+            and (history["refusal_calls"] > 0) == (operation == "undeclared")
+            and history["violations"] == [], "forbidden or unobserved cross-device call history")
+    expected["call_history"] = history
+    if operation == "undeclared":
+        expected.update(refusal="CUDA replay requires idle preflight for its requested inventory",
+                        completions=[["parent", device] for device in enrolled])
+    else:
+        refusal = None
+        if operation == "stale":
+            refusal = "Prepared replay destination changed"
+        elif recurrent and selector == "explicit":
+            refusal = "Sequential installation requires a compatible prepared replay candidate"
+        install = [] if refusal else [1]
+        expected.update(staged=target, live_before=None, issued_revision=0, original_token_current=True,
+                        validated_revision=int(operation == "stale"), install_selector="cuda:0" if selector == "explicit" else "cuda",
+                        install_current=1 if selector == "explicit" else 0, installed=None if refusal else target,
+                        install_completions=install, completions=[["prepare", 0], ["prepare", 1],
+                        *[["install", device] for device in install], ["parent", 0], ["parent", 1]])
+        if refusal:
+            expected["refusal"] = refusal
+    require(payload.keys() == expected.keys() | {"events", "boundaries"}, "incomplete or unexpected cross-device observation fields")
+    cross_boundaries(payload, operation)
+    cross_dispatch(payload, operation, operation == "install" and not (selector == "explicit" and recurrent))
+    for name, value in expected.items():
+        # Ordinary equality equates true, 1 and 1.0. JSON retains the producer's distinct scalar types.
+        require(json.dumps(payload[name], sort_keys=True) == json.dumps(value, sort_keys=True),
+                "incorrect cross-device observation: " + name)
+
+
+def check_serial_owner_windows(windows):
+    """A serial controller cannot run two owner cases at once, even for different duties."""
+    chronological = sorted(windows, key=lambda w: w["start_ns"])
+    for before, after in zip(chronological, chronological[1:]):
+        require(before["process"] == after["process"] and before["end_ns"] < after["start_ns"],
+                "serial CUDA owner cases overlap or belong to different controllers")
+
+
+def cuda_switch_validation(
+    obligation, contract, evidence, entry, result, by_ref, spec_ref, job, identity, started, outcome_reasons, environment
+):
+    kind = obligation["kind"]
+    require(kind in CUDA_OWNER_DUTIES, "unknown serial GPU owner duty")
+    validator_id, owner_path, owner_hash, schema, cases, wrapper_schema = CUDA_OWNER_DUTIES[kind]
+    require(entry["id"] == validator_id and entry["kinds"] == [kind], "mismatched serial GPU validator")
+    require(job["profile"] == "cuda" and len(job["roles"]) == 1 and job["xdist_workers"] == 0, "serial CUDA owner job required")
+    role = job["roles"][0]
+    require(
+        role["role"] == "controller"
+        and role["observer"] == "work"
+        and role["cuda_policy"] == "real-work"
+        and role["torch_policy"] == "work"
+        and role["count"] == 1,
+        "real-work controller required",
+    )
+    require(
+        contract["roles"] == job["roles"]
+        and contract["obligation_kind"] == kind
+        and contract["required_cases"] == cases
+        and role["replacement_limit"] == 0
+        and obligation["required_cases"] == cases
+        and obligation["evidence_class"] == "real-cuda"
+        and obligation["minimum_devices"] == 2,
+        "exact CUDA switch case contract",
+    )
+    require(
+        obligation["validator"] == entry["validator"]
+        and obligation["contract"] in entry["contracts"]
+        and contract["witness_schema"] in entry["witness_schemas"]
+        and load(contract["witness_schema"]) == {"schema": schema},
+        "CUDA switch validator/schema binding",
+    )
+    expected_imports = cuda_switch_imports(Path(job["cwd"]), environment, owner_path)
+    owner_ref = ref(Path(job["cwd"]) / owner_path)
+    require(owner_ref["sha256"] == owner_hash, "unreviewed CUDA switch owner bytes")
+    require(len(job["devices"]) == 2, "two CUDA devices required")
+    reasons = list(outcome_reasons)
+    if result["exit_code"] != 0 or result["signal"] != 0:
+        reasons.append("ordinary successful exit required")
+    if len(evidence) != len(cases) or {load(reference)["case_id"] for reference in evidence} != set(cases):
+        reasons.append("exactly one observation per replay owner required")
+    payloads, producers = [], []
+    windows = {}
+    for reference in evidence:
+        item = load(reference, "obligation-evidence")
+        case = item["case_id"]
+        require(
+            case in cases
+            and item["obligation_kind"] == kind
+            and item["obligation_id"] == obligation["id"]
+            and not item["related_attempts"],
+            "CUDA switch evidence case or related attempts",
+        )
+        wrapper = load(item["payload"])
+        exact(wrapper, "schema report observation window", "CUDA owner payload")
+        require(wrapper["schema"] == wrapper_schema and item["payload"] in result["inventory"], "CUDA payload inventory")
+        outcome = next(row for row in result["outcomes"] if row["case_id"] == case)
+        require(wrapper["report"] in outcome["evidence"], "CUDA owner call report absent from case")
+        call = load(wrapper["report"])
+        start = by_ref[key(item["producer_process"])]
+        require(
+            call["case_id"] == case
+            and call["phase"] == "call"
+            and call["outcome"] == "passed"
+            and call["process"] == item["producer_process"]
+            and start["phase"] == "start"
+            and start["role"] == "controller",
+            "CUDA switch owner process/report binding",
+        )
+        end = [v for v in by_ref.values() if v["process_id"] == start["process_id"] and v["phase"] == "end"]
+        require(
+            len(end) == 1 and end[0]["cuda_observation"] == "initialized" and end[0]["torch_observation"] == "work",
+            "CUDA switch process end state",
+        )
+        require(all(origin in end[0]["imports"] for origin in expected_imports), "CUDA owner or runtime import origin missing")
+        sources = load(start["source_witness"], "source-witness")["inventory"]
+        require(owner_ref in sources, "owner source missing from candidate inventory")
+        if kind in ("cuda-cross-device", "cuda-async-completion", "post-poison-b6"):
+            require(all(row["reference"] in sources for row in expected_imports if row["name"].startswith("townlet.")),
+                    "cross-device product source missing from candidate inventory")
+        observed = wrapper["observation"]
+        physical = switch_physical_uuids(job["devices"])
+        if kind == "cuda-async-completion":
+            require(
+                ref(Path(job["cwd"]) / CROSS_OWNER_PATH)["sha256"] == CROSS_OWNER_SHA256
+                and ref(Path(job["cwd"]) / CROSS_OWNER_PATH) in sources,
+                "async dependency pin",
+            )
+            validate_async_observation(observed, case, start["identity"], physical)
+            first,last=observed["start_ns"],observed["end_ns"]
+        elif kind == "cuda-cross-device":
+            validate_cuda_cross_observation(observed, case, start["identity"], physical)
+            first, last = observed["start_ns"], observed["end_ns"]
+        elif kind == "post-poison-b6":
+            validate_b6_observation(observed, case, start["identity"], physical)
+            first, last = observed["start_ns"], observed["end_ns"]
+        else:
+            validate_cuda_switch_observation(observed, case, start["identity"], physical)
+            first, last = observed["observations"][0]["start_ns"], observed["observations"][-1]["end_ns"]
+        window = wrapper["window"]
+        exact(window, "case_id process ordinal start_ns end_ns", "CUDA switch call window")
+        require(
+            window["case_id"] == case and window["process"] == item["producer_process"]
+            and end[0]["identity"] == start["identity"]
+            and all(type(window[name]) is int for name in ("ordinal", "start_ns", "end_ns"))
+            and 0 <= window["ordinal"] < len(cases),
+            "CUDA switch call window identity or order",
+        )
+        require(
+            start["monotonic_ns"] < window["start_ns"] < first
+            and last < window["end_ns"] < end[0]["monotonic_ns"],
+            "switch outside measured call or producer lifetime",
+        )
+        if item["producer_process"] not in producers:
+            producers.append(item["producer_process"])
+        if case in windows:
+            require(windows[case] == window, "conflicting windows for the same switch call")
+        windows[case] = window
+        payloads.append(item["payload"])
+    require(len(producers) <= 1, "switch observations must share the serial controller")
+    ordered = sorted(windows.values(), key=lambda window: window["ordinal"])
+    for earlier, later in zip(ordered, ordered[1:]):
+        require(earlier["ordinal"] < later["ordinal"] and earlier["end_ns"] < later["start_ns"],
+                "overlapping or misordered serial switch calls")
+    return {
+        "schema": "bac-hardware-case-validator-receipt-v1",
+        "validator_id": validator_id,
+        "validator": entry["validator"],
+        "dependencies": entry["dependencies"],
+        "spec": spec_ref,
+        "job_id": job["id"],
+        "obligation_id": obligation["id"],
+        "contract": obligation["contract"],
+        "witness_schema": contract["witness_schema"],
+        "evidence_class": obligation["evidence_class"],
+        "cases": obligation["required_cases"],
+        "evidence": evidence,
+        "payloads": payloads,
+        "producer_processes": producers,
+        "related_attempts": [],
+        "validation_process": identity,
+        "start": started,
+        "end": utc(),
+        "verdict": "unsatisfied" if reasons else "satisfied",
+        "reasons": reasons,
+    }
+
+
+FRESH_OWNER_SHA256 = "5881f56f76c08ed0491b760923db645b6eb2d1d8a31b8b184672f8d561ea6d1b"
+FRESH_CHILD_SHA256 = "96fe1fa732eb67cdb86913030d0de53377951a9b4d5517449fd69aa700c7e071"
+
+
+def fresh_phases(phases, order, transitions, lo, hi):
+    require(type(phases) is dict and set(phases) == set(order), "fresh exact phase names")
+    previous = lo
+    for name, (before, after) in zip(order, transitions, strict=True):
+        phase = phases[name]
+        exact(phase, "start_ns end_ns initialized_before initialized_after cuda_calls completed resolutions", "fresh phase")
+        require(
+            previous < uint(phase["start_ns"], "fresh phase start") < uint(phase["end_ns"], "fresh phase end") < hi,
+            "fresh ordered phase bounds",
+        )
+        previous = phase["end_ns"]
+        require(phase["initialized_before"] is before and phase["initialized_after"] is after, "fresh initialization transition")
+        calls = phase["cuda_calls"]
+        require(
+            type(calls) is dict
+            and len(calls) <= 256
+            and all(
+                type(k) is str and len(k) <= 128 and k.startswith(("torch.cuda.", "native._cuda_")) and type(v) is int and 0 < v <= 32
+                for k, v in calls.items()
+            ),
+            "fresh CUDA call profile",
+        )
+        require(sum(calls.values()) <= 256, "bounded CUDA call profile")
+        native_limits = {
+            "native._cuda_synchronize": 1,
+            "native._cuda_exchangeDevice": 1,
+            "native._cuda_init": 1,
+            "native._cuda_maybeExchangeDevice": 1,
+            "native._cuda_isInBadFork": 8,
+            "native._cuda_getArchFlags": 2,
+            "native._cuda_getDevice": 1,
+            "native._cuda_setDevice": 1,
+        }
+        require(
+            all(key in native_limits and count <= native_limits[key] for key, count in calls.items() if key.startswith("native.")),
+            "bounded native CUDA call profile",
+        )
+        require(type(phase["completed"]) is list and type(phase["resolutions"]) is list, "CUDA observation arrays")
+        require(len(phase["completed"]) == calls.get("native._cuda_synchronize", 0), "actual native synchronization completions")
+        if name == "warm-setup" or not after:
+            require(not phase["completed"] and not phase["resolutions"], "unexpected device work during setup")
+        require(
+            calls.get("torch.cuda.init", 0) == calls.get("native._cuda_init", 0) == int(after and not before),
+            "fresh exactly one initialization on transition",
+        )
+        if not after:
+            require(not calls, "fresh CPU or empty-owner touched CUDA")
+        elif name in ("first-resolution", "ready-resolution"):
+            require(calls.get("torch.cuda.device_count", 0) > 0, "fresh device resolution lacks runtime inventory")
+        elif name != "warm-setup":
+            require(calls.get("torch.cuda.synchronize", 0) > 0, "fresh replay operation lacks completion synchronization")
+
+
+def fresh_equal(left, right):
+    # Wire numbers and booleans have different meaning, despite Python's True == 1.
+    return json.dumps(left, sort_keys=True, allow_nan=False) == json.dumps(right, sort_keys=True, allow_nan=False)
+
+
+def replay_fixture_rows(family):
+    flat = family in ("flat", "per")
+    if flat:
+        rows = dict(
+            observations=[[1.0, 2.0], [3.0, 4.0], [5.0, 6.0], [7.0, 8.0]],
+            actions=[0, 1, 0, 1],
+            rewards=[10.0, 20.0, 30.0, 40.0],
+            next_observations=[[1.5, 2.5], [3.5, 4.5], [5.5, 6.5], [7.5, 8.5]],
+            dones=[False, False, False, True],
+            next_action_masks=[[True, False], [False, True], [True, True], [False, False]],
+            rewards_extrinsic=[1.0, 2.0, 3.0, 4.0],
+            rewards_intrinsic=None,
+            rewards_shaping=[0.5] * 4,
+        )
+    else:
+        rows = dict(
+            observations=[[1.0], [2.0], [3.0]],
+            actions=[0, 1, 0],
+            rewards=[1.0, 2.0, 3.0],
+            next_observations=[[2.0], [3.0], [4.0]],
+            dones=[False, False, True],
+            next_action_masks=[[True, True]] * 3,
+            rewards_extrinsic=None,
+            rewards_intrinsic=None,
+            rewards_shaping=None,
+        )
+    n = len(rows["actions"])
+    rows["legality_recorded"] = [True] * n
+    for name in ("rewards_extrinsic", "rewards_intrinsic", "rewards_shaping"):
+        rows[name + "_present"] = [rows[name] is not None] * n
+    return rows
+
+
+def replay_tensor_fields(values, target):
+    fields = {}
+    for name, data in values.items():
+        if data is None:
+            fields[name] = None
+            continue
+        dims = []
+        item = data
+        while type(item) is list:
+            dims.append(len(item))
+            item = item[0]
+        dtype = {bool: "bool", int: "int64", float: "float64" if name == "weights" else "float32"}[type(item)]
+        fields[name] = dict(device=target, dtype="torch." + dtype, shape=dims, values=data)
+    return fields
+
+
+def replay_fixture_storage(family, target):
+    rows = replay_fixture_rows(family)
+    if family in ("flat", "per"):
+        rows["rewards_intrinsic"] = [0.0] * 4
+    else:
+        rows = {k: v for k, v in rows.items() if not k.endswith("_present")}
+        rows["transition_ids"] = [0, 1, 2]
+    return dict(device=target, rows=rows["observations"], fields=replay_tensor_fields(rows, target))
+
+
+def replay_fixture_sample(family, target, indices):
+    rows = replay_fixture_rows(family)
+    flat = family in ("flat", "per")
+    columns = {}
+    for name, data in rows.items():
+        if data is None:
+            columns[name] = None
+        else:
+            selected = [data[i] for i in indices]
+            columns[name] = selected if flat else [selected]
+    units = list(indices) if flat else [indices[1] if family == "sequence" else indices[0]]
+    weights = [1.0] * len(units)
+    columns.update(unit_ids=units, weights=weights, lengths=[1, 1] if flat else [2], loss_mask=[True, True] if flat else [[True, True]])
+    modes = {
+        "flat": "uniform_without_replacement",
+        "per": "successive_without_replacement",
+        "sequence-per": "successive_without_replacement",
+        "sequence": "legacy_episode_length_with_replacement",
+    }
+    rules = {
+        "flat": "unit_weights",
+        "per": "successive_conditional_residual_v1",
+        "sequence": "uniform",
+        "sequence-per": "successive_conditional_residual_v1",
+    }
+    receipt = dict(
+        indices=units,
+        weights=weights,
+        population_size=4 if flat else 2,
+        conditional_draw_probabilities=[0.25, 1 / 3] if flat else [0.5],
+        mode=modes[family],
+        objective_unit="transition" if flat else "window",
+        weight_rule=rules[family],
+    )
+    return dict(
+        device=target,
+        fields=replay_tensor_fields(columns, target),
+        receipt=receipt,
+        values=columns["observations"],
+        rewards=columns["rewards"],
+        masks=columns["next_action_masks"],
+    )
+
+
+def validate_replay_fixture(details, family, target):
+    expected = replay_fixture_storage(family, target)
+    for name in ("stored", "installed"):
+        if name in details:
+            require(fresh_equal(details[name], expected), "replay retained semantic fields and device")
+    options = [(i, j) for i in range(4) for j in range(4) if i != j] if family in ("flat", "per") else [(0, 1), (1, 2)]
+    require(
+        any(fresh_equal(details["sample"], replay_fixture_sample(family, target, ids)) for ids in options),
+        "replay batch or sampling receipt changed",
+    )
+
+
+def fresh_h1(details, family, selector, direction, physical, lo, hi):
+    gpu = selector != "cpu"
+    fields = ["phases", "installed", "sample"]
+    if direction == "store":
+        fields.append("stored")
+    if gpu:
+        fields.append("device_uuid")
+    exact(details, " ".join(fields), "fresh H1 observation")
+    order = (["empty-owner", "store-first", "serialize"] if direction == "store" else ["cpu-source", "empty-owner"]) + [
+        "prepare",
+        "install",
+        "sample",
+    ]
+    first = "store-first" if direction == "store" else "prepare"
+    transitions = [(gpu and i > order.index(first), gpu and i >= order.index(first)) for i in range(len(order))]
+    fresh_phases(details["phases"], order, transitions, lo, hi)
+    target = "cuda:0" if selector == "cuda" else selector
+    if gpu:
+        require(
+            type(details["device_uuid"]) is str and "GPU-" + details["device_uuid"].removeprefix("GPU-") == physical[int(target[-1])],
+            "fresh H1 physical device mismatch",
+        )
+    for name, (_, active) in zip(order, transitions, strict=True):
+        phase = details["phases"][name]
+        index = int(target[-1]) if gpu else None
+        require(fresh_equal(phase["completed"], [index] if active else []), "fresh actual native completion device")
+        if active:
+            require(len(phase["resolutions"]) == (2 if name == "sample" else 1), "fresh exact resolver return count")
+            for resolution in phase["resolutions"]:
+                require(
+                    any(
+                        fresh_equal(resolution, dict(selector=s, result=index, initialized=True, count=len(physical)))
+                        for s in (selector, target)
+                    ),
+                    "fresh actual replay resolution device",
+                )
+    validate_replay_fixture(details, family, target)
+
+
+def fresh_h2(details, warm, physical, lo, hi):
+    fields = (
+        "phases prior_currency after_first_currency before_second_currency after_second_currency prior_operation_revision "
+        "after_first_revision before_second_revision after_second_revision before after expected_continuations actual_continuations "
+        "first_currency_delta first_operation_revision_delta second_token_valid existing_cuda_state_at_entry device_uuids"
+    )
+    exact(details, fields + ("" if warm else " first_token_refusal"), "fresh H2 observation")
+    order = (["warm-setup"] if warm else []) + ["first-resolution", "ready-resolution"]
+    fresh_phases(details["phases"], order, [(False, True)] + [(True, True)] * (len(order) - 1), lo, hi)
+    for name in ("first-resolution", "ready-resolution"):
+        phase = details["phases"][name]
+        require(
+            not phase["completed"]
+            and fresh_equal(phase["resolutions"], [dict(selector="cuda:1", result=1, initialized=True, count=len(physical))]),
+            "fresh actual core resolver device",
+        )
+    for name in (
+        "prior_currency",
+        "after_first_currency",
+        "before_second_currency",
+        "after_second_currency",
+        "prior_operation_revision",
+        "after_first_revision",
+        "before_second_revision",
+        "after_second_revision",
+        "first_currency_delta",
+        "first_operation_revision_delta",
+    ):
+        uint(details[name], "fresh H2 " + name)
+    delta = int(not warm)
+    require(
+        details["first_currency_delta"] == delta
+        and details["after_first_currency"] == details["prior_currency"] + delta
+        and details["before_second_currency"] == details["after_second_currency"]
+        and details["before_second_currency"] >= details["after_first_currency"]
+        and details["first_operation_revision_delta"] == 0
+        and details["prior_operation_revision"] == details["after_first_revision"]
+        and details["before_second_revision"] == details["after_second_revision"]
+        and details["before_second_revision"] >= details["after_first_revision"]
+        and details["second_token_valid"] is True
+        and details["existing_cuda_state_at_entry"] is warm,
+        "fresh H2 token currency/revision",
+    )
+    if not warm:
+        require(type(details["first_token_refusal"]) is str and "stale" in details["first_token_refusal"], "fresh stale token refusal")
+    keys = {"python", "numpy", "cpu"} | ({"cuda:0", "cuda:1"} if warm else set())
+    for name in ("before", "after", "expected_continuations", "actual_continuations"):
+        require(type(details[name]) is dict and set(details[name]) == keys, "fresh H2 RNG domains")
+    require(
+        all(type(v) is str and re.fullmatch(r"[0-9a-f]{64}", v) for v in details["before"].values())
+        and details["before"] == details["after"],
+        "fresh H2 RNG state conservation",
+    )
+    expected = details["expected_continuations"]
+    for k in keys:
+        values = [expected[k]] if k in ("python", "numpy") else expected[k]
+        require(
+            type(values) is list
+            and len(values) == (1 if k in ("python", "numpy") else 6)
+            and all(type(v) is float and 0 <= v < 1 for v in values),
+            "fresh H2 RNG continuation shape",
+        )
+    require(fresh_equal(expected, details["actual_continuations"]), "fresh H2 actual RNG continuation mismatch")
+    uuids = details["device_uuids"]
+    require(
+        type(uuids) is list and all(type(v) is str for v in uuids) and ["GPU-" + v.removeprefix("GPU-") for v in uuids] == physical,
+        "fresh H2 physical device mapping",
+    )
+
+
+def check_child_origins(observed, end, root, environment):
+    torch_dep = [v for v in environment["dependencies"] if v["name"] == "torch"]
+    require(
+        len(torch_dep) == 1
+        and environment["torch_build"]["state"] == "measured"
+        and type(observed["torch_version"]) is str
+        and bool(observed["torch_version"])
+        and observed["torch_version"] == environment["torch_build"]["value"],
+        "fresh child actual torch version",
+    )
+    origins = [{"name": v["name"], "reference": v["reference"]} for v in environment["dependencies"] if v["name"] in ("numpy", "torch")]
+    require(len(origins) == 2, "fresh Torch/NumPy dependency origins")
+    helper = ref(root / "tools/bac_hardware/replay_cuda_observations.py")
+    require(
+        helper["sha256"] == "90e7ab6c931976813d7b5b07fbc78b2412edd2070ea8aeabda72a621d0c287b7", "fresh measurement helper source mismatch"
+    )
+    origins.append({"name": "replay_cuda_observations", "reference": helper})
+    for module in (
+        "townlet.exploration.rng_custody",
+        "townlet.training.replay_buffer",
+        "townlet.training.prioritized_replay_buffer",
+        "townlet.training.sequential_replay_buffer",
+        "townlet.training.replay_contract",
+        "townlet.training.state",
+    ):
+        origins.append({"name": module, "reference": ref(root / "src" / (module.replace(".", "/") + ".py"))})
+    for module in ("test_replay_cuda_producer", "test_replay_rng_custody", "test_rng_cuda_admission"):
+        origins.append({"name": module, "reference": ref(root / "tests/test_townlet/regressions/bac" / (module + ".py"))})
+    require(all(o in end["imports"] for o in origins), "fresh child actual runtime and fixture imports")
+
+
+def rng_streams(physical, initialized):
+    return {"python", "numpy", "cpu"} | ({f"cuda:{i}" for i in range(len(physical))} if initialized else set())
+
+
+def check_rng_values(values, streams, hashes):
+    require(type(values) is dict and set(values) == streams, "indexed RNG stream inventory")
+    for name, value in values.items():
+        if hashes:
+            require(type(value) is str and re.fullmatch("[0-9a-f]{64}", value), "indexed RNG state digest")
+        else:
+            scalar = name in ("python", "numpy")
+            draws = [value] if scalar else value
+            require(
+                type(draws) is list and len(draws) == (1 if scalar else 6) and all(type(v) is float and 0 <= v < 1 for v in draws),
+                "indexed RNG continuation values",
+            )
+
+
+def indexed_core(details, warm, index, physical, lo, hi):
+    exact(details, "phases accounting before after predicted actual existing_cuda_state_at_entry", "indexed core observation")
+    order = (["warm-setup"] if warm else []) + ["first-resolution", "ready-resolution"]
+    fresh_phases(details["phases"], order, [(False, True)] + [(True, True)] * (len(order) - 1), lo, hi)
+    require(
+        details["existing_cuda_state_at_entry"] is warm and type(details["accounting"]) is list and len(details["accounting"]) == 2,
+        "indexed core setup",
+    )
+    previous = None
+    for i, name in enumerate(("first-resolution", "ready-resolution")):
+        phase = details["phases"][name]
+        require(
+            not phase["completed"]
+            and fresh_equal(phase["resolutions"], [dict(selector=f"cuda:{index}", result=index, initialized=True, count=len(physical))]),
+            "indexed actual resolver device",
+        )
+        row = details["accounting"][i]
+        exact(row, "stage entry exit token resolved actual_current", "indexed core accounting")
+        first_cold = i == 0 and not warm
+        require(
+            type(row["entry"]) is list and len(row["entry"]) == 2 and all(type(v) is int and v >= 0 for v in row["entry"]),
+            "indexed core starting currency",
+        )
+        currency, revision = row["entry"]
+        require(
+            row["stage"] == name
+            and fresh_equal(row["exit"], [currency + int(first_cold), revision])
+            and row["token"] == ("stale" if first_cold else "valid")
+            and fresh_equal(row["resolved"], index)
+            and fresh_equal(row["actual_current"], 0),
+            "indexed currentness and selection",
+        )
+        require(previous is None or (currency >= previous[0] and revision >= previous[1]), "indexed core clock regression")
+        previous = row["exit"]
+    streams = rng_streams(physical, warm)
+    check_rng_values(details["before"], streams, True)
+    check_rng_values(details["predicted"], streams, False)
+    require(
+        fresh_equal(details["before"], details["after"]) and fresh_equal(details["predicted"], details["actual"]),
+        "indexed core RNG preservation",
+    )
+
+
+def indexed_snapshot(value, streams, private):
+    exact(value, "states next owned", "indexed RNG snapshot")
+    check_rng_values(value["states"], streams, True)
+    check_rng_values(value["next"], streams, False)
+    if private:
+        exact(value["owned"], "state next", "indexed owner RNG")
+        check_rng_values({"owned": value["owned"]["state"]}, {"owned"}, True)
+        check_rng_values({"owned": value["owned"]["next"]}, {"owned"}, False)
+    else:
+        require(value["owned"] is None, "unexpected owned RNG")
+
+
+def indexed_cuda_returns(row, index):
+    events = row["events"]
+    require(type(events) is list and 2 <= len(events) <= 257, "indexed CUDA event count")
+    last_ns = row["start_ns"]
+    for position, event in enumerate(events):
+        require(type(event) is list and len(event) == 3, "indexed CUDA return record")
+        returned_ns, source, devices = event
+        require(last_ns < uint(returned_ns, "indexed CUDA return") < row["end_ns"], "indexed CUDA return chronology")
+        require(type(source) is str and len(source) <= 128 and fresh_equal(devices, [index]), "indexed operation source/device")
+        if position == len(events) - 1:
+            require(source == "torch._C._cuda_synchronize", "indexed completion must cover the last dispatch")
+        else:
+            require(source.startswith("aten."), "indexed unexpected non-dispatch return")
+        last_ns = returned_ns
+
+
+def indexed_replay(details, family, index, physical, lo, hi):
+    exact(details, "phases work stored installed sample member_before member_after selector actual_next owned_next", "indexed replay")
+    fresh_phases(details["phases"], ["empty-owner", "warm-setup"], [(False, False), (False, True)], lo, hi)
+    phases = ("store", "serialize", "prepare", "install", "sample")
+    require(type(details["work"]) is dict and set(details["work"]) == set(phases), "indexed operation coverage")
+    previous = None
+    prev_end = details["phases"]["warm-setup"]["end_ns"]
+    target = f"cuda:{index}"
+    private = family == "sequence-per"
+    require(
+        details["member_before"] == [] and fresh_equal(details["member_after"], [index]) and details["selector"] == target,
+        "indexed replay membership",
+    )
+    streams = rng_streams(physical, True)
+    for name in phases:
+        row = details["work"][name]
+        exact(row, "before after events resolutions selected_before selected_after start_ns end_ns", "indexed phase")
+        require(
+            prev_end < uint(row["start_ns"], "indexed phase start") < uint(row["end_ns"], "indexed phase end") < hi,
+            "indexed phase chronology",
+        )
+        prev_end = row["end_ns"]
+        require(
+            fresh_equal(row["selected_before"], 0) and fresh_equal(row["selected_after"], 0),
+            "indexed real completion and selection",
+        )
+        resolution = dict(selector=target, result=index, initialized=True, count=len(physical))
+        require(fresh_equal(row["resolutions"], [resolution] * (2 if name == "sample" else 1)), "indexed exact resolver count and device")
+        indexed_cuda_returns(row, index)
+        before, after = row["before"], row["after"]
+        indexed_snapshot(before, streams, private)
+        indexed_snapshot(after, streams, private)
+        require(previous is None or fresh_equal(previous, before), "indexed stream continuity across phases")
+        expected = (
+            {"flat": {target}, "per": {"numpy"}, "sequence": {"python"}, "sequence-per": set()}[family] if name == "sample" else set()
+        )
+        for field in ("states", "next"):
+            require({k for k in streams if before[field][k] != after[field][k]} == expected, "indexed exact ambient changes")
+        if private:
+            for field in ("state", "next"):
+                require((before["owned"][field] != after["owned"][field]) == (name == "sample"), "indexed owned RNG changes")
+        previous = after
+    require(
+        fresh_equal(previous["next"], details["actual_next"])
+        and fresh_equal(previous["owned"]["next"] if private else None, details["owned_next"]),
+        "indexed actual continuations",
+    )
+    validate_replay_fixture(details, family, target)
+
+
+def validate_indexed_observation(observed, tag, child, end, physical, root, environment, job_seed):
+    exact(
+        observed,
+        'schema launch child_start identity torch_version visible tag layout workload target current physical '
+        'target_uuid seed start_ns end_ns details',
+        "indexed child observation",
+    )
+    layout, workload = tag.split("-", 1)
+    index = 0 if layout == "single" else 1
+    require(
+        (layout in ("single", "dual") and workload in ("flat", "per", "sequence", "sequence-per", "fresh", "already-initialized"))
+        and observed["schema"] == "bac-hardware-cuda-indexed-rng-observation-v1"
+        and observed["tag"] == tag
+        and observed["layout"] == layout
+        and observed["workload"] == workload
+        and fresh_equal(observed["target"], index)
+        and fresh_equal(observed["current"], 0)
+        and len(physical) == len(job_seed["cuda"]) == index + 1
+        and observed["physical"] == physical
+        and observed["visible"] == ",".join(physical)
+        and observed["target_uuid"] == physical[index]
+        and observed["identity"] == child["identity"]
+        and fresh_equal(observed["seed"], job_seed)
+        and end["cuda_observation"] == "initialized",
+        "indexed process/layout/device binding",
+    )
+    check_child_origins(observed, end, root, environment)
+    for name, sha in (
+        ("child_cuda_fresh_init", FRESH_CHILD_SHA256),
+        ("owner_cuda_fresh_init", FRESH_OWNER_SHA256),
+        ("owner_cuda_nondefault_rng", INDEXED_OWNER_SHA256),
+    ):
+        origin = ref(root / "tools/bac_hardware" / (name + ".py"))
+        require(origin["sha256"] == sha and {"name": name, "reference": origin} in end["imports"], "indexed shared owner source binding")
+    lo, hi = uint(observed["start_ns"], "indexed start"), uint(observed["end_ns"], "indexed end")
+    require(child["monotonic_ns"] < lo < hi < end["monotonic_ns"], "indexed child observation lifetime")
+    if workload in ("fresh", "already-initialized"):
+        indexed_core(observed["details"], workload == "already-initialized", index, physical, lo, hi)
+    else:
+        indexed_replay(observed["details"], workload, index, physical, lo, hi)
+
+
+def validate_cuda_fresh_observation(observed, tag, child, end, physical, root, environment, job_seed):
+    exact(
+        observed,
+        "schema launch child_start identity torch_version visible tag family selector direction seed start_ns end_ns details",
+        "fresh child observation",
+    )
+    require(
+        observed["schema"] == FRESH_SCHEMA
+        and observed["identity"] == child["identity"]
+        and observed["tag"] == tag
+        and observed["visible"] == ",".join(physical)
+        and fresh_equal(observed["seed"], job_seed)
+        and len(job_seed["cuda"]) == 2,
+        "fresh child observation binding",
+    )
+    check_child_origins(observed, end, root, environment)
+    lo, hi = uint(observed["start_ns"], "fresh observation start"), uint(observed["end_ns"], "fresh observation end")
+    require(child["monotonic_ns"] < lo < hi < end["monotonic_ns"], "fresh observation outside child lifetime")
+    family, selector, direction = observed["family"], observed["selector"], observed["direction"]
+    spelling = "cuda1" if selector == "cuda:1" else selector
+    require(
+        selector in ("cpu", "cuda", "cuda:1")
+        and (
+            (family in SWITCH_FAMILIES and direction in ("store", "prepare"))
+            or (family == "core" and direction in ("fresh", "already-initialized"))
+        )
+        and tag == f"{family}-{spelling}-{direction}",
+        "fresh case family, selector and direction",
+    )
+    require(end["cuda_observation"] == ("uninitialized" if selector == "cpu" else "initialized"), "fresh child terminal CUDA state")
+    if family == "core":
+        fresh_h2(observed["details"], direction == "already-initialized", physical, lo, hi)
+    else:
+        fresh_h1(observed["details"], family, selector, direction, physical, lo, hi)
+
+
+FRESH_OWNER_PATH = "tools/bac_hardware/owner_cuda_fresh_init.py"
+FRESH_CHILD_PATH = "tools/bac_hardware/child_cuda_fresh_init.py"
+FRESH_SCHEMA = "bac-hardware-cuda-fresh-observation-v1"
+FRESH_TAGS = [
+    f"{family}-{selector}-{first}" for family in SWITCH_FAMILIES for selector in ("cpu", "cuda", "cuda1") for first in ("store", "prepare")
+] + ["core-cuda1-fresh", "core-cuda1-already-initialized"]
+FRESH_CASES = {f"{FRESH_OWNER_PATH}::test_cuda_fresh_init[{tag}]": tag for tag in FRESH_TAGS}
+
+
+FRESH_GROUPS = {
+    group: [
+        case
+        for case, tag in FRESH_CASES.items()
+        if tag in (f"{group}-store", f"{group}-prepare", f"{group}-fresh", f"{group}-already-initialized")
+    ]
+    for group in [f"{family}-{selector}" for family in SWITCH_FAMILIES for selector in ("cpu", "cuda", "cuda1")] + ["core-cuda1"]
+}
+
+
+INDEXED_OWNER_PATH = "tools/bac_hardware/owner_cuda_nondefault_rng.py"
+INDEXED_CHILD_PATH = "tools/bac_hardware/child_cuda_nondefault_rng.py"
+INDEXED_OWNER_SHA256 = "b5705fe69dfc0058af450c220429731d8a6b5af5bc3813e4043363ae7acca0e7"
+INDEXED_CHILD_SHA256 = "3a21f443258c452a3180c36c2f8f1e795323be9d3f326c5dfcf1e1285b8258fa"
+INDEXED_GROUPS = {
+    f"rng-{layout}-{suite}": [f"{INDEXED_OWNER_PATH}::test_cuda_nondefault_rng[{layout}-{w}]" for w in workloads]
+    for layout in ("single", "dual")
+    for suite, workloads in (
+        ("flat", ("flat", "per")),
+        ("recurrent", ("sequence", "sequence-per")),
+        ("core", ("fresh", "already-initialized")),
+    )
+}
+INDEXED_CASES = {case: case.split("[", 1)[1][:-1] for cases in INDEXED_GROUPS.values() for case in cases}
+
+
+
+def fault_groups():
+    groups = {}
+    for family in ("flat", "per", "sequence", "sequence-per"):
+        for mode, routes in (("invalid", ("invalid-fresh", "invalid-ready")), ("poison", ("init-after-real", "current-after-real"))):
+            groups[f"fault-h9-{family}-{mode}"] = [("h9", family, route) for route in routes]
+    for route in ("local", "operation"):
+        for scenario in ("clean", "body", "same"):
+            groups[f"fault-h10-{route}-{scenario}"] = [("h10", family, route, scenario) for family in ("flat", "per")]
+    return groups
+
+
+FAULT_OWNER_PATH = "tools/bac_hardware/owner_cuda_injected_failures.py"
+FAULT_CHILD_PATH = "tools/bac_hardware/child_cuda_injected_failures.py"
+FAULT_TAGS = {"-".join(case): case for cases in fault_groups().values() for case in cases}
+FAULT_GROUPS = {
+    g: [FAULT_OWNER_PATH + "::test_cuda_injected_failures[" + "-".join(c) + "]" for c in cases] for g, cases in fault_groups().items()
+}
+FAULT_CASES = {node: node.split("[", 1)[1][:-1] for nodes in FAULT_GROUPS.values() for node in nodes}
+FAULT_OWNER_SHA256 = "bff75b98269fcc35dd871c2eeed12feefbd245a618de4b80efb31f1b4b601a83"
+FAULT_CHILD_SHA256 = "66139c356477f2a09728ace46ae84b15aff402645de0275ff7d0e33cea5ceb46"
+FAULT_QUARANTINE_SHA256 = "23d9a2fc350c441b235f54c883bf62323d772d69f0bf51432a43dfe7ba7a03ec"
+
+
+def fault_h9(details, family, route, physical, lo, hi):
+    exact(
+        details,
+        "family route before after after_public_checks rng_before rng_after next_before next_after "
+        "start_ns end_ns selector native_returns delegations exception injected_identity first_poison public_checks",
+        "H9 child data",
+    )
+    warm = route in ("invalid-ready", "current-after-real")
+    fault = route in ("init-after-real", "current-after-real")
+    require(
+        details["family"] == family and details["route"] == route and details["selector"] == ("cuda" if fault else "cuda:9"),
+        "H9 case identity",
+    )
+    start, end = uint(details["start_ns"], "H9 phase start"), uint(details["end_ns"], "H9 phase end")
+    require(lo < start < end < hi, "H9 admission scope")
+    for name in ("before", "after"):
+        state = details[name]
+        exact(state, "native_initialized status currency ready owner_revision member_devices retained", "H9 public owner state")
+        require(
+            fresh_equal(state["retained"], replay_fixture_storage(family, "cpu")) and state["member_devices"] == [],
+            "H9 unpublished owner state",
+        )
+        for counter in ("owner_revision", "currency"):
+            uint(state[counter], "H9 counter")
+    before, after = details["before"], details["after"]
+    require(
+        fresh_equal(before["status"], [1, 2, False])
+        and fresh_equal(after["status"], [1, 2, fault])
+        and before["native_initialized"] is warm
+        and after["native_initialized"] is True
+        and before["ready"] is False
+        and after["ready"] is (not fault)
+        and before["currency"] == 0
+        and after["currency"] == int(not warm)
+        and before["owner_revision"] == after["owner_revision"] == 1
+        and fresh_equal(
+            dict(after, status=[1, 2 + int(not fault), fault], currency=after["currency"] + int(not warm and not fault)),
+            details["after_public_checks"],
+        ),
+        "H9 currency, owner and poison accounting",
+    )
+    streams = rng_streams(physical, warm)
+    check_rng_values(details["rng_before"], streams, True)
+    check_rng_values(details["next_before"], streams, False)
+    require(
+        fresh_equal(details["rng_before"], details["rng_after"]) and fresh_equal(details["next_before"], details["next_after"]),
+        "H9 draw-free refusal",
+    )
+    error = details["exception"]
+    exact(error, "type message identity ns", "H9 primary exception")
+    require(
+        uint(error["identity"], "H9 exception identity") > 0 and start < uint(error["ns"], "H9 exception timestamp") < end,
+        "H9 exception lifetime",
+    )
+    native, delegations = details["native_returns"], details["delegations"]
+    require(
+        type(native) is list and type(delegations) is list and len(native) == len(delegations) == int(route != "invalid-ready"),
+        "H9 real delegation count",
+    )
+    if native:
+        native, delegation = native[0], delegations[0]
+        exact(native, "source ns", "H9 native return")
+        exact(delegation, "source value initialized ns", "H9 delegated return")
+        current = route == "current-after-real"
+        require(
+            native["source"] == ("native._cuda_getDevice" if current else "native._cuda_init")
+            and delegation["source"] == ("current_device" if current else "init")
+            and delegation["initialized"] is True
+            and fresh_equal(delegation["value"], 0 if current else None)
+            and start < uint(native["ns"], "H9 native return") < uint(delegation["ns"], "H9 delegated return") < error["ns"],
+            "H9 native action before fault",
+        )
+    checks = details["public_checks"]
+    if fault:
+        require(
+            error["type"] == "RuntimeError"
+            and error["message"] == "injected after delegated CUDA " + route
+            and fresh_equal(error["identity"], details["injected_identity"])
+            and fresh_equal(error["identity"], details["first_poison"]),
+            "H9 exact injected primary/poison identity",
+        )
+        require(
+            fresh_equal(
+                checks,
+                {
+                    name: dict(cause=error["identity"], message="Ambient RNG domain is poisoned after failed restoration")
+                    for name in ("sample", "new_prepare", "old_install", "token")
+                },
+            ),
+            "H9 public poison refusal identity",
+        )
+    else:
+        require(
+            error["type"] == "ValueError"
+            and error["message"] == "CUDA device index is outside initialized runtime inventory"
+            and details["injected_identity"] is details["first_poison"] is None
+            and checks == {"token": "current" if warm else "RNG preparation is stale after intervening nested work"},
+            "H9 clean index refusal and token status",
+        )
+
+
+def fault_h10_dispatches(family, route, scenario):
+    """Expected PyTorch 2.11.0+cu130 dispatches on the declared two-device fixture."""
+
+    def ops(device, *names):
+        return [("aten." + name, device) for name in names]
+
+    if route == "local":
+        if scenario != "clean":
+            return ops([0], "slice.Tensor")
+        columns = ([0],) * 9 + ([1],) + ([0],) * 3
+        methods = (
+            ("slice.Tensor", "slice.Tensor", "cat.default", "detach.default", "_to_copy.default")
+            if family == "flat"
+            else ("slice.Tensor", "detach.default", "_to_copy.default")
+        )
+        return [pair for device in columns for pair in ops(device, *methods)]
+    if family == "flat":
+        prefix = ops([0], "randperm.default", "slice.Tensor")
+        if scenario != "clean":
+            return prefix
+        take = ("index.Tensor", "clone.default")
+        return prefix + ops([0], *(take * 5), "ones.default", *take) + ops([0, 1], "_to_copy.default") + ops([1], *take)
+    if scenario != "clean":
+        return ops([0], "_to_copy.default", "index.Tensor")
+    return (
+        ops([0], "_to_copy.default", *(("index.Tensor",) * 5), "_to_copy.default", "index.Tensor")
+        + ops([0, 1], "_to_copy.default")
+        + ops([1], "index.Tensor")
+    )
+
+
+def fault_h10(details, family, route, scenario, physical, child, lo, hi):
+    exact(
+        details,
+        "exception_ids body_id first_id second_id poison_id result_count family route scenario events exceptions "
+        "retained revision poison refusal physical pid birth start_ns end_ns",
+        "H10 public result",
+    )
+    require(
+        details["family"] == family
+        and details["route"] == route
+        and details["scenario"] == scenario
+        and details["physical"] == physical
+        and details["pid"] == child["identity"]["pid"]
+        and details["birth"] == child["identity"]["start_identity"],
+        "H10 physical child binding",
+    )
+    start, end = uint(details["start_ns"], "H10 start"), uint(details["end_ns"], "H10 end")
+    require(lo < start < end < hi, "H10 operation scope")
+    body, first, second = details["body_id"], details["first_id"], details["second_id"]
+    require(
+        uint(first, "H10 first exception") > 0
+        and uint(second, "H10 second exception") > 0
+        and first != second
+        and fresh_equal(first, details["poison_id"]),
+        "H10 retained first poison",
+    )
+    require(
+        (body is None if scenario == "clean" else uint(body, "H10 body exception") > 0)
+        and (scenario != "same" or body == first)
+        and (scenario != "body" or (body != first and body != second)),
+        "H10 distinct body/cleanup identities",
+    )
+    expected_ids = ([body] if scenario == "body" else []) + [first, second]
+    expected_messages = (["body after actual tensor operation"] if scenario == "body" else []) + [
+        "body after actual tensor operation" if scenario == "same" else "first cleanup following physical completion",
+        "second cleanup following physical completion",
+    ]
+    require(
+        fresh_equal(details["exception_ids"], expected_ids)
+        and details["exceptions"] == expected_messages
+        and details["poison"] == expected_messages[-2],
+        "H10 ordered exception inventory",
+    )
+    require(
+        fresh_equal(details["result_count"], 0)
+        and fresh_equal(details["retained"], [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0], [7.0, 8.0]])
+        and type(details["revision"]) is list
+        and len(details["revision"]) == 2
+        and uint(details["revision"][0], "H10 original owner revision") == 1
+        and uint(details["revision"][1], "H10 terminal owner revision") == details["revision"][0] + 1 + int(route == "operation")
+        and details["refusal"] == "Replay owner is quarantined after uncertain publication",
+        "H10 owner exclusion and no publication",
+    )
+    events = details["events"]
+    require(type(events) is list and 1 <= len(events) <= 512, "H10 bounded event inventory")
+    planned = fault_h10_dispatches(family, route, scenario)
+    require(
+        len(events) > len(planned)
+        and fresh_equal([(event.get("op"), event.get("devices")) for event in events[: len(planned)]], planned)
+        and all(event.get("event") == "dispatch" for event in events[: len(planned)])
+        and all(event.get("event") != "dispatch" for event in events[len(planned) :]),
+        "H10 exact public operation dispatches and completion boundary",
+    )
+    previous = start
+    worker = set()
+    peer = set()
+    essential = []
+    dispatched = set()
+    synced = set()
+    native = []
+    wrapped = []
+    for event in events:
+        name = event["event"]
+        extra = {
+            "dispatch": "op devices",
+            "body-failure": "",
+            "competitor-enter": "",
+            "native-sync": "device locked",
+            "sync": "device marker locked",
+            "completion-marker": "failed locked",
+            "quarantined": "healthy",
+            "competitor-acquired": "healthy",
+        }
+        require(name in extra, "H10 known event")
+        exact(event, ("event ns thread " + extra[name]).strip(), "H10 exact event fields")
+        require(previous < uint(event["ns"], "H10 event time") < end, "H10 actual ordered event")
+        previous = event["ns"]
+        tid = uint(event["thread"], "H10 native thread")
+        require(tid > 0, "H10 positive thread")
+        (peer if name in ("competitor-enter", "competitor-acquired") else worker).add(tid)
+        if name == "dispatch":
+            devices = event["devices"]
+            require(
+                type(event["op"]) is str
+                and len(event["op"]) <= 128
+                and event["op"].startswith("aten.")
+                and any(fresh_equal(devices, k) for k in ([0], [1], [0, 1]))
+                and not set(devices) & synced,
+                "H10 concrete dispatch before completion",
+            )
+            dispatched.update(devices)
+            continue
+        essential.append(name)
+        if name == "native-sync":
+            idx = uint(event["device"], "H10 native synchronization")
+            require(event["locked"] is True, "H10 owner lock during native completion")
+            native.append(idx)
+            synced.add(idx)
+        elif name == "sync":
+            idx = uint(event["device"], "H10 completed device")
+            require(event["locked"] is True and event["marker"] is (idx in dispatched), "H10 physical stream marker and lock")
+            wrapped.append(idx)
+        elif name == "completion-marker":
+            require(event["failed"] is True and event["locked"] is True, "H10 live gate failure marker")
+        elif name in ("competitor-acquired", "quarantined"):
+            require(event["healthy"] is False, "H10 quarantine before release")
+    expected = (["body-failure"] if scenario != "clean" else []) + [
+        "competitor-enter",
+        "native-sync",
+        "sync",
+        "native-sync",
+        "sync",
+        "completion-marker",
+        "quarantined",
+        "competitor-acquired",
+    ]
+    require(
+        essential == expected and native == wrapped == [0, 1] and dispatched and len(worker) == len(peer) == 1 and worker.isdisjoint(peer),
+        "H10 two-device completion under authentic owner exclusion",
+    )
+
+
+def validate_fault_observation(observed, tag, child, end, physical, root, environment, job_seed):
+    exact(
+        observed,
+        "schema launch child_start identity torch_version visible tag physical seed start_ns end_ns details",
+        "injected child observation",
+    )
+    require(
+        observed["schema"] == "bac-hardware-cuda-fault-observation-v1"
+        and observed["identity"] == child["identity"]
+        and observed["tag"] == tag
+        and fresh_equal(observed["seed"], job_seed)
+        and len(job_seed["cuda"]) == 2
+        and observed["physical"] == physical
+        and len(physical) == 2
+        and observed["visible"] == ",".join(physical)
+        and end["cuda_observation"] == "initialized",
+        "injected CUDA binding",
+    )
+    check_child_origins(observed, end, root, environment)
+    modules = [
+        ("child_cuda_fresh_init", FRESH_CHILD_SHA256),
+        ("owner_cuda_fresh_init", FRESH_OWNER_SHA256),
+        ("owner_cuda_injected_failures", FAULT_OWNER_SHA256),
+    ]
+    case = FAULT_TAGS[tag]
+    if case[0] == "h10":
+        modules.append(("cuda_fault_quarantine", FAULT_QUARANTINE_SHA256))
+    for name, checksum in modules:
+        origin = ref(root / "tools/bac_hardware" / (name + ".py"))
+        require(
+            origin["sha256"] == checksum and {"name": name, "reference": origin} in end["imports"], "injected child frozen import binding"
+        )
+    lo, hi = uint(observed["start_ns"], "injected start"), uint(observed["end_ns"], "injected end")
+    require(child["monotonic_ns"] < lo < hi < end["monotonic_ns"], "injected child lifetime")
+    if case[0] == "h9":
+        fault_h9(observed["details"], case[1], case[2], physical, lo, hi)
+    else:
+        fault_h10(observed["details"], *case[1:], physical, child, lo, hi)
+
+
+def fresh_child_custody(wrapper, item, tag, result, by_ref, job, spec_ref, contract_ref):
+    case = item["case_id"]
+    indexed = case in INDEXED_CASES
+    role = "rng-child" if indexed else "fresh-child"
+    child_module = "child_cuda_nondefault_rng" if indexed else "child_cuda_fresh_init"
+    prefix = "indexed" if indexed else "fresh"
+    payload_schema = "bac-hardware-cuda-indexed-rng-payload-v1" if indexed else "bac-hardware-cuda-fresh-payload-v1"
+    if case in FAULT_CASES:
+        role, child_module, prefix, payload_schema = (
+            "fault-child",
+            "child_cuda_injected_failures",
+            "fault",
+            "bac-hardware-cuda-fault-payload-v1",
+        )
+    exact(
+        wrapper,
+        "schema case_id tag parent_start launch child_start child_end observation child_pid child_birth child_exit wait_end_ns",
+        "fresh child payload",
+    )
+    require(
+        wrapper["schema"] == payload_schema
+        and wrapper["case_id"] == case
+        and wrapper["tag"] == tag
+        and wrapper["parent_start"] == item["producer_process"],
+        "fresh wrapper binding",
+    )
+    for field in ("parent_start", "launch", "child_start", "child_end", "observation"):
+        require(wrapper[field] in result["inventory"], "fresh reference missing from inventory: " + field)
+    for name, suffix in (("launch", f"owner-launch-{tag}.json"), ("observation", f"{prefix}-{tag}-observation.json")):
+        require(wrapper[name]["path"] == str(Path(job["output"]) / suffix), "fresh record namespace")
+    parent, child, end = [by_ref[key(wrapper[k])] for k in ("parent_start", "child_start", "child_end")]
+    launch = load(wrapper["launch"])
+    require(
+        launch["spec"] == spec_ref
+        and launch["case_id"] == case
+        and launch["instance_id"] == tag
+        and launch["owner_contract"] == contract_ref
+        and launch["parent_process"] == wrapper["parent_start"]
+        and launch["start_method"] == "spawn"
+        and launch["child_role_id"] == role,
+        "fresh child launch binding",
+    )
+    require(
+        parent["phase"] == child["phase"] == "start"
+        and end["phase"] == "end"
+        and parent["role"] == "controller"
+        and child["role"] == end["role"] == "work-child"
+        and child["role_id"] == end["role_id"] == role
+        and child["process_id"] == end["process_id"]
+        and child["identity"] == end["identity"]
+        and child["parent_identity"] == [parent["identity"]]
+        and not child["replacement_of"]
+        and not end["replacement_of"],
+        "fresh parent and child process binding",
+    )
+    for process in (child, end):
+        provenance = load(process["debug"]["provenance"])
+        require(
+            provenance["context"]["lifecycle"] == [wrapper["launch"]]
+            and provenance["context"]["parent_start"] == [wrapper["parent_start"]],
+            "fresh process launch lineage",
+        )
+    observed = load(wrapper["observation"])
+    require(observed["launch"] == wrapper["launch"] and observed["child_start"] == wrapper["child_start"], "fresh observation provenance")
+    identity = child["identity"]
+    require(
+        type(wrapper["child_pid"]) is int
+        and wrapper["child_pid"] == identity["pid"]
+        and type(wrapper["child_birth"]) is str
+        and wrapper["child_birth"] == identity["start_identity"]
+        and identity["ppid"] == parent["identity"]["pid"]
+        and identity["pid"] != identity["ppid"]
+        and type(wrapper["child_exit"]) is int
+        and wrapper["child_exit"] == 0,
+        "fresh parent-observed child identity/exit",
+    )
+    require(child["argv"] == end["argv"] == [job["interpreter"], "-B", "-P", "-m", child_module, tag], "fresh child actual exec argv")
+    parent_ends = [p for p in by_ref.values() if p["process_id"] == parent["process_id"] and p["phase"] == "end"]
+    require(len(parent_ends) == 1 and parent_ends[0]["identity"] == parent["identity"], "fresh controller end")
+    require(child["cuda_observation"] == "uninitialized" and end["torch_observation"] == "work", "fresh process CUDA state")
+    require(
+        parent["monotonic_ns"]
+        < launch["monotonic_ns"]
+        < child["monotonic_ns"]
+        < end["monotonic_ns"]
+        < uint(wrapper["wait_end_ns"], "fresh parent wait")
+        < parent_ends[0]["monotonic_ns"],
+        "fresh process chronology",
+    )
+    outcomes = [v for v in result["outcomes"] if v["case_id"] == case]
+    require(len(outcomes) == 1, "fresh distinct case outcome")
+    reports = [load(r) for r in outcomes[0]["evidence"]]
+    require(
+        len(
+            [
+                r
+                for r in reports
+                if r["case_id"] == case
+                and r["phase"] == "call"
+                and r["outcome"] == "passed"
+                and r["process"] == wrapper["parent_start"]
+                and end["at"] <= r["at"]
+            ]
+        )
+        == 1,
+        "fresh child completion before case return",
+    )
+    return observed, child, end, parent_ends[0], launch["monotonic_ns"]
+
+
+def cuda_fresh_validation(obligation, contract, evidence, entry, result, by_ref, spec_ref, job, identity, started, reasons, environment):
+    indexed = obligation.get("kind") == "cuda-nondefault-rng"
+    groups, cases = (INDEXED_GROUPS, INDEXED_CASES) if indexed else (FRESH_GROUPS, FRESH_CASES)
+    role_id, prefix = ("rng-child", "indexed") if indexed else ("fresh-child", "fresh")
+    owner_module = "owner_cuda_nondefault_rng" if indexed else "owner_cuda_fresh_init"
+    kind = "cuda-nondefault-rng" if indexed else "cuda-fresh-initialization"
+    validator_id = "p4-cuda-nondefault-rng-v1" if indexed else "p4-cuda-fresh-v1"
+    payload_schema = "bac-hardware-cuda-indexed-rng-payload-v1" if indexed else "bac-hardware-cuda-fresh-payload-v1"
+    fault = obligation.get("kind") == "cuda-injected-failures"
+    if fault:
+        groups, cases = FAULT_GROUPS, FAULT_CASES
+        role_id, prefix = "fault-child", "fault"
+        owner_module = "owner_cuda_injected_failures"
+        kind, validator_id, payload_schema = "cuda-injected-failures","p4-cuda-injected-failures-v1","bac-hardware-cuda-fault-payload-v1"
+    group = job["id"]
+    count = 1 if indexed and group.startswith("rng-single-") else 2
+    require(
+        job["profile"] == "cuda" and job["xdist_workers"] == 0 and len(job["roles"]) == 2 and contract["roles"] == job["roles"],
+        "fresh roles",
+    )
+    roles = {role["role"]: role for role in job["roles"]}
+    require(
+        set(roles) == {"controller", "work-child"}
+        and roles["controller"]["count"] == 1
+        and roles["work-child"]["count"] == 2
+        and roles["work-child"]["id"] == role_id
+        and all(
+            role["replacement_limit"] == 0 and role["intra_op"] == role["inter_op"] == 1 and role["debug"] is True
+            for role in roles.values()
+        )
+        and all(
+            role["observer"] == "work" and role["cuda_policy"] == "real-work" and role["torch_policy"] == "work" for role in roles.values()
+        ),
+        "fresh serial child role contract",
+    )
+    physical = physical_device_uuids(job["devices"], count)
+    require(
+        group in groups
+        and obligation["required_cases"] == job["required_collected_ids"] == groups[group]
+        and obligation["evidence_class"] == "real-cuda"
+        and obligation["minimum_devices"] == count,
+        "fresh exact canonical cases and device minimum",
+    )
+    require(
+        obligation["validator"] == entry["validator"]
+        and obligation["contract"] in entry["contracts"]
+        and contract["witness_schema"] in entry["witness_schemas"]
+        and load(contract["witness_schema"]) == {"schema": payload_schema},
+        "fresh sealed schema and validator binding",
+    )
+    require(entry["id"] == validator_id and entry["kinds"] == [kind], "fresh registered validator")
+    root = Path(job["cwd"])
+    owner_ref, child_ref = ref(root / (FAULT_OWNER_PATH if fault else INDEXED_OWNER_PATH if indexed else FRESH_OWNER_PATH)), ref(
+        root / (FAULT_CHILD_PATH if fault else INDEXED_CHILD_PATH if indexed else FRESH_CHILD_PATH)
+    )
+    require(
+        owner_ref["sha256"] == (FAULT_OWNER_SHA256 if fault else INDEXED_OWNER_SHA256 if indexed else FRESH_OWNER_SHA256)
+        and child_ref["sha256"] == (FAULT_CHILD_SHA256 if fault else INDEXED_CHILD_SHA256 if indexed else FRESH_CHILD_SHA256),
+        "fresh reviewed owner or child source mismatch",
+    )
+    reasons = list(reasons)
+    if result["exit_code"] != 0 or result["signal"] != 0:
+        reasons.append("ordinary successful exit required")
+    tags, processes, seen = set(), [], set()
+    intervals, payloads = [], []
+    for reference in evidence:
+        item = load(reference, "obligation-evidence")
+        case = item["case_id"]
+        require(case in cases and case not in tags and not item["related_attempts"], "fresh distinct selected case")
+        tags.add(case)
+        tag = cases[case]
+        require(
+            item["payload"] in result["inventory"] and item["payload"]["path"] == str(Path(job["output"]) / f"{prefix}-{tag}-payload.json"),
+            "fresh retained payload",
+        )
+        wrapper = load(item["payload"])
+        observation, child, end, controller_end, launch_ns = fresh_child_custody(
+            wrapper, item, tag, result, by_ref, job, spec_ref, obligation["contract"]
+        )
+        require(
+            all(
+                {"name": v["name"], "reference": v["reference"]} in controller_end["imports"]
+                for v in environment["dependencies"]
+                if v["name"] in ("torch", "numpy")
+            )
+            and {"name": owner_module, "reference": owner_ref} in controller_end["imports"]
+            and {"name": "__main__", "reference": child_ref} in end["imports"],
+            "fresh actual supplier import origins",
+        )
+        require(child["process_id"] not in seen, "fresh process identity reused within serial case set")
+        seen.add(child["process_id"])
+        validate_observation = (
+            validate_fault_observation if fault else validate_indexed_observation if indexed else validate_cuda_fresh_observation
+        )
+        validate_observation(observation, tag, child, end, physical, root, environment, job["seed"])
+        if not processes:
+            processes.append(item["producer_process"])
+        require(item["producer_process"] == processes[0], "fresh cases require one controller")
+        processes.append(wrapper["child_start"])
+        intervals.append((launch_ns, wrapper["wait_end_ns"]))
+        payloads.append(item["payload"])
+    if tags != set(groups[group]):
+        reasons.append("fresh complete paired case set missing")
+    intervals.sort()
+    require(all(left[1] < right[0] for left, right in zip(intervals, intervals[1:])), "overlapping fresh serial child cases")
+    return dict(
+        schema="bac-hardware-case-validator-receipt-v1",
+        validator_id=validator_id,
+        validator=entry["validator"],
+        dependencies=entry["dependencies"],
+        spec=spec_ref,
+        job_id=job["id"],
+        obligation_id=obligation["id"],
+        contract=obligation["contract"],
+        witness_schema=contract["witness_schema"],
+        evidence_class=obligation["evidence_class"],
+        cases=obligation["required_cases"],
+        evidence=evidence,
+        payloads=payloads,
+        producer_processes=processes,
+        related_attempts=[],
+        validation_process=identity,
+        start=started,
+        end=utc(),
+        verdict="unsatisfied" if reasons else "satisfied",
+        reasons=reasons,
+    )
 
 
 def common_validation(
@@ -2821,7 +4816,7 @@ def verify(spec_path, job_id, destination, *, capture_custody_ref=None):
         try:
             launch, waited = parent_observations(result, spec_ref, spec, job, command_ref)
             if not (output / "completion.json").exists():
-                raise IncompleteEvidence("missing process completion envelope")
+                raise IncompleteEvidenceError("missing process completion envelope")
             completion_ref = ref(output / "completion.json")
             completion = load(completion_ref, "job-evidence")
             for field in (
@@ -2869,7 +4864,7 @@ def verify(spec_path, job_id, destination, *, capture_custody_ref=None):
             collections(result, job, by_ref)
             reasons += outcomes(result, job, by_ref)
             generic_complete = True
-        except IncompleteEvidence as exc:
+        except IncompleteEvidenceError as exc:
             reasons.append(str(exc))
     elif result["end"]["state"] == "unavailable":
         reasons.append("absolute finish and duration unavailable: " + result["end"]["reason"])
@@ -2880,6 +4875,7 @@ def verify(spec_path, job_id, destination, *, capture_custody_ref=None):
         reasons.append(result["reason"])
     obligations = []
     validation_receipts = []
+    serial_owner_windows = []
     for obligation in job["obligations"]:
         contract = load(obligation["contract"], "case-contract")
         for left, right in (
@@ -2944,6 +4940,42 @@ def verify(spec_path, job_id, destination, *, capture_custody_ref=None):
             disposition["reason"] = "" if validated["verdict"] == "satisfied" else "; ".join(validated["reasons"])
         if (
             accepted_validator
+            and obligation["kind"] in CUDA_OWNER_DUTIES
+            and CUDA_OWNER_DUTIES[obligation["kind"]][0] in accepted_validator
+            and generic_complete
+            and evidence
+        ):
+            validated = cuda_switch_validation(
+                obligation,
+                contract,
+                evidence,
+                accepted_validator[CUDA_OWNER_DUTIES[obligation["kind"]][0]],
+                result,
+                by_ref,
+                spec_ref,
+                job,
+                validation_identity,
+                validation_start,
+                reasons,
+                dependencies,
+            )
+            serial_owner_windows.extend(load(payload)["window"] for payload in validated["payloads"])
+            validation_receipts.append((disposition, validated))
+            disposition["disposition"] = validated["verdict"]
+            disposition["reason"] = "; ".join(validated["reasons"])
+        paired_validator = {
+            "cuda-fresh-initialization": "p4-cuda-fresh-v1",
+            "cuda-nondefault-rng": "p4-cuda-nondefault-rng-v1",
+            "cuda-injected-failures": "p4-cuda-injected-failures-v1",
+        }.get(obligation["kind"])
+        if accepted_validator and paired_validator in accepted_validator and generic_complete and evidence:
+            validated = cuda_fresh_validation(obligation, contract, evidence, accepted_validator[paired_validator],
+                                              result, by_ref, spec_ref, job, validation_identity, validation_start, reasons, dependencies)
+            validation_receipts.append((disposition, validated))
+            disposition["disposition"] = validated["verdict"]
+            disposition["reason"] = "; ".join(validated["reasons"])
+        if (
+            accepted_validator
             and "p5-strict-v1" in accepted_validator
             and obligation["kind"] in STRICT
             and (evidence or observed != "successful")
@@ -2957,6 +4989,7 @@ def verify(spec_path, job_id, destination, *, capture_custody_ref=None):
             disposition["disposition"] = validated["verdict"]
             disposition["reason"] = "; ".join(validated["reasons"])
         obligations.append(disposition)
+    check_serial_owner_windows(serial_owner_windows)
     load(spec_ref, "spec")
     load(spec["candidate"], "candidate")
     load(spec["dependencies"], "environment")
@@ -3007,7 +5040,7 @@ def verify(spec_path, job_id, destination, *, capture_custody_ref=None):
         spec_ref,
         tools["verifier"],
         result_ref,
-        observed,
+        component,
         obligations,
         reasons,
         [
@@ -3029,7 +5062,11 @@ def verify(spec_path, job_id, destination, *, capture_custody_ref=None):
     return receipt
 
 
-def record_receipt(spec, job, spec_ref, verifier_ref, result_ref, observed, obligations, reasons, inventory):
+def record_receipt(spec, job, spec_ref, verifier_ref, result_ref, component, obligations, reasons, inventory):
+    complete = component["overall"] == "satisfied"
+    hardware = component["hardware"]
+    if hardware == "satisfied" and not complete:
+        hardware = "unsatisfied"
     return {
         "schema": protocol.SCHEMA,
         "kind": "receipt",
@@ -3039,17 +5076,9 @@ def record_receipt(spec, job, spec_ref, verifier_ref, result_ref, observed, obli
         "verifier": verifier_ref,
         "at": utc(),
         "result": result_ref,
-        "custody": "satisfied" if all(o["disposition"] == "satisfied" for o in obligations) else "unsatisfied",
-        "test_outcome": observed,
-        "hardware": (
-            "unsatisfied"
-            if any(
-                o["disposition"] == "unsatisfied"
-                and next(j for j in job["obligations"] if j["id"] == o["id"])["evidence_class"] == "real-cuda"
-                for o in obligations
-            )
-            else "unrun"
-        ),
+        "custody": "satisfied" if complete else "unsatisfied",
+        "test_outcome": component["test_outcome"],
+        "hardware": hardware,
         "obligations": obligations,
         "reasons": [r for r in reasons if r],
         "inventory": inventory,

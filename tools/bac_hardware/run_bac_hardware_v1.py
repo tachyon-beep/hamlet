@@ -24,16 +24,37 @@ from pathlib import Path
 import bac_hardware_protocol_v1 as protocol
 from bac_hardware_protocol_v1 import file_reference, validate_record, validate_spec
 
+NATIVE_SCHEMA = "bac-hardware-discovery-linux-v2"
 WSL_SCHEMA = "bac-hardware-discovery-wsl2-v1"
 WSL_LIMIT_REASON = "WSL2 guest root has no cgroup controller limit"
 WSL_CURRENT_REASON = "WSL2 guest root has no memory.current"
 RESOURCE_KEYS = ("cpu_slots", "ram_bytes", "scratch_bytes", "scratch_inodes")
 GIT_ENVIRONMENT = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"}
-PROTOCOL_SHA256 = "88e3b8caa077c218aec5efa7d9ce8b43dff6fdf4fe3da70f747bf22d52c9fdb2"
-CAPTURE_SHA256 = "9e05e1f7f54574666e3047282d6d16a49aeec15ac22ac295f14d1ec46e28cd97"
-CAPTURE_BYTES = 70929
+PROTOCOL_SHA256 = "56c08687347b1981ba658f4bce08c578ddc62fda7cb91da3fda06eeace90a2d0"
+CAPTURE_SHA256 = "eb0566a542888bbb75f79b8750edae0ad2dc69eff3d02e24c6e3e0159afb64a4"
+CAPTURE_BYTES = 79033
 # Root-approved invocation bytes are data for matching observed argv, never executed here.
-CAPTURE_BOOTSTRAP = 'import hashlib, importlib.util, sys\nfrom pathlib import Path\nif len(sys.argv) != 6:\n    raise ValueError("exact capture invocation arguments required")\ncandidate, request, destination, capture_path, protocol_path = map(Path, sys.argv[1:])\nfor path, digest in ((protocol_path, "88e3b8caa077c218aec5efa7d9ce8b43dff6fdf4fe3da70f747bf22d52c9fdb2"), (capture_path, "9e05e1f7f54574666e3047282d6d16a49aeec15ac22ac295f14d1ec46e28cd97")):\n    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:\n        raise ValueError("capture invocation source mismatch")\nfor name, path in (("bac_hardware_protocol_v1", protocol_path), ("bac_hardware_capture_invocation", capture_path)):\n    spec = importlib.util.spec_from_file_location(name, path)\n    if spec is None or spec.loader is None:\n        raise ValueError("capture invocation module unavailable")\n    module = importlib.util.module_from_spec(spec)\n    sys.modules[name] = module\n    spec.loader.exec_module(module)\nresult = sys.modules["bac_hardware_capture_invocation"].capture(candidate, request, destination)\nif type(result) is not dict or result.get("disposition") != "admitted":\n    raise SystemExit(1)\n'
+CAPTURE_BOOTSTRAP = (
+    'import hashlib, importlib.util, sys\n'
+    'from pathlib import Path\n'
+    'if len(sys.argv) != 6:\n'
+    '    raise ValueError("exact capture invocation arguments required")\n'
+    'candidate, request, destination, capture_path, protocol_path = map(Path, sys.argv[1:])\n'
+    'for path, digest in ((protocol_path, "56c08687347b1981ba658f4bce08c578ddc62fda7cb91da3fda06eeace90a2d0"), '
+    '(capture_path, "eb0566a542888bbb75f79b8750edae0ad2dc69eff3d02e24c6e3e0159afb64a4")):\n'
+    '    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:\n'
+    '        raise ValueError("capture invocation source mismatch")\n'
+    'for name, path in (("bac_hardware_protocol_v1", protocol_path), ("bac_hardware_capture_invocation", capture_path)):\n'
+    '    spec = importlib.util.spec_from_file_location(name, path)\n'
+    '    if spec is None or spec.loader is None:\n'
+    '        raise ValueError("capture invocation module unavailable")\n'
+    '    module = importlib.util.module_from_spec(spec)\n'
+    '    sys.modules[name] = module\n'
+    '    spec.loader.exec_module(module)\n'
+    'result = sys.modules["bac_hardware_capture_invocation"].capture(candidate, request, destination)\n'
+    'if type(result) is not dict or result.get("disposition") != "admitted":\n'
+    '    raise SystemExit(1)\n'
+)
 CAPTURE_SIBLINGS = ("start.json", "source-before.json", "source-after.json", "source-before-git.json", "source-after-git.json")
 
 
@@ -277,7 +298,7 @@ def check_resources(spec):
 def _utc():
     import datetime
 
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 def _terminate(process, grace):
@@ -593,10 +614,17 @@ def _closed(value, keys, schema):
 
 
 VALIDATOR_KINDS = {
+    "p4-cuda-switch-v1": {"cuda-unindexed-switch"},
+    "p4-cuda-cross-v1": {"cuda-cross-device"},
+    "p4-cuda-async-v1": {"cuda-async-completion"},
+    "p4-b6-v1": {"post-poison-b6"},
+    "p4-cuda-nondefault-rng-v1": {"cuda-nondefault-rng"},
+    "p4-cuda-injected-failures-v1": {"cuda-injected-failures"},
+    "p4-cuda-fresh-v1": {"cuda-fresh-initialization"},
     "p4-common-v1": {"process-custody", "source-freeze", "required-cases"},
     "p5-strict-v1": {"strict-child-core", "strict-child-producer", "rng-custody", "fork-three-trials", "phase-pair"},
 }
-P5_SHA256 = "ecc7b3c32716adfb19bf8e115f835dffb12468549d877561079db57a8a37e83c"
+P5_SHA256 = "1168525a2637508e7132052f8a8c5430c0d45567a894a0bebc37b05d5f3ee8cb"
 
 
 def _validator_inventory(inventory, job, tools):
@@ -624,7 +652,24 @@ def _validator_inventory(inventory, job, tools):
             _require(expected["sha256"] == P5_SHA256, "strict validator source mismatch")
         _require(entry["validator"] == expected and entry["dependencies"] == [tools["protocol"]]
                  and tools["protocol"] == file_reference(Path(protocol.__file__)), "validator source or dependency mismatch")
-        _require(entry["evidence_classes"] == ["cpu", "cpu-standin"], "validator evidence classes")
+        _require(
+            entry["evidence_classes"]
+            == (
+                ["real-cuda"]
+                if name
+                in (
+                    "p4-cuda-switch-v1",
+                    "p4-cuda-cross-v1",
+                    "p4-cuda-async-v1",
+                    "p4-b6-v1",
+                    "p4-cuda-fresh-v1",
+                    "p4-cuda-nondefault-rng-v1",
+                    "p4-cuda-injected-failures-v1",
+                )
+                else ["cpu", "cpu-standin"]
+            ),
+            "validator evidence classes",
+        )
         for field in ("contracts", "witness_schemas"):
             _require(type(entry[field]) is list and entry[field], "missing validator " + field)
             _unique(entry[field], "duplicate validator " + field)
@@ -680,7 +725,7 @@ def _typed_equal(first, second):
 
 def _timestamp(value):
     _require(type(value) is str and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z", value), "invalid capture UTC")
-    datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=datetime.timezone.utc)
+    datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=datetime.UTC)
     return value
 
 
@@ -705,7 +750,21 @@ def _child_identity(child, parent):
 
 
 def _git_argv(root, args, git_ref):
-    return [git_ref["path"], "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.pager=cat", "-c", "index.threads=1", "-c", "core.preloadIndex=false", "-C", str(root), *args]
+    return [
+        git_ref["path"],
+        "--no-optional-locks",
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "core.pager=cat",
+        "-c",
+        "index.threads=1",
+        "-c",
+        "core.preloadIndex=false",
+        "-C",
+        str(root),
+        *args,
+    ]
 
 
 def _native_git_command(row, *, git_ref, argv, cwd, parent_identity, lower, upper):
@@ -795,7 +854,7 @@ def _cpus(text):
     return set(values)
 
 
-def _wsl_mount_device(mountinfo, membership, root, leaf):
+def _cgroup_mount_device(mountinfo, membership, root, leaf):
     entries = membership.splitlines()
     _require(len(entries) == 1 and entries[0].startswith("0::"), "ambiguous WSL2 cgroup membership")
     member = _canonical_path(entries[0][3:])
@@ -815,8 +874,8 @@ def _wsl_mount_device(mountinfo, membership, root, leaf):
     return devices[0]
 
 
-def _wsl_mount_identity(raw):
-    proof = raw["wsl2"]
+def _cgroup_mount_identity(raw, *, native):
+    proof = raw["linux_cgroup" if native else "wsl2"]
     fields = {
         "kernel_release",
         "cgroup_namespace",
@@ -828,13 +887,19 @@ def _wsl_mount_identity(raw):
         "controllers",
     }
     _require(type(proof) is dict and set(proof) == fields and all(type(v) is str for v in proof.values()), "WSL2 topology fields")
-    _require(raw["profile"] == "cpu", "WSL2 CUDA exclusivity is unverified")
-    _require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)+-microsoft-standard-WSL2", proof["kernel_release"]), "unsupported WSL2 kernel")
+    if native:
+        release = proof["kernel_release"]
+        _require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)+[A-Za-z0-9._+-]*", release) and "microsoft" not in release.lower(),
+                 "unsupported native Linux kernel")
+    else:
+        _require(raw["profile"] == "cpu", "WSL2 CUDA exclusivity is unverified")
+        _require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)+-microsoft-standard-WSL2", proof["kernel_release"]), "unsupported WSL2 kernel")
     _require(proof["cgroup_namespace"] == "cgroup:[4026531835]", "WSL2 requires initial cgroup namespace")
     root, leaf = _canonical_path(raw["cgroup_root"]), _canonical_path(raw["cgroup_leaf"])
     _require(root == Path("/sys/fs/cgroup"), "unexpected WSL2 cgroup mount path")
-    device = _wsl_mount_device(proof["mountinfo"], proof["membership"], root, leaf)
-    _require(device == _wsl_mount_device(proof["init_mountinfo"], proof["init_membership"], root, None), "WSL2 PID 1 cgroup mount differs")
+    device = _cgroup_mount_device(proof["mountinfo"], proof["membership"], root, leaf)
+    init_device = _cgroup_mount_device(proof["init_mountinfo"], proof["init_membership"], root, None)
+    _require(device == init_device, "PID 1 cgroup mount differs")
     _require({"cpu", "cpuset", "memory"} <= set(proof["controllers"].split()), "WSL2 root controller inventory")
     return device
 
@@ -858,9 +923,10 @@ def _raw_capacity(raw):
     _unique(raw["affinity"], "duplicate raw affinity")
     cpus = set(raw["affinity"])
     wsl = raw.get("schema") == WSL_SCHEMA
-    if wsl:
-        _wsl_mount_identity(raw)
-        cpus &= _cpus(raw["wsl2"]["online_cpus"])
+    native = raw.get("schema") == NATIVE_SCHEMA
+    if wsl or native:
+        _cgroup_mount_identity(raw, native=native)
+        cpus &= _cpus(raw["linux_cgroup" if native else "wsl2"]["online_cpus"])
     quotas = []
     limits = []
     headroom = []
@@ -887,11 +953,27 @@ def _raw_capacity(raw):
         current = current.parent
     _require([g["path"] for g in groups] == list(reversed(expected)), "missing, duplicate or reordered cgroup ancestor")
     parsed = {}
+    group_fields = {"path", "cpu_max", "cpuset", "memory_max", "memory_current"}
+    if native:
+        group_fields.update(("controllers", "subtree_control"))
+        _require(Path(raw["cgroup_leaf"]) != root, "native Linux runner requires non-root cgroup membership")
+        available = set(raw["linux_cgroup"]["controllers"].split())
     for group in groups:
-        _require(set(group) == {"path", "cpu_max", "cpuset", "memory_max", "memory_current"}, "closed raw cgroup")
-        cpuset = _cpus(group["cpuset"])
+        _require(set(group) == group_fields, "closed raw cgroup")
+        if native:
+            _require(isinstance(group["controllers"], str) and isinstance(group["subtree_control"], str), "missing controller delegation")
+            controllers = set(group["controllers"].split())
+            delegated = set(group["subtree_control"].split())
+            _require(controllers == available and delegated <= controllers, "controller delegation differs from parent")
+            _require({"cpu", "memory"} <= controllers, "native CPU or memory controller unavailable")
+            available = delegated
+        if native and "cpuset" not in controllers:
+            _require(group["cpuset"] is None and group["path"] != str(root), "contradictory nondelegated cpuset")
+            cpuset = set(parsed[str(Path(group["path"]).parent)]["cpuset"])
+        else:
+            cpuset = _cpus(group["cpuset"])
         cpus &= cpuset
-        if wsl and group["path"] == str(root):
+        if (native or wsl) and group["path"] == str(root):
             _require(all(group[k] is None for k in ("cpu_max", "memory_max", "memory_current")), "unexpected WSL2 root controller")
             parsed[group["path"]] = {"quota": None, "period": None, "cpuset": sorted(cpuset), "limit": None, "usage": None}
             continue
@@ -961,9 +1043,11 @@ def _live_capacity(raw, scratch):
     current = json.loads(json.dumps(raw))
     release = os.uname().release
     wsl = current.get("schema") == WSL_SCHEMA
+    native = current.get("schema") == NATIVE_SCHEMA
     _require(wsl == release.endswith("-microsoft-standard-WSL2"), "live host differs from admitted hardware profile")
-    if wsl:
-        current["wsl2"] = {
+    if wsl or native:
+        key = "linux_cgroup" if native else "wsl2"
+        current[key] = {
             "kernel_release": release,
             "cgroup_namespace": os.readlink("/proc/self/ns/cgroup"),
             "membership": member_text,
@@ -974,14 +1058,17 @@ def _live_capacity(raw, scratch):
             "controllers": _kernel(str(Path(mounts[0]) / "cgroup.controllers")).strip(),
         }
         _require(
-            release == raw["wsl2"]["kernel_release"]
-            and current["wsl2"]["init_membership"] == raw["wsl2"]["init_membership"]
-            and _wsl_mount_identity(raw) == _wsl_mount_identity(current),
-            "live WSL2 kernel or mount identity differs",
+            release == raw[key]["kernel_release"]
+            and current[key]["init_membership"] == raw[key]["init_membership"]
+            and _cgroup_mount_identity(raw, native=native) == _cgroup_mount_identity(current, native=native),
+            "live Linux kernel or mount identity differs" if native else "live WSL2 kernel or mount identity differs",
         )
     current["affinity"] = sorted(os.sched_getaffinity(0))
     current["meminfo"] = _kernel("/proc/meminfo")
     for group in current["cgroups"]:
+        if native:
+            for key, filename in (("controllers", "cgroup.controllers"), ("subtree_control", "cgroup.subtree_control")):
+                group[key] = _kernel(str(Path(group["path"]) / filename)).strip()
         for key, filename in (
             ("cpu_max", "cpu.max"),
             ("cpuset", "cpuset.cpus.effective"),
@@ -991,7 +1078,9 @@ def _live_capacity(raw, scratch):
             try:
                 group[key] = _kernel(str(Path(group["path"]) / filename)).strip()
             except FileNotFoundError:
-                if not (wsl and group["path"] == mounts[0] and key != "cpuset"):
+                root_limit = (native or wsl) and group["path"] == mounts[0] and key != "cpuset"
+                inherited_cpuset = native and key == "cpuset" and "cpuset" not in group["controllers"].split()
+                if not (root_limit or inherited_cpuset):
                     raise
                 group[key] = None
     stats = os.statvfs(scratch)
@@ -1178,14 +1267,16 @@ class Custody:
         self.grant = _read(self.freeze["grant"])
         _closed(
             self.grant,
-            "authorized_root head tree import_roots inputs start end no_writer_barrier includes_untracked authority allocation_grant cpu_reservation_evidence",
+            'authorized_root head tree import_roots inputs start end no_writer_barrier includes_untracked authority '
+            'allocation_grant cpu_reservation_evidence',
             "bac-hardware-source-grant-v1",
         )
         self.allocation = _read(self.grant["allocation_grant"])
         a = self.allocation
         _closed(
             a,
-            "allocation_id pool_id host boot_id lease_root capacity overhead partition_basis partition_evidence authorized_cpu_ids authorized_devices start end authority no_writer_barrier",
+            'allocation_id pool_id host boot_id lease_root capacity overhead partition_basis partition_evidence '
+            'authorized_cpu_ids authorized_devices start end authority no_writer_barrier',
             "bac-hardware-resource-allocation-v1",
         )
         _budget_check(a["capacity"])
@@ -1290,7 +1381,8 @@ class Custody:
                 bound = _read(evidence)
                 _closed(
                     bound,
-                    "basis role_id role observer intra_op inter_op debug torch_policy cuda_policy peak_cpu_slots argv environment required_cases head tree inputs justification authority bound_statement",
+                    'basis role_id role observer intra_op inter_op debug torch_policy cuda_policy peak_cpu_slots argv environment '
+                    'required_cases head tree inputs justification authority bound_statement',
                     "bac-hardware-cpu-bound-v1",
                 )
                 for key in ("role", "observer", "intra_op", "inter_op", "debug", "torch_policy", "cuda_policy", "peak_cpu_slots"):
@@ -1412,13 +1504,18 @@ class Custody:
         raw_ref = admission["affinity"]["provenance"]
         raw = _read(raw_ref)
         wsl = type(raw) is dict and raw.get("schema") == WSL_SCHEMA
+        native = type(raw) is dict and raw.get("schema") == NATIVE_SCHEMA
+        _require(native == (admission["schema"] == protocol.NATIVE_ADMISSION_SCHEMA), "native discovery/admission mismatch")
         _require(wsl == (admission["schema"] == protocol.WSL2_ADMISSION_SCHEMA), "discovery/admission platform mismatch")
         _require(wsl == os.uname().release.endswith("-microsoft-standard-WSL2"), "discovery/live platform mismatch")
         _closed(
             raw,
-            "profile identity at argv interpreter cwd inherited_visibility effective_visibility tmpdir cgroup_root cgroup_leaf ancestry_complete cgroups affinity meminfo scratch_free_bytes scratch_free_inodes cpu_topology numa_topology gpu_topology torch_build cuda_runtime driver competing_workloads devices probe_errors commands python_version dependencies torch_origin"
-            + (" wsl2" if wsl else ""),
-            WSL_SCHEMA if wsl else "bac-hardware-discovery-v1",
+            'profile identity at argv interpreter cwd inherited_visibility effective_visibility tmpdir cgroup_root '
+            'cgroup_leaf ancestry_complete cgroups affinity meminfo scratch_free_bytes scratch_free_inodes cpu_topology '
+            'numa_topology gpu_topology torch_build cuda_runtime driver competing_workloads devices probe_errors commands '
+            'python_version dependencies torch_origin'
+            + (" linux_cgroup" if native else " wsl2" if wsl else ""),
+            NATIVE_SCHEMA if native else WSL_SCHEMA if wsl else "bac-hardware-discovery-v1",
         )
         bootstrap = (
             "import sys;sys.path.insert(0,"
@@ -1553,9 +1650,10 @@ class Custody:
                 ("memory_limit_bytes", parsed["limit"]),
             ):
                 fact = group[key]
-                if wsl and group["path"] == raw["cgroup_root"] and key != "cpuset":
+                if (native or wsl) and group["path"] == raw["cgroup_root"] and key != "cpuset":
+                    reason = "native cgroup v2 root has no controller limit" if native else WSL_LIMIT_REASON
                     _require(
-                        fact == {"provenance": raw_ref, "state": "unsupported", "value": None, "reason": WSL_LIMIT_REASON},
+                        fact == {"provenance": raw_ref, "state": "unsupported", "value": None, "reason": reason},
                         "WSL2 root controller state mismatch",
                     )
                     continue
@@ -2153,7 +2251,8 @@ class Custody:
         context = raw["context"]
         _closed(
             context,
-            "spec command trusted_grant job_id role_id required_imports worker_roles environment_delta parent_start replacement_start lifecycle worker_identity policy runtime",
+            'spec command trusted_grant job_id role_id required_imports worker_roles environment_delta parent_start '
+            'replacement_start lifecycle worker_identity policy runtime',
             "bac-hardware-identity-context-v1",
         )
         _require(

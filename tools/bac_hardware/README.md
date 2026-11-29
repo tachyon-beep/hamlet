@@ -1,8 +1,10 @@
-# BAC hardware qualification on WSL2
+# BAC hardware qualification on Linux and WSL2
 
-These are maintained copies of the six hardware tools retained in the November 19 migration. The migration package preserves the original bytes. This version adds a WSL2 admission record and binds capture, runner and verifier to the same capture and protocol versions.
+These tools capture the source and resource allocation for a BAC hardware job, run the job, and verify its result. The November 19 migration retains the original tool versions. A receipt identifies the exact tool and product versions used for its job.
 
 ## CPU
+
+On native Linux, capture records the cgroup v2 mount and membership, CPU affinity, and controller delegation from the root to the job. The root supplies the effective CPU set. Each non-root group must supply its CPU quota and memory controls. A child inherits its parent's effective CPU set only when the parent did not delegate the cpuset controller and the child has no cpuset interface. A missing delegated control prevents admission. The runner reads the live hierarchy again before using its budget, and the receipt verifier reconstructs the limits from the captured observations. [Linux cgroup v2 documentation](https://docs.kernel.org/admin-guide/cgroup-v2.html)
 
 On the standard Microsoft WSL2 kernel the cgroup v2 root can lack `cpu.max`, `memory.max` and `memory.current`. Capture checks the process and PID 1 mount views, unified membership, initial cgroup namespace, available controllers, effective cpuset and online CPUs. It intersects those CPU limits with process affinity. Guest `MemAvailable` bounds current memory headroom. Any tighter ancestor quotas and memory limits further reduce the budget. Missing required child controls refuse admission. Root-only memory usage is reported as unsupported.
 
@@ -10,10 +12,30 @@ For a formal run, freeze the candidate, reviewed working-tree inventory, allocat
 
 ## CUDA
 
+On native Linux, discovery matches each logical Torch device to the NVIDIA inventory by its physical UUID. The locked PyTorch build returns a native UUID object whose canonical text omits the driver's `GPU-` prefix. Capture checks the resulting UUID, model, memory size and requested UUID order. An allocation must cover the physical devices for the entire job.
+
 WSL2 guest NVML has limited visibility into Windows GPU workloads. Guest discovery refuses physical-exclusive CUDA admission. To compare a retained guest GPU inventory with a fresh Windows observation, run the diagnostic with the physical GPU UUID and a new output file. See `python tools/bac_hardware/observe_windows_gpu.py --help` for arguments. A matching Windows process establishes occupancy at observation time. An empty result leaves exclusivity unproved. [NVIDIA WSL limitations](https://docs.nvidia.com/cuda/wsl-user-guide/index.html#features-not-yet-supported)
 
-Real CUDA obligations retain their device counts. The unindexed-switch and cross-device contracts each require at least two real devices.
+Select the device inventory specified by each job. Several duties exercise two physical devices, and the indexed RNG checks also exercise restricted visibility. The unindexed-switch trial uses `owner_cuda_unindexed_switch.py` in the frozen source inventory. It exercises flat and recurrent replay with both uniform and prioritized sampling. Each family clears and repopulates its owner on logical devices 0, 1 and 0 in that order. The controller records a separate monotonic time window for each pytest call. The verifier checks that every operation falls within its own call, that the four call windows are disjoint, and that each witness belongs to the admitted controller and source. Each switch must produce the expected storage device, sampled rows, membership and completed synchronizations. Recurrent samples must form an ordered, contiguous window. A formal H4 result also requires the physical allocation and independent receipt described above.
+
+To prepare that trial's declaration, run `python tools/bac_hardware/prepare_cuda_switch_contract.py --controller-role ROLE.json --source-root CANDIDATE --environment ENVIRONMENT.json --authority TEXT --output NEW_DIRECTORY`. Supply a serial real-work controller role with its reservation evidence. Use the generated end-phase import entries in the controller identity policy. Include the generated obligation and all four required case IDs in the CUDA job, and place the validator inventory in its prerequisites. If the job includes common or strict obligations, combine the validator entries into the job's single sealed inventory. The source, allocation, independent review and receipt procedure above applies to formal execution.
+
+For the cross-device trial, use the same declaration command with `--kind cuda-cross-device`. Include all 24 declared cases and the pinned owner `owner_cuda_cross_device.py`. The four replay families each exercise explicit selector reassignment and an unindexed selector under install, stale-handle and undeclared-source conditions. An admitted observation identifies the active wire source on GPU 0, the staged and installed rows on GPU 1 when applicable, the original handle's currency, the refusal reason where applicable, and the order of operation and enclosing-parent synchronizations. The current contract expects freshly constructed owners to have empty device enrollment. The owner records ordered PyTorch CUDA dispatches, including factory device arguments and CUDA outputs, and completed synchronizations for each phase. The verifier checks that inner completions cover work on each device before the enclosing parent exits. Boundary records bind the complete admitted membership and Python, NumPy, CPU Torch, and both CUDA RNG states. Include the `torch.utils._python_dispatch`, `torch.utils._pytree`, `random`, `pickle`, `contextlib`, `threading`, and `dis` module origins in the environment dependency inventory. Each case is bound to its own serial controller call window. Freeze the owner and required product modules in the process source inventory and use the generated required imports in the controller identity policy.
+
+### Paired-process and completion checks
+
+| Duty | Executor | Evidence checked |
+| --- | --- | --- |
+| Fresh initialization | `owner_cuda_fresh_init.py` | 13 groups of two fresh child processes, including initialization on a nondefault device |
+| Indexed RNG | `owner_cuda_nondefault_rng.py` | Six groups under single- and dual-device visibility, with target-specific completion and RNG continuation |
+| Injected failures | `owner_cuda_injected_failures.py` | 14 groups covering invalid admission, faults after native initialization, and two-device cleanup under contention |
+| Asynchronous completion | `owner_cuda_async_completion.py` | Dispatch and native completion order on each target while the owner is held |
+| Serialization after a fault | `owner_post_poison_b6.py` | Flat and prioritized replay serialization and refusal behavior after poisoning |
+
+For each paired-process duty, the corresponding `prepare_cuda_*_contract.py` declares one group. After all groups finish, pass the JSON array of selected group records and a new output directory to `verify_cuda_fresh_groups.py`, `verify_cuda_nondefault_rng_groups.py`, or `verify_cuda_injected_failures_groups.py`. Each selected record identifies the group, sealed spec, capture custody and receipt. Record a retry under its own attempt and retain the interrupted or failed predecessor.
 
 ## Check the tooling
 
 From the repository root, run `.venv/bin/python -m pytest -o addopts= -q tools/bac_hardware`. This exercises resource accounting, platform agreement, driver output classification and dependency pins. Actual CPU and CUDA execution evidence has its own source identity and receipts.
+
+The v4 cross-device owner observes interpreter activity from before authenticated preflight entry through exit. A Python instruction or call on a second thread within that window invalidates the serial witness. The worker observation additionally identifies Python-called Torch and tensor APIs by name when visible to the interpreter monitor. During undeclared preparation, the witness records Python and NumPy generator method calls, Torch seeded dispatcher operations and generator restorations, changes to observed owned NumPy generator states across Python state assignments, and membership changes observed after mapping subscript writes or deletions, attribute writes, and monitored calls. The serial controller thread and monitor interval are bound to its process and case. Direct private dictionary union can replace and restore a member between observations. Direct native CUDA launches, native-only worker activity and changes fully performed and reversed inside one opaque native call also lie outside this instrumentation.

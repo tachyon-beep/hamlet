@@ -6,33 +6,33 @@ reference hashes nor admission establish actual test execution or CUDA behavior.
 """
 import contextvars
 import csv
-from contextlib import contextmanager
+import datetime
 import fcntl
 import hashlib
-import json
-import shutil
-import signal
-import stat
-import datetime
 import importlib
 import importlib.util
 import io
-import subprocess
-import uuid
-from importlib import metadata
-import platform
-import socket
-import sys
+import json
 import math
 import os
-from pathlib import Path
+import platform
 import re
+import signal
+import socket
+import stat
+import subprocess
+import sys
+import sysconfig
+import uuid
+from contextlib import contextmanager
+from importlib import metadata
+from pathlib import Path
 
 import bac_hardware_protocol_v1 as protocol
 
 LEASE_FDS = contextvars.ContextVar("bac_capture_lease_fds", default=())
 
-PROTOCOL_SHA256 = "88e3b8caa077c218aec5efa7d9ce8b43dff6fdf4fe3da70f747bf22d52c9fdb2"
+PROTOCOL_SHA256 = "56c08687347b1981ba658f4bce08c578ddc62fda7cb91da3fda06eeace90a2d0"
 DISCOVERY_FIELDS = {
     "schema", "profile", "identity", "at", "argv", "interpreter", "cwd", "inherited_visibility", "effective_visibility", "tmpdir",
     "cgroup_root", "cgroup_leaf", "ancestry_complete", "cgroups", "affinity", "meminfo", "scratch_free_bytes", "scratch_free_inodes",
@@ -57,21 +57,31 @@ def text_list(value):
     return type(value) is list and all(type(v) is str and v.strip() and "\x00" not in v for v in value)
 
 
+NATIVE_SCHEMA = "bac-hardware-discovery-linux-v2"
+NATIVE_LIMIT_REASON = "native cgroup v2 root has no controller limit"
 WSL_SCHEMA = "bac-hardware-discovery-wsl2-v1"
 WSL_LIMIT_REASON = "WSL2 guest root has no cgroup controller limit"
 WSL_CUDA_REASON = "WSL2 guest-only discovery cannot establish physical-exclusive CUDA workload visibility"
 WSL_CURRENT_REASON = "WSL2 guest root has no memory.current"
-WSL_FIELDS = {"kernel_release", "cgroup_namespace", "membership", "mountinfo",
+CGROUP_TOPOLOGY_FIELDS = {"kernel_release", "cgroup_namespace", "membership", "mountinfo",
               "init_membership", "init_mountinfo", "online_cpus", "controllers"}
 
 
 def discovery_platform_matches(platform, schema):
+    if schema == NATIVE_SCHEMA:
+        return platform.startswith("Linux-") and "microsoft" not in platform.lower()
     return ("wsl2" in platform.lower()) == (schema == WSL_SCHEMA)
 
 
-def wsl_topology(raw, root, leaf):
-    require(type(raw) is dict and set(raw) == WSL_FIELDS and all(type(v) is str for v in raw.values()), "WSL2 topology fields")
-    require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)+-microsoft-standard-WSL2", raw["kernel_release"]), "unsupported WSL2 kernel")
+def cgroup_topology(raw, root, leaf, *, native=False):
+    require(type(raw) is dict and set(raw) == CGROUP_TOPOLOGY_FIELDS and all(type(v) is str for v in raw.values()), "WSL2 topology fields")
+    if native:
+        release = raw["kernel_release"]
+        require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)+[A-Za-z0-9._+-]*", release) and "microsoft" not in release.lower(),
+                "unsupported native Linux release")
+        require(leaf != root, "native CPU measurement requires a non-root cgroup")
+    else:
+        require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)+-microsoft-standard-WSL2", raw["kernel_release"]), "unsupported WSL2 kernel")
     # Linux proc's fixed initial cgroup namespace inode (PROC_CGROUP_INIT_INO).
     require(raw["cgroup_namespace"] == "cgroup:[4026531835]", "WSL2 cgroup namespace is not initial")
     require(cgroup_paths(raw["mountinfo"], raw["membership"]) == (root, leaf), "WSL2 membership or mount differs")
@@ -92,18 +102,50 @@ def wsl_topology(raw, root, leaf):
     return cpuset(raw["online_cpus"])
 
 
-def wsl_root_group(group, root):
+def root_has_no_limits(group, root):
     if group["path"] != str(root):
         return False
     require(all(group[k] is None for k in ("cpu_max", "memory_max", "memory_current")), "unexpected WSL2 root controller interface")
     return True
 
 
+def native_cpusets(obs):
+    """Derive each effective set only along an observed controller delegation chain."""
+    root = Path(obs["cgroup_root"])
+    leaf = Path(obs["cgroup_leaf"])
+    require(leaf.is_relative_to(root) and leaf != root and obs["ancestry_complete"], "missing native cgroup ancestry")
+    paths = [leaf]
+    while paths[-1] != root:
+        paths.append(paths[-1].parent)
+    require([Path(g["path"]) for g in obs["cgroups"]] == paths[::-1], "native hierarchy differs")
+    witness = obs["linux_cgroup"]
+    cgroup_topology(witness, root, leaf, native=True)
+    available = set(witness["controllers"].split())
+    result = {}
+    for group in obs["cgroups"]:
+        enabled = set(group["controllers"].split())
+        delegated = set(group["subtree_control"].split())
+        require(enabled == available and delegated <= enabled, "native controller delegation mismatch")
+        require({"cpu", "memory"} <= enabled, "native CPU or memory controller unavailable")
+        path = Path(group["path"])
+        if "cpuset" in enabled:
+            effective = cpuset(group["cpuset"])
+        else:
+            require(path != root and group["cpuset"] is None, "contradictory nondelegated cpuset")
+            effective = result[str(path.parent)]
+        result[str(path)] = effective
+        available = delegated
+    return result
+
+
 def validate_discovery(obs):
     require(type(obs) is dict, "discovery object required")
     wsl = obs.get("schema") == WSL_SCHEMA
-    require(set(obs) == (DISCOVERY_FIELDS | {"wsl2"} if wsl else DISCOVERY_FIELDS), "discovery exact fields required")
-    require(obs["schema"] in ("bac-hardware-discovery-v1", WSL_SCHEMA) and obs["profile"] in ("cpu", "cuda"), "discovery version/profile")
+    native = obs.get("schema") == NATIVE_SCHEMA
+    extra = {"linux_cgroup"} if native else {"wsl2"} if wsl else set()
+    require(set(obs) == DISCOVERY_FIELDS | extra, "discovery exact fields required")
+    require(obs["schema"] in ("bac-hardware-discovery-v1", WSL_SCHEMA, NATIVE_SCHEMA), "unknown discovery schema")
+    require(obs["profile"] in ("cpu", "cuda"), "unknown discovery profile")
     protocol.validate_record("identity", obs["identity"])
     require(type(obs["at"]) is str and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z", obs["at"]), "discovery timestamp")
     datetime.datetime.strptime(obs["at"], "%Y-%m-%dT%H:%M:%S.%fZ")
@@ -111,7 +153,16 @@ def validate_discovery(obs):
         canonical(obs[key])
     require(type(obs["ancestry_complete"]) is bool, "discovery ancestry flag")
     require(text_list(obs["argv"]) and obs["argv"], "discovery argv")
-    for key in ("meminfo", "cpu_topology", "numa_topology", "gpu_topology", "torch_build", "cuda_runtime", "driver", "inherited_visibility"):
+    for key in (
+        "meminfo",
+        "cpu_topology",
+        "numa_topology",
+        "gpu_topology",
+        "torch_build",
+        "cuda_runtime",
+        "driver",
+        "inherited_visibility",
+    ):
         require(obs[key] is None or type(obs[key]) is str and "\x00" not in obs[key], "discovery text fact: " + key)
     require(type(obs["effective_visibility"]) is str, "discovery visibility")
     for key in ("scratch_free_bytes", "scratch_free_inodes"):
@@ -123,9 +174,16 @@ def validate_discovery(obs):
     require(text_list(obs["probe_errors"]), "discovery probe errors")
     require(type(obs["cgroups"]) is list and obs["cgroups"], "discovery cgroups required")
     for group in obs["cgroups"]:
-        require(type(group) is dict and set(group) == {"path", "cpu_max", "cpuset", "memory_max", "memory_current"}, "cgroup fields")
+        keys = {"path", "cpu_max", "cpuset", "memory_max", "memory_current"}
+        if native:
+            keys.update(("controllers", "subtree_control"))
+        require(type(group) is dict and set(group) == keys, "cgroup fields")
+        if native:
+            require(all(type(group[k]) is str for k in ("controllers", "subtree_control")), "native controller evidence unavailable")
         canonical(group["path"])
-        require(all(group[k] is None or type(group[k]) is str for k in ("cpu_max", "cpuset", "memory_max", "memory_current")), "cgroup facts")
+        require(
+            all(group[k] is None or type(group[k]) is str for k in ("cpu_max", "cpuset", "memory_max", "memory_current")), "cgroup facts"
+        )
     require(type(obs["devices"]) is list, "discovery devices")
     for device in obs["devices"]:
         require(type(device) is dict and set(device) == DEVICE_FIELDS, "discovery device fields")
@@ -149,10 +207,20 @@ def validate_discovery(obs):
             canonical(command["cwd"])
             require(command["environment"] == GIT_ENV, "Git command environment")
             protocol.validate_record("reference", command["executable_after"])
-            require(command["executable_after"] == command["executable"] and command["identity"] is not None, "Git command executable/identity binding")
+            require(
+                command["executable_after"] == command["executable"] and command["identity"] is not None,
+                "Git command executable/identity binding",
+            )
         require(type(command) is dict and set(command) == fields, "discovery command fields")
-        require(text_list(command["argv"]) and command["argv"] and type(command["exit_code"]) is int
-                and type(command["stdout"]) is str and type(command["stderr"]) is str and text_list(command["errors"]), "discovery command types")
+        require(
+            text_list(command["argv"])
+            and command["argv"]
+            and type(command["exit_code"]) is int
+            and type(command["stdout"]) is str
+            and type(command["stderr"]) is str
+            and text_list(command["errors"]),
+            "discovery command types",
+        )
         protocol.validate_record("reference", command["executable"])
         if command["identity"] is not None:
             protocol.validate_record("identity", command["identity"])
@@ -217,19 +285,23 @@ def assess_resources(request, obs, provenance):
         reasons.append("cgroup ancestry incomplete or duplicate")
     cpus = set(obs["affinity"] or [])
     wsl = obs["schema"] == WSL_SCHEMA
+    native = obs["schema"] == NATIVE_SCHEMA
+    native_sets = native_cpusets(obs) if native else {}
+    if native:
+        cpus &= cpuset(obs["linux_cgroup"]["online_cpus"])
     if wsl:
         try:
-            cpus &= wsl_topology(obs["wsl2"], root, leaf)
+            cpus &= cgroup_topology(obs["wsl2"], root, leaf)
         except ValueError as exc:
             reasons.append(str(exc))
     quotas, memory_limits, headrooms, currents = [], [], [], []
     cpu_known, memory_known = obs["affinity"] is not None, True
     for group in obs["cgroups"]:
         converted = {"path": group["path"]}
-        if wsl and group["path"] == str(root):
+        if (wsl or native) and group["path"] == str(root):
             try:
-                wsl_root_group(group, root)
-                subset = cpuset(group["cpuset"])
+                root_has_no_limits(group, root)
+                subset = native_sets[group["path"]] if native else cpuset(group["cpuset"])
                 cpus &= subset
                 converted["cpuset"] = fact(sorted(subset))
             except ValueError as exc:
@@ -237,7 +309,7 @@ def assess_resources(request, obs, provenance):
                 cpu_known = memory_known = False
                 converted["cpuset"] = fact(None, str(exc))
             for key in ("cpu_quota_us", "cpu_period_us", "memory_limit_bytes"):
-                converted[key] = fact(None, WSL_LIMIT_REASON, "unsupported")
+                converted[key] = fact(None, NATIVE_LIMIT_REASON if native else WSL_LIMIT_REASON, "unsupported")
             fields["cgroups"].append(converted)
             continue
         try:
@@ -259,7 +331,7 @@ def assess_resources(request, obs, provenance):
             reasons.append(str(exc))
             converted.update(cpu_quota_us=fact(None, str(exc)), cpu_period_us=fact(None, str(exc)))
         try:
-            subset = cpuset(group["cpuset"])
+            subset = native_sets[group["path"]] if native else cpuset(group["cpuset"])
             cpus &= subset
             converted["cpuset"] = fact(sorted(subset))
         except ValueError as exc:
@@ -378,7 +450,7 @@ def cgroup_paths(mountinfo, membership):
 
 
 def utc():
-    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 def read_kernel(path):
@@ -408,16 +480,28 @@ def dependency_observations(environment, commands):
             require(version == dependency["version"], "Git executable version mismatch")
             observed.append({"name": "git", "version": version, "reference": dependency["reference"]})
             continue
-        dist = metadata.distribution(dependency["name"])
+        name = dependency["name"]
+        if name in ("random", "pickle", "contextlib", "threading", "dis"):
+            origin = (Path(sysconfig.get_path("stdlib")) / (name + ".py")).resolve(strict=True)
+            observed.append({"name": name, "version": platform.python_version(), "reference": protocol.file_reference(origin)})
+            continue
+        module_files = {
+            "torch": ("torch", "__init__.py"),
+            "numpy": ("numpy", "__init__.py"),
+            "torch.utils._python_dispatch": ("torch", "utils", "_python_dispatch.py"),
+            "torch.utils._pytree": ("torch", "utils", "_pytree.py"),
+        }
+        requested_module = module_files.get(name)
+        dist = metadata.distribution(requested_module[0] if requested_module else name)
         files = [Path(entry) for entry in dist.files or ()]
-        if dependency["name"] == "torch":
-            matches = [entry for entry in files if entry.parts == ("torch", "__init__.py")]
+        if requested_module:
+            matches = [entry for entry in files if entry.parts == requested_module]
         else:
             matches = [entry for entry in files if len(entry.parts) == 2
                        and entry.parent.name.endswith(".dist-info") and entry.name == "METADATA"]
         require(len(matches) == 1, "dependency distribution origin is ambiguous")
         origin = Path(dist.locate_file(matches[0])).resolve(strict=True)
-        observed.append({"name": dependency["name"], "version": dist.version, "reference": protocol.file_reference(origin)})
+        observed.append({"name": name, "version": dist.version, "reference": protocol.file_reference(origin)})
     return observed
 
 
@@ -454,33 +538,40 @@ def collect_discovery(request, environment, inherited_visibility):
         root, leaf = cgroup_paths(mountinfo, membership)
         namespace = os.readlink("/proc/self/ns/cgroup")
         release = os.uname().release
-        if release.endswith("-microsoft-standard-WSL2"):
-            witness = {"kernel_release": release, "cgroup_namespace": namespace,
-                       "membership": membership, "mountinfo": mountinfo, "init_membership": read_kernel("/proc/1/cgroup"),
-                       "init_mountinfo": read_kernel("/proc/1/mountinfo"), "online_cpus": read_kernel("/sys/devices/system/cpu/online").strip(),
-                       "controllers": read_kernel(root / "cgroup.controllers").strip()}
-            obs.update(schema=WSL_SCHEMA, wsl2=witness)
-            wsl_topology(witness, root, leaf)
-        else:
-            require(namespace == os.readlink("/proc/1/ns/cgroup"), "cgroup namespace hides ancestors")
-            require(leaf != root, "host cgroup ancestry cannot be established from namespace root membership")
+        wsl = release.endswith("-microsoft-standard-WSL2")
+        witness = {
+            "kernel_release": release, "cgroup_namespace": namespace, "membership": membership,
+            "mountinfo": mountinfo, "init_membership": read_kernel("/proc/1/cgroup"),
+            "init_mountinfo": read_kernel("/proc/1/mountinfo"),
+            "online_cpus": read_kernel("/sys/devices/system/cpu/online").strip(),
+            "controllers": read_kernel(root / "cgroup.controllers").strip(),
+        }
+        witness_key = "wsl2" if wsl else "linux_cgroup"
+        obs.update(schema=WSL_SCHEMA if wsl else NATIVE_SCHEMA)
+        obs[witness_key] = witness
+        cgroup_topology(witness, root, leaf, native=not wsl)
         obs.update(cgroup_root=str(root), cgroup_leaf=str(leaf), ancestry_complete=True)
         paths = [leaf]
         while paths[-1] != root:
             paths.append(paths[-1].parent)
         for path in reversed(paths):
             group = {"path": str(path)}
+            if not wsl:
+                group["controllers"] = read_kernel(path / "cgroup.controllers").strip()
+                group["subtree_control"] = read_kernel(path / "cgroup.subtree_control").strip()
             for key, name in [("cpu_max", "cpu.max"), ("cpuset", "cpuset.cpus.effective"),
                               ("memory_max", "memory.max"), ("memory_current", "memory.current")]:
-                if obs["schema"] == WSL_SCHEMA and path == root and key != "cpuset":
+                root_limit = path == root and key != "cpuset"
+                inherited = not wsl and key == "cpuset" and "cpuset" not in group["controllers"].split()
+                if root_limit or inherited:
                     try:
                         group[key] = read_kernel(path / name).strip()
                     except FileNotFoundError:
                         group[key] = None
                 else:
                     group[key] = observe(lambda path=path, name=name: read_kernel(path / name).strip(), "cgroup " + key)
-            if obs["schema"] == WSL_SCHEMA and path == root:
-                wsl_root_group(group, root)
+            if path == root:
+                root_has_no_limits(group, root)
             obs["cgroups"].append(group)
     except (OSError, ValueError) as exc:
         errors.append("cgroup ancestry: " + str(exc))
@@ -548,6 +639,17 @@ def load_torch(reference):
     return torch
 
 
+def torch_gpu_uuid(torch, value):
+    if type(value) is str:
+        return value
+    if type(value) is bytes and len(value) == 16:
+        return "GPU-" + str(uuid.UUID(bytes=value))
+    require(type(value) is torch._C._CUuuid, "unknown Torch GPU UUID representation")
+    bare = str(value)
+    require(str(uuid.UUID(bare)) == bare, "noncanonical Torch GPU UUID")
+    return "GPU-" + bare
+
+
 def collect_gpu(obs, environment, check_authority):
     dependencies = {d["name"]: d for d in environment["dependencies"]}
     require(len(dependencies) == len(environment["dependencies"]) and {"torch", "nvidia-smi"} <= dependencies.keys(),
@@ -566,10 +668,14 @@ def collect_gpu(obs, environment, check_authority):
         row = [v.strip() for v in row]
         require(len(row) == 6, "driver GPU query columns")
         index, gpu, model, memory, driver, mig = row
-        require(index.isdecimal() and int(index) not in indices and gpu.startswith("GPU-") and gpu not in inventory, "duplicate/unknown driver GPU identity")
+        require(
+            index.isdecimal() and int(index) not in indices and gpu.startswith("GPU-") and gpu not in inventory,
+            "duplicate/unknown driver GPU identity",
+        )
         require(model and memory.isdecimal() and int(memory) > 0 and driver, "driver GPU model/memory/version unavailable")
         require(mig in ("Disabled", "[N/A]", "N/A"), "MIG enabled or mapping unsupported")
-        indices.add(int(index)); drivers.add(driver)
+        indices.add(int(index))
+        drivers.add(driver)
         inventory[gpu] = {"model": model, "vram_bytes": int(memory) * 1024**2}
     require(inventory and len(drivers) == 1, "driver inventory/version missing or ambiguous")
     obs["driver"] = next(iter(drivers))
@@ -577,7 +683,9 @@ def collect_gpu(obs, environment, check_authority):
     workloads = []
     for row in csv.reader(io.StringIO(workload), strict=True):
         row = [v.strip() for v in row]
-        require(len(row) == 3 and row[0] in inventory and row[1].isdecimal() and int(row[1]) > 0 and row[2], "GPU competing workload unproved")
+        require(
+            len(row) == 3 and row[0] in inventory and row[1].isdecimal() and int(row[1]) > 0 and row[2], "GPU competing workload unproved"
+        )
         workloads.append(",".join(row))
     obs["competing_workloads"] = workloads
     try:
@@ -591,18 +699,20 @@ def collect_gpu(obs, environment, check_authority):
     obs.update(torch_origin=torch_ref, torch_build=str(torch.__version__), cuda_runtime=torch.version.cuda)
     require(obs["cuda_runtime"] and torch.cuda.is_available(), "CPU-only Torch or CUDA runtime unavailable")
     visible = obs["effective_visibility"].split(",")
-    require(visible and len(set(visible)) == len(visible) and (all(v.isdecimal() for v in visible) or all(v.startswith("GPU-") for v in visible)),
-            "unsupported or mixed CUDA visibility")
+    require(
+        visible
+        and len(set(visible)) == len(visible)
+        and (all(v.isdecimal() for v in visible) or all(v.startswith("GPU-") for v in visible)),
+        "unsupported or mixed CUDA visibility",
+    )
     count = torch.cuda.device_count()
     require(type(count) is int and count == len(visible) and count > 0, "CUDA visibility/cardinality mismatch")
     devices = []
     for index in range(count):
         check_authority()
         props = torch.cuda.get_device_properties(index)
-        gpu = props.uuid
-        if type(gpu) is bytes and len(gpu) == 16:
-            gpu = "GPU-" + str(uuid.UUID(bytes=gpu))
-        require(type(gpu) is str and gpu in inventory and gpu not in {d["gpu_uuid"] for d in devices}, "unknown/duplicate Torch GPU UUID")
+        gpu = torch_gpu_uuid(torch, props.uuid)
+        require(gpu in inventory and gpu not in {d["gpu_uuid"] for d in devices}, "unknown/duplicate Torch GPU UUID")
         require(props.name == inventory[gpu]["model"] and type(props.total_memory) is int
                 and 0 < props.total_memory <= inventory[gpu]["vram_bytes"], "Torch/driver model or VRAM mismatch")
         if visible[0].startswith("GPU-"):
@@ -641,7 +751,9 @@ def active(value, at):
         if value[key] is not None:
             require(type(value[key]) is str and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z", value[key]), "grant UTC required")
             datetime.datetime.strptime(value[key], "%Y-%m-%dT%H:%M:%S.%fZ")
-    require(value["start"] is not None and value["start"] <= at and (value["end"] is None or at <= value["end"]), "grant interval is not active")
+    require(
+        value["start"] is not None and value["start"] <= at and (value["end"] is None or at <= value["end"]), "grant interval is not active"
+    )
     require(type(value["authority"]) is str and value["authority"].strip(), "root authority declaration missing")
 
 
@@ -650,24 +762,57 @@ def unique(values, label):
 
 
 def input_references(candidate):
-    refs = [entry["reference"] for category in ("source", "tests", "configs", "scripts", "ratchet", "artifacts") for entry in candidate["inventory"][category]]
+    refs = [
+        entry["reference"]
+        for category in ("source", "tests", "configs", "scripts", "ratchet", "artifacts")
+        for entry in candidate["inventory"][category]
+    ]
     require(len({r["path"] for r in refs}) == len(refs), "duplicate candidate input across categories")
     return refs
 
 
 def validate_authority(candidate, request):
-    freeze = load_reference(request["source_freeze"]); protocol.validate_record("source-freeze", freeze)
-    require(candidate["source_freeze"] == request["source_freeze"] and candidate["authorized_root"] == request["authorized_root"] == freeze["authorized_root"], "source freeze/root binding")
-    require(freeze["start"] <= utc() and (freeze["end"]["state"] == "unavailable" or utc() <= freeze["end"]["value"]), "source freeze is not active")
+    freeze = load_reference(request["source_freeze"])
+    protocol.validate_record("source-freeze", freeze)
+    require(
+        candidate["source_freeze"] == request["source_freeze"]
+        and candidate["authorized_root"] == request["authorized_root"] == freeze["authorized_root"],
+        "source freeze/root binding",
+    )
+    require(
+        freeze["start"] <= utc() and (freeze["end"]["state"] == "unavailable" or utc() <= freeze["end"]["value"]),
+        "source freeze is not active",
+    )
     grant = load_reference(freeze["grant"])
-    closed(grant, "bac-hardware-source-grant-v1", ("authorized_root", "head", "tree", "import_roots", "inputs", "start", "end", "no_writer_barrier", "includes_untracked", "authority", "allocation_grant", "cpu_reservation_evidence"))
+    closed(
+        grant,
+        "bac-hardware-source-grant-v1",
+        (
+            "authorized_root",
+            "head",
+            "tree",
+            "import_roots",
+            "inputs",
+            "start",
+            "end",
+            "no_writer_barrier",
+            "includes_untracked",
+            "authority",
+            "allocation_grant",
+            "cpu_reservation_evidence",
+        ),
+    )
     active(grant, utc())
-    require(grant["no_writer_barrier"] is True and grant["includes_untracked"] is True and grant["start"] <= freeze["start"], "root no-writer source barrier missing")
+    require(
+        grant["no_writer_barrier"] is True and grant["includes_untracked"] is True and grant["start"] <= freeze["start"],
+        "root no-writer source barrier missing",
+    )
     for key in ("authorized_root", "head", "tree", "import_roots"):
         require(grant[key] == candidate[key], "root grant candidate " + key + " mismatch")
     refs = input_references(candidate)
     require(grant["inputs"] == refs, "root grant exact source inventory mismatch")
-    accepted = grant["cpu_reservation_evidence"]; unique(accepted, "accepted CPU bounds")
+    accepted = grant["cpu_reservation_evidence"]
+    unique(accepted, "accepted CPU bounds")
     used = []
     for job in request["jobs"]:
         require(job["interpreter"] == request["interpreter"]["path"], "job interpreter differs from authorized interpreter")
@@ -675,63 +820,161 @@ def validate_authority(candidate, request):
             ref = role["cpu_reservation_evidence"]
             require(ref in accepted, "CPU bound not explicitly accepted by root grant")
             bound = load_reference(ref)
-            keys = ("basis", "role_id", "role", "observer", "intra_op", "inter_op", "debug", "torch_policy", "cuda_policy", "peak_cpu_slots", "argv", "environment", "required_cases", "head", "tree", "inputs", "justification", "authority", "bound_statement")
+            keys = (
+                "basis",
+                "role_id",
+                "role",
+                "observer",
+                "intra_op",
+                "inter_op",
+                "debug",
+                "torch_policy",
+                "cuda_policy",
+                "peak_cpu_slots",
+                "argv",
+                "environment",
+                "required_cases",
+                "head",
+                "tree",
+                "inputs",
+                "justification",
+                "authority",
+                "bound_statement",
+            )
             closed(bound, "bac-hardware-cpu-bound-v1", keys)
             require(bound["basis"] == role["cpu_reservation_basis"] and bound["role_id"] == role["id"], "CPU bound role/basis mismatch")
             for key in ("role", "observer", "intra_op", "inter_op", "debug", "torch_policy", "cuda_policy", "peak_cpu_slots"):
                 require(type(bound[key]) is type(role[key]) and bound[key] == role[key], "CPU bound role/config mismatch")
-            for key, expected in (("argv", job["argv"]), ("environment", job["environment"]), ("required_cases", job["required_collected_ids"]), ("head", candidate["head"]), ("tree", candidate["tree"]), ("inputs", refs)):
+            for key, expected in (
+                ("argv", job["argv"]),
+                ("environment", job["environment"]),
+                ("required_cases", job["required_collected_ids"]),
+                ("head", candidate["head"]),
+                ("tree", candidate["tree"]),
+                ("inputs", refs),
+            ):
                 require(bound[key] == expected, "CPU bound workload/source mismatch: " + key)
-            require(type(bound["justification"]) is list and bound["justification"] and all(type(bound[k]) is str and bound[k].strip() for k in ("authority", "bound_statement")), "CPU upper-bound justification missing")
-            for proof in bound["justification"]: protocol.validate_record("reference", proof)
-            if ref not in used: used.append(ref)
-    require({json.dumps(r, sort_keys=True) for r in used} == {json.dumps(r, sort_keys=True) for r in accepted}, "unused/unbound CPU reservation evidence")
+            require(
+                type(bound["justification"]) is list
+                and bound["justification"]
+                and all(type(bound[k]) is str and bound[k].strip() for k in ("authority", "bound_statement")),
+                "CPU upper-bound justification missing",
+            )
+            for proof in bound["justification"]:
+                protocol.validate_record("reference", proof)
+            if ref not in used:
+                used.append(ref)
+    require(
+        {json.dumps(r, sort_keys=True) for r in used} == {json.dumps(r, sort_keys=True) for r in accepted},
+        "unused/unbound CPU reservation evidence",
+    )
     allocation = load_reference(grant["allocation_grant"])
-    closed(allocation, "bac-hardware-resource-allocation-v1", ("allocation_id", "pool_id", "host", "boot_id", "lease_root", "capacity", "overhead", "partition_basis", "partition_evidence", "authorized_cpu_ids", "authorized_devices", "start", "end", "authority", "no_writer_barrier"))
+    closed(
+        allocation,
+        "bac-hardware-resource-allocation-v1",
+        (
+            "allocation_id",
+            "pool_id",
+            "host",
+            "boot_id",
+            "lease_root",
+            "capacity",
+            "overhead",
+            "partition_basis",
+            "partition_evidence",
+            "authorized_cpu_ids",
+            "authorized_devices",
+            "start",
+            "end",
+            "authority",
+            "no_writer_barrier",
+        ),
+    )
     active(allocation, utc())
-    for key in ("capacity", "overhead"): protocol.validate_record("budget", allocation[key])
+    for key in ("capacity", "overhead"):
+        protocol.validate_record("budget", allocation[key])
     require(allocation["overhead"]["cpu_slots"] >= 1, "allocation overhead must reserve an active coordinator")
-    require(allocation["no_writer_barrier"] is True and allocation["lease_root"] == request["lease_root"], "allocation namespace custody mismatch")
+    require(
+        allocation["no_writer_barrier"] is True and allocation["lease_root"] == request["lease_root"],
+        "allocation namespace custody mismatch",
+    )
     for key in ("allocation_id", "pool_id", "host", "boot_id"):
         require(type(allocation[key]) is str and allocation[key].strip(), "allocation identity missing")
-    cpus = allocation["authorized_cpu_ids"]; unique(cpus, "allocation CPU IDs")
+    cpus = allocation["authorized_cpu_ids"]
+    unique(cpus, "allocation CPU IDs")
     require(cpus and all(type(cpu) is int and cpu >= 0 for cpu in cpus), "allocation CPU set required")
     unique(allocation["authorized_devices"], "allocation devices")
-    require(text_list(allocation["authorized_devices"]) and set(request["authorized_devices"]) <= set(allocation["authorized_devices"]), "device authorization exceeds allocation")
+    require(
+        text_list(allocation["authorized_devices"]) and set(request["authorized_devices"]) <= set(allocation["authorized_devices"]),
+        "device authorization exceeds allocation",
+    )
     basis, partitions = allocation["partition_basis"], allocation["partition_evidence"]
-    require(basis in ("exclusive-pool", "root-proven-disjoint") and type(partitions) is list and len(partitions) == (basis == "root-proven-disjoint"), "partition evidence cardinality")
+    require(
+        basis in ("exclusive-pool", "root-proven-disjoint")
+        and type(partitions) is list
+        and len(partitions) == (basis == "root-proven-disjoint"),
+        "partition evidence cardinality",
+    )
     if partitions:
         part = load_reference(partitions[0])
-        closed(part, "bac-hardware-capacity-partition-v1", ("pool_id", "host", "boot_id", "lease_root", "pool_capacity", "allocations", "start", "end", "authority"))
-        active(part, utc()); protocol.validate_record("budget", part["pool_capacity"])
-        require(all(part[k] == allocation[k] for k in ("pool_id", "host", "boot_id", "lease_root")), "partition pool/host/namespace mismatch")
+        closed(
+            part,
+            "bac-hardware-capacity-partition-v1",
+            ("pool_id", "host", "boot_id", "lease_root", "pool_capacity", "allocations", "start", "end", "authority"),
+        )
+        active(part, utc())
+        protocol.validate_record("budget", part["pool_capacity"])
+        require(
+            all(part[k] == allocation[k] for k in ("pool_id", "host", "boot_id", "lease_root")), "partition pool/host/namespace mismatch"
+        )
         require(type(part["allocations"]) is list and part["allocations"], "empty partition")
         seen_ids, seen_cpus, seen_gpus, matching = set(), set(), set(), []
         total = {k: 0 for k in allocation["capacity"]}
         for row in part["allocations"]:
-            require(type(row) is dict and set(row) == {"allocation_id", "capacity", "authorized_cpu_ids", "authorized_devices"}, "partition row fields")
+            require(
+                type(row) is dict and set(row) == {"allocation_id", "capacity", "authorized_cpu_ids", "authorized_devices"},
+                "partition row fields",
+            )
             protocol.validate_record("budget", row["capacity"])
-            unique(row["authorized_cpu_ids"], "partition CPU IDs"); unique(row["authorized_devices"], "partition devices")
-            require(type(row["allocation_id"]) is str and row["allocation_id"] and row["allocation_id"] not in seen_ids and row["authorized_cpu_ids"]
-                    and all(type(c) is int and c >= 0 for c in row["authorized_cpu_ids"]) and text_list(row["authorized_devices"]), "partition row identity")
-            require(not seen_cpus.intersection(row["authorized_cpu_ids"]) and not seen_gpus.intersection(row["authorized_devices"]), "partition allocations overlap")
-            seen_ids.add(row["allocation_id"]); seen_cpus.update(row["authorized_cpu_ids"]); seen_gpus.update(row["authorized_devices"])
-            for key in total: total[key] += row["capacity"][key]
-            if row["allocation_id"] == allocation["allocation_id"]: matching.append(row)
+            unique(row["authorized_cpu_ids"], "partition CPU IDs")
+            unique(row["authorized_devices"], "partition devices")
+            require(
+                type(row["allocation_id"]) is str
+                and row["allocation_id"]
+                and row["allocation_id"] not in seen_ids
+                and row["authorized_cpu_ids"]
+                and all(type(c) is int and c >= 0 for c in row["authorized_cpu_ids"])
+                and text_list(row["authorized_devices"]),
+                "partition row identity",
+            )
+            require(
+                not seen_cpus.intersection(row["authorized_cpu_ids"]) and not seen_gpus.intersection(row["authorized_devices"]),
+                "partition allocations overlap",
+            )
+            seen_ids.add(row["allocation_id"])
+            seen_cpus.update(row["authorized_cpu_ids"])
+            seen_gpus.update(row["authorized_devices"])
+            for key in total:
+                total[key] += row["capacity"][key]
+            if row["allocation_id"] == allocation["allocation_id"]:
+                matching.append(row)
         require(all(total[k] <= part["pool_capacity"][k] for k in total), "partition exceeds pool capacity")
         require(len(matching) == 1 and all(matching[0][k] == allocation[k] for k in matching[0]), "partition current allocation mismatch")
     return freeze, grant, allocation
 
 
 def open_directory(path):
-    canonical(str(path)); descriptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
+    canonical(str(path))
+    descriptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
     try:
         for component in Path(path).parts[1:]:
             child = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=descriptor)
-            os.close(descriptor); descriptor = child
+            os.close(descriptor)
+            descriptor = child
         return descriptor
     except OSError as exc:
-        os.close(descriptor); raise ValueError("unsafe directory: " + str(path)) from exc
+        os.close(descriptor)
+        raise ValueError("unsafe directory: " + str(path)) from exc
 
 
 def same_directory(path, descriptor):
@@ -739,7 +982,8 @@ def same_directory(path, descriptor):
     try:
         a, b = os.fstat(descriptor), os.fstat(check)
         require((a.st_dev, a.st_ino) == (b.st_dev, b.st_ino), "directory namespace replaced")
-    finally: os.close(check)
+    finally:
+        os.close(check)
 
 
 @contextmanager
@@ -757,7 +1001,8 @@ def leases(request, allocation):
     try:
         for key, mode in keys:
             name = hashlib.sha256(key.encode()).hexdigest() + ".lock"
-            fd = os.open(name, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, dir_fd=descriptor); held.append((fd, name))
+            fd = os.open(name, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, dir_fd=descriptor)
+            held.append((fd, name))
             require(stat.S_ISREG(os.fstat(fd).st_mode), "lease must be regular file")
             fcntl.flock(fd, mode | fcntl.LOCK_NB)
             a, b = os.fstat(fd), os.stat(name, dir_fd=descriptor, follow_symlinks=False)
@@ -770,8 +1015,10 @@ def leases(request, allocation):
     except OSError as exc:
         raise ValueError("resource lease unavailable: " + str(exc)) from exc
     finally:
-        if token is not None: LEASE_FDS.reset(token)
-        for fd, name in reversed(held): os.close(fd)
+        if token is not None:
+            LEASE_FDS.reset(token)
+        for fd, name in reversed(held):
+            os.close(fd)
         os.close(descriptor)
 
 
@@ -784,8 +1031,10 @@ def run_git(executable, tail, cwd, commands):
     argv, started, errors = [executable["path"], *tail], utc(), []
     child, identity, after, stdout, stderr = None, None, None, b"", b""
     def prefix(previous, observed, stream):
-        if observed is None or previous.startswith(observed): return previous
-        if observed.startswith(previous): return observed
+        if observed is None or previous.startswith(observed):
+            return previous
+        if observed.startswith(previous):
+            return observed
         errors.append("Git inconsistent " + stream + " prefix retained as hex: " + observed.hex())
         return previous
     def partial(exc):
@@ -806,7 +1055,8 @@ def run_git(executable, tail, cwd, commands):
         errors.append("Git query interrupted: " + type(exc).__name__)
         partial(exc)
         if child is not None:
-            try: child.kill()
+            try:
+                child.kill()
             except (OSError, ValueError, subprocess.SubprocessError, KeyboardInterrupt) as cleanup:
                 errors.append("Git cleanup kill failed: " + type(cleanup).__name__ + ": " + str(cleanup))
             try:
@@ -830,17 +1080,41 @@ def run_git(executable, tail, cwd, commands):
     return stdout
 
 def git_read(root, args, executable, commands):
-    return run_git(executable, ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.pager=cat", "-c", "index.threads=1", "-c", "core.preloadIndex=false", "-C", root, *args], root, commands)
+    return run_git(
+        executable,
+        [
+            "--no-optional-locks",
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "core.pager=cat",
+            "-c",
+            "index.threads=1",
+            "-c",
+            "core.preloadIndex=false",
+            "-C",
+            root,
+            *args,
+        ],
+        root,
+        commands,
+    )
 
 
 def source_sample(candidate, freeze, executable, commands):
-    lock = Path(freeze["index_lock"]); parent = open_directory(lock.parent)
-    try: descriptor = os.open(lock.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
-    finally: os.close(parent)
+    lock = Path(freeze["index_lock"])
+    parent = open_directory(lock.parent)
+    try:
+        descriptor = os.open(lock.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+    finally:
+        os.close(parent)
     try:
         require(stat.S_ISREG(os.fstat(descriptor).st_mode), "existing index lock must be regular")
         fcntl.flock(descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        require(git_read(candidate["authorized_root"], ["rev-parse", "HEAD"], executable, commands).strip() == candidate["head"], "HEAD differs from candidate")
+        require(
+            git_read(candidate["authorized_root"], ["rev-parse", "HEAD"], executable, commands).strip() == candidate["head"],
+            "HEAD differs from candidate",
+        )
         git_read(candidate["authorized_root"], ["diff-index", "--cached", "--quiet", candidate["tree"], "--"], executable, commands)
         registry = git_read(candidate["authorized_root"], ["worktree", "list", "--porcelain"], executable, commands)
         protocol.validate_record("reference", candidate["registry"])
@@ -857,28 +1131,53 @@ def source_sample(candidate, freeze, executable, commands):
         require(expected["worktrees"] == availability and all(type(r) is dict and set(r) == {"path", "directory_exists"}
                 and type(r["directory_exists"]) is bool for r in expected["worktrees"]), "availability observation mismatch")
         for root in candidate["import_roots"]:
-            fd = open_directory(root); os.close(fd)
+            fd = open_directory(root)
+            os.close(fd)
         refs = input_references(candidate)
-        for ref in refs: protocol.validate_record("reference", ref)
-        return {"at": utc(), "head": candidate["head"], "tree": candidate["tree"], "inventory": refs, "registry": registry, "availability": availability}
-    finally: os.close(descriptor)
+        for ref in refs:
+            protocol.validate_record("reference", ref)
+        return {
+            "at": utc(),
+            "head": candidate["head"],
+            "tree": candidate["tree"],
+            "inventory": refs,
+            "registry": registry,
+            "availability": availability,
+        }
+    finally:
+        os.close(descriptor)
 
 
 def launch_discovery(request_path, request, environment):
     inherited = os.environ.get("CUDA_VISIBLE_DEVICES")
-    bootstrap = "import sys;sys.path.insert(0," + repr(str(Path(__file__).parent)) + ");from capture_bac_hardware_v1 import discovery_main;discovery_main()"
+    bootstrap = (
+        "import sys;sys.path.insert(0,"
+        + repr(str(Path(__file__).parent))
+        + ");from capture_bac_hardware_v1 import discovery_main;discovery_main()"
+    )
     argv = [request["interpreter"]["path"], "-I", "-B", "-c", bootstrap, str(request_path), json.dumps(inherited)]
     require("BAC_CAPTURE_LEASE_FDS" not in environment["environment"], "reserved capture environment key")
     env = dict(environment["environment"], CUDA_VISIBLE_DEVICES=request["requested_visibility"], TMPDIR=request["scratch_root"],
                BAC_CAPTURE_LEASE_FDS=json.dumps(list(LEASE_FDS.get())))
     started, errors, identity, child = utc(), [], None, None
     try:
-        child = subprocess.Popen(argv, cwd=request["authorized_root"], env=env, stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True, pass_fds=LEASE_FDS.get())
+        child = subprocess.Popen(
+            argv,
+            cwd=request["authorized_root"],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+            pass_fds=LEASE_FDS.get(),
+        )
         identity = process_identity(child.pid)
         stdout, stderr = child.communicate(timeout=120)
-        try: os.killpg(child.pid, 0)
-        except ProcessLookupError: pass
+        try:
+            os.killpg(child.pid, 0)
+        except ProcessLookupError:
+            pass
         else:
             errors.append("discovery completed with surviving owned process-group members")
             stdout, stderr = terminate_discovery_group(child)
@@ -886,22 +1185,46 @@ def launch_discovery(request_path, request, environment):
         errors.append("discovery execution " + type(exc).__name__ + ": " + str(exc))
         if child is not None:
             stdout, stderr = terminate_discovery_group(child)
-        else: stdout, stderr = "", ""
+        else:
+            stdout, stderr = "", ""
     ended = utc()
-    command = {"schema": "bac-hardware-discovery-command-v1", "request": protocol.file_reference(request_path),
-               "capture": protocol.file_reference(Path(__file__)), "executable": request["interpreter"],
-               "capture_identity": process_identity(os.getpid()), "argv": argv, "cwd": request["authorized_root"], "environment": env, "start": started, "end": ended,
-               "identity": identity, "exit_code": child.returncode if child is not None else None, "stdout": stdout, "stderr": stderr, "errors": errors}
+    command = {
+        "schema": "bac-hardware-discovery-command-v1",
+        "request": protocol.file_reference(request_path),
+        "capture": protocol.file_reference(Path(__file__)),
+        "executable": request["interpreter"],
+        "capture_identity": process_identity(os.getpid()),
+        "argv": argv,
+        "cwd": request["authorized_root"],
+        "environment": env,
+        "start": started,
+        "end": ended,
+        "identity": identity,
+        "exit_code": child.returncode if child is not None else None,
+        "stdout": stdout,
+        "stderr": stderr,
+        "errors": errors,
+    }
     obs = None
     try:
         require(child is not None and child.returncode == 0 and identity is not None, "discovery did not complete with an observed child")
-        obs = parse_json(stdout); validate_discovery(obs)
+        obs = parse_json(stdout)
+        validate_discovery(obs)
         parent = command["capture_identity"]
         require(obs["identity"] == identity and identity["pid"] == child.pid and identity["ppid"] == os.getpid()
                 and all(identity[k] == parent[k] for k in ("host", "boot_id")), "discovery actual process identity mismatch")
-        require(obs["argv"] == argv and obs["interpreter"] == request["interpreter"]["path"] and obs["cwd"] == request["authorized_root"], "discovery actual execution context mismatch")
-        require(started <= obs["at"] <= ended and obs["profile"] == request["profile"] and obs["tmpdir"] == request["scratch_root"]
-                and obs["inherited_visibility"] == inherited and obs["effective_visibility"] == request["requested_visibility"], "discovery time/profile/environment mismatch")
+        require(
+            obs["argv"] == argv and obs["interpreter"] == request["interpreter"]["path"] and obs["cwd"] == request["authorized_root"],
+            "discovery actual execution context mismatch",
+        )
+        require(
+            started <= obs["at"] <= ended
+            and obs["profile"] == request["profile"]
+            and obs["tmpdir"] == request["scratch_root"]
+            and obs["inherited_visibility"] == inherited
+            and obs["effective_visibility"] == request["requested_visibility"],
+            "discovery time/profile/environment mismatch",
+        )
     except (ValueError, TypeError, KeyError, OSError) as exc:
         errors.append(str(exc))
     return obs, command
@@ -916,9 +1239,14 @@ def discovery_main():
     require(all(stat.S_ISREG(os.fstat(fd).st_mode) for fd in inherited_fds), "inherited lease descriptor is not regular")
     LEASE_FDS.set(tuple(inherited_fds))
     pins = {row["name"]: row["reference"] for row in request["tools"]}
-    require(pins["capture"] == protocol.file_reference(Path(__file__)) and pins["protocol"] == protocol.file_reference(Path(protocol.__file__))
-            and pins["protocol"]["sha256"] == PROTOCOL_SHA256, "discovery current tool/protocol pin mismatch")
-    environment = load_reference(request["dependencies"]); protocol.validate_record("environment", environment)
+    require(
+        pins["capture"] == protocol.file_reference(Path(__file__))
+        and pins["protocol"] == protocol.file_reference(Path(protocol.__file__))
+        and pins["protocol"]["sha256"] == PROTOCOL_SHA256,
+        "discovery current tool/protocol pin mismatch",
+    )
+    environment = load_reference(request["dependencies"])
+    protocol.validate_record("environment", environment)
     observation = collect_discovery(request, environment, parse_json(sys.argv[2]))
     observation["argv"] = read_kernel("/proc/self/cmdline").rstrip("\x00").split("\x00")
     print(json.dumps(observation, sort_keys=True))
@@ -928,42 +1256,73 @@ def capture(candidate: Path, admission_request: Path, destination: Path) -> dict
     """Exclusively retain admission; only exact admitted observations emit a spec."""
     candidate_ref, request_ref = protocol.file_reference(candidate), protocol.file_reference(admission_request)
     source, request = load_reference(candidate_ref), load_reference(request_ref)
-    protocol.validate_record("candidate", source); protocol.validate_record("admission-request", request)
+    protocol.validate_record("candidate", source)
+    protocol.validate_record("admission-request", request)
     pins = {entry["name"]: entry["reference"] for entry in request["tools"]}
-    require(pins["protocol"] == protocol.file_reference(Path(protocol.__file__)) and pins["protocol"]["sha256"] == PROTOCOL_SHA256, "protocol exact frozen pin mismatch")
+    require(
+        pins["protocol"] == protocol.file_reference(Path(protocol.__file__)) and pins["protocol"]["sha256"] == PROTOCOL_SHA256,
+        "protocol exact frozen pin mismatch",
+    )
     require(pins["capture"] == protocol.file_reference(Path(__file__)), "capture exact tool pin mismatch")
-    environment = load_reference(request["dependencies"]); protocol.validate_record("environment", environment)
+    environment = load_reference(request["dependencies"])
+    protocol.validate_record("environment", environment)
     require(environment["interpreter"] == request["interpreter"], "environment interpreter binding mismatch")
     git_dependencies = [d for d in environment["dependencies"] if d["name"] == "git"]
     require(len(git_dependencies) == 1, "capture requires one pinned native Git dependency")
     git_executable = git_dependencies[0]["reference"]
     freeze, grant, allocation = validate_authority(source, request)
-    roots = [canonical(request[k]) for k in ("authorized_root", "scratch_root", "output_root", "lease_root")] + [canonical(str(destination))]
-    require(all(not a.is_relative_to(b) and not b.is_relative_to(a) for i, a in enumerate(roots) for b in roots[i+1:]), "source/output/scratch/lease/capture paths overlap")
+    roots = [canonical(request[k]) for k in ("authorized_root", "scratch_root", "output_root", "lease_root")] + [
+        canonical(str(destination))
+    ]
+    require(
+        all(not a.is_relative_to(b) and not b.is_relative_to(a) for i, a in enumerate(roots) for b in roots[i + 1 :]),
+        "source/output/scratch/lease/capture paths overlap",
+    )
     for root in roots[:-1]:
-        fd = open_directory(root); os.close(fd)
+        fd = open_directory(root)
+        os.close(fd)
     parent = open_directory(destination.parent)
     try:
-        try: os.mkdir(destination.name, mode=0o700, dir_fd=parent)
-        except OSError as exc: raise ValueError("capture destination must be new and exclusive") from exc
+        try:
+            os.mkdir(destination.name, mode=0o700, dir_fd=parent)
+        except OSError as exc:
+            raise ValueError("capture destination must be new and exclusive") from exc
         descriptor = os.open(destination.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
-    finally: os.close(parent)
+    finally:
+        os.close(parent)
+
     def write(name, value):
         same_directory(destination, descriptor)
         fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=descriptor)
         with os.fdopen(fd, "w") as stream:
-            json.dump(value, stream, sort_keys=True, indent=2); stream.write("\n"); stream.flush(); os.fsync(stream.fileno())
+            json.dump(value, stream, sort_keys=True, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
         same_directory(destination, descriptor)
         return protocol.file_reference(destination / name)
     def sample(name):
         commands = []
-        try: value = source_sample(source, freeze, git_executable, commands)
-        finally: write(name + "-git.json", commands)
+        try:
+            value = source_sample(source, freeze, git_executable, commands)
+        finally:
+            write(name + "-git.json", commands)
         write(name + ".json", value)
     result = {"schema": "bac-hardware-capture-result-v1", "disposition": "refused", "reasons": [], "admission": None, "spec": None}
     try:
-        write("start.json", {"at": utc(), "candidate": candidate_ref, "request": request_ref, "tools": request["tools"], "dependencies": request["dependencies"]})
-        require(len({os.stat(path).st_dev for path in (destination, roots[1], roots[2])}) == 1, "output/capture/scratch capacity pools differ")
+        write(
+            "start.json",
+            {
+                "at": utc(),
+                "candidate": candidate_ref,
+                "request": request_ref,
+                "tools": request["tools"],
+                "dependencies": request["dependencies"],
+            },
+        )
+        require(
+            len({os.stat(path).st_dev for path in (destination, roots[1], roots[2])}) == 1, "output/capture/scratch capacity pools differ"
+        )
         require(set(os.sched_getaffinity(0)) == set(allocation["authorized_cpu_ids"]), "capture actual affinity differs from allocation")
         capture_identity = process_identity(os.getpid())
         require(all(capture_identity[k] == allocation[k] for k in ("host", "boot_id")), "capture actual host/boot differs from allocation")
@@ -977,59 +1336,105 @@ def capture(candidate: Path, admission_request: Path, destination: Path) -> dict
             reasons = fields["reasons"]
             if not discovery_platform_matches(environment["platform"], obs["schema"]):
                 reasons.append("capture environment/discovery platform mismatch")
-            if obs["python_version"] != environment["python_version"] or sorted(obs["dependencies"], key=lambda d: d["name"]) != sorted(environment["dependencies"], key=lambda d: d["name"]):
+            if obs["python_version"] != environment["python_version"] or sorted(obs["dependencies"], key=lambda d: d["name"]) != sorted(
+                environment["dependencies"], key=lambda d: d["name"]
+            ):
                 reasons.append("actual dependency version/origin inventory differs")
-            if set(obs["affinity"] or []) != set(allocation["authorized_cpu_ids"]) or any(obs["identity"][k] != allocation[k] for k in ("host", "boot_id")):
+            if set(obs["affinity"] or []) != set(allocation["authorized_cpu_ids"]) or any(
+                obs["identity"][k] != allocation[k] for k in ("host", "boot_id")
+            ):
                 reasons.append("discovery host/boot/affinity allocation mismatch")
             if request["profile"] == "cuda":
                 for key in ("torch_build", "cuda_runtime", "driver"):
-                    if environment[key]["state"] != "measured" or environment[key]["value"] != obs[key]: reasons.append("actual CUDA environment mismatch: " + key)
+                    if environment[key]["state"] != "measured" or environment[key]["value"] != obs[key]:
+                        reasons.append("actual CUDA environment mismatch: " + key)
             for key in fields["admitted_budget"]:
                 old = fields["admitted_budget"][key]
-                fields["admitted_budget"][key] = max(0, min(old + request["reserve"][key], allocation["capacity"][key]) - request["reserve"][key] - allocation["overhead"][key])
+                fields["admitted_budget"][key] = max(
+                    0,
+                    min(old + request["reserve"][key], allocation["capacity"][key]) - request["reserve"][key] - allocation["overhead"][key],
+                )
                 count = len(request["jobs"]) if key.startswith("scratch_") else request["requested_job_concurrency"]
                 total = sum(sorted((j["budget"][key] for j in request["jobs"]), reverse=True)[:count])
-                if fields["admitted_budget"][key] < max(request["minimum"][key], total): reasons.append("allocation/overhead insufficient: " + key)
+                if fields["admitted_budget"][key] < max(request["minimum"][key], total):
+                    reasons.append("allocation/overhead insufficient: " + key)
             validate_authority(source, request)
             sample("source-after")
-            protocol.validate_record("reference", candidate_ref); protocol.validate_record("reference", request_ref)
+            protocol.validate_record("reference", candidate_ref)
+            protocol.validate_record("reference", request_ref)
             protocol.validate_record("admission-request", request)
             protocol.validate_record("environment", environment)
-            admission_schema = protocol.WSL2_ADMISSION_SCHEMA if obs["schema"] == WSL_SCHEMA else protocol.SCHEMA
-            admission = {"schema": admission_schema, "kind": "admission", "request": request_ref, "discovery_process": command_ref, "at": utc(),
-                         "profile": request["profile"], "disposition": "refused" if reasons else "admitted", **fields,
-                         "environment": request["dependencies"], "probe_errors": obs["probe_errors"], "minimum": request["minimum"], "reserve": request["reserve"]}
+            schemas = {WSL_SCHEMA: protocol.WSL2_ADMISSION_SCHEMA, NATIVE_SCHEMA: protocol.NATIVE_ADMISSION_SCHEMA}
+            admission_schema = schemas.get(obs["schema"], protocol.SCHEMA)
+            admission = {
+                "schema": admission_schema,
+                "kind": "admission",
+                "request": request_ref,
+                "discovery_process": command_ref,
+                "at": utc(),
+                "profile": request["profile"],
+                "disposition": "refused" if reasons else "admitted",
+                **fields,
+                "environment": request["dependencies"],
+                "probe_errors": obs["probe_errors"],
+                "minimum": request["minimum"],
+                "reserve": request["reserve"],
+            }
+
             def prospective_ref(name, value):
                 raw = (json.dumps(value, sort_keys=True, indent=2) + "\n").encode()
                 return {"path": str(destination / name), "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
             jobs = parse_json(json.dumps(request["jobs"]))
             for job in jobs:
-                if job["profile"] == "cuda": job["devices"] = fields["devices"]
-            spec = {"schema": protocol.SCHEMA, "kind": "spec", "attempt_id": request["attempt_id"], "candidate": candidate_ref,
-                    "tools": request["tools"], "dependencies": request["dependencies"], "admission": prospective_ref("admission.json", admission),
-                    **{k: request[k] for k in ("profile", "authorized_root", "output_root", "scratch_root", "lease_root", "source_freeze")},
-                    "job_concurrency": request["requested_job_concurrency"], "budget": fields["admitted_budget"], "jobs": jobs}
+                if job["profile"] == "cuda":
+                    job["devices"] = fields["devices"]
+            spec = {
+                "schema": protocol.SCHEMA,
+                "kind": "spec",
+                "attempt_id": request["attempt_id"],
+                "candidate": candidate_ref,
+                "tools": request["tools"],
+                "dependencies": request["dependencies"],
+                "admission": prospective_ref("admission.json", admission),
+                **{k: request[k] for k in ("profile", "authorized_root", "output_root", "scratch_root", "lease_root", "source_freeze")},
+                "job_concurrency": request["requested_job_concurrency"],
+                "budget": fields["admitted_budget"],
+                "jobs": jobs,
+            }
             if not reasons:
                 planned_result = dict(result, disposition="admitted", admission=spec["admission"], spec=prospective_ref("spec.json", spec))
                 block = os.fstatvfs(descriptor).f_frsize
                 entries = os.listdir(descriptor)
-                used = os.fstat(descriptor).st_blocks * 512 + sum(os.stat(n, dir_fd=descriptor, follow_symlinks=False).st_blocks * 512 for n in entries)
-                projected = sum(math.ceil(prospective_ref("unused", value)["bytes"] / block) * block for value in (admission, spec, planned_result))
-                if used + projected > allocation["overhead"]["scratch_bytes"] or len(entries) + 4 > allocation["overhead"]["scratch_inodes"]:
+                used = os.fstat(descriptor).st_blocks * 512 + sum(
+                    os.stat(n, dir_fd=descriptor, follow_symlinks=False).st_blocks * 512 for n in entries
+                )
+                projected = sum(
+                    math.ceil(prospective_ref("unused", value)["bytes"] / block) * block for value in (admission, spec, planned_result)
+                )
+                if (
+                    used + projected > allocation["overhead"]["scratch_bytes"]
+                    or len(entries) + 4 > allocation["overhead"]["scratch_inodes"]
+                ):
                     reasons.append("capture output exceeds declared retained overhead bytes/inodes")
                     admission["disposition"] = "refused"
             validate_leases()
             protocol.validate_record("admission", admission)
-            result["admission"] = write("admission.json", admission); result["reasons"] = reasons
+            result["admission"] = write("admission.json", admission)
+            result["reasons"] = reasons
             if not reasons:
                 require(result["admission"] == spec["admission"], "projected admission bytes differ from actual output")
-                protocol.validate_spec(spec); validate_leases(); result["spec"] = write("spec.json", spec); result["disposition"] = "admitted"
+                protocol.validate_spec(spec)
+                validate_leases()
+                result["spec"] = write("spec.json", spec)
+                result["disposition"] = "admitted"
 
     except (ValueError, OSError, TypeError, KeyError, KeyboardInterrupt) as exc:
         result.update(disposition="refused", spec=None, reasons=[type(exc).__name__ + ": " + str(exc)])
     finally:
-        try: write("result.json", result)
-        finally: os.close(descriptor)
+        try:
+            write("result.json", result)
+        finally:
+            os.close(descriptor)
     return result
 
 
@@ -1038,22 +1443,30 @@ def discovery_preflight(obs, request, allocation):
     active(allocation, utc())
     require(all(obs["identity"][k] == allocation[k] for k in ("host", "boot_id")), "discovery preflight host/boot mismatch")
     require(not obs["probe_errors"] and obs["ancestry_complete"], "discovery preflight requires complete CPU facts")
-    require(obs["affinity"] is not None and set(obs["affinity"]) == set(allocation["authorized_cpu_ids"]), "discovery preflight affinity mismatch")
+    require(
+        obs["affinity"] is not None and set(obs["affinity"]) == set(allocation["authorized_cpu_ids"]),
+        "discovery preflight affinity mismatch",
+    )
     cpus, quotas, headroom = set(obs["affinity"]), [], []
     wsl = obs["schema"] == WSL_SCHEMA
-    if wsl:
+    native = obs["schema"] == NATIVE_SCHEMA
+    native_sets = native_cpusets(obs) if native else {}
+    if native or wsl:
         root, leaf = Path(obs["cgroup_root"]), Path(obs["cgroup_leaf"])
-        cpus &= wsl_topology(obs["wsl2"], root, leaf)
+        cpus &= cgroup_topology(obs["linux_cgroup" if native else "wsl2"], root, leaf, native=native)
         expected = [leaf]
         while expected[-1] != root:
             expected.append(expected[-1].parent)
         require([g["path"] for g in obs["cgroups"]] == [str(p) for p in reversed(expected)], "WSL2 preflight cgroup ancestry incomplete")
         memory = re.findall(r"^MemTotal:\s*(\d+) kB$", obs["meminfo"] or "", re.MULTILINE | re.ASCII)
         available = re.findall(r"^MemAvailable:\s*(\d+) kB$", obs["meminfo"] or "", re.MULTILINE | re.ASCII)
-        require(len(memory) == len(available) == 1 and 0 < int(memory[0]) and int(available[0]) <= int(memory[0]), "WSL2 guest memory unavailable or inconsistent")
+        require(
+            len(memory) == len(available) == 1 and 0 < int(memory[0]) and int(available[0]) <= int(memory[0]),
+            "WSL2 guest memory unavailable or inconsistent",
+        )
     for group in obs["cgroups"]:
-        cpus &= cpuset(group["cpuset"])
-        if wsl and wsl_root_group(group, root):
+        cpus &= native_sets[group["path"]] if native else cpuset(group["cpuset"])
+        if (native or wsl) and root_has_no_limits(group, root):
             continue
         require(type(group["cpu_max"]) is str and group["cpu_max"].isascii(), "discovery preflight CPU quota missing")
         parts = group["cpu_max"].split()
@@ -1061,42 +1474,66 @@ def discovery_preflight(obs, request, allocation):
         if parts[0] != "max":
             require(parts[0].isascii() and parts[0].isdecimal() and int(parts[0]) > 0, "discovery preflight CPU quota")
             quotas.append(int(parts[0]) / int(parts[1]))
-        require(type(group["memory_current"]) is str and group["memory_current"].isascii() and group["memory_current"].isdecimal(), "discovery preflight memory current")
+        require(
+            type(group["memory_current"]) is str and group["memory_current"].isascii() and group["memory_current"].isdecimal(),
+            "discovery preflight memory current",
+        )
         if group["memory_max"] != "max":
-            require(type(group["memory_max"]) is str and group["memory_max"].isascii() and group["memory_max"].isdecimal(), "discovery preflight memory limit")
+            require(
+                type(group["memory_max"]) is str and group["memory_max"].isascii() and group["memory_max"].isdecimal(),
+                "discovery preflight memory limit",
+            )
             headroom.append(max(0, int(group["memory_max"]) - int(group["memory_current"])))
     require(type(obs["meminfo"]) is str, "discovery preflight host memory")
     available = re.findall(r"^MemAvailable:\s*(\d+) kB$", obs["meminfo"], re.MULTILINE | re.ASCII)
     require(len(available) == 1, "discovery preflight MemAvailable missing/ambiguous")
     values = {"cpu_slots": math.floor(min([len(cpus), *quotas])), "ram_bytes": min([int(available[0])*1024, *headroom]),
               "scratch_bytes": obs["scratch_free_bytes"], "scratch_inodes": obs["scratch_free_inodes"]}
-    require(allocation["overhead"]["cpu_slots"] > 0 and allocation["overhead"]["ram_bytes"] > 0, "discovery overhead must bound its live process")
+    require(
+        allocation["overhead"]["cpu_slots"] > 0 and allocation["overhead"]["ram_bytes"] > 0,
+        "discovery overhead must bound its live process",
+    )
     for key, value in values.items():
-        require(type(value) is int and value >= 0 and min(value, allocation["capacity"][key]) >= allocation["overhead"][key] + request["reserve"][key],
-                "discovery preflight insufficient " + key)
+        require(
+            type(value) is int
+            and value >= 0
+            and min(value, allocation["capacity"][key]) >= allocation["overhead"][key] + request["reserve"][key],
+            "discovery preflight insufficient " + key,
+        )
 
 
 def discovery_allocation(request):
-    freeze = load_reference(request["source_freeze"]); protocol.validate_record("source-freeze", freeze)
+    freeze = load_reference(request["source_freeze"])
+    protocol.validate_record("source-freeze", freeze)
     at = utc()
-    require(freeze["start"] <= at and (freeze["end"]["state"] == "unavailable" or at <= freeze["end"]["value"]), "source freeze is not active before discovery")
-    grant = load_reference(freeze["grant"]); active(grant, at)
-    allocation = load_reference(grant["allocation_grant"]); active(allocation, at)
-    for reference in allocation["partition_evidence"]: active(load_reference(reference), at)
+    require(
+        freeze["start"] <= at and (freeze["end"]["state"] == "unavailable" or at <= freeze["end"]["value"]),
+        "source freeze is not active before discovery",
+    )
+    grant = load_reference(freeze["grant"])
+    active(grant, at)
+    allocation = load_reference(grant["allocation_grant"])
+    active(allocation, at)
+    for reference in allocation["partition_evidence"]:
+        active(load_reference(reference), at)
     return allocation
 
 
 def terminate_discovery_group(child):
     """Cleanup the owned session's process group while caller still holds leases."""
-    try: os.killpg(child.pid, signal.SIGTERM)
-    except ProcessLookupError: pass
+    try:
+        os.killpg(child.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
     try:
         stdout, stderr = child.communicate(timeout=5)
     except (subprocess.TimeoutExpired, KeyboardInterrupt):
         stdout, stderr = "", ""
     finally:
-        try: os.killpg(child.pid, signal.SIGKILL)
-        except ProcessLookupError: pass
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
     if child.returncode is None:
         stdout, stderr = child.communicate(timeout=30)
     return stdout, stderr

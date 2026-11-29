@@ -8,11 +8,12 @@ import datetime
 import hashlib
 import math
 import os
-from pathlib import Path
 import re
 import stat
+from pathlib import Path
 
 SCHEMA = "bac-hardware-v1"
+NATIVE_ADMISSION_SCHEMA = "bac-hardware-linux-admission-v2"
 WSL2_ADMISSION_SCHEMA = "bac-hardware-wsl2-admission-v1"
 ROLES = ("controller", "worker", "spawn-child", "fork-guard", "discovery", "observer", "work-child")
 OBLIGATIONS = (
@@ -76,7 +77,8 @@ TYPES = {
             "timing": enum("ordinary", "exclusive-host", "qualified-corunning"), "timing_contract": seq("reference"),
             "prerequisites": seq("reference"), "obligations": seq("obligation", 1), "output": "path", "scratch": "path"},
     "admission-request": record("admission-request", authorized_root="path", interpreter="reference", scratch_root="path",
-                                output_root="path", attempt_id="id", lease_root="path", profile=enum("cpu", "cuda"), requested_job_concurrency="positive-int",
+                                output_root="path", attempt_id="id", lease_root="path", profile=enum("cpu", "cuda"),
+                                requested_job_concurrency="positive-int",
                                 minimum="budget", reserve="budget", authorized_devices=seq("text"), requested_visibility="string",
                                 jobs=seq("job", 1), source_freeze="reference", tools=seq("named-reference", 6), dependencies="reference"),
     "command": record("command", attempt_id="id", job_id="id", spec="reference", argv=seq("text", 1), cwd="path",
@@ -89,7 +91,8 @@ TYPES = {
                             validator="reference", roles=seq("role", 1), evidence_class=enum("cpu", "cpu-standin", "real-cuda"),
                             minimum_devices="uint"),
     "spec": record("spec", attempt_id="id", candidate="reference", tools=seq("named-reference", 6), dependencies="reference",
-                   admission="reference", profile=enum("cpu", "cuda"), authorized_root="path", output_root="path", scratch_root="path", lease_root="path",
+                   admission="reference", profile=enum("cpu", "cuda"), authorized_root="path", output_root="path", scratch_root="path",
+                   lease_root="path",
                    job_concurrency="positive-int", budget="budget", jobs=seq("job", 1), source_freeze="reference"),
     "source-freeze": record("source-freeze", authorized_root="path", grant="reference", start="utc", end=observed("utc"),
                             no_writer_barrier=enum(True), includes_untracked=enum(True), index_lock="path", retention="text"),
@@ -111,7 +114,8 @@ TYPES = {
     "process": record("process", attempt_id="id", job_id="id", spec="reference", process_id="id", role_id="id", role=enum(*ROLES),
                       phase=enum("start", "end"), identity="identity", parent_identity=seq("identity"), replacement_of=seq("identity"),
                       interpreter="reference", argv=seq("text", 1), cwd="path", imports=seq("named-reference"), source_witness="reference",
-                      environment="env", devices=seq("device"), intra_op=fact("positive-int"), inter_op=fact("positive-int"), debug=fact("bool"),
+                      environment="env", devices=seq("device"), intra_op=fact("positive-int"), inter_op=fact("positive-int"),
+                      debug=fact("bool"),
                       torch_observation=enum("not-loaded", "loaded-without-calls", "work", "forbidden-inherited-module-witness"),
                       cuda_observation=enum("uninitialized", "initialized", "forbidden"), at="utc", monotonic_ns="uint",
                       elapsed_ns=observed("uint")),
@@ -141,7 +145,7 @@ TYPES = {
 }
 
 
-TYPES["admission"]["schema"] = enum(SCHEMA, WSL2_ADMISSION_SCHEMA)
+TYPES["admission"]["schema"] = enum(SCHEMA, WSL2_ADMISSION_SCHEMA, NATIVE_ADMISSION_SCHEMA)
 
 
 def _require(condition, message):
@@ -246,7 +250,8 @@ def _check(rule, value, location):
         _require(type(value) is int, f"{location}: exact integer required")
         _require(rule == "int" or value >= (1 if rule == "positive-int" else 0), f"{location}: integer range")
     elif rule in ("number", "positive-number"):
-        _require(type(value) in (int, float) and 0 <= value <= 1.7976931348623157e308 and math.isfinite(value), f"{location}: finite nonnegative number required")
+        _require(type(value) in (int, float) and 0 <= value <= 1.7976931348623157e308 and math.isfinite(value),
+            f"{location}: finite nonnegative number required")
         _require(rule != "positive-number" or value > 0, f"{location}: positive number required")
     elif rule == "bool":
         _require(type(value) is bool, f"{location}: exact bool required")
@@ -348,6 +353,18 @@ def _devices(devices):
             _require(device["isolation"] == "shared-parent-exclusive", "MIG parent lease required")
 
 
+
+def fault_groups():
+    groups = {}
+    for family in ("flat", "per", "sequence", "sequence-per"):
+        for mode, routes in (("invalid", ("invalid-fresh", "invalid-ready")), ("poison", ("init-after-real", "current-after-real"))):
+            groups[f"fault-h9-{family}-{mode}"] = [("h9", family, route) for route in routes]
+    for route in ("local", "operation"):
+        for scenario in ("clean", "body", "same"):
+            groups[f"fault-h10-{route}-{scenario}"] = [("h10", family, route, scenario) for family in ("flat", "per")]
+    return groups
+
+
 def _semantic(kind, value):
     if kind == "reference":
         _require(file_reference(Path(value["path"])) == value, "reference digest/length mismatch")
@@ -360,7 +377,11 @@ def _semantic(kind, value):
     elif kind == "obligation":
         _unique(value["required_cases"])
         if value["kind"].startswith("cuda-") or value["kind"] == "post-poison-b6":
-            minimum = 2 if value["kind"] in ("cuda-unindexed-switch", "cuda-cross-device") else 1
+            minimum = (
+                2
+                if value["kind"] in ("cuda-unindexed-switch", "cuda-cross-device", "cuda-fresh-initialization", "cuda-injected-failures")
+                else 1
+            )
             _require(value["evidence_class"] == "real-cuda" and value["minimum_devices"] >= minimum, "real CUDA obligation required")
         elif value["evidence_class"] != "real-cuda":
             _require(value["minimum_devices"] == 0, "CPU evidence has no hardware minimum")
@@ -373,8 +394,61 @@ def _semantic(kind, value):
         _unique(value["obligations"], "id")
         kinds = {obligation["kind"] for obligation in value["obligations"]}
         _require({"process-custody", "source-freeze", "required-cases"} <= kinds, "mandatory common obligations missing")
+        if "cuda-fresh-initialization" in kinds:
+            group = value["id"]
+            replay_groups = {f"{family}-{device}" for family in ("flat", "per", "sequence", "sequence-per")
+                             for device in ("cpu", "cuda", "cuda1")}
+            _require(group == "core-cuda1" or group in replay_groups, "fresh group name")
+            directions = ("fresh", "already-initialized") if group == "core-cuda1" else ("store", "prepare")
+            cases = [f"tools/bac_hardware/owner_cuda_fresh_init.py::test_cuda_fresh_init[{group}-{direction}]" for direction in directions]
+            duties = [o for o in value["obligations"] if o["kind"] == "cuda-fresh-initialization"]
+            _require(len(duties) == 1 and duties[0]["required_cases"] == value["required_collected_ids"] == cases,
+                     "fresh paired case declaration")
+            _require(len(value["roles"]) == 2 and {r["role"] for r in value["roles"]} == {"controller", "work-child"}
+                     and any(r["role"] == "work-child" and r["id"] == "fresh-child" for r in value["roles"]),
+                     "fresh controller and two work children")
+
+        if "cuda-injected-failures" in kinds:
+            groups = fault_groups()
+            group = value["id"]
+            _require(group in groups, "unknown injected fault group")
+            cases = [
+                "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[" + "-".join(case) + "]"
+                for case in groups[group]
+            ]
+            duties = [d for d in value["obligations"] if d["kind"] == "cuda-injected-failures"]
+            _require(len(duties) == 1 and duties[0]["required_cases"] == value["required_collected_ids"] == cases
+                     and duties[0]["minimum_devices"] == len(value["devices"]) == 2, "injected paired case and device declaration")
+            _require(
+                len(value["roles"]) == 2
+                and {r["role"] for r in value["roles"]} == {"controller", "work-child"}
+                and any(r["role"] == "work-child" and r["id"] == "fault-child" for r in value["roles"]),
+                "injected controller and child",
+            )
+        if "cuda-nondefault-rng" in kinds:
+            group=value["id"]
+            workloads={"flat":("flat","per"), "recurrent":("sequence","sequence-per"), "core":("fresh","already-initialized")}
+            layouts={f"rng-{layout}-{suite}":(layout,suite) for layout in ("single","dual") for suite in workloads}
+            _require(group in layouts, "unknown indexed RNG group")
+            layout,suite=layouts[group]
+            cases=[f"tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[{layout}-{w}]" for w in workloads[suite]]
+            duties=[o for o in value["obligations"] if o["kind"]=="cuda-nondefault-rng"]
+            count=1 if layout=="single" else 2
+            _require(len(duties)==1 and duties[0]["required_cases"]==value["required_collected_ids"]==cases
+                     and duties[0]["minimum_devices"]==len(value["devices"])==count, "indexed case and device binding")
+            _require(len(value["roles"])==2 and {r["role"] for r in value["roles"]}=={"controller","work-child"}
+                     and any(r["role"]=="work-child" and r["id"]=="rng-child" for r in value["roles"]),
+                     "indexed controller and work child roles")
         for role in value["roles"]:
             if role["role"] in ("spawn-child", "work-child", "fork-guard"):
+                if role["role"] == "work-child" and (
+                    (role["id"] == "fresh-child" and "cuda-fresh-initialization" in kinds)
+                    or (role["id"] == "fault-child" and "cuda-injected-failures" in kinds)
+                    or (role["id"] == "rng-child" and "cuda-nondefault-rng" in kinds)
+                ):
+                    _require(role["inter_op"] == role["intra_op"] == 1 and role["debug"] is True, "fresh child thread/debug contract")
+                    _require(role["count"] == 2 and role["replacement_limit"] == 0, "fresh child count/replacement contract")
+                    continue
                 required = {"fork-three-trials"} if role["role"] == "fork-guard" else {"strict-child-core", "strict-child-producer"}
                 _require(bool(kinds & required), "child role requires owned strict contract")
                 _require(role["inter_op"] == 5 and role["debug"] is True, "strict child inter-op/debug contract")
@@ -389,7 +463,8 @@ def _semantic(kind, value):
             _require(value["environment"].get("CUDA_VISIBLE_DEVICES") == "" and not value["devices"], "CPU profile must hide CUDA")
             _require(not any(o["evidence_class"] == "real-cuda" for o in value["obligations"]), "CPU cannot discharge real CUDA")
         else:
-            _require(bool(value["devices"]) and bool(value["environment"].get("CUDA_VISIBLE_DEVICES")), "CUDA allocation/visibility missing")
+            _require(bool(value["devices"]) and bool(value["environment"].get("CUDA_VISIBLE_DEVICES")),
+                "CUDA allocation/visibility missing")
         for obligation in value["obligations"]:
             _require(set(obligation["required_cases"]) <= set(value["required_collected_ids"]), "obligation case missing from selection")
             _require(obligation["minimum_devices"] <= len(value["devices"]), "hardware minimum not met")
@@ -398,7 +473,12 @@ def _semantic(kind, value):
         _unique(value["required_cases"])
         _unique(value["roles"], "id")
         if value["obligation_kind"].startswith("cuda-") or value["obligation_kind"] == "post-poison-b6":
-            minimum = 2 if value["obligation_kind"] in ("cuda-unindexed-switch", "cuda-cross-device") else 1
+            minimum = (
+                2
+                if value["obligation_kind"]
+                in ("cuda-unindexed-switch", "cuda-cross-device", "cuda-fresh-initialization", "cuda-injected-failures")
+                else 1
+            )
             _require(value["evidence_class"] == "real-cuda" and value["minimum_devices"] >= minimum, "real CUDA contract required")
     elif kind == "admission-request":
         _layout(value)
@@ -447,12 +527,16 @@ def _semantic(kind, value):
             wsl2 = value["schema"] == WSL2_ADMISSION_SCHEMA
             if wsl2:
                 _require(value["profile"] == "cpu", "WSL2 guest cannot attest physical CUDA exclusivity")
+            native = value["schema"] == NATIVE_ADMISSION_SCHEMA
+            if native or wsl2:
+                _require(not native or len(value["cgroups"]) > 1, "native Linux admission requires non-root membership")
                 root = value["cgroups"][0]
                 _require(root["path"] == "/sys/fs/cgroup" and root["cpuset"]["state"] == "measured",
                          "WSL2 root cpuset missing")
+                reason = "native cgroup v2 root has no controller limit" if native else "WSL2 guest root has no cgroup controller limit"
                 for key in ("cpu_quota_us", "cpu_period_us", "memory_limit_bytes"):
                     _require(root[key]["state"] == "unsupported" and
-                             root[key]["reason"] == "WSL2 guest root has no cgroup controller limit",
+                             root[key]["reason"] == reason,
                              "WSL2 root cgroup limit misclassified")
             current = value["ram_current_bytes"]
             if wsl2 and len(value["cgroups"]) == 1:
@@ -516,7 +600,8 @@ def _semantic(kind, value):
     elif kind == "obligation-evidence":
         if value["obligation_kind"].startswith("cuda-") or value["obligation_kind"] == "post-poison-b6":
             _require(value["evidence_class"] == "real-cuda", "CPU stand-in cannot be hardware evidence")
-        _require(len(value["related_attempts"]) == (2 if value["obligation_kind"] == "phase-pair" else 0), "phase pair requires two references")
+        _require(len(value["related_attempts"]) == (2 if value["obligation_kind"] == "phase-pair" else 0),
+            "phase pair requires two references")
         if value["related_attempts"]:
             _unique(value["related_attempts"], "path")
     elif kind == "obligation-disposition":

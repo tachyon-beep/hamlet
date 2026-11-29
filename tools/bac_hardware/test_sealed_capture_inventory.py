@@ -1,7 +1,6 @@
 """The runner's seal includes both the attempt tree and the controller's external custody graph."""
 
 import pytest
-
 import verify_bac_hardware_v1 as verifier
 
 
@@ -36,7 +35,8 @@ def test_attempt_seal_requires_exact_internal_and_external_files(tmp_path, diffe
         verifier._inventory_exact(inventory, attempt, {seal["path"]}, external=expected)
 
 
-def test_wsl_capture_requires_out_of_band_manifest(monkeypatch):
-    monkeypatch.setattr(verifier, "load", lambda ref, kind: {"schema": verifier.protocol.WSL2_ADMISSION_SCHEMA})
+@pytest.mark.parametrize("schema", [verifier.protocol.WSL2_ADMISSION_SCHEMA, verifier.protocol.NATIVE_ADMISSION_SCHEMA])
+def test_platform_capture_requires_out_of_band_manifest(monkeypatch, schema):
+    monkeypatch.setattr(verifier, "load", lambda ref, kind: {"schema": schema})
     with pytest.raises(ValueError, match="independently pinned"):
         verifier.sealed_capture_references(None, {}, {"admission": {}}, {}, {}, {})

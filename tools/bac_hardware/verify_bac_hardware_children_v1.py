@@ -9,9 +9,9 @@ import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import re
 import stat
+from pathlib import Path
 
 import bac_hardware_protocol_v1 as p0
 
@@ -56,17 +56,38 @@ ACTIONS = {
     ),
     "invocation": ("active_enter", "active_exit", "active_completion_failed", "completed_completion_failed", "domain_device_invocation"),
 }
-RAW_FIELDS = "schema context identity phase environment worker_identity torch_loaded cuda_marker observation_limit at python_debug python_optimize torch_anomaly source_method recorder_mode module_names_before_sha256 module_names_after_sha256 owner_claim sampler"
-CONTEXT_FIELDS = "schema spec command trusted_grant job_id role_id required_imports worker_roles environment_delta parent_start replacement_start lifecycle worker_identity policy runtime"
-LAUNCH_FIELDS = "schema spec command owner_contract parent_process source_witness parent_identity parent_argv case_id pytest_phase child_role_id instance_id start_method environment python_assertions_enabled inherited_imports module_names_sha256 sampler_policy owner_deadline_ns sampler_cutoff_ns at monotonic_ns"
+RAW_FIELDS = (
+    'schema context identity phase environment worker_identity torch_loaded cuda_marker observation_limit at '
+    'python_debug python_optimize torch_anomaly source_method recorder_mode module_names_before_sha256 '
+    'module_names_after_sha256 owner_claim sampler'
+)
+CONTEXT_FIELDS = (
+    'schema spec command trusted_grant job_id role_id required_imports worker_roles environment_delta parent_start '
+    'replacement_start lifecycle worker_identity policy runtime'
+)
+LAUNCH_FIELDS = (
+    'schema spec command owner_contract parent_process source_witness parent_identity parent_argv case_id '
+    'pytest_phase child_role_id instance_id start_method environment python_assertions_enabled inherited_imports '
+    'module_names_sha256 sampler_policy owner_deadline_ns sampler_cutoff_ns at monotonic_ns'
+)
 PARENT_FIELDS = (
     "schema spec job_id case role parent_start owner_launch process_pid exitcode acknowledgement parent_rng_assertion assertion_source"
 )
 CHILD_FIELDS = "schema spec job_id case role owner_launch process_start python_assertions_enabled message rng_assertion_scopes"
 ACK_FIELDS = "case role pid ppid message result process_start process_end"
-FORK_FIELDS = "schema spec job_id role trial owner_launch process_start inherited_parent_start inherited_domain_pid python_assertions_enabled module_origin source_modules os_threads torch_profile torch_profile_unavailable_reason guard_results recorder_returns"
-FORK_OBS_FIELDS = "schema spec job_id trial role parent_start owner_launch fork_pid waitpid_pid wait_status exit_code acknowledgement parent_os_threads_before_fork parent_custody"
-RECEIPT_FIELDS = "schema spec job_id obligation_id validator validator_dependencies contract witness_schema documents result validation_identity validated_at"
+FORK_FIELDS = (
+    'schema spec job_id role trial owner_launch process_start inherited_parent_start inherited_domain_pid '
+    'python_assertions_enabled module_origin source_modules os_threads torch_profile '
+    'torch_profile_unavailable_reason guard_results recorder_returns'
+)
+FORK_OBS_FIELDS = (
+    'schema spec job_id trial role parent_start owner_launch fork_pid waitpid_pid wait_status exit_code '
+    'acknowledgement parent_os_threads_before_fork parent_custody'
+)
+RECEIPT_FIELDS = (
+    'schema spec job_id obligation_id validator validator_dependencies contract witness_schema documents result '
+    'validation_identity validated_at'
+)
 
 
 def private_type(schema, *groups):
@@ -162,7 +183,9 @@ PRIVATE_TYPES = {
         "bac-hardware-owner-sampler-policy-v1",
         ("role_ids", p0.seq("id", 1)),
         (
-            "owner_deadline_ns sampler_cutoff_ns sampler_total_ns phase_ns lock_wait_ns command_run_ns term_grace_ns kill_reap_ns emission_reserve_ns stdout_limit_bytes stderr_limit_bytes max_input_bytes cpu_slots scratch_bytes scratch_inodes",
+            'owner_deadline_ns sampler_cutoff_ns sampler_total_ns phase_ns lock_wait_ns command_run_ns term_grace_ns '
+            'kill_reap_ns emission_reserve_ns stdout_limit_bytes stderr_limit_bytes max_input_bytes cpu_slots '
+            'scratch_bytes scratch_inodes',
             "positive-int",
         ),
     ),
@@ -342,7 +365,7 @@ def config(job_id):
     raise ValueError("unsupported owner job")
 
 
-class Incomplete(Exception):
+class IncompleteError(Exception):
     def __init__(self, verdict, reason):
         self.verdict = verdict
         self.reason = reason
@@ -748,14 +771,14 @@ class Check:
                     ),
                     "nonexecution has observations",
                 )
-                raise Incomplete("unrun", result["reason"])
+                raise IncompleteError("unrun", result["reason"])
             if result["disposition"] == "completed-failed":
                 require(type(result["exit_code"]) is int and result["exit_code"] > 0 and result["signal"] == 0, "failed exit inconsistent")
             if result["disposition"] == "completed-unverified":
                 require(
                     type(result["exit_code"]) is int and result["exit_code"] == 0 and result["signal"] == 0, "unverified exit inconsistent"
                 )
-            raise Incomplete("unsatisfied", result["reason"])
+            raise IncompleteError("unsatisfied", result["reason"])
         require(
             type(result["exit_code"]) is int and result["exit_code"] == 0 and result["signal"] == 0 and result["reason"] == "",
             "success exit inconsistent",
@@ -999,7 +1022,9 @@ class Check:
         policy = self.d.get(policy_ref)
         exact(
             policy,
-            "schema role_ids owner_deadline_ns sampler_cutoff_ns sampler_total_ns phase_ns lock_wait_ns command_run_ns term_grace_ns kill_reap_ns emission_reserve_ns stdout_limit_bytes stderr_limit_bytes max_input_bytes cpu_slots scratch_bytes scratch_inodes",
+            'schema role_ids owner_deadline_ns sampler_cutoff_ns sampler_total_ns phase_ns lock_wait_ns command_run_ns '
+            'term_grace_ns kill_reap_ns emission_reserve_ns stdout_limit_bytes stderr_limit_bytes max_input_bytes '
+            'cpu_slots scratch_bytes scratch_inodes',
         )
         equal(policy["schema"], "bac-hardware-owner-sampler-policy-v1", "sampler policy schema")
         require(
@@ -1104,7 +1129,8 @@ class Check:
     def producer(self, p, c):
         exact(
             c,
-            "schema spec job_id case role owner_launch process_start python_assertions_enabled preflight phase success observations failure",
+            'schema spec job_id case role owner_launch process_start python_assertions_enabled preflight phase success '
+            'observations failure',
         )
         equal(c["schema"], "bac-hardware-producer-outcome-v1", "producer outcome schema")
         require(c["phase"] == "complete" and c["success"] is True and c["failure"] is None, "producer incomplete")
@@ -1138,7 +1164,8 @@ class Check:
         obs = c["observations"]
         exact(
             obs,
-            "healthy_controls reached started_work syncs peer_blocked worker_errors peer_errors completion_failed outcome_errors quarantine_before_unlock owner_quarantined cpu_local_available ambient_refused domain_after",
+            'healthy_controls reached started_work syncs peer_blocked worker_errors peer_errors completion_failed '
+            'outcome_errors quarantine_before_unlock owner_quarantined cpu_local_available ambient_refused domain_after',
         )
         for key in ("healthy_controls", "reached", "peer_blocked", "owner_quarantined", "cpu_local_available", "ambient_refused"):
             require(obs[key] is True, "producer control failed: " + key)
@@ -1286,7 +1313,7 @@ class Check:
             require(all(r["replacement_limit"] == 0 for r in self.job["roles"]), "owner jobs do not replace processes")
         try:
             evidence = self.execution()
-        except Incomplete as failure:
+        except IncompleteError as failure:
             base.update(verdict=failure.verdict, reasons=[failure.reason])
             return base
         for _, e in evidence:
@@ -1487,7 +1514,7 @@ def verify_children(spec_path: Path, job_id: str, destination: Path, *, obligati
         "documents": [r["reference"] for r in reader.rows.values()],
         "result": result,
         "validation_identity": identity,
-        "validated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
+        "validated_at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
     }
     for row in reader.rows.values():
         equal(p0.file_reference(Path(row["reference"]["path"])), row["reference"], "input changed before receipt")
