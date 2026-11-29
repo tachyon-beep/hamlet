@@ -1,0 +1,60 @@
+{
+  "task": "T18e",
+  "scope": "Producer intake only. Each attempt was reconciled separately against final JUnit.",
+  "candidate_sha": "8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4",
+  "candidate_tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+  "owner": {
+    "path": "/home/john/hamlet/runs/t18e-owner-v0xscfhz/review-subject.json",
+    "bytes": 46581,
+    "sha256": "3879dcc32171b8d8b62a10dc0f35697f7dd57f64bd6d4bdae4048e349c155239"
+  },
+  "verified_unique_paths": 170,
+  "attempts": {
+    "focused-01": {
+      "passed": 31
+    },
+    "negative-01": {
+      "failure": 4
+    },
+    "negative-02": {
+      "failure": 4
+    },
+    "negative-03": {
+      "failure": 4
+    },
+    "negative-04": {
+      "failure": 4
+    },
+    "parent-01": {
+      "passed": 88
+    },
+    "phase-01": {
+      "passed": 10
+    },
+    "phase-02": {
+      "failure": 20
+    },
+    "phase-03": {
+      "passed": 16,
+      "failure": 4
+    },
+    "phase-04": {
+      "failure": 8,
+      "passed": 12
+    },
+    "phase-05": {
+      "passed": 20
+    },
+    "phase-06": {
+      "passed": 20
+    },
+    "scale-01": {
+      "failure": 4,
+      "passed": 4
+    },
+    "scale-02": {
+      "failure": 4,
+      "passed": 4
+    }
+  }
+}

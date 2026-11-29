@@ -1,0 +1,647 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="4" time="4.253" timestamp="2026-11-30T01:17:16.098097+11:00" hostname="nyx"><testcase classname="" name="test_native_phase_and_sink[shared-rnd-False]" time="3.244"><failure message="AttributeError: 'RNDExploration' object has no attribute 'reward_rms_count'">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+temporal_compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x761ddc424e90&gt;
+family = 'rnd', scope = 'shared', zero = False
+
+    @pytest.mark.parametrize("zero",(False,True))
+    @pytest.mark.parametrize("family",("rnd","adaptive_rnd","count_based","none","icm"))
+    @pytest.mark.parametrize("scope",("shared","per_world"))
+    def test_native_phase_and_sink(compiled,temporal_compiled,monkeypatch,family,scope,zero):
+        pick=c.policy(compiled,family,scope,"paced_fifo")
+        if zero and family!="none":
+            level=compiled.get_level(compiled.metadata.primary_level)
+            training=level.training.model_dump()
+            training["replay_buffer"]["batch_size"]=2
+            training["intrinsic"]["initial_weight"]=0.
+            training["intrinsic"]["annealing"]["min_weight"]=0.
+            drive=c.IntrinsicStrategyConfig(strategy=family,base_weight=.25,apply_modifiers=[])
+            options=c.BaCOptions.model_validate(pick.to_dict()["authored_parameters"]["bac_options"])
+            pick=c.resolve_exploration_policy(drive,c.TrainingV2Config.model_validate(training),options)
+        rig=c.make_parent(temporal_compiled,family,scope,selected_policy=pick)
+        env=rig.env
+        reset=env._reset_world_state
+        def low_health():
+            reset()
+            env.meters[0,env.meter_name_to_index["health"]]=0.001
+            return env._get_observations()
+        with monkeypatch.context() as setup:
+            setup.setattr(env,"_reset_world_state",low_health)
+            rig.enter()
+        calls=c.observe_runtime(monkeypatch,rig)
+        evidence=[]
+        known_admissions=[]
+        for tick in range(2):
+            pred=rig.population.current_obs.clone()
+            previous_dones=env.dones.clone()
+            native={"reward":[],"service":[]}
+            rms_deltas=[]
+            start_counts={}
+            trained=[]
+            results=[]
+            def observe(frame,event,arg):
+                module=frame.f_globals.get("__name__","")
+                label=frame.f_code.co_name
+                if module=="townlet.exploration.rnd" and label=="forward" and event=="call" and torch.is_grad_enabled():
+                    trained.append(frame.f_locals["x"].detach().clone())
+                names={
+                    ("townlet.exploration.rnd","compute_intrinsic_rewards"):"reward",
+                    ("townlet.exploration.rnd","admit_and_service_at"):"service",
+                    ("townlet.exploration.icm","compute_transition_novelty"):"reward",
+                    ("townlet.exploration.icm","admit_and_service_at"):"service",
+                    ("townlet.exploration.count_based","compute_intrinsic_rewards"):"reward",
+                }
+                kind=names.get((module,label))
+                if kind is None:return
+                if event=="call":
+                    loc=frame.f_locals
+                    if module=="townlet.exploration.rnd" and kind=="reward":
+                        start_counts[id(frame)]=float(loc["self"].reward_rms_count)
+                    if "context" in loc:
+                        ctx=loc["context"]; mask=ctx.active_on_entry
+                        values=(ctx.predecessor[mask],ctx.actions[mask],ctx.successor[mask])
+                    else:values=(loc["observations"].detach().clone(),)
+                    if "update_stats" in loc and kind=="reward":assert loc["update_stats"] is True
+                    native[kind].append(values)
+                elif event=="return" and kind=="reward":
+                    results.append(arg.detach().clone())
+                    if module=="townlet.exploration.rnd":
+                        rms_deltas.append(float(frame.f_locals["self"].reward_rms_count)-start_counts.pop(id(frame)))
+            old=sys.getprofile()
+            sys.setprofile(observe)
+&gt;           try:state=rig.population.step_population(env)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:79: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/population/vectorized.py:2171: in step_population
+    state = self._execute_population_step(envs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/population/vectorized.py:2322: in _execute_population_step
+    next_obs, rewards, dones, info = envs.step(actions, depletion_multiplier, vector_step=prepared)
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/parent_custody.py:56: in guarded
+    return method(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/vectorized_env.py:1498: in step
+    return self._step_physical(
+src/townlet/environment/vectorized_env.py:1551: in _step_physical
+    return self._advance_physics(actions, active_on_entry, depletion_multiplier, training_reward)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/vectorized_env.py:1641: in _advance_physics
+    rewards, intrinsic_transition = calculate_reward()
+                                    ^^^^^^^^^^^^^^^^^^
+src/townlet/environment/vectorized_env.py:1543: in training_reward
+    rewards = self._reward_calculator._calculate_shaped_rewards(
+src/townlet/environment/reward_calculator.py:32: in _calculate_shaped_rewards
+    intrinsic_reward = env._exploration_runtime.reward(
+tests/test_townlet/regressions/bac/test_parent_intrinsic_handoff.py:94: in reward_call
+    result = reward(**kwargs)
+             ^^^^^^^^^^^^^^^^
+src/townlet/config/exploration_policy.py:799: in invoke
+    result = method(self, *args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/config/exploration_policy.py:1076: in reward
+    return self._bank_call("reward", context=context, stamp=stamp, accepted=accepted, update_stats=update_stats)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/config/exploration_policy.py:974: in _bank_call
+    return _forward_bank(self, method, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/parent_custody.py:368: in _forward_bank
+    return getattr(runtime._bank, method)(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:168: in invoke
+    result = method(self, *args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:264: in invoke
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:722: in reward
+    values, weight = self._call(accepted.world_ids[group[0]], compute)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:498: in _call
+    return self._shared.call(operation, lineage=self._lineage)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/world_curiosity_state.py:1280: in call
+    return _owned(operation(self._backend))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:707: in compute
+    novelty = backend.compute_intrinsic_rewards(content["successor"][group], update_stats=update_stats)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:144: in save
+    return reward(self,observations,*args,**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/rnd.py:441: in compute_intrinsic_rewards
+    def compute_intrinsic_rewards(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+frame = &lt;frame at 0x761dd11face0, file '/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/exploration/rnd.py', line 441, code compute_intrinsic_rewards&gt;
+event = 'call', arg = None
+
+    def observe(frame,event,arg):
+        module=frame.f_globals.get("__name__","")
+        label=frame.f_code.co_name
+        if module=="townlet.exploration.rnd" and label=="forward" and event=="call" and torch.is_grad_enabled():
+            trained.append(frame.f_locals["x"].detach().clone())
+        names={
+            ("townlet.exploration.rnd","compute_intrinsic_rewards"):"reward",
+            ("townlet.exploration.rnd","admit_and_service_at"):"service",
+            ("townlet.exploration.icm","compute_transition_novelty"):"reward",
+            ("townlet.exploration.icm","admit_and_service_at"):"service",
+            ("townlet.exploration.count_based","compute_intrinsic_rewards"):"reward",
+        }
+        kind=names.get((module,label))
+        if kind is None:return
+        if event=="call":
+            loc=frame.f_locals
+            if module=="townlet.exploration.rnd" and kind=="reward":
+&gt;               start_counts[id(frame)]=float(loc["self"].reward_rms_count)
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AttributeError: 'RNDExploration' object has no attribute 'reward_rms_count'
+
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:66: AttributeError</failure></testcase><testcase classname="" name="test_native_phase_and_sink[shared-rnd-True]" time="0.053"><failure message="AttributeError: 'RNDExploration' object has no attribute 'reward_rms_count'">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+temporal_compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x761dd11369f0&gt;
+family = 'rnd', scope = 'shared', zero = True
+
+    @pytest.mark.parametrize("zero",(False,True))
+    @pytest.mark.parametrize("family",("rnd","adaptive_rnd","count_based","none","icm"))
+    @pytest.mark.parametrize("scope",("shared","per_world"))
+    def test_native_phase_and_sink(compiled,temporal_compiled,monkeypatch,family,scope,zero):
+        pick=c.policy(compiled,family,scope,"paced_fifo")
+        if zero and family!="none":
+            level=compiled.get_level(compiled.metadata.primary_level)
+            training=level.training.model_dump()
+            training["replay_buffer"]["batch_size"]=2
+            training["intrinsic"]["initial_weight"]=0.
+            training["intrinsic"]["annealing"]["min_weight"]=0.
+            drive=c.IntrinsicStrategyConfig(strategy=family,base_weight=.25,apply_modifiers=[])
+            options=c.BaCOptions.model_validate(pick.to_dict()["authored_parameters"]["bac_options"])
+            pick=c.resolve_exploration_policy(drive,c.TrainingV2Config.model_validate(training),options)
+        rig=c.make_parent(temporal_compiled,family,scope,selected_policy=pick)
+        env=rig.env
+        reset=env._reset_world_state
+        def low_health():
+            reset()
+            env.meters[0,env.meter_name_to_index["health"]]=0.001
+            return env._get_observations()
+        with monkeypatch.context() as setup:
+            setup.setattr(env,"_reset_world_state",low_health)
+            rig.enter()
+        calls=c.observe_runtime(monkeypatch,rig)
+        evidence=[]
+        known_admissions=[]
+        for tick in range(2):
+            pred=rig.population.current_obs.clone()
+            previous_dones=env.dones.clone()
+            native={"reward":[],"service":[]}
+            rms_deltas=[]
+            start_counts={}
+            trained=[]
+            results=[]
+            def observe(frame,event,arg):
+                module=frame.f_globals.get("__name__","")
+                label=frame.f_code.co_name
+                if module=="townlet.exploration.rnd" and label=="forward" and event=="call" and torch.is_grad_enabled():
+                    trained.append(frame.f_locals["x"].detach().clone())
+                names={
+                    ("townlet.exploration.rnd","compute_intrinsic_rewards"):"reward",
+                    ("townlet.exploration.rnd","admit_and_service_at"):"service",
+                    ("townlet.exploration.icm","compute_transition_novelty"):"reward",
+                    ("townlet.exploration.icm","admit_and_service_at"):"service",
+                    ("townlet.exploration.count_based","compute_intrinsic_rewards"):"reward",
+                }
+                kind=names.get((module,label))
+                if kind is None:return
+                if event=="call":
+                    loc=frame.f_locals
+                    if module=="townlet.exploration.rnd" and kind=="reward":
+                        start_counts[id(frame)]=float(loc["self"].reward_rms_count)
+                    if "context" in loc:
+                        ctx=loc["context"]; mask=ctx.active_on_entry
+                        values=(ctx.predecessor[mask],ctx.actions[mask],ctx.successor[mask])
+                    else:values=(loc["observations"].detach().clone(),)
+                    if "update_stats" in loc and kind=="reward":assert loc["update_stats"] is True
+                    native[kind].append(values)
+                elif event=="return" and kind=="reward":
+                    results.append(arg.detach().clone())
+                    if module=="townlet.exploration.rnd":
+                        rms_deltas.append(float(frame.f_locals["self"].reward_rms_count)-start_counts.pop(id(frame)))
+            old=sys.getprofile()
+            sys.setprofile(observe)
+&gt;           try:state=rig.population.step_population(env)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:79: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/population/vectorized.py:2171: in step_population
+    state = self._execute_population_step(envs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/population/vectorized.py:2322: in _execute_population_step
+    next_obs, rewards, dones, info = envs.step(actions, depletion_multiplier, vector_step=prepared)
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/parent_custody.py:56: in guarded
+    return method(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/vectorized_env.py:1498: in step
+    return self._step_physical(
+src/townlet/environment/vectorized_env.py:1551: in _step_physical
+    return self._advance_physics(actions, active_on_entry, depletion_multiplier, training_reward)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/vectorized_env.py:1641: in _advance_physics
+    rewards, intrinsic_transition = calculate_reward()
+                                    ^^^^^^^^^^^^^^^^^^
+src/townlet/environment/vectorized_env.py:1543: in training_reward
+    rewards = self._reward_calculator._calculate_shaped_rewards(
+src/townlet/environment/reward_calculator.py:32: in _calculate_shaped_rewards
+    intrinsic_reward = env._exploration_runtime.reward(
+tests/test_townlet/regressions/bac/test_parent_intrinsic_handoff.py:94: in reward_call
+    result = reward(**kwargs)
+             ^^^^^^^^^^^^^^^^
+src/townlet/config/exploration_policy.py:799: in invoke
+    result = method(self, *args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/config/exploration_policy.py:1076: in reward
+    return self._bank_call("reward", context=context, stamp=stamp, accepted=accepted, update_stats=update_stats)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/config/exploration_policy.py:974: in _bank_call
+    return _forward_bank(self, method, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/parent_custody.py:368: in _forward_bank
+    return getattr(runtime._bank, method)(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:168: in invoke
+    result = method(self, *args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:264: in invoke
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:722: in reward
+    values, weight = self._call(accepted.world_ids[group[0]], compute)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:498: in _call
+    return self._shared.call(operation, lineage=self._lineage)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/world_curiosity_state.py:1280: in call
+    return _owned(operation(self._backend))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:707: in compute
+    novelty = backend.compute_intrinsic_rewards(content["successor"][group], update_stats=update_stats)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:144: in save
+    return reward(self,observations,*args,**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/rnd.py:441: in compute_intrinsic_rewards
+    def compute_intrinsic_rewards(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+frame = &lt;frame at 0x761dd0fb8370, file '/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/exploration/rnd.py', line 441, code compute_intrinsic_rewards&gt;
+event = 'call', arg = None
+
+    def observe(frame,event,arg):
+        module=frame.f_globals.get("__name__","")
+        label=frame.f_code.co_name
+        if module=="townlet.exploration.rnd" and label=="forward" and event=="call" and torch.is_grad_enabled():
+            trained.append(frame.f_locals["x"].detach().clone())
+        names={
+            ("townlet.exploration.rnd","compute_intrinsic_rewards"):"reward",
+            ("townlet.exploration.rnd","admit_and_service_at"):"service",
+            ("townlet.exploration.icm","compute_transition_novelty"):"reward",
+            ("townlet.exploration.icm","admit_and_service_at"):"service",
+            ("townlet.exploration.count_based","compute_intrinsic_rewards"):"reward",
+        }
+        kind=names.get((module,label))
+        if kind is None:return
+        if event=="call":
+            loc=frame.f_locals
+            if module=="townlet.exploration.rnd" and kind=="reward":
+&gt;               start_counts[id(frame)]=float(loc["self"].reward_rms_count)
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AttributeError: 'RNDExploration' object has no attribute 'reward_rms_count'
+
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:66: AttributeError</failure></testcase><testcase classname="" name="test_native_phase_and_sink[shared-adaptive_rnd-False]" time="0.054"><failure message="AttributeError: 'RNDExploration' object has no attribute 'reward_rms_count'">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+temporal_compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x761dd09decf0&gt;
+family = 'adaptive_rnd', scope = 'shared', zero = False
+
+    @pytest.mark.parametrize("zero",(False,True))
+    @pytest.mark.parametrize("family",("rnd","adaptive_rnd","count_based","none","icm"))
+    @pytest.mark.parametrize("scope",("shared","per_world"))
+    def test_native_phase_and_sink(compiled,temporal_compiled,monkeypatch,family,scope,zero):
+        pick=c.policy(compiled,family,scope,"paced_fifo")
+        if zero and family!="none":
+            level=compiled.get_level(compiled.metadata.primary_level)
+            training=level.training.model_dump()
+            training["replay_buffer"]["batch_size"]=2
+            training["intrinsic"]["initial_weight"]=0.
+            training["intrinsic"]["annealing"]["min_weight"]=0.
+            drive=c.IntrinsicStrategyConfig(strategy=family,base_weight=.25,apply_modifiers=[])
+            options=c.BaCOptions.model_validate(pick.to_dict()["authored_parameters"]["bac_options"])
+            pick=c.resolve_exploration_policy(drive,c.TrainingV2Config.model_validate(training),options)
+        rig=c.make_parent(temporal_compiled,family,scope,selected_policy=pick)
+        env=rig.env
+        reset=env._reset_world_state
+        def low_health():
+            reset()
+            env.meters[0,env.meter_name_to_index["health"]]=0.001
+            return env._get_observations()
+        with monkeypatch.context() as setup:
+            setup.setattr(env,"_reset_world_state",low_health)
+            rig.enter()
+        calls=c.observe_runtime(monkeypatch,rig)
+        evidence=[]
+        known_admissions=[]
+        for tick in range(2):
+            pred=rig.population.current_obs.clone()
+            previous_dones=env.dones.clone()
+            native={"reward":[],"service":[]}
+            rms_deltas=[]
+            start_counts={}
+            trained=[]
+            results=[]
+            def observe(frame,event,arg):
+                module=frame.f_globals.get("__name__","")
+                label=frame.f_code.co_name
+                if module=="townlet.exploration.rnd" and label=="forward" and event=="call" and torch.is_grad_enabled():
+                    trained.append(frame.f_locals["x"].detach().clone())
+                names={
+                    ("townlet.exploration.rnd","compute_intrinsic_rewards"):"reward",
+                    ("townlet.exploration.rnd","admit_and_service_at"):"service",
+                    ("townlet.exploration.icm","compute_transition_novelty"):"reward",
+                    ("townlet.exploration.icm","admit_and_service_at"):"service",
+                    ("townlet.exploration.count_based","compute_intrinsic_rewards"):"reward",
+                }
+                kind=names.get((module,label))
+                if kind is None:return
+                if event=="call":
+                    loc=frame.f_locals
+                    if module=="townlet.exploration.rnd" and kind=="reward":
+                        start_counts[id(frame)]=float(loc["self"].reward_rms_count)
+                    if "context" in loc:
+                        ctx=loc["context"]; mask=ctx.active_on_entry
+                        values=(ctx.predecessor[mask],ctx.actions[mask],ctx.successor[mask])
+                    else:values=(loc["observations"].detach().clone(),)
+                    if "update_stats" in loc and kind=="reward":assert loc["update_stats"] is True
+                    native[kind].append(values)
+                elif event=="return" and kind=="reward":
+                    results.append(arg.detach().clone())
+                    if module=="townlet.exploration.rnd":
+                        rms_deltas.append(float(frame.f_locals["self"].reward_rms_count)-start_counts.pop(id(frame)))
+            old=sys.getprofile()
+            sys.setprofile(observe)
+&gt;           try:state=rig.population.step_population(env)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:79: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/population/vectorized.py:2171: in step_population
+    state = self._execute_population_step(envs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/population/vectorized.py:2322: in _execute_population_step
+    next_obs, rewards, dones, info = envs.step(actions, depletion_multiplier, vector_step=prepared)
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/parent_custody.py:56: in guarded
+    return method(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/vectorized_env.py:1498: in step
+    return self._step_physical(
+src/townlet/environment/vectorized_env.py:1551: in _step_physical
+    return self._advance_physics(actions, active_on_entry, depletion_multiplier, training_reward)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/vectorized_env.py:1641: in _advance_physics
+    rewards, intrinsic_transition = calculate_reward()
+                                    ^^^^^^^^^^^^^^^^^^
+src/townlet/environment/vectorized_env.py:1543: in training_reward
+    rewards = self._reward_calculator._calculate_shaped_rewards(
+src/townlet/environment/reward_calculator.py:32: in _calculate_shaped_rewards
+    intrinsic_reward = env._exploration_runtime.reward(
+tests/test_townlet/regressions/bac/test_parent_intrinsic_handoff.py:94: in reward_call
+    result = reward(**kwargs)
+             ^^^^^^^^^^^^^^^^
+src/townlet/config/exploration_policy.py:799: in invoke
+    result = method(self, *args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/config/exploration_policy.py:1076: in reward
+    return self._bank_call("reward", context=context, stamp=stamp, accepted=accepted, update_stats=update_stats)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/config/exploration_policy.py:974: in _bank_call
+    return _forward_bank(self, method, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/parent_custody.py:368: in _forward_bank
+    return getattr(runtime._bank, method)(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:168: in invoke
+    result = method(self, *args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:264: in invoke
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:722: in reward
+    values, weight = self._call(accepted.world_ids[group[0]], compute)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:498: in _call
+    return self._shared.call(operation, lineage=self._lineage)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/world_curiosity_state.py:1280: in call
+    return _owned(operation(self._backend))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:707: in compute
+    novelty = backend.compute_intrinsic_rewards(content["successor"][group], update_stats=update_stats)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/adaptive_intrinsic.py:196: in compute_intrinsic_rewards
+    return self.rnd.compute_intrinsic_rewards(observations, update_stats=update_stats)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:144: in save
+    return reward(self,observations,*args,**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/rnd.py:441: in compute_intrinsic_rewards
+    def compute_intrinsic_rewards(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+frame = &lt;frame at 0x761dd0f21360, file '/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/exploration/rnd.py', line 441, code compute_intrinsic_rewards&gt;
+event = 'call', arg = None
+
+    def observe(frame,event,arg):
+        module=frame.f_globals.get("__name__","")
+        label=frame.f_code.co_name
+        if module=="townlet.exploration.rnd" and label=="forward" and event=="call" and torch.is_grad_enabled():
+            trained.append(frame.f_locals["x"].detach().clone())
+        names={
+            ("townlet.exploration.rnd","compute_intrinsic_rewards"):"reward",
+            ("townlet.exploration.rnd","admit_and_service_at"):"service",
+            ("townlet.exploration.icm","compute_transition_novelty"):"reward",
+            ("townlet.exploration.icm","admit_and_service_at"):"service",
+            ("townlet.exploration.count_based","compute_intrinsic_rewards"):"reward",
+        }
+        kind=names.get((module,label))
+        if kind is None:return
+        if event=="call":
+            loc=frame.f_locals
+            if module=="townlet.exploration.rnd" and kind=="reward":
+&gt;               start_counts[id(frame)]=float(loc["self"].reward_rms_count)
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AttributeError: 'RNDExploration' object has no attribute 'reward_rms_count'
+
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:66: AttributeError</failure></testcase><testcase classname="" name="test_native_phase_and_sink[shared-adaptive_rnd-True]" time="0.054"><failure message="AttributeError: 'RNDExploration' object has no attribute 'reward_rms_count'">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+temporal_compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x761dd113a750&gt;
+family = 'adaptive_rnd', scope = 'shared', zero = True
+
+    @pytest.mark.parametrize("zero",(False,True))
+    @pytest.mark.parametrize("family",("rnd","adaptive_rnd","count_based","none","icm"))
+    @pytest.mark.parametrize("scope",("shared","per_world"))
+    def test_native_phase_and_sink(compiled,temporal_compiled,monkeypatch,family,scope,zero):
+        pick=c.policy(compiled,family,scope,"paced_fifo")
+        if zero and family!="none":
+            level=compiled.get_level(compiled.metadata.primary_level)
+            training=level.training.model_dump()
+            training["replay_buffer"]["batch_size"]=2
+            training["intrinsic"]["initial_weight"]=0.
+            training["intrinsic"]["annealing"]["min_weight"]=0.
+            drive=c.IntrinsicStrategyConfig(strategy=family,base_weight=.25,apply_modifiers=[])
+            options=c.BaCOptions.model_validate(pick.to_dict()["authored_parameters"]["bac_options"])
+            pick=c.resolve_exploration_policy(drive,c.TrainingV2Config.model_validate(training),options)
+        rig=c.make_parent(temporal_compiled,family,scope,selected_policy=pick)
+        env=rig.env
+        reset=env._reset_world_state
+        def low_health():
+            reset()
+            env.meters[0,env.meter_name_to_index["health"]]=0.001
+            return env._get_observations()
+        with monkeypatch.context() as setup:
+            setup.setattr(env,"_reset_world_state",low_health)
+            rig.enter()
+        calls=c.observe_runtime(monkeypatch,rig)
+        evidence=[]
+        known_admissions=[]
+        for tick in range(2):
+            pred=rig.population.current_obs.clone()
+            previous_dones=env.dones.clone()
+            native={"reward":[],"service":[]}
+            rms_deltas=[]
+            start_counts={}
+            trained=[]
+            results=[]
+            def observe(frame,event,arg):
+                module=frame.f_globals.get("__name__","")
+                label=frame.f_code.co_name
+                if module=="townlet.exploration.rnd" and label=="forward" and event=="call" and torch.is_grad_enabled():
+                    trained.append(frame.f_locals["x"].detach().clone())
+                names={
+                    ("townlet.exploration.rnd","compute_intrinsic_rewards"):"reward",
+                    ("townlet.exploration.rnd","admit_and_service_at"):"service",
+                    ("townlet.exploration.icm","compute_transition_novelty"):"reward",
+                    ("townlet.exploration.icm","admit_and_service_at"):"service",
+                    ("townlet.exploration.count_based","compute_intrinsic_rewards"):"reward",
+                }
+                kind=names.get((module,label))
+                if kind is None:return
+                if event=="call":
+                    loc=frame.f_locals
+                    if module=="townlet.exploration.rnd" and kind=="reward":
+                        start_counts[id(frame)]=float(loc["self"].reward_rms_count)
+                    if "context" in loc:
+                        ctx=loc["context"]; mask=ctx.active_on_entry
+                        values=(ctx.predecessor[mask],ctx.actions[mask],ctx.successor[mask])
+                    else:values=(loc["observations"].detach().clone(),)
+                    if "update_stats" in loc and kind=="reward":assert loc["update_stats"] is True
+                    native[kind].append(values)
+                elif event=="return" and kind=="reward":
+                    results.append(arg.detach().clone())
+                    if module=="townlet.exploration.rnd":
+                        rms_deltas.append(float(frame.f_locals["self"].reward_rms_count)-start_counts.pop(id(frame)))
+            old=sys.getprofile()
+            sys.setprofile(observe)
+&gt;           try:state=rig.population.step_population(env)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:79: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/population/vectorized.py:2171: in step_population
+    state = self._execute_population_step(envs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/population/vectorized.py:2322: in _execute_population_step
+    next_obs, rewards, dones, info = envs.step(actions, depletion_multiplier, vector_step=prepared)
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/parent_custody.py:56: in guarded
+    return method(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/vectorized_env.py:1498: in step
+    return self._step_physical(
+src/townlet/environment/vectorized_env.py:1551: in _step_physical
+    return self._advance_physics(actions, active_on_entry, depletion_multiplier, training_reward)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/environment/vectorized_env.py:1641: in _advance_physics
+    rewards, intrinsic_transition = calculate_reward()
+                                    ^^^^^^^^^^^^^^^^^^
+src/townlet/environment/vectorized_env.py:1543: in training_reward
+    rewards = self._reward_calculator._calculate_shaped_rewards(
+src/townlet/environment/reward_calculator.py:32: in _calculate_shaped_rewards
+    intrinsic_reward = env._exploration_runtime.reward(
+tests/test_townlet/regressions/bac/test_parent_intrinsic_handoff.py:94: in reward_call
+    result = reward(**kwargs)
+             ^^^^^^^^^^^^^^^^
+src/townlet/config/exploration_policy.py:799: in invoke
+    result = method(self, *args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/config/exploration_policy.py:1076: in reward
+    return self._bank_call("reward", context=context, stamp=stamp, accepted=accepted, update_stats=update_stats)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/config/exploration_policy.py:974: in _bank_call
+    return _forward_bank(self, method, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/parent_custody.py:368: in _forward_bank
+    return getattr(runtime._bank, method)(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:168: in invoke
+    result = method(self, *args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:264: in invoke
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:722: in reward
+    values, weight = self._call(accepted.world_ids[group[0]], compute)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:498: in _call
+    return self._shared.call(operation, lineage=self._lineage)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/world_curiosity_state.py:1280: in call
+    return _owned(operation(self._backend))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/scoped_curiosity.py:707: in compute
+    novelty = backend.compute_intrinsic_rewards(content["successor"][group], update_stats=update_stats)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/adaptive_intrinsic.py:196: in compute_intrinsic_rewards
+    return self.rnd.compute_intrinsic_rewards(observations, update_stats=update_stats)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:144: in save
+    return reward(self,observations,*args,**kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/rnd.py:441: in compute_intrinsic_rewards
+    def compute_intrinsic_rewards(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+frame = &lt;frame at 0x761dd093bef0, file '/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/exploration/rnd.py', line 441, code compute_intrinsic_rewards&gt;
+event = 'call', arg = None
+
+    def observe(frame,event,arg):
+        module=frame.f_globals.get("__name__","")
+        label=frame.f_code.co_name
+        if module=="townlet.exploration.rnd" and label=="forward" and event=="call" and torch.is_grad_enabled():
+            trained.append(frame.f_locals["x"].detach().clone())
+        names={
+            ("townlet.exploration.rnd","compute_intrinsic_rewards"):"reward",
+            ("townlet.exploration.rnd","admit_and_service_at"):"service",
+            ("townlet.exploration.icm","compute_transition_novelty"):"reward",
+            ("townlet.exploration.icm","admit_and_service_at"):"service",
+            ("townlet.exploration.count_based","compute_intrinsic_rewards"):"reward",
+        }
+        kind=names.get((module,label))
+        if kind is None:return
+        if event=="call":
+            loc=frame.f_locals
+            if module=="townlet.exploration.rnd" and kind=="reward":
+&gt;               start_counts[id(frame)]=float(loc["self"].reward_rms_count)
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AttributeError: 'RNDExploration' object has no attribute 'reward_rms_count'
+
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:66: AttributeError</failure></testcase></testsuite></testsuites>

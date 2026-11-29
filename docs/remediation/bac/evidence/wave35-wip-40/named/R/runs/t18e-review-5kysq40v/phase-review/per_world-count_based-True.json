@@ -1,0 +1,189 @@
+[
+  {
+    "context_digests": {
+      "predecessor": "5725b8b503a2f8a5e32803349763a348c7f3dd334c8c09dbcd50542c39fdd7bf",
+      "actions": "622b9b9281527686e51059bc59a8ef10d5b14a2b78190c6633b070f81cdcb194",
+      "successor": "df2761b50af9d76be0edb77534e82e56ab293a4181859ace88fce20e201e9650",
+      "masks": "185f6d474f3a5ece9e60274b423070ca11b676091bcae909f48ca08f44004840",
+      "native_reward_return": "4f05df05f8da9356bd66425351f166a5f7305b7c805e6900d9ec0f50790c9886",
+      "final_reward": "08bf49781d6a0737ba474877a4a647e43a147aa0030d59f1e25eac42ebfcafea"
+    },
+    "native_input_digests": {
+      "reward": [
+        [
+          "3b3671d4d668db9b56173cf10de198cc92307678206adb7d40029c2f1e660038"
+        ],
+        [
+          "70b8672790124f8e098975b612b4813a1a081e6753c2a516debbebf516d9e866"
+        ],
+        [
+          "4f1f8cdf33239f6000703a3e00841d7530684fe05c15b7f420993f09160e6820"
+        ],
+        [
+          "9c381e9a65d012d604ff5423b47662ef351a5fa51612a5c1f7457b451e6afb99"
+        ],
+        [
+          "088ebaf5a207b6b0fabda5325f73e0f0ff9706292543b69486179254b2edfd4e"
+        ],
+        [
+          "4f7145bb3553e0ee3fb90eac196ee001cd4d6822797957da597c207ff7118f3b"
+        ],
+        [
+          "4a3b06ee795113d6bb93f97f8b51d67a5c588ab88dfd759b70eae1e9aa80b0b9"
+        ],
+        [
+          "9118f914237b13b3476e0615b7d2ffbc78a4bf8877e16a51e9b325d0d0535e59"
+        ]
+      ],
+      "service": []
+    },
+    "count": 8,
+    "entry": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "terminal": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "n_replay": 8,
+    "native_reward_calls": 8,
+    "native_service_calls": 0,
+    "rms_delta": 0,
+    "trained_rows": 0,
+    "raw": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "scales": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "canonical": [
+      0.0,
+      0.9925000071525574,
+      0.9925000071525574,
+      1.002500057220459,
+      0.9925000071525574,
+      0.9925000071525574,
+      0.9925000071525574,
+      1.002500057220459
+    ]
+  },
+  {
+    "context_digests": {
+      "predecessor": "fcf47ff8153adfcdee96af7e16f6c6322931f1e621b45167a17d63f7e9926875",
+      "actions": "63c331bc6c8bd791f3cea870ef0b7729e602595101f4d459d8f764740b7c4a95",
+      "successor": "b8b1b0c95ed37a2328e2234c9e2df11159eee5f20ba72f1e297b3fb12e720a98",
+      "masks": "4cf737551764d0076a97996a80dcc3f7e77d1551d744c8884d7bd51f3e512f24",
+      "native_reward_return": "33024f2cde589dac375b2eb568d6eae28a32d04c68bc001aa87acbc2911e6dac",
+      "final_reward": "d890591d3cbddf5f0eaf46dc7eb3507321d4736325981c0e0c45a7b4ac5defcb"
+    },
+    "native_input_digests": {
+      "reward": [
+        [
+          "be8634f0087d5395a07142bbe3f44efbbdc76e5f39fdd7db2f682f3399721c3c"
+        ],
+        [
+          "1e4fef3d4aa3a13568c6d809a3ba22af496faf78c93b320f7b1272487195b191"
+        ],
+        [
+          "e8fc26950c22736cee2979a7c55c3df2f2f86dc0b39208656a4542f3eaf81fbc"
+        ],
+        [
+          "e9df445984c652c497c3db36a9e8ff706053316c6f00f34349835ddf6a9c2413"
+        ],
+        [
+          "3e4a112d41736f9e8cc1279d47ec3291c989a1e4fa334359084342943293be25"
+        ],
+        [
+          "889d29850cba2320c94ace8d7295cca78a5bb32ec7de0f2b79fbac6918a4337b"
+        ],
+        [
+          "d2ea91a786c81c00d999b4cbfeb03a1b7bb398691f275b1aa2a0e4bea8b0b0e5"
+        ]
+      ],
+      "service": []
+    },
+    "count": 7,
+    "entry": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "terminal": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "n_replay": 15,
+    "native_reward_calls": 7,
+    "native_service_calls": 0,
+    "rms_delta": 0,
+    "trained_rows": 0,
+    "raw": [
+      0.0,
+      1.0,
+      1.0,
+      0.7071067690849304,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "scales": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "canonical": [
+      0.0,
+      0.9750000238418579,
+      0.9750000238418579,
+      0.9950000047683716,
+      0.9300000071525574,
+      0.9750000238418579,
+      0.9750000238418579,
+      0.9850000143051147
+    ]
+  }
+]

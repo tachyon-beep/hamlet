@@ -1,0 +1,43 @@
+import hashlib
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+import torch
+from tests.test_townlet.regressions.bac import test_intrinsic_composition as c
+from tests.test_townlet.regressions.bac.test_intrinsic_composition import temporal_compiled as temporal_compiled
+
+
+@pytest.mark.parametrize("family",("rnd","adaptive_rnd","count_based","none","icm"))
+@pytest.mark.parametrize("scope",("shared","per_world"))
+def test_native_phase_and_sink(temporal_compiled,monkeypatch,family,scope):
+    rig=c.make_parent(temporal_compiled,family,scope)
+    env=rig.env
+    reset=env._reset_world_state
+    def low_health():
+        reset()
+        env.meters[0,env.meter_name_to_index["health"]]=0.001
+        return env._get_observations()
+    with monkeypatch.context() as setup:
+        setup.setattr(env,"_reset_world_state",low_health)
+        rig.enter()
+    calls=c.observe_runtime(monkeypatch,rig)
+    evidence=[]
+    for tick in range(2):
+        pred=rig.population.current_obs.clone()
+        previous_dones=env.dones.clone()
+        found={}
+        def observe(frame,event,arg):
+            if event!="call":return
+            module=frame.f_globals.get("__name__","")
+            if module not in {"townlet.exploration.rnd","townlet.exploration.icm","townlet.exploration.count_based","townlet.exploration.adaptive_intrinsic"}:return
+            name=frame.f_code.co_name
+            found.setdefault(module+":"+name,list(frame.f_locals))
+        old=sys.getprofile()
+        sys.setprofile(observe)
+        try:state=rig.population.step_population(env)
+        finally:sys.setprofile(old)
+        evidence.append(dict(names=found,entry=state.info["active_on_entry"].tolist(),terminal=state.info["newly_terminal"].tolist()))
+    (Path(os.environ["PW05_TRACE"])/(scope+"-"+family+".json")).write_text(json.dumps(evidence,indent=2))

@@ -1,0 +1,158 @@
+[
+  {
+    "context_digests": {
+      "predecessor": "cc5465f63b99406eccccc8c8f3dafae70a3d98191b0d1c5feebe61e9e8ccb562",
+      "actions": "0567225e113fb4831938a23cb434bd90e446c5e29386608398e6a2b9bd48f077",
+      "successor": "cd851f2a22c15f64dc65e6f765a0d4f800962045a48fda39fbadb14398242fd7",
+      "masks": "34c6796ac96a21b7f0aafb4f58fd72eb3ebaa62b100df3a3bb413a0219349155",
+      "native_reward_return": "8c36a3b57417c319d369236db29b7f666bfb8935982674733427ba2b0ef28caf",
+      "final_reward": "38be27eeeb74d5b1d690577cc5e69ff273df01bc06175a1b69646a6f4d7b1ff7"
+    },
+    "native_input_digests": {
+      "reward": [
+        [
+          "cd851f2a22c15f64dc65e6f765a0d4f800962045a48fda39fbadb14398242fd7"
+        ]
+      ],
+      "service": [
+        [
+          "cc5465f63b99406eccccc8c8f3dafae70a3d98191b0d1c5feebe61e9e8ccb562"
+        ]
+      ]
+    },
+    "count": 8,
+    "entry": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "terminal": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "n_replay": 8,
+    "native_reward_calls": 1,
+    "native_service_calls": 1,
+    "rms_delta": 8.0,
+    "trained_rows": 4,
+    "raw": [
+      2.8016674518585205,
+      2.804717540740967,
+      2.6129329204559326,
+      2.6509358882904053,
+      2.6021358966827393,
+      2.3193819522857666,
+      2.696791648864746,
+      2.672889471054077
+    ],
+    "scales": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "canonical": [
+      0.0,
+      0.9925000071525574,
+      0.9925000071525574,
+      0.9925000071525574,
+      0.9925000071525574,
+      0.9925000071525574,
+      0.9925000071525574,
+      0.9925000071525574
+    ]
+  },
+  {
+    "context_digests": {
+      "predecessor": "90617c5e5f225c6767c2ad7d3b068a8ac8ff7746749bdf81e48b5545b78c8f3b",
+      "actions": "a412c0b776f8ef268cfe35032fb6076cb0a8addb74d4c3b294dd566ec306d863",
+      "successor": "24c24177f86e8ebbf03510636b429049287de84a672f900918ce85e82ce5834b",
+      "masks": "2d29d4a95554ca1543ed8dbaca493af95de893e9d0cdfd454ee4570820850d32",
+      "native_reward_return": "1d5245c9ee359e3b6362df008b132aa1b4aeb81369385a0a8c2f062a5c341b55",
+      "final_reward": "345c26bee94e922aa62d8d0ed71200ac2c7c48812fea7ff384fbc31123de9e1f"
+    },
+    "native_input_digests": {
+      "reward": [
+        [
+          "24c24177f86e8ebbf03510636b429049287de84a672f900918ce85e82ce5834b"
+        ]
+      ],
+      "service": [
+        [
+          "90617c5e5f225c6767c2ad7d3b068a8ac8ff7746749bdf81e48b5545b78c8f3b"
+        ]
+      ]
+    },
+    "count": 7,
+    "entry": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "terminal": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "n_replay": 15,
+    "native_reward_calls": 1,
+    "native_service_calls": 1,
+    "rms_delta": 7.0,
+    "trained_rows": 4,
+    "raw": [
+      0.0,
+      3.5053324699401855,
+      3.460005044937134,
+      3.4809672832489014,
+      3.2510650157928467,
+      3.3082804679870605,
+      3.5921590328216553,
+      3.3835928440093994
+    ],
+    "scales": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "canonical": [
+      0.0,
+      0.9750000238418579,
+      0.9750000238418579,
+      0.9750000238418579,
+      0.9850000143051147,
+      0.9750000238418579,
+      0.9750000238418579,
+      0.9750000238418579
+    ]
+  }
+]

@@ -2,7 +2,7 @@
 
 ## Current recovery status
 
-BAC recovery is active on Nyx. T18d is qualified. Of the 66 original packages, 34 are qualified and 32 remain. The repaired R187 source passed the 20 original acceptance cases and both cadence retry regressions. The 152-case focused run passed. Independent review passed 161 authentic cases with seven skips, plus a separate private second-key cut. R186's original 20-case pass and its causal epsilon failure remain attributed to the prior source. Counts across selections overlap. [WIP39 checkpoint](evidence/wave35-wip-39.json) · [Evidence index](EVIDENCE-INDEX.md) · [T18d–PW05 completion contract](evidence/wave35-wip-39/named/R/runs/t18d-owner-2mfot11m/T18d-PW05-completion-contract.md)
+BAC recovery is active on Nyx. T18e is qualified. Of the 66 original packages, 35 are qualified and 31 remain. The independent review verified all five provider families, phase-specific native inputs, once-only scaling, terminal masking and replay retention. The two named regressions passed all 18 parameter cases. [WIP40 checkpoint](evidence/wave35-wip-40.json) · [Evidence index](EVIDENCE-INDEX.md)
 
 ## Historical November handoff
 

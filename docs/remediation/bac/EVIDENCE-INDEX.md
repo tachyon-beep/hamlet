@@ -1,5 +1,9 @@
 # BAC evidence index
 
+## WIP40 on Nyx
+
+**T18e is qualified.** The independent review verified all five provider families, phase-specific native inputs, once-only scaling, terminal masking and replay retention. The two named regressions passed all 18 parameter cases. BAC has qualified 35 of 66 original packages. [WIP40 record](evidence/wave35-wip-40.json) · [Terminal receipt](evidence/wave35-wip-40/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-40/selection-plan.json)
+
 ## WIP39 on Nyx
 
 **T18d is qualified.** The repaired R187 source passed the 20 original acceptance cases and both cadence retry regressions. The 152-case focused run passed. Independent review passed 161 authentic cases with seven skips, plus a separate private second-key cut. R186's original 20-case pass and its causal epsilon failure remain attributed to the prior source. Counts across selections overlap. BAC has qualified 34 of 66 original packages. [WIP39 record](evidence/wave35-wip-39.json) · [Terminal receipt](evidence/wave35-wip-39/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-39/selection-plan.json) · [T18d–PW05 completion contract](evidence/wave35-wip-39/named/R/runs/t18d-owner-2mfot11m/T18d-PW05-completion-contract.md)

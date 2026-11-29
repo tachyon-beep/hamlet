@@ -1,0 +1,18 @@
+{
+  "candidate_tree": "403e9d839e59584d27e8aae44ccda1700b3f27fe",
+  "named_inputs": [
+    {
+      "bytes": 947,
+      "path": "docs/remediation/bac/evidence/wave35-wip-01/qualification/wave34-r11-causal/causal-result.json",
+      "root": "R",
+      "sha256": "3555a4506b5555a4a61ec9360a50c69a4477e3dba6d426a0be82a25c1b5b1676"
+    },
+    {
+      "bytes": 49120,
+      "path": "docs/remediation/bac/evidence/wave35-wip-01/qualification/wave34-r11-causal/causal.log",
+      "root": "R",
+      "sha256": "e5bd210488bb55dcc36a5fdf9079ee81e8db9ae40597847bb9c6d8092df67c12"
+    }
+  ],
+  "scope": "Historical causal failure on its recorded source, retained with original log."
+}

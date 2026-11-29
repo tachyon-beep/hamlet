@@ -1,0 +1,47 @@
+{
+  "pid": 28,
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "proc_stat": "28 (python) R 2 1 1 0 -1 4194304 79702 17443 0 0 115 25 12 134 20 0 1 0 139869656 3323744256 129348 18446744073709551615 7766016 33440936 140724414827920 0 0 0 0 16781312 134218986 0 0 0 17 20 0 0 0 0 0 23068672 33440936 550256640 140724414831297 140724414831787 140724414831787 140724414836643 0\n",
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/lib/python3.13/site-packages/pytest/__main__.py",
+    "-c",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/pyproject.toml",
+    "--rootdir",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "pw05_probe",
+    "/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py",
+    "-q",
+    "--basetemp=/tmp/pw05-phase-01-h5811sxc/pytest",
+    "--junitxml=/home/john/hamlet/runs/t18e-owner-v0xscfhz/phase-01/result.xml"
+  ],
+  "exe": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/bin/python",
+  "prefix": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv",
+  "townlet": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/__init__.py",
+  "python": "3.13.18 (main, Nov 11 2026, 00:17:48) [Clang 23.1.3 ]",
+  "torch_threads": [
+    1,
+    1
+  ],
+  "tools": {
+    "pytest": "8.4.2",
+    "pytest-cov": "7.1.0",
+    "numpy": "2.5.2",
+    "torch": "2.11.0",
+    "ruff": "0.16.2",
+    "black": "26.5.1",
+    "mypy": "2.3.0"
+  },
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src:/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source:/home/john/hamlet/runs/t18e-owner-v0xscfhz",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  }
+}

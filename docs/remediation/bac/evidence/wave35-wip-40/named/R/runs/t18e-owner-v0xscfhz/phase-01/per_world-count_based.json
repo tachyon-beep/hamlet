@@ -1,0 +1,62 @@
+[
+  {
+    "names": {
+      "townlet.exploration.count_based:compute_intrinsic_rewards": [
+        "self",
+        "observations",
+        "args",
+        "kwargs"
+      ]
+    },
+    "entry": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "terminal": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "names": {
+      "townlet.exploration.count_based:compute_intrinsic_rewards": [
+        "self",
+        "observations",
+        "args",
+        "kwargs"
+      ]
+    },
+    "entry": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "terminal": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  }
+]

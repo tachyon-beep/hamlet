@@ -1,0 +1,236 @@
+[
+  {
+    "context_digests": {
+      "predecessor": "9b344a2b35836875ee6e2faeb8f373bf0ba17265fe1be990942cf88d338d5103",
+      "actions": "824e1c91a4002d616457c623c2eeb2c5d158e9a38ff9d3f168d0cde739b726c6",
+      "successor": "5bb6c6132649a4bf1f27a8e80869c78975bdef37089bba939a9f578e18a2e561",
+      "masks": "cc33e943ec8f0d6634f45e77c075a71383e1098a94da3361a59fc92ee74bc9ca",
+      "native_reward_return": "483d7765123f100b2589ce864eba2d61f6023b35f95d6bc02e9cbf22d6ae7b74",
+      "final_reward": "8c19eb655ad050328b2d096f9d88a15f8b4d2efa164c0ee47e33f0299d9dbcc6"
+    },
+    "native_input_digests": {
+      "reward": [
+        [
+          "029f837786caaa26aa55acb8eb1ec1755cdd6252a79ba94c6ee9a52134c3f586"
+        ],
+        [
+          "078142862ed53552ce24a08e5be0f122dcec710a4b556f4a41d2703588a0cb5c"
+        ],
+        [
+          "22791b1d4ad5c9331e1b7afcb2799c352396a2fa6b0809c0a41be5ffc38fd453"
+        ],
+        [
+          "5ef299e523a1c403dd41035ce58c291513fe928680cf215fff1044aeafb2121b"
+        ],
+        [
+          "c292af948961d813ddd97e60bf0c1a4dbad1f5782cc1713635f0e828ce920ff4"
+        ],
+        [
+          "2a9d10c536fd2750fc8b091a879a2fcbdca24f9af09548e67921236f9e41c2f3"
+        ],
+        [
+          "db7554bef028d2233ed15084ab32c9d34a7b9ddb6ba6f11f76c504424db8ebda"
+        ],
+        [
+          "0407b16a5eba9746fb625f225da029f1a6a10e355aea4e8f73c5142a7e61b02e"
+        ]
+      ],
+      "service": [
+        [
+          "f3ea2c28ce81515081b812887ef9b26228a3fead3b1b4e539d050c10ab94b15e"
+        ],
+        [
+          "511c1c9c694d2ca556ff62e39714370ec98df32377673b7eb9e7f4a06f37a73f"
+        ],
+        [
+          "f5a80cb1ed69348c1658ea5fda8411716b03047b0a231024d316f9a3771ef75e"
+        ],
+        [
+          "2e54ff36204a72febc0e22df4ae4a3f014aca8bfd9a82139bd56f0db59e7aa18"
+        ],
+        [
+          "e952cddcc302e7bb381f48dceb1bc952d2ed54343dfee7beca2cfb2483ebcf0a"
+        ],
+        [
+          "7aa2cbfc06db6c00a1a3503058095461d05b8766d207f0e84ff3112d85d81262"
+        ],
+        [
+          "ad63b87e201af4eb35915905f5430782bebaf88f54cb7b808e9fdcf868a89d2d"
+        ],
+        [
+          "1cf28fe5ca2021a7e99691d3514441bff8260f6c652c4a94e9cadf4c3d096ee7"
+        ]
+      ]
+    },
+    "count": 8,
+    "entry": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "terminal": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "n_replay": 8,
+    "native_reward_calls": 8,
+    "native_service_calls": 8,
+    "rms_delta": 8.0,
+    "trained_rows": 0,
+    "raw": [
+      1.9748493432998657,
+      0.855219841003418,
+      0.06370934844017029,
+      0.3544686436653137,
+      1.4359650611877441,
+      1.384918212890625,
+      0.2701411247253418,
+      0.8290805220603943
+    ],
+    "scales": [
+      0.4000000059604645,
+      0.4000000059604645,
+      0.4000000059604645,
+      0.4000000059604645,
+      0.4000000059604645,
+      0.4000000059604645,
+      0.4000000059604645,
+      0.4000000059604645
+    ],
+    "canonical": [
+      0.0,
+      1.0267088413238525,
+      0.9950484037399292,
+      1.0066787004470825,
+      1.0499385595321655,
+      1.0578967332839966,
+      1.0033056735992432,
+      1.0256632566452026
+    ]
+  },
+  {
+    "context_digests": {
+      "predecessor": "caada15ad3796d6191a4ab73adb8f656e161353ad2dfdfb368b2e09e2284ad35",
+      "actions": "b783a1ea49873055b65df55839ea9b532442d37d8616986797a8e9615e1920ba",
+      "successor": "0ded4a1d5fe7f591e52043f1fa01f5bfaafb19207002d135b29b4bf3f8ada7f2",
+      "masks": "1080f608990c41665e2540b6a9a121f8adb6b1d66d4ac171f84e9ee045e88047",
+      "native_reward_return": "ffad2982f84caaea0af15cded608c8e94cb55eecdd7a3e52ba2f2ee0924021a9",
+      "final_reward": "27b340d5eb35a296582acbb80ad621ee6064933ed9a25e46b6c870e6e1dd885e"
+    },
+    "native_input_digests": {
+      "reward": [
+        [
+          "64a96f5c51755b7e81408027023dc856823035ad36bc7e85a43a809724862c37"
+        ],
+        [
+          "dd3e592663d92cb65a659e44128d8ab04743b6f7cb94ee41e5a576999aab41be"
+        ],
+        [
+          "da4b5a83f3a278be2cdccd7483502e185caa2e95d44312ffe4d30ddc82d3af3a"
+        ],
+        [
+          "894fcdf25373f9bebcdcdae0c72758663e7778f53a2343b0f9d2e52163ae2e13"
+        ],
+        [
+          "fadac845c379ac765d5c5bce3741768fa2b574a3aa31cb12615e0c2080308166"
+        ],
+        [
+          "48fa0f265c4d3489dbbdb8d3e3c7dd859c7cceb419edd1836ccaf684beca57bd"
+        ],
+        [
+          "687d5729c2a20f7df95430162bfba687818d89ee168efc6d59f838329ba6b33a"
+        ]
+      ],
+      "service": [
+        [
+          "078142862ed53552ce24a08e5be0f122dcec710a4b556f4a41d2703588a0cb5c"
+        ],
+        [
+          "22791b1d4ad5c9331e1b7afcb2799c352396a2fa6b0809c0a41be5ffc38fd453"
+        ],
+        [
+          "5ef299e523a1c403dd41035ce58c291513fe928680cf215fff1044aeafb2121b"
+        ],
+        [
+          "c292af948961d813ddd97e60bf0c1a4dbad1f5782cc1713635f0e828ce920ff4"
+        ],
+        [
+          "2a9d10c536fd2750fc8b091a879a2fcbdca24f9af09548e67921236f9e41c2f3"
+        ],
+        [
+          "db7554bef028d2233ed15084ab32c9d34a7b9ddb6ba6f11f76c504424db8ebda"
+        ],
+        [
+          "0407b16a5eba9746fb625f225da029f1a6a10e355aea4e8f73c5142a7e61b02e"
+        ]
+      ]
+    },
+    "count": 7,
+    "entry": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "terminal": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "n_replay": 15,
+    "native_reward_calls": 7,
+    "native_service_calls": 7,
+    "rms_delta": 6.999999999999998,
+    "trained_rows": 28,
+    "raw": [
+      0.0,
+      1.0651531219482422,
+      0.07949632406234741,
+      0.8234548568725586,
+      1.8742191791534424,
+      1.9742248058319092,
+      0.5191404819488525,
+      1.1645735502243042
+    ],
+    "scales": [
+      0.0,
+      0.4000000059604645,
+      0.4000000059604645,
+      0.4000000059604645,
+      0.4000000059604645,
+      0.4000000059604645,
+      0.4000000059604645,
+      0.4000000059604645
+    ],
+    "canonical": [
+      0.0,
+      1.0276061296463013,
+      0.9881798624992371,
+      1.007938265800476,
+      1.0499688386917114,
+      1.0739690065383911,
+      0.9957656264305115,
+      1.0215829610824585
+    ]
+  }
+]

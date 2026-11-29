@@ -1,0 +1,20 @@
+[
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_provider_phase_and_transition_identity[per_world-adaptive_rnd]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_provider_phase_and_transition_identity[per_world-count_based]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_provider_phase_and_transition_identity[per_world-icm]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_provider_phase_and_transition_identity[per_world-none]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_provider_phase_and_transition_identity[per_world-rnd]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_provider_phase_and_transition_identity[shared-adaptive_rnd]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_provider_phase_and_transition_identity[shared-count_based]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_provider_phase_and_transition_identity[shared-icm]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_provider_phase_and_transition_identity[shared-none]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_provider_phase_and_transition_identity[shared-rnd]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_real_composer_applies_runtime_scale_once[0.0-0.25-0.0-1.1-per_world]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_real_composer_applies_runtime_scale_once[0.0-0.25-0.0-1.1-shared]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_real_composer_applies_runtime_scale_once[0.5-0.25-0.5-1.6-per_world]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_real_composer_applies_runtime_scale_once[0.5-0.25-0.5-1.6-shared]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_real_composer_applies_runtime_scale_once[0.5-0.5-1.0-2.1-per_world]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_real_composer_applies_runtime_scale_once[0.5-0.5-1.0-2.1-shared]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_real_composer_applies_runtime_scale_once[1.0-0.25-1.0-2.1-per_world]",
+  "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_real_composer_applies_runtime_scale_once[1.0-0.25-1.0-2.1-shared]"
+]

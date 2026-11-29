@@ -1,0 +1,23 @@
+"""Finite R188 checkpoint configuration, shared by the capture and publication tools."""
+from pathlib import Path
+stage=Path(__file__).resolve().parent
+repo=stage.parents[1]
+task='T18e'
+round_number=188
+checkpoint_number=40
+series="wave35"
+short=f"WIP{checkpoint_number}"
+checkpoint=f"{series}-wip-{checkpoint_number}"
+predecessor=f"{series}-wip-{checkpoint_number-1}"
+import json
+admission=json.loads((stage/"r188-admission.json").read_bytes())
+source_dir=Path(admission["source"]).parent
+product=admission["candidate_tree"]
+candidate_commit=admission["candidate_sha"]
+candidate_input=Path(admission["manifest"]["path"])
+manifest_digest=admission["manifest"]["sha256"]
+python_path=Path(admission["python"])
+previous_count=34
+dependencies=["T09","T18d","PW05","PW07","T09a"]
+selectors=['tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_real_composer_applies_runtime_scale_once', 'tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_provider_phase_and_transition_identity']
+expected=json.loads((stage/"expected.json").read_bytes())

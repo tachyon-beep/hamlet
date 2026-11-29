@@ -1,0 +1,70 @@
+from pathlib import Path
+import hashlib,json,subprocess
+from xml.etree import ElementTree
+
+d=Path(__file__).resolve().parent
+subject=d.parent/"t18e-owner-v0xscfhz/review-subject.json"
+def sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream,"sha256").hexdigest()
+def ref(path):
+    return dict(path=str(path),bytes=path.stat().st_size,sha256=sha(path))
+def read(path):
+    return json.loads(path.read_bytes())
+assert sha(subject)=="3879dcc32171b8d8b62a10dc0f35697f7dd57f64bd6d4bdae4048e349c155239"
+data=read(subject)
+m=Path(data["candidate_manifest"]["path"])
+source=m.parent/"source"
+tree=data["candidate_tree"]
+def git(*args):
+    return subprocess.check_output(["git","-C",str(source),*args],text=True).strip()
+assert git("rev-parse","HEAD")==data["candidate_sha"]
+assert git("rev-parse","HEAD^{tree}")==tree
+seen=set()
+def visit(obj):
+    if isinstance(obj,list):
+        for item in obj:visit(item)
+    elif isinstance(obj,dict):
+        if {"path","bytes","sha256"}<=obj.keys():
+            f=Path(obj["path"])
+            assert ref(f)=={k:obj[k] for k in ("path","bytes","sha256")},f
+            seen.add(f)
+        for item in obj.values():visit(item)
+visit(data)
+bindings=read(Path(data["source_bindings"]["path"]))
+visit(bindings)
+blobs={line.split("\t",1)[1]:line.split()[2] for line in git("ls-tree","-r",tree).splitlines()}
+for item in bindings:
+    p=Path(item["path"]);rel=str(p.relative_to(source))
+    assert item["git_blob"]==blobs[rel]
+    raw=p.read_bytes()
+    assert hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()==blobs[rel]
+manifest=read(m)
+bound={p:h for category in ("source_files","configs","artifacts") for p,h in manifest[category].items()}
+for rel,h in bound.items():
+    assert sha(source/rel)==h,rel
+attempts={"focused-review":(31,0,0),"phase-review":(20,0,0),"negative-review":(4,4,0),
+          "scale-review":(8,4,0),"parent-review":(88,0,0),"terminal-review":(2,0,0),"unmask-review":(2,2,0)}
+for attempt,want in attempts.items():
+    p=d/attempt
+    run=read(p/"run.json")
+    visit(run)
+    assert run["tree"]==tree and run["preflight"]==run["postflight"]==len(bound)
+    assert run["rc"]==int(want[1]>0)
+    proc=read(p/"pytest.process.json")
+    assert proc["pid"]==run["pid"] and proc["cwd"]==str(source) and proc["torch_threads"]==[1,1]
+    for original in read(p/"pytest.imports.json").values():
+        f=Path(original)
+        assert sha(f)==bound[str(f.relative_to(source))]
+    suite=ElementTree.parse(p/"result.xml").find("testsuite")
+    assert tuple(int(suite.get(i)) for i in ("tests","failures","skipped"))==want and not int(suite.get("errors"))
+    print(attempt,want)
+for p in (d/"phase-review").glob("*-*.json"):
+    if p.name.count("-")!=2:
+        continue
+    first,last=read(p)
+    assert [first["n_replay"],last["n_replay"]]==[8,15]
+    assert first["terminal"]==[True]+[False]*7
+    assert not any(last["terminal"]) and last["entry"]==[False]+[True]*7
+assert len(list((d/"phase-review").glob("*-*.json")))==20
+print("verified_named_references",len(seen),"Git import/fixture bindings",len(bindings),"manifest paths",len(bound))

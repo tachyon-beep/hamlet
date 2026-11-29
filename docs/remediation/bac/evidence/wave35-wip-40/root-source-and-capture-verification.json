@@ -1,0 +1,92 @@
+{
+  "candidate": {
+    "bytes": 333011,
+    "path": "wave35/r188-candidate.json",
+    "root": "W",
+    "sha256": "11b89a1298c22f72c1b3e83894f6165380c057104ef8b963c661f714129b89d7"
+  },
+  "contract": {
+    "bytes": 19201,
+    "path": "wave35/WIP40-CHECKPOINT-CONTRACT-v1.json",
+    "root": "W",
+    "sha256": "9ad492dee2ce859c9b7c512f855c343730b9ff11b0bda6b1d4ea0b19b59fa7d0"
+  },
+  "decision": {
+    "bytes": 1193,
+    "path": "runs/t18e-checkpoint-7y6y9a41/package-decision.json",
+    "root": "R",
+    "sha256": "ac52317b7bc36e83de8f808bfec29e123d7532b608696145532b01cfd83bda43"
+  },
+  "draft_plan": {
+    "bytes": 357022,
+    "path": "runs/t18e-checkpoint-7y6y9a41/WIP40-DRAFT-SELECTION-PLAN-v1.json",
+    "root": "R",
+    "sha256": "266d4f215055fe38ce06567f7791f700c8944ac0ca7bc873eb4398cf597dc1d0"
+  },
+  "guarded_at": "2026-11-29T15:07:14.389293+00:00",
+  "navigation": {
+    "EVIDENCE-INDEX.md": "ca4486120d1ff2caef916b10be51b3ce0ace79e2a2ec28ecd86b911d88f5ce7c",
+    "STATUS.md": "0e8db1bca059191d2097781dce9e88fb64446ca6c292fc3f939d169ea5cefba9",
+    "acceptance-ledger.json": "b6ed0f9223f3d33de846f1b85e678f54e37ee08ed19609024b8b736b1f82b6c6",
+    "checkpoint-chain.json": "09c1a5ff2be1438da4eb180cfe0f072c7ad52634b7c5604172e9b4860b52b845"
+  },
+  "primary_counts": {
+    "error": 0,
+    "failure": 0,
+    "passed": 18,
+    "skipped": 0
+  },
+  "review_subject": {
+    "bytes": 164867,
+    "path": "wave35/WIP40-QUALIFICATION-SUBJECT-v1.json",
+    "root": "W",
+    "sha256": "6740e2d86f74f8619dc584c44b005d893762c15117ff0473c2ce055ca8fc1c1a"
+  },
+  "scope": "R188 frozen product, raw component byte custody, exact primary case inventory and current navigation.",
+  "selected_cpu_suites": {
+    "scope": "Identical 7d73e046 WIP39 default and standing suites and six static guards, with original provenance.",
+    "verified_components": [
+      {
+        "inputs": 52,
+        "path": "evidence-management/authenticated-gates.json",
+        "tree": "7d73e046096926a8b992040b49c94aedaf52f194"
+      },
+      {
+        "inputs": 2,
+        "path": "evidence-management/t18d-predecessor.json",
+        "tree": "7d73e046096926a8b992040b49c94aedaf52f194"
+      },
+      {
+        "inputs": 2,
+        "path": "evidence-management/historical-wave34-r11-causal.json",
+        "tree": "403e9d839e59584d27e8aae44ccda1700b3f27fe"
+      },
+      {
+        "inputs": 2,
+        "path": "evidence-management/historical-wave35-r1-constructor-red.json",
+        "tree": "3f04c7f64ad59126cef5596f795249f90de83998"
+      },
+      {
+        "inputs": 2,
+        "path": "evidence-management/historical-wave35-r2-constructor.json",
+        "tree": "7a3e3bc238a0bb76680f47bd2e8db6dfd8d425ad"
+      },
+      {
+        "inputs": 2,
+        "path": "evidence-management/historical-wave35-r3-phase-red.json",
+        "tree": "c986dde36aa91633a785f24d36322b9365d88a97"
+      },
+      {
+        "inputs": 355,
+        "path": "evidence-management/owner.json",
+        "tree": "7d73e046096926a8b992040b49c94aedaf52f194"
+      },
+      {
+        "inputs": 419,
+        "path": "evidence-management/application-review.json",
+        "tree": "7d73e046096926a8b992040b49c94aedaf52f194"
+      }
+    ]
+  },
+  "verified_inputs": 527
+}

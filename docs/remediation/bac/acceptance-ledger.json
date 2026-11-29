@@ -3,7 +3,7 @@
   "baseline_sha": "4aa5363b5de54d9a112977c32c2975f37627197f",
   "design": "BAC-2026-11-01-r2 plus explicit additive plan decisions",
   "approved_plan_sha256": "2dde2d80d3d14c510878c26af1f99c42217be12d3cb3a554647bc68646feedc1",
-  "phase": "34 of 66 original BAC packages qualified. T18e is next in the serial package chain. T23 and T26 consume the exact T18d-PW05 completion contract. The integrated program and exact-tip CI remain open.",
+  "phase": "35 of 66 original BAC packages qualified. PW08a staged checkpoint consumption and subsequent dependent BAC packages remain open. Integrated acceptance, learning, hardware and remote CI release gates remain open.",
   "completion_bar": "zero unresolved P1/P2 and zero unapproved in-scope capability gaps; all agreed finite evidence, fresh final spec/design/code review, required gates and source-verified docs",
   "requirements": [
     {
@@ -6449,6 +6449,27 @@
         "evidence/wave35-wip-39/named/R/runs/t18d-owner-2mfot11m/T18d-PW05-completion-contract.md"
       ],
       "final_acceptance": "T18e is next in the serial package chain. T23 and T26 consume the exact T18d-PW05 completion contract. The integrated program and exact-tip CI remain open."
+    },
+    {
+      "task": "T18e",
+      "source_commit": "8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4",
+      "candidate_tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+      "status": "Canonical intrinsic reward composition and captured replay on CPU, shared and per-world.",
+      "dependencies": [
+        "T09",
+        "T18d",
+        "PW05",
+        "PW07",
+        "T09a"
+      ],
+      "focused_result": "The independent review verified all five provider families, phase-specific native inputs, once-only scaling, terminal masking and replay retention. The two named regressions passed all 18 parameter cases.",
+      "full_repository_result": "Six static checks, default suite with coverage and standing CPU suite on the identical T18d source.",
+      "reports": [
+        "evidence/wave35-wip-40.json",
+        "evidence/wave35-wip-40/named/R/runs/t18e-owner-v0xscfhz/review-subject.json",
+        "evidence/wave35-wip-40/named/R/runs/t18e-review-5kysq40v/decision.json"
+      ],
+      "final_acceptance": "PW08a staged checkpoint consumption and subsequent dependent BAC packages remain open. Integrated acceptance, learning, hardware and remote CI release gates remain open."
     }
   ],
   "evidence_note": "Each package records its actual immutable source/evidence. Wave05 qualified sum-tree postflight verified 53 source hashes, three final Astra reviews, five process identities, preserved configuration/native artifacts and the worktree registry. Storage archive proofs do not close required native historical dispatch, captured learning/readiness or final common-source acceptance.",

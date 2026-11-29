@@ -1,0 +1,77 @@
+"""Build the R188 application and gate components from verified immutable records."""
+from packet import *
+from supplements import retain_closure
+
+def git_matches(file):
+    name = file.relative_to(r).as_posix()
+    committed = subprocess.check_output(["git", "show", "HEAD:" + name], cwd=r)
+    assert committed == file.read_bytes(), name
+
+def from_archive(plan, pin):
+    entry = plan["objects"][pin["sha256"]]
+    f = r / entry["path"]
+    assert entry["bytes"] == pin["bytes"] == f.stat().st_size and digest(f) == pin["sha256"], f
+    return f
+
+def collect():
+    tip = read(chain)["entries"][-1]
+    assert tip["id"] == predecessor and tip["round"] == 187, "await committed WIP39"
+    git_matches(chain)
+    ledger = chain.parent.parent / "acceptance-ledger.json"
+    git_matches(ledger)
+    accepted = read(ledger)["packages"]
+    assert len(accepted) == previous_count and {row["task"] for row in accepted} >= set(dependencies)
+    assert any(row["task"] == "T18d" and row["source_commit"] == candidate_commit for row in accepted)
+    manifest, selector = (r/tip[k]["path"] for k in ("manifest","selection_plan"))
+    for f,k in [(manifest,"manifest"),(selector,"selection_plan")]:
+        assert digest(f) == tip[k]["sha256"]
+        git_matches(f)
+    pub, plan = read(manifest), read(selector)
+    assert plan["interval"] == [186,187] and pub["objects"] == plan["objects"]
+    assert plan["candidate_tree"] == pub["candidate_tree"] == product
+    gate, = [row for row in plan["required_components"] if row["path"] == "evidence-management/authenticated-gates.json"]
+    raw_gate = from_archive(plan, gate)
+    doc = read(raw_gate)
+    assert doc["candidate_tree"] == gate["candidate_tree"] == product
+    files = [from_archive(plan, pin) for pin in doc["named_inputs"]]
+    pins_file, = [from_archive(plan, pin) for pin in doc["named_inputs"] if Path(pin["path"]).name=="r187-gates-pin.json"]
+    pins=read(pins_file)
+    assert pins["candidate_tree"]==product and pins["manifest_sha256"]==digest(mp)
+    for key in ("default","standing","static"):
+        item = read(from_archive(plan, pins[key]))
+        assert item["manifest_sha256"]==digest(mp)
+        if key=="static":
+            assert item["passed"] and len(item["rows"])==6 and all(x["returncode"]==0 for x in item["rows"])
+        else:
+            assert item["rc"]==0 and item["tracked_source_match"] and not item["failures"] and item["counts"]["passed"]>0
+            if key=="default": assert item["coverage"]["percent_covered"]>=70
+    cs=[component("authenticated-gates","Six static checks, default suite with coverage and standing CPU suite on the identical T18d source.",[raw_gate,*files])]
+    cs.append(component("t18d-predecessor","Published T18d prerequisite and independently reviewed predecessor selection.",[manifest,selector]))
+    adoption = stage/"root-application-adoption.json"
+    assert digest(adoption)=="988c0169b8d859c1addf1d9f00640f3e0e41686a02aa70de1065616aa2a852a1"
+    root_ruling=read(adoption)
+    owner_pin=root_ruling["owner"]
+    review_pin=root_ruling["inputs"][1]
+    for pin in read(checked(owner_pin))["historical_reds"]:
+        result=checked(pin)
+        evidence=read(result)
+        log=result.parent / Path(evidence["log"]).name
+        assert digest(log)==evidence["sha256"] and evidence["exit_code"]!=0
+        cs.append(component("historical-"+result.parent.name,
+                            "Historical causal failure on its recorded source, retained with original log.",
+                            [result,log],evidence["candidate_tree"]))
+    for name,pin in (("owner",owner_pin),("application-review",review_pin)):
+        endpoint=checked(pin)
+        metadata=read(endpoint)
+        assert metadata["candidate_sha"]==candidate_commit and metadata["candidate_tree"]==product
+        if name=="application-review":
+            assert metadata["disposition"]=="QUALIFY" and metadata["subject_sha256"]==owner_pin["sha256"]
+        origins=retain_closure(endpoint)
+        item_files=[path(a["retained"]) for a in origins]
+        if name=="application-review": item_files.extend([adoption,stage/"producer-intake.json"])
+        cs.append(component(name,"T18e "+name+" CPU evidence including actual reward, replay and falsification controls.",item_files,external_originals=origins))
+    write_once(stage/"application-inputs.json",dict(owner=owner_pin,review=review_pin))
+    write_once(stage/"checkpoint-components.json",cs)
+    return cs
+
+if __name__ == "__main__": collect()

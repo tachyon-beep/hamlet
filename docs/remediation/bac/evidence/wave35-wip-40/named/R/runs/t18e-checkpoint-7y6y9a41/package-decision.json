@@ -1,0 +1,26 @@
+{
+  "candidate_tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+  "disposition": "QUALIFY",
+  "evidence": [
+    {
+      "bytes": 253588,
+      "candidate_tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+      "path": "evidence-management/application-review.json",
+      "root": "W",
+      "scope": "T18e application-review CPU evidence including actual reward, replay and falsification controls.",
+      "sha256": "6ff59ef3795230085e3e9dbce14c2d9dd2fbd7eea52fdd641fd6f5ec5be0c911"
+    }
+  ],
+  "package_accounting": {
+    "qualified": 35,
+    "remaining": 31,
+    "total": 66
+  },
+  "required_next": [
+    "PW08a staged checkpoint consumption and subsequent dependent BAC packages remain open. Integrated acceptance, learning, hardware and remote CI release gates remain open."
+  ],
+  "scope": "Canonical intrinsic reward composition and captured replay on CPU, shared and per-world.",
+  "source_commit": "8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4",
+  "summary": "The independent review verified all five provider families, phase-specific native inputs, once-only scaling, terminal masking and replay retention. The two named regressions passed all 18 parameter cases.",
+  "task": "T18e"
+}

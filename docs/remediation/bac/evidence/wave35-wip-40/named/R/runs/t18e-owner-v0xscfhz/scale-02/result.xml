@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="8" time="5.773" timestamp="2026-11-30T01:18:28.270228+11:00" hostname="nyx"><testcase classname="tests.test_townlet.regressions.bac.test_intrinsic_composition" name="test_real_composer_applies_runtime_scale_once[0.5-0.25-0.5-1.6-shared]" time="3.230"><failure message="AssertionError: Tensor-likes are not close!&#10;&#10;Mismatched elements: 8 / 8 (100.0%)&#10;Greatest absolute difference: 0.25 at index (0,) (up to 1e-05 allowed)&#10;Greatest relative difference: 0.5 at index (0,) (up to 1.3e-06 allowed)">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x72ac78b9aea0&gt;
+scope = 'shared', scale = 0.5, base = 0.25, intrinsic = 0.5, total = 1.6
+
+    @pytest.mark.parametrize("scope", ("shared", "per_world"))
+    @pytest.mark.parametrize(
+        "scale,base,intrinsic,total", ((0.5, 0.25, 0.5, 1.6), (0.0, 0.25, 0.0, 1.1), (1.0, 0.25, 1.0, 2.1), (0.5, 0.5, 1.0, 2.1))
+    )
+    def test_real_composer_applies_runtime_scale_once(
+        compiled: Any, monkeypatch: Any, scope: str, scale: float, base: float, intrinsic: float, total: float
+    ) -&gt; None:
+        rig = make_parent(compiled, "icm", scope, selected_policy=controlled_policy(compiled, scope, scale))
+        install_raw_two(rig.runtime, scope)
+        # Component initial-data control, consumed by genuine reset before either owner seals.
+        rig.env.initial_meter_values[rig.env.meter_name_to_index["energy"]] = 0.8
+        rig.enter()
+        real_composer(rig.env, base)
+        wait_control(monkeypatch, rig)
+        calls = observe_runtime(monkeypatch, rig)
+        state = rig.population.step_population(rig.env)
+        assert not bool(state.dones.any())  # These are pre-retirement arithmetic cases.
+        assert len(calls["reward"]) == len(calls["service"]) == 1
+        arguments, reward = calls["reward"][0]
+        assert arguments["update_stats"] is True
+        components = state.info["reward_components"]
+        for actual, expected in (
+            (reward.raw, 2.0),
+            (reward.scales, scale),
+            (components["provider_intrinsic_raw"], 2.0),
+            (components["runtime_intrinsic_scale"], scale),
+            (components["intrinsic_raw"], 2 * base),
+            (components["intrinsic"], intrinsic),
+            (components["extrinsic"], 1.0),
+            (components["shaping"], 0.1),
+            (state.info["intrinsic_weight"], 2.0),
+            (state.rewards, total),
+        ):
+&gt;           torch.testing.assert_close(actual, torch.full_like(actual, expected))
+E           AssertionError: Tensor-likes are not close!
+E           
+E           Mismatched elements: 8 / 8 (100.0%)
+E           Greatest absolute difference: 0.25 at index (0,) (up to 1e-05 allowed)
+E           Greatest relative difference: 0.5 at index (0,) (up to 1.3e-06 allowed)
+
+tests/test_townlet/regressions/bac/test_intrinsic_composition.py:139: AssertionError</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_intrinsic_composition" name="test_real_composer_applies_runtime_scale_once[0.5-0.25-0.5-1.6-per_world]" time="0.527"><failure message="AssertionError: Tensor-likes are not close!&#10;&#10;Mismatched elements: 8 / 8 (100.0%)&#10;Greatest absolute difference: 0.25 at index (0,) (up to 1e-05 allowed)&#10;Greatest relative difference: 0.5 at index (0,) (up to 1.3e-06 allowed)">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x72ac78b9a9e0&gt;
+scope = 'per_world', scale = 0.5, base = 0.25, intrinsic = 0.5, total = 1.6
+
+    @pytest.mark.parametrize("scope", ("shared", "per_world"))
+    @pytest.mark.parametrize(
+        "scale,base,intrinsic,total", ((0.5, 0.25, 0.5, 1.6), (0.0, 0.25, 0.0, 1.1), (1.0, 0.25, 1.0, 2.1), (0.5, 0.5, 1.0, 2.1))
+    )
+    def test_real_composer_applies_runtime_scale_once(
+        compiled: Any, monkeypatch: Any, scope: str, scale: float, base: float, intrinsic: float, total: float
+    ) -&gt; None:
+        rig = make_parent(compiled, "icm", scope, selected_policy=controlled_policy(compiled, scope, scale))
+        install_raw_two(rig.runtime, scope)
+        # Component initial-data control, consumed by genuine reset before either owner seals.
+        rig.env.initial_meter_values[rig.env.meter_name_to_index["energy"]] = 0.8
+        rig.enter()
+        real_composer(rig.env, base)
+        wait_control(monkeypatch, rig)
+        calls = observe_runtime(monkeypatch, rig)
+        state = rig.population.step_population(rig.env)
+        assert not bool(state.dones.any())  # These are pre-retirement arithmetic cases.
+        assert len(calls["reward"]) == len(calls["service"]) == 1
+        arguments, reward = calls["reward"][0]
+        assert arguments["update_stats"] is True
+        components = state.info["reward_components"]
+        for actual, expected in (
+            (reward.raw, 2.0),
+            (reward.scales, scale),
+            (components["provider_intrinsic_raw"], 2.0),
+            (components["runtime_intrinsic_scale"], scale),
+            (components["intrinsic_raw"], 2 * base),
+            (components["intrinsic"], intrinsic),
+            (components["extrinsic"], 1.0),
+            (components["shaping"], 0.1),
+            (state.info["intrinsic_weight"], 2.0),
+            (state.rewards, total),
+        ):
+&gt;           torch.testing.assert_close(actual, torch.full_like(actual, expected))
+E           AssertionError: Tensor-likes are not close!
+E           
+E           Mismatched elements: 8 / 8 (100.0%)
+E           Greatest absolute difference: 0.25 at index (0,) (up to 1e-05 allowed)
+E           Greatest relative difference: 0.5 at index (0,) (up to 1.3e-06 allowed)
+
+tests/test_townlet/regressions/bac/test_intrinsic_composition.py:139: AssertionError</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_intrinsic_composition" name="test_real_composer_applies_runtime_scale_once[0.0-0.25-0.0-1.1-shared]" time="0.110" /><testcase classname="tests.test_townlet.regressions.bac.test_intrinsic_composition" name="test_real_composer_applies_runtime_scale_once[0.0-0.25-0.0-1.1-per_world]" time="0.527" /><testcase classname="tests.test_townlet.regressions.bac.test_intrinsic_composition" name="test_real_composer_applies_runtime_scale_once[1.0-0.25-1.0-2.1-shared]" time="0.112" /><testcase classname="tests.test_townlet.regressions.bac.test_intrinsic_composition" name="test_real_composer_applies_runtime_scale_once[1.0-0.25-1.0-2.1-per_world]" time="0.543" /><testcase classname="tests.test_townlet.regressions.bac.test_intrinsic_composition" name="test_real_composer_applies_runtime_scale_once[0.5-0.5-1.0-2.1-shared]" time="0.115"><failure message="AssertionError: Tensor-likes are not close!&#10;&#10;Mismatched elements: 8 / 8 (100.0%)&#10;Greatest absolute difference: 0.25 at index (0,) (up to 1e-05 allowed)&#10;Greatest relative difference: 0.5 at index (0,) (up to 1.3e-06 allowed)">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x72ac69616450&gt;
+scope = 'shared', scale = 0.5, base = 0.5, intrinsic = 1.0, total = 2.1
+
+    @pytest.mark.parametrize("scope", ("shared", "per_world"))
+    @pytest.mark.parametrize(
+        "scale,base,intrinsic,total", ((0.5, 0.25, 0.5, 1.6), (0.0, 0.25, 0.0, 1.1), (1.0, 0.25, 1.0, 2.1), (0.5, 0.5, 1.0, 2.1))
+    )
+    def test_real_composer_applies_runtime_scale_once(
+        compiled: Any, monkeypatch: Any, scope: str, scale: float, base: float, intrinsic: float, total: float
+    ) -&gt; None:
+        rig = make_parent(compiled, "icm", scope, selected_policy=controlled_policy(compiled, scope, scale))
+        install_raw_two(rig.runtime, scope)
+        # Component initial-data control, consumed by genuine reset before either owner seals.
+        rig.env.initial_meter_values[rig.env.meter_name_to_index["energy"]] = 0.8
+        rig.enter()
+        real_composer(rig.env, base)
+        wait_control(monkeypatch, rig)
+        calls = observe_runtime(monkeypatch, rig)
+        state = rig.population.step_population(rig.env)
+        assert not bool(state.dones.any())  # These are pre-retirement arithmetic cases.
+        assert len(calls["reward"]) == len(calls["service"]) == 1
+        arguments, reward = calls["reward"][0]
+        assert arguments["update_stats"] is True
+        components = state.info["reward_components"]
+        for actual, expected in (
+            (reward.raw, 2.0),
+            (reward.scales, scale),
+            (components["provider_intrinsic_raw"], 2.0),
+            (components["runtime_intrinsic_scale"], scale),
+            (components["intrinsic_raw"], 2 * base),
+            (components["intrinsic"], intrinsic),
+            (components["extrinsic"], 1.0),
+            (components["shaping"], 0.1),
+            (state.info["intrinsic_weight"], 2.0),
+            (state.rewards, total),
+        ):
+&gt;           torch.testing.assert_close(actual, torch.full_like(actual, expected))
+E           AssertionError: Tensor-likes are not close!
+E           
+E           Mismatched elements: 8 / 8 (100.0%)
+E           Greatest absolute difference: 0.25 at index (0,) (up to 1e-05 allowed)
+E           Greatest relative difference: 0.5 at index (0,) (up to 1.3e-06 allowed)
+
+tests/test_townlet/regressions/bac/test_intrinsic_composition.py:139: AssertionError</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_intrinsic_composition" name="test_real_composer_applies_runtime_scale_once[0.5-0.5-1.0-2.1-per_world]" time="0.531"><failure message="AssertionError: Tensor-likes are not close!&#10;&#10;Mismatched elements: 8 / 8 (100.0%)&#10;Greatest absolute difference: 0.25 at index (0,) (up to 1e-05 allowed)&#10;Greatest relative difference: 0.5 at index (0,) (up to 1.3e-06 allowed)">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x72ac54ffc6e0&gt;
+scope = 'per_world', scale = 0.5, base = 0.5, intrinsic = 1.0, total = 2.1
+
+    @pytest.mark.parametrize("scope", ("shared", "per_world"))
+    @pytest.mark.parametrize(
+        "scale,base,intrinsic,total", ((0.5, 0.25, 0.5, 1.6), (0.0, 0.25, 0.0, 1.1), (1.0, 0.25, 1.0, 2.1), (0.5, 0.5, 1.0, 2.1))
+    )
+    def test_real_composer_applies_runtime_scale_once(
+        compiled: Any, monkeypatch: Any, scope: str, scale: float, base: float, intrinsic: float, total: float
+    ) -&gt; None:
+        rig = make_parent(compiled, "icm", scope, selected_policy=controlled_policy(compiled, scope, scale))
+        install_raw_two(rig.runtime, scope)
+        # Component initial-data control, consumed by genuine reset before either owner seals.
+        rig.env.initial_meter_values[rig.env.meter_name_to_index["energy"]] = 0.8
+        rig.enter()
+        real_composer(rig.env, base)
+        wait_control(monkeypatch, rig)
+        calls = observe_runtime(monkeypatch, rig)
+        state = rig.population.step_population(rig.env)
+        assert not bool(state.dones.any())  # These are pre-retirement arithmetic cases.
+        assert len(calls["reward"]) == len(calls["service"]) == 1
+        arguments, reward = calls["reward"][0]
+        assert arguments["update_stats"] is True
+        components = state.info["reward_components"]
+        for actual, expected in (
+            (reward.raw, 2.0),
+            (reward.scales, scale),
+            (components["provider_intrinsic_raw"], 2.0),
+            (components["runtime_intrinsic_scale"], scale),
+            (components["intrinsic_raw"], 2 * base),
+            (components["intrinsic"], intrinsic),
+            (components["extrinsic"], 1.0),
+            (components["shaping"], 0.1),
+            (state.info["intrinsic_weight"], 2.0),
+            (state.rewards, total),
+        ):
+&gt;           torch.testing.assert_close(actual, torch.full_like(actual, expected))
+E           AssertionError: Tensor-likes are not close!
+E           
+E           Mismatched elements: 8 / 8 (100.0%)
+E           Greatest absolute difference: 0.25 at index (0,) (up to 1e-05 allowed)
+E           Greatest relative difference: 0.5 at index (0,) (up to 1.3e-06 allowed)
+
+tests/test_townlet/regressions/bac/test_intrinsic_composition.py:139: AssertionError</failure></testcase></testsuite></testsuites>

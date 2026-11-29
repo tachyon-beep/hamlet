@@ -1,0 +1,48 @@
+{
+  "rc": 1,
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/bin/python",
+    "-B",
+    "-m",
+    "pytest",
+    "-c",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/pyproject.toml",
+    "--rootdir",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "pw05_probe",
+    "tests/test_townlet/regressions/bac/test_intrinsic_composition.py",
+    "-k",
+    "real_composer_applies_runtime_scale_once",
+    "-p",
+    "test_t18e_phase",
+    "-q",
+    "--basetemp=/tmp/pw05-scale-review-15pxmwm_/pytest",
+    "--junitxml=/home/john/hamlet/runs/t18e-review-5kysq40v/scale-review/result.xml"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+  "pid": 258,
+  "started_ns": 1795962078011641714,
+  "ended_ns": 1795962087712945038,
+  "tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+  "preflight": 1680,
+  "postflight": 1680,
+  "manifest": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/candidate.json",
+    "bytes": 333011,
+    "sha256": "11b89a1298c22f72c1b3e83894f6165380c057104ef8b963c661f714129b89d7"
+  },
+  "junit": {
+    "path": "/home/john/hamlet/runs/t18e-review-5kysq40v/scale-review/result.xml",
+    "bytes": 13233,
+    "sha256": "6942120c172c3d9f56540c805ccc871e9844d7ed40846f69d9c53232879b51d0"
+  },
+  "log": {
+    "path": "/home/john/hamlet/runs/t18e-review-5kysq40v/scale-review/log",
+    "bytes": 12508,
+    "sha256": "780a2b9f5cb6ab278c796a86ac9f63d15dbf5dc4f060677589dcf734252c85e3"
+  }
+}

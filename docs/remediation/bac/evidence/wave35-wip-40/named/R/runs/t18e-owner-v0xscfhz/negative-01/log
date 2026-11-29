@@ -1,0 +1,135 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 20 items / 16 deselected / 4 selected
+
+. FFFF                                                                   [100%]
+
+=================================== FAILURES ===================================
+_________________ test_native_phase_and_sink[shared-rnd-False] _________________
+
+temporal_compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x79d5266a8e90>
+family = 'rnd', scope = 'shared', zero = False
+
+    
+    @pytest.mark.parametrize("zero",(False,True))
+    @pytest.mark.parametrize("family",("rnd","adaptive_rnd","count_based","none","icm"))
+    @pytest.mark.parametrize("scope",("shared","per_world"))
+>   def test_native_phase_and_sink(compiled,temporal_compiled,monkeypatch,family,scope,zero):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:17: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_townlet/regressions/bac/test_pw_scope_conversion.py:80: in policy
+    level = compiled.get_level("L0_test")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+level_name = 'L0_test'
+
+    def get_level(self, level_name: str) -> CompiledUniverse.LevelMetadata:
+        if level_name not in self.all_levels:
+>           raise ValueError(f"Level '{level_name}' not found. Available: {list(self.all_levels.keys())}")
+E           ValueError: Level 'L0_test' not found. Available: ['L0_demo']
+
+src/townlet/universe/compiled.py:445: ValueError
+_________________ test_native_phase_and_sink[shared-rnd-True] __________________
+
+temporal_compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x79d5266a9940>
+family = 'rnd', scope = 'shared', zero = True
+
+    
+    @pytest.mark.parametrize("zero",(False,True))
+    @pytest.mark.parametrize("family",("rnd","adaptive_rnd","count_based","none","icm"))
+    @pytest.mark.parametrize("scope",("shared","per_world"))
+>   def test_native_phase_and_sink(compiled,temporal_compiled,monkeypatch,family,scope,zero):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:17: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_townlet/regressions/bac/test_pw_scope_conversion.py:80: in policy
+    level = compiled.get_level("L0_test")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+level_name = 'L0_test'
+
+    def get_level(self, level_name: str) -> CompiledUniverse.LevelMetadata:
+        if level_name not in self.all_levels:
+>           raise ValueError(f"Level '{level_name}' not found. Available: {list(self.all_levels.keys())}")
+E           ValueError: Level 'L0_test' not found. Available: ['L0_demo']
+
+src/townlet/universe/compiled.py:445: ValueError
+____________ test_native_phase_and_sink[shared-adaptive_rnd-False] _____________
+
+temporal_compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x79d52670f530>
+family = 'adaptive_rnd', scope = 'shared', zero = False
+
+    
+    @pytest.mark.parametrize("zero",(False,True))
+    @pytest.mark.parametrize("family",("rnd","adaptive_rnd","count_based","none","icm"))
+    @pytest.mark.parametrize("scope",("shared","per_world"))
+>   def test_native_phase_and_sink(compiled,temporal_compiled,monkeypatch,family,scope,zero):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:17: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_townlet/regressions/bac/test_pw_scope_conversion.py:80: in policy
+    level = compiled.get_level("L0_test")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+level_name = 'L0_test'
+
+    def get_level(self, level_name: str) -> CompiledUniverse.LevelMetadata:
+        if level_name not in self.all_levels:
+>           raise ValueError(f"Level '{level_name}' not found. Available: {list(self.all_levels.keys())}")
+E           ValueError: Level 'L0_test' not found. Available: ['L0_demo']
+
+src/townlet/universe/compiled.py:445: ValueError
+_____________ test_native_phase_and_sink[shared-adaptive_rnd-True] _____________
+
+temporal_compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x79d5269267a0>
+family = 'adaptive_rnd', scope = 'shared', zero = True
+
+    
+    @pytest.mark.parametrize("zero",(False,True))
+    @pytest.mark.parametrize("family",("rnd","adaptive_rnd","count_based","none","icm"))
+    @pytest.mark.parametrize("scope",("shared","per_world"))
+>   def test_native_phase_and_sink(compiled,temporal_compiled,monkeypatch,family,scope,zero):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/t18e-owner-v0xscfhz/test_t18e_phase.py:17: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_townlet/regressions/bac/test_pw_scope_conversion.py:80: in policy
+    level = compiled.get_level("L0_test")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+level_name = 'L0_test'
+
+    def get_level(self, level_name: str) -> CompiledUniverse.LevelMetadata:
+        if level_name not in self.all_levels:
+>           raise ValueError(f"Level '{level_name}' not found. Available: {list(self.all_levels.keys())}")
+E           ValueError: Level 'L0_test' not found. Available: ['L0_demo']
+
+src/townlet/universe/compiled.py:445: ValueError
+- generated xml file: /home/john/hamlet/runs/t18e-owner-v0xscfhz/negative-01/result.xml -
+=========================== short test summary info ============================
+FAILED ::test_native_phase_and_sink[shared-rnd-False] - ValueError: Level 'L0...
+FAILED ::test_native_phase_and_sink[shared-rnd-True] - ValueError: Level 'L0_...
+FAILED ::test_native_phase_and_sink[shared-adaptive_rnd-False] - ValueError: ...
+FAILED ::test_native_phase_and_sink[shared-adaptive_rnd-True] - ValueError: L...
+======================= 4 failed, 16 deselected in 0.94s =======================

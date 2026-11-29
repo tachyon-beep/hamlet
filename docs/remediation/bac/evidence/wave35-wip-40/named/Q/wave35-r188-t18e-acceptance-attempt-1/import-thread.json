@@ -1,0 +1,35 @@
+{
+  "pid": 31,
+  "ppid": 2,
+  "birth_ticks": "139869192",
+  "tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+  "source_paths": {
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/__init__.py": "802316b1b3acf1050d09751438d90c55ea11466a35a233fbbd2c1574c89ff80b",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/config/exploration_policy.py": "f111081c3e4268017f5facf052f11fb7f7eb1aab70974689dd4010fe7cd36050",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/environment/vectorized_env.py": "6df942ad0253d5b29304886f3885756ba32d7ec2102d4916299cb0e0f8a69abb",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/environment/reward_calculator.py": "1df0de89e29d9ce984847ce506fe551a919c27c68c1d473ac9b1e64a438718e6",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/environment/dac_engine.py": "b129d7ac5cdbf7e6ed27dd6cd5f9529dc9e7d2e0154b43a4db028d7aef78e317"
+  },
+  "python": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/bin/python",
+  "torch": "2.11.0+cu130",
+  "threads": 1,
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/lib/python3.13/site-packages/pytest/__main__.py",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/t18e-checkpoint-7y6y9a41/pytest-tmp",
+    "--junitxml=/home/john/hamlet/runs/t18e-checkpoint-7y6y9a41/qualification/wave35-r188-t18e-acceptance-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_real_composer_applies_runtime_scale_once",
+    "tests/test_townlet/regressions/bac/test_intrinsic_composition.py::test_provider_phase_and_transition_identity"
+  ],
+  "passed_exit": 0,
+  "collected": 18
+}

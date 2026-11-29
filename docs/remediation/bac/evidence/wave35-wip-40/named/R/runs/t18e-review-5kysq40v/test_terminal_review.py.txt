@@ -1,0 +1,52 @@
+import os
+
+import pytest
+import torch
+from tests.test_townlet.regressions.bac import test_intrinsic_composition as composition
+from tests.test_townlet.regressions.bac.test_intrinsic_composition import compiled as compiled
+from tests.test_townlet.regressions.bac.test_intrinsic_composition import temporal_compiled as temporal_compiled
+
+
+@pytest.mark.parametrize("scope", ("shared", "per_world"))
+def test_terminal_lane_earns_novelty_and_service_but_no_intrinsic_reward(compiled, temporal_compiled, monkeypatch, scope):
+    policy = composition.controlled_policy(compiled, scope, 0.5)
+    rig = composition.make_parent(temporal_compiled, "icm", scope, selected_policy=policy)
+    composition.install_raw_two(rig.runtime, scope)
+    reset = rig.env._reset_world_state
+
+    def initialize():
+        reset()
+        rig.env.meters[0, rig.env.meter_name_to_index["health"]] = 0.001
+        return rig.env._get_observations()
+
+    with monkeypatch.context() as setup:
+        setup.setattr(rig.env, "_reset_world_state", initialize)
+        rig.enter()
+    composition.real_composer(rig.env, 0.25)
+    calls = composition.observe_runtime(monkeypatch, rig)
+    state = rig.population.step_population(rig.env)
+    terminal = state.info["newly_terminal"]
+    assert terminal.tolist() == [True] + [False] * (len(terminal) - 1)
+    assert not state.info["newly_retired"].any()
+    assert state.info["active_on_entry"].all()
+    reward = calls["reward"][0][1]
+    assert (reward.raw == 2).all() and (reward.scales == 0.5).all()
+    assert sum(receipt.admitted_rows for receipt in calls["service"][0][1]) == len(terminal)
+    rewards = state.info["reward_components"]["intrinsic"]
+    assert torch.all(rewards[~terminal] == 0.5)
+    assert torch.all(rewards[terminal] == 0)
+    replay = rig.population.replay_buffer.serialize()
+    assert replay["dones"].tolist() == terminal.tolist()
+    composition.equal(replay["rewards_intrinsic"], rewards)
+
+
+def pytest_sessionstart(session):
+    if os.environ["T18E_MODE"] != "unmask":
+        return
+    original = composition.DACEngine.calculate_rewards
+
+    def discard_terminal_mask(owner, *args, **kwargs):
+        kwargs["dones"] = torch.zeros_like(kwargs["dones"])
+        return original(owner, *args, **kwargs)
+
+    composition.DACEngine.calculate_rewards = discard_terminal_mask
