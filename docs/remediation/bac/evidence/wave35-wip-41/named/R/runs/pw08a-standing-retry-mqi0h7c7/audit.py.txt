@@ -1,0 +1,79 @@
+"""Recompute one populated CPU suite from controller, workers, JUnit and coverage."""
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+from xml.etree import ElementTree as ET
+
+area, commit, expected_tree, kind, output = sys.argv[1:]
+base = Path(area).resolve()
+source = base / "source"
+job = base / kind
+assert kind == "standing-02"
+def read(p):
+    return json.loads(p.read_bytes())
+def digest(p):
+    with p.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+def pin(p):
+    return dict(path=str(p), bytes=p.stat().st_size, sha256=digest(p))
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=source, text=True).strip()
+manifest_path = base / "candidate.json"
+manifest = read(manifest_path)
+assert git("rev-parse", "HEAD") == manifest["base_commit"] == commit
+assert git("rev-parse", "HEAD^{tree}") == manifest["candidate_tree"] == expected_tree
+assert git("status", "--porcelain", "--untracked-files=no") == ""
+start = read(job / "start.json")
+end = read(job / "end.json")
+receipt = read(job / "reconciliation.json")
+assert start["manifest_sha256"] == end["manifest_sha256"] == receipt["manifest_sha256"] == digest(manifest_path)
+assert end["rc"] == receipt["rc"] and digest(job/"end.json") == receipt["receipt_sha256"]
+for name, sha in end["artifacts"].items():
+    assert digest(job/name) == sha, name
+roles = ["controller", "gw0", "gw1", "gw2", "gw3"]
+assert receipt["roles"] == roles and start["affinity"] == [8,9,10,11] and Path(start["env"]["TMPDIR"]) == Path(__file__).resolve().parent/"tmp"
+imported = set()
+pids = []
+boot = None
+for role in roles:
+    a, b = [read(job / f"{role}-{phase}.json") for phase in ("start", "end")]
+    assert a["worker"] == b["worker"] == role and a["utc_ns"] <= b["utc_ns"]
+    assert a["pid"] == b["pid"] and a["birth_ticks"] == b["birth_ticks"]
+    if boot is None:
+        boot = a["boot"]
+    assert a["boot"] == b["boot"] == boot
+    if role != "controller":
+        assert a["ppid"] == b["ppid"] == start["pid"]
+    for row in (a,b):
+        assert row["torch_threads"] == 1 and row["affinity"] == start["affinity"]
+        assert row["cwd"] == str(source) and row["prefix"] == str(source/".venv")
+        for name, sha in row["modules"].items():
+            assert sha == manifest["source_files"][name], name
+            imported.add(name)
+    pids.append(a["pid"])
+assert len(set(pids)) == 5 and pids[0] == start["pid"] and pids == receipt["pids"]
+cases, failures = {}, {}
+for suite in ET.parse(job / "result.xml").iter("testsuite"):
+    local = Counter()
+    for case in suite.findall("testcase"):
+        key = case.get("classname") + "::" + case.get("name")
+        assert key not in cases, key
+        status = next((tag for tag in ("error", "failure", "skipped") if case.find(tag) is not None), "passed")
+        local[status] += 1
+        cases[key] = status
+        if status in ("failure", "error"):
+            failures[key] = {"status":status,"message":case.find(status).get("message")}
+    assert sum(local.values()) == int(suite.get("tests"))
+    for tag, attr in (("failure","failures"),("error","errors"),("skipped","skipped")):
+        assert local[tag] == int(suite.get(attr))
+counts = dict(Counter(cases.values()))
+assert counts == receipt["counts"] and {k:v["status"] for k,v in failures.items()} == receipt["failures"]
+coverage = read(job/"coverage.json")["totals"] if kind=="default-01" else None
+assert receipt["coverage"] == coverage
+result = dict(candidate=commit, tree=expected_tree, mode=kind, manifest=pin(manifest_path), reconciliation=pin(job/"reconciliation.json"), junit=pin(job/"result.xml"), end=pin(job/"end.json"), counts=counts, first_exceptions=failures, coverage=coverage, imported_files=len(imported), pids=pids, boot=boot, rc=receipt["rc"])
+with Path(output).open("x") as f:
+    json.dump(result, f, indent=2)
+print(counts, receipt["rc"], coverage and coverage["percent_covered"])

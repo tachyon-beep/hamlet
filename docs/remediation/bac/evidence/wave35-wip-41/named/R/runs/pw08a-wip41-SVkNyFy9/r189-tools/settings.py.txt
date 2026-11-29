@@ -1,0 +1,23 @@
+"""Finite R189 checkpoint configuration, shared by the capture and publication tools."""
+from pathlib import Path
+stage=Path(__file__).resolve().parent
+repo=stage.parents[1]
+task='PW08a'
+round_number=189
+checkpoint_number=41
+series="wave35"
+short=f"WIP{checkpoint_number}"
+checkpoint=f"{series}-wip-{checkpoint_number}"
+predecessor=f"{series}-wip-{checkpoint_number-1}"
+import json
+admission=json.loads((stage/"r189-admission.json").read_bytes())
+source_dir=Path(admission["source"]).parent
+product=admission["candidate_tree"]
+candidate_commit=admission["candidate_sha"]
+candidate_input=Path(admission["manifest"]["path"])
+manifest_digest=admission["manifest"]["sha256"]
+python_path=Path(admission["python"])
+previous_count=35
+dependencies=["T18e","T19","PW07"]
+selectors=['tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_preserves_current_shared_native_roundtrip', 'tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_scoped_payload_preparation_validates_before_install', 'tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_refuses_malformed_last_world_atomically']
+expected=json.loads((stage/"expected.json").read_bytes())

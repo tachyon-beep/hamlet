@@ -1,0 +1,200 @@
+[
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/run.py",
+    "retained_path": "r189-tools/run.py",
+    "bytes": 5386,
+    "sha256": "6eabfcc7c8c49c5de1727f208e48d9261b5a1d8042a46232bba3637f0c8c019e"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/identity_probe.py",
+    "retained_path": "r189-tools/identity_probe.py",
+    "bytes": 1144,
+    "sha256": "206564fafbd84dfcab4f3507adb5d76e3fdd2ac3bbf83a5df1d22f7cbbb3fc46"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/expected.json",
+    "retained_path": "r189-tools/expected.json",
+    "bytes": 549,
+    "sha256": "879413a7dabcda42000f1adfeb88fc557bbbab00edf10584c6d5550f93f79c6e"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/capture-files.json",
+    "retained_path": "r189-tools/capture-files.json",
+    "bytes": 2129,
+    "sha256": "f289268679b89bc71fcc38836a8fcae638ea1d30dc6d2453c310b6e1cb887278"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/r189-admission.json",
+    "retained_path": "r189-tools/r189-admission.json",
+    "bytes": 529,
+    "sha256": "69c2e257b5e606fdd8ca734263edbbdf97a139d341f6790fc079526d1b51c32f"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/sparse-paths.json",
+    "retained_path": "r189-tools/sparse-paths.json",
+    "bytes": 369,
+    "sha256": "0f7c7b87cc29846e643dda0aca29f9ad0b3854e6aef1c77027d645aa0cf9fbec"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/settings.py",
+    "retained_path": "r189-tools/settings.py",
+    "bytes": 1222,
+    "sha256": "613f603c70ca750103f3d27ca322bc8261894f875dcd83e46859307447399acb"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/qualification/wave35-r189-pw08a-acceptance-attempt-1/junit.xml",
+    "retained_path": "qualification/wave35-r189-pw08a-acceptance-attempt-1/junit.xml",
+    "bytes": 928,
+    "sha256": "04e87cd169c1897542ce18c614767c7f628737b6649482d42b2a34711a906e3a"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/qualification/wave35-r189-pw08a-acceptance-attempt-1/pytest.log",
+    "retained_path": "qualification/wave35-r189-pw08a-acceptance-attempt-1/pytest.log",
+    "bytes": 229,
+    "sha256": "7b8e64c6b766c33a5bec33c4f6839815989a370b90215eb6867e51602560da7e"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/qualification/wave35-r189-pw08a-acceptance-attempt-1/result.json",
+    "retained_path": "qualification/wave35-r189-pw08a-acceptance-attempt-1/result.json",
+    "bytes": 1513,
+    "sha256": "5b1d7730489b60987fb9462b24c88ee80039c8b6e0996349d2ac5d1b38cafa0c"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/qualification/wave35-r189-pw08a-acceptance-attempt-1/import-thread.json",
+    "retained_path": "qualification/wave35-r189-pw08a-acceptance-attempt-1/import-thread.json",
+    "bytes": 2172,
+    "sha256": "8b4531c5e91c4c9d5b903549b732f246f29df59075cab9e2a7817e18a6fa12f7"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/qualification/wave35-r189-pw08a-acceptance-attempt-1/verifier.json",
+    "retained_path": "qualification/wave35-r189-pw08a-acceptance-attempt-1/verifier.json",
+    "bytes": 920,
+    "sha256": "1acc0326e8d879629e3c4ca281a96d4edacb5e19518a6c13b841fd973ad47f09"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/qualification/wave35-r189-pw08a-acceptance-attempt-1/controller.json",
+    "retained_path": "qualification/wave35-r189-pw08a-acceptance-attempt-1/controller.json",
+    "bytes": 1576,
+    "sha256": "9a440d94d5a9c7fac2e88ae6a0d54959aa1c4cec1e71aea4ddf3b24860a52a2c"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/work/evidence-management/inventory-v2.json",
+    "retained_path": "work/evidence-management/inventory-v2.json",
+    "bytes": 2755978,
+    "sha256": "778eb89176aced5619cb4978bca1585b79d574676967674be800c64770056129"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/work/wave35/r189-fixture-resource-preflight.json",
+    "retained_path": "work/wave35/r189-fixture-resource-preflight.json",
+    "bytes": 2695,
+    "sha256": "72fe8334e90cb432d307551ef6a911466e1c905d5ad9f2c2cb788bd839a6e70f"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/work/wave35/r189-candidate.json",
+    "retained_path": "work/wave35/r189-candidate.json",
+    "bytes": 333228,
+    "sha256": "08fe19c34ab1d7568cad2e00c82946baac12c5ec6c1fc291958aa056b8cd03a9"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/run.py",
+    "retained_path": "run.py",
+    "bytes": 5386,
+    "sha256": "0aee9b347f690bdc9e23c96101f9a399ea3c51d269cdc36fd4c073cd29021e5c"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/identity_probe.py",
+    "retained_path": "identity_probe.py",
+    "bytes": 1144,
+    "sha256": "a58f4723ffa2a63b48df7ed4a929c9ddfd9ae9baf1fdfbb8cc592fb06109a7c3"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/expected.json",
+    "retained_path": "expected.json",
+    "bytes": 549,
+    "sha256": "879413a7dabcda42000f1adfeb88fc557bbbab00edf10584c6d5550f93f79c6e"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/capture-files.json",
+    "retained_path": "capture-files.json",
+    "bytes": 2129,
+    "sha256": "9e351d6cd58cc1b19c76890bf75bd61060af20c7ed5fdc582ffa8199c89f50fd"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/r190-admission.json",
+    "retained_path": "r190-admission.json",
+    "bytes": 529,
+    "sha256": "4850978ebc99d4a48fcb876b678f761b91d1019d019a2de1f968054ac2ddaf83"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/sparse-paths.json",
+    "retained_path": "sparse-paths.json",
+    "bytes": 369,
+    "sha256": "1c83e0950648adfcf1784ded7646742c7acac8814b461ff8f3adeb872a2855cf"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/settings.py",
+    "retained_path": "settings.py",
+    "bytes": 1222,
+    "sha256": "b139f206ff2415d47a3ea694a5864cf8d0905872de538472e424b12f255f2ad5"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/root-application-adoption.json",
+    "retained_path": "root-application-adoption.json",
+    "bytes": 930,
+    "sha256": "0df693dcf2e1d8e463e84f98d07c53ae4cc46a2a07024e8cf2232d5e6acff0b5"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/qualification/wave35-r190-pw08a-acceptance-attempt-1/junit.xml",
+    "retained_path": "qualification/wave35-r190-pw08a-acceptance-attempt-1/junit.xml",
+    "bytes": 928,
+    "sha256": "eb928ca3efe3227f59ae021941db1ce35272ea3249cc46dbf2528b6ad301ee1a"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/qualification/wave35-r190-pw08a-acceptance-attempt-1/pytest.log",
+    "retained_path": "qualification/wave35-r190-pw08a-acceptance-attempt-1/pytest.log",
+    "bytes": 229,
+    "sha256": "113c2d44763e52da4001bf195ee44631b45d902a734361e25d698ff241f50aa4"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/qualification/wave35-r190-pw08a-acceptance-attempt-1/result.json",
+    "retained_path": "qualification/wave35-r190-pw08a-acceptance-attempt-1/result.json",
+    "bytes": 1515,
+    "sha256": "0244092c85ed1b35f222656b6607bc9af54d9db71e7973e8b66da93035ce9926"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/qualification/wave35-r190-pw08a-acceptance-attempt-1/import-thread.json",
+    "retained_path": "qualification/wave35-r190-pw08a-acceptance-attempt-1/import-thread.json",
+    "bytes": 2172,
+    "sha256": "7ebc879c64a98babc82e94b55781d13dcf39199bad88844b182ee0602f083e74"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/qualification/wave35-r190-pw08a-acceptance-attempt-1/verifier.json",
+    "retained_path": "qualification/wave35-r190-pw08a-acceptance-attempt-1/verifier.json",
+    "bytes": 920,
+    "sha256": "ad69181320a4960c6b3805792a6f211ce640ea431e71aea47e8b1a98380400c2"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/qualification/wave35-r190-pw08a-acceptance-attempt-1/controller.json",
+    "retained_path": "qualification/wave35-r190-pw08a-acceptance-attempt-1/controller.json",
+    "bytes": 1576,
+    "sha256": "319ff1c51a6fb590a1d6aa03c4e6115cdbda63de43d2f3df7959f080fac833c7"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/work/evidence-management/inventory-v2.json",
+    "retained_path": "work/evidence-management/inventory-v2.json",
+    "bytes": 2755978,
+    "sha256": "778eb89176aced5619cb4978bca1585b79d574676967674be800c64770056129"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/work/wave35/r190-fixture-resource-preflight.json",
+    "retained_path": "work/wave35/r190-fixture-resource-preflight.json",
+    "bytes": 2695,
+    "sha256": "a46cd1aec1a078e345360d392807315456312c6af3e0d4e8af11c633367ee7e8"
+  },
+  {
+    "producing_path": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/work/wave35/r190-candidate.json",
+    "retained_path": "work/wave35/r190-candidate.json",
+    "bytes": 333228,
+    "sha256": "49d27166f27ccab07dfeaf324886b758fc8b6f9fa2fd98d43c0a9688e8700eab"
+  }
+]

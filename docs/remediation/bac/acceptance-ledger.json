@@ -3,7 +3,7 @@
   "baseline_sha": "4aa5363b5de54d9a112977c32c2975f37627197f",
   "design": "BAC-2026-11-01-r2 plus explicit additive plan decisions",
   "approved_plan_sha256": "2dde2d80d3d14c510878c26af1f99c42217be12d3cb3a554647bc68646feedc1",
-  "phase": "35 of 66 original BAC packages qualified. PW08a staged checkpoint consumption and subsequent dependent BAC packages remain open. Integrated acceptance, learning, hardware and remote CI release gates remain open.",
+  "phase": "36 of 66 original BAC packages qualified. PW08 owns private native consumer routing. PW09 owns explicit runner dispatch and scope identity. Integrated acceptance, learning, hardware and remote CI release gates remain open.",
   "completion_bar": "zero unresolved P1/P2 and zero unapproved in-scope capability gaps; all agreed finite evidence, fresh final spec/design/code review, required gates and source-verified docs",
   "requirements": [
     {
@@ -6470,6 +6470,25 @@
         "evidence/wave35-wip-40/named/R/runs/t18e-review-5kysq40v/decision.json"
       ],
       "final_acceptance": "PW08a staged checkpoint consumption and subsequent dependent BAC packages remain open. Integrated acceptance, learning, hardware and remote CI release gates remain open."
+    },
+    {
+      "task": "PW08a",
+      "source_commit": "e886048c28fb36d9ff5eb4f6aa6e38cc66a708d8",
+      "candidate_tree": "bcf895642c870cc461c20a62296d61c5d4011c88",
+      "status": "Successor staged scoped checkpoint consumer on CPU; package qualification within published task scope. Formal publication and downstream gates remain with coordinator.",
+      "dependencies": [
+        "T18e",
+        "T19",
+        "PW07"
+      ],
+      "focused_result": "The repaired candidate\u2019s first standing attempt retained two recording-writer deadline failures despite eventual disk publication. The complete standing retry used disk-backed NVMe temporary storage with the same tests and five-second assertions. The held candidate passed the four original acceptance cases. Independent review reproduced false runtime admission and a nonnative return. Six receiver fault cases on that candidate failed as expected, with one passing control. The repaired candidate passed all four acceptance cases. Independent review verified real receiving-owner registration, foreign and stale capability refusal, late-world atomicity and ordinary shared-parent controls.",
+      "full_repository_result": "Six fresh static checks and fresh standing and default CPU suites on the repaired R190 product.",
+      "reports": [
+        "evidence/wave35-wip-41.json",
+        "evidence/wave35-wip-41/named/R/runs/pw08a-owner-7U41hv7x/review-subject-v2.json",
+        "evidence/wave35-wip-41/named/R/runs/pw08a-review-v2-cmc1dhib/decision.json"
+      ],
+      "final_acceptance": "PW08 owns private native consumer routing. PW09 owns explicit runner dispatch and scope identity. Integrated acceptance, learning, hardware and remote CI release gates remain open."
     }
   ],
   "evidence_note": "Each package records its actual immutable source/evidence. Wave05 qualified sum-tree postflight verified 53 source hashes, three final Astra reviews, five process identities, preserved configuration/native artifacts and the worktree registry. Storage archive proofs do not close required native historical dispatch, captured learning/readiness or final common-source acceptance.",

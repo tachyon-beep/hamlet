@@ -1,0 +1,58 @@
+from pathlib import Path
+import hashlib,json,os,subprocess,sys
+
+d=Path(__file__).resolve().parent
+m=json.loads((d/"candidate-02.json").read_bytes())
+base=m["base_manifest"]
+manifest=Path(base["path"])
+
+def sha(p):
+    with p.open("rb") as f:
+        return hashlib.file_digest(f,"sha256").hexdigest()
+
+def check(data,source):
+    for group in ("source_files","configs","artifacts"):
+        for relative,digest in data[group].items():
+            assert sha(source/relative)==digest,relative
+
+assert sha(manifest)==base["sha256"]=="11b89a1298c22f72c1b3e83894f6165380c057104ef8b963c661f714129b89d7"
+upstream=json.loads(manifest.read_bytes())
+upstream_source=manifest.parent/"source"
+source=Path(m["source"])
+check(upstream,upstream_source)
+check(m,source)
+
+snippet="""
+import hashlib,importlib,json,pathlib,os,sys
+source=pathlib.Path.cwd()
+assert not any(name=='townlet' or name.startswith('townlet.') for name in sys.modules)
+for name in sys.argv[1:]:
+    importlib.import_module(name)
+ck=sys.modules['townlet.training.checkpoint_utils']
+rp=sys.modules['townlet.config.exploration_policy']
+assert ck.CuriosityRestoreCandidate is rp.PreparedExplorationRestore
+actual={}
+for name,module in sys.modules.items():
+    origin=getattr(module,'__file__',None)
+    if name.startswith('townlet') and origin:
+        path=pathlib.Path(origin).resolve()
+        assert path.is_relative_to(source/'src'),path
+        actual[str(path.relative_to(source))]=hashlib.sha256(path.read_bytes()).hexdigest()
+print(json.dumps(dict(pid=os.getpid(),order=sys.argv[1:],executable=sys.executable,module_sha256=actual),sort_keys=True))
+"""
+names=["townlet.training.checkpoint_utils","townlet.config.exploration_policy"]
+env=dict(os.environ,PYTHONPATH=str(source/"src"),PYTHONDONTWRITEBYTECODE="1",CUDA_VISIBLE_DEVICES="")
+results=[]
+for order in (names,names[::-1]):
+    args=[m["environment"]["python"],"-B","-c",snippet,*order]
+    result=json.loads(subprocess.check_output(args,cwd=source,env=env))
+    assert result["order"]==order
+    assert all(m["source_files"][p]==h for p,h in result["module_sha256"].items())
+    results.append(result)
+check(m,source)
+check(upstream,upstream_source)
+with (d/"cold-02.json").open("x") as f:
+    json.dump(dict(cases=results,tree=m["candidate_tree"],upstream_manifest_sha256=sha(manifest),
+      upstream_tree=upstream["candidate_tree"],candidate_manifest_sha256=sha(d/"candidate-02.json")),f,indent=2)
+    f.write("\n")
+print("Both reciprocal cold import orders passed.")

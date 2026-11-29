@@ -1,0 +1,87 @@
+from pathlib import Path
+from xml.etree import ElementTree
+import hashlib,json,subprocess
+
+d=Path(__file__).resolve().parent
+root=d.parents[1]
+source=d/"source"
+
+def read(p):
+    return json.loads(p.read_bytes())
+
+def ref(p):
+    p=p.resolve(strict=True)
+    with p.open("rb") as f:
+        return dict(path=str(p),bytes=p.stat().st_size,sha256=hashlib.file_digest(f,"sha256").hexdigest())
+
+def counts(xml):
+    suite=ElementTree.parse(xml).find("testsuite")
+    return {name:int(suite.get(name)) for name in ("tests","failures","skipped","errors")}
+
+def git(*args):
+    return subprocess.check_output(["git","-C",str(source),*args],text=True).strip()
+
+old=d/"review-subject.json"
+assert ref(old)["sha256"]=="7af1c9a3ac243f9cf1bf6df36ff2cdfe57edf5bfe327c2c1ed4ec166fec07460"
+hold=d.parent/"pw08a-review-nkl64d0u/decision.json"
+assert ref(hold)["sha256"]=="02dd8cb051fd5613a104dbd028c6f304ac336ff23bc94ec0b505209b599feb70"
+assert git("rev-parse","refs/pw08a/attempts/receiver-hold")=="dd6f0898457ee15370a6306fbe5c2cd9bb0537b3"
+supplier=d.parent/"pw08a-prep-8wutzvc7/receiver-overlay-03/supplier.json"
+assert ref(supplier)["sha256"]=="020f3a21cf1affae97d4c73d1074707c811eaeead546d118788f0ffefa33bf84"
+for f in read(supplier)["files"]:
+    assert ref(Path(f["path"]))==f
+manifest=d/"candidate-03.json"
+candidate=read(manifest)
+assert git("show","-s","--format=%H %T %P").split()==[candidate[key] for key in ("candidate_sha","candidate_tree","base_commit")]
+assert git("rev-parse","refs/pw08a/candidate")==candidate["candidate_sha"]
+assert not git("status","--porcelain")
+tests="tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py"
+assert ref(d/"hold-red-test-source.py.txt")["sha256"]==candidate["source_files"][tests]
+assert counts(d/"hold-red.xml")==dict(tests=7,failures=6,skipped=0,errors=0)
+original=read(old)
+inventory=[]
+for item in original["source_inventory"]:
+    path=item["relative_path"]
+    actual=source/path
+    pin=ref(actual)
+    assert pin["sha256"]==candidate["source_files"][path]
+    inventory.append(dict(**pin,relative_path=path,lines=len(actual.read_bytes().splitlines())))
+assert len(inventory)==5 and sum(item["lines"] for item in inventory)<5000
+groups={"frozen-focused-03":13,"affected-03":44,"native-overlay-03":1}
+checks=[]
+artifacts=[manifest,d/"hold-red.log",d/"hold-red.xml",d/"hold-red-test-source.py.txt",d/"hold-green.log",d/"hold-green.xml",
+           d/"hold-overlay.log",d/"hold-overlay.xml",d/"hold-overlay-02.log",d/"hold-overlay-02.xml",d/"test_hold_overlay.py",
+           d/"run-frozen-v3.py",d/"cold-v3.py",d/"cold-03.json",d/"PW08a-staged-checkpoint-consumer-contract-v2.md",Path(__file__)]
+for name,expected in groups.items():
+    p=d/name
+    run=read(p/"run.json")
+    assert run["returncode"]==0 and run["protected_paths"]==1681 and run["candidate"]==ref(manifest)
+    assert counts(p/"result.xml")==dict(tests=expected,failures=0,skipped=0,errors=0)
+    checks.append(dict(selection=name,passed=expected,receipt=ref(p/"run.json")))
+    artifacts.extend(p/name for name in ("result.xml","run.json","log","pytest.imports.json","pytest.process.json"))
+cold=read(d/"cold-03.json")
+assert cold["tree"]==candidate["candidate_tree"] and len(cold["cases"])==2
+statics={name:ref(d/(name+"-03.log")) for name in ("ruff","black","mypy","defaults")}
+for name,text in (("ruff","All checks passed"),("black","2 files would be left unchanged"),("mypy","Success: no issues"),("defaults","at the ceiling")):
+    assert text in Path(statics[name]["path"]).read_text()
+shared=next(p for p in (d/"frozen-focused-03/tmp").iterdir() if p.is_dir() and not p.is_symlink()
+            and (p/"original/checkpoints/checkpoint_ep00002.pt").exists())
+native=[shared/"pack/levels/L0_0_minimal/training.yaml",shared/"original/run-world-roster.json"]
+for name,episode in (("original",2),("original",3),("resumed",3)):
+    path=shared/name/"checkpoints"/f"checkpoint_ep{episode:05d}.pt"
+    sidecar=path.with_suffix(".pt.sha256")
+    assert ref(path)["sha256"]==sidecar.read_text().strip()
+    native.extend((path,sidecar))
+out=dict(task="PW08a",owner="/root/pw05_review",owner_disposition="HOLD repair ready for fresh independent review",
+         candidate_sha=candidate["candidate_sha"],candidate_tree=candidate["candidate_tree"],candidate_ref="refs/pw08a/candidate",
+         base_commit=candidate["base_commit"],source=str(source),candidate_manifest=ref(manifest),
+         source_inventory=inventory,prior_subject=ref(old),prior_independent_hold=ref(hold),overlay_supplier=ref(supplier),
+         handoff=ref(d/"PW08a-staged-checkpoint-consumer-contract-v2.md"),checks=checks,static=statics,cold_import=ref(d/"cold-03.json"),
+         hold_causal_red=dict(tested_runtime_candidate=original["candidate_sha"],tests=7,expected_failures=6,controls_passed=1,
+                              role="New tests overlaid on preceding immutable checkpoint utility; original process identity not captured."),
+         scope="Concrete runtime and target admission before dispatch, exact native handle type and receiver registration, same staged current checkpoint adapter.",
+         limits="Independently attested overlay-03 is upstream. The successor overlay probe instruments the real ordinary shared parent, which otherwise follows its existing path; private native wiring remains PW08. Full suite and package release remain separate.",
+         ordinary_shared_native_checkpoints=[ref(p) for p in native],artifacts=[ref(p) for p in sorted(set(artifacts))])
+with (d/"review-subject-v2.json").open("x") as f:
+    json.dump(out,f,indent=2,sort_keys=True);f.write("\n")
+print(ref(d/"review-subject-v2.json"))

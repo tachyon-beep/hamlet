@@ -1,0 +1,42 @@
+{
+  "scope": "Actual shared native DemoRunner restore, validate_restore_receiver at entry to retained runtime overlay, before entering the public child.prepare_restore. The overlay is active and receiver idle. No permission for public-call reentry is inferred. Rerun asserts package root and transaction module paths inside pytest, using importlib mode and candidate config.",
+  "source_commit": "8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4",
+  "witness": {
+    "observed": [
+      [
+        "PREPARING",
+        "prepare"
+      ]
+    ],
+    "pid": 3,
+    "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+    "runtime_source": "townlet.config.exploration_policy"
+  },
+  "files": [
+    {
+      "path": "/home/john/hamlet/runs/pw08a-prep-8wutzvc7/receiver-overlay-03/trace.json",
+      "sha256": "8bcb91eb7367d34a67ff57fefa7e6ed89d8d6920138e1b7989f14c344f844d0b",
+      "bytes": 183
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-prep-8wutzvc7/receiver-overlay-03/ordinary-boundary.json",
+      "sha256": "c5f5eabe4f0706386326d34bf29a51c375c50edcb5d5f7334d6c0e67fd4d19b4",
+      "bytes": 2396
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-prep-8wutzvc7/receiver-overlay-03/result.xml",
+      "sha256": "debfc322da6c53d14dd3f626d78e65d846a9fdc1e920b97a8ae2722d535838cf",
+      "bytes": 340
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-prep-8wutzvc7/receiver-overlay-03/test_overlay.py",
+      "sha256": "4843a87e4fd442dd68f770174b99387795d7a6177f973415037f8cd894ed4558",
+      "bytes": 1536
+    }
+  ],
+  "prior_harness_failure": {
+    "path": "/home/john/hamlet/runs/pw08a-prep-8wutzvc7/receiver-overlay-01/result.xml",
+    "bytes": 2260,
+    "sha256": "164c58ea507bbc2628989877866da513210f22d1142d5bae9642ae768a1cc1d6"
+  }
+}

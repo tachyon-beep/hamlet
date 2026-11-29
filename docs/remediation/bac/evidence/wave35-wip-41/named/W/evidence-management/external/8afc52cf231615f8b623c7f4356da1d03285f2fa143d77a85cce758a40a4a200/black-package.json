@@ -1,0 +1,15 @@
+{
+  "args": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-9whocrgL/source/.venv/bin/black",
+    "--check",
+    "src",
+    "tests",
+    "scripts"
+  ],
+  "end": "2026-11-29T14:35:03.738006+00:00",
+  "log_sha256": "b854e5c12b0244dadd9f87b0318168254be8f973fc926e17830fdb1b1c8c7247",
+  "pid": 3549497,
+  "prior_recipe_sha256": "86e7fe072bb32099d9e7f3c391a379e7b8f0a57e18505cfd3a9e983a560c7f53",
+  "returncode": 0,
+  "start": "2026-11-29T14:34:31.715858+00:00"
+}

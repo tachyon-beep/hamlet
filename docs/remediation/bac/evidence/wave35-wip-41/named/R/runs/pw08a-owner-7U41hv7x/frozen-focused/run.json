@@ -1,0 +1,63 @@
+{
+  "bound_imports": 182,
+  "candidate": {
+    "bytes": 223998,
+    "path": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/candidate.json",
+    "sha256": "9717d8bfe0d063d246a29554de625c9d54e77b733fea3020039b2d838a368bdd"
+  },
+  "candidate_sha": "837713dc6950a65bcf4a054e4808e6d919bd937e",
+  "candidate_tree": "926d7f15ad408326f9ecd60bf3e2fb642414124f",
+  "command": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/bin/python",
+    "-B",
+    "-m",
+    "pytest",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "pw05_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw08a-owner-7U41hv7x/frozen-focused/tmp",
+    "--junitxml=/home/john/hamlet/runs/pw08a-owner-7U41hv7x/frozen-focused/result.xml",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py"
+  ],
+  "cwd": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/source",
+  "ended_ns": 1795962651234785708,
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "HYPOTHESIS_STORAGE_DIRECTORY": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/frozen-focused/hypothesis",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/source/src:/home/john/hamlet/runs/pw08a-owner-7U41hv7x/source:/home/john/hamlet/runs/t18e-owner-v0xscfhz",
+    "RECEIPT": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/frozen-focused/pytest"
+  },
+  "outputs": [
+    {
+      "bytes": 901,
+      "path": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/frozen-focused/log",
+      "sha256": "8abc133357b3ecfe24edb2b1479aa1a3359d38345401e8021587758bbc7f7cda"
+    },
+    {
+      "bytes": 1285,
+      "path": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/frozen-focused/result.xml",
+      "sha256": "1399e5ed588978083585dcbedb0aa448f7a30be271130086bb448820df8514eb"
+    },
+    {
+      "bytes": 1830,
+      "path": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/frozen-focused/pytest.process.json",
+      "sha256": "f3d08ace031e0cc3eea98ad7392605c1b1ddbd17a6087b21254bc16c4f11d4fa"
+    },
+    {
+      "bytes": 22782,
+      "path": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/frozen-focused/pytest.imports.json",
+      "sha256": "40531ed92ff205b9422c54ccb45f122574a015ae41034f38487d632e3ef4fba3"
+    }
+  ],
+  "pid": 49,
+  "protected_paths": 1681,
+  "returncode": 0,
+  "started_ns": 1795962637081484240
+}

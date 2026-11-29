@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="10.716" timestamp="2026-11-30T01:29:28.959665+11:00" hostname="nyx"><testcase classname="" name="test_owner_authentication_inside_real_prepare_overlay" time="9.541"><failure message="KeyError: 'RECEIPT'">monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x726296b19810&gt;
+tmp_path = PosixPath('/home/john/hamlet/runs/pw08a-prep-8wutzvc7/receiver-overlay-01/tmp/test_owner_authentication_insi0')
+
+    def test_owner_authentication_inside_real_prepare_overlay(monkeypatch, tmp_path):
+        original = WorldRestoreAttempt._retained
+        seen = []
+        @contextmanager
+        def observe(self, record, operation):
+            with original(self, record, operation):
+                if operation == 'prepare' and record.profile == 'runtime':
+                    child = record.child
+                    assert type(child) is ExplorationRuntime
+                    assert record.overlay_active and record.stage == 'PREPARING'
+                    child.validate_restore_receiver(curiosity_owner=record.env._world_role_owners['curiosity'])
+                    seen.append((record.stage, operation))
+                yield
+        monkeypatch.setattr(WorldRestoreAttempt, '_retained', observe)
+&gt;       exercise(tmp_path)
+
+/home/john/hamlet/runs/pw08a-prep-8wutzvc7/receiver-overlay-01/test_overlay.py:22: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/john/hamlet/runs/pw07-parent-EsOpWsb3/test_parent_route.py:112: in test_ordinary_runner_boundaries
+    (Path(os.environ["RECEIPT"]).parent / "ordinary-boundary.json").write_text(json.dumps(record, indent=2) + "\n")
+          ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = environ({'SHELL': '/bin/bash', 'COLORTERM': '', 'CODEX_VERSION': '0.172.0', 'SSH_AUTH_SOCK': '/home/john/.codex/app-se...::test_owner_authentication_inside_real_prepare_overlay (call)', 'TORCHINDUCTOR_CACHE_DIR': '/tmp/torchinductor_john'})
+key = 'RECEIPT'
+
+&gt;   ???
+E   KeyError: 'RECEIPT'
+
+&lt;frozen os&gt;:717: KeyError</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,41 @@
+from pathlib import Path
+import json,hashlib,shutil,subprocess,xml.etree.ElementTree as ET
+d=Path(__file__).resolve().parent;r=d.parents[1];o=r/'runs/pw08a-owner-7U41hv7x'
+def ref(p):
+ p=Path(p);return dict(path=str(p),bytes=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+def read(p):return json.loads(Path(p).read_bytes())
+prior=r/'runs/pw08a-review-nkl64d0u/decision.json';subject=o/'review-subject-v2.json'
+assert ref(prior)['sha256']=='02dd8cb051fd5613a104dbd028c6f304ac336ff23bc94ec0b505209b599feb70'
+assert ref(subject)['sha256']=='ee3b7e15de9d40520171e2cc8eaaf215485b736721af0db700322ab00b92351b'
+v=read(subject);seen=set()
+def verify(v):
+ if isinstance(v,dict):
+  if {'path','sha256','bytes'}<=v.keys():
+   actual=ref(v['path']);assert all(v[k]==actual[k] for k in actual),v;seen.add(actual['path'])
+  for val in v.values():verify(val)
+ if isinstance(v,list):
+  for val in v:verify(val)
+verify(v);assert ref(d/'test_review.py')['sha256']==ref(prior.parent/'test_review.py')['sha256']
+s=Path(read(d/'focused-01/run.json')['cwd']);m=s.parent/'candidate.json';data=read(m);inputs=data['source_files']|data['configs']|data['artifacts']
+assert v['candidate_tree']==data['candidate_tree']==subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=s,text=True).strip()
+assert v['candidate_sha']==subprocess.check_output(['git','rev-parse','HEAD'],cwd=s,text=True).strip()
+assert all(ref(s/n)['sha256']==h for n,h in inputs.items())
+for row in v['source_inventory']:assert ref(s/row['relative_path'])['sha256']==row['sha256']
+counts={}
+for g,n in [('review-02',4),('focused-01',13),('overlay-01',1),('affected-02',44),('foreign-03',2)]:
+ run=read(d/g/'run.json');xml=d/g/'result.xml';node=ET.parse(xml).getroot().find('testsuite')
+ assert int(node.get('tests'))==n and all(int(node.get(k))==0 for k in ('errors','failures','skipped')) and run['rc']==0 and run['preflight']==run['postflight']==len(inputs)
+ counts[g]=dict(passed=n,run=ref(d/g/'run.json'),junit=ref(xml))
+record=read(d/'cold-native.json');assert len(record['cold'])==2
+for case in record['cold']:assert all(inputs[n]==h for n,h in case['sources'].items())
+native=d/'preserved-native';native.mkdir()
+for a in record['native']:
+ p=Path(a['path']);assert a['ref']==ref(p)
+ dst=native/p.parents[1].name/p.name;dst.parent.mkdir(exist_ok=True);shutil.copyfile(p,dst);shutil.copyfile(p.with_suffix('.pt.sha256'),dst.with_suffix('.pt.sha256'));assert ref(dst)['sha256']==a['ref']['sha256']
+assert sorted((row['episode'],row['qstep'],row['replay']) for row in record['native'])==[(2,4,12),(2,4,12),(3,7,18),(3,7,18)]
+core=[s/'src/townlet/training/checkpoint_utils.py',s/'tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py',d/'test_review.py',d/'test_registered_owner.py',o/'test_hold_overlay.py'];inv=[dict(**ref(p),lines=len(p.read_bytes().splitlines())) for p in core]
+external=[r/'runs/pw08a-prep-8wutzvc7'/group/'test_overlay.py' for group in ('receiver-overlay-02','receiver-overlay-03')]
+res=dict(task='PW08a',verdict='QUALIFY',scope='Successor staged scoped checkpoint consumer on CPU; package qualification within published task scope. Formal publication and downstream gates remain with coordinator.',candidate_sha=v['candidate_sha'],candidate_tree=v['candidate_tree'],subject=ref(subject),prior_hold=ref(prior),installed_manifest=ref(m),producer_manifest=v['candidate_manifest'],verified_source_inputs=len(inputs),verified_producer_refs=len(seen),semantic_inventory=inv,upstream_supplier_reference_scripts=[ref(p) for p in external],checks=counts,cold_and_native=ref(d/'cold-native.json'),findings=['Previous actual-runtime admission and native result guarantee defect is corrected. The exact retained counterexample now refuses. Checked exact concrete runtime/target on entry; exact native result type and positive registered capability lookup under the same receiving owner on return. Both policies, legitimate owner, and genuine stale, consumed and foreign receivers exercised. A real registered foreign candidate injected at the return boundary was refused on both ordinary/initialization paths while the donor remained able to consume it.','Malformed final-world learned Adam and pending successor leave live state unchanged; healthy restore and real next world step work. Both fresh and clone initialization preserve the original source, and stage before install.','A test instrumentation at the actual retained ordinary shared native prepare boundary invokes the complete public adapter, then delegates to existing production runtime and completes the install. Exactly one completed_boundary/prepare operation and full equality with real uninterrupted native and population checkpoint. Uninstrumented ordinary runner separately confirms Q4→7 and captured replay12→18. Both cold import orders confirmed alias identity and module provenance.'],prior_attempts='First two preflight-started runs during environment synchronization could not initialize torch; no test collection/claims. affected-01 ran 37 passes and seven fixture errors writing its compiler cache on a read-only mount; rerun with only generated cache writes permitted. foreign-02 correctly refused the candidate on both paths, then a diagnostic export advanced the global RNG domain before donor installation. foreign-03 orders genuine captures before preparation and the state-equality observation after installation; both pass.',limits='The retained-overlay case instruments an existing ordinary shared parent. Production routing of the new adapter into the private native consumer is owed in PW08; source-to-private runner selection and scope identity policy are PW09. Full release/campaign/global gates are separately owned. Earlier immutable HOLD remains attached to dd6f089 only.',evidence=[ref(p) for p in sorted(d.rglob('*')) if p.is_file()])
+out=d/'decision.json'
+with out.open('x') as stream:json.dump(res,stream,indent=2)
+print(ref(out))

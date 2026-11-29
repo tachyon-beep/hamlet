@@ -1,0 +1,28 @@
+from pathlib import Path
+
+import pytest
+from tests.test_townlet.regressions.bac.test_pw_checkpoint_consumer import test_staged_consumer_preserves_current_shared_native_roundtrip
+from townlet.config.exploration_policy import ExplorationRuntime
+from townlet.training.checkpoint_utils import ScopedCuriosityRestoreTarget, prepare_scoped_curiosity_payload
+
+
+def test_staged_lookup_inside_retained_native_parent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    producer = ExplorationRuntime.prepare_restore
+    observed = []
+
+    def probe(runtime, *, state, mode, accepted, parent_restore, validate_parent_restore):
+        assert type(runtime) is ExplorationRuntime
+        attempt, overlay = runtime._world_restore_context
+        assert overlay.operation == "prepare"
+        observed.append((mode, overlay.operation, attempt))
+        target = ScopedCuriosityRestoreTarget(
+            descriptor=runtime._bank.descriptor, runtime=runtime, curiosity_owner=runtime._bank,
+            accepted=accepted, parent_restore=parent_restore, validate_parent_restore=validate_parent_restore,
+        )
+        with monkeypatch.context() as binding:
+            binding.setattr(ExplorationRuntime, "prepare_restore", producer)
+            return prepare_scoped_curiosity_payload(state, target_descriptor=target, load_mode=mode, conversion_policy=None)
+
+    monkeypatch.setattr(ExplorationRuntime, "prepare_restore", probe)
+    test_staged_consumer_preserves_current_shared_native_roundtrip(tmp_path)
+    assert [(mode, operation) for mode, operation, _ in observed] == [("completed_boundary", "prepare")]

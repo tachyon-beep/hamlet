@@ -1,0 +1,63 @@
+"""Preserve original failed-test outputs and reconstruct observed publication order."""
+import hashlib,json,sqlite3,shutil,os
+from pathlib import Path
+from datetime import datetime,UTC
+from collections import Counter
+from xml.etree import ElementTree
+import lz4.frame,msgpack
+d=Path(__file__).resolve().parent
+area=Path('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0');standing=area/'standing-01'
+q=standing/'tmp/pytest-of-john/pytest-0';source=area/'source'
+def sha(p):
+ with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def ref(p): return dict(path=str(p),sha256=sha(p),bytes=p.stat().st_size)
+def load(p):return json.loads(p.read_bytes())
+def stamp(ns):return datetime.fromtimestamp(ns/1e9,UTC).isoformat()
+def write(p,obj):
+ with p.open('x') as f:json.dump(obj,f,indent=2);f.write('\n')
+def archive(p):
+ dest=d/'observed'/p.relative_to(q)
+ dest.parent.mkdir(parents=True,exist_ok=True)
+ with p.open('rb') as inp,dest.open('xb') as out:shutil.copyfileobj(inp,out)
+ assert sha(p)==sha(dest)
+ return dict(**ref(p),original_mtime_ns=p.stat().st_mtime_ns,original_mtime_utc=stamp(p.stat().st_mtime_ns),saved=str(dest.relative_to(d)))
+results={}
+for folder in ['test_naturally_timed_recording0','test_immediate_shutdown_drains0','test_shutdown_fences_concurren0']:
+ root=q/'popen-gw1'/folder
+ captured=[archive(p) for p in sorted(root.rglob('*')) if p.is_file()]
+ recording=root/'recordings';lock=recording/'.townlet-legacy-recording.lock';artifact,=(recording/'.recording-generations').rglob('*.lz4');alias,=recording.glob('*.lz4')
+ data=msgpack.unpackb(lz4.frame.decompress(artifact.read_bytes()),raw=False)
+ assert alias.read_bytes()==artifact.read_bytes() and data['metadata']['episode_id']==7 and [(x['step'],x['done'],x['reward']) for x in data['steps']]==[(0,False,1.0),(1,False,1.0)]
+ tables={}
+ for filename,select in [('demo.db','SELECT episode_id,file_path,survival_steps,completion_reason,total_reward FROM episode_recordings'),
+                         ('demo.db.recordings.sqlite3','SELECT episode_id,lane,frame_count,path FROM recordings')]:
+  file=root/filename
+  with sqlite3.connect(file.as_uri()+'?mode=ro&immutable=1',uri=True) as c:
+   if 'frame_count,path ' in select:
+    select=select.replace('frame_count,path ','frame_count,file_path ')
+    if 'file_path' not in [row[1] for row in c.execute('PRAGMA table_info(recordings)')]:select=select.replace('frame_count,file_path ','frame_count,artifact_path ')
+   cursor=c.execute(select);tables[filename]=[dict(zip((v[0] for v in cursor.description),row)) for row in cursor]
+ assert tables['demo.db'][0]['survival_steps']==tables['demo.db.recordings.sqlite3'][0]['frame_count']==2
+ results[folder]=dict(files=captured,lock_creation_to_generation_mtime_seconds=(artifact.stat().st_mtime_ns-lock.stat().st_mtime_ns)/1e9,
+                       canonical_and_alias_sha256=sha(alias),metadata=data['metadata'],tables=tables)
+bounds=[datetime.fromisoformat(t).timestamp() for t in ('2026-11-29T15:40:15+00:00','2026-11-29T15:40:40+00:00')];other={}
+for worker in sorted(q.glob('popen-gw*')):
+ hit=Counter()
+ for base,_,names in os.walk(worker):
+  for n in names:
+   p=Path(base)/n;st=p.lstat()
+   if bounds[0]<=st.st_mtime<bounds[1]:hit[p.relative_to(worker).parts[0]]+=1
+ other[worker.name]=dict(hit)
+focal=['test_naturally_timed_recording_control','test_immediate_shutdown_drains_selected_episode','test_shutdown_fences_concurrent_acceptance']
+selections={}
+for a in [area,area.parent/'t18d-coherent-eHHfzvNB']:
+ for suite in ['default-01','standing-01']:
+  jf=a/suite/'result.xml';rows={}
+  for e in ElementTree.parse(jf).iter('testcase'):
+   if e.get('name') in focal:
+    failure=e.find('failure')
+    rows[e.get('name')]=dict(seconds=e.get('time'),failure=None if failure is None else failure.text)
+  selections[a.name+'/'+suite]=dict(junit=ref(jf),cases=rows)
+inputs=[area/'candidate.json',source/'tests/test_townlet/regressions/bac/test_recording_drain.py',source/'src/townlet/recording/recorder.py',*(standing/n for n in ('pytest.log','result.xml','start.json','end.json','reconciliation.json','gw1-start.json','gw1-end.json'))]
+write(d/'observations.json',dict(candidate_tree=load(area/'candidate.json')['candidate_tree'],inputs=[ref(x) for x in inputs],results=results,
+                              worker_mtimes_utc_154015_to_154040=other,comparisons=selections,standing=load(standing/'reconciliation.json')['counts']))

@@ -1,0 +1,50 @@
+{
+  "pid": 345,
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "proc_stat": "345 (python) R 2 1 1 0 -1 4194304 92595 17423 0 0 325 27 10 125 20 0 1 0 140052908 3379445760 142034 18446744073709551615 7766016 33440936 140720373224000 0 0 0 0 16781312 134218986 0 0 0 17 10 0 0 0 0 0 23068672 33440936 666030080 140720373225941 140720373226634 140720373226634 140720373231522 0\n",
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source",
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/.venv/lib/python3.13/site-packages/pytest/__main__.py",
+    "-c",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/pyproject.toml",
+    "--rootdir",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "pw05_probe",
+    "tests/test_townlet/unit/training/test_checkpoint_utils.py",
+    "tests/test_townlet/integration/test_checkpoint_substrate.py",
+    "tests/test_townlet/regressions/bac/test_historical_dispatch.py",
+    "tests/test_townlet/regressions/bac/test_native_checkpoint_boundary.py",
+    "-q",
+    "--basetemp=/tmp/pw05-affected-01-wpdzhaj0/pytest",
+    "--junitxml=/home/john/hamlet/runs/pw08a-review-v2-cmc1dhib/affected-01/result.xml"
+  ],
+  "exe": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/.venv/bin/python",
+  "prefix": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/.venv",
+  "townlet": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/src/townlet/__init__.py",
+  "python": "3.13.18 (main, Nov 11 2026, 00:17:48) [Clang 23.1.3 ]",
+  "torch_threads": [
+    1,
+    1
+  ],
+  "tools": {
+    "pytest": "8.4.2",
+    "pytest-cov": "7.1.0",
+    "numpy": "2.5.2",
+    "torch": "2.11.0",
+    "ruff": "0.16.2",
+    "black": "26.5.1",
+    "mypy": "2.3.0"
+  },
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/src:/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source:/home/john/hamlet/runs/pw08a-review-v2-cmc1dhib",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  }
+}

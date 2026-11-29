@@ -1,0 +1,17 @@
+{
+  "args": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/.venv/bin/python",
+    "scripts/no_defaults_lint.py",
+    "src/townlet/",
+    "--whitelist",
+    ".defaults-whitelist.txt",
+    "--ratchet",
+    ".defaults-ratchet"
+  ],
+  "end": "2026-11-29T14:49:52.729884+00:00",
+  "log_sha256": "79a5d1f96645c3eb206ef709397216496ac013abdf5b09ff32d84814ab18f5f6",
+  "pid": 3573919,
+  "prior_recipe_sha256": "25ba345ce151c08753fde4c18a7a9024b6d45f4344fb5e45aa0b9eeeeea0de55",
+  "returncode": 0,
+  "start": "2026-11-29T14:49:50.949734+00:00"
+}

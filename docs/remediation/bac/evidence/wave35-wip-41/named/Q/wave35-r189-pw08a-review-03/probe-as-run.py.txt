@@ -1,0 +1,68 @@
+from dataclasses import replace
+from copy import deepcopy
+
+import pytest
+from tests.test_townlet.regressions.bac import test_pw_checkpoint_consumer as f
+from tests.test_townlet.regressions.bac.test_pw_checkpoint_consumer import compiled as compiled
+from townlet.config.exploration_policy import PreparedExplorationRestore
+
+def test_deferred_and_stale_across_real_step(compiled):
+    rig=f.make_parent(compiled,"icm","per_world")
+    peer=f.make_parent(compiled,"icm","per_world")
+    rig.enter()
+    target=f._target(rig,accepted=rig.record.accepted)
+    before=rig.runtime.checkpoint_state()
+    for wrong in (replace(target,runtime=object()),replace(target,curiosity_owner=object()),replace(target,runtime=peer.runtime)):
+        with pytest.raises(ValueError):
+            f._prepare(before,wrong,mode="live_episode",conversion=None)
+        f.equal(rig.runtime.checkpoint_state(),before)
+    handle=f._prepare(deepcopy(before),target,mode="live_episode",conversion=None)
+    assert type(handle) is PreparedExplorationRestore
+    f.equal(rig.runtime.checkpoint_state(),before)
+    handle=f._prepare(before,target,mode="live_episode",conversion=None)
+    outcome=rig.runtime.restore_installation_outcome(prepared=handle)
+    with pytest.raises(ValueError):
+        peer.runtime.install_restore(prepared=handle)
+    assert rig.runtime.restore_installation_outcome(prepared=handle) is outcome
+    rig.population.step_population(rig.env)
+    after=rig.runtime.checkpoint_state()
+    assert after["bank"]["worlds"][0]["cursor"]["eligible_seq"]>before["bank"]["worlds"][0]["cursor"]["eligible_seq"]
+    with pytest.raises(ValueError):
+        rig.runtime.install_restore(prepared=handle)
+    f.equal(rig.runtime.checkpoint_state(),after)
+    current=f._prepare(after,target,mode="live_episode",conversion=None)
+    rig.runtime.install_restore(prepared=current)
+    with pytest.raises(ValueError):
+        rig.runtime.install_restore(prepared=current)
+    f.equal(rig.runtime.checkpoint_state(),after)
+
+@pytest.mark.parametrize("choice",("fresh_private","clone_learned_archive_pending"))
+def test_staged_origin_requires_explicit_install(compiled,choice):
+    shared=f.make_parent(compiled,"icm","shared")
+    private=f.make_parent(compiled,"icm","per_world")
+    src=shared.runtime.checkpoint_state();old=private.runtime.checkpoint_state()
+    t=f._target(private,accepted=None)
+    for mode,policy in (("initial",choice),("initialize_private",None),("initial",None),("initialize_private","invalid")):
+        with pytest.raises(ValueError):
+            f._prepare(src,t,mode=mode,conversion=policy)
+    handle=f._prepare(src,t,mode="initialize_private",conversion=choice)
+    f.equal(private.runtime.checkpoint_state(),old);f.equal(shared.runtime.checkpoint_state(),src)
+    handle=f._prepare(src,t,mode="initialize_private",conversion=choice)
+    assert type(handle) is PreparedExplorationRestore
+    assert private.runtime.restore_installation_outcome(prepared=handle) is not None
+    with pytest.raises(ValueError):
+        shared.runtime.install_restore(prepared=handle)
+    private.runtime.install_restore(prepared=handle)
+    result=private.runtime.checkpoint_state()
+    assert result["bank"]["initialization_origin"]["initialization"]==choice
+    f.equal(result["bank"]["initialization_origin"]["source_checkpoint"],src["bank"])
+    f.equal(src,shared.runtime.checkpoint_state())
+
+def test_nominal_receiver_type_requires_concrete_runtime(compiled):
+    from unittest.mock import Mock
+    source=f.make_parent(compiled,"icm","per_world")
+    target=f._target(source,accepted=None)
+    candidate=source.runtime.checkpoint_state()
+    receiver=Mock(spec=type(target.runtime))
+    with pytest.raises((TypeError,ValueError)):
+        f._prepare(candidate,replace(target,runtime=receiver),mode="initial",conversion=None)

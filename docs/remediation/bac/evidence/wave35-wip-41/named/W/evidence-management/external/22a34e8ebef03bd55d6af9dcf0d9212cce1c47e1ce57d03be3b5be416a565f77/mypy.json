@@ -1,0 +1,13 @@
+{
+  "args": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-9whocrgL/source/.venv/bin/mypy",
+    "src/townlet",
+    "--show-error-codes"
+  ],
+  "end": "2026-11-29T14:37:08.450962+00:00",
+  "log_sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605",
+  "pid": 3553084,
+  "prior_recipe_sha256": "97f32d6eb97ce883cfca2c82ba71eaf353de532cdabb96fec00ff5118cd98219",
+  "returncode": 0,
+  "start": "2026-11-29T14:36:53.426986+00:00"
+}

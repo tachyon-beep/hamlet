@@ -1,0 +1,58 @@
+[
+  {
+    "bytes": 958,
+    "candidate_tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+    "path": "evidence-management/wip40-predecessor.json",
+    "root": "W",
+    "scope": "Published WIP40 and the T18e, T19 and PW07 prerequisite rows in the authenticated ledger preimage.",
+    "sha256": "16dea8056bf82335854aa6270ef65192c00603b2edf70b1e530bb40ebd03eaff"
+  },
+  {
+    "bytes": 12593,
+    "candidate_tree": "0614ff19f904dc94a4352c32b2e34469dbd9fe6e",
+    "path": "evidence-management/held-checkout-gates.json",
+    "root": "W",
+    "scope": "Original candidate checkout environment and its six separately executed static checks.",
+    "sha256": "de29c0fab4e98cd4c4a6b86504be402f1fe419df9a762d8493b53b9930c2b521"
+  },
+  {
+    "bytes": 55941,
+    "candidate_tree": "0614ff19f904dc94a4352c32b2e34469dbd9fe6e",
+    "path": "evidence-management/held-owner.json",
+    "root": "W",
+    "scope": "Original PW08a producer and its retained attempts on dd6f.",
+    "sha256": "600f068bb9c44b6c48459a7c0ad2b996c351889ec425b1c45f195f43b3ed107b"
+  },
+  {
+    "bytes": 83189,
+    "candidate_tree": "0614ff19f904dc94a4352c32b2e34469dbd9fe6e",
+    "path": "evidence-management/held-application-review.json",
+    "root": "W",
+    "scope": "Original independent HOLD, including runtime stand-in and native result failures on dd6f.",
+    "sha256": "f38e731c3080da7c33c0b028849f60b0d55b51551a2683bd45f5ff62fd33e4c4"
+  },
+  {
+    "bytes": 117475,
+    "candidate_tree": "bcf895642c870cc461c20a62296d61c5d4011c88",
+    "path": "evidence-management/owner.json",
+    "root": "W",
+    "scope": "Successor staged scoped consumer producer and its repaired receiver admission evidence.",
+    "sha256": "86539a6738faac9b5e303f737305253480ba79eed357f9405597f81caab90e45"
+  },
+  {
+    "bytes": 98163,
+    "candidate_tree": "bcf895642c870cc461c20a62296d61c5d4011c88",
+    "path": "evidence-management/authenticated-gates.json",
+    "root": "W",
+    "scope": "Six fresh static checks and fresh standing and default CPU suites on the repaired R190 product.",
+    "sha256": "1d29ff5d5eda9f757fa57ccd859f4f228a0a3e9c21038cb5c9a8754e45cda962"
+  },
+  {
+    "bytes": 160867,
+    "candidate_tree": "bcf895642c870cc461c20a62296d61c5d4011c88",
+    "path": "evidence-management/application-review.json",
+    "root": "W",
+    "scope": "Independent repaired PW08a qualification, including genuine foreign receiver ownership, stale capability and bounded native controls.",
+    "sha256": "18954601a0e8cafa6a71b1dc1e79bfec0484c4f19e6c2608e4529d26fe08a8b5"
+  }
+]

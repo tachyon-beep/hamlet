@@ -1,0 +1,318 @@
+{
+  "task": "PW08a",
+  "reviewer": "Astra independent reviewer",
+  "verdict": "HOLD",
+  "candidate_sha": "dd6f0898457ee15370a6306fbe5c2cd9bb0537b3",
+  "candidate_tree": "0614ff19f904dc94a4352c32b2e34469dbd9fe6e",
+  "candidate_manifest": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-9whocrgL/candidate.json",
+    "bytes": 333228,
+    "sha256": "08fe19c34ab1d7568cad2e00c82946baac12c5ec6c1fc291958aa056b8cd03a9"
+  },
+  "subject": {
+    "path": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/review-subject.json",
+    "bytes": 18734,
+    "sha256": "7af1c9a3ac243f9cf1bf6df36ff2cdfe57edf5bfe327c2c1ed4ec166fec07460"
+  },
+  "verified_refs": 79,
+  "verified_manifest_entries": 1681,
+  "inventory": [
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-9whocrgL/source/src/townlet/training/checkpoint_utils.py",
+      "bytes": 49225,
+      "sha256": "e50611b2a860591977a84831a9ef7309af9fbc71fa97150718ee0b374649f305",
+      "lines": 1009
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-9whocrgL/source/src/townlet/config/exploration_policy.py",
+      "bytes": 73540,
+      "sha256": "f111081c3e4268017f5facf052f11fb7f7eb1aab70974689dd4010fe7cd36050",
+      "lines": 1511
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-9whocrgL/source/tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py",
+      "bytes": 8987,
+      "sha256": "2c723802b73f36904a3b47dc0c9c4680faab4b67cfa3abaae3b09fead4dbef17",
+      "lines": 183
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/test_review.py",
+      "bytes": 4035,
+      "sha256": "7b961b7df1b8fe7fa4ff5a8baae7d2af7328193b4a7dfa345f218b0222f3de78",
+      "lines": 72
+    }
+  ],
+  "checks": [
+    {
+      "group": "focused-01",
+      "run": {
+        "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/focused-01/run.json",
+        "bytes": 1519,
+        "sha256": "01fab0759e135ee99a167947c15dcb0e936261e75e4ab840eb546788dc9ea7e5"
+      },
+      "junit": {
+        "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/focused-01/result.xml",
+        "bytes": 1285,
+        "sha256": "a7889c5711dfd5ddcd6071e6faa52f3220795fe244f816601ff1f84c87edde1e"
+      },
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skips": "0"
+    },
+    {
+      "group": "review-01",
+      "run": {
+        "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-01/run.json",
+        "bytes": 1510,
+        "sha256": "f59f65c5f57561550e216ccec837235a3a1e617282c9b5d9fbe91d15008460b1"
+      },
+      "junit": {
+        "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-01/result.xml",
+        "bytes": 5145,
+        "sha256": "52b1a24e7900b7f7d8e71803fe56ad3411221a7dccb7997e28f214bca8877628"
+      },
+      "tests": "3",
+      "failures": "2",
+      "errors": "0",
+      "skips": "0"
+    },
+    {
+      "group": "review-02",
+      "run": {
+        "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-02/run.json",
+        "bytes": 1508,
+        "sha256": "7b56f5a4a7183e2e18c6dedb78a5678f34377406b8b5d17dbe44d337f7feec72"
+      },
+      "junit": {
+        "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-02/result.xml",
+        "bytes": 551,
+        "sha256": "f7bb0f56ccf084711bd9984ef9892f93a2a438e93b1bd161287634b22bfcc826"
+      },
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skips": "0"
+    },
+    {
+      "group": "review-03",
+      "run": {
+        "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-03/run.json",
+        "bytes": 1510,
+        "sha256": "876c6cac161e7db56128a50eb3db6da154389709321cb9aa29b714f8f1b9b9e5"
+      },
+      "junit": {
+        "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-03/result.xml",
+        "bytes": 1611,
+        "sha256": "5d0e7f308ae7a5354378f864dd28fd0179f9260fea476638bd56bce040023934"
+      },
+      "tests": "4",
+      "failures": "1",
+      "errors": "0",
+      "skips": "0"
+    },
+    {
+      "group": "review-04",
+      "run": {
+        "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-04/run.json",
+        "bytes": 1510,
+        "sha256": "cd45caf2258e3eabd573af68a0b5ed935fed5c8d6f542b0269fc6a0031c10648"
+      },
+      "junit": {
+        "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-04/result.xml",
+        "bytes": 2172,
+        "sha256": "12d583cc44c4ed67c35a87166fc486d59fe097c099ea4913ed778a254c6908f3"
+      },
+      "tests": "4",
+      "failures": "1",
+      "errors": "0",
+      "skips": "0"
+    }
+  ],
+  "cold_and_native": {
+    "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/cold-native.json",
+    "bytes": 19836,
+    "sha256": "75ad6fc985d869b21509e75f052102bb925aa343ca9b65e0adf922fadb03fd44"
+  },
+  "findings": [
+    {
+      "priority": "P2 blocking PW08a",
+      "location": "checkpoint_utils.prepare_scoped_curiosity_payload runtime isinstance check, followed by virtual validation/preparation and unchecked typing.cast",
+      "expected": "Reject a target whose declared runtime is only an interface stand-in, before returning any candidate.",
+      "observed": "Ordinary Python Mock(spec=type(actual_runtime)) with genuine BANK, geometry and valid payload passes isinstance. review-03 records missing refusal; review-04 records actual return type unittest.mock.Mock. No operation used a real receiving runtime. Both violate the stated precondition and native candidate return guarantee.",
+      "subtypes": "Static observation: the same isinstance boundary admits runtime subclasses, and receiver-controlled method dispatch does not enforce a native result. This review did not test a subclass overriding those methods. A target-record subclass alone containing real stable fields has no demonstrated defect. Authenticate concrete ownership before virtual dispatch, retaining any intentionally supported subclass semantics, and check the actual retained candidate.",
+      "impact": "Bounded to adapter admission and return contract. A foreign install on a real runtime was not observed. Genuine receivers refused foreign, stale and consumed handles. No active-state corruption demonstrated."
+    }
+  ],
+  "positive": "Owner focused suite 6/6 independently reproduced. Malformed final-world Adam and pending successor rejected; live state unchanged and next native step succeeded. Explicit policies prepared then installed only on original runtime; origin/source content correct, both source and held target retained. Fresh foreign/wrong type/owner refused, real intervening population step invalidated candidate, exact native handle was single-use. Real ordinary shared native episode-2 artifact with Q4/replay12 resumed to episode3 Q7/replay18 with exact native/population output vs uninterrupted, all four checkpoint digests and outer native schemas checked; both cold import orders produced the genuine capability alias.",
+  "retained_attempts": "review-01 two probe failures: taking a fresh destination checkpoint after preparation invalidates retained authority in this receiver. Reprepared after equality observation, obtained noninvalidating actual outcome, and independently tested stale-after-step; 3/3 review-02.",
+  "scope": "Public staged consumer; real ordinary shared continuation uses existing native load. Receipt for receiver-overlay placement is upstream-only. Wiring scoped private native continuation belongs to PW08 and explicit runner conversion/identity dispatch to PW09. Prior full-suite, static and independent review cannot satisfy this narrow defect.",
+  "next": "Correct receiver admission and cover stand-in refusal before dependent release; rerun on frozen successor with real positive, stale and conversion controls.",
+  "evidence": [
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/cold-native.json",
+      "bytes": 19836,
+      "sha256": "75ad6fc985d869b21509e75f052102bb925aa343ca9b65e0adf922fadb03fd44"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/cold-native.py",
+      "bytes": 2568,
+      "sha256": "9a7cd85aeafd164790024e184ed9728b1ac9c4355b28a0041b116b92f2fcef5d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/focused-01/log",
+      "bytes": 916,
+      "sha256": "53b8d39c34dca271e3101d728bc4b4abb06c37695fb546c1b6f8bb6775ca3064"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/focused-01/pytest.imports.json",
+      "bytes": 26058,
+      "sha256": "522a641d02b27ebb69a9dac0c1cc73525f5b29e37cae3eb5445b8c396f6d0222"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/focused-01/pytest.process.json",
+      "bytes": 2075,
+      "sha256": "046ef4de780ea52f4e01731755e1877604c0806b2217f68c559a66a4fdaf2b77"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/focused-01/result.xml",
+      "bytes": 1285,
+      "sha256": "a7889c5711dfd5ddcd6071e6faa52f3220795fe244f816601ff1f84c87edde1e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/focused-01/run.json",
+      "bytes": 1519,
+      "sha256": "01fab0759e135ee99a167947c15dcb0e936261e75e4ab840eb546788dc9ea7e5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/pw05_probe.py",
+      "bytes": 1543,
+      "sha256": "3c01cd189326c2953d9d869ccce3c3f52adc8d17ae2495ebcb4ab5b8504d139f"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-01/log",
+      "bytes": 5813,
+      "sha256": "1aa5a89b3fbb081f30fd1acd05af702c5804a164791489f4952cdda4a2ee6e6b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-01/probe-as-run.py",
+      "bytes": 3004,
+      "sha256": "a2bec0fc42744b6969eee362e2eacceece33af6386486e1ee16f68cbf698da08"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-01/pytest.imports.json",
+      "bytes": 25902,
+      "sha256": "17f71306fedaf2c1ac24961637e080dd738039f749d588e0f056ffa91121b0b8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-01/pytest.process.json",
+      "bytes": 2065,
+      "sha256": "12f9324725432fc0655beef2d242d30446e6abe5d68023873a39b04bc91acb7a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-01/result.xml",
+      "bytes": 5145,
+      "sha256": "52b1a24e7900b7f7d8e71803fe56ad3411221a7dccb7997e28f214bca8877628"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-01/run.json",
+      "bytes": 1510,
+      "sha256": "f59f65c5f57561550e216ccec837235a3a1e617282c9b5d9fbe91d15008460b1"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-02/log",
+      "bytes": 915,
+      "sha256": "cbeb10300f9edee2e4285c85138200a514147aa3aec2c519f2169a3868546bb3"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-02/pytest.imports.json",
+      "bytes": 25902,
+      "sha256": "17f71306fedaf2c1ac24961637e080dd738039f749d588e0f056ffa91121b0b8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-02/pytest.process.json",
+      "bytes": 2066,
+      "sha256": "261a9604f36cfd013abb516058455c7564e49d7bee904ac262c2de163e99e5a3"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-02/result.xml",
+      "bytes": 551,
+      "sha256": "f7bb0f56ccf084711bd9984ef9892f93a2a438e93b1bd161287634b22bfcc826"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-02/run.json",
+      "bytes": 1508,
+      "sha256": "7b56f5a4a7183e2e18c6dedb78a5678f34377406b8b5d17dbe44d337f7feec72"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-03/log",
+      "bytes": 2065,
+      "sha256": "d7b32271ee008f27cfb5ac8dc447cc33d2d4b1879225710d814f233ab9370f96"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-03/probe-as-run.py",
+      "bytes": 3820,
+      "sha256": "5d082cf64fbc9c304d3e70d561affeba85ce5539f32452f18623dcf02017c933"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-03/pytest.imports.json",
+      "bytes": 25902,
+      "sha256": "17f71306fedaf2c1ac24961637e080dd738039f749d588e0f056ffa91121b0b8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-03/pytest.process.json",
+      "bytes": 2067,
+      "sha256": "412d4428b83612fa85eb12d33c1e6f1a4768414280c2db23ead7542040d9bb41"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-03/result.xml",
+      "bytes": 1611,
+      "sha256": "5d0e7f308ae7a5354378f864dd28fd0179f9260fea476638bd56bce040023934"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-03/run.json",
+      "bytes": 1510,
+      "sha256": "876c6cac161e7db56128a50eb3db6da154389709321cb9aa29b714f8f1b9b9e5"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-04/log",
+      "bytes": 2451,
+      "sha256": "b718a8970b2031334c00435d27e84d1b908f71b7c634f1236486f8e75c5f0933"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-04/pytest.imports.json",
+      "bytes": 25902,
+      "sha256": "17f71306fedaf2c1ac24961637e080dd738039f749d588e0f056ffa91121b0b8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-04/pytest.process.json",
+      "bytes": 2066,
+      "sha256": "1e75cc2b29ecc00b346d355ac1de53457351b4de86a30ce38c1a1e5eeda768be"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-04/result.xml",
+      "bytes": 2172,
+      "sha256": "12d583cc44c4ed67c35a87166fc486d59fe097c099ea4913ed778a254c6908f3"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/review-04/run.json",
+      "bytes": 1510,
+      "sha256": "cd45caf2258e3eabd573af68a0b5ed935fed5c8d6f542b0269fc6a0031c10648"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/run.py",
+      "bytes": 2364,
+      "sha256": "fa1966a4ba6e4713f0c2b229a0d5e734995d70f0fe241cfdeadc5a3a173c2d20"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/seal.py",
+      "bytes": 5377,
+      "sha256": "67dbb464627f547845ad0cd1a1b3597cb042f20b4659b517949935e11b64984e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-review-nkl64d0u/test_review.py",
+      "bytes": 4035,
+      "sha256": "7b961b7df1b8fe7fa4ff5a8baae7d2af7328193b4a7dfa345f218b0222f3de78"
+    }
+  ]
+}

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="6" skipped="0" tests="7" time="4.717" timestamp="2026-11-30T01:39:41.340676+11:00" hostname="nyx"><testcase classname="tests.test_townlet.regressions.bac.test_pw_checkpoint_consumer" name="test_staged_consumer_rejects_spoofed_receiver_before_dispatch[mock]" time="2.938"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+kind = 'mock'
+
+    @pytest.mark.parametrize("kind", ("mock", "subclass"))
+    def test_staged_consumer_rejects_spoofed_receiver_before_dispatch(compiled: Any, kind: str) -&gt; None:
+        class RuntimeStandIn(ExplorationRuntime):
+            def validate_restore_receiver(self, **kwargs: Any) -&gt; None:
+                pytest.fail("spoofed receiver reached validation")
+    
+            def prepare_restore(self, **kwargs: Any) -&gt; Any:
+                pytest.fail("spoofed receiver reached preparation")
+    
+        rig = make_parent(compiled, "icm", "per_world")
+        target = _target(rig, accepted=None)
+        state = rig.runtime.checkpoint_state()
+        if kind == "mock":
+            impostor = Mock(spec=ExplorationRuntime)
+        else:
+            impostor = object.__new__(RuntimeStandIn)
+&gt;       with pytest.raises(ValueError, match="actual exploration runtime"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:203: Failed</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_pw_checkpoint_consumer" name="test_staged_consumer_rejects_spoofed_receiver_before_dispatch[subclass]" time="0.104"><failure message="Failed: spoofed receiver reached validation">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+kind = 'subclass'
+
+    @pytest.mark.parametrize("kind", ("mock", "subclass"))
+    def test_staged_consumer_rejects_spoofed_receiver_before_dispatch(compiled: Any, kind: str) -&gt; None:
+        class RuntimeStandIn(ExplorationRuntime):
+            def validate_restore_receiver(self, **kwargs: Any) -&gt; None:
+                pytest.fail("spoofed receiver reached validation")
+    
+            def prepare_restore(self, **kwargs: Any) -&gt; Any:
+                pytest.fail("spoofed receiver reached preparation")
+    
+        rig = make_parent(compiled, "icm", "per_world")
+        target = _target(rig, accepted=None)
+        state = rig.runtime.checkpoint_state()
+        if kind == "mock":
+            impostor = Mock(spec=ExplorationRuntime)
+        else:
+            impostor = object.__new__(RuntimeStandIn)
+        with pytest.raises(ValueError, match="actual exploration runtime"):
+&gt;           _prepare(state, replace(target, runtime=impostor), mode="initial", conversion=None)
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:204: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:39: in _prepare
+    return checkpoint_utils.prepare_scoped_curiosity_payload(
+src/townlet/training/checkpoint_utils.py:154: in prepare_scoped_curiosity_payload
+    target.runtime.validate_restore_receiver(curiosity_owner=target.curiosity_owner)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;test_pw_checkpoint_consumer.test_staged_consumer_rejects_spoofed_receiver_before_dispatch.&lt;locals&gt;.RuntimeStandIn object at 0x7ab1e28fcc20&gt;
+kwargs = {'curiosity_owner': &lt;townlet.exploration.scoped_curiosity.CuriosityBank object at 0x7ab1e28339d0&gt;}
+
+    def validate_restore_receiver(self, **kwargs: Any) -&gt; None:
+&gt;       pytest.fail("spoofed receiver reached validation")
+E       Failed: spoofed receiver reached validation
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:191: Failed</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_pw_checkpoint_consumer" name="test_staged_consumer_rejects_fake_prepared_result[initial-mock]" time="0.219"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x7ab1e28c09d0&gt;
+kind = 'mock', mode = 'initial'
+
+    @pytest.mark.parametrize("kind", ("mock", "unregistered"))
+    @pytest.mark.parametrize("mode", ("initial", "initialize_private"))
+    def test_staged_consumer_rejects_fake_prepared_result(compiled: Any, monkeypatch: pytest.MonkeyPatch, kind: str, mode: str) -&gt; None:
+        rig = make_parent(compiled, "icm", "per_world")
+        old = rig.runtime.checkpoint_state()
+        target = _target(rig, accepted=None)
+        prepared = checkpoint_utils.CuriosityRestoreCandidate()
+        if kind == "mock":
+            prepared = Mock(spec=type(prepared))
+        if mode == "initial":
+            attr, state, conversion = "prepare_restore", old, None
+        else:
+            donor = make_parent(compiled, "icm", "shared")
+            attr, state, conversion = "prepare_private_initialization", donor.runtime.checkpoint_state(), "fresh_private"
+        monkeypatch.setattr(rig.runtime, attr, Mock(return_value=prepared))
+&gt;       with pytest.raises(ValueError, match="actual prepared|foreign or consumed"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:225: Failed</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_pw_checkpoint_consumer" name="test_staged_consumer_rejects_fake_prepared_result[initial-unregistered]" time="0.104"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x7ab1e27f95b0&gt;
+kind = 'unregistered', mode = 'initial'
+
+    @pytest.mark.parametrize("kind", ("mock", "unregistered"))
+    @pytest.mark.parametrize("mode", ("initial", "initialize_private"))
+    def test_staged_consumer_rejects_fake_prepared_result(compiled: Any, monkeypatch: pytest.MonkeyPatch, kind: str, mode: str) -&gt; None:
+        rig = make_parent(compiled, "icm", "per_world")
+        old = rig.runtime.checkpoint_state()
+        target = _target(rig, accepted=None)
+        prepared = checkpoint_utils.CuriosityRestoreCandidate()
+        if kind == "mock":
+            prepared = Mock(spec=type(prepared))
+        if mode == "initial":
+            attr, state, conversion = "prepare_restore", old, None
+        else:
+            donor = make_parent(compiled, "icm", "shared")
+            attr, state, conversion = "prepare_private_initialization", donor.runtime.checkpoint_state(), "fresh_private"
+        monkeypatch.setattr(rig.runtime, attr, Mock(return_value=prepared))
+&gt;       with pytest.raises(ValueError, match="actual prepared|foreign or consumed"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:225: Failed</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_pw_checkpoint_consumer" name="test_staged_consumer_rejects_fake_prepared_result[initialize_private-mock]" time="0.130"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x7ab1e245f2f0&gt;
+kind = 'mock', mode = 'initialize_private'
+
+    @pytest.mark.parametrize("kind", ("mock", "unregistered"))
+    @pytest.mark.parametrize("mode", ("initial", "initialize_private"))
+    def test_staged_consumer_rejects_fake_prepared_result(compiled: Any, monkeypatch: pytest.MonkeyPatch, kind: str, mode: str) -&gt; None:
+        rig = make_parent(compiled, "icm", "per_world")
+        old = rig.runtime.checkpoint_state()
+        target = _target(rig, accepted=None)
+        prepared = checkpoint_utils.CuriosityRestoreCandidate()
+        if kind == "mock":
+            prepared = Mock(spec=type(prepared))
+        if mode == "initial":
+            attr, state, conversion = "prepare_restore", old, None
+        else:
+            donor = make_parent(compiled, "icm", "shared")
+            attr, state, conversion = "prepare_private_initialization", donor.runtime.checkpoint_state(), "fresh_private"
+        monkeypatch.setattr(rig.runtime, attr, Mock(return_value=prepared))
+&gt;       with pytest.raises(ValueError, match="actual prepared|foreign or consumed"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:225: Failed</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_pw_checkpoint_consumer" name="test_staged_consumer_rejects_fake_prepared_result[initialize_private-unregistered]" time="0.129"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x7ab1e24eee00&gt;
+kind = 'unregistered', mode = 'initialize_private'
+
+    @pytest.mark.parametrize("kind", ("mock", "unregistered"))
+    @pytest.mark.parametrize("mode", ("initial", "initialize_private"))
+    def test_staged_consumer_rejects_fake_prepared_result(compiled: Any, monkeypatch: pytest.MonkeyPatch, kind: str, mode: str) -&gt; None:
+        rig = make_parent(compiled, "icm", "per_world")
+        old = rig.runtime.checkpoint_state()
+        target = _target(rig, accepted=None)
+        prepared = checkpoint_utils.CuriosityRestoreCandidate()
+        if kind == "mock":
+            prepared = Mock(spec=type(prepared))
+        if mode == "initial":
+            attr, state, conversion = "prepare_restore", old, None
+        else:
+            donor = make_parent(compiled, "icm", "shared")
+            attr, state, conversion = "prepare_private_initialization", donor.runtime.checkpoint_state(), "fresh_private"
+        monkeypatch.setattr(rig.runtime, attr, Mock(return_value=prepared))
+&gt;       with pytest.raises(ValueError, match="actual prepared|foreign or consumed"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:225: Failed</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_pw_checkpoint_consumer" name="test_staged_consumer_retains_native_candidate_custody" time="0.924" /></testsuite></testsuites>

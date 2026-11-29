@@ -1,0 +1,37 @@
+{
+  "birth_ticks": "140051412",
+  "command": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw08a-r190-t8t70qpu/pytest-tmp",
+    "--junitxml=/home/john/hamlet/runs/pw08a-r190-t8t70qpu/qualification/wave35-r190-pw08a-acceptance-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_preserves_current_shared_native_roundtrip",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_scoped_payload_preparation_validates_before_install",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_refuses_malformed_last_world_atomically"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source",
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu:/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/src",
+    "R190_CAPTURE": "/home/john/hamlet/runs/pw08a-r190-t8t70qpu/qualification/wave35-r190-pw08a-acceptance-attempt-1",
+    "R190_TREE": "bcf895642c870cc461c20a62296d61c5d4011c88"
+  },
+  "host": "nyx",
+  "launcher_pid": 2,
+  "pid": 31,
+  "start": "2026-11-29T14:45:25.797242+00:00"
+}

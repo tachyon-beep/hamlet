@@ -1,0 +1,56 @@
+{
+  "actual_head": "dd6f0898457ee15370a6306fbe5c2cd9bb0537b3",
+  "actual_head_tree": "0614ff19f904dc94a4352c32b2e34469dbd9fe6e",
+  "anchor_base_commit": "dd6f0898457ee15370a6306fbe5c2cd9bb0537b3",
+  "args": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-9whocrgL/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw08a-r189-b_4jp05a/pytest-tmp",
+    "--junitxml=/home/john/hamlet/runs/pw08a-r189-b_4jp05a/qualification/wave35-r189-pw08a-acceptance-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_preserves_current_shared_native_roundtrip",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_scoped_payload_preparation_validates_before_install",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_refuses_malformed_last_world_atomically"
+  ],
+  "available_bytes": 140276875264,
+  "candidate_tree": "0614ff19f904dc94a4352c32b2e34469dbd9fe6e",
+  "counts": {
+    "artifacts": 13,
+    "configs": 573,
+    "source_files": 1095
+  },
+  "cpu_affinity": [
+    5
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-9whocrgL/source",
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a:/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-9whocrgL/source/src",
+    "R189_CAPTURE": "/home/john/hamlet/runs/pw08a-r189-b_4jp05a/qualification/wave35-r189-pw08a-acceptance-attempt-1",
+    "R189_TREE": "0614ff19f904dc94a4352c32b2e34469dbd9fe6e"
+  },
+  "host": "nyx",
+  "manifest": "08fe19c34ab1d7568cad2e00c82946baac12c5ec6c1fc291958aa056b8cd03a9",
+  "node_ids": [
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_preserves_current_shared_native_roundtrip",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_scoped_payload_preparation_validates_before_install",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_refuses_malformed_last_world_atomically[optimizer]",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_refuses_malformed_last_world_atomically[tail]"
+  ],
+  "sparse_path_count": 0,
+  "sparse_paths_sha256": "0f7c7b87cc29846e643dda0aca29f9ad0b3854e6aef1c77027d645aa0cf9fbec",
+  "start": "2026-11-29T14:45:22.525376+00:00"
+}

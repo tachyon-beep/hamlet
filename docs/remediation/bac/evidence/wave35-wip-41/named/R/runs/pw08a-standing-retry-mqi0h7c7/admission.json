@@ -1,0 +1,31 @@
+{
+  "candidate": "e886048c28fb36d9ff5eb4f6aa6e38cc66a708d8",
+  "manifest": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/candidate.json",
+    "sha256": "49d27166f27ccab07dfeaf324886b758fc8b6f9fa2fd98d43c0a9688e8700eab"
+  },
+  "original": {
+    "path": "/home/john/hamlet/runs/pw08a-coherent-jJOaKUE0/gates.py",
+    "sha256": "b98bd5fe3bee0814c12a9c200209c4c0d824908558edba06a22a7a3b9ec008b1"
+  },
+  "retry": {
+    "path": "/home/john/hamlet/runs/pw08a-standing-retry-mqi0h7c7/standing.py",
+    "sha256": "2fd52bbdddacbc348b80d8f3bfbaaa3710cd6f75afd2412e342036ae079e3672"
+  },
+  "prior_attempt": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/reconciliation.json",
+    "sha256": "ac7ca93a0d782bac7ff21f528989646fccd952feda78ce9265631c06470a22c2"
+  },
+  "prior_audit": {
+    "path": "/home/john/hamlet/runs/coherent-suite-audit-pCGdhByz/pw08a-standing-held.json",
+    "sha256": "f0feb88b8fe941ff4de405416fa117d1738671d711c6a2ddddddc7aea0c51e4b"
+  },
+  "temp": "/home/john/hamlet/runs/pw08a-standing-retry-mqi0h7c7/tmp",
+  "cpu_affinity": [
+    8,
+    9,
+    10,
+    11
+  ],
+  "reason": "Both failed gW1 tests timed out waiting five seconds for real publication on rotational ext4. Both eventual SQLite rows and artifact generations survived. Retry with identical tests, source, process instrumentation and assertion deadlines on disk-backed NVMe ext4 temporary storage, preserving both attempts."
+}

@@ -1,0 +1,44 @@
+{
+  "rc": 0,
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/.venv/bin/python",
+    "-B",
+    "-m",
+    "pytest",
+    "-c",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/pyproject.toml",
+    "--rootdir",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "pw05_probe",
+    "/home/john/hamlet/runs/pw08a-review-v2-cmc1dhib/test_review.py",
+    "-q",
+    "--basetemp=/tmp/pw05-review-02-pifi85r7/pytest",
+    "--junitxml=/home/john/hamlet/runs/pw08a-review-v2-cmc1dhib/review-02/result.xml"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source",
+  "pid": 28,
+  "started_ns": 1795963472276165647,
+  "ended_ns": 1795963492558639861,
+  "tree": "bcf895642c870cc461c20a62296d61c5d4011c88",
+  "preflight": 1681,
+  "postflight": 1681,
+  "manifest": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/candidate.json",
+    "bytes": 333228,
+    "sha256": "49d27166f27ccab07dfeaf324886b758fc8b6f9fa2fd98d43c0a9688e8700eab"
+  },
+  "junit": {
+    "path": "/home/john/hamlet/runs/pw08a-review-v2-cmc1dhib/review-02/result.xml",
+    "bytes": 650,
+    "sha256": "1fc27497f0cca2ead52e76056ee74ae27464b254a883098e376822f2753a8ca8"
+  },
+  "log": {
+    "path": "/home/john/hamlet/runs/pw08a-review-v2-cmc1dhib/review-02/log",
+    "bytes": 918,
+    "sha256": "6de03ebd07c5f685fdbdd7540271d32fb0e93db1b51795eceb68435ff1e43277"
+  }
+}

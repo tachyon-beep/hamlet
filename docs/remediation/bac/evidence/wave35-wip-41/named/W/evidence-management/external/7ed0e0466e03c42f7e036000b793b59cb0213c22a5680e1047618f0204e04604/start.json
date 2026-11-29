@@ -1,0 +1,43 @@
+{
+  "affinity": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "args": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "tests",
+    "-q",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-n",
+    "4",
+    "--dist",
+    "worksteal",
+    "--tb=short",
+    "-p",
+    "pw08a_probe",
+    "--junitxml=/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/result.xml"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source",
+  "env": {
+    "COVERAGE_FILE": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/coverage-data",
+    "CUDA_VISIBLE_DEVICES": "",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTEST_XDIST_AUTO_NUM_WORKERS": "4",
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01",
+    "TMPDIR": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/tmp",
+    "VIRTUAL_ENV": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/.venv"
+  },
+  "manifest_sha256": "49d27166f27ccab07dfeaf324886b758fc8b6f9fa2fd98d43c0a9688e8700eab",
+  "pid": 3658653,
+  "plugin_sha256": "020454a67da38e3cb1c282173c7a38ca564d0bfad8feae7a9fc718b5ba872246",
+  "runtime_sha256": "afcd19d06e459673d9faac9ae23ea853a9f62c9749103f1039f46f2f16caafa5",
+  "start": "2026-11-29T15:34:24.414189+00:00"
+}

@@ -1,0 +1,1848 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 44 items
+
+tests/test_townlet/unit/training/test_checkpoint_utils.py ..EEEEEEE..... [ 31%]
+..                                                                       [ 36%]
+tests/test_townlet/integration/test_checkpoint_substrate.py ...          [ 43%]
+tests/test_townlet/regressions/bac/test_historical_dispatch.py ......... [ 63%]
+.......                                                                  [ 79%]
+tests/test_townlet/regressions/bac/test_native_checkpoint_boundary.py .. [ 84%]
+.......                                                                  [100%]
+
+==================================== ERRORS ====================================
+_______________ ERROR at setup of test_attach_universe_metadata ________________
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+>           cache_dir.mkdir(parents=True, exist_ok=True)
+
+src/townlet/universe/compiler.py:865: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+mode = 511, parents = True, exist_ok = True
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           OSError: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/pathlib/_local.py:722: OSError
+
+The above exception was the direct cause of the following exception:
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+>               self._prepare_cache_directory(cache_dir)
+
+src/townlet/universe/compiler.py:687: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:  # pragma: no cover - defensive
+>           raise RuntimeError(f"Unable to create cache directory at {cache_dir}: {exc}") from exc
+E           RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+src/townlet/universe/compiler.py:867: RuntimeError
+
+The above exception was the direct cause of the following exception:
+
+    @pytest.fixture(scope="module")
+    def compiled_universe():
+        compiler = UniverseCompiler()
+>       return compiler.compile(Path("configs/test/model_config"), primary_level="L0_test")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_townlet/unit/training/test_checkpoint_utils.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/universe/compiler.py:266: in compile
+    compiled = self._stage_8_emit_artifact(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+                self._prepare_cache_directory(cache_dir)
+                compiled.save_to_cache(cache_path)
+            except Exception as exc:
+>               raise CompilationError(
+                    stage="Cache Write",
+                    errors=[
+                        CompilationMessage(
+                            code=ErrorCode.CACHE_WRITE_FAILED,
+                            message=f"Failed to write cache artifact: {type(exc).__name__}: {exc}",
+                            location=f"{cache_path}:1",
+                        )
+                    ],
+                    hints=["Pass --no-cache to compile without persisting an artifact."],
+                ) from exc
+E               townlet.universe.errors.CompilationError: Cache Write failed:
+E                 - [CACHE_WRITE_FAILED] /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack:1 - Failed to write cache artifact: RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+E               Hints:
+E                 • Pass --no-cache to compile without persisting an artifact.
+
+src/townlet/universe/compiler.py:690: CompilationError
+_____ ERROR at setup of test_assert_checkpoint_identity_composes_all_legs ______
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+>           cache_dir.mkdir(parents=True, exist_ok=True)
+
+src/townlet/universe/compiler.py:865: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+mode = 511, parents = True, exist_ok = True
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           OSError: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/pathlib/_local.py:722: OSError
+
+The above exception was the direct cause of the following exception:
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+>               self._prepare_cache_directory(cache_dir)
+
+src/townlet/universe/compiler.py:687: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:  # pragma: no cover - defensive
+>           raise RuntimeError(f"Unable to create cache directory at {cache_dir}: {exc}") from exc
+E           RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+src/townlet/universe/compiler.py:867: RuntimeError
+
+The above exception was the direct cause of the following exception:
+
+    @pytest.fixture(scope="module")
+    def compiled_universe():
+        compiler = UniverseCompiler()
+>       return compiler.compile(Path("configs/test/model_config"), primary_level="L0_test")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_townlet/unit/training/test_checkpoint_utils.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/universe/compiler.py:266: in compile
+    compiled = self._stage_8_emit_artifact(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+                self._prepare_cache_directory(cache_dir)
+                compiled.save_to_cache(cache_path)
+            except Exception as exc:
+>               raise CompilationError(
+                    stage="Cache Write",
+                    errors=[
+                        CompilationMessage(
+                            code=ErrorCode.CACHE_WRITE_FAILED,
+                            message=f"Failed to write cache artifact: {type(exc).__name__}: {exc}",
+                            location=f"{cache_path}:1",
+                        )
+                    ],
+                    hints=["Pass --no-cache to compile without persisting an artifact."],
+                ) from exc
+E               townlet.universe.errors.CompilationError: Cache Write failed:
+E                 - [CACHE_WRITE_FAILED] /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack:1 - Failed to write cache artifact: RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+E               Hints:
+E                 • Pass --no-cache to compile without persisting an artifact.
+
+src/townlet/universe/compiler.py:690: CompilationError
+_______ ERROR at setup of test_items_hash_none_versus_value_is_a_change ________
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+>           cache_dir.mkdir(parents=True, exist_ok=True)
+
+src/townlet/universe/compiler.py:865: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+mode = 511, parents = True, exist_ok = True
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           OSError: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/pathlib/_local.py:722: OSError
+
+The above exception was the direct cause of the following exception:
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+>               self._prepare_cache_directory(cache_dir)
+
+src/townlet/universe/compiler.py:687: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:  # pragma: no cover - defensive
+>           raise RuntimeError(f"Unable to create cache directory at {cache_dir}: {exc}") from exc
+E           RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+src/townlet/universe/compiler.py:867: RuntimeError
+
+The above exception was the direct cause of the following exception:
+
+    @pytest.fixture(scope="module")
+    def compiled_universe():
+        compiler = UniverseCompiler()
+>       return compiler.compile(Path("configs/test/model_config"), primary_level="L0_test")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_townlet/unit/training/test_checkpoint_utils.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/universe/compiler.py:266: in compile
+    compiled = self._stage_8_emit_artifact(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+                self._prepare_cache_directory(cache_dir)
+                compiled.save_to_cache(cache_path)
+            except Exception as exc:
+>               raise CompilationError(
+                    stage="Cache Write",
+                    errors=[
+                        CompilationMessage(
+                            code=ErrorCode.CACHE_WRITE_FAILED,
+                            message=f"Failed to write cache artifact: {type(exc).__name__}: {exc}",
+                            location=f"{cache_path}:1",
+                        )
+                    ],
+                    hints=["Pass --no-cache to compile without persisting an artifact."],
+                ) from exc
+E               townlet.universe.errors.CompilationError: Cache Write failed:
+E                 - [CACHE_WRITE_FAILED] /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack:1 - Failed to write cache artifact: RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+E               Hints:
+E                 • Pass --no-cache to compile without persisting an artifact.
+
+src/townlet/universe/compiler.py:690: CompilationError
+____ ERROR at setup of test_assert_checkpoint_dimensions_raises_on_mismatch ____
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+>           cache_dir.mkdir(parents=True, exist_ok=True)
+
+src/townlet/universe/compiler.py:865: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+mode = 511, parents = True, exist_ok = True
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           OSError: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/pathlib/_local.py:722: OSError
+
+The above exception was the direct cause of the following exception:
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+>               self._prepare_cache_directory(cache_dir)
+
+src/townlet/universe/compiler.py:687: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:  # pragma: no cover - defensive
+>           raise RuntimeError(f"Unable to create cache directory at {cache_dir}: {exc}") from exc
+E           RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+src/townlet/universe/compiler.py:867: RuntimeError
+
+The above exception was the direct cause of the following exception:
+
+    @pytest.fixture(scope="module")
+    def compiled_universe():
+        compiler = UniverseCompiler()
+>       return compiler.compile(Path("configs/test/model_config"), primary_level="L0_test")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_townlet/unit/training/test_checkpoint_utils.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/universe/compiler.py:266: in compile
+    compiled = self._stage_8_emit_artifact(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+                self._prepare_cache_directory(cache_dir)
+                compiled.save_to_cache(cache_path)
+            except Exception as exc:
+>               raise CompilationError(
+                    stage="Cache Write",
+                    errors=[
+                        CompilationMessage(
+                            code=ErrorCode.CACHE_WRITE_FAILED,
+                            message=f"Failed to write cache artifact: {type(exc).__name__}: {exc}",
+                            location=f"{cache_path}:1",
+                        )
+                    ],
+                    hints=["Pass --no-cache to compile without persisting an artifact."],
+                ) from exc
+E               townlet.universe.errors.CompilationError: Cache Write failed:
+E                 - [CACHE_WRITE_FAILED] /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack:1 - Failed to write cache artifact: RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+E               Hints:
+E                 • Pass --no-cache to compile without persisting an artifact.
+
+src/townlet/universe/compiler.py:690: CompilationError
+___ ERROR at setup of test_assert_checkpoint_dimensions_validates_drive_hash ___
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+>           cache_dir.mkdir(parents=True, exist_ok=True)
+
+src/townlet/universe/compiler.py:865: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+mode = 511, parents = True, exist_ok = True
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           OSError: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/pathlib/_local.py:722: OSError
+
+The above exception was the direct cause of the following exception:
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+>               self._prepare_cache_directory(cache_dir)
+
+src/townlet/universe/compiler.py:687: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:  # pragma: no cover - defensive
+>           raise RuntimeError(f"Unable to create cache directory at {cache_dir}: {exc}") from exc
+E           RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+src/townlet/universe/compiler.py:867: RuntimeError
+
+The above exception was the direct cause of the following exception:
+
+    @pytest.fixture(scope="module")
+    def compiled_universe():
+        compiler = UniverseCompiler()
+>       return compiler.compile(Path("configs/test/model_config"), primary_level="L0_test")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_townlet/unit/training/test_checkpoint_utils.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/universe/compiler.py:266: in compile
+    compiled = self._stage_8_emit_artifact(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+                self._prepare_cache_directory(cache_dir)
+                compiled.save_to_cache(cache_path)
+            except Exception as exc:
+>               raise CompilationError(
+                    stage="Cache Write",
+                    errors=[
+                        CompilationMessage(
+                            code=ErrorCode.CACHE_WRITE_FAILED,
+                            message=f"Failed to write cache artifact: {type(exc).__name__}: {exc}",
+                            location=f"{cache_path}:1",
+                        )
+                    ],
+                    hints=["Pass --no-cache to compile without persisting an artifact."],
+                ) from exc
+E               townlet.universe.errors.CompilationError: Cache Write failed:
+E                 - [CACHE_WRITE_FAILED] /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack:1 - Failed to write cache artifact: RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+E               Hints:
+E                 • Pass --no-cache to compile without persisting an artifact.
+
+src/townlet/universe/compiler.py:690: CompilationError
+_____ ERROR at setup of test_attach_universe_metadata_includes_drive_hash ______
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+>           cache_dir.mkdir(parents=True, exist_ok=True)
+
+src/townlet/universe/compiler.py:865: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+mode = 511, parents = True, exist_ok = True
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           OSError: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/pathlib/_local.py:722: OSError
+
+The above exception was the direct cause of the following exception:
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+>               self._prepare_cache_directory(cache_dir)
+
+src/townlet/universe/compiler.py:687: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:  # pragma: no cover - defensive
+>           raise RuntimeError(f"Unable to create cache directory at {cache_dir}: {exc}") from exc
+E           RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+src/townlet/universe/compiler.py:867: RuntimeError
+
+The above exception was the direct cause of the following exception:
+
+    @pytest.fixture(scope="module")
+    def compiled_universe():
+        compiler = UniverseCompiler()
+>       return compiler.compile(Path("configs/test/model_config"), primary_level="L0_test")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_townlet/unit/training/test_checkpoint_utils.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/universe/compiler.py:266: in compile
+    compiled = self._stage_8_emit_artifact(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+                self._prepare_cache_directory(cache_dir)
+                compiled.save_to_cache(cache_path)
+            except Exception as exc:
+>               raise CompilationError(
+                    stage="Cache Write",
+                    errors=[
+                        CompilationMessage(
+                            code=ErrorCode.CACHE_WRITE_FAILED,
+                            message=f"Failed to write cache artifact: {type(exc).__name__}: {exc}",
+                            location=f"{cache_path}:1",
+                        )
+                    ],
+                    hints=["Pass --no-cache to compile without persisting an artifact."],
+                ) from exc
+E               townlet.universe.errors.CompilationError: Cache Write failed:
+E                 - [CACHE_WRITE_FAILED] /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack:1 - Failed to write cache artifact: RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+E               Hints:
+E                 • Pass --no-cache to compile without persisting an artifact.
+
+src/townlet/universe/compiler.py:690: CompilationError
+_ ERROR at setup of test_assert_checkpoint_vfs_hash_rejects_missing_and_mismatch _
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+>           cache_dir.mkdir(parents=True, exist_ok=True)
+
+src/townlet/universe/compiler.py:865: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+mode = 511, parents = True, exist_ok = True
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           os.mkdir(self, mode)
+E           OSError: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/pathlib/_local.py:722: OSError
+
+The above exception was the direct cause of the following exception:
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+>               self._prepare_cache_directory(cache_dir)
+
+src/townlet/universe/compiler.py:687: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+cache_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled')
+
+    def _prepare_cache_directory(self, cache_dir: Path) -> None:
+        """Ensure the cache directory exists and is writable."""
+    
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:  # pragma: no cover - defensive
+>           raise RuntimeError(f"Unable to create cache directory at {cache_dir}: {exc}") from exc
+E           RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+
+src/townlet/universe/compiler.py:867: RuntimeError
+
+The above exception was the direct cause of the following exception:
+
+    @pytest.fixture(scope="module")
+    def compiled_universe():
+        compiler = UniverseCompiler()
+>       return compiler.compile(Path("configs/test/model_config"), primary_level="L0_test")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_townlet/unit/training/test_checkpoint_utils.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/universe/compiler.py:266: in compile
+    compiled = self._stage_8_emit_artifact(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.universe.compiler.UniverseCompiler object at 0x71bb1e069400>
+raw = RawConfigsV21(experiment=ExperimentConfig(experiment=ExperimentConfigRoot(version='1.0', experiment_name='model_config..., effect_definitions=[], max_active_effects=None), presentation=None, action_label_overrides=None, transition_rules=())
+experiment_dir = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config')
+cache_path = PosixPath('/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack')
+use_cache = True
+universe_metadata = UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L0_test', substrate_type='g...8c28fb36d9ff5eb4f6aa6e38cc66a708d8', python_version='3.13.18', torch_version='2.11.0+cu130', pydantic_version='2.13.4')
+all_levels = {'L0_test': CompiledUniverse.LevelMetadata(level_name='L0_test', bars=BarsV2Config(version='1.0', meters=[MeterConfig(...2fb78880ba641578d3479294ac895b5eb496a238c174', items_appearance_hash=None, items_appearance=None, token_advisories=())}
+compiled_vfs_profiles = CompiledVFSProfiles(global_profile=None, agent_profile=CompiledGlobalProfile(variables=[CompiledVariable(name='deficit...ormalization=None)], dependencies={'deficit_energy': (), 'time_since_last_eat': (), 'position': ()}), item_profiles={})
+compiled_effect_catalog = EffectCatalog(effects={}, max_active_effects=None, effect_name_to_id={}, effect_id_to_name={})
+vfs_evaluation_marks = {}, vfs_history_spec = {}
+brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+pack_brain_hash = 'e6d7ef1eb20c4b2b1c4a4e4faa1654895c5413e8a5cd727946bc1750b57d7f40'
+experiment_hash = 'ab47cced7ebbb5be00a33df1016cf6ec2c383feea4bf6e067ece66ec69076bfc'
+stratum_hash = '4570c2bce56a64d29752ab1ea3aa01ce42814acea8887e191c22bbfc9a4722b8'
+environment_hash = '5bb7cc822bf579c98feee559a54ea2c86cea9c37980d544f82afb4fbd3dab696'
+actions_hash = '41ca01bae7f199e8616dabdbf1f57bbbdb49a75894a048a2d989371aa1964bf2'
+items_hash = None
+variables_hash = '8e33203b3eec0dcfd705ce0c53c50ccc8d7efbdd2ba64b5ff936cddcc6a6ae8e'
+effects_hash = '131bf498310ef1fb7871b9e7d80558f4133fd3e177e9a684d4c587cc70e1f1d5'
+
+    def _stage_8_emit_artifact(
+        self,
+        raw: RawConfigsV21,
+        experiment_dir: Path,
+        cache_path: Path,
+        use_cache: bool,
+        universe_metadata: UniverseMetadata,
+        all_levels: dict[str, CompiledUniverse.LevelMetadata],
+        compiled_vfs_profiles: CompiledVFSProfiles | None,
+        compiled_effect_catalog: EffectCatalog | None,
+        vfs_evaluation_marks: dict[str, set[str]] | None,
+        vfs_history_spec: dict[str, int],
+        brain_hash: str | None,
+        pack_brain_hash: str | None,
+        experiment_hash: str,
+        stratum_hash: str,
+        environment_hash: str,
+        actions_hash: str,
+        items_hash: str | None,
+        variables_hash: str,
+        effects_hash: str | None,
+    ) -> CompiledUniverse:
+        """Stage 8 – emit the compiled artifact and persist cache."""
+        compiled = CompiledUniverse(
+            metadata=universe_metadata,
+            experiment=raw.experiment,
+            stratum=raw.stratum,
+            environment=raw.environment,
+            actions=raw.actions,
+            # PDR-0027: the EFFECTIVE base brain for the compiled level — a level's own
+            # complete brain.yaml replaces the pack brain. brain_hash above is computed
+            # from the same selection; the two must never diverge.
+            brain=raw.levels[universe_metadata.primary_level].brain or raw.brain,
+            items_catalog=raw.items,
+            presentation=raw.presentation,
+            compiled_vfs_profiles=compiled_vfs_profiles,
+            compiled_effect_catalog=compiled_effect_catalog,
+            vfs_history_spec=vfs_history_spec or None,
+            vfs_evaluation_marks=vfs_evaluation_marks,
+            experiment_dir=experiment_dir,
+            brain_hash=brain_hash,
+            pack_brain_hash=pack_brain_hash,
+            experiment_hash=experiment_hash,
+            stratum_hash=stratum_hash,
+            environment_hash=environment_hash,
+            actions_hash=actions_hash,
+            items_hash=items_hash,
+            variables_hash=variables_hash,
+            effects_hash=effects_hash,
+            all_levels=all_levels,
+        )
+        selected = universe_metadata.primary_level
+        compiled._derive_effective_run(
+            {
+                "brain": (
+                    f"level:{selected}:brain (complete replacement)" if raw.levels[selected].brain is not None else "pack:brain (inherited)"
+                ),
+                "training": f"level:{selected}:training",
+                "drive": f"level:{selected}:drive.intrinsic",
+                "capture_origin": "current authored compilation",
+            }
+        )
+    
+        if use_cache:
+            # A failed cache write fails the compile. The user asked for an artifact;
+            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
+            # invisible (a downgraded logger.warning the CLI never displayed).
+            try:
+                cache_dir = self._cache_directory_for(experiment_dir)
+                self._prepare_cache_directory(cache_dir)
+                compiled.save_to_cache(cache_path)
+            except Exception as exc:
+>               raise CompilationError(
+                    stage="Cache Write",
+                    errors=[
+                        CompilationMessage(
+                            code=ErrorCode.CACHE_WRITE_FAILED,
+                            message=f"Failed to write cache artifact: {type(exc).__name__}: {exc}",
+                            location=f"{cache_path}:1",
+                        )
+                    ],
+                    hints=["Pass --no-cache to compile without persisting an artifact."],
+                ) from exc
+E               townlet.universe.errors.CompilationError: Cache Write failed:
+E                 - [CACHE_WRITE_FAILED] /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled/universe-L0_test.msgpack:1 - Failed to write cache artifact: RuntimeError: Unable to create cache directory at /mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled: [Errno 30] Read-only file system: '/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/configs/test/model_config/.compiled'
+E               Hints:
+E                 • Pass --no-cache to compile without persisting an artifact.
+
+src/townlet/universe/compiler.py:690: CompilationError
+- generated xml file: /home/john/hamlet/runs/pw08a-review-v2-cmc1dhib/affected-01/result.xml -
+=========================== short test summary info ============================
+ERROR tests/test_townlet/unit/training/test_checkpoint_utils.py::test_attach_universe_metadata
+ERROR tests/test_townlet/unit/training/test_checkpoint_utils.py::test_assert_checkpoint_identity_composes_all_legs
+ERROR tests/test_townlet/unit/training/test_checkpoint_utils.py::test_items_hash_none_versus_value_is_a_change
+ERROR tests/test_townlet/unit/training/test_checkpoint_utils.py::test_assert_checkpoint_dimensions_raises_on_mismatch
+ERROR tests/test_townlet/unit/training/test_checkpoint_utils.py::test_assert_checkpoint_dimensions_validates_drive_hash
+ERROR tests/test_townlet/unit/training/test_checkpoint_utils.py::test_attach_universe_metadata_includes_drive_hash
+ERROR tests/test_townlet/unit/training/test_checkpoint_utils.py::test_assert_checkpoint_vfs_hash_rejects_missing_and_mismatch
+========================= 37 passed, 7 errors in 4.01s =========================

@@ -1,0 +1,45 @@
+"""Capture retry storage observations and freeze only after a clean reconciled standing suite."""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+stage = Path(__file__).resolve().parent
+root = stage.parents[1]
+area = Path("/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0")
+job = area / "standing-02"
+packet = root / "runs/pw08a-wip41-SVkNyFy9"
+candidate = "e886048c28fb36d9ff5eb4f6aa6e38cc66a708d8"
+tree = "bcf895642c870cc461c20a62296d61c5d4011c88"
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+def pin(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+with (stage / "io-samples.jsonl").open("x") as samples:
+    while True:
+        disks = [line.split() for line in Path("/proc/diskstats").read_text().splitlines()]
+        row = dict(utc_ns=time.time_ns(), diskstats={f[2]:f[3:] for f in disks if f[2] in ("sdb","nvme0n1")}, io_pressure=Path("/proc/pressure/io").read_text())
+        samples.write(json.dumps(row)+"\n")
+        samples.flush()
+        try:
+            recon = read(job / "reconciliation.json")
+            break
+        except (FileNotFoundError, json.JSONDecodeError):
+            time.sleep(15)
+
+audit = stage / "reconciled.json"
+subprocess.run([sys.executable, "-B",str(stage/"audit.py"),str(area),candidate,tree,"standing-02",str(audit)],check=True)
+assert read(audit)["rc"] == recon["rc"] == read(job/"end.json")["rc"]
+with (stage/"dispatch.json").open("x") as handle:
+    json.dump(dict(candidate=candidate, pytest_exit_code=recon["rc"],reconciliation=pin(job/"reconciliation.json"),source_audit=pin(audit), observed_end_ns=time.time_ns(),admission=pin(stage/"admission.json"),disk_observations=pin(stage/"io-samples.jsonl")),handle,indent=2)
+assert recon["rc"]==0 and not recon["failures"]
+previous = root/"docs/remediation/bac/evidence/wave35-wip-40.json"
+default = area/"default-01/reconciliation.json"
+assert pin(previous)=="5182e6bc18536eea7913c892b684c7932de708d2de65a6268c492cb55bade8ae" and pin(default)=="d874c405c029187064020e95a2c8ca19385751902f6d2e088381c3879c0492e3"
+with (stage/"freeze.log").open("xb") as log:
+    subprocess.run([sys.executable,"-B",str(packet/"stage-retry-freeze.py"),pin(previous),pin(default),pin(job/"reconciliation.json")],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)

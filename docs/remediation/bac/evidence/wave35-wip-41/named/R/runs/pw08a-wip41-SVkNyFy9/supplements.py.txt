@@ -1,0 +1,106 @@
+"""Bind supplemental experiment references while keeping historical dependency dispositions attached to their actual trees."""
+from packet import *
+from functools import lru_cache
+
+@lru_cache(maxsize=1)
+def retained():
+    catalog=read(chain)["entries"]
+    lookup={}
+    for row in reversed(catalog):
+        pointer=row.get("selection_plan")
+        if not pointer:continue
+        f=r/pointer["path"]
+        assert digest(f)==pointer["sha256"]
+        for h,obj in read(f).get("objects",{}).items():
+            if isinstance(obj,dict) and obj.get("path") and "bytes" in obj:
+                lookup.setdefault(h,dict(path=obj["path"],bytes=obj["bytes"]))
+    return lookup
+
+def retain_closure(endpoint, *, expand_prior=False):
+    """Follow absolute producing paths and checked hashes from run and supplier JSON records."""
+    index=retained();todo=[dict(path=str(endpoint),sha256=digest(endpoint),bytes=endpoint.stat().st_size)]
+    aliases={};visited=set()
+    while todo:
+        rr=todo.pop();original=Path(rr["path"]);h=rr["sha256"]
+        key=(str(original),h)
+        if key in aliases:continue
+        prior=index.get(h)
+        if original.is_file() and digest(original)==h:
+            actual=checked(rr)
+        elif prior:
+            actual=r/prior["path"]
+        elif original.is_relative_to(r/"runs/pw08a-owner-7U41hv7x/source"):
+            relative=original.relative_to(r/"runs/pw08a-owner-7U41hv7x/source")
+            choices=[directory/relative for directory in (former_source,source)]
+            actual=next((p for p in choices if p.is_file() and digest(p)==h),None)
+            if actual is None:raise ValueError(f"owner source missing from both detached candidate checkouts: {rr}")
+        else:
+            raise ValueError(f"missing authenticated original or retained target: {rr}")
+        assert actual.stat().st_size==rr["bytes"] and digest(actual)==h
+        artifact=actual
+        if prior:
+            artifact=r/prior["path"];assert artifact.stat().st_size==rr["bytes"] and digest(artifact)==h
+        elif actual.is_relative_to(source) and (r/actual.relative_to(source)).is_file() and digest(r/actual.relative_to(source))==h:
+            artifact=r/actual.relative_to(source)
+        if not artifact.is_relative_to(r) or artifact in {chain,chain.parent.parent/"STATUS.md",chain.parent.parent/"acceptance-ledger.json",chain.parent.parent/"EVIDENCE-INDEX.md"}:
+            dest=w/"evidence-management"/"external"/h/artifact.name;dest.parent.mkdir(exist_ok=True,parents=True)
+            if not dest.exists():cp(artifact,dest)
+            assert digest(dest)==h;artifact=dest
+        aliases[key]=dict(producing_path=str(original),authenticated_from=str(actual),retained=ref(artifact))
+        if h in visited:continue
+        visited.add(h)
+        # Historical archive manifests and selection plans authenticate their declared publication scope.
+        # Their interval inventory can include unrelated packages; the explicit dependency receipts select the relevant findings.
+        if original.suffix==".json" and not original.is_relative_to(chain.parent) and original.name != "preparation.json" and (expand_prior or prior is None):
+            todo.extend(links(read(actual)))
+    return list(aliases.values())
+
+def dependency_components(tip, plan):
+    manifest=r/tip["manifest"]["path"]
+    assert digest(manifest)==tip["manifest"]["sha256"]
+    qualifier=next(c for c in plan["required_components"] if c["path"].endswith("/application-review.json"))
+    qual_artifact=r/plan["objects"][qualifier["sha256"]]["path"]
+    assert digest(qual_artifact)==qualifier["sha256"]
+    return [component("pw07-predecessor",
+      "The preceding ef600 PW07 bounded qualification, as dependency evidence only. No standing or static gate transfer.",
+      [manifest,qual_artifact],former_tree)]
+
+
+def supplemental():
+    gate_input=stage/"r190-gates-pin.json"
+    gate_pins=read(gate_input)
+    assert gate_pins["candidate_tree"]==product and gate_pins["manifest_sha256"]==digest(mp)
+    files=[gate_input]
+    origins=[]
+    for field in ("static","default","standing"):
+        p=checked(gate_pins[field])
+        doc=read(p)
+        assert doc["manifest_sha256"]==digest(mp)
+        if field=="static":
+            assert doc["passed"] is True and len(doc["rows"])==6 and all(item["returncode"]==0 for item in doc["rows"])
+        else:
+            assert doc["rc"]==0 and doc["tracked_source_match"] is True and not doc["failures"] and doc["counts"]["passed"]>0
+            if field=="default":
+                assert doc["coverage"]["percent_covered"]>=70
+            end=read(p.parent/"end.json")
+            assert digest(p.parent/"end.json")==doc["receipt_sha256"] and end["manifest_sha256"]==digest(mp)
+            for name,h in end["artifacts"].items():
+                assert digest(p.parent/name)==h,(field,name)
+        for x in sorted(p.parent.iterdir()):
+            if x.is_symlink() or not x.is_file():
+                continue
+            h=digest(x)
+            preserved=w/"evidence-management"/"external"/h/x.name
+            preserved.parent.mkdir(exist_ok=True,parents=True)
+            if not preserved.exists():
+                cp(x,preserved)
+            assert digest(preserved)==h
+            files.append(preserved)
+            origins.append(dict(producing_path=str(x),retained=ref(preserved)))
+    for x in gate_pins.get("additional_inputs",[]):
+        path_=checked(x)
+        refs=retain_closure(path_)
+        origins.extend(refs)
+        files.extend(path(row["retained"]) for row in refs)
+    return component("authenticated-gates","Six fresh static checks and fresh standing and default CPU suites on the repaired R190 product.",
+        files,product,external_originals=origins)

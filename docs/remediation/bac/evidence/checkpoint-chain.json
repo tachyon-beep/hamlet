@@ -6,7 +6,7 @@
     "sha256": "778eb89176aced5619cb4978bca1585b79d574676967674be800c64770056129"
   },
   "chain_semantics": "Natural publication-label order; links authenticate exact checkpoint bytes, not inferred Git ancestry or current-source equivalence. Missing wave labels are not synthesized.",
-  "current_local_candidate": "7d73e046096926a8b992040b49c94aedaf52f194",
+  "current_local_candidate": "bcf895642c870cc461c20a62296d61c5d4011c88",
   "entries": [
     {
       "artifact_checks": {
@@ -2591,14 +2591,54 @@
         "sha256": "b1930194a938d9b72f606c6fe06dcd00c15a515a677ed1d28214c4a475abf04d"
       },
       "publication": "Local evidence record. Remote status recorded separately."
+    },
+    {
+      "id": "wave35-wip-41",
+      "manifest": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-41.json",
+        "bytes": 319655,
+        "sha256": "36b90bd95e79ada83ab8f2c3e41305546a660363d69d3b99496792e9bb1fb881"
+      },
+      "previous_record": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-40.json",
+        "sha256": "5182e6bc18536eea7913c892b684c7932de708d2de65a6268c492cb55bade8ae"
+      },
+      "previous_catalog_entry": "wave35-wip-40",
+      "identity": {
+        "evidence_base_commit": "e886048c28fb36d9ff5eb4f6aa6e38cc66a708d8",
+        "evidence_candidate_tree": "bcf895642c870cc461c20a62296d61c5d4011c88",
+        "execution_subtrees": {
+          ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+          "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+          "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+          "src": "ebba722d322d3163a98d5218c0160c630a46da20",
+          "tests": "9cc20c56397ff6fe9e8070a207262da77b1bd57b"
+        }
+      },
+      "status": "PW08a QUALIFY. WIP41 evidence publication.",
+      "packet": "The repaired candidate\u2019s first standing attempt retained two recording-writer deadline failures despite eventual disk publication. The complete standing retry used disk-backed NVMe temporary storage with the same tests and five-second assertions. The held candidate passed the four original acceptance cases. Independent review reproduced false runtime admission and a nonnative return. Six receiver fault cases on that candidate failed as expected, with one passing control. The repaired candidate passed all four acceptance cases. Independent review verified real receiving-owner registration, foreign and stale capability refusal, late-world atomicity and ordinary shared-parent controls.",
+      "round": 190,
+      "receipt_pointer": "#/receipt",
+      "package_accounting": {
+        "qualified": 36,
+        "remaining": 30,
+        "total": 66
+      },
+      "qualified_progress": "36 qualified / 30 remaining / 66 original packages",
+      "selection_plan": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-41/selection-plan.json",
+        "bytes": 324985,
+        "sha256": "5453e5fb259a23ab23c5d53f0d42f11f0a60dab2d87d20e85fa99881929bc55f"
+      },
+      "publication": "Local evidence record. Remote status recorded separately."
     }
   ],
   "latest_verified_remote_publication_at_assembly": "wave35-wip-28",
   "current_checkpoint": {
-    "path": "docs/remediation/bac/evidence/wave35-wip-40.json",
-    "bytes": 357938,
-    "sha256": "5182e6bc18536eea7913c892b684c7932de708d2de65a6268c492cb55bade8ae",
-    "candidate_tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+    "path": "docs/remediation/bac/evidence/wave35-wip-41.json",
+    "bytes": 319655,
+    "sha256": "36b90bd95e79ada83ab8f2c3e41305546a660363d69d3b99496792e9bb1fb881",
+    "candidate_tree": "bcf895642c870cc461c20a62296d61c5d4011c88",
     "publication": "Local evidence record. Remote status recorded separately."
   },
   "latest_verified_remote_commit_at_assembly": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d"

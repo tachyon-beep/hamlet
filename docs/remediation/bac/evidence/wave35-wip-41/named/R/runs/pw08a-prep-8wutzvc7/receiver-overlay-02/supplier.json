@@ -1,0 +1,62 @@
+{
+  "scope": "Actual shared native DemoRunner restore, validate_restore_receiver at entry to retained runtime overlay, before entering the public child.prepare_restore. The overlay is active and receiver idle. No permission for public-call reentry is inferred.",
+  "source_commit": "8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4",
+  "witness": {
+    "observed": [
+      [
+        "PREPARING",
+        "prepare"
+      ]
+    ],
+    "pid": 5,
+    "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+    "runtime_source": "townlet.config.exploration_policy"
+  },
+  "files": [
+    {
+      "path": "/home/john/hamlet/runs/pw08a-prep-8wutzvc7/receiver-overlay-02/trace.json",
+      "bytes": 183,
+      "sha256": "15fcf82f8119407d15824f228c9835e0ad6c7e5dfee3819d48d044cc49d5a614"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-prep-8wutzvc7/receiver-overlay-02/result.xml",
+      "bytes": 339,
+      "sha256": "143a67088478f4ff1286d2cf1236ab354e8d1ef000ed182abeb350ec9150f699"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-prep-8wutzvc7/receiver-overlay-02/ordinary-boundary.json",
+      "bytes": 2146,
+      "sha256": "be4dee8fef75f279f68230cdf4eca29942d08f194f366f32cf93600372176267"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-prep-8wutzvc7/receiver-overlay-02/test_overlay.py",
+      "bytes": 1274,
+      "sha256": "ffe19026b0a16df6ba1726330b67da156a51c7308bd001bcf8102f0ec20b16bd"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/test_parent_route.py",
+      "bytes": 4951,
+      "sha256": "87e08c0d6eaccec974b68bf3ba14718bafca492bf73179dfee47e5ebd3210efc"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/environment/restore_attempt.py",
+      "bytes": 18719,
+      "sha256": "540e07c823ff8a3346080b2bf671cbbe83fa178390ea3934001650f1cb0092bd"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/config/exploration_policy.py",
+      "bytes": 73540,
+      "sha256": "f111081c3e4268017f5facf052f11fb7f7eb1aab70974689dd4010fe7cd36050"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/exploration/parent_custody.py",
+      "bytes": 14083,
+      "sha256": "ecf1bf8e339eedd05ec6b2e51ea37cd79779018c7fa7ec3fef3d525dafefc8f8"
+    }
+  ],
+  "prior_harness_failure": {
+    "path": "/home/john/hamlet/runs/pw08a-prep-8wutzvc7/receiver-overlay-01/result.xml",
+    "bytes": 2260,
+    "sha256": "164c58ea507bbc2628989877866da513210f22d1142d5bae9642ae768a1cc1d6"
+  }
+}

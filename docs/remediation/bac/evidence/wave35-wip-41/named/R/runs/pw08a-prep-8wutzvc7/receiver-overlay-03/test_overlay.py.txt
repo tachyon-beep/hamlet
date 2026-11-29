@@ -1,0 +1,30 @@
+from contextlib import contextmanager
+from pathlib import Path
+import json, hashlib, os
+from test_parent_route import test_ordinary_runner_boundaries as exercise
+from townlet.environment.restore_attempt import WorldRestoreAttempt
+from townlet.config.exploration_policy import ExplorationRuntime
+
+def test_owner_authentication_inside_real_prepare_overlay(monkeypatch, tmp_path):
+    import townlet
+    assert Path(townlet.__file__).resolve()==Path.cwd()/"src/townlet/__init__.py"
+    import townlet.environment.restore_attempt as producer
+    assert Path(producer.__file__).resolve()==Path.cwd()/"src/townlet/environment/restore_attempt.py"
+    original = WorldRestoreAttempt._retained
+    seen = []
+    @contextmanager
+    def observe(self, record, operation):
+        with original(self, record, operation):
+            if operation == 'prepare' and record.profile == 'runtime':
+                child = record.child
+                assert type(child) is ExplorationRuntime
+                assert record.overlay_active and record.stage == 'PREPARING'
+                child.validate_restore_receiver(curiosity_owner=record.env._world_role_owners['curiosity'])
+                seen.append((record.stage, operation))
+            yield
+    monkeypatch.setattr(WorldRestoreAttempt, '_retained', observe)
+    exercise(tmp_path)
+    assert seen
+    f = Path(__file__).parent / 'trace.json'
+    with f.open('x') as out:
+        json.dump(dict(observed=seen, pid=os.getpid(), cwd=os.getcwd(), runtime_source=ExplorationRuntime.__module__), out)

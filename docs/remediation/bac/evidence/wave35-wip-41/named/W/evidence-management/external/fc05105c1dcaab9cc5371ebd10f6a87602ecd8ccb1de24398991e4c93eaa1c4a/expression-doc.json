@@ -1,0 +1,13 @@
+{
+  "args": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/.venv/bin/python",
+    "scripts/gen_expression_functions_doc.py",
+    "--check"
+  ],
+  "end": "2026-11-29T14:49:57.761990+00:00",
+  "log_sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf",
+  "pid": 3573960,
+  "prior_recipe_sha256": "7989556f1d5ae397e356cb0ecf773669cf5b73fe92bc8ad2bfb37b5baad46e38",
+  "returncode": 0,
+  "start": "2026-11-29T14:49:52.730589+00:00"
+}

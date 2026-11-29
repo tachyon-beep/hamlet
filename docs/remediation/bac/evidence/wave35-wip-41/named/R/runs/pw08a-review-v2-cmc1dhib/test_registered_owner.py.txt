@@ -1,0 +1,33 @@
+from dataclasses import replace
+
+import pytest
+from tests.test_townlet.regressions.bac import test_pw_checkpoint_consumer as f
+from tests.test_townlet.regressions.bac.test_pw_checkpoint_consumer import compiled as compiled
+
+@pytest.mark.parametrize("mode",("initial","initialize_private"))
+def test_real_handle_from_other_receiver_remains_with_its_owner(compiled,monkeypatch,mode):
+    donor=f.make_parent(compiled,"icm","per_world")
+    receiver=f.make_parent(compiled,"icm","per_world")
+    source=f.make_parent(compiled,"icm","shared")
+    donor_state=donor.runtime.checkpoint_state()
+    receiver_state=receiver.runtime.checkpoint_state()
+    dest=f._target(receiver,accepted=None)
+    if mode=="initial":
+        payload=receiver_state
+        policy=None
+        operation="prepare_restore"
+    else:
+        payload=source.runtime.checkpoint_state()
+        policy="clone_learned_archive_pending"
+        operation="prepare_private_initialization"
+    foreign=f._prepare(donor_state,f._target(donor,accepted=None),mode="initial",conversion=None)
+    outcome=donor.runtime.restore_installation_outcome(prepared=foreign)
+    with monkeypatch.context() as adjust:
+        adjust.setattr(receiver.runtime,operation,lambda **kwargs: foreign)
+        with pytest.raises(ValueError,match="foreign or consumed"):
+            f._prepare(payload,dest,mode=mode,conversion=policy)
+    assert donor.runtime.restore_installation_outcome(prepared=foreign) is outcome
+    donor.runtime.install_restore(prepared=foreign)
+    with pytest.raises(ValueError,match="foreign or consumed"):
+        donor.runtime.install_restore(prepared=foreign)
+    f.equal(receiver.runtime.checkpoint_state(),receiver_state)

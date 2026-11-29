@@ -1,0 +1,80 @@
+from pathlib import Path
+import hashlib,json,os,subprocess,sys,time
+
+d=Path(__file__).resolve().parent
+source=d/"source"
+base=Path("/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/candidate.json")
+executable=base.parent/"source/.venv/bin/python"
+probe=d.parent/"t18e-owner-v0xscfhz"
+ck="src/townlet/training/checkpoint_utils.py"
+test="tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py"
+
+def ref(path):
+    with path.open("rb") as f:
+        return dict(path=str(path),bytes=path.stat().st_size,sha256=hashlib.file_digest(f,"sha256").hexdigest())
+
+def git(*args):
+    return subprocess.check_output(["git",*args],cwd=source,text=True).strip()
+
+def inventory():
+    m=json.loads(base.read_bytes())
+    manifest={}
+    for purpose in ("source_files","configs","artifacts"):
+        entries={}
+        for path,digest in m[purpose].items():
+            entries[path]=ref(source/path)["sha256"]
+            assert path==ck or entries[path]==digest,path
+        manifest[purpose]=entries
+    manifest["source_files"][test]=ref(source/test)["sha256"]
+    assert git("status","--porcelain","--untracked-files=no")==""
+    pairs={line.split("\t",1)[1]:line.split()[2] for line in git("ls-tree","-r","HEAD").splitlines()}
+    for purpose in ("source_files","configs","artifacts"):
+        for path in manifest[purpose]:
+            b=(source/path).read_bytes()
+            encoded=b"blob "+str(len(b)).encode()+b"\0"+b
+            assert hashlib.sha1(encoded).hexdigest()==pairs[path],path
+    manifest.update(candidate_sha=git("rev-parse","HEAD"),base_commit="8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4",
+                    candidate_tree=git("rev-parse","HEAD^{tree}"),source=str(source),base_manifest=ref(base),
+                    environment=dict(python=str(executable),project_import_path=str(source/"src")))
+    return manifest
+
+def write(path, data):
+    with path.open("x") as f:
+        json.dump(data,f,indent=2,sort_keys=True);f.write("\n")
+
+def run():
+    m=inventory()
+    candidate=d/"candidate-03.json"
+    if not candidate.exists():
+        write(candidate,m)
+    else:
+        assert json.loads(candidate.read_bytes())==m
+    group=sys.argv[1]
+    out=d/group
+    out.mkdir()
+    args=sys.argv[2:] or [test]
+    command=[str(executable),"-B","-m","pytest","--no-cov","-p","no:cacheprovider","-p","pw05_probe","-c",str(source/"pyproject.toml"),"--rootdir",str(source),"--import-mode=importlib",
+             "-q","--basetemp="+str(out/"tmp"),"--junitxml="+str(out/"result.xml"),*args]
+    env=dict(CUDA_VISIBLE_DEVICES="",OMP_NUM_THREADS="1",MKL_NUM_THREADS="1",OPENBLAS_NUM_THREADS="1",PYTHONDONTWRITEBYTECODE="1",
+             PYTHONPATH=os.pathsep.join(map(str,[source/"src",source,probe])),RECEIPT=str(out/"pytest"),
+             HYPOTHESIS_STORAGE_DIRECTORY=str(out/"hypothesis"))
+    start=time.time_ns()
+    with (out/"log").open("xb") as log:
+        proc=subprocess.Popen(command,cwd=source,env=dict(os.environ,**env),stdout=log,stderr=subprocess.STDOUT)
+        code=proc.wait()
+    end=time.time_ns()
+    assert inventory()==m
+    paths={k:h for group in ("source_files","configs","artifacts") for k,h in m[group].items()}
+    imported={}
+    for name,path in json.loads((out/"pytest.imports.json").read_bytes()).items():
+        path=Path(path)
+        assert ref(path)["sha256"]==paths[str(path.relative_to(source))],name
+        imported[name]=path
+    assert json.loads((out/"pytest.process.json").read_bytes())["pid"]==proc.pid
+    write(out/"run.json",dict(candidate=ref(candidate),candidate_sha=m["candidate_sha"],candidate_tree=m["candidate_tree"],
+          command=command,cwd=str(source),environment=env,started_ns=start,ended_ns=end,pid=proc.pid,returncode=code,
+          protected_paths=len(paths),bound_imports=len(imported),outputs=[ref(out/p) for p in ("log","result.xml","pytest.process.json","pytest.imports.json")]))
+    return code
+
+if __name__=="__main__":
+    sys.exit(run())

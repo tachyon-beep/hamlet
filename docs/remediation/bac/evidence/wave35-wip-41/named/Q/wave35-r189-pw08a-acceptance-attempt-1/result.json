@@ -1,0 +1,37 @@
+{
+  "base_commit": "dd6f0898457ee15370a6306fbe5c2cd9bb0537b3",
+  "candidate_tree": "0614ff19f904dc94a4352c32b2e34469dbd9fe6e",
+  "command": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-9whocrgL/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw08a-r189-b_4jp05a/pytest-tmp",
+    "--junitxml=/home/john/hamlet/runs/pw08a-r189-b_4jp05a/qualification/wave35-r189-pw08a-acceptance-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_preserves_current_shared_native_roundtrip",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_scoped_payload_preparation_validates_before_install",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_refuses_malformed_last_world_atomically"
+  ],
+  "counts": {
+    "error": 0,
+    "failure": 0,
+    "passed": 4,
+    "skipped": 0
+  },
+  "ended_at": "2026-11-29T14:46:42.943899+00:00",
+  "exit_code": 0,
+  "junit_sha256": "04e87cd169c1897542ce18c614767c7f628737b6649482d42b2a34711a906e3a",
+  "log_sha256": "7b8e64c6b766c33a5bec33c4f6839815989a370b90215eb6867e51602560da7e",
+  "manifest_sha256": "08fe19c34ab1d7568cad2e00c82946baac12c5ec6c1fc291958aa056b8cd03a9",
+  "seconds": 77.011934958864,
+  "started_at": "2026-11-29T14:45:25.931947+00:00",
+  "status": "PASSED"
+}

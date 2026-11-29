@@ -1,0 +1,36 @@
+{
+  "pid": 31,
+  "ppid": 2,
+  "birth_ticks": "140051412",
+  "tree": "bcf895642c870cc461c20a62296d61c5d4011c88",
+  "source_paths": {
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/src/townlet/__init__.py": "802316b1b3acf1050d09751438d90c55ea11466a35a233fbbd2c1574c89ff80b",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/src/townlet/training/checkpoint_utils.py": "d510e4e164cc8f4ef8d663d9508233439c4ce79338bd11bf2920163b2c4c5e04",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/src/townlet/config/exploration_policy.py": "f111081c3e4268017f5facf052f11fb7f7eb1aab70974689dd4010fe7cd36050",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/src/townlet/environment/restore_attempt.py": "540e07c823ff8a3346080b2bf671cbbe83fa178390ea3934001650f1cb0092bd",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/src/townlet/demo/runner.py": "9fb96782ff7bfaba26cb0ec395c0ebec6d2d10699fd5c19c531150d3092c030c"
+  },
+  "python": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/.venv/bin/python",
+  "torch": "2.11.0+cu130",
+  "threads": 1,
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source",
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/source/.venv/lib/python3.13/site-packages/pytest/__main__.py",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw08a-r190-t8t70qpu/pytest-tmp",
+    "--junitxml=/home/john/hamlet/runs/pw08a-r190-t8t70qpu/qualification/wave35-r190-pw08a-acceptance-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_preserves_current_shared_native_roundtrip",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_scoped_payload_preparation_validates_before_install",
+    "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_refuses_malformed_last_world_atomically"
+  ],
+  "passed_exit": 0,
+  "collected": 4
+}

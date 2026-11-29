@@ -1,0 +1,66 @@
+{
+  "bound_imports": 180,
+  "candidate": {
+    "bytes": 223998,
+    "path": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/candidate.json",
+    "sha256": "9717d8bfe0d063d246a29554de625c9d54e77b733fea3020039b2d838a368bdd"
+  },
+  "candidate_sha": "837713dc6950a65bcf4a054e4808e6d919bd937e",
+  "candidate_tree": "926d7f15ad408326f9ecd60bf3e2fb642414124f",
+  "command": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/bin/python",
+    "-B",
+    "-m",
+    "pytest",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "pw05_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw08a-owner-7U41hv7x/affected/tmp",
+    "--junitxml=/home/john/hamlet/runs/pw08a-owner-7U41hv7x/affected/result.xml",
+    "tests/test_townlet/unit/training/test_checkpoint_utils.py",
+    "tests/test_townlet/integration/test_checkpoint_substrate.py",
+    "tests/test_townlet/regressions/bac/test_historical_dispatch.py",
+    "tests/test_townlet/regressions/bac/test_native_checkpoint_boundary.py"
+  ],
+  "cwd": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/source",
+  "ended_ns": 1795962659671737226,
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "HYPOTHESIS_STORAGE_DIRECTORY": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/affected/hypothesis",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/source/src:/home/john/hamlet/runs/pw08a-owner-7U41hv7x/source:/home/john/hamlet/runs/t18e-owner-v0xscfhz",
+    "RECEIPT": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/affected/pytest"
+  },
+  "outputs": [
+    {
+      "bytes": 1376,
+      "path": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/affected/log",
+      "sha256": "5aa9e813b38b7af45456a634776732cf7d68264b0e62012c21b0aaf911747f48"
+    },
+    {
+      "bytes": 7259,
+      "path": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/affected/result.xml",
+      "sha256": "9341cdbc2f3e9ac009d91c91bd697061c08128c5b0c9e38152abba0acb96db0e"
+    },
+    {
+      "bytes": 2023,
+      "path": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/affected/pytest.process.json",
+      "sha256": "a535fcc370025301c057b37d67237b04fab09c92a8553a2f1d31557f2ea15593"
+    },
+    {
+      "bytes": 22496,
+      "path": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/affected/pytest.imports.json",
+      "sha256": "f289a5b40dc413c3096f88f41daf463e2a51a3a4e06f1b8c17e2bbf955466944"
+    }
+  ],
+  "pid": 28,
+  "protected_paths": 1681,
+  "returncode": 0,
+  "started_ns": 1795962653012755200
+}

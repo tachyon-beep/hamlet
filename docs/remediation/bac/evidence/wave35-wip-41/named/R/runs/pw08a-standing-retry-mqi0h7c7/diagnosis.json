@@ -1,0 +1,95 @@
+{
+  "files": [
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/REPORT.md",
+      "bytes": 5314,
+      "sha256": "05eda5361c542fd9b367aabde5ebed913e68a10e5ad270218bb9af924086bffb"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/diagnose.py",
+      "bytes": 4435,
+      "sha256": "e0e71202aab749e9a9730dacac63f3362fc40d737c05b79e275edf923fd401c9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observations.json",
+      "bytes": 19833,
+      "sha256": "e0499afaf489a8e45c541660dfce6b4560b4317c76a98c645b2dff2ca4e1c22e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_immediate_shutdown_drains0/demo.db",
+      "bytes": 53248,
+      "sha256": "cefa9bf0bec2bc3760257bacea3a34f22f53b2454dd99dbdb4e3289c00cb9caf"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_immediate_shutdown_drains0/demo.db.recordings.sqlite3",
+      "bytes": 20480,
+      "sha256": "eeccdec19249a0556235ae4fdc95b2d6ab0c123ee940d860c6463348ce710a59"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_immediate_shutdown_drains0/recordings/.recording-generations/fbb69d9f803849128cb3fc5891e42329/episode_000007.msgpack.lz4",
+      "bytes": 426,
+      "sha256": "918932677884904ca7aa377e46e9935847377f2d7b0e076f373bc7b8cfcf6757"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_immediate_shutdown_drains0/recordings/.townlet-legacy-recording.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_immediate_shutdown_drains0/recordings/episode_000007.msgpack.lz4",
+      "bytes": 426,
+      "sha256": "918932677884904ca7aa377e46e9935847377f2d7b0e076f373bc7b8cfcf6757"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_naturally_timed_recording0/demo.db",
+      "bytes": 53248,
+      "sha256": "38a124a2200a07f956b95b5586f035813191bde7deefdb877858c910d17086b3"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_naturally_timed_recording0/demo.db.recordings.sqlite3",
+      "bytes": 20480,
+      "sha256": "40962c161b610cee9b19325d8b7c8bde4037590fc455d8edf09cf3350cb0401b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_naturally_timed_recording0/recordings/.recording-generations/84c717598e3a466792b26dae1140bbb8/episode_000007.msgpack.lz4",
+      "bytes": 426,
+      "sha256": "918932677884904ca7aa377e46e9935847377f2d7b0e076f373bc7b8cfcf6757"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_naturally_timed_recording0/recordings/.townlet-legacy-recording.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_naturally_timed_recording0/recordings/episode_000007.msgpack.lz4",
+      "bytes": 426,
+      "sha256": "918932677884904ca7aa377e46e9935847377f2d7b0e076f373bc7b8cfcf6757"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_shutdown_fences_concurren0/demo.db",
+      "bytes": 53248,
+      "sha256": "f37df20b1a9e9c9824fccb2b749ac81e41fbaa2b28ed3180dd0b2432e62eeebc"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_shutdown_fences_concurren0/demo.db.recordings.sqlite3",
+      "bytes": 20480,
+      "sha256": "0aee48bc910203018ab3e3f8086dd72dd0be9c7b91a1e9f8d50df448f60afd7c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_shutdown_fences_concurren0/recordings/.recording-generations/e272fb45a3db48fd8cb62755e903d425/episode_000007.msgpack.lz4",
+      "bytes": 426,
+      "sha256": "918932677884904ca7aa377e46e9935847377f2d7b0e076f373bc7b8cfcf6757"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_shutdown_fences_concurren0/recordings/.townlet-legacy-recording.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw08a-standing-diagnostic-1VPwpCM0/observed/popen-gw1/test_shutdown_fences_concurren0/recordings/episode_000007.msgpack.lz4",
+      "bytes": 426,
+      "sha256": "918932677884904ca7aa377e46e9935847377f2d7b0e076f373bc7b8cfcf6757"
+    }
+  ],
+  "scope": "Independent deadline-failure investigation. Both successful eventual recording transactions and the failed suite remain part of the checkpoint."
+}

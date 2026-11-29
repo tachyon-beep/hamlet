@@ -1,5 +1,9 @@
 # BAC evidence index
 
+## WIP41 on Nyx
+
+**PW08a is qualified.** The repaired candidate’s first standing attempt retained two recording-writer deadline failures despite eventual disk publication. The complete standing retry used disk-backed NVMe temporary storage with the same tests and five-second assertions. The held candidate passed the four original acceptance cases. Independent review reproduced false runtime admission and a nonnative return. Six receiver fault cases on that candidate failed as expected, with one passing control. The repaired candidate passed all four acceptance cases. Independent review verified real receiving-owner registration, foreign and stale capability refusal, late-world atomicity and ordinary shared-parent controls. BAC has qualified 36 of 66 original packages. [WIP41 record](evidence/wave35-wip-41.json) · [Terminal receipt](evidence/wave35-wip-41/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-41/selection-plan.json)
+
 ## WIP40 on Nyx
 
 **T18e is qualified.** The independent review verified all five provider families, phase-specific native inputs, once-only scaling, terminal masking and replay retention. The two named regressions passed all 18 parameter cases. BAC has qualified 35 of 66 original packages. [WIP40 record](evidence/wave35-wip-40.json) · [Terminal receipt](evidence/wave35-wip-40/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-40/selection-plan.json)

@@ -1,0 +1,200 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /home/john/hamlet/runs/pw08a-owner-7U41hv7x/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 6 items
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py .FFFFF [100%]
+
+=================================== FAILURES ===================================
+___________ test_scoped_payload_preparation_validates_before_install ___________
+
+compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+
+    def test_scoped_payload_preparation_validates_before_install(compiled: Any) -> None:
+        rig = make_parent(compiled, "icm", "per_world")
+        other = make_parent(compiled, "icm", "per_world")
+        shared = make_parent(compiled, "icm", "shared")
+        rig.enter()
+        before = rig.runtime.checkpoint_state()
+>       target = _target(rig, accepted=rig.record.accepted)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:110: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+rig = ParentFixture(env=<townlet.environment.vectorized_env.VectorizedHamletEnv object at 0x7ba266a8afd0>, population=<townl...ect at 0x7ba266a8afd0>, _generation=0, _payload=mappingproxy({'release_kind': 'bootstrap', 'next_batch_episode': 0}))))
+
+    def _target(rig: Any, *, accepted: Any) -> Any:
+        bank = rig.runtime._bank
+>       return checkpoint_utils.ScopedCuriosityRestoreTarget(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            descriptor=bank.descriptor,
+            runtime=rig.runtime,
+            curiosity_owner=bank,
+            accepted=accepted,
+            parent_restore=None,
+            validate_parent_restore=None,
+        )
+E       AttributeError: module 'townlet.training.checkpoint_utils' has no attribute 'ScopedCuriosityRestoreTarget'
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:27: AttributeError
+___ test_staged_consumer_refuses_malformed_last_world_atomically[optimizer] ____
+
+compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+temporal_compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+defect = 'optimizer'
+
+    @pytest.mark.parametrize("defect", ("optimizer", "tail"))
+    def test_staged_consumer_refuses_malformed_last_world_atomically(compiled: Any, temporal_compiled: Any, defect: str) -> None:
+        selected = temporal_compiled.get_level(temporal_compiled.metadata.primary_level)
+        training = selected.training.model_dump()
+        training["replay_buffer"]["batch_size"] = 2
+        template = policy(compiled, "icm", "per_world", "paced_fifo")
+        options = BaCOptions.model_validate(template.to_dict()["authored_parameters"]["bac_options"])
+        drive = IntrinsicStrategyConfig(strategy="icm", base_weight=0.25, apply_modifiers=[])
+        paced = resolve_exploration_policy(drive, TrainingV2Config.model_validate(training), options)
+        rig = make_parent(temporal_compiled, "icm", "per_world", selected_policy=paced)
+        rig.enter()
+        for _ in range(3):
+            rig.population.step_population(rig.env)
+        before = rig.runtime.checkpoint_state()
+>       target = _target(rig, accepted=rig.record.accepted)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:153: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+rig = ParentFixture(env=<townlet.environment.vectorized_env.VectorizedHamletEnv object at 0x7ba27f6347d0>, population=<townl...ect at 0x7ba27f6347d0>, _generation=0, _payload=mappingproxy({'release_kind': 'bootstrap', 'next_batch_episode': 0}))))
+
+    def _target(rig: Any, *, accepted: Any) -> Any:
+        bank = rig.runtime._bank
+>       return checkpoint_utils.ScopedCuriosityRestoreTarget(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            descriptor=bank.descriptor,
+            runtime=rig.runtime,
+            curiosity_owner=bank,
+            accepted=accepted,
+            parent_restore=None,
+            validate_parent_restore=None,
+        )
+E       AttributeError: module 'townlet.training.checkpoint_utils' has no attribute 'ScopedCuriosityRestoreTarget'
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:27: AttributeError
+______ test_staged_consumer_refuses_malformed_last_world_atomically[tail] ______
+
+compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+temporal_compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Reference Model Pack', schema_version='1.0', primary_level='...level:L0_demo:training', 'drive': 'level:L0_demo:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+defect = 'tail'
+
+    @pytest.mark.parametrize("defect", ("optimizer", "tail"))
+    def test_staged_consumer_refuses_malformed_last_world_atomically(compiled: Any, temporal_compiled: Any, defect: str) -> None:
+        selected = temporal_compiled.get_level(temporal_compiled.metadata.primary_level)
+        training = selected.training.model_dump()
+        training["replay_buffer"]["batch_size"] = 2
+        template = policy(compiled, "icm", "per_world", "paced_fifo")
+        options = BaCOptions.model_validate(template.to_dict()["authored_parameters"]["bac_options"])
+        drive = IntrinsicStrategyConfig(strategy="icm", base_weight=0.25, apply_modifiers=[])
+        paced = resolve_exploration_policy(drive, TrainingV2Config.model_validate(training), options)
+        rig = make_parent(temporal_compiled, "icm", "per_world", selected_policy=paced)
+        rig.enter()
+        for _ in range(3):
+            rig.population.step_population(rig.env)
+        before = rig.runtime.checkpoint_state()
+>       target = _target(rig, accepted=rig.record.accepted)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:153: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+rig = ParentFixture(env=<townlet.environment.vectorized_env.VectorizedHamletEnv object at 0x7ba27f7cce10>, population=<townl...ect at 0x7ba27f7cce10>, _generation=0, _payload=mappingproxy({'release_kind': 'bootstrap', 'next_batch_episode': 0}))))
+
+    def _target(rig: Any, *, accepted: Any) -> Any:
+        bank = rig.runtime._bank
+>       return checkpoint_utils.ScopedCuriosityRestoreTarget(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            descriptor=bank.descriptor,
+            runtime=rig.runtime,
+            curiosity_owner=bank,
+            accepted=accepted,
+            parent_restore=None,
+            validate_parent_restore=None,
+        )
+E       AttributeError: module 'townlet.training.checkpoint_utils' has no attribute 'ScopedCuriosityRestoreTarget'
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:27: AttributeError
+_______ test_staged_consumer_explicit_initial_conversion[fresh_private] ________
+
+compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+conversion = 'fresh_private'
+
+    @pytest.mark.parametrize("conversion", ("fresh_private", "clone_learned_archive_pending"))
+    def test_staged_consumer_explicit_initial_conversion(compiled: Any, conversion: str) -> None:
+        source = make_parent(compiled, "icm", "shared")
+        destination = make_parent(compiled, "icm", "per_world")
+        shared = source.runtime.checkpoint_state()
+>       prepared = _prepare(shared, _target(destination, accepted=None), mode="initialize_private", conversion=conversion)
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+rig = ParentFixture(env=<townlet.environment.vectorized_env.VectorizedHamletEnv object at 0x7ba266a56fd0>, population=<townl...'RNG tensors', 'allocator/activation/library workspace'))], boundary=None, release=None, record=None, reservation=None)
+
+    def _target(rig: Any, *, accepted: Any) -> Any:
+        bank = rig.runtime._bank
+>       return checkpoint_utils.ScopedCuriosityRestoreTarget(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            descriptor=bank.descriptor,
+            runtime=rig.runtime,
+            curiosity_owner=bank,
+            accepted=accepted,
+            parent_restore=None,
+            validate_parent_restore=None,
+        )
+E       AttributeError: module 'townlet.training.checkpoint_utils' has no attribute 'ScopedCuriosityRestoreTarget'
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:27: AttributeError
+_ test_staged_consumer_explicit_initial_conversion[clone_learned_archive_pending] _
+
+compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+conversion = 'clone_learned_archive_pending'
+
+    @pytest.mark.parametrize("conversion", ("fresh_private", "clone_learned_archive_pending"))
+    def test_staged_consumer_explicit_initial_conversion(compiled: Any, conversion: str) -> None:
+        source = make_parent(compiled, "icm", "shared")
+        destination = make_parent(compiled, "icm", "per_world")
+        shared = source.runtime.checkpoint_state()
+>       prepared = _prepare(shared, _target(destination, accepted=None), mode="initialize_private", conversion=conversion)
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+rig = ParentFixture(env=<townlet.environment.vectorized_env.VectorizedHamletEnv object at 0x7ba2671c1bd0>, population=<townl...'RNG tensors', 'allocator/activation/library workspace'))], boundary=None, release=None, record=None, reservation=None)
+
+    def _target(rig: Any, *, accepted: Any) -> Any:
+        bank = rig.runtime._bank
+>       return checkpoint_utils.ScopedCuriosityRestoreTarget(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            descriptor=bank.descriptor,
+            runtime=rig.runtime,
+            curiosity_owner=bank,
+            accepted=accepted,
+            parent_restore=None,
+            validate_parent_restore=None,
+        )
+E       AttributeError: module 'townlet.training.checkpoint_utils' has no attribute 'ScopedCuriosityRestoreTarget'
+
+tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py:27: AttributeError
+- generated xml file: /home/john/hamlet/runs/pw08a-owner-7U41hv7x/final-red/result.xml -
+=========================== short test summary info ============================
+FAILED tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_scoped_payload_preparation_validates_before_install
+FAILED tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_refuses_malformed_last_world_atomically[optimizer]
+FAILED tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_refuses_malformed_last_world_atomically[tail]
+FAILED tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_explicit_initial_conversion[fresh_private]
+FAILED tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_explicit_initial_conversion[clone_learned_archive_pending]
+========================= 5 failed, 1 passed in 9.01s ==========================

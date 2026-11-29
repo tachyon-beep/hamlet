@@ -1,0 +1,11 @@
+{
+  "candidate_sha": "dd6f0898457ee15370a6306fbe5c2cd9bb0537b3",
+  "candidate_tree": "0614ff19f904dc94a4352c32b2e34469dbd9fe6e",
+  "source": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-9whocrgL/source",
+  "python": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-9whocrgL/source/.venv/bin/python",
+  "manifest": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-9whocrgL/candidate.json",
+    "bytes": 333228,
+    "sha256": "08fe19c34ab1d7568cad2e00c82946baac12c5ec6c1fc291958aa056b8cd03a9"
+  }
+}

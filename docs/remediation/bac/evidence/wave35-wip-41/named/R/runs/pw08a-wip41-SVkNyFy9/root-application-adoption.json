@@ -1,0 +1,18 @@
+{
+  "task": "PW08a",
+  "disposition": "Adopt independent technical qualification; formal release pending coherent-suite gates, prerequisite ledger and terminal publication.",
+  "scope": "Successor staged scoped checkpoint consumer on CPU; package qualification within published task scope. Formal publication and downstream gates remain with coordinator.",
+  "candidate_sha": "e886048c28fb36d9ff5eb4f6aa6e38cc66a708d8",
+  "candidate_tree": "bcf895642c870cc461c20a62296d61c5d4011c88",
+  "owner": {
+    "path": "/home/john/hamlet/runs/pw08a-owner-7U41hv7x/review-subject-v2.json",
+    "bytes": 14356,
+    "sha256": "ee3b7e15de9d40520171e2cc8eaaf215485b736721af0db700322ab00b92351b"
+  },
+  "review": {
+    "path": "/home/john/hamlet/runs/pw08a-review-v2-cmc1dhib/decision.json",
+    "bytes": 19323,
+    "sha256": "80fdb955e61554619769b7900308c62640c0626c4471423581e9431f9a76bbde"
+  },
+  "unique_direct_artifact_paths_verified": 64
+}

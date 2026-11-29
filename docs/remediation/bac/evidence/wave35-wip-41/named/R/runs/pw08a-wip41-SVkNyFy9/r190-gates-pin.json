@@ -1,0 +1,201 @@
+{
+  "additional_inputs": [
+    {
+      "bytes": 967,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/runtime.json",
+      "sha256": "afcd19d06e459673d9faac9ae23ea853a9f62c9749103f1039f46f2f16caafa5"
+    },
+    {
+      "bytes": 255,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/sync.json",
+      "sha256": "044fce423caedaf7428fc8637100f2a9b6940f0e41607a1898a32b236201b067"
+    },
+    {
+      "bytes": 2464,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/sync.log",
+      "sha256": "9bc847443468af29c3fed8f7cd56cf7fdcdeddb9facf98650bdb92696dff908d"
+    },
+    {
+      "bytes": 4522,
+      "path": "/home/john/hamlet/runs/pw08a-coherent-jJOaKUE0/gates.py",
+      "sha256": "b98bd5fe3bee0814c12a9c200209c4c0d824908558edba06a22a7a3b9ec008b1"
+    },
+    {
+      "bytes": 4089,
+      "path": "/home/john/hamlet/runs/pw08a-coherent-jJOaKUE0/infra.py",
+      "sha256": "f9347a7a78abd978109345301765f3491674ecc06f85d604d52777f3c7a08802"
+    },
+    {
+      "bytes": 1317,
+      "path": "/home/john/hamlet/runs/pw08a-coherent-jJOaKUE0/pw08a_probe.py",
+      "sha256": "020454a67da38e3cb1c282173c7a38ca564d0bfad8feae7a9fc718b5ba872246"
+    },
+    {
+      "bytes": 2490,
+      "path": "/home/john/hamlet/runs/bac-cpu-queue-cGbPDVUx/run.py",
+      "sha256": "a4e7f1282de33bafb5fad4091e041fb37041f406982fd243f0a1c1f081a83bfa"
+    },
+    {
+      "bytes": 696,
+      "path": "/home/john/hamlet/runs/bac-cpu-queue-cGbPDVUx/admission.json",
+      "sha256": "2c77e84e073328fb2661f3af60f2b3fea1910761ab77fe61866e75f9ca5523cd"
+    },
+    {
+      "bytes": 349,
+      "path": "/home/john/hamlet/runs/bac-cpu-queue-cGbPDVUx/PW08a-default-01.json",
+      "sha256": "0a312e56a7f8963411cd3c3cc36042be2fa53f982d30c2034e5c3bd436a8dbf4"
+    },
+    {
+      "bytes": 350,
+      "path": "/home/john/hamlet/runs/bac-cpu-queue-cGbPDVUx/PW08a-standing-01.json",
+      "sha256": "399452f73c5b7b98767bda00f4a2f4ff73a82914b21b17cd9c153b0205358814"
+    },
+    {
+      "bytes": 20477,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/controller-end.json",
+      "sha256": "007f33370a11c1f5a2c7880665cd78a718f0ab95f007cc7770ab701970926779"
+    },
+    {
+      "bytes": 20477,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/controller-start.json",
+      "sha256": "b2bef8ad88e323280c51c88155712f0d127f5ee80e2cbd5446654cde139dcfc6"
+    },
+    {
+      "bytes": 1421,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/end.json",
+      "sha256": "c60c867bfc1faf02a800cad4cfb7fc5fb6b16e0cba96a71a1cc5299f4046364f"
+    },
+    {
+      "bytes": 23031,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/gw0-end.json",
+      "sha256": "2a89fdc8e17b4567c1af4f64fd4c10777fb8f7e4b6b73812f39690ec4acea954"
+    },
+    {
+      "bytes": 20470,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/gw0-start.json",
+      "sha256": "99e754b4208d96d63b902dfea56af9f4648fb11a0d764dba3e86f61124e00b8b"
+    },
+    {
+      "bytes": 22803,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/gw1-end.json",
+      "sha256": "ed412d5fe4ba31e6769d2b669597993319941e41961e152b0fe110aaebe8ba88"
+    },
+    {
+      "bytes": 20470,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/gw1-start.json",
+      "sha256": "8bab5955b7d8686b692536adc7b1f08c3b0242ba6177d157172cbab11e927f33"
+    },
+    {
+      "bytes": 22803,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/gw2-end.json",
+      "sha256": "e46ddf566738e9b225f835858758170ee9f82104cf8733bf52630342131a07d4"
+    },
+    {
+      "bytes": 20470,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/gw2-start.json",
+      "sha256": "9d1295a70db75dbda162b9b2f335f371125b22fc8d71d2af8dff422794c4377e"
+    },
+    {
+      "bytes": 23140,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/gw3-end.json",
+      "sha256": "6ba8544f7d0c76fe6777f84d70623fcf97a61efd7cb73d872c16c44109df0e3a"
+    },
+    {
+      "bytes": 20470,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/gw3-start.json",
+      "sha256": "002d75cd66062014748455b5666f084024f8dc0bed815c953580be33a9206318"
+    },
+    {
+      "bytes": 1317,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/pw08a_probe.py",
+      "sha256": "020454a67da38e3cb1c282173c7a38ca564d0bfad8feae7a9fc718b5ba872246"
+    },
+    {
+      "bytes": 22017,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/pytest.log",
+      "sha256": "80859c9b7baeed16fce14b64bbe4d5c25a68c5223d32632bfa9fd7358b24dd3f"
+    },
+    {
+      "bytes": 10105,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/reconciliation.json",
+      "sha256": "ac7ca93a0d782bac7ff21f528989646fccd952feda78ce9265631c06470a22c2"
+    },
+    {
+      "bytes": 2013122,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/result.xml",
+      "sha256": "2e20e1f3bb3cb3fa7be791c6f54eb40aafc4e90ba4564a307c8ad91398717f60"
+    },
+    {
+      "bytes": 1444,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-01/start.json",
+      "sha256": "7ed0e0466e03c42f7e036000b793b59cb0213c22a5680e1047618f0204e04604"
+    },
+    {
+      "bytes": 1469,
+      "path": "/home/john/hamlet/runs/pw08a-standing-retry-mqi0h7c7/admission.json",
+      "sha256": "48af464e0864913af1df2f325f05a1927e86d68e11a27afa1a9463b57f781f44"
+    },
+    {
+      "bytes": 476,
+      "path": "/home/john/hamlet/runs/pw08a-standing-retry-mqi0h7c7/dispatch.json",
+      "sha256": "27f9e4c4d91b9fe36518636b452363f1982235d5679b57a088b090754f6e3e3d"
+    },
+    {
+      "bytes": 4645,
+      "path": "/home/john/hamlet/runs/pw08a-standing-retry-mqi0h7c7/standing.py",
+      "sha256": "2fd52bbdddacbc348b80d8f3bfbaaa3710cd6f75afd2412e342036ae079e3672"
+    },
+    {
+      "bytes": 3979,
+      "path": "/home/john/hamlet/runs/pw08a-standing-retry-mqi0h7c7/audit.py",
+      "sha256": "78cec6d402c6cbaab2d2c660b66f83960528afb3c2f7011033244cbfaf33c6f7"
+    },
+    {
+      "bytes": 1297,
+      "path": "/home/john/hamlet/runs/pw08a-standing-retry-mqi0h7c7/reconciled.json",
+      "sha256": "f7e0f1bde47e6c0065932df94cea974b87908a61205372372d6f1f0cf68b57f1"
+    },
+    {
+      "bytes": 37195,
+      "path": "/home/john/hamlet/runs/pw08a-standing-retry-mqi0h7c7/io-samples.jsonl",
+      "sha256": "b068b69bea3df83a61b2af429c6e5ce6a0f7a1ad7e91a0f1b529b781adf6cc29"
+    },
+    {
+      "bytes": 2330,
+      "path": "/home/john/hamlet/runs/pw08a-standing-retry-mqi0h7c7/finish-attempt.py",
+      "sha256": "1d1b7b7ad1658c4d002d54a899a63d673fb445d45247acba9b98d150c879c315"
+    },
+    {
+      "bytes": 2087,
+      "path": "/home/john/hamlet/runs/coherent-suite-audit-pCGdhByz/pw08a-standing-held.json",
+      "sha256": "f0feb88b8fe941ff4de405416fa117d1738671d711c6a2ddddddc7aea0c51e4b"
+    },
+    {
+      "bytes": 4851,
+      "path": "/home/john/hamlet/runs/pw08a-wip41-SVkNyFy9/stage-retry-freeze.py",
+      "sha256": "aaa8041b967d8a07251660837baeb3b88e86e9ba11a30ceb825fb819dc04f3a9"
+    },
+    {
+      "bytes": 5057,
+      "path": "/home/john/hamlet/runs/pw08a-standing-retry-mqi0h7c7/diagnosis.json",
+      "sha256": "92fa0a6905bab404e5ed80b2ed70a7a0f7f0da5885859b62d839fcb1a3039466"
+    }
+  ],
+  "candidate_tree": "bcf895642c870cc461c20a62296d61c5d4011c88",
+  "default": {
+    "bytes": 9377,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/default-01/reconciliation.json",
+    "sha256": "d874c405c029187064020e95a2c8ca19385751902f6d2e088381c3879c0492e3"
+  },
+  "manifest_sha256": "49d27166f27ccab07dfeaf324886b758fc8b6f9fa2fd98d43c0a9688e8700eab",
+  "standing": {
+    "bytes": 8869,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/standing-02/reconciliation.json",
+    "sha256": "fff9fb108b7aa25a28afb2591e7d32ad62f90f8d79b91969afaf50ab4e20bbe9"
+  },
+  "static": {
+    "bytes": 3510,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/pw08a-coherent-jJOaKUE0/static-01/result.json",
+    "sha256": "3d66e8b930388f9d346c75cf68f13028e951a790c2816c96bcbb075c3d76a0f5"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "candidate_tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+  "dependencies": [
+    "T18e",
+    "T19",
+    "PW07"
+  ],
+  "named_inputs": [
+    {
+      "bytes": 358031,
+      "path": "docs/remediation/bac/evidence/wave35-wip-40/selection-plan.json",
+      "root": "R",
+      "sha256": "b1930194a938d9b72f606c6fe06dcd00c15a515a677ed1d28214c4a475abf04d"
+    },
+    {
+      "bytes": 357938,
+      "path": "docs/remediation/bac/evidence/wave35-wip-40.json",
+      "root": "R",
+      "sha256": "5182e6bc18536eea7913c892b684c7932de708d2de65a6268c492cb55bade8ae"
+    },
+    {
+      "bytes": 367532,
+      "path": "evidence-management/external/5589bd9f8b48e64fc8c06d074b015b2af9ed3299841ccc4a37961bcd6bb36d46/acceptance-ledger.json",
+      "root": "W",
+      "sha256": "5589bd9f8b48e64fc8c06d074b015b2af9ed3299841ccc4a37961bcd6bb36d46"
+    }
+  ],
+  "scope": "Published WIP40 and the T18e, T19 and PW07 prerequisite rows in the authenticated ledger preimage."
+}
