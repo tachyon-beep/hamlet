@@ -1,0 +1,140 @@
+from typing import Any
+from pathlib import Path
+import torch,pytest,yaml,json,os
+from tests.test_townlet.regressions.bac.test_pw_local_service import _equal,_service_state,_learned
+@pytest.mark.parametrize(
+    ("architecture", "prioritized"),
+    (
+        pytest.param("feedforward", False, id="flat-uniform"),
+        pytest.param("feedforward", True, id="flat-per"),
+        pytest.param("recurrent", False, id="recurrent-uniform"),
+        pytest.param("recurrent", True, id="recurrent-per"),
+    ),
+)
+def test_private_runner_continuation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, architecture: str, prioritized: bool
+) -> None:
+    """A completed checkpoint resumes the next real learning episode exactly."""
+    import hashlib
+    import shutil
+
+    from townlet.config.world_roster import WorldRosterDeclaration
+    from townlet.demo.runner import DemoRunner
+    from townlet.training.checkpoint_utils import safe_torch_load
+
+    root = Path(__import__("tests.test_townlet.regressions.bac.test_pw_local_service",fromlist=["x"]).__file__).resolve().parents[4]
+    pack = tmp_path / "pack"
+    shutil.copytree(root / "configs/test/bac_remediation" / architecture, pack, ignore=shutil.ignore_patterns(".compiled"))
+    brain_path = pack / "brain.yaml"
+    brain = yaml.safe_load(brain_path.read_text())
+    assert brain["architecture"]["type"] == architecture
+    brain["replay"]["prioritized"] = prioritized
+    if prioritized:
+        brain["replay"].update(priority_alpha=0.6, priority_beta=0.4, priority_beta_annealing=True)
+    brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
+    training_path = pack / "levels/L0_0_minimal/training.yaml"
+    document = yaml.safe_load(training_path.read_text())
+    training = document["training"]
+    training["population"]["size"] = 2
+    training["replay_buffer"].update(capacity=64, batch_size=5, min_size=5)
+    training["training_loop"].update(max_episodes=3, max_steps_per_episode=3, train_frequency=1)
+    training["training_loop"]["checkpointing"]["interval"] = 1
+    # Hold the original shared-service witness constant across replay profiles;
+    # retain each authored pack's architecture and resolved replay policy.
+    training["bac_options"]["rnd"].update(
+        service_mode="paced_fifo", max_updates_per_tick=1, max_pending_rows=6, overflow_policy="service_before_admit"
+    )
+    training["bac_options"]["provider_parameter_source"] = "training"
+    training["bac_options"]["curiosity_scope"] = {"scope": "per_world", "seed_policy": "world_id_derived_v1"}
+    training_path.write_text(yaml.safe_dump(document, sort_keys=False))
+    roster = WorldRosterDeclaration(("roundtrip-world-A", "roundtrip-world-B"))
+    uninterrupted = tmp_path / "uninterrupted"
+
+    def read_checkpoint(directory: Path, completed_episodes: int) -> dict[str, Any]:
+        artifact = directory / "checkpoints" / f"checkpoint_ep{completed_episodes:05d}.pt"
+        digest = artifact.with_suffix(".pt.sha256")
+        assert hashlib.sha256(artifact.read_bytes()).hexdigest() == digest.read_text().strip()
+        payload = safe_torch_load(artifact, allow_unsafe_pickle=True)
+        assert payload["episode"] == completed_episodes
+        assert payload["population_state"]["clock_ledger"]["completed_batch_episodes"] == completed_episodes
+        return payload
+
+    with DemoRunner(
+        config_dir=pack,
+        db_path=uninterrupted / "run.db",
+        checkpoint_dir=uninterrupted / "checkpoints",
+        world_roster=roster,
+        level_name="L0_0_minimal",
+        max_episodes=3,
+    ) as runner:
+        runner.run()
+        saved = read_checkpoint(uninterrupted, 2)
+        expected = read_checkpoint(uninterrupted, 3)
+
+    saved_population = saved["population_state"]
+    expected_population = expected["population_state"]
+    bank=saved_population["exploration_state"]["bank"]
+    print("POP",list(saved_population),"BANK",list(bank),"WORLDS",str(type(bank["worlds"])),flush=True)
+    def shape(obj,depth):
+        if isinstance(obj,dict) and depth: return {str(k): shape(v,depth-1) for k,v in obj.items()}
+        if isinstance(obj,(list,tuple)) and obj and depth:return [len(obj),shape(obj[0],depth-1)]
+        return tuple(obj.shape) if isinstance(obj,torch.Tensor) else type(obj).__name__
+    print("WORLD SHAPE",shape(bank["worlds"],4),"REPLAY",shape(saved_population.get("replay_buffer",saved_population.get("replay_buffer_state")),3),flush=True)
+    assert expected_population["training_step_counter"] > saved_population["training_step_counter"] > 0
+    assert any(
+        not torch.equal(saved_population["q_network"][key], expected_population["q_network"][key]) for key in saved_population["q_network"]
+    )
+    assert expected_population["optimizer"]["state"]
+
+    resumed = tmp_path / "resumed"
+    (resumed / "checkpoints").mkdir(parents=True)
+    shutil.copy2(uninterrupted / "run-world-roster.json", resumed / "run-world-roster.json")
+    artifact = uninterrupted / "checkpoints/checkpoint_ep00002.pt"
+    for path in (artifact, artifact.with_suffix(".pt.sha256")):
+        shutil.copy2(path, resumed / "checkpoints" / path.name)
+    original_load = DemoRunner.load_checkpoint
+    restored_owners: list[tuple[Any, ...]] = []
+
+    def owner_refs(current: DemoRunner) -> tuple[Any, ...]:
+        population = current.population
+        return (population, population.q_network, population.optimizer, population.replay_buffer, *population.q_network.parameters())
+
+    def observe_load(current: DemoRunner, *args: Any, **kwargs: Any) -> Any:
+        # Observe the actual fresh receiving owners; execute the production
+        # restore unchanged and never substitute state, authority, or results.
+        before = owner_refs(current)
+        result = original_load(current, *args, **kwargs)
+        assert all(old is new for old, new in zip(before, owner_refs(current), strict=True))
+        restored_owners.append(before)
+        return result
+
+    monkeypatch.setattr(DemoRunner, "load_checkpoint", observe_load)
+    with DemoRunner(
+        config_dir=pack,
+        db_path=resumed / "run.db",
+        checkpoint_dir=resumed / "checkpoints",
+        world_roster=roster,
+        level_name="L0_0_minimal",
+        max_episodes=3,
+    ) as fresh:
+        fresh.run()
+        assert len(restored_owners) == 1
+        assert all(old is new for old, new in zip(restored_owners[0], owner_refs(fresh), strict=True))
+        assert fresh.population._bound_replay is fresh.population.replay_buffer
+        actual = read_checkpoint(resumed, 3)
+        assert fresh.completed_live_agent_steps == 18
+
+    # Timestamp and run paths describe publication, not learner continuation.
+    # Compare every current training/world field rather than model weights alone.
+    for key in (
+        "population_state",
+        "curriculum_state",
+        "affordance_layout",
+        "vfs_persistent_state",
+        "vfs_random_state",
+        "native_boundary",
+        "agent_ids",
+        "epsilon",
+        "completed_live_agent_steps",
+    ):
+        _equal(expected[key], actual[key])

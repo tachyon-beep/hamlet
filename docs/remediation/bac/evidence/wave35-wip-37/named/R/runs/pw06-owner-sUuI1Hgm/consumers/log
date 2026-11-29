@@ -1,0 +1,30 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 696 items
+
+tests/test_townlet/regressions/bac/test_pw_scope_conversion.py ......... [  1%]
+........................................................................ [ 11%]
+........................................................................ [ 21%]
+                                                                         [ 21%]
+tests/test_townlet/regressions/bac/test_native_restore_configuration.py . [ 22%]
+........................................................................ [ 32%]
+........................................................................ [ 42%]
+........................................................................ [ 53%]
+........................................................................ [ 63%]
+........................................................................ [ 73%]
+.................                                                        [ 76%]
+tests/test_townlet/regressions/bac/test_historical_dispatch.py ......... [ 77%]
+.......                                                                  [ 78%]
+tests/test_townlet/regressions/bac/test_native_checkpoint_boundary.py .. [ 78%]
+.......                                                                  [ 79%]
+tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py . [ 80%]
+.............................................................sssss...... [ 90%]
+....................s...........................................s..      [100%]
+
+- generated xml file: /home/john/hamlet/runs/pw06-owner-sUuI1Hgm/consumers/result.xml -
+================== 689 passed, 7 skipped in 90.91s (0:01:30) ===================

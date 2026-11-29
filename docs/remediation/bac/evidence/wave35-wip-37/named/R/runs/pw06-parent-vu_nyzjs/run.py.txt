@@ -1,0 +1,24 @@
+from pathlib import Path
+import os,sys,hashlib,json,tempfile,time,subprocess
+d=Path(__file__).resolve().parent;s=Path('/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source')
+commit='21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d';tree='ef600b62238ce006a53889f62e45d8cb1a45b955';b='tests/test_townlet/regressions/bac/'
+groups={'discovery':[str(d/'test_continuation.py')+'::test_private_runner_continuation[flat-uniform]','-s'],'final':[str(d/'test_continuation.py'),'-s']}
+def ref(p):
+ with p.open('rb') as f:return dict(path=str(p),bytes=p.stat().st_size,sha256=hashlib.file_digest(f,'sha256').hexdigest())
+def verify():
+ assert subprocess.check_output(['git','rev-parse',commit+'^{tree}'],cwd=d,text=True).strip()==tree
+ assert subprocess.check_output(['git','write-tree'],cwd=s,text=True).strip()==tree
+ subprocess.run(['git','diff','--quiet',tree,'--'],cwd=s,check=True)
+ m=json.loads((s.parent/'candidate.json').read_bytes());assert tree==m['candidate_tree'];inp={n:h for group in ('source_files','configs','artifacts') for n,h in m[group].items()}
+ assert all(ref(s/n)['sha256']==v for n,v in inp.items())
+ return len(inp)
+for g in sys.argv[1:]:
+ paths=groups[g.rsplit('-',1)[0]];dest=d/g;dest.mkdir();pre=verify();tmp=Path(tempfile.mkdtemp(prefix='pw05-'+g+'-'))
+ cmd=[str(s/'.venv/bin/python'),'-B','-m','pytest','-c',str(s/'pyproject.toml'),'--rootdir',str(s),'--no-cov','-p','no:cacheprovider','-p','pw05_probe',*paths,'-q','--basetemp='+str(tmp/'pytest'),'--junitxml='+str(dest/'result.xml')]
+ env=dict(os.environ,CUDA_VISIBLE_DEVICES='',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',PYTHONDONTWRITEBYTECODE='1',PYTHONPATH=os.pathsep.join([str(s/'src'),str(s),str(d)]),HYPOTHESIS_STORAGE_DIRECTORY=str(tmp/'hypothesis'),RECEIPT=str(dest/'pytest'),PW05_TRACE=str(dest),TMPDIR=str(tmp))
+ start=time.time_ns()
+ with (dest/'log').open('xb') as f:
+  p=subprocess.Popen(cmd,env=env,cwd=s,stdout=f,stderr=subprocess.STDOUT);rc=p.wait()
+ post=verify()
+ (dest/'run.json').write_text(json.dumps(dict(rc=rc,argv=cmd,cwd=str(s),pid=p.pid,started_ns=start,ended_ns=time.time_ns(),tree=tree,preflight=pre,postflight=post,manifest=ref(s.parent/'candidate.json'),junit=ref(dest/'result.xml'),log=ref(dest/'log')),indent=2))
+ print(g,rc,flush=True)

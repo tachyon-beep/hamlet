@@ -1,0 +1,62 @@
+{
+  "rc": 0,
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-B",
+    "-m",
+    "pytest",
+    "-c",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/pyproject.toml",
+    "--rootdir",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+    "--import-mode=importlib",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "pw05_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw06-owner-sUuI1Hgm/consumers/tmp",
+    "--junitxml=/home/john/hamlet/runs/pw06-owner-sUuI1Hgm/consumers/result.xml",
+    "tests/test_townlet/regressions/bac/test_pw_scope_conversion.py",
+    "tests/test_townlet/regressions/bac/test_native_restore_configuration.py",
+    "tests/test_townlet/regressions/bac/test_historical_dispatch.py",
+    "tests/test_townlet/regressions/bac/test_native_checkpoint_boundary.py",
+    "tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "pid": 4,
+  "started_ns": 1795960057987219016,
+  "ended_ns": 1795960152143034782,
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "candidate_sha": "21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d",
+  "preflight": 1620,
+  "postflight": 1620,
+  "manifest": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+    "bytes": 236221,
+    "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+  },
+  "outputs": [
+    {
+      "path": "/home/john/hamlet/runs/pw06-owner-sUuI1Hgm/consumers/log",
+      "bytes": 2281,
+      "sha256": "2fed1bbbb560cfbee80b03bd682ad5165213b389827c757d3f3b3146eb16599c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw06-owner-sUuI1Hgm/consumers/result.xml",
+      "bytes": 129313,
+      "sha256": "87de392326fc8e97d860dce8f71d8387f50bbc184454bad936bc5d4bf52882c3"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw06-owner-sUuI1Hgm/consumers/pytest.imports.json",
+      "bytes": 26968,
+      "sha256": "335781c76869e18d8146abad0016b639718e17012c4729ad21a0206f4d7a1dce"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw06-owner-sUuI1Hgm/consumers/pytest.process.json",
+      "bytes": 2503,
+      "sha256": "03d7e3f8ba8fa2ec644bd52255070c6fbf5fdf9a89169f37a7b46f2a1601243d"
+    }
+  ]
+}

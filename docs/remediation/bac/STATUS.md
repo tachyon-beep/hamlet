@@ -2,7 +2,7 @@
 
 ## Current recovery status
 
-BAC recovery is active on Nyx. PW05 is qualified. Of the 66 original packages, 31 are qualified and 35 remain. The owner passed 84 focused cases. All 11 cases selected by the three PW05 acceptance nodes passed. The independent reviewer recorded 221 passes and seven conditional skips, two additional custody probes, and the expected failure under a deliberate RND state leak. These selections overlap. Whole-bank restoration after arbitrary independent native FIFO injection remains outside this ruling. [WIP36 checkpoint](evidence/wave35-wip-36.json) · [Evidence index](EVIDENCE-INDEX.md)
+BAC recovery is active on Nyx. PW06 is qualified. Of the 66 original packages, 32 are qualified and 34 remain. All 60 acceptance cases passed within the 147-case focused selection. The owner recorded 689 consumer passes and seven conditional skips. Independent review repeated four real parent runner profiles. Captured replay grew from 12 to 18 rows, with each world's admissions advancing from 6 to 9 and Adam from step 1 to 2. Deliberately dropping gradient installation produced the expected failure. Counts across selections overlap. [WIP37 checkpoint](evidence/wave35-wip-37.json) · [Evidence index](EVIDENCE-INDEX.md)
 
 ## Historical November handoff
 

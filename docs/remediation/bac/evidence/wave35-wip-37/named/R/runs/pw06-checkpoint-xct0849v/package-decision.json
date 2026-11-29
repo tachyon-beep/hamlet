@@ -1,0 +1,25 @@
+{
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "disposition": "QUALIFY",
+  "evidence": [
+    {
+      "bytes": 343540,
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "path": "evidence-management/application-review.json",
+      "root": "W",
+      "scope": "Independent application ruling on PW06, with observed defects, repairs or limitations as reported.",
+      "sha256": "b6da3146482389e80d9c84249fd548bea16bdc94c7803efd58ebfc2d834c2827"
+    }
+  ],
+  "package_accounting": {
+    "qualified": 32,
+    "remaining": 34,
+    "total": 66
+  },
+  "required_next": [
+    "PW07 explicit initialization is next. Programme-wide integrated, learning, final-review and exact remote CI gates remain open."
+  ],
+  "scope": "PW06 strict same-scope private checkpoint preparation and native full resume on ef600, with allocation and malformed last-world refusal before changes to live state.",
+  "source_commit": "21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d",
+  "summary": "All 60 acceptance cases passed within the 147-case focused selection. The owner recorded 689 consumer passes and seven conditional skips. Independent review repeated four real parent runner profiles. Captured replay grew from 12 to 18 rows, with each world's admissions advancing from 6 to 9 and Adam from step 1 to 2. Deliberately dropping gradient installation produced the expected failure. Counts across selections overlap."
+}

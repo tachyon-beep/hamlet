@@ -1,0 +1,31 @@
+{
+  "candidate_tree": "d2b46a1bd74eb187ecbe7c1cdd5e9723d351e5c4",
+  "named_inputs": [
+    {
+      "bytes": 21454,
+      "path": "docs/remediation/bac/evidence/wave03-qualification.json",
+      "root": "R",
+      "sha256": "b36880473daf4abccf9d51052d650d736bb96bca7bcd3c0c651043eed2ec270d"
+    },
+    {
+      "bytes": 8473,
+      "path": "docs/remediation/bac/package-reviews/T03a-implementation.md",
+      "root": "R",
+      "sha256": "a7b696008ea5ce460425bfaff366932c6089cddc0e1fcfe5c7d3ac65a018f039"
+    },
+    {
+      "bytes": 7435,
+      "path": "docs/remediation/bac/package-reviews/T03a-independent-review.md",
+      "root": "R",
+      "sha256": "54b9ac122d76a192740ceb7aeaa424adea69878f84062fa428310edea0f8ec89"
+    },
+    {
+      "bytes": 6997,
+      "path": "docs/remediation/bac/package-reviews/T03a-initial-independent-review.md",
+      "root": "R",
+      "sha256": "83bf045468efe76bb90f5294b4388d3e60b042fe9b3de45cd94c972b90feda7f"
+    }
+  ],
+  "qualified_release_commit": "a97e0af3392ac8ddfdab4574ecb1b8d2af8f810d",
+  "scope": "T03a historical replay disposition and independent clearance on its qualified wave03 sum tree."
+}

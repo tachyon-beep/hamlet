@@ -1,0 +1,82 @@
+[
+  {
+    "bytes": 18416,
+    "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+    "path": "evidence-management/authenticated-gates.json",
+    "root": "W",
+    "scope": "Broad, standing and six static guard results on the identical ef600 product, originally published WIP34 and retained in WIP35.",
+    "sha256": "ef98558109bbe6313c98196f71d9548cce7c84252027cdb617df08d6e5873902"
+  },
+  {
+    "bytes": 2553,
+    "candidate_tree": "7b29ea746c91e539e24ccd674566f143c1200d61",
+    "path": "evidence-management/historical-r0.json",
+    "root": "W",
+    "scope": "Historical PW06 R0 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+    "sha256": "0829afee623706c695b4a02be9783121e8cfeb3e8653a192ab80e24af2b2975a"
+  },
+  {
+    "bytes": 70533,
+    "candidate_tree": "35f03dd64a2a30a7f5d773b2e9086511f4e02b8b",
+    "path": "evidence-management/historical-r1.json",
+    "root": "W",
+    "scope": "Historical PW06 R1 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+    "sha256": "5425abd7b3ee23682d4323a6b5571f78c50918ab120c932a396ae7165bddc75c"
+  },
+  {
+    "bytes": 59136,
+    "candidate_tree": "9f27d612ad3527b1309bfc60219e58d45d03c834",
+    "path": "evidence-management/historical-r2.json",
+    "root": "W",
+    "scope": "Historical PW06 R2 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+    "sha256": "86659999df37a26f366536858f9e9653def839291ba803af5cd2141cdd350b8b"
+  },
+  {
+    "bytes": 4558,
+    "candidate_tree": "2453754fabb4833e7488b44e12bf8c3d8e3bc718",
+    "path": "evidence-management/historical-r3.json",
+    "root": "W",
+    "scope": "Historical PW06 R3 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+    "sha256": "e3383b85b95f0c4b909db1f630a4d6ec2c64a272a7ea0546b518542f4f3a9abf"
+  },
+  {
+    "bytes": 1139,
+    "candidate_tree": "d2b46a1bd74eb187ecbe7c1cdd5e9723d351e5c4",
+    "path": "evidence-management/t03a-dependency.json",
+    "root": "W",
+    "scope": "T03a historical replay disposition and independent clearance on its qualified wave03 sum tree.",
+    "sha256": "ff097fa08fd7552d44a0c36872b3b1782a336cff0d0cff610254934be1a13cba"
+  },
+  {
+    "bytes": 901,
+    "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+    "path": "evidence-management/pw05-dependency.json",
+    "root": "W",
+    "scope": "PW05 scoped-bank dependency. WIP36 publication and its authenticated independent ruling on ef600.",
+    "sha256": "7cd261ca114b42dca1454c5c21c3df76eb1b7da2354f46abf89c0cdb479a0315"
+  },
+  {
+    "bytes": 155257,
+    "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+    "path": "evidence-management/parent-continuation.json",
+    "root": "W",
+    "scope": "Native two-private-world runner continuation in four architecture/replay combinations. Includes all four attempts, their raw checkpoints and the source-bound supplier evidence.",
+    "sha256": "f7d4655304b1948997faf551acf292a0d7a592093593b553214a4f929c7eaa6d"
+  },
+  {
+    "bytes": 331421,
+    "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+    "path": "evidence-management/owner.json",
+    "root": "W",
+    "scope": "PW06 producer, strict scope restore negative controls and actual consumer runs. Each attempt retains its observed outcome.",
+    "sha256": "1bd5bd7b95e339723c4c681386e48e38fde432bcf461d6e24933efa64053e439"
+  },
+  {
+    "bytes": 343540,
+    "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+    "path": "evidence-management/application-review.json",
+    "root": "W",
+    "scope": "Independent application ruling on PW06, with observed defects, repairs or limitations as reported.",
+    "sha256": "b6da3146482389e80d9c84249fd548bea16bdc94c7803efd58ebfc2d834c2827"
+  }
+]

@@ -1,0 +1,70 @@
+{
+  "sampling_calls": [
+    "sample_batch",
+    "sample_batch",
+    "sample_batch"
+  ],
+  "private_before": {
+    "roundtrip-world-A": {
+      "cursor": {
+        "accepted_episode_seq": 2,
+        "eligible_seq": 3,
+        "cumulative_service_position": 6,
+        "participated": true,
+        "disposition": "completed"
+      },
+      "admitted": 6,
+      "updates": 1
+    },
+    "roundtrip-world-B": {
+      "cursor": {
+        "accepted_episode_seq": 2,
+        "eligible_seq": 3,
+        "cumulative_service_position": 6,
+        "participated": true,
+        "disposition": "completed"
+      },
+      "admitted": 6,
+      "updates": 1
+    }
+  },
+  "private_after": {
+    "roundtrip-world-A": {
+      "cursor": {
+        "accepted_episode_seq": 3,
+        "eligible_seq": 3,
+        "cumulative_service_position": 9,
+        "participated": true,
+        "disposition": "completed"
+      },
+      "admitted": 9,
+      "updates": 2
+    },
+    "roundtrip-world-B": {
+      "cursor": {
+        "accepted_episode_seq": 3,
+        "eligible_seq": 3,
+        "cumulative_service_position": 9,
+        "participated": true,
+        "disposition": "completed"
+      },
+      "admitted": 9,
+      "updates": 2
+    }
+  },
+  "replay_before": {
+    "size": 12,
+    "kind": "prioritized",
+    "mode": "recorded",
+    "captured_rows": 12
+  },
+  "replay_after": {
+    "size": 18,
+    "kind": "prioritized",
+    "mode": "recorded",
+    "captured_rows": 18
+  },
+  "saved_digest": "f9a29859d533da62ebc101ee53597b9f5a887407e0d4a52237267aef443653a0",
+  "q_step_before": 5,
+  "q_step_after": 8
+}

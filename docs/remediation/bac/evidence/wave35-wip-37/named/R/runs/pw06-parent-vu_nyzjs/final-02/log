@@ -1,0 +1,751 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 4 items
+
+. FFFF
+
+=================================== FAILURES ===================================
+________________ test_private_runner_continuation[flat-uniform] ________________
+
+tmp_path = PosixPath('/tmp/pw05-final-02-f_vt0qeq/pytest/test_private_runner_continuati0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7c0c9e484b00>
+architecture = 'feedforward', prioritized = False
+
+    @pytest.mark.parametrize(
+        ("architecture", "prioritized"),
+        (
+            pytest.param("feedforward", False, id="flat-uniform"),
+            pytest.param("feedforward", True, id="flat-per"),
+            pytest.param("recurrent", False, id="recurrent-uniform"),
+            pytest.param("recurrent", True, id="recurrent-per"),
+        ),
+    )
+    def test_private_runner_continuation(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, architecture: str, prioritized: bool
+    ) -> None:
+        """A completed checkpoint resumes the next real learning episode exactly."""
+        import hashlib
+        import shutil
+    
+        from townlet.config.world_roster import WorldRosterDeclaration
+        from townlet.demo.runner import DemoRunner
+        from townlet.training.checkpoint_utils import safe_torch_load
+    
+        root = Path(__import__("tests.test_townlet.regressions.bac.test_pw_local_service",fromlist=["x"]).__file__).resolve().parents[4]
+        pack = tmp_path / "pack"
+        shutil.copytree(root / "configs/test/bac_remediation" / architecture, pack, ignore=shutil.ignore_patterns(".compiled"))
+        brain_path = pack / "brain.yaml"
+        brain = yaml.safe_load(brain_path.read_text())
+        assert brain["architecture"]["type"] == architecture
+        brain["replay"]["prioritized"] = prioritized
+        if prioritized:
+            brain["replay"].update(priority_alpha=0.6, priority_beta=0.4, priority_beta_annealing=True)
+        brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
+        training_path = pack / "levels/L0_0_minimal/training.yaml"
+        document = yaml.safe_load(training_path.read_text())
+        training = document["training"]
+        training["population"]["size"] = 2
+        training["replay_buffer"].update(capacity=64, batch_size=4, min_size=4)
+        training["training_loop"].update(max_episodes=3, max_steps_per_episode=3, train_frequency=1)
+        training["training_loop"]["checkpointing"]["interval"] = 1
+        # Hold the original shared-service witness constant across replay profiles;
+        # retain each authored pack's architecture and resolved replay policy.
+        training["bac_options"]["rnd"].update(
+            service_mode="paced_fifo", max_updates_per_tick=1, max_pending_rows=6, overflow_policy="service_before_admit"
+        )
+        training["bac_options"]["provider_parameter_source"] = "training"
+        training["bac_options"]["curiosity_scope"] = {"scope": "per_world", "seed_policy": "world_id_derived_v1"}
+        training_path.write_text(yaml.safe_dump(document, sort_keys=False))
+        roster = WorldRosterDeclaration(("roundtrip-world-A", "roundtrip-world-B"))
+        uninterrupted = tmp_path / "uninterrupted"
+    
+        def read_checkpoint(directory: Path, completed_episodes: int) -> dict[str, Any]:
+            artifact = directory / "checkpoints" / f"checkpoint_ep{completed_episodes:05d}.pt"
+            digest = artifact.with_suffix(".pt.sha256")
+            assert hashlib.sha256(artifact.read_bytes()).hexdigest() == digest.read_text().strip()
+            payload = safe_torch_load(artifact, allow_unsafe_pickle=True)
+            assert payload["episode"] == completed_episodes
+            assert payload["population_state"]["clock_ledger"]["completed_batch_episodes"] == completed_episodes
+            return payload
+    
+        with DemoRunner(
+            config_dir=pack,
+            db_path=uninterrupted / "run.db",
+            checkpoint_dir=uninterrupted / "checkpoints",
+            world_roster=roster,
+            level_name="L0_0_minimal",
+            max_episodes=3,
+        ) as runner:
+            runner.run()
+            saved = read_checkpoint(uninterrupted, 2)
+            expected = read_checkpoint(uninterrupted, 3)
+    
+        saved_population = saved["population_state"]
+        expected_population = expected["population_state"]
+        bank=saved_population["exploration_state"]["bank"]
+        assert bank["shared_backend"] is None
+        def world_summary(pop):
+            worlds=pop["exploration_state"]["bank"]["worlds"]
+            assert {w["world_id"] for w in worlds}==set(roster.world_ids)
+            return {w["world_id"]: {"cursor":w["cursor"],"admitted":_service_state(w["backend"]["backend"])["admitted_rows"],
+                    "updates":_service_state(w["backend"]["backend"])["optimizer_updates"]} for w in worlds}
+        def replay_summary(pop):
+            replay=pop["replay_buffer"]
+            assert not replay["historical_archives"] and replay["legality_mode"] in {"captured","recorded"}
+            chunks=replay.get("episodes",[replay])
+            sizes=[]
+            for row in chunks:
+                masks=torch.as_tensor(row["next_action_masks"])
+                recorded=torch.as_tensor(row["legality_recorded"])
+                assert masks.dtype==torch.bool and masks.shape==(len(recorded),replay["action_dim"])
+                assert recorded.all() and masks.any()
+                sizes.append(len(recorded))
+            size=sum(sizes)
+            assert size==next(replay[k] for k in ("size","size_current","num_transitions") if k in replay)
+            return {"size":size,"kind":replay["replay_kind"],"mode":replay["legality_mode"],"captured_rows":size}
+        baseline=world_summary(saved_population)
+        continued=world_summary(expected_population)
+        for old,new in zip(bank["worlds"],expected_population["exploration_state"]["bank"]["worlds"],strict=True):
+            wid=old["world_id"]
+            assert new["world_id"]==wid
+            assert continued[wid]["admitted"]>baseline[wid]["admitted"]>0
+            assert continued[wid]["updates"]>baseline[wid]["updates"]>0
+            assert continued[wid]["cursor"]["cumulative_service_position"]>baseline[wid]["cursor"]["cumulative_service_position"]>0
+            _learned(old["backend"]["backend"],new["backend"]["backend"])
+        replay_before,replay_after=replay_summary(saved_population),replay_summary(expected_population)
+        assert replay_after["size"]>replay_before["size"]>0
+        assert expected_population["training_step_counter"] > saved_population["training_step_counter"] > 0
+        assert any(
+            not torch.equal(saved_population["q_network"][key], expected_population["q_network"][key]) for key in saved_population["q_network"]
+        )
+        assert expected_population["optimizer"]["state"]
+    
+        old_replay=saved_population["replay_buffer"]
+        new_replay=expected_population["replay_buffer"]
+        def rows(replay):
+            return torch.cat([torch.as_tensor(x["next_action_masks"]) for x in replay.get("episodes",[replay])])
+        _equal(rows(old_replay),rows(new_replay)[:replay_before["size"]])
+        resumed = tmp_path / "resumed"
+        (resumed / "checkpoints").mkdir(parents=True)
+        shutil.copy2(uninterrupted / "run-world-roster.json", resumed / "run-world-roster.json")
+        artifact = uninterrupted / "checkpoints/checkpoint_ep00002.pt"
+        for path in (artifact, artifact.with_suffix(".pt.sha256")):
+            shutil.copy2(path, resumed / "checkpoints" / path.name)
+        original_load = DemoRunner.load_checkpoint
+        restored_owners: list[tuple[Any, ...]] = []
+    
+        def owner_refs(current: DemoRunner) -> tuple[Any, ...]:
+            population = current.population
+            return (population, population.q_network, population.optimizer, population.replay_buffer, *population.q_network.parameters())
+    
+        def observe_load(current: DemoRunner, *args: Any, **kwargs: Any) -> Any:
+            # Observe the actual fresh receiving owners; execute the production
+            # restore unchanged and never substitute state, authority, or results.
+            before = owner_refs(current)
+            result = original_load(current, *args, **kwargs)
+            assert all(old is new for old, new in zip(before, owner_refs(current), strict=True))
+            restored_owners.append(before)
+            return result
+    
+        monkeypatch.setattr(DemoRunner, "load_checkpoint", observe_load)
+        with DemoRunner(
+            config_dir=pack,
+            db_path=resumed / "run.db",
+            checkpoint_dir=resumed / "checkpoints",
+            world_roster=roster,
+            level_name="L0_0_minimal",
+            max_episodes=3,
+        ) as fresh:
+            import sys
+            sampling_calls=[]
+            def observe(frame,event,arg):
+                if event=="return" and frame.f_locals.get("self") is fresh.population.replay_buffer and frame.f_code.co_name in {"sample","sample_sequences","sample_batch"} and arg is not None:
+                    sampling_calls.append(frame.f_code.co_name)
+            previous=sys.getprofile()
+            sys.setprofile(observe)
+            try:
+>               fresh.run()
+
+/home/john/hamlet/runs/pw06-parent-vu_nyzjs/test_continuation.py:158: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/demo/runner.py:650: in run
+    self._validate_world_roster_manifest(canonical_bytes(self.world_roster.to_dict()) + b"\n")
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/config/world_roster.py:64: in to_dict
+    return {"schema": "world-roster-v1", "world_ids": list(self.world_ids)}
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+frame = <frame at 0x7c0c9d04fa00, file '/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/config/world_roster.py', line 64, code to_dict>
+event = 'return'
+arg = {'schema': 'world-roster-v1', 'world_ids': ['roundtrip-world-A', 'roundtrip-world-B']}
+
+    def observe(frame,event,arg):
+>       if event=="return" and frame.f_locals.get("self") is fresh.population.replay_buffer and frame.f_code.co_name in {"sample","sample_sequences","sample_batch"} and arg is not None:
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'NoneType' object has no attribute 'replay_buffer'
+
+/home/john/hamlet/runs/pw06-parent-vu_nyzjs/test_continuation.py:153: AttributeError
+------------------------------ Captured log call -------------------------------
+WARNING  townlet.training.checkpoint_utils:checkpoint_utils.py:891 Loading /tmp/pw05-final-02-f_vt0qeq/pytest/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00002.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
+WARNING  townlet.training.checkpoint_utils:checkpoint_utils.py:891 Loading /tmp/pw05-final-02-f_vt0qeq/pytest/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00003.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
+__________________ test_private_runner_continuation[flat-per] __________________
+
+tmp_path = PosixPath('/tmp/pw05-final-02-f_vt0qeq/pytest/test_private_runner_continuati1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7c0c9fc4c770>
+architecture = 'feedforward', prioritized = True
+
+    @pytest.mark.parametrize(
+        ("architecture", "prioritized"),
+        (
+            pytest.param("feedforward", False, id="flat-uniform"),
+            pytest.param("feedforward", True, id="flat-per"),
+            pytest.param("recurrent", False, id="recurrent-uniform"),
+            pytest.param("recurrent", True, id="recurrent-per"),
+        ),
+    )
+    def test_private_runner_continuation(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, architecture: str, prioritized: bool
+    ) -> None:
+        """A completed checkpoint resumes the next real learning episode exactly."""
+        import hashlib
+        import shutil
+    
+        from townlet.config.world_roster import WorldRosterDeclaration
+        from townlet.demo.runner import DemoRunner
+        from townlet.training.checkpoint_utils import safe_torch_load
+    
+        root = Path(__import__("tests.test_townlet.regressions.bac.test_pw_local_service",fromlist=["x"]).__file__).resolve().parents[4]
+        pack = tmp_path / "pack"
+        shutil.copytree(root / "configs/test/bac_remediation" / architecture, pack, ignore=shutil.ignore_patterns(".compiled"))
+        brain_path = pack / "brain.yaml"
+        brain = yaml.safe_load(brain_path.read_text())
+        assert brain["architecture"]["type"] == architecture
+        brain["replay"]["prioritized"] = prioritized
+        if prioritized:
+            brain["replay"].update(priority_alpha=0.6, priority_beta=0.4, priority_beta_annealing=True)
+        brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
+        training_path = pack / "levels/L0_0_minimal/training.yaml"
+        document = yaml.safe_load(training_path.read_text())
+        training = document["training"]
+        training["population"]["size"] = 2
+        training["replay_buffer"].update(capacity=64, batch_size=4, min_size=4)
+        training["training_loop"].update(max_episodes=3, max_steps_per_episode=3, train_frequency=1)
+        training["training_loop"]["checkpointing"]["interval"] = 1
+        # Hold the original shared-service witness constant across replay profiles;
+        # retain each authored pack's architecture and resolved replay policy.
+        training["bac_options"]["rnd"].update(
+            service_mode="paced_fifo", max_updates_per_tick=1, max_pending_rows=6, overflow_policy="service_before_admit"
+        )
+        training["bac_options"]["provider_parameter_source"] = "training"
+        training["bac_options"]["curiosity_scope"] = {"scope": "per_world", "seed_policy": "world_id_derived_v1"}
+        training_path.write_text(yaml.safe_dump(document, sort_keys=False))
+        roster = WorldRosterDeclaration(("roundtrip-world-A", "roundtrip-world-B"))
+        uninterrupted = tmp_path / "uninterrupted"
+    
+        def read_checkpoint(directory: Path, completed_episodes: int) -> dict[str, Any]:
+            artifact = directory / "checkpoints" / f"checkpoint_ep{completed_episodes:05d}.pt"
+            digest = artifact.with_suffix(".pt.sha256")
+            assert hashlib.sha256(artifact.read_bytes()).hexdigest() == digest.read_text().strip()
+            payload = safe_torch_load(artifact, allow_unsafe_pickle=True)
+            assert payload["episode"] == completed_episodes
+            assert payload["population_state"]["clock_ledger"]["completed_batch_episodes"] == completed_episodes
+            return payload
+    
+        with DemoRunner(
+            config_dir=pack,
+            db_path=uninterrupted / "run.db",
+            checkpoint_dir=uninterrupted / "checkpoints",
+            world_roster=roster,
+            level_name="L0_0_minimal",
+            max_episodes=3,
+        ) as runner:
+            runner.run()
+            saved = read_checkpoint(uninterrupted, 2)
+            expected = read_checkpoint(uninterrupted, 3)
+    
+        saved_population = saved["population_state"]
+        expected_population = expected["population_state"]
+        bank=saved_population["exploration_state"]["bank"]
+        assert bank["shared_backend"] is None
+        def world_summary(pop):
+            worlds=pop["exploration_state"]["bank"]["worlds"]
+            assert {w["world_id"] for w in worlds}==set(roster.world_ids)
+            return {w["world_id"]: {"cursor":w["cursor"],"admitted":_service_state(w["backend"]["backend"])["admitted_rows"],
+                    "updates":_service_state(w["backend"]["backend"])["optimizer_updates"]} for w in worlds}
+        def replay_summary(pop):
+            replay=pop["replay_buffer"]
+            assert not replay["historical_archives"] and replay["legality_mode"] in {"captured","recorded"}
+            chunks=replay.get("episodes",[replay])
+            sizes=[]
+            for row in chunks:
+                masks=torch.as_tensor(row["next_action_masks"])
+                recorded=torch.as_tensor(row["legality_recorded"])
+                assert masks.dtype==torch.bool and masks.shape==(len(recorded),replay["action_dim"])
+                assert recorded.all() and masks.any()
+                sizes.append(len(recorded))
+            size=sum(sizes)
+            assert size==next(replay[k] for k in ("size","size_current","num_transitions") if k in replay)
+            return {"size":size,"kind":replay["replay_kind"],"mode":replay["legality_mode"],"captured_rows":size}
+        baseline=world_summary(saved_population)
+        continued=world_summary(expected_population)
+        for old,new in zip(bank["worlds"],expected_population["exploration_state"]["bank"]["worlds"],strict=True):
+            wid=old["world_id"]
+            assert new["world_id"]==wid
+            assert continued[wid]["admitted"]>baseline[wid]["admitted"]>0
+            assert continued[wid]["updates"]>baseline[wid]["updates"]>0
+            assert continued[wid]["cursor"]["cumulative_service_position"]>baseline[wid]["cursor"]["cumulative_service_position"]>0
+            _learned(old["backend"]["backend"],new["backend"]["backend"])
+        replay_before,replay_after=replay_summary(saved_population),replay_summary(expected_population)
+        assert replay_after["size"]>replay_before["size"]>0
+        assert expected_population["training_step_counter"] > saved_population["training_step_counter"] > 0
+        assert any(
+            not torch.equal(saved_population["q_network"][key], expected_population["q_network"][key]) for key in saved_population["q_network"]
+        )
+        assert expected_population["optimizer"]["state"]
+    
+        old_replay=saved_population["replay_buffer"]
+        new_replay=expected_population["replay_buffer"]
+        def rows(replay):
+            return torch.cat([torch.as_tensor(x["next_action_masks"]) for x in replay.get("episodes",[replay])])
+        _equal(rows(old_replay),rows(new_replay)[:replay_before["size"]])
+        resumed = tmp_path / "resumed"
+        (resumed / "checkpoints").mkdir(parents=True)
+        shutil.copy2(uninterrupted / "run-world-roster.json", resumed / "run-world-roster.json")
+        artifact = uninterrupted / "checkpoints/checkpoint_ep00002.pt"
+        for path in (artifact, artifact.with_suffix(".pt.sha256")):
+            shutil.copy2(path, resumed / "checkpoints" / path.name)
+        original_load = DemoRunner.load_checkpoint
+        restored_owners: list[tuple[Any, ...]] = []
+    
+        def owner_refs(current: DemoRunner) -> tuple[Any, ...]:
+            population = current.population
+            return (population, population.q_network, population.optimizer, population.replay_buffer, *population.q_network.parameters())
+    
+        def observe_load(current: DemoRunner, *args: Any, **kwargs: Any) -> Any:
+            # Observe the actual fresh receiving owners; execute the production
+            # restore unchanged and never substitute state, authority, or results.
+            before = owner_refs(current)
+            result = original_load(current, *args, **kwargs)
+            assert all(old is new for old, new in zip(before, owner_refs(current), strict=True))
+            restored_owners.append(before)
+            return result
+    
+        monkeypatch.setattr(DemoRunner, "load_checkpoint", observe_load)
+        with DemoRunner(
+            config_dir=pack,
+            db_path=resumed / "run.db",
+            checkpoint_dir=resumed / "checkpoints",
+            world_roster=roster,
+            level_name="L0_0_minimal",
+            max_episodes=3,
+        ) as fresh:
+            import sys
+            sampling_calls=[]
+            def observe(frame,event,arg):
+                if event=="return" and frame.f_locals.get("self") is fresh.population.replay_buffer and frame.f_code.co_name in {"sample","sample_sequences","sample_batch"} and arg is not None:
+                    sampling_calls.append(frame.f_code.co_name)
+            previous=sys.getprofile()
+            sys.setprofile(observe)
+            try:
+>               fresh.run()
+
+/home/john/hamlet/runs/pw06-parent-vu_nyzjs/test_continuation.py:158: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/demo/runner.py:650: in run
+    self._validate_world_roster_manifest(canonical_bytes(self.world_roster.to_dict()) + b"\n")
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/config/world_roster.py:64: in to_dict
+    return {"schema": "world-roster-v1", "world_ids": list(self.world_ids)}
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+frame = <frame at 0x7c0c9d04f100, file '/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/config/world_roster.py', line 64, code to_dict>
+event = 'return'
+arg = {'schema': 'world-roster-v1', 'world_ids': ['roundtrip-world-A', 'roundtrip-world-B']}
+
+    def observe(frame,event,arg):
+>       if event=="return" and frame.f_locals.get("self") is fresh.population.replay_buffer and frame.f_code.co_name in {"sample","sample_sequences","sample_batch"} and arg is not None:
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'NoneType' object has no attribute 'replay_buffer'
+
+/home/john/hamlet/runs/pw06-parent-vu_nyzjs/test_continuation.py:153: AttributeError
+------------------------------ Captured log call -------------------------------
+WARNING  townlet.training.checkpoint_utils:checkpoint_utils.py:891 Loading /tmp/pw05-final-02-f_vt0qeq/pytest/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00002.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
+WARNING  townlet.training.checkpoint_utils:checkpoint_utils.py:891 Loading /tmp/pw05-final-02-f_vt0qeq/pytest/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00003.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
+_____________ test_private_runner_continuation[recurrent-uniform] ______________
+
+tmp_path = PosixPath('/tmp/pw05-final-02-f_vt0qeq/pytest/test_private_runner_continuati2')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7c0c9d3a5130>
+architecture = 'recurrent', prioritized = False
+
+    @pytest.mark.parametrize(
+        ("architecture", "prioritized"),
+        (
+            pytest.param("feedforward", False, id="flat-uniform"),
+            pytest.param("feedforward", True, id="flat-per"),
+            pytest.param("recurrent", False, id="recurrent-uniform"),
+            pytest.param("recurrent", True, id="recurrent-per"),
+        ),
+    )
+    def test_private_runner_continuation(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, architecture: str, prioritized: bool
+    ) -> None:
+        """A completed checkpoint resumes the next real learning episode exactly."""
+        import hashlib
+        import shutil
+    
+        from townlet.config.world_roster import WorldRosterDeclaration
+        from townlet.demo.runner import DemoRunner
+        from townlet.training.checkpoint_utils import safe_torch_load
+    
+        root = Path(__import__("tests.test_townlet.regressions.bac.test_pw_local_service",fromlist=["x"]).__file__).resolve().parents[4]
+        pack = tmp_path / "pack"
+        shutil.copytree(root / "configs/test/bac_remediation" / architecture, pack, ignore=shutil.ignore_patterns(".compiled"))
+        brain_path = pack / "brain.yaml"
+        brain = yaml.safe_load(brain_path.read_text())
+        assert brain["architecture"]["type"] == architecture
+        brain["replay"]["prioritized"] = prioritized
+        if prioritized:
+            brain["replay"].update(priority_alpha=0.6, priority_beta=0.4, priority_beta_annealing=True)
+        brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
+        training_path = pack / "levels/L0_0_minimal/training.yaml"
+        document = yaml.safe_load(training_path.read_text())
+        training = document["training"]
+        training["population"]["size"] = 2
+        training["replay_buffer"].update(capacity=64, batch_size=4, min_size=4)
+        training["training_loop"].update(max_episodes=3, max_steps_per_episode=3, train_frequency=1)
+        training["training_loop"]["checkpointing"]["interval"] = 1
+        # Hold the original shared-service witness constant across replay profiles;
+        # retain each authored pack's architecture and resolved replay policy.
+        training["bac_options"]["rnd"].update(
+            service_mode="paced_fifo", max_updates_per_tick=1, max_pending_rows=6, overflow_policy="service_before_admit"
+        )
+        training["bac_options"]["provider_parameter_source"] = "training"
+        training["bac_options"]["curiosity_scope"] = {"scope": "per_world", "seed_policy": "world_id_derived_v1"}
+        training_path.write_text(yaml.safe_dump(document, sort_keys=False))
+        roster = WorldRosterDeclaration(("roundtrip-world-A", "roundtrip-world-B"))
+        uninterrupted = tmp_path / "uninterrupted"
+    
+        def read_checkpoint(directory: Path, completed_episodes: int) -> dict[str, Any]:
+            artifact = directory / "checkpoints" / f"checkpoint_ep{completed_episodes:05d}.pt"
+            digest = artifact.with_suffix(".pt.sha256")
+            assert hashlib.sha256(artifact.read_bytes()).hexdigest() == digest.read_text().strip()
+            payload = safe_torch_load(artifact, allow_unsafe_pickle=True)
+            assert payload["episode"] == completed_episodes
+            assert payload["population_state"]["clock_ledger"]["completed_batch_episodes"] == completed_episodes
+            return payload
+    
+        with DemoRunner(
+            config_dir=pack,
+            db_path=uninterrupted / "run.db",
+            checkpoint_dir=uninterrupted / "checkpoints",
+            world_roster=roster,
+            level_name="L0_0_minimal",
+            max_episodes=3,
+        ) as runner:
+            runner.run()
+            saved = read_checkpoint(uninterrupted, 2)
+            expected = read_checkpoint(uninterrupted, 3)
+    
+        saved_population = saved["population_state"]
+        expected_population = expected["population_state"]
+        bank=saved_population["exploration_state"]["bank"]
+        assert bank["shared_backend"] is None
+        def world_summary(pop):
+            worlds=pop["exploration_state"]["bank"]["worlds"]
+            assert {w["world_id"] for w in worlds}==set(roster.world_ids)
+            return {w["world_id"]: {"cursor":w["cursor"],"admitted":_service_state(w["backend"]["backend"])["admitted_rows"],
+                    "updates":_service_state(w["backend"]["backend"])["optimizer_updates"]} for w in worlds}
+        def replay_summary(pop):
+            replay=pop["replay_buffer"]
+            assert not replay["historical_archives"] and replay["legality_mode"] in {"captured","recorded"}
+            chunks=replay.get("episodes",[replay])
+            sizes=[]
+            for row in chunks:
+                masks=torch.as_tensor(row["next_action_masks"])
+                recorded=torch.as_tensor(row["legality_recorded"])
+                assert masks.dtype==torch.bool and masks.shape==(len(recorded),replay["action_dim"])
+                assert recorded.all() and masks.any()
+                sizes.append(len(recorded))
+            size=sum(sizes)
+            assert size==next(replay[k] for k in ("size","size_current","num_transitions") if k in replay)
+            return {"size":size,"kind":replay["replay_kind"],"mode":replay["legality_mode"],"captured_rows":size}
+        baseline=world_summary(saved_population)
+        continued=world_summary(expected_population)
+        for old,new in zip(bank["worlds"],expected_population["exploration_state"]["bank"]["worlds"],strict=True):
+            wid=old["world_id"]
+            assert new["world_id"]==wid
+            assert continued[wid]["admitted"]>baseline[wid]["admitted"]>0
+            assert continued[wid]["updates"]>baseline[wid]["updates"]>0
+            assert continued[wid]["cursor"]["cumulative_service_position"]>baseline[wid]["cursor"]["cumulative_service_position"]>0
+            _learned(old["backend"]["backend"],new["backend"]["backend"])
+        replay_before,replay_after=replay_summary(saved_population),replay_summary(expected_population)
+        assert replay_after["size"]>replay_before["size"]>0
+        assert expected_population["training_step_counter"] > saved_population["training_step_counter"] > 0
+        assert any(
+            not torch.equal(saved_population["q_network"][key], expected_population["q_network"][key]) for key in saved_population["q_network"]
+        )
+        assert expected_population["optimizer"]["state"]
+    
+        old_replay=saved_population["replay_buffer"]
+        new_replay=expected_population["replay_buffer"]
+        def rows(replay):
+            return torch.cat([torch.as_tensor(x["next_action_masks"]) for x in replay.get("episodes",[replay])])
+        _equal(rows(old_replay),rows(new_replay)[:replay_before["size"]])
+        resumed = tmp_path / "resumed"
+        (resumed / "checkpoints").mkdir(parents=True)
+        shutil.copy2(uninterrupted / "run-world-roster.json", resumed / "run-world-roster.json")
+        artifact = uninterrupted / "checkpoints/checkpoint_ep00002.pt"
+        for path in (artifact, artifact.with_suffix(".pt.sha256")):
+            shutil.copy2(path, resumed / "checkpoints" / path.name)
+        original_load = DemoRunner.load_checkpoint
+        restored_owners: list[tuple[Any, ...]] = []
+    
+        def owner_refs(current: DemoRunner) -> tuple[Any, ...]:
+            population = current.population
+            return (population, population.q_network, population.optimizer, population.replay_buffer, *population.q_network.parameters())
+    
+        def observe_load(current: DemoRunner, *args: Any, **kwargs: Any) -> Any:
+            # Observe the actual fresh receiving owners; execute the production
+            # restore unchanged and never substitute state, authority, or results.
+            before = owner_refs(current)
+            result = original_load(current, *args, **kwargs)
+            assert all(old is new for old, new in zip(before, owner_refs(current), strict=True))
+            restored_owners.append(before)
+            return result
+    
+        monkeypatch.setattr(DemoRunner, "load_checkpoint", observe_load)
+        with DemoRunner(
+            config_dir=pack,
+            db_path=resumed / "run.db",
+            checkpoint_dir=resumed / "checkpoints",
+            world_roster=roster,
+            level_name="L0_0_minimal",
+            max_episodes=3,
+        ) as fresh:
+            import sys
+            sampling_calls=[]
+            def observe(frame,event,arg):
+                if event=="return" and frame.f_locals.get("self") is fresh.population.replay_buffer and frame.f_code.co_name in {"sample","sample_sequences","sample_batch"} and arg is not None:
+                    sampling_calls.append(frame.f_code.co_name)
+            previous=sys.getprofile()
+            sys.setprofile(observe)
+            try:
+>               fresh.run()
+
+/home/john/hamlet/runs/pw06-parent-vu_nyzjs/test_continuation.py:158: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/demo/runner.py:650: in run
+    self._validate_world_roster_manifest(canonical_bytes(self.world_roster.to_dict()) + b"\n")
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/config/world_roster.py:64: in to_dict
+    return {"schema": "world-roster-v1", "world_ids": list(self.world_ids)}
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+frame = <frame at 0x7c0c9492e2c0, file '/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/config/world_roster.py', line 64, code to_dict>
+event = 'return'
+arg = {'schema': 'world-roster-v1', 'world_ids': ['roundtrip-world-A', 'roundtrip-world-B']}
+
+    def observe(frame,event,arg):
+>       if event=="return" and frame.f_locals.get("self") is fresh.population.replay_buffer and frame.f_code.co_name in {"sample","sample_sequences","sample_batch"} and arg is not None:
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'NoneType' object has no attribute 'replay_buffer'
+
+/home/john/hamlet/runs/pw06-parent-vu_nyzjs/test_continuation.py:153: AttributeError
+------------------------------ Captured log call -------------------------------
+WARNING  townlet.training.checkpoint_utils:checkpoint_utils.py:891 Loading /tmp/pw05-final-02-f_vt0qeq/pytest/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00002.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
+WARNING  townlet.training.checkpoint_utils:checkpoint_utils.py:891 Loading /tmp/pw05-final-02-f_vt0qeq/pytest/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00003.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
+_______________ test_private_runner_continuation[recurrent-per] ________________
+
+tmp_path = PosixPath('/tmp/pw05-final-02-f_vt0qeq/pytest/test_private_runner_continuati3')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7c0c947daf10>
+architecture = 'recurrent', prioritized = True
+
+    @pytest.mark.parametrize(
+        ("architecture", "prioritized"),
+        (
+            pytest.param("feedforward", False, id="flat-uniform"),
+            pytest.param("feedforward", True, id="flat-per"),
+            pytest.param("recurrent", False, id="recurrent-uniform"),
+            pytest.param("recurrent", True, id="recurrent-per"),
+        ),
+    )
+    def test_private_runner_continuation(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, architecture: str, prioritized: bool
+    ) -> None:
+        """A completed checkpoint resumes the next real learning episode exactly."""
+        import hashlib
+        import shutil
+    
+        from townlet.config.world_roster import WorldRosterDeclaration
+        from townlet.demo.runner import DemoRunner
+        from townlet.training.checkpoint_utils import safe_torch_load
+    
+        root = Path(__import__("tests.test_townlet.regressions.bac.test_pw_local_service",fromlist=["x"]).__file__).resolve().parents[4]
+        pack = tmp_path / "pack"
+        shutil.copytree(root / "configs/test/bac_remediation" / architecture, pack, ignore=shutil.ignore_patterns(".compiled"))
+        brain_path = pack / "brain.yaml"
+        brain = yaml.safe_load(brain_path.read_text())
+        assert brain["architecture"]["type"] == architecture
+        brain["replay"]["prioritized"] = prioritized
+        if prioritized:
+            brain["replay"].update(priority_alpha=0.6, priority_beta=0.4, priority_beta_annealing=True)
+        brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
+        training_path = pack / "levels/L0_0_minimal/training.yaml"
+        document = yaml.safe_load(training_path.read_text())
+        training = document["training"]
+        training["population"]["size"] = 2
+        training["replay_buffer"].update(capacity=64, batch_size=4, min_size=4)
+        training["training_loop"].update(max_episodes=3, max_steps_per_episode=3, train_frequency=1)
+        training["training_loop"]["checkpointing"]["interval"] = 1
+        # Hold the original shared-service witness constant across replay profiles;
+        # retain each authored pack's architecture and resolved replay policy.
+        training["bac_options"]["rnd"].update(
+            service_mode="paced_fifo", max_updates_per_tick=1, max_pending_rows=6, overflow_policy="service_before_admit"
+        )
+        training["bac_options"]["provider_parameter_source"] = "training"
+        training["bac_options"]["curiosity_scope"] = {"scope": "per_world", "seed_policy": "world_id_derived_v1"}
+        training_path.write_text(yaml.safe_dump(document, sort_keys=False))
+        roster = WorldRosterDeclaration(("roundtrip-world-A", "roundtrip-world-B"))
+        uninterrupted = tmp_path / "uninterrupted"
+    
+        def read_checkpoint(directory: Path, completed_episodes: int) -> dict[str, Any]:
+            artifact = directory / "checkpoints" / f"checkpoint_ep{completed_episodes:05d}.pt"
+            digest = artifact.with_suffix(".pt.sha256")
+            assert hashlib.sha256(artifact.read_bytes()).hexdigest() == digest.read_text().strip()
+            payload = safe_torch_load(artifact, allow_unsafe_pickle=True)
+            assert payload["episode"] == completed_episodes
+            assert payload["population_state"]["clock_ledger"]["completed_batch_episodes"] == completed_episodes
+            return payload
+    
+        with DemoRunner(
+            config_dir=pack,
+            db_path=uninterrupted / "run.db",
+            checkpoint_dir=uninterrupted / "checkpoints",
+            world_roster=roster,
+            level_name="L0_0_minimal",
+            max_episodes=3,
+        ) as runner:
+            runner.run()
+            saved = read_checkpoint(uninterrupted, 2)
+            expected = read_checkpoint(uninterrupted, 3)
+    
+        saved_population = saved["population_state"]
+        expected_population = expected["population_state"]
+        bank=saved_population["exploration_state"]["bank"]
+        assert bank["shared_backend"] is None
+        def world_summary(pop):
+            worlds=pop["exploration_state"]["bank"]["worlds"]
+            assert {w["world_id"] for w in worlds}==set(roster.world_ids)
+            return {w["world_id"]: {"cursor":w["cursor"],"admitted":_service_state(w["backend"]["backend"])["admitted_rows"],
+                    "updates":_service_state(w["backend"]["backend"])["optimizer_updates"]} for w in worlds}
+        def replay_summary(pop):
+            replay=pop["replay_buffer"]
+            assert not replay["historical_archives"] and replay["legality_mode"] in {"captured","recorded"}
+            chunks=replay.get("episodes",[replay])
+            sizes=[]
+            for row in chunks:
+                masks=torch.as_tensor(row["next_action_masks"])
+                recorded=torch.as_tensor(row["legality_recorded"])
+                assert masks.dtype==torch.bool and masks.shape==(len(recorded),replay["action_dim"])
+                assert recorded.all() and masks.any()
+                sizes.append(len(recorded))
+            size=sum(sizes)
+            assert size==next(replay[k] for k in ("size","size_current","num_transitions") if k in replay)
+            return {"size":size,"kind":replay["replay_kind"],"mode":replay["legality_mode"],"captured_rows":size}
+        baseline=world_summary(saved_population)
+        continued=world_summary(expected_population)
+        for old,new in zip(bank["worlds"],expected_population["exploration_state"]["bank"]["worlds"],strict=True):
+            wid=old["world_id"]
+            assert new["world_id"]==wid
+            assert continued[wid]["admitted"]>baseline[wid]["admitted"]>0
+            assert continued[wid]["updates"]>baseline[wid]["updates"]>0
+            assert continued[wid]["cursor"]["cumulative_service_position"]>baseline[wid]["cursor"]["cumulative_service_position"]>0
+            _learned(old["backend"]["backend"],new["backend"]["backend"])
+        replay_before,replay_after=replay_summary(saved_population),replay_summary(expected_population)
+        assert replay_after["size"]>replay_before["size"]>0
+        assert expected_population["training_step_counter"] > saved_population["training_step_counter"] > 0
+        assert any(
+            not torch.equal(saved_population["q_network"][key], expected_population["q_network"][key]) for key in saved_population["q_network"]
+        )
+        assert expected_population["optimizer"]["state"]
+    
+        old_replay=saved_population["replay_buffer"]
+        new_replay=expected_population["replay_buffer"]
+        def rows(replay):
+            return torch.cat([torch.as_tensor(x["next_action_masks"]) for x in replay.get("episodes",[replay])])
+        _equal(rows(old_replay),rows(new_replay)[:replay_before["size"]])
+        resumed = tmp_path / "resumed"
+        (resumed / "checkpoints").mkdir(parents=True)
+        shutil.copy2(uninterrupted / "run-world-roster.json", resumed / "run-world-roster.json")
+        artifact = uninterrupted / "checkpoints/checkpoint_ep00002.pt"
+        for path in (artifact, artifact.with_suffix(".pt.sha256")):
+            shutil.copy2(path, resumed / "checkpoints" / path.name)
+        original_load = DemoRunner.load_checkpoint
+        restored_owners: list[tuple[Any, ...]] = []
+    
+        def owner_refs(current: DemoRunner) -> tuple[Any, ...]:
+            population = current.population
+            return (population, population.q_network, population.optimizer, population.replay_buffer, *population.q_network.parameters())
+    
+        def observe_load(current: DemoRunner, *args: Any, **kwargs: Any) -> Any:
+            # Observe the actual fresh receiving owners; execute the production
+            # restore unchanged and never substitute state, authority, or results.
+            before = owner_refs(current)
+            result = original_load(current, *args, **kwargs)
+            assert all(old is new for old, new in zip(before, owner_refs(current), strict=True))
+            restored_owners.append(before)
+            return result
+    
+        monkeypatch.setattr(DemoRunner, "load_checkpoint", observe_load)
+        with DemoRunner(
+            config_dir=pack,
+            db_path=resumed / "run.db",
+            checkpoint_dir=resumed / "checkpoints",
+            world_roster=roster,
+            level_name="L0_0_minimal",
+            max_episodes=3,
+        ) as fresh:
+            import sys
+            sampling_calls=[]
+            def observe(frame,event,arg):
+                if event=="return" and frame.f_locals.get("self") is fresh.population.replay_buffer and frame.f_code.co_name in {"sample","sample_sequences","sample_batch"} and arg is not None:
+                    sampling_calls.append(frame.f_code.co_name)
+            previous=sys.getprofile()
+            sys.setprofile(observe)
+            try:
+>               fresh.run()
+
+/home/john/hamlet/runs/pw06-parent-vu_nyzjs/test_continuation.py:158: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/demo/runner.py:650: in run
+    self._validate_world_roster_manifest(canonical_bytes(self.world_roster.to_dict()) + b"\n")
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/config/world_roster.py:64: in to_dict
+    return {"schema": "world-roster-v1", "world_ids": list(self.world_ids)}
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+frame = <frame at 0x7c0c9d7d8a00, file '/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/config/world_roster.py', line 64, code to_dict>
+event = 'return'
+arg = {'schema': 'world-roster-v1', 'world_ids': ['roundtrip-world-A', 'roundtrip-world-B']}
+
+    def observe(frame,event,arg):
+>       if event=="return" and frame.f_locals.get("self") is fresh.population.replay_buffer and frame.f_code.co_name in {"sample","sample_sequences","sample_batch"} and arg is not None:
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'NoneType' object has no attribute 'replay_buffer'
+
+/home/john/hamlet/runs/pw06-parent-vu_nyzjs/test_continuation.py:153: AttributeError
+------------------------------ Captured log call -------------------------------
+WARNING  townlet.training.checkpoint_utils:checkpoint_utils.py:891 Loading /tmp/pw05-final-02-f_vt0qeq/pytest/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00002.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
+WARNING  townlet.training.checkpoint_utils:checkpoint_utils.py:891 Loading /tmp/pw05-final-02-f_vt0qeq/pytest/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00003.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
+- generated xml file: /home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-02/result.xml -
+=========================== short test summary info ============================
+FAILED ::test_private_runner_continuation[flat-uniform] - AttributeError: 'No...
+FAILED ::test_private_runner_continuation[flat-per] - AttributeError: 'NoneTy...
+FAILED ::test_private_runner_continuation[recurrent-uniform] - AttributeError...
+FAILED ::test_private_runner_continuation[recurrent-per] - AttributeError: 'N...
+============================== 4 failed in 22.03s ==============================

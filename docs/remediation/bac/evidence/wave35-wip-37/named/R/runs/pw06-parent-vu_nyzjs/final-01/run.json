@@ -1,0 +1,45 @@
+{
+  "rc": 1,
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-B",
+    "-m",
+    "pytest",
+    "-c",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/pyproject.toml",
+    "--rootdir",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "pw05_probe",
+    "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/test_continuation.py",
+    "-s",
+    "-q",
+    "--basetemp=/tmp/pw05-final-01-_nunprun/pytest",
+    "--junitxml=/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-01/result.xml"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "pid": 3429785,
+  "started_ns": 1795960089411477795,
+  "ended_ns": 1795960107655330328,
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "preflight": 1620,
+  "postflight": 1620,
+  "manifest": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+    "bytes": 236221,
+    "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+  },
+  "junit": {
+    "path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-01/result.xml",
+    "bytes": 20191,
+    "sha256": "70764ca555c28d3434e70b039fb2f693d73e053bbf359224ce1e126a0e9af8c7"
+  },
+  "log": {
+    "path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-01/log",
+    "bytes": 25054,
+    "sha256": "76c22681617ca5948f89ebd5d20829e93789668e1e7b920f9263b1c9abce09d8"
+  }
+}

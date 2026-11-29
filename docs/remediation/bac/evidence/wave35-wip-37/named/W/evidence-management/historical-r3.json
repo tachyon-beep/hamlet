@@ -1,0 +1,102 @@
+{
+  "candidate_tree": "2453754fabb4833e7488b44e12bf8c3d8e3bc718",
+  "historical_manifest": {
+    "bytes": 284935,
+    "path": "docs/remediation/bac/evidence/wave28-wip-01.json",
+    "root": "R",
+    "sha256": "3fb235740e0e99308219c3bd8f7ed1aea3558075c04068ed0e912d95fa399c5b"
+  },
+  "named_inputs": [
+    {
+      "bytes": 3378,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r3-new-regressions/new-regressions/failure-controller-023c4309fbbb2986.json",
+      "root": "R",
+      "sha256": "9d14c08f54a10972954f8ff3dcc96b71cb04b1c9a8fc9d77134cf8f7695d4d91"
+    },
+    {
+      "bytes": 4107,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r3-new-regressions/new-regressions/failure-controller-0d5ad9d7912292b6.json",
+      "root": "R",
+      "sha256": "0196a5e88188c5a7fd4ba03081b7c4ddc02ec8424919687c25c417abf8444d2f"
+    },
+    {
+      "bytes": 4108,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r3-new-regressions/new-regressions/failure-controller-110a475fd339ee11.json",
+      "root": "R",
+      "sha256": "453c7fa2977e8d6dc29f15125586f19bbe873d658e0b62a9fb5f742b16892db0"
+    },
+    {
+      "bytes": 3440,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r3-new-regressions/new-regressions/failure-controller-8550f551f8a9b079.json",
+      "root": "R",
+      "sha256": "2a3579cbe30356172a52e7ce42248d4bea57b7a036bd7c57992f0757b82f90d1"
+    },
+    {
+      "bytes": 3371,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r3-new-regressions/new-regressions/failure-gw0-023c4309fbbb2986.json",
+      "root": "R",
+      "sha256": "8468956174b699f979913a333efc16b4c305dabb2c4ca8c9aac5a5c0543d9aa3"
+    },
+    {
+      "bytes": 3433,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r3-new-regressions/new-regressions/failure-gw0-8550f551f8a9b079.json",
+      "root": "R",
+      "sha256": "57ed660a716f1cfe1353f9db5a65c1b95ac86d27286364043ff3713008ceca3b"
+    },
+    {
+      "bytes": 4100,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r3-new-regressions/new-regressions/failure-gw1-0d5ad9d7912292b6.json",
+      "root": "R",
+      "sha256": "95154b861dea333da56dfc19667651cbdb790eb46272496c8063aace7b6e8fe8"
+    },
+    {
+      "bytes": 4101,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r3-new-regressions/new-regressions/failure-gw1-110a475fd339ee11.json",
+      "root": "R",
+      "sha256": "180971514e902fc064c93f4af6b5396fdcb2d8f3ec84ee338d1506bb06e7443e"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r3-new-regressions/new-regressions/identity-controller.json",
+      "root": "R",
+      "sha256": "309ed81ec5d84b0e724c0923d6ef47e024351bcdf34a08667cc91dd750a8a5d5"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r3-new-regressions/new-regressions/identity-gw0.json",
+      "root": "R",
+      "sha256": "bd976dac4010db6d22acb86456461715af22982fb98539a500482b53a9f991a5"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r3-new-regressions/new-regressions/identity-gw1.json",
+      "root": "R",
+      "sha256": "561faf1739243e4939d075cd66d343fd00ae27cb813e2a9427c160d7e0df82e1"
+    },
+    {
+      "bytes": 1048,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r3-new-regressions/new-regressions-result.json",
+      "root": "R",
+      "sha256": "6fca31b11ab4a4f4dfed23acea0b187cde1d96dfe923e91b36faae97dea6d112"
+    },
+    {
+      "bytes": 16345,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r3-new-regressions/new-regressions.log",
+      "root": "R",
+      "sha256": "dca4ea281baeb90c54cdda0c568df2628631417fdcb0e2c8e7268af9015e5dd9"
+    },
+    {
+      "bytes": 133042,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/wave28/r3-candidate.json",
+      "root": "R",
+      "sha256": "4a2421ec5842f441eb6a3a667f09c511b27ac5f2b9544f92a73e1ecd8fa3116c"
+    },
+    {
+      "bytes": 554,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/wave28/r3-regression-negative-custody.json",
+      "root": "R",
+      "sha256": "485bbc11c4db578e00ccff4ca2da9d81ec8d5c7a05fb13a6b98ecb571c1c0e6c"
+    }
+  ],
+  "scope": "Historical PW06 R3 original candidate and recorded negative outcomes. Separate source identity and provenance."
+}

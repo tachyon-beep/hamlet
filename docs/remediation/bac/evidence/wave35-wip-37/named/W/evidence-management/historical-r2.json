@@ -1,0 +1,1296 @@
+{
+  "candidate_tree": "9f27d612ad3527b1309bfc60219e58d45d03c834",
+  "historical_manifest": {
+    "bytes": 284935,
+    "path": "docs/remediation/bac/evidence/wave28-wip-01.json",
+    "root": "R",
+    "sha256": "3fb235740e0e99308219c3bd8f7ed1aea3558075c04068ed0e912d95fa399c5b"
+  },
+  "named_inputs": [
+    {
+      "bytes": 3362,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-01899012643baa0a.json",
+      "root": "R",
+      "sha256": "36c61c90b38d891a36d44667fa39a8b754475bb420ade71d5fd7a3cd89d7d576"
+    },
+    {
+      "bytes": 3195,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-034ba263a2a36995.json",
+      "root": "R",
+      "sha256": "f9a8d412c91d7eb05e576e2914df148ea417c6b00aa73b702ab68ec697110c65"
+    },
+    {
+      "bytes": 3181,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-047dc61986fe0a3e.json",
+      "root": "R",
+      "sha256": "21dd2543523dad8ed7cfd5f997dd8fdb3581dddfd6b993b8fb446f7a61f7b817"
+    },
+    {
+      "bytes": 4435,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-0866140289eb0ad0.json",
+      "root": "R",
+      "sha256": "973c2f980bdf67a7fa14992ee064585a2114961031dd83c00100aeec42a6c8a9"
+    },
+    {
+      "bytes": 2937,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-0ddf122a42c570b0.json",
+      "root": "R",
+      "sha256": "f492bc31dfb67307e1037ab7c5bfc3e26819a53b4d66ab5be5da793c79a69878"
+    },
+    {
+      "bytes": 3913,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-0ec4d9c093bcbc63.json",
+      "root": "R",
+      "sha256": "5cda817adaa0ca1d525136a7af0fdc07b88384ac5efd2db928ec11fa27715296"
+    },
+    {
+      "bytes": 2454,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-0f9e40edb882e040.json",
+      "root": "R",
+      "sha256": "9d5828a68e39b2fb686ca4dcb61c3300c779ead3ca40a147f906210350cba9df"
+    },
+    {
+      "bytes": 3195,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-107515d21383e01e.json",
+      "root": "R",
+      "sha256": "7cb0cf5d6d0003f8969e8c8d42b4487a8ffa0f5622c1e6808871d3a14dd7c6ce"
+    },
+    {
+      "bytes": 3193,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-10d0d2ff5984b189.json",
+      "root": "R",
+      "sha256": "2816e8f056428fd90903947c30e81efcdbd574912365dca6822e26963d53e606"
+    },
+    {
+      "bytes": 2959,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-15a0bd5c88ea4cc7.json",
+      "root": "R",
+      "sha256": "71b6398f33151c467133b219a15fd85d0fee0cfa9f45d38db39388ae718341c4"
+    },
+    {
+      "bytes": 2955,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-15b43e6c1429cf64.json",
+      "root": "R",
+      "sha256": "97d62c5e441e3390a53512ddfc06d8f0376f8868114212f1cc0d0b23c82f8ce4"
+    },
+    {
+      "bytes": 2945,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-169a13c4bd4b2c70.json",
+      "root": "R",
+      "sha256": "833d88286748b27ab16ad246848ebde3e01526af00a2d4b02ce7ae7bc558f6aa"
+    },
+    {
+      "bytes": 3175,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-1a3986cc2eb9956c.json",
+      "root": "R",
+      "sha256": "335bcb750a20d97351692fa160801407b2ff40b2e30cbf4fc18e5a09b1cd48bf"
+    },
+    {
+      "bytes": 3195,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-1a82ea52a9fd4e5b.json",
+      "root": "R",
+      "sha256": "4e7826d5f033679f5d4856f1eda5726296364c5e95ce1401b4e5e4104f6d765c"
+    },
+    {
+      "bytes": 3378,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-1ec450279c35c078.json",
+      "root": "R",
+      "sha256": "b764d91bcaa24d339307089b22cf1a1fec5c8f7b376d92c593d6dd8fd85269fa"
+    },
+    {
+      "bytes": 4425,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-1f8589019f0cce8e.json",
+      "root": "R",
+      "sha256": "44826e3e6394b517a78bda390c784512d9d90f69798d95566308a0b84444c2dc"
+    },
+    {
+      "bytes": 6233,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-2025948a39089a9f.json",
+      "root": "R",
+      "sha256": "fa36e41cb17a4b52d7c971dba792f16132d472c4e1402e04ed5d15f488c381d3"
+    },
+    {
+      "bytes": 3185,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-231e52eca7ff0596.json",
+      "root": "R",
+      "sha256": "64c701753897a408fcad2029947252ac0a23422d15eed7663748b464f70e29cf"
+    },
+    {
+      "bytes": 3590,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-24717915633cdff0.json",
+      "root": "R",
+      "sha256": "2ed5b16184bd8946afdb6c1fbe57db9cf3ebfbc5df980a5f388436103c1fc8df"
+    },
+    {
+      "bytes": 6237,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-25999b01a3d210e6.json",
+      "root": "R",
+      "sha256": "ef8828ef31332a8d2477cddd59d3ae6f8fd3c1bdc023bd9f5be712d520715896"
+    },
+    {
+      "bytes": 3181,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-25e39f1df300e583.json",
+      "root": "R",
+      "sha256": "e2089a55d8fe9ebc86fb225a3279cc6e8de9041b9acb775c6a1bdaf51236f481"
+    },
+    {
+      "bytes": 2945,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-29e1635e5bac6261.json",
+      "root": "R",
+      "sha256": "8ebee313e020a0fa0016dd874be38377f6df0af20b3dbe42005301fad23f040e"
+    },
+    {
+      "bytes": 3187,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-30faddf0015fd553.json",
+      "root": "R",
+      "sha256": "7d31d5153df4c81bcb9ff2916bc235638648706acb678365331fa58e5eb12a46"
+    },
+    {
+      "bytes": 2838,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-358a9b8026385782.json",
+      "root": "R",
+      "sha256": "9f3fa9b3455bd7247d09d145d95208e016900801f100f42b3170143bc90ed38b"
+    },
+    {
+      "bytes": 3193,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-369fe0b42dafec79.json",
+      "root": "R",
+      "sha256": "096a6ff57ab91be2f93e94406f6d40587f3979b553986aadf01cf3736bacef1b"
+    },
+    {
+      "bytes": 3183,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-37dc7ebff105ca31.json",
+      "root": "R",
+      "sha256": "8c11648b1ff61810e74ebd32161a10c99d8b0df4949a9d1ac0f04972545acda4"
+    },
+    {
+      "bytes": 3181,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-390d825742194d8e.json",
+      "root": "R",
+      "sha256": "95b420068f19211b994db09dc3372c74d4e853a9c5790c29de28db111ca6df28"
+    },
+    {
+      "bytes": 3175,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-3da6c39eba4961bf.json",
+      "root": "R",
+      "sha256": "e54e48c80f39a672286cf85863f1e3b1fa719fd983b2707d3c79a6a03370ee72"
+    },
+    {
+      "bytes": 3089,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-4036057a7ca31425.json",
+      "root": "R",
+      "sha256": "a788a5bc7a355cba65d32865400163f4f89190da8162e546199778644e6505fb"
+    },
+    {
+      "bytes": 3370,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-411c5b71a5930a13.json",
+      "root": "R",
+      "sha256": "b7f725971eb504295927ec955d4c597e3828034439ec680a92ce3fe1dfab5b3e"
+    },
+    {
+      "bytes": 3777,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-42f04bb3ba5263fe.json",
+      "root": "R",
+      "sha256": "c949a6d6157d6c5f9151bf21a72b14cd677948b17d1b8dae5dff6c275e73dbcb"
+    },
+    {
+      "bytes": 4423,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-44baa18aaca110f1.json",
+      "root": "R",
+      "sha256": "56056af94028ec8d68108dda6e78639c1efe7c34e653cb752fcdaf5d793278a5"
+    },
+    {
+      "bytes": 3189,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-452e93d2c7ad4d44.json",
+      "root": "R",
+      "sha256": "1fcbaf1103ecdb628938d96d8d85955d6879de37871355e1da603cc87908c3a2"
+    },
+    {
+      "bytes": 4665,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-46f14077052b3484.json",
+      "root": "R",
+      "sha256": "7fcf8d9b50607f018cb0d3369bae1bccc40a94c4a52db01bf86d274236cd7b05"
+    },
+    {
+      "bytes": 4425,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-4bce846a0215d8d0.json",
+      "root": "R",
+      "sha256": "f76811f6b37f7d129f5fd4fa63689691c97eafb1016bb830b0992fd6a61c3bf8"
+    },
+    {
+      "bytes": 3374,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-4e5dcca711a20feb.json",
+      "root": "R",
+      "sha256": "a6d35c2117db6bb59d446a1689d6fc40be85bd16680c083927f919b503c24889"
+    },
+    {
+      "bytes": 2943,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-55326c0a8d1bfa1b.json",
+      "root": "R",
+      "sha256": "32cbdafd716c78dace08407a83906ed32c7d2bb09bd107dd598b9774f6303e00"
+    },
+    {
+      "bytes": 3352,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-61e26f5ab721e3ee.json",
+      "root": "R",
+      "sha256": "fb542e4732a2ede911d7328fe707ef95033abcb10a1fcb602bf46c2b1f85250c"
+    },
+    {
+      "bytes": 3294,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-6288c277e36d5529.json",
+      "root": "R",
+      "sha256": "53647521654b503e51be0bf391d999335130586ad20ec6c2683249e0444dc242"
+    },
+    {
+      "bytes": 3376,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-64c6fd03b276b5aa.json",
+      "root": "R",
+      "sha256": "f6705345b81ad1ea8bfe7a81126e194b8525a8b8a914f18c85ec6620a3eb25ae"
+    },
+    {
+      "bytes": 3358,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-670b16c807996e58.json",
+      "root": "R",
+      "sha256": "d9e46af96b0d9a327f7ffb9d5ac8bffedfc2034dbb4b86ff3c7be6279acfc4e4"
+    },
+    {
+      "bytes": 3189,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-689716ecab48fa32.json",
+      "root": "R",
+      "sha256": "8262f936be549434c25e2b169c1550d2c33183aeea2caae14aa3f3174d1fee75"
+    },
+    {
+      "bytes": 6757,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-6c33758d5776d752.json",
+      "root": "R",
+      "sha256": "fc3551f9830ce3a23255705e020d8a641136ab514160a5077b65d27ccfa07c0c"
+    },
+    {
+      "bytes": 4425,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-6d0240467d4940dc.json",
+      "root": "R",
+      "sha256": "ab908986c6ae1a0da2065432898127166729042eda40e818b6cf1374e788aefa"
+    },
+    {
+      "bytes": 3193,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-6f253be40970d353.json",
+      "root": "R",
+      "sha256": "1cd2acb5d5884e10406082114b558eb9ec71bf1bbe2991c658ea259b3c862d69"
+    },
+    {
+      "bytes": 3177,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-75c9db899114b16e.json",
+      "root": "R",
+      "sha256": "8e5b919dbb07c2067ae14ffd0aca98b669c080e37c55df76d3bbdc1b87e9a4b6"
+    },
+    {
+      "bytes": 3539,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-7725f0de4e74e3f9.json",
+      "root": "R",
+      "sha256": "1f9fe23616f63adb55f88aa4b635198a75c664927cb2e4ba8e34d756dd3615b7"
+    },
+    {
+      "bytes": 4612,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-7779bac73171d09b.json",
+      "root": "R",
+      "sha256": "c0602801112e6fcddee348b899bcab55ae154a83f23bde4c2dc67ffbec6a268c"
+    },
+    {
+      "bytes": 3175,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-8a9c7a5190e207df.json",
+      "root": "R",
+      "sha256": "4db2076b98c88c96c06091ba3d017528aa79fafffa53f89ac62eb6434ecb9999"
+    },
+    {
+      "bytes": 3181,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-8ceba0cd686aacf3.json",
+      "root": "R",
+      "sha256": "768163b3a66f057d94d8b900facc6096ae7d8242fb98c1952fb7f7832beeb608"
+    },
+    {
+      "bytes": 3197,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-8dc270e2ac9c711c.json",
+      "root": "R",
+      "sha256": "f60935f4e2ec28ab93ac6780ecbc1876c8f9446b766dfcb58f41a60a5705e401"
+    },
+    {
+      "bytes": 3364,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-941ad89075995f10.json",
+      "root": "R",
+      "sha256": "49ee63f11b82440779cfa1268d5f1fb0bb1006a74462744e8b343ac456ad6003"
+    },
+    {
+      "bytes": 4612,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-9d2341c0720161d6.json",
+      "root": "R",
+      "sha256": "eb7c1ab29443022d98b00fdfe705d1cbe3c239eef51db65648a392d740d8dc0d"
+    },
+    {
+      "bytes": 3177,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-a0a1b9105c143035.json",
+      "root": "R",
+      "sha256": "d74e172aed820da17a57a41fa42f016e1d66d286aa9c790cbdf9f5a82e9ea5e1"
+    },
+    {
+      "bytes": 3362,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-a264498a87d3f21c.json",
+      "root": "R",
+      "sha256": "e476b8bfc2043a35c4a3619e21cf7523bb9391d207d9fed5fab3e1ed64f98afd"
+    },
+    {
+      "bytes": 2267,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-a2e586095b10163c.json",
+      "root": "R",
+      "sha256": "6af15f7515c31e044ea5430dd96a5eefb66cac99976800ce010ace1ff9503c7e"
+    },
+    {
+      "bytes": 4612,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-a34bc70aadfca20b.json",
+      "root": "R",
+      "sha256": "b86bab84673a32108be9ed883fd1e42b4b04c751944e0544d12e00befe1da0c8"
+    },
+    {
+      "bytes": 3481,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-a41a5efe8b242b87.json",
+      "root": "R",
+      "sha256": "9269324e3b6831e67f84511e6d4c4f729ee2b1cf3d9d31066c2afafec6a15013"
+    },
+    {
+      "bytes": 3376,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-b3f73d6bec1c218c.json",
+      "root": "R",
+      "sha256": "9a2e9db6fff90241e56328632eaf77a36a15394b28a4a072c30c239b7c062756"
+    },
+    {
+      "bytes": 3171,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-b4a202e61c60d675.json",
+      "root": "R",
+      "sha256": "11532255861572373953062e43031e872ec21b9f7c74b3d7b8da5343086d6161"
+    },
+    {
+      "bytes": 6237,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-c0f57af0c252053e.json",
+      "root": "R",
+      "sha256": "866833b6563bc4cf10b7f60305aa977ed7b5a9a312fbe822f6c87e428847ea5c"
+    },
+    {
+      "bytes": 3726,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-c1086cd68d247017.json",
+      "root": "R",
+      "sha256": "809f078e900358951d1c642d54432f94bdd395cfe809f42725be6abf95f553a7"
+    },
+    {
+      "bytes": 3175,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-c642106c21d6e02e.json",
+      "root": "R",
+      "sha256": "2cbf6bb55d4c6b0c627bd09dfbfdd44b50e8778777aa21d9d2622f0b1494d1fa"
+    },
+    {
+      "bytes": 4622,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-cbfb86dfac765dd9.json",
+      "root": "R",
+      "sha256": "f75975d355d9836679dbdb97e7cb5ff6c62f11bedc7fae4853a90654eeaa1d1a"
+    },
+    {
+      "bytes": 3177,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-e83bcb98ab16d0bd.json",
+      "root": "R",
+      "sha256": "dad13105f6e21c3d63cacf625e536541d0baf79bcb316b2e0634fe4439693da5"
+    },
+    {
+      "bytes": 3191,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-f811a2a45315c279.json",
+      "root": "R",
+      "sha256": "2a2357155f2587bc25aa503011ac8cd953c8a7bd06cf27e42e0370ad573d7cab"
+    },
+    {
+      "bytes": 3189,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-f9bc2000c85a6aed.json",
+      "root": "R",
+      "sha256": "00f26722dbefd17e39652bce95aeb80c6eccc4d840f2e801d75f7d6bb826d9be"
+    },
+    {
+      "bytes": 4610,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/failure-controller-fca01753a32fe77e.json",
+      "root": "R",
+      "sha256": "3efb394fd225a734c33d91c10bb214ef6ba61c26a525bcc463954bb1b7b74ad4"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent/identity-controller.json",
+      "root": "R",
+      "sha256": "e65756dbd4e263f43611f2b1611f366a8eb7a0bbcab6e87186721101492c2041"
+    },
+    {
+      "bytes": 901,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent-result.json",
+      "root": "R",
+      "sha256": "f456580cf1840be01aebbfabba79eeb69255467cbc7e77bd75759a134dbdbe63"
+    },
+    {
+      "bytes": 235839,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-independent/independent.log",
+      "root": "R",
+      "sha256": "47049381dcabe72f93ed9de5a1c1fb61eddb2e55afe03fc80016bb9de283bbd2"
+    },
+    {
+      "bytes": 3362,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-01899012643baa0a.json",
+      "root": "R",
+      "sha256": "36c61c90b38d891a36d44667fa39a8b754475bb420ade71d5fd7a3cd89d7d576"
+    },
+    {
+      "bytes": 3195,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-034ba263a2a36995.json",
+      "root": "R",
+      "sha256": "f9a8d412c91d7eb05e576e2914df148ea417c6b00aa73b702ab68ec697110c65"
+    },
+    {
+      "bytes": 3181,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-047dc61986fe0a3e.json",
+      "root": "R",
+      "sha256": "21dd2543523dad8ed7cfd5f997dd8fdb3581dddfd6b993b8fb446f7a61f7b817"
+    },
+    {
+      "bytes": 4435,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-0866140289eb0ad0.json",
+      "root": "R",
+      "sha256": "973c2f980bdf67a7fa14992ee064585a2114961031dd83c00100aeec42a6c8a9"
+    },
+    {
+      "bytes": 2937,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-0ddf122a42c570b0.json",
+      "root": "R",
+      "sha256": "f492bc31dfb67307e1037ab7c5bfc3e26819a53b4d66ab5be5da793c79a69878"
+    },
+    {
+      "bytes": 3913,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-0ec4d9c093bcbc63.json",
+      "root": "R",
+      "sha256": "5cda817adaa0ca1d525136a7af0fdc07b88384ac5efd2db928ec11fa27715296"
+    },
+    {
+      "bytes": 2454,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-0f9e40edb882e040.json",
+      "root": "R",
+      "sha256": "9d5828a68e39b2fb686ca4dcb61c3300c779ead3ca40a147f906210350cba9df"
+    },
+    {
+      "bytes": 3195,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-107515d21383e01e.json",
+      "root": "R",
+      "sha256": "7cb0cf5d6d0003f8969e8c8d42b4487a8ffa0f5622c1e6808871d3a14dd7c6ce"
+    },
+    {
+      "bytes": 3193,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-10d0d2ff5984b189.json",
+      "root": "R",
+      "sha256": "2816e8f056428fd90903947c30e81efcdbd574912365dca6822e26963d53e606"
+    },
+    {
+      "bytes": 2959,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-15a0bd5c88ea4cc7.json",
+      "root": "R",
+      "sha256": "71b6398f33151c467133b219a15fd85d0fee0cfa9f45d38db39388ae718341c4"
+    },
+    {
+      "bytes": 2955,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-15b43e6c1429cf64.json",
+      "root": "R",
+      "sha256": "97d62c5e441e3390a53512ddfc06d8f0376f8868114212f1cc0d0b23c82f8ce4"
+    },
+    {
+      "bytes": 2945,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-169a13c4bd4b2c70.json",
+      "root": "R",
+      "sha256": "833d88286748b27ab16ad246848ebde3e01526af00a2d4b02ce7ae7bc558f6aa"
+    },
+    {
+      "bytes": 3175,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-1a3986cc2eb9956c.json",
+      "root": "R",
+      "sha256": "335bcb750a20d97351692fa160801407b2ff40b2e30cbf4fc18e5a09b1cd48bf"
+    },
+    {
+      "bytes": 3195,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-1a82ea52a9fd4e5b.json",
+      "root": "R",
+      "sha256": "4e7826d5f033679f5d4856f1eda5726296364c5e95ce1401b4e5e4104f6d765c"
+    },
+    {
+      "bytes": 3378,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-1ec450279c35c078.json",
+      "root": "R",
+      "sha256": "b764d91bcaa24d339307089b22cf1a1fec5c8f7b376d92c593d6dd8fd85269fa"
+    },
+    {
+      "bytes": 4425,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-1f8589019f0cce8e.json",
+      "root": "R",
+      "sha256": "44826e3e6394b517a78bda390c784512d9d90f69798d95566308a0b84444c2dc"
+    },
+    {
+      "bytes": 6233,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-2025948a39089a9f.json",
+      "root": "R",
+      "sha256": "ab69751e223c532bb33e024ffbc5487af813dd3341124f5868defc84a5f87799"
+    },
+    {
+      "bytes": 3185,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-231e52eca7ff0596.json",
+      "root": "R",
+      "sha256": "64c701753897a408fcad2029947252ac0a23422d15eed7663748b464f70e29cf"
+    },
+    {
+      "bytes": 3590,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-24717915633cdff0.json",
+      "root": "R",
+      "sha256": "c1138f7245ab9df2300a5167ecc121abe74c61d4da8f3810156f1f9675804c2d"
+    },
+    {
+      "bytes": 6237,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-25999b01a3d210e6.json",
+      "root": "R",
+      "sha256": "8a51561e85f432883304d7acd6a6d9450f861791ccdd8acf9c420dadf33f71f1"
+    },
+    {
+      "bytes": 3181,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-25e39f1df300e583.json",
+      "root": "R",
+      "sha256": "e2089a55d8fe9ebc86fb225a3279cc6e8de9041b9acb775c6a1bdaf51236f481"
+    },
+    {
+      "bytes": 2945,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-29e1635e5bac6261.json",
+      "root": "R",
+      "sha256": "8ebee313e020a0fa0016dd874be38377f6df0af20b3dbe42005301fad23f040e"
+    },
+    {
+      "bytes": 3187,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-30faddf0015fd553.json",
+      "root": "R",
+      "sha256": "7d31d5153df4c81bcb9ff2916bc235638648706acb678365331fa58e5eb12a46"
+    },
+    {
+      "bytes": 2838,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-358a9b8026385782.json",
+      "root": "R",
+      "sha256": "9f3fa9b3455bd7247d09d145d95208e016900801f100f42b3170143bc90ed38b"
+    },
+    {
+      "bytes": 3193,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-369fe0b42dafec79.json",
+      "root": "R",
+      "sha256": "096a6ff57ab91be2f93e94406f6d40587f3979b553986aadf01cf3736bacef1b"
+    },
+    {
+      "bytes": 3183,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-37dc7ebff105ca31.json",
+      "root": "R",
+      "sha256": "8c11648b1ff61810e74ebd32161a10c99d8b0df4949a9d1ac0f04972545acda4"
+    },
+    {
+      "bytes": 3181,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-390d825742194d8e.json",
+      "root": "R",
+      "sha256": "95b420068f19211b994db09dc3372c74d4e853a9c5790c29de28db111ca6df28"
+    },
+    {
+      "bytes": 3175,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-3da6c39eba4961bf.json",
+      "root": "R",
+      "sha256": "e54e48c80f39a672286cf85863f1e3b1fa719fd983b2707d3c79a6a03370ee72"
+    },
+    {
+      "bytes": 3089,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-4036057a7ca31425.json",
+      "root": "R",
+      "sha256": "a788a5bc7a355cba65d32865400163f4f89190da8162e546199778644e6505fb"
+    },
+    {
+      "bytes": 3370,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-411c5b71a5930a13.json",
+      "root": "R",
+      "sha256": "b7f725971eb504295927ec955d4c597e3828034439ec680a92ce3fe1dfab5b3e"
+    },
+    {
+      "bytes": 3777,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-42f04bb3ba5263fe.json",
+      "root": "R",
+      "sha256": "07485f32e4f0f027ff459016750907094faad4b4543b0d9fe306402441c64a7e"
+    },
+    {
+      "bytes": 4423,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-44baa18aaca110f1.json",
+      "root": "R",
+      "sha256": "56056af94028ec8d68108dda6e78639c1efe7c34e653cb752fcdaf5d793278a5"
+    },
+    {
+      "bytes": 3189,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-452e93d2c7ad4d44.json",
+      "root": "R",
+      "sha256": "1fcbaf1103ecdb628938d96d8d85955d6879de37871355e1da603cc87908c3a2"
+    },
+    {
+      "bytes": 4665,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-46f14077052b3484.json",
+      "root": "R",
+      "sha256": "dd5691ee94f8cbd8996f8f987fd81a7cb342448b726dc73035cd8cdbea2a5aab"
+    },
+    {
+      "bytes": 4425,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-4bce846a0215d8d0.json",
+      "root": "R",
+      "sha256": "f76811f6b37f7d129f5fd4fa63689691c97eafb1016bb830b0992fd6a61c3bf8"
+    },
+    {
+      "bytes": 3374,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-4e5dcca711a20feb.json",
+      "root": "R",
+      "sha256": "a6d35c2117db6bb59d446a1689d6fc40be85bd16680c083927f919b503c24889"
+    },
+    {
+      "bytes": 2943,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-55326c0a8d1bfa1b.json",
+      "root": "R",
+      "sha256": "32cbdafd716c78dace08407a83906ed32c7d2bb09bd107dd598b9774f6303e00"
+    },
+    {
+      "bytes": 3352,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-61e26f5ab721e3ee.json",
+      "root": "R",
+      "sha256": "fb542e4732a2ede911d7328fe707ef95033abcb10a1fcb602bf46c2b1f85250c"
+    },
+    {
+      "bytes": 3294,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-6288c277e36d5529.json",
+      "root": "R",
+      "sha256": "53647521654b503e51be0bf391d999335130586ad20ec6c2683249e0444dc242"
+    },
+    {
+      "bytes": 3376,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-64c6fd03b276b5aa.json",
+      "root": "R",
+      "sha256": "f6705345b81ad1ea8bfe7a81126e194b8525a8b8a914f18c85ec6620a3eb25ae"
+    },
+    {
+      "bytes": 3358,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-670b16c807996e58.json",
+      "root": "R",
+      "sha256": "d9e46af96b0d9a327f7ffb9d5ac8bffedfc2034dbb4b86ff3c7be6279acfc4e4"
+    },
+    {
+      "bytes": 3189,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-689716ecab48fa32.json",
+      "root": "R",
+      "sha256": "8262f936be549434c25e2b169c1550d2c33183aeea2caae14aa3f3174d1fee75"
+    },
+    {
+      "bytes": 6757,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-6c33758d5776d752.json",
+      "root": "R",
+      "sha256": "bebcd5180b51fad9be20b3a146708eaa11c874963c817f477f4045296bcb586c"
+    },
+    {
+      "bytes": 4425,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-6d0240467d4940dc.json",
+      "root": "R",
+      "sha256": "ab908986c6ae1a0da2065432898127166729042eda40e818b6cf1374e788aefa"
+    },
+    {
+      "bytes": 3193,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-6f253be40970d353.json",
+      "root": "R",
+      "sha256": "1cd2acb5d5884e10406082114b558eb9ec71bf1bbe2991c658ea259b3c862d69"
+    },
+    {
+      "bytes": 3177,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-75c9db899114b16e.json",
+      "root": "R",
+      "sha256": "8e5b919dbb07c2067ae14ffd0aca98b669c080e37c55df76d3bbdc1b87e9a4b6"
+    },
+    {
+      "bytes": 3539,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-7725f0de4e74e3f9.json",
+      "root": "R",
+      "sha256": "1f9fe23616f63adb55f88aa4b635198a75c664927cb2e4ba8e34d756dd3615b7"
+    },
+    {
+      "bytes": 4612,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-7779bac73171d09b.json",
+      "root": "R",
+      "sha256": "c0602801112e6fcddee348b899bcab55ae154a83f23bde4c2dc67ffbec6a268c"
+    },
+    {
+      "bytes": 3175,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-8a9c7a5190e207df.json",
+      "root": "R",
+      "sha256": "4db2076b98c88c96c06091ba3d017528aa79fafffa53f89ac62eb6434ecb9999"
+    },
+    {
+      "bytes": 3181,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-8ceba0cd686aacf3.json",
+      "root": "R",
+      "sha256": "768163b3a66f057d94d8b900facc6096ae7d8242fb98c1952fb7f7832beeb608"
+    },
+    {
+      "bytes": 3197,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-8dc270e2ac9c711c.json",
+      "root": "R",
+      "sha256": "f60935f4e2ec28ab93ac6780ecbc1876c8f9446b766dfcb58f41a60a5705e401"
+    },
+    {
+      "bytes": 3364,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-941ad89075995f10.json",
+      "root": "R",
+      "sha256": "49ee63f11b82440779cfa1268d5f1fb0bb1006a74462744e8b343ac456ad6003"
+    },
+    {
+      "bytes": 4612,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-9d2341c0720161d6.json",
+      "root": "R",
+      "sha256": "eb7c1ab29443022d98b00fdfe705d1cbe3c239eef51db65648a392d740d8dc0d"
+    },
+    {
+      "bytes": 3177,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-a0a1b9105c143035.json",
+      "root": "R",
+      "sha256": "d74e172aed820da17a57a41fa42f016e1d66d286aa9c790cbdf9f5a82e9ea5e1"
+    },
+    {
+      "bytes": 3362,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-a264498a87d3f21c.json",
+      "root": "R",
+      "sha256": "e476b8bfc2043a35c4a3619e21cf7523bb9391d207d9fed5fab3e1ed64f98afd"
+    },
+    {
+      "bytes": 2267,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-a2e586095b10163c.json",
+      "root": "R",
+      "sha256": "6af15f7515c31e044ea5430dd96a5eefb66cac99976800ce010ace1ff9503c7e"
+    },
+    {
+      "bytes": 4612,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-a34bc70aadfca20b.json",
+      "root": "R",
+      "sha256": "b86bab84673a32108be9ed883fd1e42b4b04c751944e0544d12e00befe1da0c8"
+    },
+    {
+      "bytes": 3481,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-a41a5efe8b242b87.json",
+      "root": "R",
+      "sha256": "9269324e3b6831e67f84511e6d4c4f729ee2b1cf3d9d31066c2afafec6a15013"
+    },
+    {
+      "bytes": 3376,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-b3f73d6bec1c218c.json",
+      "root": "R",
+      "sha256": "9a2e9db6fff90241e56328632eaf77a36a15394b28a4a072c30c239b7c062756"
+    },
+    {
+      "bytes": 3171,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-b4a202e61c60d675.json",
+      "root": "R",
+      "sha256": "11532255861572373953062e43031e872ec21b9f7c74b3d7b8da5343086d6161"
+    },
+    {
+      "bytes": 6237,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-c0f57af0c252053e.json",
+      "root": "R",
+      "sha256": "a379bba094910882513e630f84b913b338a2f89b3a3abf95ba4ca37e998a7f73"
+    },
+    {
+      "bytes": 3726,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-c1086cd68d247017.json",
+      "root": "R",
+      "sha256": "809f078e900358951d1c642d54432f94bdd395cfe809f42725be6abf95f553a7"
+    },
+    {
+      "bytes": 3175,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-c642106c21d6e02e.json",
+      "root": "R",
+      "sha256": "2cbf6bb55d4c6b0c627bd09dfbfdd44b50e8778777aa21d9d2622f0b1494d1fa"
+    },
+    {
+      "bytes": 4622,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-cbfb86dfac765dd9.json",
+      "root": "R",
+      "sha256": "f75975d355d9836679dbdb97e7cb5ff6c62f11bedc7fae4853a90654eeaa1d1a"
+    },
+    {
+      "bytes": 3177,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-e83bcb98ab16d0bd.json",
+      "root": "R",
+      "sha256": "dad13105f6e21c3d63cacf625e536541d0baf79bcb316b2e0634fe4439693da5"
+    },
+    {
+      "bytes": 3191,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-f811a2a45315c279.json",
+      "root": "R",
+      "sha256": "2a2357155f2587bc25aa503011ac8cd953c8a7bd06cf27e42e0370ad573d7cab"
+    },
+    {
+      "bytes": 3189,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-f9bc2000c85a6aed.json",
+      "root": "R",
+      "sha256": "00f26722dbefd17e39652bce95aeb80c6eccc4d840f2e801d75f7d6bb826d9be"
+    },
+    {
+      "bytes": 4610,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-controller-fca01753a32fe77e.json",
+      "root": "R",
+      "sha256": "3efb394fd225a734c33d91c10bb214ef6ba61c26a525bcc463954bb1b7b74ad4"
+    },
+    {
+      "bytes": 3355,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-01899012643baa0a.json",
+      "root": "R",
+      "sha256": "7175bba1040b5aab8d0717ad4e0d031e61078e19c186b11b7b96439a243175e5"
+    },
+    {
+      "bytes": 3188,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-034ba263a2a36995.json",
+      "root": "R",
+      "sha256": "3631ba3038f2261d32830396ad5eccdfe5ceb73fb9df0961e939b3af5ef38e70"
+    },
+    {
+      "bytes": 3174,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-047dc61986fe0a3e.json",
+      "root": "R",
+      "sha256": "27210098b10e1f49b0d3d8c4e21854a12e18263caa8d04646aacf20b6e1348bf"
+    },
+    {
+      "bytes": 3188,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-107515d21383e01e.json",
+      "root": "R",
+      "sha256": "986fe7e3f0a05b16001b810c1f0c16e649fcb043227bfa380c822cf25efe45a4"
+    },
+    {
+      "bytes": 3186,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-10d0d2ff5984b189.json",
+      "root": "R",
+      "sha256": "e93262b679dec7504d45d196bfe1a2c000d22d570c9461efbb6727225410b6b1"
+    },
+    {
+      "bytes": 3168,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-1a3986cc2eb9956c.json",
+      "root": "R",
+      "sha256": "582aac79afc29d1a62fe401f74841cdef47298f243f870c5fd5e8cf8e80c4e12"
+    },
+    {
+      "bytes": 3188,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-1a82ea52a9fd4e5b.json",
+      "root": "R",
+      "sha256": "d6c7d7d77dd5fdc28ae544738f7503fb60e0ef0b6a8b767907270578a33f3d44"
+    },
+    {
+      "bytes": 3371,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-1ec450279c35c078.json",
+      "root": "R",
+      "sha256": "cd44aa9412e314fb0f8a6a0a90262fc9d5b4aa73f97e463f1e248eb5dea3fab1"
+    },
+    {
+      "bytes": 3178,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-231e52eca7ff0596.json",
+      "root": "R",
+      "sha256": "9bf1f73634f304f0cebb0f22c7000af673c242bf558dc148dea3779d07dec9d7"
+    },
+    {
+      "bytes": 3174,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-25e39f1df300e583.json",
+      "root": "R",
+      "sha256": "427d926cce42fd078b515ee014a56eaf5d1f6c3d0236711fe1e42eec12bfe6b4"
+    },
+    {
+      "bytes": 3180,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-30faddf0015fd553.json",
+      "root": "R",
+      "sha256": "b031257b27fb39f88904cf9eba2d60a9a5c5739a2a63f9913e74ea81f065b64a"
+    },
+    {
+      "bytes": 2831,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-358a9b8026385782.json",
+      "root": "R",
+      "sha256": "edc9a35165088a4d4e6ee529d028b11d3f425f1d05211b705cf522b59454f986"
+    },
+    {
+      "bytes": 3186,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-369fe0b42dafec79.json",
+      "root": "R",
+      "sha256": "1d7bfcac74248fb5b4431024d4552a727658e40c288c0b49b0c585705fe7a925"
+    },
+    {
+      "bytes": 3176,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-37dc7ebff105ca31.json",
+      "root": "R",
+      "sha256": "f1f28db5581987a1051b744342f7113a9222ca487dac52e5f00e26f620a7cb4a"
+    },
+    {
+      "bytes": 3174,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-390d825742194d8e.json",
+      "root": "R",
+      "sha256": "ee010c3f83d683b8eba3eeec6706acacdafdac8e33061ef3a370b0e26cca35c7"
+    },
+    {
+      "bytes": 3168,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-3da6c39eba4961bf.json",
+      "root": "R",
+      "sha256": "eea2be6428f340452e6d8e2bd528ce21f1c184786dd7fb6c065cfec37f898103"
+    },
+    {
+      "bytes": 3082,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-4036057a7ca31425.json",
+      "root": "R",
+      "sha256": "4bb9e5a03ffe93bc9e0ae8f9097c791b7eb350497c85662446c3415ea2dbe7e1"
+    },
+    {
+      "bytes": 3363,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-411c5b71a5930a13.json",
+      "root": "R",
+      "sha256": "db82a11760d99008329849fc25872efaea757834c75847100b69ae91f65ab50e"
+    },
+    {
+      "bytes": 3182,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-452e93d2c7ad4d44.json",
+      "root": "R",
+      "sha256": "e95c6467a5b31985da5af064d49865e2388251da60f1fb8bd5868cea8ad85407"
+    },
+    {
+      "bytes": 3367,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-4e5dcca711a20feb.json",
+      "root": "R",
+      "sha256": "29c7ea9b430306355811d60667f326a03d1b3b41a5571e69c399708a12cf46a3"
+    },
+    {
+      "bytes": 3345,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-61e26f5ab721e3ee.json",
+      "root": "R",
+      "sha256": "b493240c676f51ee141f9f59cbfaa4db007293ea37ef5f278cfff8fb17a9b2d9"
+    },
+    {
+      "bytes": 3369,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-64c6fd03b276b5aa.json",
+      "root": "R",
+      "sha256": "a918400fd4753d852caf1afdba35c3c35fc1ad6a747ced2bcf5561fb69b54c05"
+    },
+    {
+      "bytes": 3351,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-670b16c807996e58.json",
+      "root": "R",
+      "sha256": "87115df0d29622048423687711154347a46b1c4f2119e2d48c22b79612d138d4"
+    },
+    {
+      "bytes": 3182,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-689716ecab48fa32.json",
+      "root": "R",
+      "sha256": "fca5d665166c7d39a3210a59914fd56c6200091c5528371039fb9ad64b3a6eeb"
+    },
+    {
+      "bytes": 3186,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-6f253be40970d353.json",
+      "root": "R",
+      "sha256": "1d738bc67a391d219aba6d1219722d6737c7dca120b55730c51b9f96126570a9"
+    },
+    {
+      "bytes": 3170,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-75c9db899114b16e.json",
+      "root": "R",
+      "sha256": "46dfdf673ef77a9351d7a09b7e4d8a758583194c5dabc5cf45660666c04cf23c"
+    },
+    {
+      "bytes": 3532,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-7725f0de4e74e3f9.json",
+      "root": "R",
+      "sha256": "55e9826fcd863891abd9e7ba6fc1f438a4a8f4259a772b2d179265eeb4c1e935"
+    },
+    {
+      "bytes": 3168,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-8a9c7a5190e207df.json",
+      "root": "R",
+      "sha256": "978efed8d8fcb3f1a5910a3f9caaf1a2a1420b58faced4d58f4c8036a32fc925"
+    },
+    {
+      "bytes": 3174,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-8ceba0cd686aacf3.json",
+      "root": "R",
+      "sha256": "ebfdd31ba819a84a504414d2e437259164635332aff4b91bde82b38826b1409f"
+    },
+    {
+      "bytes": 3190,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-8dc270e2ac9c711c.json",
+      "root": "R",
+      "sha256": "db17b2d621f8c4b46a750d00638af4efd0aad892cdfb3663070decc7ed80b0f8"
+    },
+    {
+      "bytes": 3357,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-941ad89075995f10.json",
+      "root": "R",
+      "sha256": "de40dfc115dad48e6887f094ee0bef19465fc0527079503aa4da598d1ad1a320"
+    },
+    {
+      "bytes": 3170,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-a0a1b9105c143035.json",
+      "root": "R",
+      "sha256": "465c0365d30b25faf0793c51cf2e2411ee379b5e82e39096e7800ed6438e250d"
+    },
+    {
+      "bytes": 3355,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-a264498a87d3f21c.json",
+      "root": "R",
+      "sha256": "7531f5187565f42e7858951b1a49d42942dd15048ca57e9381cb8c45d61d6551"
+    },
+    {
+      "bytes": 3369,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-b3f73d6bec1c218c.json",
+      "root": "R",
+      "sha256": "e8156f11d660dc926ef9705ed41c6877086a04bfdb66fd979ede1c3c7f8ff424"
+    },
+    {
+      "bytes": 3164,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-b4a202e61c60d675.json",
+      "root": "R",
+      "sha256": "18c5cace9598a22fcfb7dafa8dc139f659304406036a8592390131f6df501955"
+    },
+    {
+      "bytes": 3168,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-c642106c21d6e02e.json",
+      "root": "R",
+      "sha256": "0129b01cd2fb41c25914b8d50fe2e8dbb68f72977ae18694220016d4c4e30ba4"
+    },
+    {
+      "bytes": 3170,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-e83bcb98ab16d0bd.json",
+      "root": "R",
+      "sha256": "fe637652f4580c22db641d24677939d44dac52032a35dd75f68943de3906970c"
+    },
+    {
+      "bytes": 3184,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-f811a2a45315c279.json",
+      "root": "R",
+      "sha256": "9cd8a9b067ed04ebc5af1d8c336dfc3d64f6f28122205bc635c611ef29fc0939"
+    },
+    {
+      "bytes": 3182,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw0-f9bc2000c85a6aed.json",
+      "root": "R",
+      "sha256": "bd43c0969731a4f6aff0d4eb3aec19889fe2a1c91e7b462ac034050d86bf1635"
+    },
+    {
+      "bytes": 4428,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-0866140289eb0ad0.json",
+      "root": "R",
+      "sha256": "7c5b9fcf8b4ec2a40eabc5d6b6a60b46071121151481101707ea5be13edc7c63"
+    },
+    {
+      "bytes": 2930,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-0ddf122a42c570b0.json",
+      "root": "R",
+      "sha256": "d57319b959ac2905db66f303db0407d70c4a788f8c4f8a2c73ce12848ce62f84"
+    },
+    {
+      "bytes": 3906,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-0ec4d9c093bcbc63.json",
+      "root": "R",
+      "sha256": "271239bcdf337ffce6b181b9289c7659a518ec8047947e242310243dc9f98cfe"
+    },
+    {
+      "bytes": 2447,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-0f9e40edb882e040.json",
+      "root": "R",
+      "sha256": "72f3ef9bb126d2f215c5b6d40aa6d843eb3ca650eac13e00b58e2233a6856427"
+    },
+    {
+      "bytes": 2952,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-15a0bd5c88ea4cc7.json",
+      "root": "R",
+      "sha256": "dbd32918280cab3b333446a80ce6e7c50ba224eec3f3c612cbac9908d7113257"
+    },
+    {
+      "bytes": 2948,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-15b43e6c1429cf64.json",
+      "root": "R",
+      "sha256": "7a134fa0d512a45ea2163d3bb965b136d8bd357679f75bb6fa08b9ea4bf1a51c"
+    },
+    {
+      "bytes": 2938,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-169a13c4bd4b2c70.json",
+      "root": "R",
+      "sha256": "e1cd26b86022dc4c588072af1c18b71c256584eb079aae3b405a82dbb1c30b4a"
+    },
+    {
+      "bytes": 4418,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-1f8589019f0cce8e.json",
+      "root": "R",
+      "sha256": "fefe914aad56ed589a62f8c15fa964341008a463648de53a88d6965e06b4c0bf"
+    },
+    {
+      "bytes": 6226,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-2025948a39089a9f.json",
+      "root": "R",
+      "sha256": "0542365d0846707e5a822be828021ff0fc73222292ecb3c589d2cb4020219759"
+    },
+    {
+      "bytes": 3583,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-24717915633cdff0.json",
+      "root": "R",
+      "sha256": "c55046f9e272a5e7908ae736e02a0815b14a996cf2913c76d659555916d7da78"
+    },
+    {
+      "bytes": 6230,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-25999b01a3d210e6.json",
+      "root": "R",
+      "sha256": "60cda63c344efafdbcad11fd45ec3f2fac51c610b34f32c62b7d9f50660e5260"
+    },
+    {
+      "bytes": 2938,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-29e1635e5bac6261.json",
+      "root": "R",
+      "sha256": "22934f122eb65b90fd7f2473b09d86658e13dccff73a198ea6155130e0fe5f39"
+    },
+    {
+      "bytes": 3770,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-42f04bb3ba5263fe.json",
+      "root": "R",
+      "sha256": "1248f725614d4bc5a3b83f167733964ad19223499870d1438bfb4e2693ce251b"
+    },
+    {
+      "bytes": 4416,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-44baa18aaca110f1.json",
+      "root": "R",
+      "sha256": "c224fc299b3dee7fe67a7eea1b51a2c6b4b99dca9572b4e80d852d46c918cd15"
+    },
+    {
+      "bytes": 4658,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-46f14077052b3484.json",
+      "root": "R",
+      "sha256": "65e0d682fe70f8e7b4cd5382309a468b667155c3078cba9229a23153336e0233"
+    },
+    {
+      "bytes": 4418,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-4bce846a0215d8d0.json",
+      "root": "R",
+      "sha256": "f6b7a7f22ee41ad77fbe800e01f60a87462a56ee3a6ce299be03cc42f22959bf"
+    },
+    {
+      "bytes": 2936,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-55326c0a8d1bfa1b.json",
+      "root": "R",
+      "sha256": "e432b7736344e19fab127d2f941e078b928f2f8a0620e4f0e6a18b21bb98833e"
+    },
+    {
+      "bytes": 3287,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-6288c277e36d5529.json",
+      "root": "R",
+      "sha256": "f926db57565e8843388f9b06dfc18b9865fd27a237715ff935ed92b9fce57d33"
+    },
+    {
+      "bytes": 6750,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-6c33758d5776d752.json",
+      "root": "R",
+      "sha256": "33238bfa7ad2b778bb359591633d371684f72207eab53ca6c5ca21357db1bcf8"
+    },
+    {
+      "bytes": 4418,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-6d0240467d4940dc.json",
+      "root": "R",
+      "sha256": "c6dc5e724db2b303a1eb795dc9d491bbf9ebdda3e2a42e810767b70e96f06328"
+    },
+    {
+      "bytes": 4605,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-7779bac73171d09b.json",
+      "root": "R",
+      "sha256": "59da8bf4e7f30c3b4d45d536de1fbc188ae760d4fa46c71921b38e0a29ccc594"
+    },
+    {
+      "bytes": 4605,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-9d2341c0720161d6.json",
+      "root": "R",
+      "sha256": "45bb4b3ec3ea2744f63a373c3934b17fac1cbfe8fe747c7cac20b651a4937b4c"
+    },
+    {
+      "bytes": 2260,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-a2e586095b10163c.json",
+      "root": "R",
+      "sha256": "7772acae727349fd2812a511eaa88867d0fddec84d719e7cfa4ce176eeda91f0"
+    },
+    {
+      "bytes": 4605,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-a34bc70aadfca20b.json",
+      "root": "R",
+      "sha256": "fcdefabbc508118e11285c570ad878a58cdc5925f230f10d4a23ded9234a9d73"
+    },
+    {
+      "bytes": 3474,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-a41a5efe8b242b87.json",
+      "root": "R",
+      "sha256": "0e6342c8adaaa12ae303d917c4303f769cc4102fa431c9866082ef88598a3f60"
+    },
+    {
+      "bytes": 6230,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-c0f57af0c252053e.json",
+      "root": "R",
+      "sha256": "baf7de3d640b98ba39cbdc5043c30b0fe8bb04625ee542622672104dfd6b0382"
+    },
+    {
+      "bytes": 3719,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-c1086cd68d247017.json",
+      "root": "R",
+      "sha256": "3a2061bde2db060f0433cc92c03140f03e1665ac359b53fd15e0ff6d12eb714d"
+    },
+    {
+      "bytes": 4615,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-cbfb86dfac765dd9.json",
+      "root": "R",
+      "sha256": "a443cf26b48b1842f4b75b9675b30d7cf4444b970f39344b75a0b6ac9f53a4d6"
+    },
+    {
+      "bytes": 4603,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/failure-gw1-fca01753a32fe77e.json",
+      "root": "R",
+      "sha256": "71aa11ffc965ab0d7fed4ceebad7c72dd535b6e0159ceefc56c9bad1c39b02f4"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/identity-controller.json",
+      "root": "R",
+      "sha256": "e65756dbd4e263f43611f2b1611f366a8eb7a0bbcab6e87186721101492c2041"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/identity-gw0.json",
+      "root": "R",
+      "sha256": "be693d63f8fb515b00f43205c0d48b001b7f10711c3bb0b6a1ce08fb1c5758a2"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned/identity-gw1.json",
+      "root": "R",
+      "sha256": "26d454e9d2f98bc6ca7842563fa590b11f5e161a4288add6f371d752f998fc4a"
+    },
+    {
+      "bytes": 927,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned-result.json",
+      "root": "R",
+      "sha256": "ff81d0222c595561eb8e137527484097e931bca005914183ea8da7174ba4086c"
+    },
+    {
+      "bytes": 240994,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/qualification/wave28-r2-owned/owned.log",
+      "root": "R",
+      "sha256": "9be7bd33eb1bb43ab397ddf86ebdb6d21d33c97d2ec6cc8974ecb803d1048d79"
+    },
+    {
+      "bytes": 133042,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/wave28/r2-candidate.json",
+      "root": "R",
+      "sha256": "156f1da20f3256bcd18a5b38138da2fd6b6c34491818de51060695eb1d8e835a"
+    },
+    {
+      "bytes": 1733,
+      "path": "docs/remediation/bac/evidence/wave28-wip-01/wave28/r2-negative-custody.json",
+      "root": "R",
+      "sha256": "3bd62bf74ee6b17cf5f9cad2be568b430f7a2fa0fca69c881a6be2d482de902d"
+    }
+  ],
+  "scope": "Historical PW06 R2 original candidate and recorded negative outcomes. Separate source identity and provenance."
+}

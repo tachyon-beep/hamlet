@@ -1,5 +1,9 @@
 # BAC evidence index
 
+## WIP37 on Nyx
+
+**PW06 is qualified.** All 60 acceptance cases passed within the 147-case focused selection. The owner recorded 689 consumer passes and seven conditional skips. Independent review repeated four real parent runner profiles. Captured replay grew from 12 to 18 rows, with each world's admissions advancing from 6 to 9 and Adam from step 1 to 2. Deliberately dropping gradient installation produced the expected failure. Counts across selections overlap. BAC has qualified 32 of 66 original packages. [WIP37 record](evidence/wave35-wip-37.json) · [Terminal receipt](evidence/wave35-wip-37/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-37/selection-plan.json)
+
 ## WIP36 on Nyx
 
 **PW05 is qualified.** The owner passed 84 focused cases. All 11 cases selected by the three PW05 acceptance nodes passed. The independent reviewer recorded 221 passes and seven conditional skips, two additional custody probes, and the expected failure under a deliberate RND state leak. These selections overlap. Whole-bank restoration after arbitrary independent native FIFO injection remains outside this ruling. BAC has qualified 31 of 66 original packages. [WIP36 record](evidence/wave35-wip-36.json) · [Terminal receipt](evidence/wave35-wip-36/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-36/selection-plan.json)

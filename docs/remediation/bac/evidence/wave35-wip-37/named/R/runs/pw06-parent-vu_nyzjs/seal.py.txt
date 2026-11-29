@@ -1,0 +1,36 @@
+from pathlib import Path
+import os,json,shutil,hashlib,sys
+import torch
+d=Path(__file__).resolve().parent
+q=d/'final-03'
+def ref(p):
+ return dict(path=str(p),bytes=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+run=json.loads((q/'run.json').read_text());assert run['rc']==0 and run['preflight']==run['postflight']==1620
+temp=Path(next(x.split('=',1)[1] for x in run['argv'] if x.startswith('--basetemp=')))
+archive=d/'checkpoints';archive.mkdir()
+summary=[]
+for case in sorted(p for p in temp.glob('test_*') if not p.is_symlink() and p.is_dir()):
+ dst=archive/case.name;dst.mkdir()
+ for rel in ['uninterrupted/checkpoints/checkpoint_ep00002.pt','uninterrupted/checkpoints/checkpoint_ep00003.pt','resumed/checkpoints/checkpoint_ep00002.pt','resumed/checkpoints/checkpoint_ep00003.pt','uninterrupted/run-world-roster.json','resumed/run-world-roster.json']:
+  path=case/rel;out=dst/rel;out.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(path,out)
+  if out.suffix=='.pt':
+   digest=path.with_suffix('.pt.sha256');assert ref(out)['sha256']==digest.read_text().strip()
+   shutil.copyfile(digest,out.with_suffix('.pt.sha256'))
+ shutil.copytree(case/'pack',dst/'pack',ignore=shutil.ignore_patterns('.compiled','__pycache__'))
+ before=torch.load(dst/'uninterrupted/checkpoints/checkpoint_ep00002.pt',map_location='cpu',weights_only=False)['population_state']['replay_buffer']
+ after=torch.load(dst/'resumed/checkpoints/checkpoint_ep00003.pt',map_location='cpu',weights_only=False)['population_state']['replay_buffer']
+ def rows(buffer,key):
+  return torch.cat([torch.as_tensor(block[key]) for block in buffer.get('episodes',[buffer])])
+ keys=['observations','actions','rewards','rewards_intrinsic','rewards_extrinsic','rewards_shaping','next_observations','next_action_masks','legality_recorded','dones']
+ for k in keys:
+  old=rows(before,k);new=rows(after,k);assert len(old)==12 and len(new)==18 and torch.equal(old,new[:12]),k
+ assert ref(dst/'resumed/checkpoints/checkpoint_ep00002.pt')['sha256']==ref(dst/'uninterrupted/checkpoints/checkpoint_ep00002.pt')['sha256']
+ summary.append(dict(case=case.name,checked_prefix_fields=keys,old_rows=12,continued_rows=18))
+assert len(summary)==4
+source=Path(run['cwd']);local=source/'tests/test_townlet/regressions/bac/test_pw_local_service.py'
+roster=source/'src/townlet/config/world_roster.py'
+r=d.parents[1];prior=r/'runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/receipt.json'
+v=dict(task='PW06 parent native continuation supplier',product_commit='21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d',product_tree=run['tree'],candidate_manifest=run['manifest'],supplier_origin=ref(local),roster=ref(roster),prior_component=ref(prior),inventory='Full lines charged for test_pw_local_service.py, world_roster.py, generated test_continuation.py, observer pw05_probe.py, seal.py. Runner harness/source guards consumed as process tooling. No CP or BANK implementation inspected.',observations=summary,
+scope='CPU two private adaptive-RND worlds; completed checkpoint episode 2 independently loaded into new receiving production DemoRunner, followed by actual replay sampling and Q/provider learning episode 3. Exact whole population/native boundary compared to uninterrupted, including replay and private registration, RNG, models, optimizer and cursor. No mid-episode simulator claim.',
+attempts={'discovery-01':'Single initial flat-uniform real run.','final-01':'Flat-uniform passed; others exposed differing replay-size fields.','final-02':'Four observer failures touching population before runtime initialization.','final-03':'Four passed. Read-only sampler observer. Explicit captured rows, whole continuation and optimizer checks.'},evidence=[ref(p) for p in sorted(d.rglob('*')) if p.is_file()])
+p=d/'capsule.json';p.write_text(json.dumps(v,indent=2)+'\n');print(ref(p))

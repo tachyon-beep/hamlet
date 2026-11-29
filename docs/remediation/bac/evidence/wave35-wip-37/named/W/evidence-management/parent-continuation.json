@@ -1,0 +1,3383 @@
+{
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "named_inputs": [
+    {
+      "bytes": 23098,
+      "path": "docs/remediation/bac/CURRENT-CURIOSITY-CHECKPOINT-CONTRACT.md",
+      "root": "R",
+      "sha256": "bdc7659b9bbfbf3986900005ad53823bdd73077f37cbbb6189c22523f89f3e9e"
+    },
+    {
+      "bytes": 28911,
+      "path": "docs/remediation/bac/evidence/wave35-wip-29/named/R/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md",
+      "root": "R",
+      "sha256": "ff490a070d39d47f688be9c624fac4543d7d9359a87513f5ddbe0bb5ffaa8a70"
+    },
+    {
+      "bytes": 236221,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/historical-candidates/wave35-r180-candidate.json",
+      "root": "R",
+      "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+    },
+    {
+      "bytes": 29761,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/execution.json",
+      "root": "R",
+      "sha256": "052aedfa192380841f07b31bc3382ac1b58341d27de1a924b323769e0f2f6e64"
+    },
+    {
+      "bytes": 1090,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/log",
+      "root": "R",
+      "sha256": "6f5ab78edf2a3172d5f75a6d8d130c162030ea8b6386ab8c302c47db820b0bee"
+    },
+    {
+      "bytes": 1291,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_probe.json",
+      "root": "R",
+      "sha256": "e6568bd9d4d7bdd03d46a465e9871bfab5113e106adfa399516cfa9b684596ee"
+    },
+    {
+      "bytes": 4645,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_probe.py.txt",
+      "root": "R",
+      "sha256": "5d603f4e1d34860a8c2e834e92b7e98bc509aa26889c8182a89865dca174ec8a"
+    },
+    {
+      "bytes": 1477,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_update.json",
+      "root": "R",
+      "sha256": "5334934e6f291ae567981373202954ca12a1c108398afe5d2dca758211a90f97"
+    },
+    {
+      "bytes": 4882,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_update.py.txt",
+      "root": "R",
+      "sha256": "29c3fcaf8e13b07249093474bd1bf607b8331b67f754895a097e2583241667e9"
+    },
+    {
+      "bytes": 1770,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/probe1.log",
+      "root": "R",
+      "sha256": "2df8fbc2368a73a64b1ead33a52381469c6a935cc957eb5011660f0afcfc05be"
+    },
+    {
+      "bytes": 1770,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/probe2-retry.log",
+      "root": "R",
+      "sha256": "618d94706f2dbd58a4946763a4ce23d89939a2cf3ece78a19dc7020cc9329cbe"
+    },
+    {
+      "bytes": 229,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/probe2.log",
+      "root": "R",
+      "sha256": "9e0bbff0299f115f7349d82b10567628d37d5bf43a7e3afa3c8f332b62e1f059"
+    },
+    {
+      "bytes": 7125,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/receipt.json",
+      "root": "R",
+      "sha256": "8b76e9da9629d4f0c623fcef5bfbd3d9f43a3049849938c556ee54523861a08f"
+    },
+    {
+      "bytes": 10822,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/result.xml",
+      "root": "R",
+      "sha256": "d9a0b1e507fb658731a2611ff08010e62de4cff856b156d065d0838fca5f851c"
+    },
+    {
+      "bytes": 2304,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/verify.py.txt",
+      "root": "R",
+      "sha256": "f381dad668de4fc0649e5a23625da94899337722e60cbf9743c9181e10b55eac"
+    },
+    {
+      "bytes": 46243,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/77/77de71920d94409d8714c9373f7e73f01e019fb92cb5850fcf55a62294d25d1f.xml",
+      "root": "R",
+      "sha256": "77de71920d94409d8714c9373f7e73f01e019fb92cb5850fcf55a62294d25d1f"
+    },
+    {
+      "bytes": 1154,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/91/91688441e944498101493364fdf67161eec840849d87bfb7d448c9706f0371c7.json",
+      "root": "R",
+      "sha256": "91688441e944498101493364fdf67161eec840849d87bfb7d448c9706f0371c7"
+    },
+    {
+      "bytes": 15868,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/d3/d3a80e6c0d579648db69e1cf79aa737a7d1a6c2a7189a6947d1d3430164d47cf.json",
+      "root": "R",
+      "sha256": "d3a80e6c0d579648db69e1cf79aa737a7d1a6c2a7189a6947d1d3430164d47cf"
+    },
+    {
+      "bytes": 1543,
+      "path": "docs/remediation/bac/evidence/wave35-wip-35/named/R/runs/pw03-owner-8TJA9QyE/pw03_probe.py.txt",
+      "root": "R",
+      "sha256": "3c01cd189326c2953d9d869ccce3c3f52adc8d17ae2495ebcb4ab5b8504d139f"
+    },
+    {
+      "bytes": 55373,
+      "path": "runs/pw06-parent-vu_nyzjs/capsule.json",
+      "root": "R",
+      "sha256": "81e10332b1039ca45ca8b07ecb32f88a663a0782d0c5b4f0c4012a782d5e0be6"
+    },
+    {
+      "bytes": 450,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/actions.yaml",
+      "root": "R",
+      "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+    },
+    {
+      "bytes": 549,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/brain.yaml",
+      "root": "R",
+      "sha256": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b"
+    },
+    {
+      "bytes": 39,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/effects.yaml",
+      "root": "R",
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "bytes": 2436,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/environment.yaml",
+      "root": "R",
+      "sha256": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b"
+    },
+    {
+      "bytes": 196,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/experiment.yaml",
+      "root": "R",
+      "sha256": "d0e0d0116cbc4d0231907712dc4c63965f9864668c129d67924a89b6853dfef3"
+    },
+    {
+      "bytes": 90,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/items.yaml",
+      "root": "R",
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 445,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/curriculum.yaml",
+      "root": "R",
+      "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 2243,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/training.yaml",
+      "root": "R",
+      "sha256": "eb2a6b80274b84165417954ca77dbace4537c005a2db141dc112c3dfb4e1ac40"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 277,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/curriculum.yaml",
+      "root": "R",
+      "sha256": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1480,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/training.yaml",
+      "root": "R",
+      "sha256": "06d00ea1a3e712512f80897cb78efce52e5a4b3549af59050313ef7c7e764cf8"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 118,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/curriculum.yaml",
+      "root": "R",
+      "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1483,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/training.yaml",
+      "root": "R",
+      "sha256": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 433,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/curriculum.yaml",
+      "root": "R",
+      "sha256": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1486,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/training.yaml",
+      "root": "R",
+      "sha256": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 458,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/curriculum.yaml",
+      "root": "R",
+      "sha256": "51bc9217952ee8df8e90ea368d6a14093604f504234fdad65e56f3a7999d649f"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1483,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/training.yaml",
+      "root": "R",
+      "sha256": "fbaa4a9952f6553e4b9fee794c13c52ed1d5129f40106e1d0fbc7e6d137fda5b"
+    },
+    {
+      "bytes": 254,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/stratum.yaml",
+      "root": "R",
+      "sha256": "740d99ed47564a8e8825cae83c1c03601715dc7d1ea70dbb458162bed165a545"
+    },
+    {
+      "bytes": 488,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/variables.yaml",
+      "root": "R",
+      "sha256": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
+    },
+    {
+      "bytes": 4473230,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/checkpoints/checkpoint_ep00002.pt",
+      "root": "R",
+      "sha256": "28e383e7a80d5334739bc607aa67e603de2f96ca259f73772bd82a3b5e5fec8b"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/checkpoints/checkpoint_ep00002.pt.sha256",
+      "root": "R",
+      "sha256": "9d907076d6f8b679a8ad3ad0bedbfbe80cf73302dc9b1ffe643aba91a5f51a17"
+    },
+    {
+      "bytes": 4479118,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/checkpoints/checkpoint_ep00003.pt",
+      "root": "R",
+      "sha256": "11b1adeda2f409de88a9a21572937768fee7002383adf878dbcd9a0e91f506c7"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/checkpoints/checkpoint_ep00003.pt.sha256",
+      "root": "R",
+      "sha256": "2f9400f1ba524d7f96a4a9fe117e864e17386d1ea62d9f8f6115d60043138072"
+    },
+    {
+      "bytes": 83,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/run-world-roster.json",
+      "root": "R",
+      "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+    },
+    {
+      "bytes": 4473230,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00002.pt",
+      "root": "R",
+      "sha256": "28e383e7a80d5334739bc607aa67e603de2f96ca259f73772bd82a3b5e5fec8b"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00002.pt.sha256",
+      "root": "R",
+      "sha256": "9d907076d6f8b679a8ad3ad0bedbfbe80cf73302dc9b1ffe643aba91a5f51a17"
+    },
+    {
+      "bytes": 4478542,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00003.pt",
+      "root": "R",
+      "sha256": "ca95bebeaa4639d8edbd6f488f270ff42a73a955b80c35a030e582345caee19e"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00003.pt.sha256",
+      "root": "R",
+      "sha256": "80170e488cd25a08ce2207e30786c7a279e584db10013fd2ff79684b6b3ba03e"
+    },
+    {
+      "bytes": 83,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/run-world-roster.json",
+      "root": "R",
+      "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+    },
+    {
+      "bytes": 450,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/actions.yaml",
+      "root": "R",
+      "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+    },
+    {
+      "bytes": 623,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/brain.yaml",
+      "root": "R",
+      "sha256": "231b92ef6621b04cc124c45501768d62545759c9aef120889fbcf13803b2bfda"
+    },
+    {
+      "bytes": 39,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/effects.yaml",
+      "root": "R",
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "bytes": 2436,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/environment.yaml",
+      "root": "R",
+      "sha256": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b"
+    },
+    {
+      "bytes": 196,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/experiment.yaml",
+      "root": "R",
+      "sha256": "d0e0d0116cbc4d0231907712dc4c63965f9864668c129d67924a89b6853dfef3"
+    },
+    {
+      "bytes": 90,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/items.yaml",
+      "root": "R",
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 445,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/curriculum.yaml",
+      "root": "R",
+      "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 2243,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/training.yaml",
+      "root": "R",
+      "sha256": "eb2a6b80274b84165417954ca77dbace4537c005a2db141dc112c3dfb4e1ac40"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 277,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/curriculum.yaml",
+      "root": "R",
+      "sha256": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1480,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/training.yaml",
+      "root": "R",
+      "sha256": "06d00ea1a3e712512f80897cb78efce52e5a4b3549af59050313ef7c7e764cf8"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 118,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/curriculum.yaml",
+      "root": "R",
+      "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1483,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/training.yaml",
+      "root": "R",
+      "sha256": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 433,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/curriculum.yaml",
+      "root": "R",
+      "sha256": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1486,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/training.yaml",
+      "root": "R",
+      "sha256": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 458,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/curriculum.yaml",
+      "root": "R",
+      "sha256": "51bc9217952ee8df8e90ea368d6a14093604f504234fdad65e56f3a7999d649f"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1483,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/training.yaml",
+      "root": "R",
+      "sha256": "fbaa4a9952f6553e4b9fee794c13c52ed1d5129f40106e1d0fbc7e6d137fda5b"
+    },
+    {
+      "bytes": 254,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/stratum.yaml",
+      "root": "R",
+      "sha256": "740d99ed47564a8e8825cae83c1c03601715dc7d1ea70dbb458162bed165a545"
+    },
+    {
+      "bytes": 488,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/variables.yaml",
+      "root": "R",
+      "sha256": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
+    },
+    {
+      "bytes": 4475278,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/checkpoints/checkpoint_ep00002.pt",
+      "root": "R",
+      "sha256": "11e1a032d906b193b9d33707bddf0601bffb819af859f036e399e7c72e0c1beb"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/checkpoints/checkpoint_ep00002.pt.sha256",
+      "root": "R",
+      "sha256": "925cf05d9ab239dbf808e1fc5b15701eb6b1f3a5684e050d5baea81fa5e3e4b5"
+    },
+    {
+      "bytes": 4481422,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/checkpoints/checkpoint_ep00003.pt",
+      "root": "R",
+      "sha256": "454f7f332c02826fddac2e724cf1f3e02c3e7c3231f7d8522655315cd8e06268"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/checkpoints/checkpoint_ep00003.pt.sha256",
+      "root": "R",
+      "sha256": "8b3de06f69be6133f48e63261f8d451ef1a9e4abb14e322db36eca52d87e183b"
+    },
+    {
+      "bytes": 83,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/run-world-roster.json",
+      "root": "R",
+      "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+    },
+    {
+      "bytes": 4475278,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00002.pt",
+      "root": "R",
+      "sha256": "11e1a032d906b193b9d33707bddf0601bffb819af859f036e399e7c72e0c1beb"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00002.pt.sha256",
+      "root": "R",
+      "sha256": "925cf05d9ab239dbf808e1fc5b15701eb6b1f3a5684e050d5baea81fa5e3e4b5"
+    },
+    {
+      "bytes": 4480718,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00003.pt",
+      "root": "R",
+      "sha256": "e7f80ad4ee792a1c5c1b46d8bf938421e49d376f03f962acd629ecc3152bfef1"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00003.pt.sha256",
+      "root": "R",
+      "sha256": "3bb8f4f0f2892b0b4264be6ef2204208e2082f4820cc7f4812b2c14a915ea32e"
+    },
+    {
+      "bytes": 83,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/run-world-roster.json",
+      "root": "R",
+      "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+    },
+    {
+      "bytes": 450,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/actions.yaml",
+      "root": "R",
+      "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+    },
+    {
+      "bytes": 808,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/brain.yaml",
+      "root": "R",
+      "sha256": "ebcb22321b5fc26843794f81fa472270bb2418768a19397be84b52deec459582"
+    },
+    {
+      "bytes": 39,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/effects.yaml",
+      "root": "R",
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "bytes": 2436,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/environment.yaml",
+      "root": "R",
+      "sha256": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b"
+    },
+    {
+      "bytes": 196,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/experiment.yaml",
+      "root": "R",
+      "sha256": "d0e0d0116cbc4d0231907712dc4c63965f9864668c129d67924a89b6853dfef3"
+    },
+    {
+      "bytes": 90,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/items.yaml",
+      "root": "R",
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 445,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/curriculum.yaml",
+      "root": "R",
+      "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 2561,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/training.yaml",
+      "root": "R",
+      "sha256": "bc4e6b1155c1b1720cc49c16e748a72a5daecfe709a01927b229aa8f54d268cd"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 277,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/curriculum.yaml",
+      "root": "R",
+      "sha256": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1480,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/training.yaml",
+      "root": "R",
+      "sha256": "06d00ea1a3e712512f80897cb78efce52e5a4b3549af59050313ef7c7e764cf8"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 118,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/curriculum.yaml",
+      "root": "R",
+      "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1483,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/training.yaml",
+      "root": "R",
+      "sha256": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 433,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/curriculum.yaml",
+      "root": "R",
+      "sha256": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1486,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/training.yaml",
+      "root": "R",
+      "sha256": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 458,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/curriculum.yaml",
+      "root": "R",
+      "sha256": "51bc9217952ee8df8e90ea368d6a14093604f504234fdad65e56f3a7999d649f"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1483,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/training.yaml",
+      "root": "R",
+      "sha256": "fbaa4a9952f6553e4b9fee794c13c52ed1d5129f40106e1d0fbc7e6d137fda5b"
+    },
+    {
+      "bytes": 254,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/stratum.yaml",
+      "root": "R",
+      "sha256": "740d99ed47564a8e8825cae83c1c03601715dc7d1ea70dbb458162bed165a545"
+    },
+    {
+      "bytes": 488,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/variables.yaml",
+      "root": "R",
+      "sha256": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
+    },
+    {
+      "bytes": 3789926,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/checkpoints/checkpoint_ep00002.pt",
+      "root": "R",
+      "sha256": "f6f3b52ca7d526d3b6ae022538947889f05e8ebc27e1f185da4eb2faa8844093"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/checkpoints/checkpoint_ep00002.pt.sha256",
+      "root": "R",
+      "sha256": "00346f2d45ccf92220b978bc62e4e3fb975edcbd222728979675bbab3ec4d2e3"
+    },
+    {
+      "bytes": 3801708,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/checkpoints/checkpoint_ep00003.pt",
+      "root": "R",
+      "sha256": "a873c260d6734f8139b5b8b77204539772a895c89cc4f9b775c7a791ed14e594"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/checkpoints/checkpoint_ep00003.pt.sha256",
+      "root": "R",
+      "sha256": "68ca58e1b9aee8e265e53dbe20db57a1486af3c617b989dbc0fd0be8e5bd3f77"
+    },
+    {
+      "bytes": 83,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/run-world-roster.json",
+      "root": "R",
+      "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+    },
+    {
+      "bytes": 3789926,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00002.pt",
+      "root": "R",
+      "sha256": "f6f3b52ca7d526d3b6ae022538947889f05e8ebc27e1f185da4eb2faa8844093"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00002.pt.sha256",
+      "root": "R",
+      "sha256": "00346f2d45ccf92220b978bc62e4e3fb975edcbd222728979675bbab3ec4d2e3"
+    },
+    {
+      "bytes": 3801132,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00003.pt",
+      "root": "R",
+      "sha256": "c785544165b59cda8b680348e8c81be7379e1a74c4229f7e047ab0b1646bcacd"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00003.pt.sha256",
+      "root": "R",
+      "sha256": "25c13ec0571c48394ed379c8ef7268f1a831b942e1317cd609069e77964a8856"
+    },
+    {
+      "bytes": 83,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/run-world-roster.json",
+      "root": "R",
+      "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+    },
+    {
+      "bytes": 450,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/actions.yaml",
+      "root": "R",
+      "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+    },
+    {
+      "bytes": 882,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/brain.yaml",
+      "root": "R",
+      "sha256": "3315b9a2bf407944be95d90bc3a3fa1996ff9ade1776c04e10bf0a03c807c26a"
+    },
+    {
+      "bytes": 39,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/effects.yaml",
+      "root": "R",
+      "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+    },
+    {
+      "bytes": 2436,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/environment.yaml",
+      "root": "R",
+      "sha256": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b"
+    },
+    {
+      "bytes": 196,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/experiment.yaml",
+      "root": "R",
+      "sha256": "d0e0d0116cbc4d0231907712dc4c63965f9864668c129d67924a89b6853dfef3"
+    },
+    {
+      "bytes": 90,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/items.yaml",
+      "root": "R",
+      "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 445,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/curriculum.yaml",
+      "root": "R",
+      "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 2561,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/training.yaml",
+      "root": "R",
+      "sha256": "bc4e6b1155c1b1720cc49c16e748a72a5daecfe709a01927b229aa8f54d268cd"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 277,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/curriculum.yaml",
+      "root": "R",
+      "sha256": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1480,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/training.yaml",
+      "root": "R",
+      "sha256": "06d00ea1a3e712512f80897cb78efce52e5a4b3549af59050313ef7c7e764cf8"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 118,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/curriculum.yaml",
+      "root": "R",
+      "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1483,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/training.yaml",
+      "root": "R",
+      "sha256": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 433,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/curriculum.yaml",
+      "root": "R",
+      "sha256": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1486,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/training.yaml",
+      "root": "R",
+      "sha256": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da"
+    },
+    {
+      "bytes": 6285,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/affordances.yaml",
+      "root": "R",
+      "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+    },
+    {
+      "bytes": 2535,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/bars.yaml",
+      "root": "R",
+      "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+    },
+    {
+      "bytes": 458,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/curriculum.yaml",
+      "root": "R",
+      "sha256": "51bc9217952ee8df8e90ea368d6a14093604f504234fdad65e56f3a7999d649f"
+    },
+    {
+      "bytes": 978,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/drive.yaml",
+      "root": "R",
+      "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+    },
+    {
+      "bytes": 1483,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/training.yaml",
+      "root": "R",
+      "sha256": "fbaa4a9952f6553e4b9fee794c13c52ed1d5129f40106e1d0fbc7e6d137fda5b"
+    },
+    {
+      "bytes": 254,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/stratum.yaml",
+      "root": "R",
+      "sha256": "740d99ed47564a8e8825cae83c1c03601715dc7d1ea70dbb458162bed165a545"
+    },
+    {
+      "bytes": 488,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/variables.yaml",
+      "root": "R",
+      "sha256": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
+    },
+    {
+      "bytes": 3792129,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/checkpoints/checkpoint_ep00002.pt",
+      "root": "R",
+      "sha256": "ffebc1190412bcef67bb01ee1e912dc93eda70f6559629ab831adbfa6124fc68"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/checkpoints/checkpoint_ep00002.pt.sha256",
+      "root": "R",
+      "sha256": "87b5e6f2e362bc5bb90b942cc1af4d44c53915ff253d7a4ced458e322495062e"
+    },
+    {
+      "bytes": 3804231,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/checkpoints/checkpoint_ep00003.pt",
+      "root": "R",
+      "sha256": "3d56165ffa747d00caf2c3ad51d050261b5f585623a0ff5f44967fc1352035b1"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/checkpoints/checkpoint_ep00003.pt.sha256",
+      "root": "R",
+      "sha256": "3df4f665a4354aa50b44a56c02b241a20548e33a982119764c1920376c13f81e"
+    },
+    {
+      "bytes": 83,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/run-world-roster.json",
+      "root": "R",
+      "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+    },
+    {
+      "bytes": 3792129,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00002.pt",
+      "root": "R",
+      "sha256": "ffebc1190412bcef67bb01ee1e912dc93eda70f6559629ab831adbfa6124fc68"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00002.pt.sha256",
+      "root": "R",
+      "sha256": "87b5e6f2e362bc5bb90b942cc1af4d44c53915ff253d7a4ced458e322495062e"
+    },
+    {
+      "bytes": 3803655,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00003.pt",
+      "root": "R",
+      "sha256": "0b30aac7197fe18e4f11dca96d79ef14b8ec6d763ee2119907cc37b91c7b32ed"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00003.pt.sha256",
+      "root": "R",
+      "sha256": "496e0d2075a96848a98599a1f6cf54eb2ff3feaaf07452a9faea3b7493f9fbc2"
+    },
+    {
+      "bytes": 83,
+      "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/run-world-roster.json",
+      "root": "R",
+      "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+    },
+    {
+      "bytes": 3080,
+      "path": "runs/pw06-parent-vu_nyzjs/discovery-01/log",
+      "root": "R",
+      "sha256": "432b45bc3525d3a8ac2fe2db24aae45461ee54e63da9589e19902a8f37674bf7"
+    },
+    {
+      "bytes": 7063,
+      "path": "runs/pw06-parent-vu_nyzjs/discovery-01/probe-as-run.py",
+      "root": "R",
+      "sha256": "133769e3c7eaaf597dfdcf68c93be5df992f2603f933a343b3b90ae42271264a"
+    },
+    {
+      "bytes": 26968,
+      "path": "runs/pw06-parent-vu_nyzjs/discovery-01/pytest.imports.json",
+      "root": "R",
+      "sha256": "9b8bea368f78aaa63819a1b41d807961bce61f02d51f1be012ffa7da4db00a16"
+    },
+    {
+      "bytes": 2202,
+      "path": "runs/pw06-parent-vu_nyzjs/discovery-01/pytest.process.json",
+      "root": "R",
+      "sha256": "2de0fada53e8be7802f97d8becedeb48daacd1afc44eab9043110a13f575ce98"
+    },
+    {
+      "bytes": 331,
+      "path": "runs/pw06-parent-vu_nyzjs/discovery-01/result.xml",
+      "root": "R",
+      "sha256": "71b26a7ddf27d0eb29ff02327723296f8989b064b586263799e8f5fb65d7959e"
+    },
+    {
+      "bytes": 1611,
+      "path": "runs/pw06-parent-vu_nyzjs/discovery-01/run.json",
+      "root": "R",
+      "sha256": "d2b8d260fcb434bbdf0c66e4666b42a08e8059f9fb80ff7b64540d8ecf050fdc"
+    },
+    {
+      "bytes": 1439,
+      "path": "runs/pw06-parent-vu_nyzjs/final-01/feedforward-False.json",
+      "root": "R",
+      "sha256": "502ed82f35a100ffbd501fd453af6cd7b5022ffa40768da7c116da5544ccf4f8"
+    },
+    {
+      "bytes": 25054,
+      "path": "runs/pw06-parent-vu_nyzjs/final-01/log",
+      "root": "R",
+      "sha256": "76c22681617ca5948f89ebd5d20829e93789668e1e7b920f9263b1c9abce09d8"
+    },
+    {
+      "bytes": 8291,
+      "path": "runs/pw06-parent-vu_nyzjs/final-01/probe-as-run.py",
+      "root": "R",
+      "sha256": "890eefd0b6b861eb59796c4b2b780da9b766a0cecee662a82e20e5b7e9f8879b"
+    },
+    {
+      "bytes": 26968,
+      "path": "runs/pw06-parent-vu_nyzjs/final-01/pytest.imports.json",
+      "root": "R",
+      "sha256": "9b8bea368f78aaa63819a1b41d807961bce61f02d51f1be012ffa7da4db00a16"
+    },
+    {
+      "bytes": 2147,
+      "path": "runs/pw06-parent-vu_nyzjs/final-01/pytest.process.json",
+      "root": "R",
+      "sha256": "316f61ef257338d65d0d799d658ea95b25edd969addb0e60d77589d0990d0e29"
+    },
+    {
+      "bytes": 20191,
+      "path": "runs/pw06-parent-vu_nyzjs/final-01/result.xml",
+      "root": "R",
+      "sha256": "70764ca555c28d3434e70b039fb2f693d73e053bbf359224ce1e126a0e9af8c7"
+    },
+    {
+      "bytes": 1550,
+      "path": "runs/pw06-parent-vu_nyzjs/final-01/run.json",
+      "root": "R",
+      "sha256": "f40eddcbd5605d74274539bd7a90465ef2418433609849792276ff0faf8d8e3b"
+    },
+    {
+      "bytes": 46389,
+      "path": "runs/pw06-parent-vu_nyzjs/final-02/log",
+      "root": "R",
+      "sha256": "da9b8012b928b1088b8d7a3a8a4c8bfabf637543014b34ed3a9ab4aa5de2441b"
+    },
+    {
+      "bytes": 9711,
+      "path": "runs/pw06-parent-vu_nyzjs/final-02/probe-as-run.py",
+      "root": "R",
+      "sha256": "c92a71f890f278b5e7ba6650dd771bfc6c867199995118e07a64846993393fc3"
+    },
+    {
+      "bytes": 26807,
+      "path": "runs/pw06-parent-vu_nyzjs/final-02/pytest.imports.json",
+      "root": "R",
+      "sha256": "683a6bc8084ea0504af6ee9ae174da57ca3831876aaf1f3c0e613418cfeaa953"
+    },
+    {
+      "bytes": 2147,
+      "path": "runs/pw06-parent-vu_nyzjs/final-02/pytest.process.json",
+      "root": "R",
+      "sha256": "ab9514931cca4af380d224f3be890845877d5e1dfe8443dbef3f346f604ccb63"
+    },
+    {
+      "bytes": 42800,
+      "path": "runs/pw06-parent-vu_nyzjs/final-02/result.xml",
+      "root": "R",
+      "sha256": "6ed65f22641006f61731a220b4b7ac7ff0879e3c73e98744e99f9381505aaf60"
+    },
+    {
+      "bytes": 1550,
+      "path": "runs/pw06-parent-vu_nyzjs/final-02/run.json",
+      "root": "R",
+      "sha256": "8aa908aecab6f80d62d21f86371c83513efc598423317c2c0dbcc37b1359ef24"
+    },
+    {
+      "bytes": 1575,
+      "path": "runs/pw06-parent-vu_nyzjs/final-03/feedforward-False.json",
+      "root": "R",
+      "sha256": "3c38c11f4ba19883dc95e414d966672c8f7545701051185a3d976b3218b7b99b"
+    },
+    {
+      "bytes": 1581,
+      "path": "runs/pw06-parent-vu_nyzjs/final-03/feedforward-True.json",
+      "root": "R",
+      "sha256": "b610484999f34c4862159576b85ec99250b6449a7e6aa2cd4d3d1a98896212ae"
+    },
+    {
+      "bytes": 845,
+      "path": "runs/pw06-parent-vu_nyzjs/final-03/log",
+      "root": "R",
+      "sha256": "7cfefe072ad7549c74e80fc2243e4cb78890fa8c304704ad9a16663306c6d9b2"
+    },
+    {
+      "bytes": 26968,
+      "path": "runs/pw06-parent-vu_nyzjs/final-03/pytest.imports.json",
+      "root": "R",
+      "sha256": "9b8bea368f78aaa63819a1b41d807961bce61f02d51f1be012ffa7da4db00a16"
+    },
+    {
+      "bytes": 2146,
+      "path": "runs/pw06-parent-vu_nyzjs/final-03/pytest.process.json",
+      "root": "R",
+      "sha256": "f867dc189ab2fe4969ff4b8a5d961f10db6a492b274411206e65ad4d8777b474"
+    },
+    {
+      "bytes": 1579,
+      "path": "runs/pw06-parent-vu_nyzjs/final-03/recurrent-False.json",
+      "root": "R",
+      "sha256": "ea74c143e27ccfd8c589b2be926d25b7836cf8f522906975fd700f72631418f4"
+    },
+    {
+      "bytes": 1579,
+      "path": "runs/pw06-parent-vu_nyzjs/final-03/recurrent-True.json",
+      "root": "R",
+      "sha256": "c5de04ee2c7b2694b20579bfb4413a36747a748eb08ef58333d313d8003df32e"
+    },
+    {
+      "bytes": 610,
+      "path": "runs/pw06-parent-vu_nyzjs/final-03/result.xml",
+      "root": "R",
+      "sha256": "4ebe0c918bec2fe8e65c40d2522d77314b62df2ca4245516ff17359536ca8aed"
+    },
+    {
+      "bytes": 1546,
+      "path": "runs/pw06-parent-vu_nyzjs/final-03/run.json",
+      "root": "R",
+      "sha256": "9bdb4847331951bfb7720cf6b5f04dfee5518938820ef26b934e399287cbf113"
+    },
+    {
+      "bytes": 2276,
+      "path": "runs/pw06-parent-vu_nyzjs/run.py",
+      "root": "R",
+      "sha256": "be64a7d6ac8ca4b823624b5ac10e828a1cb9b91bcf57016f09ebceba69debd16"
+    },
+    {
+      "bytes": 3829,
+      "path": "runs/pw06-parent-vu_nyzjs/seal.py",
+      "root": "R",
+      "sha256": "7f87350ef17a4b987f2ff79e937cf149456c880d8a23236393229652702cc5f1"
+    },
+    {
+      "bytes": 9717,
+      "path": "runs/pw06-parent-vu_nyzjs/test_continuation.py",
+      "root": "R",
+      "sha256": "2de2349180a18c75d8b58c8bc5b726e28733e881d3e9dee70b27b4b9cdf4f33d"
+    },
+    {
+      "bytes": 13978,
+      "path": "src/townlet/config/world_roster.py",
+      "root": "R",
+      "sha256": "0b219598f477a93c7faba4d7ab33144d26160fc1eb0cfbcca35a34ea20b54fcc"
+    },
+    {
+      "bytes": 65970,
+      "path": "tests/test_townlet/regressions/bac/test_pw_local_service.py",
+      "root": "R",
+      "sha256": "5586a2e8c81e2a683785d3288d80c486de705f0e9203902e4eff19fbea0d5115"
+    }
+  ],
+  "origins": [
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/capsule.json",
+      "retained": {
+        "bytes": 55373,
+        "path": "runs/pw06-parent-vu_nyzjs/capsule.json",
+        "root": "R",
+        "sha256": "81e10332b1039ca45ca8b07ecb32f88a663a0782d0c5b4f0c4012a782d5e0be6"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/test_continuation.py",
+      "retained": {
+        "bytes": 9717,
+        "path": "runs/pw06-parent-vu_nyzjs/test_continuation.py",
+        "root": "R",
+        "sha256": "2de2349180a18c75d8b58c8bc5b726e28733e881d3e9dee70b27b4b9cdf4f33d"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/seal.py",
+      "retained": {
+        "bytes": 3829,
+        "path": "runs/pw06-parent-vu_nyzjs/seal.py",
+        "root": "R",
+        "sha256": "7f87350ef17a4b987f2ff79e937cf149456c880d8a23236393229652702cc5f1"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/run.py",
+      "retained": {
+        "bytes": 2276,
+        "path": "runs/pw06-parent-vu_nyzjs/run.py",
+        "root": "R",
+        "sha256": "be64a7d6ac8ca4b823624b5ac10e828a1cb9b91bcf57016f09ebceba69debd16"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/pw05_probe.py",
+      "retained": {
+        "bytes": 1543,
+        "path": "docs/remediation/bac/evidence/wave35-wip-35/named/R/runs/pw03-owner-8TJA9QyE/pw03_probe.py.txt",
+        "root": "R",
+        "sha256": "3c01cd189326c2953d9d869ccce3c3f52adc8d17ae2495ebcb4ab5b8504d139f"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-03/run.json",
+      "retained": {
+        "bytes": 1546,
+        "path": "runs/pw06-parent-vu_nyzjs/final-03/run.json",
+        "root": "R",
+        "sha256": "9bdb4847331951bfb7720cf6b5f04dfee5518938820ef26b934e399287cbf113"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-03/log",
+      "retained": {
+        "bytes": 845,
+        "path": "runs/pw06-parent-vu_nyzjs/final-03/log",
+        "root": "R",
+        "sha256": "7cfefe072ad7549c74e80fc2243e4cb78890fa8c304704ad9a16663306c6d9b2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-03/result.xml",
+      "retained": {
+        "bytes": 610,
+        "path": "runs/pw06-parent-vu_nyzjs/final-03/result.xml",
+        "root": "R",
+        "sha256": "4ebe0c918bec2fe8e65c40d2522d77314b62df2ca4245516ff17359536ca8aed"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+      "retained": {
+        "bytes": 236221,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/historical-candidates/wave35-r180-candidate.json",
+        "root": "R",
+        "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-03/recurrent-True.json",
+      "retained": {
+        "bytes": 1579,
+        "path": "runs/pw06-parent-vu_nyzjs/final-03/recurrent-True.json",
+        "root": "R",
+        "sha256": "c5de04ee2c7b2694b20579bfb4413a36747a748eb08ef58333d313d8003df32e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-03/recurrent-False.json",
+      "retained": {
+        "bytes": 1579,
+        "path": "runs/pw06-parent-vu_nyzjs/final-03/recurrent-False.json",
+        "root": "R",
+        "sha256": "ea74c143e27ccfd8c589b2be926d25b7836cf8f522906975fd700f72631418f4"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-03/pytest.process.json",
+      "retained": {
+        "bytes": 2146,
+        "path": "runs/pw06-parent-vu_nyzjs/final-03/pytest.process.json",
+        "root": "R",
+        "sha256": "f867dc189ab2fe4969ff4b8a5d961f10db6a492b274411206e65ad4d8777b474"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-03/pytest.imports.json",
+      "retained": {
+        "bytes": 26968,
+        "path": "runs/pw06-parent-vu_nyzjs/final-03/pytest.imports.json",
+        "root": "R",
+        "sha256": "9b8bea368f78aaa63819a1b41d807961bce61f02d51f1be012ffa7da4db00a16"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-03/feedforward-True.json",
+      "retained": {
+        "bytes": 1581,
+        "path": "runs/pw06-parent-vu_nyzjs/final-03/feedforward-True.json",
+        "root": "R",
+        "sha256": "b610484999f34c4862159576b85ec99250b6449a7e6aa2cd4d3d1a98896212ae"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-03/feedforward-False.json",
+      "retained": {
+        "bytes": 1575,
+        "path": "runs/pw06-parent-vu_nyzjs/final-03/feedforward-False.json",
+        "root": "R",
+        "sha256": "3c38c11f4ba19883dc95e414d966672c8f7545701051185a3d976b3218b7b99b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-02/run.json",
+      "retained": {
+        "bytes": 1550,
+        "path": "runs/pw06-parent-vu_nyzjs/final-02/run.json",
+        "root": "R",
+        "sha256": "8aa908aecab6f80d62d21f86371c83513efc598423317c2c0dbcc37b1359ef24"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-02/log",
+      "retained": {
+        "bytes": 46389,
+        "path": "runs/pw06-parent-vu_nyzjs/final-02/log",
+        "root": "R",
+        "sha256": "da9b8012b928b1088b8d7a3a8a4c8bfabf637543014b34ed3a9ab4aa5de2441b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-02/result.xml",
+      "retained": {
+        "bytes": 42800,
+        "path": "runs/pw06-parent-vu_nyzjs/final-02/result.xml",
+        "root": "R",
+        "sha256": "6ed65f22641006f61731a220b4b7ac7ff0879e3c73e98744e99f9381505aaf60"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-02/pytest.process.json",
+      "retained": {
+        "bytes": 2147,
+        "path": "runs/pw06-parent-vu_nyzjs/final-02/pytest.process.json",
+        "root": "R",
+        "sha256": "ab9514931cca4af380d224f3be890845877d5e1dfe8443dbef3f346f604ccb63"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-02/pytest.imports.json",
+      "retained": {
+        "bytes": 26807,
+        "path": "runs/pw06-parent-vu_nyzjs/final-02/pytest.imports.json",
+        "root": "R",
+        "sha256": "683a6bc8084ea0504af6ee9ae174da57ca3831876aaf1f3c0e613418cfeaa953"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-02/probe-as-run.py",
+      "retained": {
+        "bytes": 9711,
+        "path": "runs/pw06-parent-vu_nyzjs/final-02/probe-as-run.py",
+        "root": "R",
+        "sha256": "c92a71f890f278b5e7ba6650dd771bfc6c867199995118e07a64846993393fc3"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-01/run.json",
+      "retained": {
+        "bytes": 1550,
+        "path": "runs/pw06-parent-vu_nyzjs/final-01/run.json",
+        "root": "R",
+        "sha256": "f40eddcbd5605d74274539bd7a90465ef2418433609849792276ff0faf8d8e3b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-01/log",
+      "retained": {
+        "bytes": 25054,
+        "path": "runs/pw06-parent-vu_nyzjs/final-01/log",
+        "root": "R",
+        "sha256": "76c22681617ca5948f89ebd5d20829e93789668e1e7b920f9263b1c9abce09d8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-01/result.xml",
+      "retained": {
+        "bytes": 20191,
+        "path": "runs/pw06-parent-vu_nyzjs/final-01/result.xml",
+        "root": "R",
+        "sha256": "70764ca555c28d3434e70b039fb2f693d73e053bbf359224ce1e126a0e9af8c7"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-01/pytest.process.json",
+      "retained": {
+        "bytes": 2147,
+        "path": "runs/pw06-parent-vu_nyzjs/final-01/pytest.process.json",
+        "root": "R",
+        "sha256": "316f61ef257338d65d0d799d658ea95b25edd969addb0e60d77589d0990d0e29"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-01/pytest.imports.json",
+      "retained": {
+        "bytes": 26968,
+        "path": "runs/pw06-parent-vu_nyzjs/final-01/pytest.imports.json",
+        "root": "R",
+        "sha256": "9b8bea368f78aaa63819a1b41d807961bce61f02d51f1be012ffa7da4db00a16"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-01/probe-as-run.py",
+      "retained": {
+        "bytes": 8291,
+        "path": "runs/pw06-parent-vu_nyzjs/final-01/probe-as-run.py",
+        "root": "R",
+        "sha256": "890eefd0b6b861eb59796c4b2b780da9b766a0cecee662a82e20e5b7e9f8879b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/final-01/feedforward-False.json",
+      "retained": {
+        "bytes": 1439,
+        "path": "runs/pw06-parent-vu_nyzjs/final-01/feedforward-False.json",
+        "root": "R",
+        "sha256": "502ed82f35a100ffbd501fd453af6cd7b5022ffa40768da7c116da5544ccf4f8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/discovery-01/run.json",
+      "retained": {
+        "bytes": 1611,
+        "path": "runs/pw06-parent-vu_nyzjs/discovery-01/run.json",
+        "root": "R",
+        "sha256": "d2b8d260fcb434bbdf0c66e4666b42a08e8059f9fb80ff7b64540d8ecf050fdc"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/discovery-01/log",
+      "retained": {
+        "bytes": 3080,
+        "path": "runs/pw06-parent-vu_nyzjs/discovery-01/log",
+        "root": "R",
+        "sha256": "432b45bc3525d3a8ac2fe2db24aae45461ee54e63da9589e19902a8f37674bf7"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/discovery-01/result.xml",
+      "retained": {
+        "bytes": 331,
+        "path": "runs/pw06-parent-vu_nyzjs/discovery-01/result.xml",
+        "root": "R",
+        "sha256": "71b26a7ddf27d0eb29ff02327723296f8989b064b586263799e8f5fb65d7959e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/discovery-01/pytest.process.json",
+      "retained": {
+        "bytes": 2202,
+        "path": "runs/pw06-parent-vu_nyzjs/discovery-01/pytest.process.json",
+        "root": "R",
+        "sha256": "2de0fada53e8be7802f97d8becedeb48daacd1afc44eab9043110a13f575ce98"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/discovery-01/pytest.imports.json",
+      "retained": {
+        "bytes": 26968,
+        "path": "runs/pw06-parent-vu_nyzjs/discovery-01/pytest.imports.json",
+        "root": "R",
+        "sha256": "9b8bea368f78aaa63819a1b41d807961bce61f02d51f1be012ffa7da4db00a16"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/discovery-01/probe-as-run.py",
+      "retained": {
+        "bytes": 7063,
+        "path": "runs/pw06-parent-vu_nyzjs/discovery-01/probe-as-run.py",
+        "root": "R",
+        "sha256": "133769e3c7eaaf597dfdcf68c93be5df992f2603f933a343b3b90ae42271264a"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/run-world-roster.json",
+      "retained": {
+        "bytes": 83,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/run-world-roster.json",
+        "root": "R",
+        "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00003.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00003.pt.sha256",
+        "root": "R",
+        "sha256": "496e0d2075a96848a98599a1f6cf54eb2ff3feaaf07452a9faea3b7493f9fbc2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00003.pt",
+      "retained": {
+        "bytes": 3803655,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00003.pt",
+        "root": "R",
+        "sha256": "0b30aac7197fe18e4f11dca96d79ef14b8ec6d763ee2119907cc37b91c7b32ed"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00002.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00002.pt.sha256",
+        "root": "R",
+        "sha256": "87b5e6f2e362bc5bb90b942cc1af4d44c53915ff253d7a4ced458e322495062e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00002.pt",
+      "retained": {
+        "bytes": 3792129,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/uninterrupted/checkpoints/checkpoint_ep00002.pt",
+        "root": "R",
+        "sha256": "ffebc1190412bcef67bb01ee1e912dc93eda70f6559629ab831adbfa6124fc68"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/run-world-roster.json",
+      "retained": {
+        "bytes": 83,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/run-world-roster.json",
+        "root": "R",
+        "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/checkpoints/checkpoint_ep00003.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/checkpoints/checkpoint_ep00003.pt.sha256",
+        "root": "R",
+        "sha256": "3df4f665a4354aa50b44a56c02b241a20548e33a982119764c1920376c13f81e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/checkpoints/checkpoint_ep00003.pt",
+      "retained": {
+        "bytes": 3804231,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/checkpoints/checkpoint_ep00003.pt",
+        "root": "R",
+        "sha256": "3d56165ffa747d00caf2c3ad51d050261b5f585623a0ff5f44967fc1352035b1"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/checkpoints/checkpoint_ep00002.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/checkpoints/checkpoint_ep00002.pt.sha256",
+        "root": "R",
+        "sha256": "87b5e6f2e362bc5bb90b942cc1af4d44c53915ff253d7a4ced458e322495062e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/checkpoints/checkpoint_ep00002.pt",
+      "retained": {
+        "bytes": 3792129,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/resumed/checkpoints/checkpoint_ep00002.pt",
+        "root": "R",
+        "sha256": "ffebc1190412bcef67bb01ee1e912dc93eda70f6559629ab831adbfa6124fc68"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/variables.yaml",
+      "retained": {
+        "bytes": 488,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/variables.yaml",
+        "root": "R",
+        "sha256": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/stratum.yaml",
+      "retained": {
+        "bytes": 254,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/stratum.yaml",
+        "root": "R",
+        "sha256": "740d99ed47564a8e8825cae83c1c03601715dc7d1ea70dbb458162bed165a545"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/training.yaml",
+      "retained": {
+        "bytes": 1483,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/training.yaml",
+        "root": "R",
+        "sha256": "fbaa4a9952f6553e4b9fee794c13c52ed1d5129f40106e1d0fbc7e6d137fda5b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/curriculum.yaml",
+      "retained": {
+        "bytes": 458,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/curriculum.yaml",
+        "root": "R",
+        "sha256": "51bc9217952ee8df8e90ea368d6a14093604f504234fdad65e56f3a7999d649f"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L3_temporal_mechanics/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/training.yaml",
+      "retained": {
+        "bytes": 1486,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/training.yaml",
+        "root": "R",
+        "sha256": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/curriculum.yaml",
+      "retained": {
+        "bytes": 433,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/curriculum.yaml",
+        "root": "R",
+        "sha256": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L2_partial_observability/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/training.yaml",
+      "retained": {
+        "bytes": 1483,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/training.yaml",
+        "root": "R",
+        "sha256": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/curriculum.yaml",
+      "retained": {
+        "bytes": 118,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/curriculum.yaml",
+        "root": "R",
+        "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L1_full_observability/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/training.yaml",
+      "retained": {
+        "bytes": 1480,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/training.yaml",
+        "root": "R",
+        "sha256": "06d00ea1a3e712512f80897cb78efce52e5a4b3549af59050313ef7c7e764cf8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/curriculum.yaml",
+      "retained": {
+        "bytes": 277,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/curriculum.yaml",
+        "root": "R",
+        "sha256": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_5_dual_resource/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/training.yaml",
+      "retained": {
+        "bytes": 2561,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/training.yaml",
+        "root": "R",
+        "sha256": "bc4e6b1155c1b1720cc49c16e748a72a5daecfe709a01927b229aa8f54d268cd"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/curriculum.yaml",
+      "retained": {
+        "bytes": 445,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/curriculum.yaml",
+        "root": "R",
+        "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/levels/L0_0_minimal/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/items.yaml",
+      "retained": {
+        "bytes": 90,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/items.yaml",
+        "root": "R",
+        "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/experiment.yaml",
+      "retained": {
+        "bytes": 196,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/experiment.yaml",
+        "root": "R",
+        "sha256": "d0e0d0116cbc4d0231907712dc4c63965f9864668c129d67924a89b6853dfef3"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/environment.yaml",
+      "retained": {
+        "bytes": 2436,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/environment.yaml",
+        "root": "R",
+        "sha256": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/effects.yaml",
+      "retained": {
+        "bytes": 39,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/effects.yaml",
+        "root": "R",
+        "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/brain.yaml",
+      "retained": {
+        "bytes": 882,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/brain.yaml",
+        "root": "R",
+        "sha256": "3315b9a2bf407944be95d90bc3a3fa1996ff9ade1776c04e10bf0a03c807c26a"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/actions.yaml",
+      "retained": {
+        "bytes": 450,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati3/pack/actions.yaml",
+        "root": "R",
+        "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/run-world-roster.json",
+      "retained": {
+        "bytes": 83,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/run-world-roster.json",
+        "root": "R",
+        "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00003.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00003.pt.sha256",
+        "root": "R",
+        "sha256": "25c13ec0571c48394ed379c8ef7268f1a831b942e1317cd609069e77964a8856"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00003.pt",
+      "retained": {
+        "bytes": 3801132,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00003.pt",
+        "root": "R",
+        "sha256": "c785544165b59cda8b680348e8c81be7379e1a74c4229f7e047ab0b1646bcacd"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00002.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00002.pt.sha256",
+        "root": "R",
+        "sha256": "00346f2d45ccf92220b978bc62e4e3fb975edcbd222728979675bbab3ec4d2e3"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00002.pt",
+      "retained": {
+        "bytes": 3789926,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/uninterrupted/checkpoints/checkpoint_ep00002.pt",
+        "root": "R",
+        "sha256": "f6f3b52ca7d526d3b6ae022538947889f05e8ebc27e1f185da4eb2faa8844093"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/run-world-roster.json",
+      "retained": {
+        "bytes": 83,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/run-world-roster.json",
+        "root": "R",
+        "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/checkpoints/checkpoint_ep00003.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/checkpoints/checkpoint_ep00003.pt.sha256",
+        "root": "R",
+        "sha256": "68ca58e1b9aee8e265e53dbe20db57a1486af3c617b989dbc0fd0be8e5bd3f77"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/checkpoints/checkpoint_ep00003.pt",
+      "retained": {
+        "bytes": 3801708,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/checkpoints/checkpoint_ep00003.pt",
+        "root": "R",
+        "sha256": "a873c260d6734f8139b5b8b77204539772a895c89cc4f9b775c7a791ed14e594"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/checkpoints/checkpoint_ep00002.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/checkpoints/checkpoint_ep00002.pt.sha256",
+        "root": "R",
+        "sha256": "00346f2d45ccf92220b978bc62e4e3fb975edcbd222728979675bbab3ec4d2e3"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/checkpoints/checkpoint_ep00002.pt",
+      "retained": {
+        "bytes": 3789926,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/resumed/checkpoints/checkpoint_ep00002.pt",
+        "root": "R",
+        "sha256": "f6f3b52ca7d526d3b6ae022538947889f05e8ebc27e1f185da4eb2faa8844093"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/variables.yaml",
+      "retained": {
+        "bytes": 488,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/variables.yaml",
+        "root": "R",
+        "sha256": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/stratum.yaml",
+      "retained": {
+        "bytes": 254,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/stratum.yaml",
+        "root": "R",
+        "sha256": "740d99ed47564a8e8825cae83c1c03601715dc7d1ea70dbb458162bed165a545"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/training.yaml",
+      "retained": {
+        "bytes": 1483,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/training.yaml",
+        "root": "R",
+        "sha256": "fbaa4a9952f6553e4b9fee794c13c52ed1d5129f40106e1d0fbc7e6d137fda5b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/curriculum.yaml",
+      "retained": {
+        "bytes": 458,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/curriculum.yaml",
+        "root": "R",
+        "sha256": "51bc9217952ee8df8e90ea368d6a14093604f504234fdad65e56f3a7999d649f"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L3_temporal_mechanics/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/training.yaml",
+      "retained": {
+        "bytes": 1486,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/training.yaml",
+        "root": "R",
+        "sha256": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/curriculum.yaml",
+      "retained": {
+        "bytes": 433,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/curriculum.yaml",
+        "root": "R",
+        "sha256": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L2_partial_observability/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/training.yaml",
+      "retained": {
+        "bytes": 1483,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/training.yaml",
+        "root": "R",
+        "sha256": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/curriculum.yaml",
+      "retained": {
+        "bytes": 118,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/curriculum.yaml",
+        "root": "R",
+        "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L1_full_observability/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/training.yaml",
+      "retained": {
+        "bytes": 1480,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/training.yaml",
+        "root": "R",
+        "sha256": "06d00ea1a3e712512f80897cb78efce52e5a4b3549af59050313ef7c7e764cf8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/curriculum.yaml",
+      "retained": {
+        "bytes": 277,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/curriculum.yaml",
+        "root": "R",
+        "sha256": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_5_dual_resource/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/training.yaml",
+      "retained": {
+        "bytes": 2561,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/training.yaml",
+        "root": "R",
+        "sha256": "bc4e6b1155c1b1720cc49c16e748a72a5daecfe709a01927b229aa8f54d268cd"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/curriculum.yaml",
+      "retained": {
+        "bytes": 445,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/curriculum.yaml",
+        "root": "R",
+        "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/levels/L0_0_minimal/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/items.yaml",
+      "retained": {
+        "bytes": 90,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/items.yaml",
+        "root": "R",
+        "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/experiment.yaml",
+      "retained": {
+        "bytes": 196,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/experiment.yaml",
+        "root": "R",
+        "sha256": "d0e0d0116cbc4d0231907712dc4c63965f9864668c129d67924a89b6853dfef3"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/environment.yaml",
+      "retained": {
+        "bytes": 2436,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/environment.yaml",
+        "root": "R",
+        "sha256": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/effects.yaml",
+      "retained": {
+        "bytes": 39,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/effects.yaml",
+        "root": "R",
+        "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/brain.yaml",
+      "retained": {
+        "bytes": 808,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/brain.yaml",
+        "root": "R",
+        "sha256": "ebcb22321b5fc26843794f81fa472270bb2418768a19397be84b52deec459582"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/actions.yaml",
+      "retained": {
+        "bytes": 450,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati2/pack/actions.yaml",
+        "root": "R",
+        "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/run-world-roster.json",
+      "retained": {
+        "bytes": 83,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/run-world-roster.json",
+        "root": "R",
+        "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00003.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00003.pt.sha256",
+        "root": "R",
+        "sha256": "3bb8f4f0f2892b0b4264be6ef2204208e2082f4820cc7f4812b2c14a915ea32e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00003.pt",
+      "retained": {
+        "bytes": 4480718,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00003.pt",
+        "root": "R",
+        "sha256": "e7f80ad4ee792a1c5c1b46d8bf938421e49d376f03f962acd629ecc3152bfef1"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00002.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00002.pt.sha256",
+        "root": "R",
+        "sha256": "925cf05d9ab239dbf808e1fc5b15701eb6b1f3a5684e050d5baea81fa5e3e4b5"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00002.pt",
+      "retained": {
+        "bytes": 4475278,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/uninterrupted/checkpoints/checkpoint_ep00002.pt",
+        "root": "R",
+        "sha256": "11e1a032d906b193b9d33707bddf0601bffb819af859f036e399e7c72e0c1beb"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/run-world-roster.json",
+      "retained": {
+        "bytes": 83,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/run-world-roster.json",
+        "root": "R",
+        "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/checkpoints/checkpoint_ep00003.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/checkpoints/checkpoint_ep00003.pt.sha256",
+        "root": "R",
+        "sha256": "8b3de06f69be6133f48e63261f8d451ef1a9e4abb14e322db36eca52d87e183b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/checkpoints/checkpoint_ep00003.pt",
+      "retained": {
+        "bytes": 4481422,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/checkpoints/checkpoint_ep00003.pt",
+        "root": "R",
+        "sha256": "454f7f332c02826fddac2e724cf1f3e02c3e7c3231f7d8522655315cd8e06268"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/checkpoints/checkpoint_ep00002.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/checkpoints/checkpoint_ep00002.pt.sha256",
+        "root": "R",
+        "sha256": "925cf05d9ab239dbf808e1fc5b15701eb6b1f3a5684e050d5baea81fa5e3e4b5"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/checkpoints/checkpoint_ep00002.pt",
+      "retained": {
+        "bytes": 4475278,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/resumed/checkpoints/checkpoint_ep00002.pt",
+        "root": "R",
+        "sha256": "11e1a032d906b193b9d33707bddf0601bffb819af859f036e399e7c72e0c1beb"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/variables.yaml",
+      "retained": {
+        "bytes": 488,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/variables.yaml",
+        "root": "R",
+        "sha256": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/stratum.yaml",
+      "retained": {
+        "bytes": 254,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/stratum.yaml",
+        "root": "R",
+        "sha256": "740d99ed47564a8e8825cae83c1c03601715dc7d1ea70dbb458162bed165a545"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/training.yaml",
+      "retained": {
+        "bytes": 1483,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/training.yaml",
+        "root": "R",
+        "sha256": "fbaa4a9952f6553e4b9fee794c13c52ed1d5129f40106e1d0fbc7e6d137fda5b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/curriculum.yaml",
+      "retained": {
+        "bytes": 458,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/curriculum.yaml",
+        "root": "R",
+        "sha256": "51bc9217952ee8df8e90ea368d6a14093604f504234fdad65e56f3a7999d649f"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L3_temporal_mechanics/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/training.yaml",
+      "retained": {
+        "bytes": 1486,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/training.yaml",
+        "root": "R",
+        "sha256": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/curriculum.yaml",
+      "retained": {
+        "bytes": 433,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/curriculum.yaml",
+        "root": "R",
+        "sha256": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L2_partial_observability/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/training.yaml",
+      "retained": {
+        "bytes": 1483,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/training.yaml",
+        "root": "R",
+        "sha256": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/curriculum.yaml",
+      "retained": {
+        "bytes": 118,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/curriculum.yaml",
+        "root": "R",
+        "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L1_full_observability/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/training.yaml",
+      "retained": {
+        "bytes": 1480,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/training.yaml",
+        "root": "R",
+        "sha256": "06d00ea1a3e712512f80897cb78efce52e5a4b3549af59050313ef7c7e764cf8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/curriculum.yaml",
+      "retained": {
+        "bytes": 277,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/curriculum.yaml",
+        "root": "R",
+        "sha256": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_5_dual_resource/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/training.yaml",
+      "retained": {
+        "bytes": 2243,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/training.yaml",
+        "root": "R",
+        "sha256": "eb2a6b80274b84165417954ca77dbace4537c005a2db141dc112c3dfb4e1ac40"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/curriculum.yaml",
+      "retained": {
+        "bytes": 445,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/curriculum.yaml",
+        "root": "R",
+        "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/levels/L0_0_minimal/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/items.yaml",
+      "retained": {
+        "bytes": 90,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/items.yaml",
+        "root": "R",
+        "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/experiment.yaml",
+      "retained": {
+        "bytes": 196,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/experiment.yaml",
+        "root": "R",
+        "sha256": "d0e0d0116cbc4d0231907712dc4c63965f9864668c129d67924a89b6853dfef3"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/environment.yaml",
+      "retained": {
+        "bytes": 2436,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/environment.yaml",
+        "root": "R",
+        "sha256": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/effects.yaml",
+      "retained": {
+        "bytes": 39,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/effects.yaml",
+        "root": "R",
+        "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/brain.yaml",
+      "retained": {
+        "bytes": 623,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/brain.yaml",
+        "root": "R",
+        "sha256": "231b92ef6621b04cc124c45501768d62545759c9aef120889fbcf13803b2bfda"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/actions.yaml",
+      "retained": {
+        "bytes": 450,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati1/pack/actions.yaml",
+        "root": "R",
+        "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/run-world-roster.json",
+      "retained": {
+        "bytes": 83,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/run-world-roster.json",
+        "root": "R",
+        "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00003.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00003.pt.sha256",
+        "root": "R",
+        "sha256": "80170e488cd25a08ce2207e30786c7a279e584db10013fd2ff79684b6b3ba03e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00003.pt",
+      "retained": {
+        "bytes": 4478542,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00003.pt",
+        "root": "R",
+        "sha256": "ca95bebeaa4639d8edbd6f488f270ff42a73a955b80c35a030e582345caee19e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00002.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00002.pt.sha256",
+        "root": "R",
+        "sha256": "9d907076d6f8b679a8ad3ad0bedbfbe80cf73302dc9b1ffe643aba91a5f51a17"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00002.pt",
+      "retained": {
+        "bytes": 4473230,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/uninterrupted/checkpoints/checkpoint_ep00002.pt",
+        "root": "R",
+        "sha256": "28e383e7a80d5334739bc607aa67e603de2f96ca259f73772bd82a3b5e5fec8b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/run-world-roster.json",
+      "retained": {
+        "bytes": 83,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/run-world-roster.json",
+        "root": "R",
+        "sha256": "25b6ae8f14510ef20ec61093c271e272dafea8ba81a3b4bf7c7574d35ef329e2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/checkpoints/checkpoint_ep00003.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/checkpoints/checkpoint_ep00003.pt.sha256",
+        "root": "R",
+        "sha256": "2f9400f1ba524d7f96a4a9fe117e864e17386d1ea62d9f8f6115d60043138072"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/checkpoints/checkpoint_ep00003.pt",
+      "retained": {
+        "bytes": 4479118,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/checkpoints/checkpoint_ep00003.pt",
+        "root": "R",
+        "sha256": "11b1adeda2f409de88a9a21572937768fee7002383adf878dbcd9a0e91f506c7"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/checkpoints/checkpoint_ep00002.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/checkpoints/checkpoint_ep00002.pt.sha256",
+        "root": "R",
+        "sha256": "9d907076d6f8b679a8ad3ad0bedbfbe80cf73302dc9b1ffe643aba91a5f51a17"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/checkpoints/checkpoint_ep00002.pt",
+      "retained": {
+        "bytes": 4473230,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/resumed/checkpoints/checkpoint_ep00002.pt",
+        "root": "R",
+        "sha256": "28e383e7a80d5334739bc607aa67e603de2f96ca259f73772bd82a3b5e5fec8b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/variables.yaml",
+      "retained": {
+        "bytes": 488,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/variables.yaml",
+        "root": "R",
+        "sha256": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/stratum.yaml",
+      "retained": {
+        "bytes": 254,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/stratum.yaml",
+        "root": "R",
+        "sha256": "740d99ed47564a8e8825cae83c1c03601715dc7d1ea70dbb458162bed165a545"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/training.yaml",
+      "retained": {
+        "bytes": 1483,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/training.yaml",
+        "root": "R",
+        "sha256": "fbaa4a9952f6553e4b9fee794c13c52ed1d5129f40106e1d0fbc7e6d137fda5b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/curriculum.yaml",
+      "retained": {
+        "bytes": 458,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/curriculum.yaml",
+        "root": "R",
+        "sha256": "51bc9217952ee8df8e90ea368d6a14093604f504234fdad65e56f3a7999d649f"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L3_temporal_mechanics/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/training.yaml",
+      "retained": {
+        "bytes": 1486,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/training.yaml",
+        "root": "R",
+        "sha256": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/curriculum.yaml",
+      "retained": {
+        "bytes": 433,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/curriculum.yaml",
+        "root": "R",
+        "sha256": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L2_partial_observability/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/training.yaml",
+      "retained": {
+        "bytes": 1483,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/training.yaml",
+        "root": "R",
+        "sha256": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/curriculum.yaml",
+      "retained": {
+        "bytes": 118,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/curriculum.yaml",
+        "root": "R",
+        "sha256": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L1_full_observability/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/training.yaml",
+      "retained": {
+        "bytes": 1480,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/training.yaml",
+        "root": "R",
+        "sha256": "06d00ea1a3e712512f80897cb78efce52e5a4b3549af59050313ef7c7e764cf8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/curriculum.yaml",
+      "retained": {
+        "bytes": 277,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/curriculum.yaml",
+        "root": "R",
+        "sha256": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_5_dual_resource/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/training.yaml",
+      "retained": {
+        "bytes": 2243,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/training.yaml",
+        "root": "R",
+        "sha256": "eb2a6b80274b84165417954ca77dbace4537c005a2db141dc112c3dfb4e1ac40"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/drive.yaml",
+      "retained": {
+        "bytes": 978,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/drive.yaml",
+        "root": "R",
+        "sha256": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/curriculum.yaml",
+      "retained": {
+        "bytes": 445,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/curriculum.yaml",
+        "root": "R",
+        "sha256": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/bars.yaml",
+      "retained": {
+        "bytes": 2535,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/bars.yaml",
+        "root": "R",
+        "sha256": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/affordances.yaml",
+      "retained": {
+        "bytes": 6285,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/levels/L0_0_minimal/affordances.yaml",
+        "root": "R",
+        "sha256": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/items.yaml",
+      "retained": {
+        "bytes": 90,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/items.yaml",
+        "root": "R",
+        "sha256": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/experiment.yaml",
+      "retained": {
+        "bytes": 196,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/experiment.yaml",
+        "root": "R",
+        "sha256": "d0e0d0116cbc4d0231907712dc4c63965f9864668c129d67924a89b6853dfef3"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/environment.yaml",
+      "retained": {
+        "bytes": 2436,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/environment.yaml",
+        "root": "R",
+        "sha256": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/effects.yaml",
+      "retained": {
+        "bytes": 39,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/effects.yaml",
+        "root": "R",
+        "sha256": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/brain.yaml",
+      "retained": {
+        "bytes": 549,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/brain.yaml",
+        "root": "R",
+        "sha256": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/actions.yaml",
+      "retained": {
+        "bytes": 450,
+        "path": "runs/pw06-parent-vu_nyzjs/checkpoints/test_private_runner_continuati0/pack/actions.yaml",
+        "root": "R",
+        "sha256": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/receipt.json",
+      "retained": {
+        "bytes": 7125,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/receipt.json",
+        "root": "R",
+        "sha256": "8b76e9da9629d4f0c623fcef5bfbd3d9f43a3049849938c556ee54523861a08f"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/owner-criterion-cases.json",
+      "retained": {
+        "bytes": 15868,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/d3/d3a80e6c0d579648db69e1cf79aa737a7d1a6c2a7189a6947d1d3430164d47cf.json",
+        "root": "R",
+        "sha256": "d3a80e6c0d579648db69e1cf79aa737a7d1a6c2a7189a6947d1d3430164d47cf"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md",
+      "retained": {
+        "bytes": 28911,
+        "path": "docs/remediation/bac/evidence/wave35-wip-29/named/R/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md",
+        "root": "R",
+        "sha256": "ff490a070d39d47f688be9c624fac4543d7d9359a87513f5ddbe0bb5ffaa8a70"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/local-service/result.xml",
+      "retained": {
+        "bytes": 46243,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/77/77de71920d94409d8714c9373f7e73f01e019fb92cb5850fcf55a62294d25d1f.xml",
+        "root": "R",
+        "sha256": "77de71920d94409d8714c9373f7e73f01e019fb92cb5850fcf55a62294d25d1f"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/local-service/execution.json",
+      "retained": {
+        "bytes": 1154,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/91/91688441e944498101493364fdf67161eec840849d87bfb7d448c9706f0371c7.json",
+        "root": "R",
+        "sha256": "91688441e944498101493364fdf67161eec840849d87bfb7d448c9706f0371c7"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/docs/remediation/bac/CURRENT-CURIOSITY-CHECKPOINT-CONTRACT.md",
+      "retained": {
+        "bytes": 23098,
+        "path": "docs/remediation/bac/CURRENT-CURIOSITY-CHECKPOINT-CONTRACT.md",
+        "root": "R",
+        "sha256": "bdc7659b9bbfbf3986900005ad53823bdd73077f37cbbb6189c22523f89f3e9e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/verify.py",
+      "retained": {
+        "bytes": 2304,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/verify.py.txt",
+        "root": "R",
+        "sha256": "f381dad668de4fc0649e5a23625da94899337722e60cbf9743c9181e10b55eac"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/result.xml",
+      "retained": {
+        "bytes": 10822,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/result.xml",
+        "root": "R",
+        "sha256": "d9a0b1e507fb658731a2611ff08010e62de4cff856b156d065d0838fca5f851c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/probe2.log",
+      "retained": {
+        "bytes": 229,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/probe2.log",
+        "root": "R",
+        "sha256": "9e0bbff0299f115f7349d82b10567628d37d5bf43a7e3afa3c8f332b62e1f059"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/probe2-retry.log",
+      "retained": {
+        "bytes": 1770,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/probe2-retry.log",
+        "root": "R",
+        "sha256": "618d94706f2dbd58a4946763a4ce23d89939a2cf3ece78a19dc7020cc9329cbe"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/probe1.log",
+      "retained": {
+        "bytes": 1770,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/probe1.log",
+        "root": "R",
+        "sha256": "2df8fbc2368a73a64b1ead33a52381469c6a935cc957eb5011660f0afcfc05be"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_update.py",
+      "retained": {
+        "bytes": 4882,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_update.py.txt",
+        "root": "R",
+        "sha256": "29c3fcaf8e13b07249093474bd1bf607b8331b67f754895a097e2583241667e9"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_update.json",
+      "retained": {
+        "bytes": 1477,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_update.json",
+        "root": "R",
+        "sha256": "5334934e6f291ae567981373202954ca12a1c108398afe5d2dca758211a90f97"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_probe.py",
+      "retained": {
+        "bytes": 4645,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_probe.py.txt",
+        "root": "R",
+        "sha256": "5d603f4e1d34860a8c2e834e92b7e98bc509aa26889c8182a89865dca174ec8a"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_probe.json",
+      "retained": {
+        "bytes": 1291,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/private_probe.json",
+        "root": "R",
+        "sha256": "e6568bd9d4d7bdd03d46a465e9871bfab5113e106adfa399516cfa9b684596ee"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/log",
+      "retained": {
+        "bytes": 1090,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/log",
+        "root": "R",
+        "sha256": "6f5ab78edf2a3172d5f75a6d8d130c162030ea8b6386ab8c302c47db820b0bee"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/execution.json",
+      "retained": {
+        "bytes": 29761,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/named/R/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/execution.json",
+        "root": "R",
+        "sha256": "052aedfa192380841f07b31bc3382ac1b58341d27de1a924b323769e0f2f6e64"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/config/world_roster.py",
+      "retained": {
+        "bytes": 13978,
+        "path": "src/townlet/config/world_roster.py",
+        "root": "R",
+        "sha256": "0b219598f477a93c7faba4d7ab33144d26160fc1eb0cfbcca35a34ea20b54fcc"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_pw_local_service.py",
+      "retained": {
+        "bytes": 65970,
+        "path": "tests/test_townlet/regressions/bac/test_pw_local_service.py",
+        "root": "R",
+        "sha256": "5586a2e8c81e2a683785d3288d80c486de705f0e9203902e4eff19fbea0d5115"
+      }
+    }
+  ],
+  "scope": "Native two-private-world runner continuation in four architecture/replay combinations. Includes all four attempts, their raw checkpoints and the source-bound supplier evidence."
+}
