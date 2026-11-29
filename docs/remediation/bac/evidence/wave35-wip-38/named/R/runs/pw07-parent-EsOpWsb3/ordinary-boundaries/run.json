@@ -1,0 +1,58 @@
+{
+  "rc": 0,
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-B",
+    "-m",
+    "pytest",
+    "-c",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/pyproject.toml",
+    "--rootdir",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+    "--import-mode=importlib",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "pw05_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp",
+    "--junitxml=/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/result.xml",
+    "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/test_parent_route.py"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "pid": 7,
+  "started_ns": 1795960506000494124,
+  "ended_ns": 1795960517986773665,
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "candidate_sha": "21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d",
+  "preflight": 1620,
+  "postflight": 1620,
+  "manifest": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+    "bytes": 236221,
+    "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+  },
+  "outputs": [
+    {
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/log",
+      "bytes": 928,
+      "sha256": "adb58157f3b2bb8ec852afcf590000b8f4f54f76126acc95a576bd057b2a64b9"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/result.xml",
+      "bytes": 316,
+      "sha256": "66ae4823e425f7b9dca59361bd6117dcca28efb857ce608603a8c43cf03649a8"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/pytest.imports.json",
+      "bytes": 26968,
+      "sha256": "9b8bea368f78aaa63819a1b41d807961bce61f02d51f1be012ffa7da4db00a16"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/pytest.process.json",
+      "bytes": 2225,
+      "sha256": "54eba4ae4ed328261311134932a34340acfe6767f74f57e5ae4e2006394f20e7"
+    }
+  ]
+}

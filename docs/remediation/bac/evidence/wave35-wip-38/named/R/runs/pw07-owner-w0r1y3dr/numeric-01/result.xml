@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="6" time="5.042" timestamp="2026-11-30T00:54:40.437188+11:00" hostname="nyx"><testcase classname="" name="test_private_learning_after_mixed_queue[rnd-fresh_private]" time="2.189" /><testcase classname="" name="test_private_learning_after_mixed_queue[rnd-clone_learned_archive_pending]" time="0.483" /><testcase classname="" name="test_private_learning_after_mixed_queue[adaptive_rnd-fresh_private]" time="0.506" /><testcase classname="" name="test_private_learning_after_mixed_queue[adaptive_rnd-clone_learned_archive_pending]" time="0.575" /><testcase classname="" name="test_private_learning_after_mixed_queue[icm-fresh_private]" time="0.549"><failure message="assert 2 == 1&#10; +  where 2 = len([tensor([[14.2000, 14.2700, 14.3400],\n        [14.4000, 14.4700, 14.5400]]), tensor([[14.3100, 14.3800, 14.4500],\n        [14.5100, 14.5800, 14.6500]])])">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+family = 'icm', choice = 'fresh_private'
+
+    @pytest.mark.parametrize("choice",case.CHOICES)
+    @pytest.mark.parametrize("family",("rnd","adaptive_rnd","icm"))
+    def test_private_learning_after_mixed_queue(compiled,family,choice):
+        source=case.dropped_source(compiled,family)
+        ids=source.env.world_ids
+        target=case.Rig(compiled,case.policy(compiled,family,"per_world","paced_fifo"),ids,membership=ids)
+        target.prepare_parent(source)
+        original=case.live(source.bank)
+        old,tail=case.native_ledger(original["native"],family)
+        assert old["optimizer_updates"]&gt;0 and old["dropped_rows"]&gt;0 and len(tail)&gt;1
+        case.convert(target,source.saved,choice)
+        before=target.bank.snapshot_world(world_id="A")
+        case.assert_baseline(target.bank,source.saved,choice,"A",0,0)
+        case.assert_future(before,family,0,0)
+        other=case.live(target.bank,"B")
+        with case.observe_training(target.bank,family) as observed:
+            target.begin(1,initial_active=(True,False,False,False,False))
+            first,*_=target.step(71,(True,False,False,False,False))
+            second,*_=target.step(72,(True,False,False,False,False))
+&gt;       assert len(observed)==1
+E       assert 2 == 1
+E        +  where 2 = len([tensor([[14.2000, 14.2700, 14.3400],\n        [14.4000, 14.4700, 14.5400]]), tensor([[14.3100, 14.3800, 14.4500],\n        [14.5100, 14.5800, 14.6500]])])
+
+/home/john/hamlet/runs/pw07-owner-w0r1y3dr/test_numeric.py:31: AssertionError</failure></testcase><testcase classname="" name="test_private_learning_after_mixed_queue[icm-clone_learned_archive_pending]" time="0.412"><failure message="assert 2 == 1&#10; +  where 2 = len([tensor([[14.2000, 14.2700, 14.3400],\n        [14.4000, 14.4700, 14.5400]]), tensor([[14.3100, 14.3800, 14.4500],\n        [14.5100, 14.5800, 14.6500]])])">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+family = 'icm', choice = 'clone_learned_archive_pending'
+
+    @pytest.mark.parametrize("choice",case.CHOICES)
+    @pytest.mark.parametrize("family",("rnd","adaptive_rnd","icm"))
+    def test_private_learning_after_mixed_queue(compiled,family,choice):
+        source=case.dropped_source(compiled,family)
+        ids=source.env.world_ids
+        target=case.Rig(compiled,case.policy(compiled,family,"per_world","paced_fifo"),ids,membership=ids)
+        target.prepare_parent(source)
+        original=case.live(source.bank)
+        old,tail=case.native_ledger(original["native"],family)
+        assert old["optimizer_updates"]&gt;0 and old["dropped_rows"]&gt;0 and len(tail)&gt;1
+        case.convert(target,source.saved,choice)
+        before=target.bank.snapshot_world(world_id="A")
+        case.assert_baseline(target.bank,source.saved,choice,"A",0,0)
+        case.assert_future(before,family,0,0)
+        other=case.live(target.bank,"B")
+        with case.observe_training(target.bank,family) as observed:
+            target.begin(1,initial_active=(True,False,False,False,False))
+            first,*_=target.step(71,(True,False,False,False,False))
+            second,*_=target.step(72,(True,False,False,False,False))
+&gt;       assert len(observed)==1
+E       assert 2 == 1
+E        +  where 2 = len([tensor([[14.2000, 14.2700, 14.3400],\n        [14.4000, 14.4700, 14.5400]]), tensor([[14.3100, 14.3800, 14.4500],\n        [14.5100, 14.5800, 14.6500]])])
+
+/home/john/hamlet/runs/pw07-owner-w0r1y3dr/test_numeric.py:31: AssertionError</failure></testcase></testsuite></testsuites>

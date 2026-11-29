@@ -3,7 +3,7 @@
   "baseline_sha": "4aa5363b5de54d9a112977c32c2975f37627197f",
   "design": "BAC-2026-11-01-r2 plus explicit additive plan decisions",
   "approved_plan_sha256": "2dde2d80d3d14c510878c26af1f99c42217be12d3cb3a554647bc68646feedc1",
-  "phase": "32 of 66 original BAC packages qualified. PW07 explicit initialization is next. Programme-wide integrated, learning, final-review and exact remote CI gates remain open.",
+  "phase": "33 of 66 original BAC packages qualified. T18d is next under the dependency plan. PW08a and PW08 own the staged native consumer and ordinary private runner. PW09 owns the explicit user-facing conversion and scope-only identity allowlist. Both full production parent conversions with active captured replay remain unverified. Final exact-tip coverage, slow/hardware, CI and integrated program acceptance remain open.",
   "completion_bar": "zero unresolved P1/P2 and zero unapproved in-scope capability gaps; all agreed finite evidence, fresh final spec/design/code review, required gates and source-verified docs",
   "requirements": [
     {
@@ -6408,6 +6408,23 @@
         "evidence/wave35-wip-37/named/R/runs/pw06-review-2mBXvVCX/decision.json"
       ],
       "final_acceptance": "PW07 explicit initialization is next. Programme-wide integrated, learning, final-review and exact remote CI gates remain open."
+    },
+    {
+      "task": "PW07",
+      "source_commit": "21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d",
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "status": "PW07 bounded producer qualification on CPU for fresh_private and clone_learned_archive_pending, with compatible learned state and archived tails, separately witnessed active captured replay component noninterference and ordinary shared parent continuation.",
+      "dependencies": [
+        "PW06"
+      ],
+      "focused_result": "PW07 passed all 60 required cases, within 153 focused cases. Six numeric cases proved real private updates and correct inherited versus new work. The clone-diversion mutant failed the expected clone tests. Separate ordinary shared continuation reproduced uninterrupted population and native state with Q steps advancing from 4 to 7. Counts across selections overlap.",
+      "full_repository_result": "Broad, standing and six static guard results on the identical ef600 product, originally published WIP34 and retained through WIP37.",
+      "reports": [
+        "evidence/wave35-wip-38.json",
+        "evidence/wave35-wip-38/named/R/runs/pw07-owner-w0r1y3dr/review-subject.json",
+        "evidence/wave35-wip-38/named/R/runs/pw07-review-fOwPecVw/decision.json"
+      ],
+      "final_acceptance": "T18d is next under the dependency plan. PW08a and PW08 own the staged native consumer and ordinary private runner. PW09 owns the explicit user-facing conversion and scope-only identity allowlist. Both full production parent conversions with active captured replay remain unverified. Final exact-tip coverage, slow/hardware, CI and integrated program acceptance remain open."
     }
   ],
   "evidence_note": "Each package records its actual immutable source/evidence. Wave05 qualified sum-tree postflight verified 53 source hashes, three final Astra reviews, five process identities, preserved configuration/native artifacts and the worktree registry. Storage archive proofs do not close required native historical dispatch, captured learning/readiness or final common-source acceptance.",

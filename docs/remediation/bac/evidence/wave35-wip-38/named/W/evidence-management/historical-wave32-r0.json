@@ -1,0 +1,336 @@
+{
+  "candidate_tree": "dd09287c79bef1444b34575e511d3d71460b41a4",
+  "historical_manifest": {
+    "bytes": 394920,
+    "path": "docs/remediation/bac/evidence/wave32-wip-01.json",
+    "root": "R",
+    "sha256": "73e8813a1754ba42c00913c062f01640b527f1a10933a9cae28b20eaa0b526ff"
+  },
+  "named_inputs": [
+    {
+      "bytes": 2560,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-capture.json",
+      "root": "R",
+      "sha256": "98d4e18ddf178dabc38a40a44c6dec838a6d688fada99c5bb8138a574b8ca654"
+    },
+    {
+      "bytes": 1351,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-coherent-spec.json",
+      "root": "R",
+      "sha256": "a38f4061c43abf74da12105c385ffd5a312220b5fa991c45d4425dbf2bffadc7"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-collection/collection/identity-controller.json",
+      "root": "R",
+      "sha256": "5fe47a65bc0a2acb1abc3696836dccc36c8abcea1f75495adec4bcda55271ad0"
+    },
+    {
+      "bytes": 641,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-collection/collection-custody.json",
+      "root": "R",
+      "sha256": "e08207760995a6dac5b0e29229de371c685a7c27e9784d85b8bb153b17b7d6c9"
+    },
+    {
+      "bytes": 823,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-collection/collection-result.json",
+      "root": "R",
+      "sha256": "45e53d191a1333025ad9f562129de71afca471c9f8c60cc8f996aa73f469380c"
+    },
+    {
+      "bytes": 3590,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-collection/collection.log",
+      "root": "R",
+      "sha256": "fcadec4fe60a85079fc6f18710926843e016bbf79d129cacfe89d8203384a921"
+    },
+    {
+      "bytes": 574,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-collection-spec.json",
+      "root": "R",
+      "sha256": "05b4e3c74e02314cf4895a563305c19e906b66ec6f5537fa6bc208dc39dc2bfd"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-focused/focused/identity-controller.json",
+      "root": "R",
+      "sha256": "5fe47a65bc0a2acb1abc3696836dccc36c8abcea1f75495adec4bcda55271ad0"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-focused/focused/identity-gw0.json",
+      "root": "R",
+      "sha256": "f01ca9581a542d09daddd99d52ca83a2b0b92454ce762595f5d0e3fde3df76fc"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-focused/focused/identity-gw1.json",
+      "root": "R",
+      "sha256": "c662602411d6abfa66bfb4746035b2d5436d003b2f954bfe4956fc3dfdacde7b"
+    },
+    {
+      "bytes": 639,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-focused/focused-custody.json",
+      "root": "R",
+      "sha256": "c29b3bf322b2f084f9cfbe4d0d3bbd425f378af97b86d9101a7369957e251896"
+    },
+    {
+      "bytes": 1041,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-focused/focused-result.json",
+      "root": "R",
+      "sha256": "524a9f6d92d37a560a6010b92d8ff3896f19b805078ddfeb9b6711c276f1e0d7"
+    },
+    {
+      "bytes": 1656,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-focused/focused.log",
+      "root": "R",
+      "sha256": "d6bd4940aa1f4275eb4ea5fcc9b23b8b1bd8591f4defb6da38ac92214f6c21e2"
+    },
+    {
+      "bytes": 818,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-focused-spec.json",
+      "root": "R",
+      "sha256": "80aef890f499411e684c0c27e086b74e417a7b7959801f0eb49e59141bc7eb72"
+    },
+    {
+      "bytes": 704,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/black-result.json",
+      "root": "R",
+      "sha256": "ea627c529cb4434b18a6fe05baed869ea43cb924fa3f52677003e2ca1be7331e"
+    },
+    {
+      "bytes": 58,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/black.log",
+      "root": "R",
+      "sha256": "248b0c655dea5f2f36c38d7dc50acc8fd0e37bb2154d60a314292a69023dec03"
+    },
+    {
+      "bytes": 681,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/expression-doc-result.json",
+      "root": "R",
+      "sha256": "9187e0fc5c75738d8ec93d53af2b18dc869f4e67bbc3e35e15077272b1246170"
+    },
+    {
+      "bytes": 61,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/expression-doc.log",
+      "root": "R",
+      "sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf"
+    },
+    {
+      "bytes": 639,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/mypy-result.json",
+      "root": "R",
+      "sha256": "53c41f353ec7ebfa49173a6a584ee01b93a3a19af4d9043d026f8c8798d423d4"
+    },
+    {
+      "bytes": 2110,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/mypy.log",
+      "root": "R",
+      "sha256": "d080e551798dc38e1f15d239a5e14eb5c54470e3e88431597687ef2f9fe4242b"
+    },
+    {
+      "bytes": 776,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/no-defaults-result.json",
+      "root": "R",
+      "sha256": "a24190cee731db5914f359dd5bb03cb2ad26b9191f6f3d5a24b37a9ceb76c176"
+    },
+    {
+      "bytes": 233,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/no-defaults.log",
+      "root": "R",
+      "sha256": "74886bd95538c15502227e3bd55654a2a499de9e9539fcdfca7d1d12926d11c8"
+    },
+    {
+      "bytes": 645,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/ruff-result.json",
+      "root": "R",
+      "sha256": "c8bb74982768e807ba2882f657a4e99ccfb5599f005f501314b687628c83ee74"
+    },
+    {
+      "bytes": 19,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/ruff.log",
+      "root": "R",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "bytes": 1074,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards-spec.json",
+      "root": "R",
+      "sha256": "3b96f39ba4f88f818cce4762ffc9493bbeba0e006b6be84bba138a9e747ff659"
+    },
+    {
+      "bytes": 3571,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent/independent/failure-controller-1639b9f8bbd24816.json",
+      "root": "R",
+      "sha256": "2f57746c3a12c490c281298fd8c1754bae38e319ec59c28fe78896c08ed86199"
+    },
+    {
+      "bytes": 3589,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent/independent/failure-controller-2729ef041f1ec5a1.json",
+      "root": "R",
+      "sha256": "133e1f92d117644eedc2beec900c1ebe2bcd2ff099e2ffc3e06ae9b3482e48a6"
+    },
+    {
+      "bytes": 3571,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent/independent/failure-controller-bef332f52db59d20.json",
+      "root": "R",
+      "sha256": "022932aa4ae3baff05f4a292a32390f9cf11475b7b42e2202c69d786e2789c8c"
+    },
+    {
+      "bytes": 3564,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent/independent/failure-gw0-1639b9f8bbd24816.json",
+      "root": "R",
+      "sha256": "f5d7a64392eb6efdb025e12a5ed9579e891787ad8692fb15d94ce6fc1aab05e0"
+    },
+    {
+      "bytes": 3582,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent/independent/failure-gw0-2729ef041f1ec5a1.json",
+      "root": "R",
+      "sha256": "a8995da4e5782ffc7c7b705cc65624e42bfd6921a3896d891c78b087aac7baa0"
+    },
+    {
+      "bytes": 3564,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent/independent/failure-gw0-bef332f52db59d20.json",
+      "root": "R",
+      "sha256": "31b181d6ef871cd6900d2f13c8e9d811b28abcd3f3e1df737a051748d3593595"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent/independent/identity-controller.json",
+      "root": "R",
+      "sha256": "5fe47a65bc0a2acb1abc3696836dccc36c8abcea1f75495adec4bcda55271ad0"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent/independent/identity-gw0.json",
+      "root": "R",
+      "sha256": "f01ca9581a542d09daddd99d52ca83a2b0b92454ce762595f5d0e3fde3df76fc"
+    },
+    {
+      "bytes": 48173,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent/independent/subprocess-custody-poisoning-100674.json",
+      "root": "R",
+      "sha256": "6bcbe6d10ea5ae62a18763e0751380a11b8393c253b0581e989d7359478bd14d"
+    },
+    {
+      "bytes": 950,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent/independent-result.json",
+      "root": "R",
+      "sha256": "471d495f191441749eed8322e822d9b0f3b80d58de8626c129abe35f7a29b56f"
+    },
+    {
+      "bytes": 11928,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent/independent.log",
+      "root": "R",
+      "sha256": "a0b68391abc1d01658d38bcc3683e305f4e496275ee3affc3b3bac0c9893d364"
+    },
+    {
+      "bytes": 715,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent-spec.json",
+      "root": "R",
+      "sha256": "c3afcbaf3819aa551187a9dc2d9df28d17d1faa066153adfa62be363c26a5b49"
+    },
+    {
+      "bytes": 3571,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned/failure-controller-1639b9f8bbd24816.json",
+      "root": "R",
+      "sha256": "2f57746c3a12c490c281298fd8c1754bae38e319ec59c28fe78896c08ed86199"
+    },
+    {
+      "bytes": 3589,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned/failure-controller-2729ef041f1ec5a1.json",
+      "root": "R",
+      "sha256": "133e1f92d117644eedc2beec900c1ebe2bcd2ff099e2ffc3e06ae9b3482e48a6"
+    },
+    {
+      "bytes": 3571,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned/failure-controller-bef332f52db59d20.json",
+      "root": "R",
+      "sha256": "022932aa4ae3baff05f4a292a32390f9cf11475b7b42e2202c69d786e2789c8c"
+    },
+    {
+      "bytes": 3564,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned/failure-gw1-1639b9f8bbd24816.json",
+      "root": "R",
+      "sha256": "be49320900a9b02cc2be22865db4104fcae2e1e3869c6ec9062adbdba9ea4a3e"
+    },
+    {
+      "bytes": 3582,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned/failure-gw1-2729ef041f1ec5a1.json",
+      "root": "R",
+      "sha256": "42e7c57d4d37297bef523531f3178434b3dfd1a6300d097bd3d73fb2d0fbcdc7"
+    },
+    {
+      "bytes": 3564,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned/failure-gw1-bef332f52db59d20.json",
+      "root": "R",
+      "sha256": "28ba1adb27214f2c3ffa0cf49f267f9d366310fc8cad324bba2d3d4f011c2230"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned/identity-controller.json",
+      "root": "R",
+      "sha256": "5fe47a65bc0a2acb1abc3696836dccc36c8abcea1f75495adec4bcda55271ad0"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned/identity-gw0.json",
+      "root": "R",
+      "sha256": "f01ca9581a542d09daddd99d52ca83a2b0b92454ce762595f5d0e3fde3df76fc"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned/identity-gw1.json",
+      "root": "R",
+      "sha256": "c662602411d6abfa66bfb4746035b2d5436d003b2f954bfe4956fc3dfdacde7b"
+    },
+    {
+      "bytes": 48173,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned/subprocess-custody-poisoning-100448.json",
+      "root": "R",
+      "sha256": "e6a58d0b295de5d5066359400de5e4475a6e2f15730731f6fc2343defd0dbdc4"
+    },
+    {
+      "bytes": 728,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned-negative-custody.json",
+      "root": "R",
+      "sha256": "6f7c5d574daf4874ec2f2eb5dd29ddab04b07eb4e0270e4b33e1020970eef19d"
+    },
+    {
+      "bytes": 926,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned-result.json",
+      "root": "R",
+      "sha256": "6aeef330655afb98bf99ccfe48f3e16af612f9b641e1a6004adea7bf30845742"
+    },
+    {
+      "bytes": 12217,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned.log",
+      "root": "R",
+      "sha256": "64248f18a22a0b5954743ce2adf7b4bee9827dba4a57a6c791a12a3a4a66262b"
+    },
+    {
+      "bytes": 697,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned-spec.json",
+      "root": "R",
+      "sha256": "90293f86682ed81c820c09e63af4ce3bff5ca15d4196d205e4ee1506828a6f26"
+    },
+    {
+      "bytes": 134960,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave32/r0-candidate.json",
+      "root": "R",
+      "sha256": "6d8733d3011e279a439af5f94f857537782c58fc7342fe0695ba56f37717aa37"
+    },
+    {
+      "bytes": 1435,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave32/r0-fixture-resource-preflight.json",
+      "root": "R",
+      "sha256": "cf8787ea060069472da8a6ce5e7b21fc5b56340935f1b67528d9427b0033d8e3"
+    },
+    {
+      "bytes": 440,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave32/r0-production-equivalence.json",
+      "root": "R",
+      "sha256": "d29d560b4eb58a9a38797bbbc36524db1e416e9120911634dd35bb5ac1b27411"
+    }
+  ],
+  "scope": "Historical PW07 wave32 R0 original candidate, observed attempts, control outcomes and available unrun specifications. Separate provenance."
+}

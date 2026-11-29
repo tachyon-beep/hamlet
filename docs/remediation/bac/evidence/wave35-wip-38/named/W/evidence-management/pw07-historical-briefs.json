@@ -1,0 +1,168 @@
+{
+  "candidate_tree": "4f755ce9756fcde76cba50e96673b67aa54b1571",
+  "named_inputs": [
+    {
+      "bytes": 25071,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-ABI-PROPOSAL.md",
+      "root": "R",
+      "sha256": "f749261e772840f7045a5a477e584f8269d1f49ccd96e7d8bd5b51b84fcf36e0"
+    },
+    {
+      "bytes": 2952,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-SOURCE-VERIFIED-DISPOSABLE-RNG-API.md",
+      "root": "R",
+      "sha256": "83dbee546ed7fff007036f6f627faaa14436abd07209fa44f4029cbd393454ac"
+    },
+    {
+      "bytes": 2764,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-SOURCE-VERIFIED-ORDERED-NATIVE-CODEC-GAP.md",
+      "root": "R",
+      "sha256": "c8ecc4196bcc378c4b7354d940946ad454e3c3f37a93a963a8ea6911f178fd75"
+    },
+    {
+      "bytes": 2627,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-SOURCE-VERIFIED-OWNED-CALL-WITNESSES.md",
+      "root": "R",
+      "sha256": "f90e66ba7fc4a7e6f01eb5ebbc0e22ad61794f31908d6c01450925b594a31dbe"
+    },
+    {
+      "bytes": 1303,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-SOURCE-VERIFIED-PRIVATE-INITIAL-POSITION.md",
+      "root": "R",
+      "sha256": "3a6799245d843e5ca2c659d00bf1d115c0e1558417df30df039a573d9c7f62e9"
+    },
+    {
+      "bytes": 5070,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-SOURCE-VERIFIED-REPLAY-HC-API.md",
+      "root": "R",
+      "sha256": "aefbdb4a50d8c7a22cbc222727571c3c79f40bbcd021e070eccd131e2ebd6500"
+    },
+    {
+      "bytes": 3551,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-SOURCE-VERIFIED-RND-OFFSET-API.md",
+      "root": "R",
+      "sha256": "e9a1cc989fcd86fa856ec34302b8dcd28237ae247c4bd915ae3a7feaea719ce0"
+    },
+    {
+      "bytes": 4053,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-actual-implementation-brief.md",
+      "root": "R",
+      "sha256": "5c5b6b1bd82fdecab0738e5d4d2ed266b10079b1c2f486018e6908e4902b7ab1"
+    },
+    {
+      "bytes": 15853,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-actual-implementation-report.md",
+      "root": "R",
+      "sha256": "14ca3245323d6ebeb4db251c680beb488b2ab731c8e3f81035239ee341c2792d"
+    },
+    {
+      "bytes": 3443,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-actual-review-brief.md",
+      "root": "R",
+      "sha256": "1b080efe56e6fcebc210a7125266cff47eebd19de3148286f66db689ccaa4c4c"
+    },
+    {
+      "bytes": 20070,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-actual-review-fix1.md",
+      "root": "R",
+      "sha256": "499bf1064e7ab40d11164b9287e50bfb289681afc1eff8ce0e46a314741a1d25"
+    },
+    {
+      "bytes": 18557,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-actual-review.md",
+      "root": "R",
+      "sha256": "11bc60cfd8c2e851868f18644919eceeeaafdba641e5e093216b3146d6634aff"
+    },
+    {
+      "bytes": 12208,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-authored-review-fix1.md",
+      "root": "R",
+      "sha256": "67f09c7414a3be29180e43cd283f3d45f4ad507d03ae820c2614d1d882877c3a"
+    },
+    {
+      "bytes": 6430,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-authored-review-fix2.md",
+      "root": "R",
+      "sha256": "147f5a54dd67d18112b50db87ddcfd3a46ea752b164e38ffaa9976685536c048"
+    },
+    {
+      "bytes": 9781,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-authored-review.md",
+      "root": "R",
+      "sha256": "0d1a73a7d014adc54f0a342f70ba1aca6dbbe782358436a4a42540af6f501d56"
+    },
+    {
+      "bytes": 7342,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-brief.md",
+      "root": "R",
+      "sha256": "9ccddcaf9048b1fb81d42962cd8b98c22026c0d902a04e0dea217b096f1190c6"
+    },
+    {
+      "bytes": 7848,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-design-review.md",
+      "root": "R",
+      "sha256": "fd5c0ea80bc5b47bc6c788e0b606c74080b3f2268069df817ec29492ff2eaa50"
+    },
+    {
+      "bytes": 1432,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-original-task.md",
+      "root": "R",
+      "sha256": "2fd24cf575eec5db547736eeaa9f573734693cc9d6ac772954ed3cb1ead70f5b"
+    },
+    {
+      "bytes": 2864,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-owner-fixture-brief.md",
+      "root": "R",
+      "sha256": "9104427a2ebcb69492b046eb55d1222fcf3a08c902fd8f4550f2552af4901b8d"
+    },
+    {
+      "bytes": 8761,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-owner-fixture-report.md",
+      "root": "R",
+      "sha256": "6f8efee558e7e2552e467723713813138aadd56e70db54f522d3cd5537d672ac"
+    },
+    {
+      "bytes": 23094,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-report.md",
+      "root": "R",
+      "sha256": "96464c2789d0a3d19a3c6fd0b75e8694b949eefa3dd75c3f32b16a0841da0a08"
+    },
+    {
+      "bytes": 2022,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-review-brief.md",
+      "root": "R",
+      "sha256": "cd31802555a38bc08a0b3825af1f806c44adcc24a9554e41164ca255bb4d3040"
+    },
+    {
+      "bytes": 4766,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave32-preparation/PW07-CONTRACT-DOC-BRIEF.md",
+      "root": "R",
+      "sha256": "1ef7e489f4eefe8ec46045e9c5260c3ab8396234b3b385cac0cb0d6647995922"
+    },
+    {
+      "bytes": 5542,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave32-preparation/PW07-CONTRACT-DOC-REPORT.md",
+      "root": "R",
+      "sha256": "3ade504b2dfb9d9e8f9be0717a97ee6f737bfcfcfcafe2960cb99f9caca8ca0e"
+    },
+    {
+      "bytes": 11791,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01/wave32-preparation/PW07-CONTRACT-DOC-TRUTH-REVIEW.md",
+      "root": "R",
+      "sha256": "e18f0da8337704f247aec3201e7b2829447b906e6c748912306ebbf8936ac45f"
+    },
+    {
+      "bytes": 394920,
+      "path": "docs/remediation/bac/evidence/wave32-wip-01.json",
+      "root": "R",
+      "sha256": "73e8813a1754ba42c00913c062f01640b527f1a10933a9cae28b20eaa0b526ff"
+    },
+    {
+      "bytes": 49574,
+      "path": "runs/pw07-prep-3gk2gixt/preparation.json",
+      "root": "R",
+      "sha256": "28c2b4806e70d47fc2eec0f74c478908f091f37e431426a97c6dd6558d3e7b39"
+    }
+  ],
+  "scope": "Archived PW07 source-capsules, producer/reviewer brief and wave32 component disposition."
+}

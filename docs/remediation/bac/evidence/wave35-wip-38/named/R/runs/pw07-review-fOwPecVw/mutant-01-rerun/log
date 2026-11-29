@@ -1,0 +1,80 @@
+townlet import: /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/__init__.py
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 153 items / 149 deselected / 4 selected
+
+tests/test_townlet/regressions/bac/test_pw_scope_conversion.py .F.F      [100%]
+
+=================================== FAILURES ===================================
+_ test_fresh_private_and_clone_learned_origins[paced_fifo-clone_learned_archive_pending-count_based] _
+
+compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+family = 'count_based', choice = 'clone_learned_archive_pending'
+mode = 'paced_fifo'
+
+    @pytest.mark.parametrize("family", FAMILIES)
+    @pytest.mark.parametrize("choice", CHOICES)
+    @pytest.mark.parametrize("mode", MODES)
+    def test_fresh_private_and_clone_learned_origins(compiled, family, choice, mode):
+        """Catches erased Adam/gradients, fake private past, aliases and lost baseline on resume."""
+        source = trained_source(compiled, family, mode)
+        source_live = live(source.bank)
+        target = destination(compiled, source)
+        fresh = {world: live(target.bank, world) for world in IDS}
+        fresh_rng = {world: target.bank.snapshot_world(world_id=world)["backend"]["rng"] for world in IDS}
+        selector = make_policy_selector(target.bank.policy)
+        selector_before = selector.checkpoint_state()
+        convert(target, source.saved, choice)
+        exported = target.bank.checkpoint_state()
+        assert exported["schema"] == "curiosity-bank-state-v3"
+        assert exported["curiosity_epoch"] == 1 and exported["bank_phase"] == "private_initialized"
+        assert exported["completion"] is None and exported["step"] is None and exported["dispatch_identity"] is None
+        origin = exported["initialization_origin"]
+>       assert origin["initialization"] == choice
+E       AssertionError: assert 'fresh_private' == 'clone_learne...chive_pending'
+E         
+E         - clone_learned_archive_pending
+E         + fresh_private
+
+tests/test_townlet/regressions/bac/test_pw_scope_conversion.py:633: AssertionError
+_ test_fresh_private_and_clone_learned_origins[occupancy_fifo-clone_learned_archive_pending-count_based] _
+
+compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+family = 'count_based', choice = 'clone_learned_archive_pending'
+mode = 'occupancy_fifo'
+
+    @pytest.mark.parametrize("family", FAMILIES)
+    @pytest.mark.parametrize("choice", CHOICES)
+    @pytest.mark.parametrize("mode", MODES)
+    def test_fresh_private_and_clone_learned_origins(compiled, family, choice, mode):
+        """Catches erased Adam/gradients, fake private past, aliases and lost baseline on resume."""
+        source = trained_source(compiled, family, mode)
+        source_live = live(source.bank)
+        target = destination(compiled, source)
+        fresh = {world: live(target.bank, world) for world in IDS}
+        fresh_rng = {world: target.bank.snapshot_world(world_id=world)["backend"]["rng"] for world in IDS}
+        selector = make_policy_selector(target.bank.policy)
+        selector_before = selector.checkpoint_state()
+        convert(target, source.saved, choice)
+        exported = target.bank.checkpoint_state()
+        assert exported["schema"] == "curiosity-bank-state-v3"
+        assert exported["curiosity_epoch"] == 1 and exported["bank_phase"] == "private_initialized"
+        assert exported["completion"] is None and exported["step"] is None and exported["dispatch_identity"] is None
+        origin = exported["initialization_origin"]
+>       assert origin["initialization"] == choice
+E       AssertionError: assert 'fresh_private' == 'clone_learne...chive_pending'
+E         
+E         - clone_learned_archive_pending
+E         + fresh_private
+
+tests/test_townlet/regressions/bac/test_pw_scope_conversion.py:633: AssertionError
+- generated xml file: /home/john/hamlet/runs/pw07-review-fOwPecVw/mutant-01-rerun/result.xml -
+=========================== short test summary info ============================
+FAILED tests/test_townlet/regressions/bac/test_pw_scope_conversion.py::test_fresh_private_and_clone_learned_origins[paced_fifo-clone_learned_archive_pending-count_based]
+FAILED tests/test_townlet/regressions/bac/test_pw_scope_conversion.py::test_fresh_private_and_clone_learned_origins[occupancy_fifo-clone_learned_archive_pending-count_based]
+================= 2 failed, 2 passed, 149 deselected in 2.86s ==================

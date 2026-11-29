@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="12.866" timestamp="2026-11-30T00:59:08.166704+11:00" hostname="nyx"><testcase classname="" name="test_ordinary_runner_boundaries" time="11.503"><failure message="KeyError: 'RECEIPT'">tmp_path = PosixPath('/tmp/pw07-review-ordinary-tey2w045/pytest/test_ordinary_runner_boundarie0')
+
+    def test_ordinary_runner_boundaries(tmp_path):
+        roster = WorldRosterDeclaration(("conversion-world-A", "conversion-world-B"))
+        shared = authored_pack(tmp_path / "shared-pack", "shared")
+        private = authored_pack(tmp_path / "private-pack", "per_world")
+        donor, sibling, receiver = (tmp_path / name for name in ("source", "shared-resume", "private-ordinary"))
+        record = {}
+        for callable_ in (DemoRunner, DemoRunner.load_checkpoint, restore_native_training_boundary):
+            parameters = inspect.signature(callable_).parameters
+            assert "initialization" not in parameters, callable_
+            record[callable_.__qualname__] = list(parameters)
+        with launch(shared, donor, roster) as runner:
+            runner.run()
+        source_digest = digest(checkpoint(donor))
+        saved, expected = read(donor, 2), read(donor, 3)
+        copy_checkpoint(donor, receiver)
+        with launch(private, receiver, roster) as runner:
+            with pytest.raises(ValueError) as failure:
+                runner.run()
+            assert runner.current_episode &lt; 2
+        record["private_ordinary_rejection"] = "".join(
+            traceback.format_exception(type(failure.value), failure.value, failure.value.__traceback__)
+        )
+        assert not checkpoint(receiver, 3).exists()
+        assert digest(checkpoint(receiver)) == source_digest == digest(checkpoint(donor))
+        copy_checkpoint(donor, sibling)
+        with launch(shared, sibling, roster) as runner:
+            runner.run()
+        actual = read(sibling, 3)
+        for key in (
+            "population_state", "curriculum_state", "affordance_layout", "vfs_persistent_state",
+            "vfs_random_state", "native_boundary", "agent_ids", "epsilon", "completed_live_agent_steps",
+        ):
+            _equal(expected[key], actual[key])
+        before, after = (p["population_state"] for p in (saved, actual))
+        assert after["training_step_counter"] &gt; before["training_step_counter"] &gt; 0
+        native_before, native_after = (p["exploration_state"]["bank"]["shared_backend"]["native"] for p in (before, after))
+        _learned(native_before, native_after)
+        record.update(
+            source_sha256=source_digest, q_step_before=before["training_step_counter"],
+            q_step_after=after["training_step_counter"],
+            shared_pending_rows=len(_service_state(native_before)["pending_observations"]),
+        )
+&gt;       (Path(os.environ["RECEIPT"]).parent / "ordinary-boundary.json").write_text(json.dumps(record, indent=2) + "\n")
+              ^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/pw07-parent-EsOpWsb3/test_parent_route.py:112: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = environ({'SHELL': '/bin/bash', 'COLORTERM': '', 'FROZEN_SOURCE': '/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-...YTEST_CURRENT_TEST': '::test_ordinary_runner_boundaries (call)', 'TORCHINDUCTOR_CACHE_DIR': '/tmp/torchinductor_john'})
+key = 'RECEIPT'
+
+&gt;   ???
+E   KeyError: 'RECEIPT'
+
+&lt;frozen os&gt;:717: KeyError</failure></testcase></testsuite></testsuites>

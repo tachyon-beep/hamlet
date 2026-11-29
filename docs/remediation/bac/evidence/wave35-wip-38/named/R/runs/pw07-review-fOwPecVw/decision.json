@@ -1,0 +1,498 @@
+{
+  "candidate_sha": "21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d",
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "disposition": "QUALIFY",
+  "evidence": [
+    {
+      "bytes": 2513,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/focused-01/log",
+      "sha256": "5a8b2ec177b13c0e203e37ae8e809f0046b67140eceb9aebf61d9469fd0c93dc"
+    },
+    {
+      "bytes": 1009,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/focused-01/run.json",
+      "sha256": "22b3a78c8ff248f4a8f53cbe57838fa26f2ca7e97ab9554a0389882b13742e57"
+    },
+    {
+      "bytes": 1202,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/focused-01-rerun/log",
+      "sha256": "cdeba1510678c4542a3605351e9f0ef9bee128c847fc102c185e363da9f22ffb"
+    },
+    {
+      "bytes": 27791,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/focused-01-rerun/result.xml",
+      "sha256": "e7ffdaf5fe3440f75479d3b1370385a4a831d211f315930596bf17d9376aaa6e"
+    },
+    {
+      "bytes": 1405,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/focused-01-rerun/run.json",
+      "sha256": "84a971fcece5e74a12cdeff8d7db9a9f64235e0f6ad32dfc40ef47d2dfac5ea6"
+    },
+    {
+      "bytes": 193,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/git-tree-binding.json",
+      "sha256": "fb622d9f6578e6730f80449e02046ce4c127bb370b9d2e4298daec61f63df148"
+    },
+    {
+      "bytes": 1121,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/historical-rerun/log",
+      "sha256": "b785a36f6274ef6c3745bb4f2450d9f7d8dc699bade9143fa5d8141e9b64a546"
+    },
+    {
+      "bytes": 2953,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/historical-rerun/result.xml",
+      "sha256": "4f2a66479fa7e61d6a26a00eda236fcd159d144d08f6da5f0c33dea557820484"
+    },
+    {
+      "bytes": 1407,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/historical-rerun/run.json",
+      "sha256": "ae76199fcfea47ae6c6b48bb9118b7084f6d696bd3cc252afa0e3739a56a17f9"
+    },
+    {
+      "bytes": 2513,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/mutant-01/log",
+      "sha256": "5a8b2ec177b13c0e203e37ae8e809f0046b67140eceb9aebf61d9469fd0c93dc"
+    },
+    {
+      "bytes": 1115,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/mutant-01/run.json",
+      "sha256": "027e711e0a69aafe9858e10bfa786df5433e727a3d8ed49e35ee6b4a7288ff19"
+    },
+    {
+      "bytes": 5429,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/mutant-01-rerun/log",
+      "sha256": "b879848cb7acefbb5040e664f30a542a594bf12e9a078f058ae462661d036dc4"
+    },
+    {
+      "bytes": 5027,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/mutant-01-rerun/result.xml",
+      "sha256": "69c03e3d7a5dab5cbf9b2e5fb0a0ffb7f4172d78d29ae278395da5e5421013f4"
+    },
+    {
+      "bytes": 1510,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/mutant-01-rerun/run.json",
+      "sha256": "3a7795720fe1d96d285dcae7c87a4ddf9dcdd56ae1926399a7c613a048253e09"
+    },
+    {
+      "bytes": 1074,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/mutant-clean-rerun/log",
+      "sha256": "fea7f3257944c1a19c0c02f20de4cba731992d2f4171bdf6380926660a64e15e"
+    },
+    {
+      "bytes": 1027,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/mutant-clean-rerun/result.xml",
+      "sha256": "0c61384e562f4768b5909fc4c0fb867f110fe4845567f5af1abb17b91422a36b"
+    },
+    {
+      "bytes": 1488,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/mutant-clean-rerun/run.json",
+      "sha256": "db23bac19a3ccd82f7c3aee16d5365027081c91f6d546d3b959f5de6d95afa80"
+    },
+    {
+      "bytes": 2513,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/numeric-02/log",
+      "sha256": "5a8b2ec177b13c0e203e37ae8e809f0046b67140eceb9aebf61d9469fd0c93dc"
+    },
+    {
+      "bytes": 1005,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/numeric-02/run.json",
+      "sha256": "67bb53dd89fefabb50e5c1ed2c46a15d2927d4c4fa9d530e31aa53f16511d135"
+    },
+    {
+      "bytes": 717,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/numeric-02-rerun/adaptive_rnd-clone_learned_archive_pending.json",
+      "sha256": "610109566572ebcb24fdb3e8841b52ca9cd7d37306412ad21484a6a5ba592a0b"
+    },
+    {
+      "bytes": 700,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/numeric-02-rerun/adaptive_rnd-fresh_private.json",
+      "sha256": "a3ddd078e3fbc27fa02e263fc3092c79696e23c5521b234d7b82df865df664e1"
+    },
+    {
+      "bytes": 699,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/numeric-02-rerun/icm-clone_learned_archive_pending.json",
+      "sha256": "dbf9edbfe078474252725b894434fec855c32bde5cfdb26e2398d43597cfacd8"
+    },
+    {
+      "bytes": 682,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/numeric-02-rerun/icm-fresh_private.json",
+      "sha256": "25e3db8666dabcdff5835a2838767c086d46023f0624e2c0da694bbcd9295142"
+    },
+    {
+      "bytes": 1040,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/numeric-02-rerun/log",
+      "sha256": "f6c239aea44a8d5e19ae99e0c58dfb6ad1b0fdf2c69671177edcf4c6dde4a441"
+    },
+    {
+      "bytes": 929,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/numeric-02-rerun/result.xml",
+      "sha256": "884c2e427270f13be56e5f1d13b2d4fa5f1693de8eabf21d443e3dc1b9a87c56"
+    },
+    {
+      "bytes": 708,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/numeric-02-rerun/rnd-clone_learned_archive_pending.json",
+      "sha256": "f8c0212deed7d2e4a7c0fb23b7058672121f5de56d2c79fd92721b08b8d00b9d"
+    },
+    {
+      "bytes": 691,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/numeric-02-rerun/rnd-fresh_private.json",
+      "sha256": "4ea3961765f670ad56c90fc620659c9692f389d31d938a684c28d74fde0f4673"
+    },
+    {
+      "bytes": 1401,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/numeric-02-rerun/run.json",
+      "sha256": "011c14452f2f77cc202d659c80a1505602d2a6874b1e96ea1c378c671f98b268"
+    },
+    {
+      "bytes": 1044,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/ordinary-parent-final/log",
+      "sha256": "df4185c017ba29496025dfc07a2c82771fb5f22e54d4393e3df9f8cce064c081"
+    },
+    {
+      "bytes": 2426,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/ordinary-parent-final/ordinary-boundary.json",
+      "sha256": "b628c1dcbea839a3254abb410087035e33639854b5e2b289cd100fcff8998ba7"
+    },
+    {
+      "bytes": 318,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/ordinary-parent-final/result.xml",
+      "sha256": "1d87da1115945972e70d5c86b86ed78c107445ebdbc5c243946ff0711bebf545"
+    },
+    {
+      "bytes": 1614,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/ordinary-parent-final/run.json",
+      "sha256": "7619c7e7214fd696250054f565e921e16a769dbaaa9b5107f88e519c42358dfc"
+    },
+    {
+      "bytes": 6446,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/ordinary-parent-rerun/log",
+      "sha256": "fed36e0965b349c672a9cdadb02aa5b344a4d864717e921374ca24ccfe39c4db"
+    },
+    {
+      "bytes": 3591,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/ordinary-parent-rerun/result.xml",
+      "sha256": "4b26891283d76d61e72e77813f268a1f491f270877befc3b5e91277b50666195"
+    },
+    {
+      "bytes": 1447,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/ordinary-parent-rerun/run.json",
+      "sha256": "54f4514041b0a7caa1402d2d35afa94fbc95630e8818b3cb115218f6f72b391a"
+    },
+    {
+      "bytes": 13748,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/producer-references.json",
+      "sha256": "f1092c2972b960b0b95a61a228faba4d4b89d8694605c783c71914e234aa0849"
+    },
+    {
+      "bytes": 4252,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/review.md",
+      "sha256": "0b3a58afa6e469773fb8abc3e4b0ccfd015c8fb41d04bea9e1d3aebfd0a1d166"
+    },
+    {
+      "bytes": 2496,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/run-review.py",
+      "sha256": "30f06f56555aa84fab0d5fdbcc91d807628156b6bd85ebeede52880d54b40bdc"
+    },
+    {
+      "bytes": 245,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/source-post.json",
+      "sha256": "19c8b7dd5586cd6c43302e984b6d0be561862ef43ebce86366110c8e9ba7e83a"
+    },
+    {
+      "bytes": 245,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/source-pre.json",
+      "sha256": "19c8b7dd5586cd6c43302e984b6d0be561862ef43ebce86366110c8e9ba7e83a"
+    },
+    {
+      "bytes": 2513,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/supplier-01/log",
+      "sha256": "5a8b2ec177b13c0e203e37ae8e809f0046b67140eceb9aebf61d9469fd0c93dc"
+    },
+    {
+      "bytes": 1158,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/supplier-01/run.json",
+      "sha256": "17563c85f158898bf12e089bcf239e79890aecc00a86213a2de41a11cefb06f0"
+    },
+    {
+      "bytes": 1603,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/supplier-01-rerun/log",
+      "sha256": "999efaffa831dba4f5c379472e57de6f14d03046db8bca804df76e9077db78dd"
+    },
+    {
+      "bytes": 56149,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/supplier-01-rerun/result.xml",
+      "sha256": "f3ed498c05e62d8704beca2c9abea6c3efc75841825d5efe9d950bc58f3e6093"
+    },
+    {
+      "bytes": 1555,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/supplier-01-rerun/run.json",
+      "sha256": "cf6ed9ce2c761bd0da747fd8fc72530b0caa2a9555b342ff00bf8e33f43458a2"
+    },
+    {
+      "bytes": 19836,
+      "path": "/home/john/hamlet/runs/pw07-owner-w0r1y3dr/review-subject.json",
+      "sha256": "ad72871870761cc485062826268e683782fe6de5c729afd07acdf43b396a75b0"
+    },
+    {
+      "bytes": 1037,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/start.json",
+      "sha256": "951bc86860bb69d38b9e1f5512df5f3e6e19bbbc1f1e4c33650aeaf847298adf"
+    },
+    {
+      "bytes": 250,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/end.json",
+      "sha256": "bb8424dc8304f99081dc8f897743a634afc56e47e8573d0f6d65f432c86f6f2e"
+    },
+    {
+      "bytes": 6978,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/reconciliation.json",
+      "sha256": "0539ad9b37a3eca5bbf7299a49d9154ac5950feb58c86bcffc9f63620541a7bc"
+    },
+    {
+      "bytes": 454,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/source-postflight.json",
+      "sha256": "46f149d231335b7c36d01130e6f1453266ff848c58993ea74cda17ffec9087cd"
+    },
+    {
+      "bytes": 20463,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/log",
+      "sha256": "103e023a7fc593d886afe803672845f7b4600b7e9b6f68bb2c3723e9fd6d63cb"
+    },
+    {
+      "bytes": 2009218,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/result.xml",
+      "sha256": "0ba3d7c2999a5e58e99afc3b68c8342186e7ffa14e8fae3eb3f6c7115b4576d3"
+    },
+    {
+      "bytes": 699,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/black-package.json",
+      "sha256": "86e7fe072bb32099d9e7f3c391a379e7b8f0a57e18505cfd3a9e983a560c7f53"
+    },
+    {
+      "bytes": 686,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/compiler.json",
+      "sha256": "d804dbd0da657b54f474f630341339c0f02a726f8daa15c9205f8c069156cdce"
+    },
+    {
+      "bytes": 793,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/defaults.json",
+      "sha256": "25ba345ce151c08753fde4c18a7a9024b6d45f4344fb5e45aa0b9eeeeea0de55"
+    },
+    {
+      "bytes": 708,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/expression-doc.json",
+      "sha256": "7989556f1d5ae397e356cb0ecf773669cf5b73fe92bc8ad2bfb37b5baad46e38"
+    },
+    {
+      "bytes": 689,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/mypy.json",
+      "sha256": "97f32d6eb97ce883cfca2c82ba71eaf353de532cdabb96fec00ff5118cd98219"
+    },
+    {
+      "bytes": 666,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/ruff.json",
+      "sha256": "f9ec6ca402d005428152db25a3c44c89dbc6dae5779cdfef263e27f85166468e"
+    },
+    {
+      "bytes": 15850,
+      "path": "/home/john/hamlet/runs/pw06-review-2mBXvVCX/decision.json",
+      "sha256": "93053ae7bf25adc9ce14ebfd84042e3608e8531fa44b61508e0b77908d4c8ca3"
+    },
+    {
+      "bytes": 49574,
+      "path": "/home/john/hamlet/runs/pw07-prep-3gk2gixt/preparation.json",
+      "sha256": "28c2b4806e70d47fc2eec0f74c478908f091f37e431426a97c6dd6558d3e7b39"
+    },
+    {
+      "bytes": 8149,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/capsule.json",
+      "sha256": "907421c465396cc9c1bcd8465c9b73fe75dcb7be66c8f94e09eb3c145c145a48"
+    },
+    {
+      "bytes": 2524,
+      "path": "/home/john/hamlet/runs/pw07-native-route-5cu9sybx/route.json",
+      "sha256": "a8aa6b597d8ecbbcc36763012e1f6b69e28346bbe661b51e465771d0d0169d51"
+    },
+    {
+      "bytes": 236221,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+      "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+    },
+    {
+      "bytes": 33740,
+      "path": "/home/john/hamlet/docs/remediation/bac/NO-COMPAT-EXECUTION-AMENDMENT.md",
+      "sha256": "2a33daacf77c0e8823917a6e27cf3b3a1eb2bbd5a05e071a06010ada9405410d"
+    },
+    {
+      "bytes": 7262,
+      "path": "/home/john/hamlet/docs/remediation/bac/plan-reviews/no-compat-round-02.md",
+      "sha256": "5033ff7f1599fd4896770a3a3182ef085f81001590a2ac4f9ebba909d2d2c0f5"
+    },
+    {
+      "bytes": 9273,
+      "path": "/home/john/hamlet/docs/remediation/bac/plan-reviews/round-03.md",
+      "sha256": "6025d7bf3243087f5b6b6df69a857ebfeb4168dc35a9865c33bd41b237f90343"
+    },
+    {
+      "bytes": 6824,
+      "path": "/home/john/hamlet/docs/remediation/bac/plan-reviews/per-world-round-02.md",
+      "sha256": "c6d1a7f878532fcdd91ecdc0e3dc82e0398396f9e974b9e44081e24ef4e86c6a"
+    },
+    {
+      "bytes": 202484,
+      "path": "/home/john/hamlet/docs/remediation/bac/plan-reviews/per-world-packets-approved.json",
+      "sha256": "2d5547c9a1805ca33cba5f5e0e6fa9a729d711562250721d5848e0c8b8b481a9"
+    },
+    {
+      "bytes": 23098,
+      "path": "/home/john/hamlet/docs/remediation/bac/CURRENT-CURIOSITY-CHECKPOINT-CONTRACT.md",
+      "sha256": "bdc7659b9bbfbf3986900005ad53823bdd73077f37cbbb6189c22523f89f3e9e"
+    },
+    {
+      "bytes": 19781,
+      "path": "/home/john/hamlet/docs/remediation/bac/CURRENT-EXPLORATION-RUNTIME-CONTRACT.md",
+      "sha256": "505371168ecdd65dc2ecbfeb03c29fe54909f3725379944249f6f1c992b72314"
+    },
+    {
+      "bytes": 29128,
+      "path": "/home/john/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW07.md",
+      "sha256": "674918417b7a396ba233a74df1033ba18b47a29745417d0639f8515349b65b33"
+    },
+    {
+      "bytes": 26410,
+      "path": "/home/john/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW08a.md",
+      "sha256": "9afa01992c542e8ad20985617f1c74ce99233b46df99363693f3a96325b7e015"
+    },
+    {
+      "bytes": 37008,
+      "path": "/home/john/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW08.md",
+      "sha256": "a39a60a9fd0f8df0420bef42fe84ba02bd89902aa1551e7b381606d97663bebf"
+    },
+    {
+      "bytes": 23514,
+      "path": "/home/john/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW09.md",
+      "sha256": "76fcd16cc63a4b91fd5b81a268c0a8d1562549052ebc79a6c79898a4e74c5add"
+    }
+  ],
+  "findings": [],
+  "fresh_execution": {
+    "focused-01-rerun": {
+      "command": {
+        "bytes": 1405,
+        "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/focused-01-rerun/run.json",
+        "sha256": "84a971fcece5e74a12cdeff8d7db9a9f64235e0f6ad32dfc40ef47d2dfac5ea6"
+      },
+      "errors": 0,
+      "failures": 0,
+      "skips": 0,
+      "tests": 153
+    },
+    "historical-rerun": {
+      "command": {
+        "bytes": 1407,
+        "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/historical-rerun/run.json",
+        "sha256": "ae76199fcfea47ae6c6b48bb9118b7084f6d696bd3cc252afa0e3739a56a17f9"
+      },
+      "errors": 0,
+      "failures": 0,
+      "skips": 0,
+      "tests": 16
+    },
+    "mutant-01-rerun": {
+      "command": {
+        "bytes": 1510,
+        "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/mutant-01-rerun/run.json",
+        "sha256": "3a7795720fe1d96d285dcae7c87a4ddf9dcdd56ae1926399a7c613a048253e09"
+      },
+      "errors": 0,
+      "failures": 2,
+      "skips": 0,
+      "tests": 4
+    },
+    "mutant-clean-rerun": {
+      "command": {
+        "bytes": 1488,
+        "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/mutant-clean-rerun/run.json",
+        "sha256": "db23bac19a3ccd82f7c3aee16d5365027081c91f6d546d3b959f5de6d95afa80"
+      },
+      "errors": 0,
+      "failures": 0,
+      "skips": 0,
+      "tests": 4
+    },
+    "numeric-02-rerun": {
+      "command": {
+        "bytes": 1401,
+        "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/numeric-02-rerun/run.json",
+        "sha256": "011c14452f2f77cc202d659c80a1505602d2a6874b1e96ea1c378c671f98b268"
+      },
+      "errors": 0,
+      "failures": 0,
+      "skips": 0,
+      "tests": 6
+    },
+    "ordinary-parent-final": {
+      "command": {
+        "bytes": 1614,
+        "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/ordinary-parent-final/run.json",
+        "sha256": "7619c7e7214fd696250054f565e921e16a769dbaaa9b5107f88e519c42358dfc"
+      },
+      "errors": 0,
+      "failures": 0,
+      "skips": 0,
+      "tests": 1
+    },
+    "supplier-01-rerun": {
+      "command": {
+        "bytes": 1555,
+        "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/supplier-01-rerun/run.json",
+        "sha256": "cf6ed9ce2c761bd0da747fd8fc72530b0caa2a9555b342ff00bf8e33f43458a2"
+      },
+      "errors": 0,
+      "failures": 0,
+      "skips": 7,
+      "tests": 306
+    }
+  },
+  "required_downstream": "PW08a staged native consumer, PW08 real private population ordinary save/load, PW09 explicit top-level scope and identity dispatch; joint native witness with both policies preserving active recorded replay, subsequent real Q/private optimization, and independent original shared sibling resume.",
+  "review_source_inventory": {
+    "charged_lines": 4581,
+    "files": [
+      {
+        "bytes": 66839,
+        "lines": 1285,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/exploration/curiosity_checkpoint.py",
+        "sha256": "3a7e06be33ef848e3e64031f9d64a3f64ea54b8ee1be60e42ecf4ae10a82a81b"
+      },
+      {
+        "bytes": 80478,
+        "lines": 1698,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/exploration/scoped_curiosity.py",
+        "sha256": "8d76dd0560ce2b5d16611e2f68b6778a5048cf88d72cbb0b567963de1b558fe8"
+      },
+      {
+        "bytes": 74857,
+        "lines": 1546,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_pw_scope_conversion.py",
+        "sha256": "5d29edc05818cc5d030c795bc4e45a11a5475810c95800570479b9628255d781"
+      },
+      {
+        "bytes": 2466,
+        "lines": 42,
+        "path": "/home/john/hamlet/runs/pw07-owner-w0r1y3dr/test_numeric.py",
+        "sha256": "571bbb4844c7f63609d81fd3ec27f4be717b5c69ee5e87f54bc09e795fd79904"
+      },
+      {
+        "bytes": 449,
+        "lines": 10,
+        "path": "/home/john/hamlet/runs/pw07-owner-w0r1y3dr/choice_mutant.py",
+        "sha256": "acd822c8db497f66bae05df3ce23baf760bff463b85fdc61de9d10886af1f696"
+      }
+    ],
+    "other_tests": "Executed unopened."
+  },
+  "scope": "Current CPU checkpoint/BANK producer handoff for both explicit shared-to-private initialization policies. Five provider families in focus, real continuation for the three trainable providers, current active replay component preservation and independent ordinary shared parent resume.",
+  "standing_cpu": "Inherited same-tree standing CPU 11579 passed and 38 skipped. Six same-tree CI static receipts inherited.",
+  "task": "PW07",
+  "unrun_checks": "Fresh full-standing and hardware execution were outside this bounded review. Seven supplier poison-child scenarios skipped because no fresh root-qualified fixture was supplied."
+}

@@ -1,0 +1,172 @@
+{
+  "candidate_manifest": {
+    "bytes": 236221,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+    "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+  },
+  "candidate_sha": "21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d",
+  "disposition": "PARENT_CONSUMER_GAP",
+  "evidence": [
+    {
+      "bytes": 3439,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/route-report.md",
+      "sha256": "c0351a1d3daa7a33ef3478537b18535d2d5301a11f9a77045b16327669659c3c"
+    },
+    {
+      "bytes": 4951,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/test_parent_route.py",
+      "sha256": "87e08c0d6eaccec974b68bf3ba14718bafca492bf73179dfee47e5ebd3210efc"
+    },
+    {
+      "bytes": 2691,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/run.py",
+      "sha256": "b0e5eb542d425eeb2bb42925ae4578f9a4aea67b474f2582c0b714d129cf0947"
+    },
+    {
+      "bytes": 2426,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/ordinary-boundary.json",
+      "sha256": "3838ea6e40e305f38810431ebfe4c6d54f5f45432c0ad92c9a684ab4958eea0e"
+    },
+    {
+      "bytes": 2151,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/run.json",
+      "sha256": "9d175250943f646d4ccda48e956145b9ffe126a318edb8fa0c7421ea45c8affd"
+    },
+    {
+      "bytes": 928,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/log",
+      "sha256": "adb58157f3b2bb8ec852afcf590000b8f4f54f76126acc95a576bd057b2a64b9"
+    },
+    {
+      "bytes": 316,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/result.xml",
+      "sha256": "66ae4823e425f7b9dca59361bd6117dcca28efb857ce608603a8c43cf03649a8"
+    },
+    {
+      "bytes": 2225,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/pytest.process.json",
+      "sha256": "54eba4ae4ed328261311134932a34340acfe6767f74f57e5ae4e2006394f20e7"
+    },
+    {
+      "bytes": 26968,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/pytest.imports.json",
+      "sha256": "9b8bea368f78aaa63819a1b41d807961bce61f02d51f1be012ffa7da4db00a16"
+    },
+    {
+      "bytes": 2237,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-pack/levels/L0_0_minimal/training.yaml",
+      "sha256": "3d51aeb3164234116cfff9373b46ab526914c0c88b848ce78c042e0073237e4c"
+    },
+    {
+      "bytes": 2243,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/private-pack/levels/L0_0_minimal/training.yaml",
+      "sha256": "848e6371f32149f610155f051c029d83228b51f6e24ec2001f8af5f0aeef9774"
+    },
+    {
+      "bytes": 65,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00002.pt.sha256",
+      "sha256": "247faad15319a30f66b26c9b854e1a2a6062860c22dbccb0c41c596bd426cce6"
+    },
+    {
+      "bytes": 65,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00003.pt.sha256",
+      "sha256": "922fba1cbffb0873f0485fb4670c37432183db91e2684380680347b384c77f13"
+    },
+    {
+      "bytes": 2757049,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00002.pt",
+      "sha256": "aff66f9e6b266afff93783ff1d7f1a9b038b8771b1bfa4e4e374e4b8e0c9274e"
+    },
+    {
+      "bytes": 2764025,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00003.pt",
+      "sha256": "de53a5951b418ab2d7566bbc47795589ece78cec3b4f2717a115e4936705136d"
+    },
+    {
+      "bytes": 65,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/private-ordinary/checkpoints/checkpoint_ep00002.pt.sha256",
+      "sha256": "247faad15319a30f66b26c9b854e1a2a6062860c22dbccb0c41c596bd426cce6"
+    },
+    {
+      "bytes": 2757049,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/private-ordinary/checkpoints/checkpoint_ep00002.pt",
+      "sha256": "aff66f9e6b266afff93783ff1d7f1a9b038b8771b1bfa4e4e374e4b8e0c9274e"
+    },
+    {
+      "bytes": 65,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00002.pt.sha256",
+      "sha256": "247faad15319a30f66b26c9b854e1a2a6062860c22dbccb0c41c596bd426cce6"
+    },
+    {
+      "bytes": 65,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00003.pt.sha256",
+      "sha256": "a8ffb3427f6f6b2dc1a4f9eb4dae845048d8a92499c9aedf4ee87e2f26a63d6b"
+    },
+    {
+      "bytes": 2757049,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00002.pt",
+      "sha256": "aff66f9e6b266afff93783ff1d7f1a9b038b8771b1bfa4e4e374e4b8e0c9274e"
+    },
+    {
+      "bytes": 2764345,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00003.pt",
+      "sha256": "f3d41943f47f8ff722f737883983bbae048e93dafb32f55cc1fa4eb504099012"
+    }
+  ],
+  "local_probe_and_runner_lines": 164,
+  "observations": {
+    "explicit_parent_choices_executed": [],
+    "ordinary_private_rejection": "Checkpoint training_hash mismatch before native dispatch",
+    "q_step_after": 7,
+    "q_step_before": 4,
+    "qualification": "Independent transport supplier only; PW07 producer scope left to owner/reviewer.",
+    "shared_pending_rows": 2,
+    "shared_resume_performed": true,
+    "source_sha256": "aff66f9e6b266afff93783ff1d7f1a9b038b8771b1bfa4e4e374e4b8e0c9274e"
+  },
+  "preparation": {
+    "bytes": 49574,
+    "path": "/home/john/hamlet/runs/pw07-prep-3gk2gixt/preparation.json",
+    "sha256": "28c2b4806e70d47fc2eec0f74c478908f091f37e431426a97c6dd6558d3e7b39"
+  },
+  "product_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "role": "independent production parent supplier",
+  "root_parent_capsule_attestation": {
+    "finding": "The bound ordinary native coordinator cannot express private_initialized child cadence and the older explicit path refuses bound ENV.",
+    "scope": "Separately coordinated parent source inspection; supplied by /root",
+    "sources": [
+      {
+        "blob": "3bf6a27c3b34995ab09dbeb54bdb0ac47f01c891",
+        "bytes": 194319,
+        "lines": 3733,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/population/vectorized.py",
+        "sha256": "544efd938a1411c039fc15f1ae9e726d2ae9daa11d136f89bf7ef38889eb1d43"
+      },
+      {
+        "blob": "433fcc1b3b8cbc196f6bcf13d31fd7cd90bd6088",
+        "bytes": 18719,
+        "lines": 430,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/environment/restore_attempt.py",
+        "sha256": "540e07c823ff8a3346080b2bf671cbbe83fa178390ea3934001650f1cb0092bd"
+      }
+    ]
+  },
+  "semantic_inventory": [
+    {
+      "blob": "9b524f80e7b8de28b22bd94eb0f5d4bf84e87a91",
+      "bytes": 72774,
+      "lines": 1368,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/demo/runner.py",
+      "sha256": "9fb96782ff7bfaba26cb0ec395c0ebec6d2d10699fd5c19c531150d3092c030c"
+    },
+    {
+      "blob": "f87866f941b01919aef17a08ed1db6a7dec3e443",
+      "bytes": 65970,
+      "lines": 1552,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_pw_local_service.py",
+      "sha256": "5586a2e8c81e2a683785d3288d80c486de705f0e9203902e4eff19fbea0d5115"
+    }
+  ],
+  "source_lines": 2920,
+  "task": "PW07"
+}

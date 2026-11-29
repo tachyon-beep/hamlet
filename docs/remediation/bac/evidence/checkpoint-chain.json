@@ -2471,13 +2471,53 @@
         "sha256": "7e622098d568c00cedfb213e69069962fc18c9ec560ff053904d02af20fd6f2b"
       },
       "publication": "Local evidence record. Remote status recorded separately."
+    },
+    {
+      "id": "wave35-wip-38",
+      "manifest": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-38.json",
+        "bytes": 831871,
+        "sha256": "0509f066a98dc3d9e843eacc02b0268bb9bc874eeb1fa1bf00d83ebbc0f63e65"
+      },
+      "previous_record": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-37.json",
+        "sha256": "8994a064391d25be4c81562b06172857a1939428e2c3b5d954c94d8677ba10b4"
+      },
+      "previous_catalog_entry": "wave35-wip-37",
+      "identity": {
+        "evidence_base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+        "evidence_candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+        "execution_subtrees": {
+          ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+          "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+          "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+          "src": "83a8f98a2310b3f25a18b9261d084b95bdd00200",
+          "tests": "d3ae18da124c5097ba48a38a364d614fcd823525"
+        }
+      },
+      "status": "PW07 QUALIFY. WIP38 evidence publication.",
+      "packet": "PW07 passed all 60 required cases, within 153 focused cases. Six numeric cases proved real private updates and correct inherited versus new work. The clone-diversion mutant failed the expected clone tests. Separate ordinary shared continuation reproduced uninterrupted population and native state with Q steps advancing from 4 to 7. Counts across selections overlap.",
+      "round": 185,
+      "receipt_pointer": "#/receipt",
+      "package_accounting": {
+        "qualified": 33,
+        "remaining": 33,
+        "total": 66
+      },
+      "qualified_progress": "33 qualified / 33 remaining / 66 original packages",
+      "selection_plan": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-38/selection-plan.json",
+        "bytes": 831586,
+        "sha256": "d16a6f5ffa3a359d314ccb38745b61841f61eb98169189ee5da10021465f2855"
+      },
+      "publication": "Local evidence record. Remote status recorded separately."
     }
   ],
   "latest_verified_remote_publication_at_assembly": "wave35-wip-28",
   "current_checkpoint": {
-    "path": "docs/remediation/bac/evidence/wave35-wip-37.json",
-    "bytes": 738386,
-    "sha256": "8994a064391d25be4c81562b06172857a1939428e2c3b5d954c94d8677ba10b4",
+    "path": "docs/remediation/bac/evidence/wave35-wip-38.json",
+    "bytes": 831871,
+    "sha256": "0509f066a98dc3d9e843eacc02b0268bb9bc874eeb1fa1bf00d83ebbc0f63e65",
     "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
     "publication": "Local evidence record. Remote status recorded separately."
   },

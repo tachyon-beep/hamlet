@@ -1,0 +1,42 @@
+{
+  "role": "terminal",
+  "producer": "/root",
+  "reviewer": "/root/checkpoint34",
+  "independent": true,
+  "scope": "WIP38 R185 bounded PW07 producer qualification on ef600b62",
+  "disposition": "APPROVE bounded checkpoint publication",
+  "package_disposition": "QUALIFY",
+  "approve_publication": true,
+  "reviewed_subject": [
+    {
+      "bytes": 409645,
+      "path": "wave35/WIP38-QUALIFICATION-SUBJECT-v1.json",
+      "root": "W",
+      "sha256": "ba36196e6d20fceaf8fb2a2b6d369783b90e4314d9e7c5dcbb9a550a99b539d2"
+    },
+    {
+      "bytes": 236221,
+      "path": "wave35/r185-candidate.json",
+      "root": "W",
+      "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+    },
+    {
+      "bytes": 20968,
+      "path": "wave35/WIP38-CHECKPOINT-CONTRACT-v1.json",
+      "root": "W",
+      "sha256": "a09c2a7619e599ea96101a6e7a12444e77924f0015b350fc6e8c5fae26dc96a0"
+    },
+    {
+      "root": "R",
+      "path": "runs/pw07-checkpoint-486oml0g/package-decision.json",
+      "bytes": 1725,
+      "sha256": "5af76fa5a84529f614a34ffc9ca536e898187ad940849fb332583ad876c4395b"
+    }
+  ],
+  "observations": [
+    "Verified predecessor and all 1240 draft input paths, 993 reused objects and selected historical round/attempt components.",
+    "The 60 primary cases match the subset of 153 focused owner and reviewer passes. Six additional numeric cases exercise the three trainable providers with both initialization choices. The redirected clone produced two expected failures with two fresh controls passing; the clean comparison passed all four.",
+    "The separately recorded ordinary shared continuation advanced Q from step 4 to 7. The ordinary cross-scope refusal remains evidence of the dispatch boundary. The two full parent conversions with active recorded replay are open.",
+    "PW08a staged native consumer, PW08 private population ordinary save/load and PW09 explicit dispatch/identity remain downstream. 33 of 66 packages qualify."
+  ]
+}

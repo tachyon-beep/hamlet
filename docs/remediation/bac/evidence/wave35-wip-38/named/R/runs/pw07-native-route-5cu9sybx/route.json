@@ -1,0 +1,40 @@
+{
+  "candidate_sha": "21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d",
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "sources": [
+    {
+      "path": "/home/john/hamlet/src/townlet/population/vectorized.py",
+      "bytes": 194319,
+      "sha256": "544efd938a1411c039fc15f1ae9e726d2ae9daa11d136f89bf7ef38889eb1d43",
+      "lines": 3733
+    },
+    {
+      "path": "/home/john/hamlet/src/townlet/environment/restore_attempt.py",
+      "bytes": 18719,
+      "sha256": "540e07c823ff8a3346080b2bf671cbbe83fa178390ea3934001650f1cb0092bd",
+      "lines": 430
+    }
+  ],
+  "observations": [
+    "Population.prepare_checkpoint_state(checkpoint, *, mode, parent_restore, validate_parent_restore, initialization) and install_checkpoint_state(*, prepared) accept fresh-unbound ENV only; vectorized.py:3540 and :3615 reject a genuinely bound receiving population.",
+    "WorldRestoreAttempt requires actual ENV-registered BANK/runtime; its private initialization stage prepares and installs the child under retained world authority. It does not accept a population object as the child.",
+    "Bound native population preparation supports initial and completed_boundary modes. native_restore_cadence ties its mode to the stored plan. validate_parent_cadence requires exact mode/parent/commitment agreement. Current runtime contract uses private_initialized for completed-source conversion.",
+    "The public ordinary runner refuses cross-scope authored identity. Explicit conversion cannot use that ordinary refusal alone as proof of the new operation. Focused component conversion and ordinary parent resume are separately evidenced.",
+    "The staged checkpoint consumer and population integration belong to PW08a/PW08. The exact two conversion policies and independent active-replay preservation claim still require adjudication at their respective package scope."
+  ],
+  "runner_capsule": {
+    "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/capsule.json",
+    "bytes": 8149,
+    "sha256": "907421c465396cc9c1bcd8465c9b73fe75dcb7be66c8f94e09eb3c145c145a48"
+  },
+  "runtime_contract": {
+    "path": "/home/john/hamlet/docs/remediation/bac/CURRENT-EXPLORATION-RUNTIME-CONTRACT.md",
+    "bytes": 19781,
+    "sha256": "505371168ecdd65dc2ecbfeb03c29fe54909f3725379944249f6f1c992b72314"
+  },
+  "checkpoint_contract": {
+    "path": "/home/john/hamlet/docs/remediation/bac/CURRENT-CURIOSITY-CHECKPOINT-CONTRACT.md",
+    "bytes": 23098,
+    "sha256": "bdc7659b9bbfbf3986900005ad53823bdd73077f37cbbb6189c22523f89f3e9e"
+  }
+}

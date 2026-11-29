@@ -1,0 +1,40 @@
+"""Quantify the published multirow archive and actual current local optimizer work."""
+import json
+import os
+from pathlib import Path
+
+import pytest
+import torch
+from tests.test_townlet.regressions.bac import test_pw_scope_conversion as case
+from tests.test_townlet.regressions.bac.test_pw_scope_conversion import compiled as compiled
+
+
+@pytest.mark.parametrize("choice",case.CHOICES)
+@pytest.mark.parametrize("family",("rnd","adaptive_rnd","icm"))
+def test_private_learning_after_mixed_queue(compiled,family,choice):
+    source=case.dropped_source(compiled,family)
+    ids=source.env.world_ids
+    target=case.Rig(compiled,case.policy(compiled,family,"per_world","paced_fifo"),ids,membership=ids)
+    target.prepare_parent(source)
+    original=case.live(source.bank)
+    old,tail=case.native_ledger(original["native"],family)
+    assert old["optimizer_updates"]>0 and old["dropped_rows"]>0 and len(tail)>1
+    case.convert(target,source.saved,choice)
+    before=target.bank.snapshot_world(world_id="A")
+    case.assert_baseline(target.bank,source.saved,choice,"A",0,0)
+    case.assert_future(before,family,0,0)
+    other=case.live(target.bank,"B")
+    with case.observe_training(target.bank,family) as observed:
+        target.begin(1,initial_active=(True,False,False,False,False))
+        first,*_=target.step(71,(True,False,False,False,False))
+        second,*_=target.step(72,(True,False,False,False,False))
+    assert len(observed)==1
+    case.equal(observed[0],torch.cat((first.predecessor[:1],second.predecessor[:1])))
+    after=target.bank.snapshot_world(world_id="A")
+    case.assert_future(after,family,2,1)
+    case.assert_baseline(target.bank,source.saved,choice,"A",2,1)
+    case.equal(other,case.live(target.bank,"B"))
+    case.assert_source(source,original,source.saved)
+    case.equal(after["initialization_origin"]["source_checkpoint"],source.saved)
+    summary=dict(family=family,choice=choice,mixed_source_pending=len(tail),source_dropped=old["dropped_rows"],source_updates=old["optimizer_updates"],inherited=before["initialization_origin"]["inherited_baseline"],initial_future=before["future_service_counters"],continued_future=after["future_service_counters"],observed_training_rows=observed[0].shape[0])
+    (Path(os.environ["PW05_TRACE"])/(family+"-"+choice+".json")).write_text(json.dumps(summary,indent=2))

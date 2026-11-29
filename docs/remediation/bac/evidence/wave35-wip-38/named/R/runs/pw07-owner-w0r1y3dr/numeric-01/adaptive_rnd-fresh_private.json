@@ -1,0 +1,31 @@
+{
+  "family": "adaptive_rnd",
+  "choice": "fresh_private",
+  "mixed_source_pending": 4,
+  "source_dropped": 5,
+  "source_updates": 3,
+  "inherited": {
+    "consumed_rows": 0,
+    "dropped_rows": 0,
+    "optimizer_updates": 0,
+    "mandatory_service_updates": null,
+    "admitted_rows": 0
+  },
+  "initial_future": {
+    "consumed_rows": 0,
+    "dropped_rows": 0,
+    "optimizer_updates": 0,
+    "mandatory_service_updates": null,
+    "admitted_rows": 0,
+    "pending_rows": 0
+  },
+  "continued_future": {
+    "consumed_rows": 2,
+    "dropped_rows": 0,
+    "optimizer_updates": 1,
+    "mandatory_service_updates": null,
+    "admitted_rows": 2,
+    "pending_rows": 0
+  },
+  "observed_training_rows": 2
+}

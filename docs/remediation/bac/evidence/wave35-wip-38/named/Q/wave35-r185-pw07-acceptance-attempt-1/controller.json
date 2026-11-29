@@ -1,0 +1,37 @@
+{
+  "birth_ticks": "139761776",
+  "command": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw07-checkpoint-486oml0g/pytest-tmp",
+    "--junitxml=/home/john/hamlet/runs/pw07-checkpoint-486oml0g/qualification/wave35-r185-pw07-acceptance-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_pw_scope_conversion.py::test_fresh_private_and_clone_learned_origins",
+    "tests/test_townlet/regressions/bac/test_pw_scope_conversion.py::test_shared_pending_is_archived_not_falsely_attributed",
+    "tests/test_townlet/regressions/bac/test_pw_scope_conversion.py::test_current_captured_replay_is_preserved"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "/home/john/hamlet/runs/pw07-checkpoint-486oml0g:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src",
+    "R185_CAPTURE": "/home/john/hamlet/runs/pw07-checkpoint-486oml0g/qualification/wave35-r185-pw07-acceptance-attempt-1",
+    "R185_TREE": "ef600b62238ce006a53889f62e45d8cb1a45b955"
+  },
+  "host": "nyx",
+  "launcher_pid": 2,
+  "pid": 29,
+  "start": "2026-11-29T13:57:09.429379+00:00"
+}

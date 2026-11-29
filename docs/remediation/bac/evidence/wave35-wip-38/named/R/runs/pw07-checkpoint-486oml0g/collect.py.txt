@@ -1,0 +1,104 @@
+"""Collect historical attempts and exact predecessor evidence; then bind a supplied owner and reviewer."""
+import argparse
+from packet import *
+from supplements import retain_closure, supplemental, dependency_components
+
+def bound(rr):
+    f=r/rr["path"];assert digest(f)==rr["sha256"] and f.stat().st_size==rr["bytes"];return f
+
+def predecessor_evidence():
+    tip=read(chain)["entries"][-1]
+    assert tip["id"]==predecessor and tip["round"]==round_number-1 and tip["manifest"]["sha256"]=="8994a064391d25be4c81562b06172857a1939428e2c3b5d954c94d8677ba10b4"
+    manifest=read(bound(tip["manifest"]));plan=read(bound(tip["selection_plan"]))
+    assert manifest["objects"]==plan["objects"] and manifest["candidate_tree"]==plan["candidate_tree"]==product
+    def archived(h):
+        return bound(dict(plan["objects"][h],sha256=h))
+    old=next(rr for rr in plan["required_components"] if rr["path"].endswith("/authenticated-gates.json"))
+    assert old["candidate_tree"]==product and archived(digest(mp)).read_bytes()==mp.read_bytes()
+    doc=read(archived(old["sha256"]))
+    fs=[archived(rr["sha256"]) for rr in doc["named_inputs"]]
+    c=component("authenticated-gates","Broad, standing and six static guard results on the identical ef600 product, originally published WIP34 and retained through WIP37.",fs,archive_manifest=tip["manifest"],archive_plan=tip["selection_plan"])
+    return c,plan
+
+def historical():
+    manifest=chain.parent/"wave32-wip-01.json"
+    artifacts=read(manifest)["artifacts"]
+    folder=manifest.with_suffix("")
+    preparation=r/"runs/pw07-prep-3gk2gixt/preparation.json"
+    assert digest(preparation)=="28c2b4806e70d47fc2eec0f74c478908f091f37e431426a97c6dd6558d3e7b39"
+    answer=[]
+    for historical_series, rounds in (("wave29", range(6)), ("wave32", range(2))):
+        for n in rounds:
+            candidate=folder/historical_series/f"r{n}-candidate.json"
+            files=[candidate,*sorted((folder/historical_series).glob(f"r{n}-*"))]
+            for f in sorted((folder/"qualification").glob(f"{historical_series}-r{n}-*")):
+                if f.is_dir():
+                    files.extend(x for x in f.rglob("*") if x.is_file())
+                elif f.is_file():
+                    files.append(f)
+            files=sorted(set(files))
+            assert len(files)>3
+            for f in files:
+                assert artifacts[f.relative_to(r).as_posix()]["sha256"]==digest(f),f
+            t=read(candidate)["candidate_tree"]
+            answer.append(component(f"historical-{historical_series}-r{n}",
+                f"Historical PW07 {historical_series} R{n} original candidate, observed attempts, control outcomes and available unrun specifications. Separate provenance.",
+                files,t,historical_manifest=ref(manifest)))
+    docs=[manifest,preparation]
+    docs.extend(checked(x) for x in read(preparation)["records"]
+                if ("/wave29-preparation/PW07-" in x["path"] or "/wave32-preparation/PW07-" in x["path"]))
+    answer.append(component("pw07-historical-briefs","Archived PW07 source-capsules, producer/reviewer brief and wave32 component disposition.",docs,
+                read(manifest)["evidence_candidate_tree"]))
+    return answer
+
+def main():
+    parser=argparse.ArgumentParser()
+    for key in ("owner_path","owner_digest","review_path","review_digest"):parser.add_argument(key,nargs="?")
+    args=parser.parse_args()
+    c,plan=predecessor_evidence()
+    cs=[c,*historical()]
+    write_once(stage/"prior-components.json",cs)
+    cs += [*dependency_components(plan),supplemental()]
+    write_once(stage/"prior-and-supplemental-components.json",cs)
+    if not args.owner_path:return
+    downstream=stage/"downstream-input.json"
+    if downstream.exists():
+        design=checked(read(downstream))
+        design_refs=retain_closure(design)
+        cs.append(component("downstream-scope-dispatch-design",
+            "Source-bound design guidance for PW08a/PW08 and PW09. No implementation or execution claim.",
+            [downstream,*[path(row["retained"]) for row in design_refs]],product,origins=design_refs))
+    owner_file=Path(args.owner_path).resolve(strict=True);review=Path(args.review_path).resolve(strict=True)
+    assert owner_file.parent==owner and review.parent!=owner
+    assert digest(owner_file)==args.owner_digest=="ad72871870761cc485062826268e683782fe6de5c729afd07acdf43b396a75b0"
+    assert digest(review)==args.review_digest
+    inventory=stage/"checkpoint-components.json"
+    if inventory.exists():
+        original=read(stage/"application-inputs.json")
+        assert checked(original["owner"])==owner_file and checked(original["review"])==review
+        for c in read(inventory):
+            for rr in read(path(c))["named_inputs"]:path(rr)
+        return
+    od=read(owner_file);rd=read(review)
+    for doc in (od,rd):assert product in (doc.get("product_tree"),doc.get("candidate_tree"),doc.get("tree"))
+    owner_links=[pin for pin in links(rd) if Path(pin["path"])==owner_file and pin["sha256"]==args.owner_digest]
+    assert owner_links and all(checked(pin)==owner_file for pin in owner_links)
+    owner_origins=retain_closure(owner_file)
+    owner_files=[path(row["retained"]) for row in owner_origins]
+    for f in owner.iterdir():
+        if f.is_file():owner_files.append(f)
+        elif (f/"run.json").is_file() or f.name.startswith(("mutant","pressure")):
+            owner_files.extend(v for v in f.iterdir() if v.is_file() and not v.is_symlink())
+    review_origins=retain_closure(review)
+    review_files=[path(row["retained"]) for row in review_origins]
+    if review.parent.is_relative_to(r/"runs") and review.parent.name.startswith("pw07-review-"):
+        review_files.extend(f for f in review.parent.rglob("*") if f.is_file() and not f.is_symlink()
+                            and not any(n in {"__pycache__", ".pytest_cache"} for n in f.parts)
+                            and f.suffix!=".pyc")
+    cs.append(component("owner","PW07 producer, explicit initialization, mode and archive negative controls, and scoped consumers. Each attempt retains its observed outcome.",owner_files,origins=owner_origins))
+    cs.append(component("application-review","Independent application ruling on PW07, with observed defects, repairs or limitations as reported.",review_files,origins=review_origins))
+    def absolute(f):return dict(path=str(f),bytes=f.stat().st_size,sha256=digest(f))
+    write_once(stage/"application-inputs.json",dict(owner=absolute(owner_file),review=absolute(review)))
+    write_once(stage/"checkpoint-components.json",cs)
+
+if __name__=="__main__":main()

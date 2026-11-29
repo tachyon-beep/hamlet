@@ -1,0 +1,36 @@
+from pathlib import Path
+import hashlib,json,subprocess,sys
+import xml.etree.ElementTree as ET
+d=Path(__file__).resolve().parent;r=d.parents[1]
+def read(p):return json.loads(Path(p).read_bytes())
+def ref(p):
+ p=Path(p);return dict(path=str(p),bytes=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+def dump(n,v):
+ with (d/n).open('x') as f:json.dump(v,f,indent=2,sort_keys=True)
+prep=r/'runs/pw07-prep-3gk2gixt/preparation.json';plan=read(prep)
+for row in plan['records']:assert ref(row['path'])==row
+prior=read(r/'runs/pw03-owner-8TJA9QyE/review-subject.json')
+for row in prior['static_commands']+prior['standing_evidence']:assert ref(row['path'])==row
+parent=Path(sys.argv[1]).resolve()
+assert parent.is_file()
+s=Path(read(d/'focused-01/run.json')['cwd']);tree=plan['tree']
+blobs={row.split('\t',1)[1]:row.split()[2] for row in subprocess.check_output(['git','ls-tree','-r',tree],cwd=r,text=True).splitlines()}
+paths={Path(p) for file in d.glob('*/pytest.imports.json') for p in read(file).values()}
+paths.update(s/n for n in plan['sources']);paths.update(s.glob('tests/**/conftest.py'));paths.add(s/'pyproject.toml')
+for file in d.glob('*/run.json'):
+ for arg in read(file)['argv']:
+  if arg.startswith('tests/'):paths.add(s/arg.split('::')[0])
+inputs=[]
+for p in sorted(paths):
+ data=p.read_bytes();h=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+ assert h==blobs[str(p.relative_to(s))];inputs.append(dict(**ref(p),git_blob=h))
+dump('source-bindings.json',inputs)
+checks={}
+for g in ('focused-01','mutant-01','numeric-01','numeric-02','supplier-01'):
+ run=read(d/g/'run.json');node=ET.parse(d/g/'result.xml').getroot().find('testsuite')
+ assert run['preflight']==run['postflight']==1620
+ checks[g]=dict(results={k:node.get(k) for k in ['tests','errors','failures','skipped','time']},run=ref(d/g/'run.json'),skips=[x.get('message') for x in node.iter('skipped')])
+source='tests/test_townlet/regressions/bac/test_pw_scope_conversion.py'
+budget=[s/'src/townlet/exploration/curiosity_checkpoint.py',s/'src/townlet/exploration/scoped_curiosity.py',s/source,d/'test_numeric.py',d/'choice_mutant.py'];assert sum(len(p.read_bytes().splitlines()) for p in budget)<=5000
+v=dict(task='PW07',candidate_sha='21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d',candidate_tree=tree,candidate_manifest=ref(s.parent/'candidate.json'),owner_disposition='Bounded current BANK producer ready for independent review. Full-parent replay preservation through operational conversion not established; package-level disposition belongs to independent reviewer and coordinator under effective scope.',checks=checks,scope='Both explicit policies, all 5 strategy families, actual current source and historical archive access. No old-format execution. Earlier same-scope private PW06 continuation is not a successful cross-scope continuation.',acceptance={'origin':'153-case authored suite covers fresh template vs actual compatible cloned learned model/Adam/RMS/LRU/history, zero future cursor, independent ownership, source resume and refusal cases.','mixed_tail':'Six numeric witnesses use three real shared updates and actual overflow in five-world source. RND/adaptive leave four pending and five dropped; ICM leaves two pending and seven dropped. Clone labels settled native baseline; fresh has no inherited rows. Future starts zero and first actual optimizer batch comprises new local rows only. Both policies preserve source and unaffected private world.','captured_replay':'Named focused test independently creates and restores a current replay object, then converts a BANK. It proves component noninterference but does not consume preserved captured replay in a converted whole learner. Parent supplier separately shows real shared sibling resume and absence of a demonstrated ordinary runner conversion.','causal_controls':'Historic R1 117 failed/28 passed before feature. Fresh mutation diverts clone into fresh; two Count clone assertions fail precisely on declared origin, two fresh controls pass. Unmutated focused cases pass.','attempt_limits':'numeric-01 assumed one training forward per ICM update. ICM encodes both predecessor and successor; numeric-02 checks both explicitly.'},dependency=ref(r/'runs/pw06-review-2mBXvVCX/decision.json'),parent_supplier=ref(parent),root_route=ref(r/'runs/pw07-native-route-5cu9sybx/route.json'),outstanding_native_obligation='PW08a staged scoped-checkpoint consumer and PW08 native runner must prove both requested policies preserve active recorded replay through operational private conversion, exercise subsequent real Q and private learning, and independently resume the original shared artifact. PW07 core establishes source-preserving explicit BANK conversion and archived mixed-tail exclusion only.',downstream_ownership=[ref(r/'docs/remediation/bac/hardware-migration-2026-11-19/recovery-data'/('task-'+task+'.md')) for task in ('PW08a','PW08')],historical_receipts=ref(prep),source_inventory=ref(d/'source-bindings.json'),review_budget=[dict(**ref(p),lines=len(p.read_bytes().splitlines())) for p in budget],static_commands=prior['static_commands'],standing_evidence=prior['standing_evidence'],full_suite_status='Inherited unchanged ef600 standing and CI static receipts. No new hardware/full-suite execution here.',review_record='Independent reviewer pending.',artifacts=[ref(p) for p in sorted(d.rglob('*')) if p.is_file()])
+dump('review-subject.json',v);print(ref(d/'review-subject.json'))

@@ -1,0 +1,112 @@
+import hashlib
+import inspect
+import json
+import os
+from pathlib import Path
+import shutil
+import traceback
+
+import pytest
+import yaml
+
+from tests.test_townlet.regressions.bac.test_pw_local_service import _equal, _learned, _service_state
+from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.demo.runner import DemoRunner, restore_native_training_boundary
+from townlet.training.checkpoint_utils import safe_torch_load
+
+
+def authored_pack(root, scope):
+    source = Path.cwd() / "configs/test/bac_remediation/feedforward"
+    shutil.copytree(source, root, ignore=shutil.ignore_patterns(".compiled"))
+    path = root / "levels/L0_0_minimal/training.yaml"
+    document = yaml.safe_load(path.read_text())
+    training = document["training"]
+    training["population"]["size"] = 2
+    training["replay_buffer"].update(capacity=64, batch_size=5, min_size=5)
+    training["training_loop"].update(max_episodes=3, max_steps_per_episode=3, train_frequency=1)
+    training["training_loop"]["checkpointing"]["interval"] = 1
+    options = training["bac_options"]
+    options["rnd"].update(
+        service_mode="paced_fifo", max_updates_per_tick=1, max_pending_rows=6, overflow_policy="service_before_admit"
+    )
+    options["provider_parameter_source"] = "training"
+    seed = "legacy_shared_v1" if scope == "shared" else "world_id_derived_v1"
+    options["curiosity_scope"] = {"scope": scope, "seed_policy": seed}
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    return root
+
+
+def launch(pack, run, roster, **kwargs):
+    return DemoRunner(
+        config_dir=pack, db_path=run / "run.db", checkpoint_dir=run / "checkpoints",
+        world_roster=roster, level_name="L0_0_minimal", max_episodes=3, **kwargs,
+    )
+
+
+def checkpoint(run, episode=2):
+    return run / "checkpoints" / f"checkpoint_ep{episode:05d}.pt"
+
+
+def copy_checkpoint(source, target):
+    artifact = checkpoint(source)
+    receiving = target / "checkpoints"
+    receiving.mkdir(parents=True)
+    for path in (artifact, artifact.with_suffix(".pt.sha256")):
+        shutil.copy2(path, receiving / path.name)
+    shutil.copy2(source / "run-world-roster.json", target / "run-world-roster.json")
+    assert digest(artifact) == digest(checkpoint(target))
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read(run, episode):
+    artifact = checkpoint(run, episode)
+    assert digest(artifact) == artifact.with_suffix(".pt.sha256").read_text().strip()
+    return safe_torch_load(artifact, allow_unsafe_pickle=True)
+
+
+def test_ordinary_runner_boundaries(tmp_path):
+    roster = WorldRosterDeclaration(("conversion-world-A", "conversion-world-B"))
+    shared = authored_pack(tmp_path / "shared-pack", "shared")
+    private = authored_pack(tmp_path / "private-pack", "per_world")
+    donor, sibling, receiver = (tmp_path / name for name in ("source", "shared-resume", "private-ordinary"))
+    record = {}
+    for callable_ in (DemoRunner, DemoRunner.load_checkpoint, restore_native_training_boundary):
+        parameters = inspect.signature(callable_).parameters
+        assert "initialization" not in parameters, callable_
+        record[callable_.__qualname__] = list(parameters)
+    with launch(shared, donor, roster) as runner:
+        runner.run()
+    source_digest = digest(checkpoint(donor))
+    saved, expected = read(donor, 2), read(donor, 3)
+    copy_checkpoint(donor, receiver)
+    with launch(private, receiver, roster) as runner:
+        with pytest.raises(ValueError) as failure:
+            runner.run()
+        assert runner.current_episode < 2
+    record["private_ordinary_rejection"] = "".join(
+        traceback.format_exception(type(failure.value), failure.value, failure.value.__traceback__)
+    )
+    assert not checkpoint(receiver, 3).exists()
+    assert digest(checkpoint(receiver)) == source_digest == digest(checkpoint(donor))
+    copy_checkpoint(donor, sibling)
+    with launch(shared, sibling, roster) as runner:
+        runner.run()
+    actual = read(sibling, 3)
+    for key in (
+        "population_state", "curriculum_state", "affordance_layout", "vfs_persistent_state",
+        "vfs_random_state", "native_boundary", "agent_ids", "epsilon", "completed_live_agent_steps",
+    ):
+        _equal(expected[key], actual[key])
+    before, after = (p["population_state"] for p in (saved, actual))
+    assert after["training_step_counter"] > before["training_step_counter"] > 0
+    native_before, native_after = (p["exploration_state"]["bank"]["shared_backend"]["native"] for p in (before, after))
+    _learned(native_before, native_after)
+    record.update(
+        source_sha256=source_digest, q_step_before=before["training_step_counter"],
+        q_step_after=after["training_step_counter"],
+        shared_pending_rows=len(_service_state(native_before)["pending_observations"]),
+    )
+    (Path(os.environ["RECEIPT"]).parent / "ordinary-boundary.json").write_text(json.dumps(record, indent=2) + "\n")

@@ -1,0 +1,491 @@
+{
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "named_inputs": [
+    {
+      "bytes": 194319,
+      "path": "docs/remediation/bac/evidence/wave35-wip-30/named/R/runs/pw04-step1/nyx-pop-moment-w3CyGefs/source/src/townlet/population/vectorized.py.txt",
+      "root": "R",
+      "sha256": "544efd938a1411c039fc15f1ae9e726d2ae9daa11d136f89bf7ef38889eb1d43"
+    },
+    {
+      "bytes": 72774,
+      "path": "docs/remediation/bac/evidence/wave35-wip-31/named/R/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/src/townlet/demo/runner.py.txt",
+      "root": "R",
+      "sha256": "9fb96782ff7bfaba26cb0ec395c0ebec6d2d10699fd5c19c531150d3092c030c"
+    },
+    {
+      "bytes": 236221,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/historical-candidates/wave35-r180-candidate.json",
+      "root": "R",
+      "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+    },
+    {
+      "bytes": 19781,
+      "path": "docs/remediation/bac/evidence/wave35-wip-35/named/R/docs/remediation/bac/CURRENT-EXPLORATION-RUNTIME-CONTRACT.md",
+      "root": "R",
+      "sha256": "505371168ecdd65dc2ecbfeb03c29fe54909f3725379944249f6f1c992b72314"
+    },
+    {
+      "bytes": 23098,
+      "path": "docs/remediation/bac/evidence/wave35-wip-37/named/R/docs/remediation/bac/CURRENT-CURIOSITY-CHECKPOINT-CONTRACT.md",
+      "root": "R",
+      "sha256": "bdc7659b9bbfbf3986900005ad53823bdd73077f37cbbb6189c22523f89f3e9e"
+    },
+    {
+      "bytes": 26968,
+      "path": "docs/remediation/bac/evidence/wave35-wip-37/named/R/runs/pw06-parent-vu_nyzjs/discovery-01/pytest.imports.json",
+      "root": "R",
+      "sha256": "9b8bea368f78aaa63819a1b41d807961bce61f02d51f1be012ffa7da4db00a16"
+    },
+    {
+      "bytes": 18719,
+      "path": "docs/remediation/bac/evidence/wave35-wip-37/named/R/src/townlet/environment/restore_attempt.py.txt",
+      "root": "R",
+      "sha256": "540e07c823ff8a3346080b2bf671cbbe83fa178390ea3934001650f1cb0092bd"
+    },
+    {
+      "bytes": 65970,
+      "path": "docs/remediation/bac/evidence/wave35-wip-37/named/R/tests/test_townlet/regressions/bac/test_pw_local_service.py.txt",
+      "root": "R",
+      "sha256": "5586a2e8c81e2a683785d3288d80c486de705f0e9203902e4eff19fbea0d5115"
+    },
+    {
+      "bytes": 2524,
+      "path": "runs/pw07-native-route-5cu9sybx/route.json",
+      "root": "R",
+      "sha256": "a8aa6b597d8ecbbcc36763012e1f6b69e28346bbe661b51e465771d0d0169d51"
+    },
+    {
+      "bytes": 8149,
+      "path": "runs/pw07-parent-EsOpWsb3/capsule.json",
+      "root": "R",
+      "sha256": "907421c465396cc9c1bcd8465c9b73fe75dcb7be66c8f94e09eb3c145c145a48"
+    },
+    {
+      "bytes": 928,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/log",
+      "root": "R",
+      "sha256": "adb58157f3b2bb8ec852afcf590000b8f4f54f76126acc95a576bd057b2a64b9"
+    },
+    {
+      "bytes": 2426,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/ordinary-boundary.json",
+      "root": "R",
+      "sha256": "3838ea6e40e305f38810431ebfe4c6d54f5f45432c0ad92c9a684ab4958eea0e"
+    },
+    {
+      "bytes": 2225,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/pytest.process.json",
+      "root": "R",
+      "sha256": "54eba4ae4ed328261311134932a34340acfe6767f74f57e5ae4e2006394f20e7"
+    },
+    {
+      "bytes": 316,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/result.xml",
+      "root": "R",
+      "sha256": "66ae4823e425f7b9dca59361bd6117dcca28efb857ce608603a8c43cf03649a8"
+    },
+    {
+      "bytes": 2151,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/run.json",
+      "root": "R",
+      "sha256": "9d175250943f646d4ccda48e956145b9ffe126a318edb8fa0c7421ea45c8affd"
+    },
+    {
+      "bytes": 2757049,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/private-ordinary/checkpoints/checkpoint_ep00002.pt",
+      "root": "R",
+      "sha256": "aff66f9e6b266afff93783ff1d7f1a9b038b8771b1bfa4e4e374e4b8e0c9274e"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/private-ordinary/checkpoints/checkpoint_ep00002.pt.sha256",
+      "root": "R",
+      "sha256": "247faad15319a30f66b26c9b854e1a2a6062860c22dbccb0c41c596bd426cce6"
+    },
+    {
+      "bytes": 2243,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/private-pack/levels/L0_0_minimal/training.yaml",
+      "root": "R",
+      "sha256": "848e6371f32149f610155f051c029d83228b51f6e24ec2001f8af5f0aeef9774"
+    },
+    {
+      "bytes": 2237,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-pack/levels/L0_0_minimal/training.yaml",
+      "root": "R",
+      "sha256": "3d51aeb3164234116cfff9373b46ab526914c0c88b848ce78c042e0073237e4c"
+    },
+    {
+      "bytes": 2757049,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00002.pt",
+      "root": "R",
+      "sha256": "aff66f9e6b266afff93783ff1d7f1a9b038b8771b1bfa4e4e374e4b8e0c9274e"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00002.pt.sha256",
+      "root": "R",
+      "sha256": "247faad15319a30f66b26c9b854e1a2a6062860c22dbccb0c41c596bd426cce6"
+    },
+    {
+      "bytes": 2764345,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00003.pt",
+      "root": "R",
+      "sha256": "f3d41943f47f8ff722f737883983bbae048e93dafb32f55cc1fa4eb504099012"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00003.pt.sha256",
+      "root": "R",
+      "sha256": "a8ffb3427f6f6b2dc1a4f9eb4dae845048d8a92499c9aedf4ee87e2f26a63d6b"
+    },
+    {
+      "bytes": 2757049,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00002.pt",
+      "root": "R",
+      "sha256": "aff66f9e6b266afff93783ff1d7f1a9b038b8771b1bfa4e4e374e4b8e0c9274e"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00002.pt.sha256",
+      "root": "R",
+      "sha256": "247faad15319a30f66b26c9b854e1a2a6062860c22dbccb0c41c596bd426cce6"
+    },
+    {
+      "bytes": 2764025,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00003.pt",
+      "root": "R",
+      "sha256": "de53a5951b418ab2d7566bbc47795589ece78cec3b4f2717a115e4936705136d"
+    },
+    {
+      "bytes": 65,
+      "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00003.pt.sha256",
+      "root": "R",
+      "sha256": "922fba1cbffb0873f0485fb4670c37432183db91e2684380680347b384c77f13"
+    },
+    {
+      "bytes": 3439,
+      "path": "runs/pw07-parent-EsOpWsb3/route-report.md",
+      "root": "R",
+      "sha256": "c0351a1d3daa7a33ef3478537b18535d2d5301a11f9a77045b16327669659c3c"
+    },
+    {
+      "bytes": 2691,
+      "path": "runs/pw07-parent-EsOpWsb3/run.py",
+      "root": "R",
+      "sha256": "b0e5eb542d425eeb2bb42925ae4578f9a4aea67b474f2582c0b714d129cf0947"
+    },
+    {
+      "bytes": 4951,
+      "path": "runs/pw07-parent-EsOpWsb3/test_parent_route.py",
+      "root": "R",
+      "sha256": "87e08c0d6eaccec974b68bf3ba14718bafca492bf73179dfee47e5ebd3210efc"
+    },
+    {
+      "bytes": 49574,
+      "path": "runs/pw07-prep-3gk2gixt/preparation.json",
+      "root": "R",
+      "sha256": "28c2b4806e70d47fc2eec0f74c478908f091f37e431426a97c6dd6558d3e7b39"
+    }
+  ],
+  "origins": [
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-native-route-5cu9sybx/route.json",
+      "retained": {
+        "bytes": 2524,
+        "path": "runs/pw07-native-route-5cu9sybx/route.json",
+        "root": "R",
+        "sha256": "a8aa6b597d8ecbbcc36763012e1f6b69e28346bbe661b51e465771d0d0169d51"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/docs/remediation/bac/CURRENT-CURIOSITY-CHECKPOINT-CONTRACT.md",
+      "retained": {
+        "bytes": 23098,
+        "path": "docs/remediation/bac/evidence/wave35-wip-37/named/R/docs/remediation/bac/CURRENT-CURIOSITY-CHECKPOINT-CONTRACT.md",
+        "root": "R",
+        "sha256": "bdc7659b9bbfbf3986900005ad53823bdd73077f37cbbb6189c22523f89f3e9e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/docs/remediation/bac/CURRENT-EXPLORATION-RUNTIME-CONTRACT.md",
+      "retained": {
+        "bytes": 19781,
+        "path": "docs/remediation/bac/evidence/wave35-wip-35/named/R/docs/remediation/bac/CURRENT-EXPLORATION-RUNTIME-CONTRACT.md",
+        "root": "R",
+        "sha256": "505371168ecdd65dc2ecbfeb03c29fe54909f3725379944249f6f1c992b72314"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/capsule.json",
+      "retained": {
+        "bytes": 8149,
+        "path": "runs/pw07-parent-EsOpWsb3/capsule.json",
+        "root": "R",
+        "sha256": "907421c465396cc9c1bcd8465c9b73fe75dcb7be66c8f94e09eb3c145c145a48"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_pw_local_service.py",
+      "retained": {
+        "bytes": 65970,
+        "path": "docs/remediation/bac/evidence/wave35-wip-37/named/R/tests/test_townlet/regressions/bac/test_pw_local_service.py.txt",
+        "root": "R",
+        "sha256": "5586a2e8c81e2a683785d3288d80c486de705f0e9203902e4eff19fbea0d5115"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/demo/runner.py",
+      "retained": {
+        "bytes": 72774,
+        "path": "docs/remediation/bac/evidence/wave35-wip-31/named/R/runs/pw04-step1/nyx-runner-save-owner-5baiyhrN/source/src/townlet/demo/runner.py.txt",
+        "root": "R",
+        "sha256": "9fb96782ff7bfaba26cb0ec395c0ebec6d2d10699fd5c19c531150d3092c030c"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/environment/restore_attempt.py",
+      "retained": {
+        "bytes": 18719,
+        "path": "docs/remediation/bac/evidence/wave35-wip-37/named/R/src/townlet/environment/restore_attempt.py.txt",
+        "root": "R",
+        "sha256": "540e07c823ff8a3346080b2bf671cbbe83fa178390ea3934001650f1cb0092bd"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/population/vectorized.py",
+      "retained": {
+        "bytes": 194319,
+        "path": "docs/remediation/bac/evidence/wave35-wip-30/named/R/runs/pw04-step1/nyx-pop-moment-w3CyGefs/source/src/townlet/population/vectorized.py.txt",
+        "root": "R",
+        "sha256": "544efd938a1411c039fc15f1ae9e726d2ae9daa11d136f89bf7ef38889eb1d43"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-prep-3gk2gixt/preparation.json",
+      "retained": {
+        "bytes": 49574,
+        "path": "runs/pw07-prep-3gk2gixt/preparation.json",
+        "root": "R",
+        "sha256": "28c2b4806e70d47fc2eec0f74c478908f091f37e431426a97c6dd6558d3e7b39"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00003.pt",
+      "retained": {
+        "bytes": 2764345,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00003.pt",
+        "root": "R",
+        "sha256": "f3d41943f47f8ff722f737883983bbae048e93dafb32f55cc1fa4eb504099012"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00002.pt",
+      "retained": {
+        "bytes": 2757049,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00002.pt",
+        "root": "R",
+        "sha256": "aff66f9e6b266afff93783ff1d7f1a9b038b8771b1bfa4e4e374e4b8e0c9274e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00003.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00003.pt.sha256",
+        "root": "R",
+        "sha256": "a8ffb3427f6f6b2dc1a4f9eb4dae845048d8a92499c9aedf4ee87e2f26a63d6b"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00002.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00002.pt.sha256",
+        "root": "R",
+        "sha256": "247faad15319a30f66b26c9b854e1a2a6062860c22dbccb0c41c596bd426cce6"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/private-ordinary/checkpoints/checkpoint_ep00002.pt",
+      "retained": {
+        "bytes": 2757049,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/private-ordinary/checkpoints/checkpoint_ep00002.pt",
+        "root": "R",
+        "sha256": "aff66f9e6b266afff93783ff1d7f1a9b038b8771b1bfa4e4e374e4b8e0c9274e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/private-ordinary/checkpoints/checkpoint_ep00002.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/private-ordinary/checkpoints/checkpoint_ep00002.pt.sha256",
+        "root": "R",
+        "sha256": "247faad15319a30f66b26c9b854e1a2a6062860c22dbccb0c41c596bd426cce6"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00003.pt",
+      "retained": {
+        "bytes": 2764025,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00003.pt",
+        "root": "R",
+        "sha256": "de53a5951b418ab2d7566bbc47795589ece78cec3b4f2717a115e4936705136d"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00002.pt",
+      "retained": {
+        "bytes": 2757049,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00002.pt",
+        "root": "R",
+        "sha256": "aff66f9e6b266afff93783ff1d7f1a9b038b8771b1bfa4e4e374e4b8e0c9274e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00003.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00003.pt.sha256",
+        "root": "R",
+        "sha256": "922fba1cbffb0873f0485fb4670c37432183db91e2684380680347b384c77f13"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00002.pt.sha256",
+      "retained": {
+        "bytes": 65,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00002.pt.sha256",
+        "root": "R",
+        "sha256": "247faad15319a30f66b26c9b854e1a2a6062860c22dbccb0c41c596bd426cce6"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/private-pack/levels/L0_0_minimal/training.yaml",
+      "retained": {
+        "bytes": 2243,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/private-pack/levels/L0_0_minimal/training.yaml",
+        "root": "R",
+        "sha256": "848e6371f32149f610155f051c029d83228b51f6e24ec2001f8af5f0aeef9774"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-pack/levels/L0_0_minimal/training.yaml",
+      "retained": {
+        "bytes": 2237,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/tmp/test_ordinary_runner_boundarie0/shared-pack/levels/L0_0_minimal/training.yaml",
+        "root": "R",
+        "sha256": "3d51aeb3164234116cfff9373b46ab526914c0c88b848ce78c042e0073237e4c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/pytest.imports.json",
+      "retained": {
+        "bytes": 26968,
+        "path": "docs/remediation/bac/evidence/wave35-wip-37/named/R/runs/pw06-parent-vu_nyzjs/discovery-01/pytest.imports.json",
+        "root": "R",
+        "sha256": "9b8bea368f78aaa63819a1b41d807961bce61f02d51f1be012ffa7da4db00a16"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/pytest.process.json",
+      "retained": {
+        "bytes": 2225,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/pytest.process.json",
+        "root": "R",
+        "sha256": "54eba4ae4ed328261311134932a34340acfe6767f74f57e5ae4e2006394f20e7"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/result.xml",
+      "retained": {
+        "bytes": 316,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/result.xml",
+        "root": "R",
+        "sha256": "66ae4823e425f7b9dca59361bd6117dcca28efb857ce608603a8c43cf03649a8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/log",
+      "retained": {
+        "bytes": 928,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/log",
+        "root": "R",
+        "sha256": "adb58157f3b2bb8ec852afcf590000b8f4f54f76126acc95a576bd057b2a64b9"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/run.json",
+      "retained": {
+        "bytes": 2151,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/run.json",
+        "root": "R",
+        "sha256": "9d175250943f646d4ccda48e956145b9ffe126a318edb8fa0c7421ea45c8affd"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+      "retained": {
+        "bytes": 236221,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/historical-candidates/wave35-r180-candidate.json",
+        "root": "R",
+        "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/ordinary-boundaries/ordinary-boundary.json",
+      "retained": {
+        "bytes": 2426,
+        "path": "runs/pw07-parent-EsOpWsb3/ordinary-boundaries/ordinary-boundary.json",
+        "root": "R",
+        "sha256": "3838ea6e40e305f38810431ebfe4c6d54f5f45432c0ad92c9a684ab4958eea0e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/run.py",
+      "retained": {
+        "bytes": 2691,
+        "path": "runs/pw07-parent-EsOpWsb3/run.py",
+        "root": "R",
+        "sha256": "b0e5eb542d425eeb2bb42925ae4578f9a4aea67b474f2582c0b714d129cf0947"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/test_parent_route.py",
+      "retained": {
+        "bytes": 4951,
+        "path": "runs/pw07-parent-EsOpWsb3/test_parent_route.py",
+        "root": "R",
+        "sha256": "87e08c0d6eaccec974b68bf3ba14718bafca492bf73179dfee47e5ebd3210efc"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/route-report.md",
+      "retained": {
+        "bytes": 3439,
+        "path": "runs/pw07-parent-EsOpWsb3/route-report.md",
+        "root": "R",
+        "sha256": "c0351a1d3daa7a33ef3478537b18535d2d5301a11f9a77045b16327669659c3c"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/src/townlet/environment/restore_attempt.py",
+      "retained": {
+        "bytes": 18719,
+        "path": "docs/remediation/bac/evidence/wave35-wip-37/named/R/src/townlet/environment/restore_attempt.py.txt",
+        "root": "R",
+        "sha256": "540e07c823ff8a3346080b2bf671cbbe83fa178390ea3934001650f1cb0092bd"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/src/townlet/population/vectorized.py",
+      "retained": {
+        "bytes": 194319,
+        "path": "docs/remediation/bac/evidence/wave35-wip-30/named/R/runs/pw04-step1/nyx-pop-moment-w3CyGefs/source/src/townlet/population/vectorized.py.txt",
+        "root": "R",
+        "sha256": "544efd938a1411c039fc15f1ae9e726d2ae9daa11d136f89bf7ef38889eb1d43"
+      }
+    }
+  ],
+  "scope": "Exact ordinary shared resume and ordinary cross-scope refusal, plus source-bound native parent route limits. PW08a/PW08 own staged native consumer and ordinary private runner evidence. PW09 owns user-facing explicit conversion and the scope-only identity allowlist."
+}

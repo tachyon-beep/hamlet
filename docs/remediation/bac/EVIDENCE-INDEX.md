@@ -1,5 +1,9 @@
 # BAC evidence index
 
+## WIP38 on Nyx
+
+**PW07 is qualified.** PW07 passed all 60 required cases, within 153 focused cases. Six numeric cases proved real private updates and correct inherited versus new work. The clone-diversion mutant failed the expected clone tests. Separate ordinary shared continuation reproduced uninterrupted population and native state with Q steps advancing from 4 to 7. Counts across selections overlap. BAC has qualified 33 of 66 original packages. [WIP38 record](evidence/wave35-wip-38.json) · [Terminal receipt](evidence/wave35-wip-38/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-38/selection-plan.json)
+
 ## WIP37 on Nyx
 
 **PW06 is qualified.** All 60 acceptance cases passed within the 147-case focused selection. The owner recorded 689 consumer passes and seven conditional skips. Independent review repeated four real parent runner profiles. Captured replay grew from 12 to 18 rows, with each world's admissions advancing from 6 to 9 and Adam from step 1 to 2. Deliberately dropping gradient installation produced the expected failure. Counts across selections overlap. BAC has qualified 32 of 66 original packages. [WIP37 record](evidence/wave35-wip-37.json) · [Terminal receipt](evidence/wave35-wip-37/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-37/selection-plan.json)

@@ -1,0 +1,973 @@
+{
+  "status": "Planning only; gated on PW06 independent decision",
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "sources": {
+    "src/townlet/exploration/curiosity_checkpoint.py": {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/exploration/curiosity_checkpoint.py",
+      "sha256": "3a7e06be33ef848e3e64031f9d64a3f64ea54b8ee1be60e42ecf4ae10a82a81b",
+      "bytes": 66839,
+      "lines": 1285,
+      "blob": "66f30a2cb25eb57fec907ed0aa24e111c4d32b0d"
+    },
+    "src/townlet/exploration/scoped_curiosity.py": {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/exploration/scoped_curiosity.py",
+      "sha256": "8d76dd0560ce2b5d16611e2f68b6778a5048cf88d72cbb0b567963de1b558fe8",
+      "bytes": 80478,
+      "lines": 1698,
+      "blob": "34fe44212616eec62815ed5f0cf8dbf73f0f1ee7"
+    },
+    "src/townlet/training/historical_checkpoint.py": {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/training/historical_checkpoint.py",
+      "sha256": "745c0d8f57330359a29711dfc1459c6ca5aa01f82427b249343d01532576b56e",
+      "bytes": 35023,
+      "lines": 698,
+      "blob": "98c461bbfd66e09e8b7f9aa09c7aed8925eca075"
+    },
+    "src/townlet/exploration/world_curiosity_state.py": {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/exploration/world_curiosity_state.py",
+      "sha256": "bee22e86c0a87b5ae7129f22df1f9f9d65783b086e8873c8e8115714384dd38e",
+      "bytes": 65282,
+      "lines": 1382,
+      "blob": "0376346ab98abcc5d25d0ea00dcc25f912942f18"
+    },
+    "tests/test_townlet/regressions/bac/test_pw_scope_conversion.py": {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_pw_scope_conversion.py",
+      "sha256": "5d29edc05818cc5d030c795bc4e45a11a5475810c95800570479b9628255d781",
+      "bytes": 74857,
+      "lines": 1546,
+      "blob": "0b935a56c72b7811c1a12ea07b7c1198aad6f43d"
+    },
+    "src/townlet/config/exploration_policy.py": {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/config/exploration_policy.py",
+      "sha256": "a4d43e4ac75448c314856584c4587d39054d59dda6552f8e9eb9078e2d3f03ab",
+      "bytes": 73395,
+      "lines": 1509,
+      "blob": "e969283a9d3da4ae4b490c678eef9c814e11cbfc"
+    },
+    "src/townlet/population/vectorized.py": {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/population/vectorized.py",
+      "sha256": "544efd938a1411c039fc15f1ae9e726d2ae9daa11d136f89bf7ef38889eb1d43",
+      "bytes": 194319,
+      "lines": 3733,
+      "blob": "3bf6a27c3b34995ab09dbeb54bdb0ac47f01c891"
+    },
+    "src/townlet/environment/restore_attempt.py": {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/environment/restore_attempt.py",
+      "sha256": "540e07c823ff8a3346080b2bf671cbbe83fa178390ea3934001650f1cb0092bd",
+      "bytes": 18719,
+      "lines": 430,
+      "blob": "433fcc1b3b8cbc196f6bcf13d31fd7cd90bd6088"
+    },
+    "src/townlet/demo/runner.py": {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/demo/runner.py",
+      "sha256": "9fb96782ff7bfaba26cb0ec395c0ebec6d2d10699fd5c19c531150d3092c030c",
+      "bytes": 72774,
+      "lines": 1368,
+      "blob": "9b524f80e7b8de28b22bd94eb0f5d4bf84e87a91"
+    },
+    "tests/test_townlet/regressions/bac/test_world_restore_attempt.py": {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_world_restore_attempt.py",
+      "sha256": "0d8f576d9cb51b6ee591fc6ce376ad28fd1919e089b32a455eee59ce91dd6c15",
+      "bytes": 12498,
+      "lines": 299,
+      "blob": "88636ed1122b5c678decb5b89252e7f5168a6cb3"
+    },
+    "tests/test_townlet/regressions/bac/test_pw_local_service.py": {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_pw_local_service.py",
+      "sha256": "5586a2e8c81e2a683785d3288d80c486de705f0e9203902e4eff19fbea0d5115",
+      "bytes": 65970,
+      "lines": 1552,
+      "blob": "f87866f941b01919aef17a08ed1db6a7dec3e443"
+    }
+  },
+  "records": [
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/CURRENT-CURIOSITY-BANK-CONTRACT.md",
+      "sha256": "9c469e9009dd3d5e23a9469d5e55d60d71b305971fbcc1d7e43caca2d899cdf4",
+      "bytes": 23161
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/CURRENT-CURIOSITY-CHECKPOINT-CONTRACT.md",
+      "sha256": "bdc7659b9bbfbf3986900005ad53823bdd73077f37cbbb6189c22523f89f3e9e",
+      "bytes": 23098
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/CURRENT-EXPLORATION-RUNTIME-CONTRACT.md",
+      "sha256": "505371168ecdd65dc2ecbfeb03c29fe54909f3725379944249f6f1c992b72314",
+      "bytes": 19781
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/CURRENT-NATIVE-RESTORE-CONFIGURATION-CONTRACT.md",
+      "sha256": "8f966181a3b38b9bd66a27992a987988f10e016ad0044883f36ee806afd2bbb0",
+      "bytes": 10906
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/CURRENT-PARENT-CUSTODY-COMPONENT-CONTRACT.md",
+      "sha256": "054c367b5c659ffe81749ee7c2d1f0b6346037514323abea5353132f9dbf1941",
+      "bytes": 15167
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/HISTORICAL-REPLAY-DECISION.md",
+      "sha256": "944ac883cc3eb87daa40ddfaad11222644f24deb421346aa7dab37253e509474",
+      "bytes": 3868
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r0-collection/collection-result.json",
+      "sha256": "dd2a6e0a5173b2df6fc955307d3d0ec81b4837e28baeefc3f59bdf03220ecf11",
+      "bytes": 829
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r0-collection/collection.log",
+      "sha256": "70be669b688c9b1e8b41d57bd368a198bccd6a6c428b408c505785b4d2daace4",
+      "bytes": 11976
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r0-prerequisite/prerequisite-result.json",
+      "sha256": "ca5c701f325efcc73439bea20986cd76c582c701540a196cdb0806d0534dbe95",
+      "bytes": 1193
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r0-prerequisite/prerequisite.log",
+      "sha256": "db4f4a42664fa453973a586bc5da7effbd83ef62c5cde8f3305670054306ea7a",
+      "bytes": 17544
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r1-collection/collection-result.json",
+      "sha256": "f3b69318c31ce462240cd04255476263be24ca36a9c7869736bdbf117719d68e",
+      "bytes": 828
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r1-collection/collection.log",
+      "sha256": "39d518ebc52e8d1dae98a803eda1c0ff0d144ee6224f2b2c07777f436b33e1f9",
+      "bytes": 15332
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r1-focused-release/focused-release-result.json",
+      "sha256": "47e269d669aef11401ba226891afc028146cceeb6d45732c2d44b43b6d1f6c7b",
+      "bytes": 1042
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r1-focused-release/focused-release.log",
+      "sha256": "40074e06c190d0144a79e7b9f13cf5d5b55e6b7235f5665021e27f403033d9f3",
+      "bytes": 2230
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r1-owned/owned-result.json",
+      "sha256": "ab8a7d9c7b35bddf981fa7549b5834699ad7aead05ee2766f0a03491dd094a64",
+      "bytes": 930
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r1-owned/owned.log",
+      "sha256": "182c98ca83995262bc3ba4103d5ae3568361d143bbd71475f38a08d179f5ac9d",
+      "bytes": 307145
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r1-prerequisite/prerequisite-result.json",
+      "sha256": "21e22e4c3fee7076626d0b4f18f264d2e533b8b81b61ea74118cb6aef488baa5",
+      "bytes": 1098
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r1-prerequisite/prerequisite.log",
+      "sha256": "2ddfb96fa707b9a2f9cd6f12354c149bb7b25935834b1eb9f20f8d5a7b97a951",
+      "bytes": 7646
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r2-collection/collection-result.json",
+      "sha256": "d0e2a9b2741751528dd74cbc034d1637cacdd160fd72f3c0f3921c89f41dcd60",
+      "bytes": 829
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r2-collection/collection.log",
+      "sha256": "fa53aeca6f9c60adbc6f388f68f9c9a983e24c6fca452c738d7d56e4cc30f439",
+      "bytes": 15725
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r2-focused-witness/focused-witness-result.json",
+      "sha256": "f48ab103197f185625ae73e6252992d5991b023a859bb9fac8b5dbfaff8fa1f8",
+      "bytes": 1030
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r2-focused-witness/focused-witness.log",
+      "sha256": "f46c59e73ce1f989523bb3b5becd43fc4a9ccdbc99ff5a77937700649ccfd726",
+      "bytes": 2230
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r2-owned/owned-result.json",
+      "sha256": "d5f1b9827fd5b8c953dcf39e2578273e7b5f9ebf9714d19ba0798aa111b5607f",
+      "bytes": 931
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r2-owned/owned.log",
+      "sha256": "b9120df00355e02c85c877f597896b743e7c46602c0599ccf99ce54d6eaa3a9d",
+      "bytes": 287825
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r2-prerequisite/prerequisite-result.json",
+      "sha256": "8296b9bb0ec8f4e5f282345eae979e27262c2b575f160627e7febdf2e75816d2",
+      "bytes": 1042
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r2-prerequisite/prerequisite.log",
+      "sha256": "73e44fd14991d9da60f2ad795f1b6c00ad9c757342e63ac6bd07176b9d90985b",
+      "bytes": 2231
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r3-collection/collection-result.json",
+      "sha256": "321be8fbba8db6d51e91d76e65678942e5352268775d961919c2c22f0997e2b0",
+      "bytes": 828
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r3-collection/collection.log",
+      "sha256": "3ad2ae5fa0ed8d8040ba3019bf242be48dd89829adbcf65bda438cdef13c7d5d",
+      "bytes": 15725
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r3-focused-conversion/focused-conversion-result.json",
+      "sha256": "00170138ef8ded8dfb73f9c9871057747a994ecd6978a06735b6945f66f0534d",
+      "bytes": 1052
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r3-focused-conversion/focused-conversion.log",
+      "sha256": "80821479bdc68584f65bfea2612e700b772571119e53ca8300ea1a06d7af8286",
+      "bytes": 10558
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r3-prerequisite/prerequisite-result.json",
+      "sha256": "088984754de82416708f499a23050373e81f7f848991164f38ef61fdf7e09697",
+      "bytes": 1042
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r3-prerequisite/prerequisite.log",
+      "sha256": "6b5696430626c68dc8a88ad216b8946d76fcc685c876eb48dacdcc3282b88a02",
+      "bytes": 2231
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-boundary-red/boundary-red-result.json",
+      "sha256": "2101905b2fea8cdfa84b81a8d27f7a9a95a4d0cd35b632b2a4f6e63d8e5fd40c",
+      "bytes": 1014
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-boundary-red/boundary-red.log",
+      "sha256": "36348dc1713101e9679aae57f3457379781fbabda20a2e5a7da0ee11b6308a67",
+      "bytes": 10116
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-collection/collection-result.json",
+      "sha256": "615d0243cea26eea3f63346c9c0b628261b7a2e579eefc4c4170cccd04e2a8f0",
+      "bytes": 828
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-collection/collection.log",
+      "sha256": "f4e1eb9d66776c7d12aef0ea3b2f4bebdab35748e9cdfe0db5d47a786f81e7cc",
+      "bytes": 15998
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-guards/black-result.json",
+      "sha256": "b2f8540d00ae54f645c87aa5cb41fb09fb7b923f3c7bac4da91794531a0b0110",
+      "bytes": 704
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-guards/black.log",
+      "sha256": "58cf602a668e792fe6505f9c6e9272c5e0bc1cede053b8afbbbb64498f3c99f1",
+      "bytes": 58
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-guards/expression-doc-result.json",
+      "sha256": "e055a5a795ff146c47a7f8195b1d9946b057e9f307cd74b9dec45e5ef40b0956",
+      "bytes": 682
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-guards/expression-doc.log",
+      "sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf",
+      "bytes": 61
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-guards/mypy-result.json",
+      "sha256": "7d9a706830ac4d1da0852c9d41a6b5d6b0991d3ee4c6374d572bc2665619fee8",
+      "bytes": 641
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-guards/mypy.log",
+      "sha256": "d080e551798dc38e1f15d239a5e14eb5c54470e3e88431597687ef2f9fe4242b",
+      "bytes": 2110
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-guards/no-defaults-diagnostic.log",
+      "sha256": "2ebf2c47d03d0f94e94b032f1b963302bc4f079d37ac8d0971b4ebe33a6df06f",
+      "bytes": 67527
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-guards/no-defaults-result.json",
+      "sha256": "a1d9b46e610c9b534a95e9b8e5c0a900a3c610ed899758fe9ca46e61662a28d6",
+      "bytes": 775
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-guards/no-defaults.log",
+      "sha256": "205a9d0458035c25531006eaf4e2ba99c45cb0512e658d0d4037b21ec9900790",
+      "bytes": 357
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-guards/ruff-result.json",
+      "sha256": "ab434f8d5ac113e3746e0fca662a3f2c511638d8e9af20eab54c9032de011455",
+      "bytes": 644
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r4-guards/ruff.log",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "bytes": 19
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r5-collection/collection-result.json",
+      "sha256": "e2e4f1b200add4d70b64c7f4e3af828f821d7f14ac72d9e65f66787074ac5b29",
+      "bytes": 828
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r5-collection/collection.log",
+      "sha256": "6de217615f2179c045b254a30c3440f113247f345de83a4f551a7d4d4144bdf3",
+      "bytes": 15998
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r5-focused-fixes/focused-fixes-result.json",
+      "sha256": "2608b43f9d3c5634cbcdb1837d5d3ce3f0f49c366d9e8a0c6a58d5b4e8fee97f",
+      "bytes": 1150
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave29-r5-focused-fixes/focused-fixes.log",
+      "sha256": "d481b0e2d3995148b8569f14cf77f24502d5c3de4c92dd3a7e4094a389f6a0d6",
+      "bytes": 7724
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-collection/collection-result.json",
+      "sha256": "cb14befcd7131c774886e265ca92a33da485f0a59d0befd292a37de51518bc61",
+      "bytes": 830
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-collection/collection.log",
+      "sha256": "5978808e96b8a019aef9a930f01acf76684076e3132824ebcd51be9d54443fe0",
+      "bytes": 2445
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-guards/black-result.json",
+      "sha256": "998156eb4d4eec300968cc72226743354ff28625a0bd7ae601a9729d6a1e92b4",
+      "bytes": 704
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-guards/black.log",
+      "sha256": "248b0c655dea5f2f36c38d7dc50acc8fd0e37bb2154d60a314292a69023dec03",
+      "bytes": 58
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-guards/expression-doc-result.json",
+      "sha256": "296e2516e7f6c74673b8032e4d00500f72a55735903e9f7c4f770fb26959cf3e",
+      "bytes": 682
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-guards/expression-doc.log",
+      "sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf",
+      "bytes": 61
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-guards/mypy-result.json",
+      "sha256": "5024280f4c94ab7448459b0751da404fa0f0c552a1cf722346ddcea92485356c",
+      "bytes": 641
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-guards/mypy.log",
+      "sha256": "d080e551798dc38e1f15d239a5e14eb5c54470e3e88431597687ef2f9fe4242b",
+      "bytes": 2110
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-guards/no-defaults-result.json",
+      "sha256": "d57f6413db295c32fc108e332a12d1aa6383ac5f27c293dfaf7027114ad496aa",
+      "bytes": 776
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-guards/no-defaults.log",
+      "sha256": "74886bd95538c15502227e3bd55654a2a499de9e9539fcdfca7d1d12926d11c8",
+      "bytes": 233
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-guards/ruff-result.json",
+      "sha256": "5bbdf8c05504c0d7a5417f785b1ac5d96f1c36727ee0dcb8c043fabc9d4cc301",
+      "bytes": 645
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-guards/ruff.log",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "bytes": 19
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-owned/owned-result.json",
+      "sha256": "fe9e5043c9302b7389451efd4cf00a1aa8bbcca0aa0b7eea9fe4a4d5c4cfdf9a",
+      "bytes": 933
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-owned/owned.log",
+      "sha256": "b032a802c39a28cfdc210d9dfe633b78676080c2d03a6ed33228902827b19f4b",
+      "bytes": 25318
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-prerequisite/prerequisite-result.json",
+      "sha256": "39edd1aab8ec55fa8eb765528e4af615b0e2e60ff3e6d3d8e2a8d3692a040a29",
+      "bytes": 1027
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r0-prerequisite/prerequisite.log",
+      "sha256": "823686d174cee11dc61df86b075a97ffd53a396be405c84dbb1a45f36aa4b16f",
+      "bytes": 1656
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-collection/collection-result.json",
+      "sha256": "4a491a5d57926cf6b2a12cfd49af8f6c91eabccf10692f026b7029c345b61be3",
+      "bytes": 830
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-collection/collection.log",
+      "sha256": "34a9143c299af258846ef750a3d8b52ab02e75985e58fca9db7d6cd6955b9c1d",
+      "bytes": 2445
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-independent/independent-result.json",
+      "sha256": "89c039578707ded287851990080f6461902a7b2119b11cfac7f90040aed07176",
+      "bytes": 956
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-independent/independent.log",
+      "sha256": "fbcf80b464eacbf3821ce1bd12142472867fc9c216475c1d6ab18f16b67f1120",
+      "bytes": 1368
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-collection/main-collection-result.json",
+      "sha256": "91bca3412e8f75be821e4fc116ad6fb0ea009d12d8e4d3ab3421e72540fa36e5",
+      "bytes": 843
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-collection/main-collection.log",
+      "sha256": "7b54974ce1036c2fc84fe2015dddaec8917be9f3e2d3c56708fc3bf60fa25ba5",
+      "bytes": 15998
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-covering/main-covering-result.json",
+      "sha256": "62555bcb665932a64aca071e7878438ca402b3dcc7a2681b63c973bed5b062bc",
+      "bytes": 1425
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-covering/main-covering.log",
+      "sha256": "d8d8ec9eb4baad0b4a2271899969cd772b9c94bfd1cf1456408e80f6dd8061b0",
+      "bytes": 9700
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-focused/main-focused-result.json",
+      "sha256": "7f6e3542e584c8bf58ac29ad09c8c516448691c82b4e6b3ccc3e06040a7fb95c",
+      "bytes": 1146
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-focused/main-focused.log",
+      "sha256": "aa75def0f8a675711e183173eddf3aedb99e691f1d0b98908129b78a5136ab9c",
+      "bytes": 1943
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-focused-conversion/main-focused-conversion-result.json",
+      "sha256": "52658592eef8b3d74bf8168d2e36eb1259ef337d5b891c2c0c25dd037aee9d30",
+      "bytes": 1074
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-focused-conversion/main-focused-conversion.log",
+      "sha256": "cd89648b9515ba580cd0ce7c7b795f8a7c9d87c5d382a44fcdd2b640f8cb3eaf",
+      "bytes": 2231
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-guards/black-result.json",
+      "sha256": "dd2744e5d62292edd2e24eeb0d604a8d4392beb7f6018ec0c3b46cbe0ad51792",
+      "bytes": 709
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-guards/black.log",
+      "sha256": "248b0c655dea5f2f36c38d7dc50acc8fd0e37bb2154d60a314292a69023dec03",
+      "bytes": 58
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-guards/expression-doc-result.json",
+      "sha256": "218b342ce0ea7cd71a874904865d97f5e16e9aea0f185fb356a0d5efea34fd81",
+      "bytes": 686
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-guards/expression-doc.log",
+      "sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf",
+      "bytes": 61
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-guards/mypy-result.json",
+      "sha256": "7832b7b34edaddc8e44831cd3b1950e7c803538446f4ccccd433036601b12aa3",
+      "bytes": 645
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-guards/mypy.log",
+      "sha256": "d080e551798dc38e1f15d239a5e14eb5c54470e3e88431597687ef2f9fe4242b",
+      "bytes": 2110
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-guards/no-defaults-result.json",
+      "sha256": "5e9eebf4c483569adfdf54c6adcf1fe431886a56300d31a2a3fa919abcec1580",
+      "bytes": 780
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-guards/no-defaults.log",
+      "sha256": "74886bd95538c15502227e3bd55654a2a499de9e9539fcdfca7d1d12926d11c8",
+      "bytes": 233
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-guards/ruff-result.json",
+      "sha256": "bd3064ba25467a17006eb0ad2948dfe8c4afc021c5c7ef953b22bf4b8343bb54",
+      "bytes": 650
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-guards/ruff.log",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "bytes": 19
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-independent/main-independent-result.json",
+      "sha256": "a7afcf4051f7d513007f161e2fc5414ef12b1a65f8bade8ebb6a207ebdf90fb8",
+      "bytes": 973
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-independent/main-independent.log",
+      "sha256": "2012cb98e9ba890b74bde0e95b119ef03c3b76539ef7deb6093678c54ee2e458",
+      "bytes": 1529
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-owned/main-owned-result.json",
+      "sha256": "7de3ab544d6ebf16bec787668f0a9da3cbe99ef2d041a4d107503fb12f9ebae3",
+      "bytes": 950
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-main-owned/main-owned.log",
+      "sha256": "05f3cdedab69e18dc1972b1560c9be36de9990e6562f0fb166ac2972a587e0cf",
+      "bytes": 1818
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-owned/owned-result.json",
+      "sha256": "e2eff5f8b5078977c9980531a2f5b34523a6924a4e1ed18126d65c16da584695",
+      "bytes": 933
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave31-r1-owned/owned.log",
+      "sha256": "b911c6d2c3501a5e7c8cc559d2ff35bfd1049a2b92572c2036a7e71bd744357f",
+      "bytes": 1657
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-collection/collection-result.json",
+      "sha256": "45e53d191a1333025ad9f562129de71afca471c9f8c60cc8f996aa73f469380c",
+      "bytes": 823
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-collection/collection.log",
+      "sha256": "fcadec4fe60a85079fc6f18710926843e016bbf79d129cacfe89d8203384a921",
+      "bytes": 3590
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-focused/focused-result.json",
+      "sha256": "524a9f6d92d37a560a6010b92d8ff3896f19b805078ddfeb9b6711c276f1e0d7",
+      "bytes": 1041
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-focused/focused.log",
+      "sha256": "d6bd4940aa1f4275eb4ea5fcc9b23b8b1bd8591f4defb6da38ac92214f6c21e2",
+      "bytes": 1656
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/black-result.json",
+      "sha256": "ea627c529cb4434b18a6fe05baed869ea43cb924fa3f52677003e2ca1be7331e",
+      "bytes": 704
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/black.log",
+      "sha256": "248b0c655dea5f2f36c38d7dc50acc8fd0e37bb2154d60a314292a69023dec03",
+      "bytes": 58
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/expression-doc-result.json",
+      "sha256": "9187e0fc5c75738d8ec93d53af2b18dc869f4e67bbc3e35e15077272b1246170",
+      "bytes": 681
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/expression-doc.log",
+      "sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf",
+      "bytes": 61
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/mypy-result.json",
+      "sha256": "53c41f353ec7ebfa49173a6a584ee01b93a3a19af4d9043d026f8c8798d423d4",
+      "bytes": 639
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/mypy.log",
+      "sha256": "d080e551798dc38e1f15d239a5e14eb5c54470e3e88431597687ef2f9fe4242b",
+      "bytes": 2110
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/no-defaults-result.json",
+      "sha256": "a24190cee731db5914f359dd5bb03cb2ad26b9191f6f3d5a24b37a9ceb76c176",
+      "bytes": 776
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/no-defaults.log",
+      "sha256": "74886bd95538c15502227e3bd55654a2a499de9e9539fcdfca7d1d12926d11c8",
+      "bytes": 233
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/ruff-result.json",
+      "sha256": "c8bb74982768e807ba2882f657a4e99ccfb5599f005f501314b687628c83ee74",
+      "bytes": 645
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-guards/ruff.log",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "bytes": 19
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent/independent-result.json",
+      "sha256": "471d495f191441749eed8322e822d9b0f3b80d58de8626c129abe35f7a29b56f",
+      "bytes": 950
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-independent/independent.log",
+      "sha256": "a0b68391abc1d01658d38bcc3683e305f4e496275ee3affc3b3bac0c9893d364",
+      "bytes": 11928
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned-result.json",
+      "sha256": "6aeef330655afb98bf99ccfe48f3e16af612f9b641e1a6004adea7bf30845742",
+      "bytes": 926
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r0-owned/owned.log",
+      "sha256": "64248f18a22a0b5954743ce2adf7b4bee9827dba4a57a6c791a12a3a4a66262b",
+      "bytes": 12217
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-coherent/coherent-result.json",
+      "sha256": "4ca6e96c8ec99a91a617c24c5aa264f30fadc1667dc9259881978084794c3b86",
+      "bytes": 1547
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-coherent/coherent.log",
+      "sha256": "72c3916ada96edc9f10b50971305d48c3dceec1368f4bfb71de71f2838864966",
+      "bytes": 2985
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-coherent-collection/coherent-collection-result.json",
+      "sha256": "922a65860ab480002e6988b0cd2019df50ba346706e755c8692429c7acd1118e",
+      "bytes": 1460
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-coherent-collection/coherent-collection.log",
+      "sha256": "a298adc609d43738e3a8071d044eec5499f883095c5bbe23f9f7373a2ac519f6",
+      "bytes": 88186
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-collection/collection-result.json",
+      "sha256": "98c5d3d393a65873978edc1bbce004d80068b1c129edcf31242e25b677646687",
+      "bytes": 824
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-collection/collection.log",
+      "sha256": "1f807535899b9dd8f98e3abd3df84e60e19ed7839056c85e8d86f322d09d585e",
+      "bytes": 3590
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-focused/focused-result.json",
+      "sha256": "2ac8e6825803b9776747323c48806c76ae8a3cd04c127f2df6e87d5a0dbf5a2a",
+      "bytes": 1081
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-focused/focused.log",
+      "sha256": "2e8111aab98613facce3ec4a0fc3525cf72441d5faf9f45dbf1a8b02ede17895",
+      "bytes": 1656
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-guards/black-result.json",
+      "sha256": "428c8a62a6a281cd8102d9949ab4e1f2962ae2fa66b4e40bd9b13061698142c0",
+      "bytes": 704
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-guards/black.log",
+      "sha256": "248b0c655dea5f2f36c38d7dc50acc8fd0e37bb2154d60a314292a69023dec03",
+      "bytes": 58
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-guards/expression-doc-result.json",
+      "sha256": "0f4f29339e3a44cfde9a8fdb4781d5f9e05871c92a0a4caa599a2eed5c8c1918",
+      "bytes": 681
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-guards/expression-doc.log",
+      "sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf",
+      "bytes": 61
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-guards/mypy-result.json",
+      "sha256": "7a03bb375847ccef5375b4f116891c8f6518bacf81141af3f3660782f072f95e",
+      "bytes": 641
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-guards/mypy.log",
+      "sha256": "d080e551798dc38e1f15d239a5e14eb5c54470e3e88431597687ef2f9fe4242b",
+      "bytes": 2110
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-guards/no-defaults-result.json",
+      "sha256": "871bcd760f3acf5a745121181f0ad6f75cd91fa069911391c4b44e6af335347b",
+      "bytes": 775
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-guards/no-defaults.log",
+      "sha256": "74886bd95538c15502227e3bd55654a2a499de9e9539fcdfca7d1d12926d11c8",
+      "bytes": 233
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-guards/ruff-result.json",
+      "sha256": "d3da8d2dcd72b2bf8392120e55f52711ccff2b88399cc9090e8875d3f856e874",
+      "bytes": 645
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-guards/ruff.log",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "bytes": 19
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-independent/independent-result.json",
+      "sha256": "2906567266845c9f9cb231c9cba44cf7f2440dbcf7acf010b098090fb05a1d3c",
+      "bytes": 949
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-independent/independent.log",
+      "sha256": "5879a557827ff9c7c571b7da17d0012e49c150e95684dbf29f396c3b52d6f5f5",
+      "bytes": 1368
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-owned/owned-result.json",
+      "sha256": "e7431f27c60b4871a8cd8ea44c192193746142536895b7564b6a33371fe8158b",
+      "bytes": 926
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/qualification/wave32-r1-owned/owned.log",
+      "sha256": "113fcba25036a09f35e8d3aa114ed1f9f3113564d66b7c68b4274a93900062f3",
+      "bytes": 1657
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/BAC-TRACKING-BRIEF.md",
+      "sha256": "a4a3bfab71d3e5917f08fb285ad596d41c211c5a6eee709fd756afddede377f2",
+      "bytes": 3983
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/BAC-TRACKING-DRAFT.md",
+      "sha256": "8ef8cdc9ce97dc85d64d67ad25b7dc790000beed51d0c578620076fcab157887",
+      "bytes": 11651
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-ABI-PROPOSAL.md",
+      "sha256": "f749261e772840f7045a5a477e584f8269d1f49ccd96e7d8bd5b51b84fcf36e0",
+      "bytes": 25071
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-SOURCE-VERIFIED-DISPOSABLE-RNG-API.md",
+      "sha256": "83dbee546ed7fff007036f6f627faaa14436abd07209fa44f4029cbd393454ac",
+      "bytes": 2952
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-SOURCE-VERIFIED-ORDERED-NATIVE-CODEC-GAP.md",
+      "sha256": "c8ecc4196bcc378c4b7354d940946ad454e3c3f37a93a963a8ea6911f178fd75",
+      "bytes": 2764
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-SOURCE-VERIFIED-OWNED-CALL-WITNESSES.md",
+      "sha256": "f90e66ba7fc4a7e6f01eb5ebbc0e22ad61794f31908d6c01450925b594a31dbe",
+      "bytes": 2627
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-SOURCE-VERIFIED-PRIVATE-INITIAL-POSITION.md",
+      "sha256": "3a6799245d843e5ca2c659d00bf1d115c0e1558417df30df039a573d9c7f62e9",
+      "bytes": 1303
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-SOURCE-VERIFIED-REPLAY-HC-API.md",
+      "sha256": "aefbdb4a50d8c7a22cbc222727571c3c79f40bbcd021e070eccd131e2ebd6500",
+      "bytes": 5070
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-SOURCE-VERIFIED-RND-OFFSET-API.md",
+      "sha256": "e9a1cc989fcd86fa856ec34302b8dcd28237ae247c4bd915ae3a7feaea719ce0",
+      "bytes": 3551
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-actual-implementation-brief.md",
+      "sha256": "5c5b6b1bd82fdecab0738e5d4d2ed266b10079b1c2f486018e6908e4902b7ab1",
+      "bytes": 4053
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-actual-implementation-report.md",
+      "sha256": "14ca3245323d6ebeb4db251c680beb488b2ab731c8e3f81035239ee341c2792d",
+      "bytes": 15853
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-actual-review-brief.md",
+      "sha256": "1b080efe56e6fcebc210a7125266cff47eebd19de3148286f66db689ccaa4c4c",
+      "bytes": 3443
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-actual-review-fix1.md",
+      "sha256": "499bf1064e7ab40d11164b9287e50bfb289681afc1eff8ce0e46a314741a1d25",
+      "bytes": 20070
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-actual-review.md",
+      "sha256": "11bc60cfd8c2e851868f18644919eceeeaafdba641e5e093216b3146d6634aff",
+      "bytes": 18557
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-authored-review-fix1.md",
+      "sha256": "67f09c7414a3be29180e43cd283f3d45f4ad507d03ae820c2614d1d882877c3a",
+      "bytes": 12208
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-authored-review-fix2.md",
+      "sha256": "147f5a54dd67d18112b50db87ddcfd3a46ea752b164e38ffaa9976685536c048",
+      "bytes": 6430
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-authored-review.md",
+      "sha256": "0d1a73a7d014adc54f0a342f70ba1aca6dbbe782358436a4a42540af6f501d56",
+      "bytes": 9781
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-brief.md",
+      "sha256": "9ccddcaf9048b1fb81d42962cd8b98c22026c0d902a04e0dea217b096f1190c6",
+      "bytes": 7342
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-design-review.md",
+      "sha256": "fd5c0ea80bc5b47bc6c788e0b606c74080b3f2268069df817ec29492ff2eaa50",
+      "bytes": 7848
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-original-task.md",
+      "sha256": "2fd24cf575eec5db547736eeaa9f573734693cc9d6ac772954ed3cb1ead70f5b",
+      "bytes": 1432
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-owner-fixture-brief.md",
+      "sha256": "9104427a2ebcb69492b046eb55d1222fcf3a08c902fd8f4550f2552af4901b8d",
+      "bytes": 2864
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-owner-fixture-report.md",
+      "sha256": "6f8efee558e7e2552e467723713813138aadd56e70db54f522d3cd5537d672ac",
+      "bytes": 8761
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-report.md",
+      "sha256": "96464c2789d0a3d19a3c6fd0b75e8694b949eefa3dd75c3f32b16a0841da0a08",
+      "bytes": 23094
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave29-preparation/PW07-review-brief.md",
+      "sha256": "cd31802555a38bc08a0b3825af1f806c44adcc24a9554e41164ca255bb4d3040",
+      "bytes": 2022
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave30-preparation/T18d-original-task.md",
+      "sha256": "8f441e8a3dcb89ccb6b3b55f62bc920088f1b7d3fbd19049999657ed9863829a",
+      "bytes": 1727
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave30-preparation/T18d-readiness-brief.md",
+      "sha256": "d158a06ee073638dc22e503a391cf32faca880b321cf355e8d31167511ed1d83",
+      "bytes": 3752
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave30-preparation/T18d-readiness-report.md",
+      "sha256": "0075807d74633894286b02be01292aedb72566ccabc31ac48f6c5a2f7700b432",
+      "bytes": 27431
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave31-preparation/OWNED-NATIVE-METADATA-BRIEF.md",
+      "sha256": "06bc681e233c909ca15db80591dab9f4c86c7e07d27b2efa70584e2585b96289",
+      "bytes": 5205
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave31-preparation/OWNED-NATIVE-METADATA-QUALIFIED-API.md",
+      "sha256": "77cd591719c6a9b28c631368eede1320279156f6d85f8f161f34f6371cf7cd23",
+      "bytes": 2313
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave31-preparation/OWNED-NATIVE-METADATA-REPORT.md",
+      "sha256": "6f2aa2e9cf757a4012eb4eb68d43765afc729ed2b577816f19e027231535fb95",
+      "bytes": 7943
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave31-preparation/OWNED-NATIVE-METADATA-REVIEW.md",
+      "sha256": "4e1e894321fc4048ba0aaad150a1479d8157312715cff45da406955e78fc3b2c",
+      "bytes": 11702
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave32-preparation/CURRENT-CURIOSITY-BANK-CONTRACT.md",
+      "sha256": "0e8e73ceeecbbcf1c4445ff063716b40edb53029d12637bb48ecdac09d4b8816",
+      "bytes": 17476
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave32-preparation/CURRENT-CURIOSITY-CHECKPOINT-CONTRACT.md",
+      "sha256": "c88a786674c4001ad121ba809c47eaa8cac1d19f640ec51eeb644745cd38c7a2",
+      "bytes": 19285
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave32-preparation/OWNER-REFERENCE-FIXTURE-BRIEF.md",
+      "sha256": "5ac4a4b09b25a765fa444e626c024ef038d95f4ec7bfbd561434d6d654bdac7c",
+      "bytes": 3807
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave32-preparation/OWNER-REFERENCE-FIXTURE-REPORT.md",
+      "sha256": "c776403f349af890d2b431e5ed45b2c4137d4b260b2d5fcbd9b17b2279aa41d4",
+      "bytes": 7881
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave32-preparation/OWNER-REFERENCE-FIXTURE-REVIEW.md",
+      "sha256": "bfd9324f8c021e586e962992b64db3224a23158f86de85c7eaced10c1d53646c",
+      "bytes": 10805
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave32-preparation/PW07-CONTRACT-DOC-BRIEF.md",
+      "sha256": "1ef7e489f4eefe8ec46045e9c5260c3ab8396234b3b385cac0cb0d6647995922",
+      "bytes": 4766
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave32-preparation/PW07-CONTRACT-DOC-REPORT.md",
+      "sha256": "3ade504b2dfb9d9e8f9be0717a97ee6f737bfcfcfcafe2960cb99f9caca8ca0e",
+      "bytes": 5542
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01/wave32-preparation/PW07-CONTRACT-DOC-TRUTH-REVIEW.md",
+      "sha256": "e18f0da8337704f247aec3201e7b2829447b906e6c748912306ebbf8936ac45f",
+      "bytes": 11791
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave32-wip-01.json",
+      "sha256": "73e8813a1754ba42c00913c062f01640b527f1a10933a9cae28b20eaa0b526ff",
+      "bytes": 394920
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW07.md",
+      "sha256": "674918417b7a396ba233a74df1033ba18b47a29745417d0639f8515349b65b33",
+      "bytes": 29128
+    }
+  ],
+  "owner_and_reviewer": "CP+BANK+test_pw_scope_conversion = 4529 lines, 471 remaining including new probes. Use source-verified supplier receipts for exploration_policy, WS and HC. Historical four-slot implementation scope now 6038. Original five now 6609.",
+  "supplier_route": "Separate parent transport worker/reviewer may inspect vectorized.py and restore_attempt.py = 4163 lines, leaving 837 lines and 3 slots. Separate operational harness using the known actual DemoRunner fixture, test_pw_local_service.py + demo/runner.py = 2920 lines, with up to 2080 lines for its own probe/additional source. Do not merge source inventories for a single worker.",
+  "operational_gate": "ef600 population.prepare_checkpoint_state has an initialization parameter and dispatches to exploration.prepare_private_initialization. Bound runtime APIs require parent custody. DemoRunner source contains no named initialization selection. No verified top-level runner conversion invocation established by this metadata. Prove a current authorized parent path, both policies, same active replay bytes, post-conversion private learning, and unmodified original source resuming real shared learning. Ordinary PW06 private resume or exercising component conversion beside independently reconstructed Q/replay does not prove combined behavior. If only runtime/BANK conversion is callable, flag missing real integration; do not fabricate an envelope or add old-format adapters. Current shared\u2192private is explicit supported operation. Historical maskless archive access only; no backwards-compatibility runtime modes.",
+  "pw06_parent_supplier": {
+    "path": "/home/john/hamlet/runs/pw06-parent-vu_nyzjs/capsule.json",
+    "sha256": "81e10332b1039ca45ca8b07ecb32f88a663a0782d0c5b4f0c4012a782d5e0be6",
+    "bytes": 55373
+  }
+}

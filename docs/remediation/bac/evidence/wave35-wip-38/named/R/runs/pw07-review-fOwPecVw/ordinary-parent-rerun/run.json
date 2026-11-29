@@ -1,0 +1,30 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-B",
+    "-c",
+    "import pathlib, sys, townlet; path=pathlib.Path(townlet.__file__).resolve(); print('townlet import:', path, flush=True); assert path.is_relative_to(pathlib.Path.cwd() / 'src'); import pytest; raise SystemExit(pytest.main(sys.argv[1:]))",
+    "-c",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/pyproject.toml",
+    "--rootdir",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+    "--import-mode=importlib",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-q",
+    "--basetemp=/tmp/pw07-review-ordinary-tey2w045/pytest",
+    "--junitxml=/home/john/hamlet/runs/pw07-review-fOwPecVw/ordinary-parent-rerun/result.xml",
+    "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/test_parent_route.py"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "returncode": 1,
+  "env": {
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source:/home/john/hamlet/runs/pw07-parent-EsOpWsb3",
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PW05_TRACE": "/home/john/hamlet/runs/pw07-review-fOwPecVw/ordinary-parent-rerun"
+  }
+}

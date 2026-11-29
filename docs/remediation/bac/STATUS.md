@@ -2,7 +2,7 @@
 
 ## Current recovery status
 
-BAC recovery is active on Nyx. PW06 is qualified. Of the 66 original packages, 32 are qualified and 34 remain. All 60 acceptance cases passed within the 147-case focused selection. The owner recorded 689 consumer passes and seven conditional skips. Independent review repeated four real parent runner profiles. Captured replay grew from 12 to 18 rows, with each world's admissions advancing from 6 to 9 and Adam from step 1 to 2. Deliberately dropping gradient installation produced the expected failure. Counts across selections overlap. [WIP37 checkpoint](evidence/wave35-wip-37.json) · [Evidence index](EVIDENCE-INDEX.md)
+BAC recovery is active on Nyx. PW07 is qualified. Of the 66 original packages, 33 are qualified and 33 remain. PW07 passed all 60 required cases, within 153 focused cases. Six numeric cases proved real private updates and correct inherited versus new work. The clone-diversion mutant failed the expected clone tests. Separate ordinary shared continuation reproduced uninterrupted population and native state with Q steps advancing from 4 to 7. Counts across selections overlap. [WIP38 checkpoint](evidence/wave35-wip-38.json) · [Evidence index](EVIDENCE-INDEX.md)
 
 ## Historical November handoff
 

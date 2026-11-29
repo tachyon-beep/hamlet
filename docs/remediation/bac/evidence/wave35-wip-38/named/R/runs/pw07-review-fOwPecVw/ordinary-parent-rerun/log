@@ -1,0 +1,82 @@
+townlet import: /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/__init__.py
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 1 item
+
+. F                                                                      [100%]
+
+=================================== FAILURES ===================================
+_______________________ test_ordinary_runner_boundaries ________________________
+
+tmp_path = PosixPath('/tmp/pw07-review-ordinary-tey2w045/pytest/test_ordinary_runner_boundarie0')
+
+    def test_ordinary_runner_boundaries(tmp_path):
+        roster = WorldRosterDeclaration(("conversion-world-A", "conversion-world-B"))
+        shared = authored_pack(tmp_path / "shared-pack", "shared")
+        private = authored_pack(tmp_path / "private-pack", "per_world")
+        donor, sibling, receiver = (tmp_path / name for name in ("source", "shared-resume", "private-ordinary"))
+        record = {}
+        for callable_ in (DemoRunner, DemoRunner.load_checkpoint, restore_native_training_boundary):
+            parameters = inspect.signature(callable_).parameters
+            assert "initialization" not in parameters, callable_
+            record[callable_.__qualname__] = list(parameters)
+        with launch(shared, donor, roster) as runner:
+            runner.run()
+        source_digest = digest(checkpoint(donor))
+        saved, expected = read(donor, 2), read(donor, 3)
+        copy_checkpoint(donor, receiver)
+        with launch(private, receiver, roster) as runner:
+            with pytest.raises(ValueError) as failure:
+                runner.run()
+            assert runner.current_episode < 2
+        record["private_ordinary_rejection"] = "".join(
+            traceback.format_exception(type(failure.value), failure.value, failure.value.__traceback__)
+        )
+        assert not checkpoint(receiver, 3).exists()
+        assert digest(checkpoint(receiver)) == source_digest == digest(checkpoint(donor))
+        copy_checkpoint(donor, sibling)
+        with launch(shared, sibling, roster) as runner:
+            runner.run()
+        actual = read(sibling, 3)
+        for key in (
+            "population_state", "curriculum_state", "affordance_layout", "vfs_persistent_state",
+            "vfs_random_state", "native_boundary", "agent_ids", "epsilon", "completed_live_agent_steps",
+        ):
+            _equal(expected[key], actual[key])
+        before, after = (p["population_state"] for p in (saved, actual))
+        assert after["training_step_counter"] > before["training_step_counter"] > 0
+        native_before, native_after = (p["exploration_state"]["bank"]["shared_backend"]["native"] for p in (before, after))
+        _learned(native_before, native_after)
+        record.update(
+            source_sha256=source_digest, q_step_before=before["training_step_counter"],
+            q_step_after=after["training_step_counter"],
+            shared_pending_rows=len(_service_state(native_before)["pending_observations"]),
+        )
+>       (Path(os.environ["RECEIPT"]).parent / "ordinary-boundary.json").write_text(json.dumps(record, indent=2) + "\n")
+              ^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/pw07-parent-EsOpWsb3/test_parent_route.py:112: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = environ({'SHELL': '/bin/bash', 'COLORTERM': '', 'FROZEN_SOURCE': '/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-...YTEST_CURRENT_TEST': '::test_ordinary_runner_boundaries (call)', 'TORCHINDUCTOR_CACHE_DIR': '/tmp/torchinductor_john'})
+key = 'RECEIPT'
+
+>   ???
+E   KeyError: 'RECEIPT'
+
+<frozen os>:717: KeyError
+------------------------------ Captured log call -------------------------------
+WARNING  townlet.training.checkpoint_utils:checkpoint_utils.py:891 Loading /tmp/pw07-review-ordinary-tey2w045/pytest/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00002.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
+WARNING  townlet.training.checkpoint_utils:checkpoint_utils.py:891 Loading /tmp/pw07-review-ordinary-tey2w045/pytest/test_ordinary_runner_boundarie0/source/checkpoints/checkpoint_ep00003.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
+WARNING  townlet.training.checkpoint_utils:checkpoint_utils.py:891 Loading /tmp/pw07-review-ordinary-tey2w045/pytest/test_ordinary_runner_boundarie0/private-ordinary/checkpoints/checkpoint_ep00002.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
+WARNING  townlet.training.checkpoint_utils:checkpoint_utils.py:891 Loading /tmp/pw07-review-ordinary-tey2w045/pytest/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00002.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
+WARNING  townlet.training.checkpoint_utils:checkpoint_utils.py:891 Loading /tmp/pw07-review-ordinary-tey2w045/pytest/test_ordinary_runner_boundarie0/shared-resume/checkpoints/checkpoint_ep00003.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
+- generated xml file: /home/john/hamlet/runs/pw07-review-fOwPecVw/ordinary-parent-rerun/result.xml -
+=========================== short test summary info ============================
+FAILED ::test_ordinary_runner_boundaries - KeyError: 'RECEIPT'
+============================== 1 failed in 12.94s ==============================
