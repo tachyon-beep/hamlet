@@ -1,0 +1,81 @@
+{
+  "candidate": {
+    "bytes": 236221,
+    "path": "wave35/r182-candidate.json",
+    "root": "W",
+    "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+  },
+  "contract": {
+    "bytes": 15874,
+    "path": "wave35/WIP35-CHECKPOINT-CONTRACT-v1.json",
+    "root": "W",
+    "sha256": "6b51fa36fd7f2077660febd49c76c52c28ba0aef7839a0bd93cc4a1223a3cda7"
+  },
+  "decision": {
+    "bytes": 1185,
+    "path": "runs/pw03-checkpoint-K9Rbt1hz/package-decision.json",
+    "root": "R",
+    "sha256": "d616357254f37efdd7f4c0c299ff6b98cde7990dddd1523b2c526690c707fff0"
+  },
+  "draft_plan": {
+    "bytes": 329836,
+    "path": "runs/pw03-checkpoint-K9Rbt1hz/WIP35-DRAFT-SELECTION-PLAN-v1.json",
+    "root": "R",
+    "sha256": "7d90e49685cfe64e3becd74f3ca70eeeb9c3ff5d50f0fa055f583b481246771a"
+  },
+  "guarded_at": "2026-11-29T13:36:03.357100+00:00",
+  "navigation": {
+    "EVIDENCE-INDEX.md": "38d54e059bbc893da987df55750f5b28803f2db04f32a6e57a8a09ad9521bc77",
+    "STATUS.md": "480f3d01040ed5111e954a4f778dff41e6db6a405c8a168da9ddf5efc03aa7e6",
+    "checkpoint-chain.json": "e5aa6b88e21a75707aca7a369eeb78056b60cc6b56857a04518971fb1154bb5d"
+  },
+  "primary_counts": {
+    "error": 0,
+    "failure": 0,
+    "passed": 15,
+    "skipped": 0
+  },
+  "review_subject": {
+    "bytes": 155084,
+    "path": "wave35/WIP35-QUALIFICATION-SUBJECT-v1.json",
+    "root": "W",
+    "sha256": "b33ed4a895ad525f2141326bbe479bc81db5feeb2910097c654db508346cff78"
+  },
+  "scope": "R182 frozen product, raw component byte custody, exact primary case inventory and current navigation.",
+  "selected_cpu_suites": {
+    "scope": "Identical ef600 WIP34 broad/standing and six static guards, with original provenance.",
+    "verified_components": [
+      {
+        "inputs": 62,
+        "path": "evidence-management/pw03-owner.json",
+        "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955"
+      },
+      {
+        "inputs": 289,
+        "path": "evidence-management/pw03-historical-r0.json",
+        "tree": "9b9e0fad89d0260866e5e18fbb80bb75e8bc7fc3"
+      },
+      {
+        "inputs": 7,
+        "path": "evidence-management/pw03-historical-r2.json",
+        "tree": "ed02906633ded82430fb3af20c6c8f154fe40d61"
+      },
+      {
+        "inputs": 57,
+        "path": "evidence-management/wip34-ef600-reuse.json",
+        "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955"
+      },
+      {
+        "inputs": 9,
+        "path": "evidence-management/checkout-8734-maintenance.json",
+        "tree": "fbf3721421f8734b315a38fe91f94e93c2f3e9db"
+      },
+      {
+        "inputs": 7,
+        "path": "evidence-management/independent-pw03-package.json",
+        "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955"
+      }
+    ]
+  },
+  "verified_inputs": 455
+}

@@ -1,0 +1,31 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "pw03_probe",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py",
+    "tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py",
+    "tests/test_townlet/regressions/bac/test_pw_local_service.py",
+    "tests/test_townlet/regressions/bac/test_bank_rng_custody.py",
+    "tests/test_townlet/regressions/bac/test_pw_scope_conversion.py",
+    "tests/test_townlet/regressions/bac/test_count_provider.py",
+    "tests/test_townlet/regressions/bac/test_icm_provider.py",
+    "tests/test_townlet/regressions/bac/test_rnd_service.py",
+    "tests/test_townlet/unit/exploration",
+    "tests/test_townlet/integration/test_rnd_loss_tracking.py",
+    "tests/test_townlet/integration/test_intrinsic_exploration.py",
+    "-q",
+    "--junitxml=/home/john/hamlet/runs/pw03-owner-8TJA9QyE/consumers.xml",
+    "--basetemp=/home/john/hamlet/runs/pw03-owner-8TJA9QyE/consumers-tmp"
+  ],
+  "source": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "begin": 1795958875.9161065,
+  "end": 1795959139.4264636,
+  "rc": 0
+}

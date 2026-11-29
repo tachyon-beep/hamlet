@@ -2351,13 +2351,53 @@
         "sha256": "5dcdfd52d0d5e4ea11a0bc8eb182f06d7aef17c15b94d317dc0323c9a30c7c55"
       },
       "publication": "Local evidence record. Remote status recorded separately."
+    },
+    {
+      "id": "wave35-wip-35",
+      "manifest": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-35.json",
+        "bytes": 330775,
+        "sha256": "61f15b7acb789f8e01ed1adf8b379fd2a1f1f30ad7b1ad9807804f4088f79e56"
+      },
+      "previous_record": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-34.json",
+        "sha256": "ae3dcf2c67fa4614daef4d1d3e4d2e842a954b789ddc6c7c8cf330c8ac4b0903"
+      },
+      "previous_catalog_entry": "wave35-wip-34",
+      "identity": {
+        "evidence_base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+        "evidence_candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+        "execution_subtrees": {
+          ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+          "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+          "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+          "src": "83a8f98a2310b3f25a18b9261d084b95bdd00200",
+          "tests": "d3ae18da124c5097ba48a38a364d614fcd823525"
+        }
+      },
+      "status": "PW03 QUALIFY. WIP35 evidence publication.",
+      "packet": "Independent application review qualified PW03 on ef600. Both named selectors passed all 15 parameter cases. The owner recorded 142 focused passes; overlapping consumer and traced runs retain separate counts. The WIP34 standing, broad and static results were reused on the identical product.",
+      "round": 182,
+      "receipt_pointer": "#/receipt",
+      "package_accounting": {
+        "qualified": 30,
+        "remaining": 36,
+        "total": 66
+      },
+      "qualified_progress": "30 qualified / 36 remaining / 66 original packages",
+      "selection_plan": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-35/selection-plan.json",
+        "bytes": 330845,
+        "sha256": "d349a9a303eb7ba1ec147bf89742d7c4143c677999e7809646675507b31d8b19"
+      },
+      "publication": "Local evidence record. Remote status recorded separately."
     }
   ],
   "latest_verified_remote_publication_at_assembly": "wave35-wip-28",
   "current_checkpoint": {
-    "path": "docs/remediation/bac/evidence/wave35-wip-34.json",
-    "bytes": 6570516,
-    "sha256": "ae3dcf2c67fa4614daef4d1d3e4d2e842a954b789ddc6c7c8cf330c8ac4b0903",
+    "path": "docs/remediation/bac/evidence/wave35-wip-35.json",
+    "bytes": 330775,
+    "sha256": "61f15b7acb789f8e01ed1adf8b379fd2a1f1f30ad7b1ad9807804f4088f79e56",
     "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
     "publication": "Local evidence record. Remote status recorded separately."
   },

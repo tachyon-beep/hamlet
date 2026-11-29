@@ -1,0 +1,18 @@
+from pathlib import Path
+import hashlib, json, os, sys
+
+def pytest_sessionfinish(session,exitstatus):
+    import torch
+    import townlet
+    names=("townlet","townlet.exploration.rnd","townlet.exploration.icm","townlet.exploration.adaptive_intrinsic","townlet.exploration.provider_factory","townlet.exploration.epsilon_greedy")
+    d=Path(os.environ["R182_CAPTURE"])
+    root=Path.cwd()
+    paths=[Path(sys.modules[n].__file__).resolve() for n in names]
+    expected=[root/"src/townlet/__init__.py",*(root/"src"/(n.replace(".","/")+".py") for n in names[1:])]
+    assert paths==expected
+    assert torch.get_num_threads()==1 and os.environ["CUDA_VISIBLE_DEVICES"]==""
+    with (d/"import-thread.json").open("x") as f:
+        json.dump(dict(pid=os.getpid(),ppid=os.getppid(),birth_ticks=Path("/proc/self/stat").read_text().rsplit(")",1)[1].split()[19],
+            tree=os.environ["R182_TREE"],source_paths={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},
+            python=sys.executable,torch=torch.__version__,threads=torch.get_num_threads(),cwd=str(root),argv=sys.argv,
+            passed_exit=int(exitstatus),collected=session.testscollected),f,indent=2)

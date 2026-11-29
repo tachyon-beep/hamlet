@@ -1,0 +1,36 @@
+{
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "command": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw03-checkpoint-K9Rbt1hz/pytest-tmp",
+    "--junitxml=/home/john/hamlet/runs/pw03-checkpoint-K9Rbt1hz/qualification/wave35-r182-pw03-acceptance-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_pw_backend_factory.py::test_factory_reuses_all_five_backends",
+    "tests/test_townlet/regressions/bac/test_pw_backend_factory.py::test_private_factory_returns_disjoint_mutable_instances"
+  ],
+  "counts": {
+    "error": 0,
+    "failure": 0,
+    "passed": 15,
+    "skipped": 0
+  },
+  "ended_at": "2026-11-29T13:33:14.555362+00:00",
+  "exit_code": 0,
+  "junit_sha256": "b9fbe9f8117658e7f771750f2707bc50552be31ec4ab385f55bc569df51dd365",
+  "log_sha256": "82ddfdfeff1306e37ac8e5ca13b60afeb76ae3e196de293c2bf71a8fabbc6b43",
+  "manifest_sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470",
+  "seconds": 2.8676614752039313,
+  "started_at": "2026-11-29T13:33:11.687688+00:00",
+  "status": "PASSED"
+}

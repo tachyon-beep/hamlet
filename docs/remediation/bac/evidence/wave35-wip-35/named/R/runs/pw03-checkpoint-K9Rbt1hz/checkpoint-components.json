@@ -1,0 +1,50 @@
+[
+  {
+    "bytes": 14373,
+    "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+    "path": "evidence-management/pw03-owner.json",
+    "root": "W",
+    "scope": "PW03 owner. Fresh collection, focused and consumer executions, traced overlapping consumer subset, and failed wrong-class causal control. Historical receipts retain their original trees.",
+    "sha256": "a32e4a5b555fe356197e01d70316e325fb78a23d15ffebc5b4feea9935e8eb7b"
+  },
+  {
+    "bytes": 78222,
+    "candidate_tree": "9b9e0fad89d0260866e5e18fbb80bb75e8bc7fc3",
+    "path": "evidence-management/pw03-historical-r0.json",
+    "root": "W",
+    "scope": "Historical R0 failed PW03 owned run on its original candidate. Custody, manifest, raw log and result are authenticated against wave23-wip-01.",
+    "sha256": "63e1550cdce30a61f04c2be203fd3c1a8511d15e692b291786c1fac8f4eb7a12"
+  },
+  {
+    "bytes": 1985,
+    "candidate_tree": "ed02906633ded82430fb3af20c6c8f154fe40d61",
+    "path": "evidence-management/pw03-historical-r2.json",
+    "root": "W",
+    "scope": "Historical R2 failed PW03 owned run on its original candidate. Custody, manifest, raw log and result are authenticated against wave23-wip-01.",
+    "sha256": "22f315c889f061930d5a3cb4e7bb0c6d1e3fa9ec8f42e6a3dfdc428e84fd9a28"
+  },
+  {
+    "bytes": 18453,
+    "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+    "path": "evidence-management/wip34-ef600-reuse.json",
+    "root": "W",
+    "scope": "WIP34 exact ef600 execution. Broad CPU, full standing attempt 02 and its original controls, and six static guards. Counts overlap with R182 and the owner suites.",
+    "sha256": "c9318b4b439fc30c89d6805dd302cf9a2c0b177d77b2df99dea697946ecfb2f1"
+  },
+  {
+    "bytes": 1970,
+    "candidate_tree": "fbf3721421f8734b315a38fe91f94e93c2f3e9db",
+    "path": "evidence-management/checkout-8734-maintenance.json",
+    "root": "W",
+    "scope": "Primary checkout static and tooling results. Separate product and publication identities; no remote CI claim.",
+    "sha256": "b6422da52fe0707a0bdfe429602d9d1871ebd1e74d218353832e9a6366ffcb2c"
+  },
+  {
+    "bytes": 1595,
+    "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+    "path": "evidence-management/independent-pw03-package.json",
+    "root": "W",
+    "scope": "Fresh other-model adjudication of the PW03 factory, bank and runtime consumption on ef600. Scope and limitations in its decision.",
+    "sha256": "cc1c56434b321c15ff2dbe4984b0d875fb58e6257a0f92c5073a0f5d5d7442c5"
+  }
+]

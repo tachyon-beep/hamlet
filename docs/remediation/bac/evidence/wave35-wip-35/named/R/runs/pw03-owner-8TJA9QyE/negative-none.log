@@ -1,0 +1,49 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 10 items / 8 deselected / 2 selected
+
+tests/test_townlet/regressions/bac/test_pw_backend_factory.py FF         [100%]
+
+=================================== FAILURES ===================================
+______ test_factory_reuses_all_five_backends[shared-none-NoneExploration] ______
+
+strategy = 'none'
+expected_class = <class 'townlet.exploration.epsilon_greedy.NoneExploration'>
+scope = 'shared'
+
+    @pytest.mark.parametrize("strategy,expected_class", zip(FAMILIES, CLASSES, strict=True))
+    @pytest.mark.parametrize("scope", ("shared", "per_world"))
+    def test_factory_reuses_all_five_backends(strategy: str, expected_class: type, scope: str) -> None:
+        policy = _policy(strategy, scope)
+        backend = _factory().make_backend(policy, **_arguments(policy))
+>       assert type(backend) is expected_class
+E       AssertionError: assert <class 'townlet.exploration.epsilon_greedy.EpsilonGreedyExploration'> is <class 'townlet.exploration.epsilon_greedy.NoneExploration'>
+E        +  where <class 'townlet.exploration.epsilon_greedy.EpsilonGreedyExploration'> = type(<townlet.exploration.epsilon_greedy.EpsilonGreedyExploration object at 0x7fa9351aecf0>)
+
+tests/test_townlet/regressions/bac/test_pw_backend_factory.py:161: AssertionError
+____ test_factory_reuses_all_five_backends[per_world-none-NoneExploration] _____
+
+strategy = 'none'
+expected_class = <class 'townlet.exploration.epsilon_greedy.NoneExploration'>
+scope = 'per_world'
+
+    @pytest.mark.parametrize("strategy,expected_class", zip(FAMILIES, CLASSES, strict=True))
+    @pytest.mark.parametrize("scope", ("shared", "per_world"))
+    def test_factory_reuses_all_five_backends(strategy: str, expected_class: type, scope: str) -> None:
+        policy = _policy(strategy, scope)
+        backend = _factory().make_backend(policy, **_arguments(policy))
+>       assert type(backend) is expected_class
+E       AssertionError: assert <class 'townlet.exploration.epsilon_greedy.EpsilonGreedyExploration'> is <class 'townlet.exploration.epsilon_greedy.NoneExploration'>
+E        +  where <class 'townlet.exploration.epsilon_greedy.EpsilonGreedyExploration'> = type(<townlet.exploration.epsilon_greedy.EpsilonGreedyExploration object at 0x7fa93512c550>)
+
+tests/test_townlet/regressions/bac/test_pw_backend_factory.py:161: AssertionError
+- generated xml file: /home/john/hamlet/runs/pw03-owner-8TJA9QyE/negative-none.xml -
+=========================== short test summary info ============================
+FAILED tests/test_townlet/regressions/bac/test_pw_backend_factory.py::test_factory_reuses_all_five_backends[shared-none-NoneExploration]
+FAILED tests/test_townlet/regressions/bac/test_pw_backend_factory.py::test_factory_reuses_all_five_backends[per_world-none-NoneExploration]
+======================= 2 failed, 8 deselected in 0.10s ========================

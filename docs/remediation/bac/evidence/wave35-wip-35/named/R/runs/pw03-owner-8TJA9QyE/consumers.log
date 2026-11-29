@@ -1,0 +1,46 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 1153 items
+
+tests/test_townlet/regressions/bac/test_pw_private_bank.py ............. [  1%]
+.......................................................................  [  7%]
+tests/test_townlet/regressions/bac/test_exploration_factory.py ......... [  8%]
+........................................................................ [ 14%]
+.....................................................................    [ 20%]
+tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py . [ 20%]
+.............................................................sssss...... [ 26%]
+....................s...........................................s..      [ 32%]
+tests/test_townlet/regressions/bac/test_pw_local_service.py ............ [ 33%]
+........................................................................ [ 39%]
+........................................................................ [ 45%]
+........................................................................ [ 52%]
+......................................                                   [ 55%]
+tests/test_townlet/regressions/bac/test_bank_rng_custody.py ............ [ 56%]
+........................................................................ [ 62%]
+.......................................................................  [ 68%]
+tests/test_townlet/regressions/bac/test_pw_scope_conversion.py ......... [ 69%]
+........................................................................ [ 75%]
+........................................................................ [ 82%]
+                                                                         [ 82%]
+tests/test_townlet/regressions/bac/test_count_provider.py .............. [ 83%]
+....................                                                     [ 85%]
+tests/test_townlet/regressions/bac/test_icm_provider.py ................ [ 86%]
+............                                                             [ 87%]
+tests/test_townlet/regressions/bac/test_rnd_service.py ................. [ 89%]
+............................................                             [ 92%]
+tests/test_townlet/unit/exploration/test_epsilon_greedy_selection.py ... [ 93%]
+...                                                                      [ 93%]
+tests/test_townlet/unit/exploration/test_exploration_strategies.py ..... [ 93%]
+.........................................................                [ 98%]
+tests/test_townlet/unit/exploration/test_rnd_normalization.py ....       [ 99%]
+tests/test_townlet/unit/exploration/test_rnd_stats_update_timing.py ..   [ 99%]
+tests/test_townlet/integration/test_rnd_loss_tracking.py ..              [ 99%]
+tests/test_townlet/integration/test_intrinsic_exploration.py ......      [100%]
+
+- generated xml file: /home/john/hamlet/runs/pw03-owner-8TJA9QyE/consumers.xml -
+================= 1146 passed, 7 skipped in 261.38s (0:04:21) ==================

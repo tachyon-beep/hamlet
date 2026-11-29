@@ -1,0 +1,8 @@
+from packet import *
+review=r/"runs/pw03-review-6oK9bo44/decision.json"
+assert digest(review)=="21f45a995e8cd218048370ce34cad480e1f8f2830ff7cc4b19ae0d8ccb5493b7"
+doc=read(review); assert doc["task"]=="PW03" and doc["product_tree"]==product and doc["reviewer"]=="/root/pw03_review"
+assert doc['subject_sha256']==digest(checked(doc['subject']))=="777f8ddfcbbdbeec4dbf62780a714cb37c41d867587edee286cc2f47e9283b00"
+entry=component("independent-pw03-package","Fresh other-model adjudication of the PW03 factory, bank and runtime consumption on ef600. Scope and limitations in its decision.",[review,*[checked(rr) for rr in links(doc)]])
+write_once(stage/"checkpoint-components.json",[*read(stage/"owner-and-prior-components.json"),entry])
+print(entry)

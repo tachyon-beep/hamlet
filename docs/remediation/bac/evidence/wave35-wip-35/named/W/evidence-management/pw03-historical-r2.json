@@ -1,0 +1,48 @@
+{
+  "candidate_tree": "ed02906633ded82430fb3af20c6c8f154fe40d61",
+  "named_inputs": [
+    {
+      "bytes": 2490,
+      "path": "docs/remediation/bac/evidence/wave23-wip-01/qualification/wave23-r2-owned/owned/failure-controller-02c219daea8874c2.json",
+      "root": "R",
+      "sha256": "8488bec41964069cb15210433b8d2e75fcb095333f6e09c6292b3bc7abfc4dca"
+    },
+    {
+      "bytes": 2496,
+      "path": "docs/remediation/bac/evidence/wave23-wip-01/qualification/wave23-r2-owned/owned/failure-controller-230ebe7a83d5c2cb.json",
+      "root": "R",
+      "sha256": "43f3fc5e03bef06b1b5772920140f8ec4a21e99eb56392acb8d8b5570a605d43"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave23-wip-01/qualification/wave23-r2-owned/owned/identity-controller.json",
+      "root": "R",
+      "sha256": "5062c11224561486284a6fa61e42d1ac0b660f2b22505765624a774a2061b571"
+    },
+    {
+      "bytes": 937,
+      "path": "docs/remediation/bac/evidence/wave23-wip-01/qualification/wave23-r2-owned/owned-result.json",
+      "root": "R",
+      "sha256": "06b920c010c6a159ec58daaccb58931d0fa4606624df6838e0fac5122c1bcac4"
+    },
+    {
+      "bytes": 5631,
+      "path": "docs/remediation/bac/evidence/wave23-wip-01/qualification/wave23-r2-owned/owned.log",
+      "root": "R",
+      "sha256": "b247785d0076721e3d08a7a8175f84e1059db224d66b1f1a5ba6415e81a98f75"
+    },
+    {
+      "bytes": 112189,
+      "path": "docs/remediation/bac/evidence/wave23-wip-01/wave23/r2-candidate.json",
+      "root": "R",
+      "sha256": "4ea45b9c202161142b84f2954c2463d72bd30d15c0bb5e3dd2894a034315921e"
+    },
+    {
+      "bytes": 778,
+      "path": "docs/remediation/bac/evidence/wave23-wip-01/wave23/r2-negative-custody.json",
+      "root": "R",
+      "sha256": "b554cd1eaddb6650cec4d0c4601a03b862b20113b234bbd76787024c6fdc4a1d"
+    }
+  ],
+  "scope": "Historical R2 failed PW03 owned run on its original candidate. Custody, manifest, raw log and result are authenticated against wave23-wip-01."
+}

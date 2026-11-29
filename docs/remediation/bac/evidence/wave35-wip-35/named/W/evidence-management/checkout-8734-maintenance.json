@@ -1,0 +1,60 @@
+{
+  "candidate_tree": "fbf3721421f8734b315a38fe91f94e93c2f3e9db",
+  "named_inputs": [
+    {
+      "bytes": 58,
+      "path": "runs/bac-primary-8734-mJ0nNDFP/black.log",
+      "root": "R",
+      "sha256": "6bb2960c7e9d95cfaab42bb9a8b7adda55423792b20219a52ef22a799438d82f"
+    },
+    {
+      "bytes": 5130,
+      "path": "runs/bac-primary-8734-mJ0nNDFP/compiler.log",
+      "root": "R",
+      "sha256": "dedc6db39771bfceb697f3942c16e2360ff6c43eab778b89368fe859d9842963"
+    },
+    {
+      "bytes": 958,
+      "path": "runs/bac-primary-8734-mJ0nNDFP/defaults.log",
+      "root": "R",
+      "sha256": "79a5d1f96645c3eb206ef709397216496ac013abdf5b09ff32d84814ab18f5f6"
+    },
+    {
+      "bytes": 61,
+      "path": "runs/bac-primary-8734-mJ0nNDFP/expressions.log",
+      "root": "R",
+      "sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf"
+    },
+    {
+      "bytes": 42,
+      "path": "runs/bac-primary-8734-mJ0nNDFP/identity.log",
+      "root": "R",
+      "sha256": "6c042d14eea659f59f150412b04930a0dfd56cdfc08e64f142bf1b4e23c00f35"
+    },
+    {
+      "bytes": 843,
+      "path": "runs/bac-primary-8734-mJ0nNDFP/mypy.log",
+      "root": "R",
+      "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605"
+    },
+    {
+      "bytes": 4723,
+      "path": "runs/bac-primary-8734-mJ0nNDFP/result.json",
+      "root": "R",
+      "sha256": "30c01049a16b864ec76d2d814e76fd29274ce6c06dd2bcd1858d1301f8c8d4a3"
+    },
+    {
+      "bytes": 19,
+      "path": "runs/bac-primary-8734-mJ0nNDFP/ruff.log",
+      "root": "R",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "bytes": 663,
+      "path": "runs/bac-primary-8734-mJ0nNDFP/tool-tests.log",
+      "root": "R",
+      "sha256": "a3b0d69c143273e6d6f05c1daa13656f63f450ba38eb247c7dd1b674a1d07371"
+    }
+  ],
+  "scope": "Primary checkout static and tooling results. Separate product and publication identities; no remote CI claim."
+}

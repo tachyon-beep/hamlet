@@ -1,0 +1,838 @@
+{
+  "candidate_manifest": {
+    "bytes": 236221,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+    "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+  },
+  "coordinator_commit": "21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d",
+  "import_tests_and_fixture_bindings": {
+    "pyproject.toml": {
+      "blob": "cf779b0db1a561d2f27c013de124a4478aa9ffce",
+      "sha256": "c27a7932fe4f66bb4ea3f67fac15f24f06f8c880be9ee2b3e4cd9949dbe4e706"
+    },
+    "src/townlet/__init__.py": {
+      "blob": "aef661cf035c09e868613bb08def544a12f10f7e",
+      "sha256": "802316b1b3acf1050d09751438d90c55ea11466a35a233fbbd2c1574c89ff80b"
+    },
+    "src/townlet/agent/__init__.py": {
+      "blob": "40eab9fa22667f20442bb5d484e9d1e0fb90e58b",
+      "sha256": "7c66a7875664264fa84f1ced05578f2aa667b2f972694807d30efc250cf0c13b"
+    },
+    "src/townlet/agent/loss_factory.py": {
+      "blob": "3ad78130cde260429d22cd524b893992d62e0b69",
+      "sha256": "34ae008c6df833118906421ade7421479272418999b265fd19382766800d3de5"
+    },
+    "src/townlet/agent/network_factory.py": {
+      "blob": "aa931a7a35e7926ec7b3d0474f7bd9fc0ba98c16",
+      "sha256": "31b1340b6a125754ae15dbcc981223a4a6f4056ebf9db38ffbe63ba0ff9dd75c"
+    },
+    "src/townlet/agent/networks.py": {
+      "blob": "09de376ad4262d03358bb288b8dd123dd043b6bb",
+      "sha256": "24d4a8627255dab42b3b9b64995c62235f71f25ea04cdbaace6616f1b6e899ed"
+    },
+    "src/townlet/agent/optimizer_factory.py": {
+      "blob": "3f0a25d97e40efcc7c98ec5e44fd94f8007a4a5a",
+      "sha256": "56af1a9c8edb70a25b43a6e10aa3080d9a7b8becff112924e21a9429d994717d"
+    },
+    "src/townlet/agent/token_input.py": {
+      "blob": "7d836603e3622f2ab143644cf78ec070124437ec",
+      "sha256": "2aaab1b6d524ec5371e1e3503c936c1359d2a241826315afdd088cfbb6d44ba3"
+    },
+    "src/townlet/config/__init__.py": {
+      "blob": "660c79c0a850b1acb8ce1dbeb2237c2077f085dd",
+      "sha256": "f6a870d05e3f901d6ecfa39bbad890d14cf529172a250ce821005424e0ba4f9b"
+    },
+    "src/townlet/config/actions_config.py": {
+      "blob": "daf768fef854c073005fcb0bb0268a2345da5594",
+      "sha256": "605b94c48d01892e15891972b0327fb791f2e4a6e2a0121a5c732c00191d2140"
+    },
+    "src/townlet/config/affordances_v2_config.py": {
+      "blob": "50fb81b53ea85f512fa2bcb736ada0ada961deb3",
+      "sha256": "57f3510259c016fdc0d063775752ab2afed4402ed72509e7403f0ff52a30c379"
+    },
+    "src/townlet/config/bac_options.py": {
+      "blob": "2fd84cba11efd3488573e0382ea58b2a14c187fd",
+      "sha256": "cc0b2b9cfbbfd6396a9080b90bd65692f964e04c75693a164408f59f0dab3ee6"
+    },
+    "src/townlet/config/bars_v2_config.py": {
+      "blob": "0f6d6400884b74986aeb4ccf7a4b4250596b7f82",
+      "sha256": "e675ee8693ab60641e5a71f738f8a68092549d6a5ff4e20605878eb2c2df91a2"
+    },
+    "src/townlet/config/base.py": {
+      "blob": "2ac7b82f79db0386f0dfa65b7a86a7f16d8e9f87",
+      "sha256": "77d39a08edd7045214b907b0ec156d9ef160669a57d57b9fa5537c9235571d39"
+    },
+    "src/townlet/config/brain_config.py": {
+      "blob": "eb7aec179409ed5162b4d1682c3ed3fc89e61aad",
+      "sha256": "6c041ed40de507dfed81dc4b3a58cbb728d446228f6fd831ee115348aa559079"
+    },
+    "src/townlet/config/curriculum.py": {
+      "blob": "9495dc0f7b929b66386f745098089ede38be1392",
+      "sha256": "a65e3a3b4d02182f96e56d0ad3fd93c72b7e9921b64b5f9c272456250d620227"
+    },
+    "src/townlet/config/curriculum_config.py": {
+      "blob": "d3a8c6eb7673f866491d568854d65c70a85ef34c",
+      "sha256": "32f62734b99575a1d19f20f9d113e56e70960ec722e4a39a521c208edcf56a7c"
+    },
+    "src/townlet/config/drive_as_code.py": {
+      "blob": "15ea1c1215dc8ddd69f60cb0ec7056027f75a2ad",
+      "sha256": "870e44fbc55f4bc7a221e7272cebea893ff95bfe37f23c6e4e01c4e80595150c"
+    },
+    "src/townlet/config/effective_run.py": {
+      "blob": "c294ce54eaf23b6225375d1a7a3b578a31aefcf3",
+      "sha256": "9ec1ddfa5259e9d5ffa2880e2cf65dab1e22b939aae50f80d1396f307fba8999"
+    },
+    "src/townlet/config/effects_config.py": {
+      "blob": "09f898826fe470dee1810763ecbe6aa6b7909640",
+      "sha256": "a01e9a76333a0a91a5e1421c3ce469bdd0b8643cefbaba085255702ac64dfe59"
+    },
+    "src/townlet/config/environment_config.py": {
+      "blob": "e60278b7e92c3b5e3a0c563ed23cd9a4a027cb79",
+      "sha256": "48a287850a7177f5a81087e2e5e6189b71c0a0aac19bf5e46cf6768e7e7da3ed"
+    },
+    "src/townlet/config/experiment_config.py": {
+      "blob": "313b308f27ec74e1b9e0cf55e76415ee10bddcf9",
+      "sha256": "a14fbd3ce3c705c991cf1c1d0d362b899d124d4c4840c676b72c9dce0ed98836"
+    },
+    "src/townlet/config/exploration_policy.py": {
+      "blob": "e969283a9d3da4ae4b490c678eef9c814e11cbfc",
+      "sha256": "a4d43e4ac75448c314856584c4587d39054d59dda6552f8e9eb9078e2d3f03ab"
+    },
+    "src/townlet/config/interaction_type.py": {
+      "blob": "9ded6f7b53f5941d694e2cd4e401e3bf30569c53",
+      "sha256": "dc08d3b6b8ef7e3ad0a94ef7c2a688d27cacd802c87fe9901edad6865d4a0b6d"
+    },
+    "src/townlet/config/items_config.py": {
+      "blob": "c645ab1a5cde2546a53366e67f881544ea0c5a5d",
+      "sha256": "62a5ff5f5687adfdeae23ebd028e4785bd615c10e880a05dddc193294aec3c2c"
+    },
+    "src/townlet/config/presentation_config.py": {
+      "blob": "44d5d026637c381570cafa8cedec5993916ec601",
+      "sha256": "85ac0cf680b1ac1b8537d859a7e3bdebdb29b150fd5a6c5e0ee87a50a1eab3bc"
+    },
+    "src/townlet/config/resolved_launch.py": {
+      "blob": "594a563bc747b64e9591a1644539fd46f140158e",
+      "sha256": "67b5b38d729ef45a87bdcc1c2a834e8fc9d290708d9b2ee8f78dfe5093f840f4"
+    },
+    "src/townlet/config/stratum_config.py": {
+      "blob": "5ee22114e6582465e46bf0e00df5f5f5ca5c04dd",
+      "sha256": "b1b8e9c03b61fdf2349d6041f712cdd746a99128a1f90cd8111522c2b687988d"
+    },
+    "src/townlet/config/training_v2_config.py": {
+      "blob": "6fd48354a5097e4d3c422b44bbf71b3359c225e5",
+      "sha256": "2803a9572b9836e857815c734b15f47ae20f2bb65b490f639be49b7fa49bd863"
+    },
+    "src/townlet/config/transition_rules_config.py": {
+      "blob": "bb20f6654e5dc45999da002df1b1b085c3a31963",
+      "sha256": "06a766a005e428349f41de5c9f3b8b7a63a8c5ac01adb3a9cf5a91e715411d0e"
+    },
+    "src/townlet/config/variables_config.py": {
+      "blob": "38d151d74ba11431d0ed24d0e1ac465055741949",
+      "sha256": "32087fd123433ee8deb2ee80070949d83c69f43c9fb1585755ca001f02f565a8"
+    },
+    "src/townlet/config/world_roster.py": {
+      "blob": "6d96f01512fe2fa1b35093ccc7c539eb6f60e5cc",
+      "sha256": "0b219598f477a93c7faba4d7ab33144d26160fc1eb0cfbcca35a34ea20b54fcc"
+    },
+    "src/townlet/curriculum/__init__.py": {
+      "blob": "0e4f7eb5f179e2ac1cae948ec45eccca92c7e2e9",
+      "sha256": "2a3c875ed4cea9984b0c62983a18feb87970d3d658d7ab48e4c956d963b8830f"
+    },
+    "src/townlet/curriculum/adversarial.py": {
+      "blob": "8c3dd456f86d977047d7fc9a4c46ae2c98531e88",
+      "sha256": "5189038b699f5ef697eebb30f32a9cf1f0c0682448de72d19cc28a7189e76015"
+    },
+    "src/townlet/curriculum/base.py": {
+      "blob": "d76b3bc58322d52fb0fb5a88ca0d9931a0dcb4ba",
+      "sha256": "bf7233f93947e9337bca9b4c51184bf83cae9c28a17e1786de9afa894f9f7ceb"
+    },
+    "src/townlet/curriculum/factory.py": {
+      "blob": "9c569b8f562b9d0ce07dfd4003573192cd1912a2",
+      "sha256": "10be467c8ca72853bd8c6cceac60e6e13fcb4f202f1511fc7a9040539dbd9c71"
+    },
+    "src/townlet/curriculum/static.py": {
+      "blob": "2c621033d7d3172f798b6e2d1f2981d10ccbdbef",
+      "sha256": "22ff977b07fa494a1f6b403b312af2c5f6e22780af472e6c132832213782cc59"
+    },
+    "src/townlet/demo/__init__.py": {
+      "blob": "9b7d87e3db20c271be196f0070c1a005f447021d",
+      "sha256": "5237c34f4b094f949ae3d4983fc3edd057dd88329f64ca90d7c8d6ac3b150b0a"
+    },
+    "src/townlet/demo/database.py": {
+      "blob": "0e8050842972774d2b169d748a7e10ff17417955",
+      "sha256": "7335e9798d15e14721e5278cb4e7402eea7f7da2344187c56f8bc8e42b93902e"
+    },
+    "src/townlet/demo/runner.py": {
+      "blob": "9b524f80e7b8de28b22bd94eb0f5d4bf84e87a91",
+      "sha256": "9fb96782ff7bfaba26cb0ec395c0ebec6d2d10699fd5c19c531150d3092c030c"
+    },
+    "src/townlet/determinism.py": {
+      "blob": "10acf19b6d2fdb3dfe00cfcafa8977665f2568b1",
+      "sha256": "73b8cd748bf1d495d0dfa22842e85c2e5a52421bd3081afbfd401eb0c0f14244"
+    },
+    "src/townlet/effects/__init__.py": {
+      "blob": "e8464aa70f119e7e4b6403ca342b6c0a6498242d",
+      "sha256": "94af62ccbac0dc840e3b2147ad7cdfd5d694961945ff478863cc12c3bec61b49"
+    },
+    "src/townlet/effects/admission.py": {
+      "blob": "ef5e4626fc4f60c6697f4a861a546c59e61970d3",
+      "sha256": "83b8a4a343c9f305215f99598c626551bf3df863e37813c602410185b9ade323"
+    },
+    "src/townlet/effects/affordance_identity.py": {
+      "blob": "1daca5a5d52d18a54b1f95807d82c4bf7c6a4e74",
+      "sha256": "168939ac7d2f98600f2dfbf83403cdf9e978b576335e6975db34ab83af285f41"
+    },
+    "src/townlet/effects/catalog.py": {
+      "blob": "ca53efdc7c84b0199f5f852f13c3fb27701f190b",
+      "sha256": "09222f11e4a37559eda045a02d167cebf5c3f1efc3770be75eb6b2ff93112545"
+    },
+    "src/townlet/effects/collections.py": {
+      "blob": "45af382827b47681c80288717ac3f5a08ede14fa",
+      "sha256": "37aa00d96013464569bbd966951d45ab4afcabd2e976874e13c1dbe0773caaf7"
+    },
+    "src/townlet/effects/compiler.py": {
+      "blob": "59dffcd3d5e78feb44f6a7e5103fb45ea94236aa",
+      "sha256": "d5b5ec7e1b6fd6f0a487923ecfe6c62045369fa120592b8b0937c63082dd5372"
+    },
+    "src/townlet/effects/context.py": {
+      "blob": "4b4be6134f52a70cc91492f32b02b15670bc8367",
+      "sha256": "17db0d89436d5959c0d3e13ea7e1e3d28f0ce51aef70feb872ceab94a26fd129"
+    },
+    "src/townlet/effects/executor.py": {
+      "blob": "dd70cd0656dde5c71a7ac1e9ceabb385cee5f4cc",
+      "sha256": "81bb5694220783abb2dada552879632c06419ebe85475629fa95d9d2216de2f0"
+    },
+    "src/townlet/effects/manager.py": {
+      "blob": "659b37c21307cdf7dbb4261b07f759eb88c94727",
+      "sha256": "a914a2b17aebe2574ac831d4a256a95effdc9bd73008b3c136a8a56a732de1c9"
+    },
+    "src/townlet/effects/parser.py": {
+      "blob": "04300b943526945ee4ae1532b60954e0e7209905",
+      "sha256": "f749442355a0d5f0414ab1261c58c3946acc6a4f9ac0da93f1e3224f719936d7"
+    },
+    "src/townlet/effects/scheduler.py": {
+      "blob": "a4c0f8c3609ca0422c9e488f92bf426aeb7e4973",
+      "sha256": "adadc5718c9638cf33d87a5c5305b26cb42c7db1417a00debcf586679c71dd4b"
+    },
+    "src/townlet/effects/schema.py": {
+      "blob": "14b2ad420be6eebcb21af3333cf4ca9a8276e3b5",
+      "sha256": "eb8e14e5b5949a18b662517c427d51ad46c3d5557aa6f88e552bd0137c9fd97d"
+    },
+    "src/townlet/environment/__init__.py": {
+      "blob": "0e4f7eb5f179e2ac1cae948ec45eccca92c7e2e9",
+      "sha256": "2a3c875ed4cea9984b0c62983a18feb87970d3d658d7ab48e4c956d963b8830f"
+    },
+    "src/townlet/environment/action_builder.py": {
+      "blob": "30b1bc312c025261b3f86847fb72ccb0b8bd2d3b",
+      "sha256": "b274b517c3485e0adb51c6cd59bf1b6f31de15d4111e98bc22cf9c6fbafad944"
+    },
+    "src/townlet/environment/action_config.py": {
+      "blob": "13bb7b18a649c3de3d210aab595b86d8e9a27ced",
+      "sha256": "c9fa470a2e4f7ccc5c7664dbf5f872fa38962cf10b413bf4513d919b021bee62"
+    },
+    "src/townlet/environment/action_executor.py": {
+      "blob": "892f739acff1e3814df6bfdc9575ba907f617e19",
+      "sha256": "c0f1c2ee2396e35e192d11d81d79f5a25f1112d3ef8143adbff367011dbbe980"
+    },
+    "src/townlet/environment/action_labels.py": {
+      "blob": "684a4aa047ca4dae13d7223369c2de88933f4cb7",
+      "sha256": "c9b47042502e4491845125a0c14af6643f1e10174492ebdc33d2e043e5237b50"
+    },
+    "src/townlet/environment/action_mask_builder.py": {
+      "blob": "50c808e1701733d58f0a898847d202a0d52edc39",
+      "sha256": "5d02f08f94c68bbd63b4491a5ed00a432a3fbadbec6b9a02572d544bfbcb7174"
+    },
+    "src/townlet/environment/affordance_engine.py": {
+      "blob": "84c9371391805f2a5f3438c336cf010597a7af22",
+      "sha256": "5ae38ddcc6a931ecf63c58a8b34c051086a19e3c302d6b8d1bce97d73b04c117"
+    },
+    "src/townlet/environment/dac_engine.py": {
+      "blob": "8eaf091c9210b98e7f6f54b469f7275702f8b146",
+      "sha256": "b129d7ac5cdbf7e6ed27dd6cd5f9529dc9e7d2e0154b43a4db028d7aef78e317"
+    },
+    "src/townlet/environment/env_factory.py": {
+      "blob": "65e8aff2bc36b3ce7869354be89db8fb13536156",
+      "sha256": "d1ddbe0700d72cc21f2d529439c14f89c8bfeab7fc5c0a191adaeace924451da"
+    },
+    "src/townlet/environment/manual_physical.py": {
+      "blob": "eb79cccac2a86fbf8a85bd0120cb1c18097e65d6",
+      "sha256": "1d8379cdd5b496755f58bca6ebed570a428b7431aa773993b742fc9793346d60"
+    },
+    "src/townlet/environment/null_managers.py": {
+      "blob": "bb080a9765646d50a988e1edf183baa237d9cbf4",
+      "sha256": "1b2db4a07ec2a42efa4080ebbe71599aa6fd93354822ecdabfb324a524da3ec1"
+    },
+    "src/townlet/environment/observation_encoder.py": {
+      "blob": "0d5895b3f78ab174dddcfd969aa5069986d753ad",
+      "sha256": "a0d4aa8ec1230e19257d7fd8d74c016f6de74b41577e1081643031cc2c8f4144"
+    },
+    "src/townlet/environment/parent_custody.py": {
+      "blob": "1e40294a045649097f247f905b1120cd58bfb8ea",
+      "sha256": "0c8f249c33d93bd6fba8fceaa395593b22f80b286e378d0990d1afa733d2f342"
+    },
+    "src/townlet/environment/restore_attempt.py": {
+      "blob": "433fcc1b3b8cbc196f6bcf13d31fd7cd90bd6088",
+      "sha256": "540e07c823ff8a3346080b2bf671cbbe83fa178390ea3934001650f1cb0092bd"
+    },
+    "src/townlet/environment/reward_calculator.py": {
+      "blob": "c3eae1e292564788641079beaa8bf5e1bdfc3831",
+      "sha256": "1df0de89e29d9ce984847ce506fe551a919c27c68c1d473ac9b1e64a438718e6"
+    },
+    "src/townlet/environment/substrate_action_validator.py": {
+      "blob": "493fc85533c4887e1c4a804253fa884991d2e634",
+      "sha256": "c81ae44eddc072499c3f7d783149ca142012e671a4ea53f6f0efc8ec7908ec41"
+    },
+    "src/townlet/environment/token_publishers.py": {
+      "blob": "b6898dfee7bf529433cee905ac8bf248c152317a",
+      "sha256": "dd449cd9bda7a1f2f20ae21df65b34a626d92027f0310c2bb1a63730f3b39c6d"
+    },
+    "src/townlet/environment/vectorized_env.py": {
+      "blob": "ca2da6979359bb8d16655c6f984e3a442e17c7b9",
+      "sha256": "6df942ad0253d5b29304886f3885756ba32d7ec2102d4916299cb0e0f8a69abb"
+    },
+    "src/townlet/exploration/__init__.py": {
+      "blob": "0e4f7eb5f179e2ac1cae948ec45eccca92c7e2e9",
+      "sha256": "2a3c875ed4cea9984b0c62983a18feb87970d3d658d7ab48e4c956d963b8830f"
+    },
+    "src/townlet/exploration/action_selection.py": {
+      "blob": "2b927085bdc58631b583324e1f1a0c7c07246b49",
+      "sha256": "2a2ddfbd9aaf01afa14b0d1907fa1f3c8823f253dcdc8d16a8ff4054bf3768b8"
+    },
+    "src/townlet/exploration/adaptive_intrinsic.py": {
+      "blob": "a4f5aaab12edb6403cf5dc8c3951293602956ca5",
+      "sha256": "150a31a838ab7cba566cba388d1aeef0ad9f2c2244c26e7ca99499263731faf8"
+    },
+    "src/townlet/exploration/base.py": {
+      "blob": "fd31c1d3319285dee46a476988d360d87b0abeab",
+      "sha256": "49a9a23c2dcf3705a7712fc0bc74d11aa4b30aeee8fba1d0f87a609e05fbd1ae"
+    },
+    "src/townlet/exploration/count_based.py": {
+      "blob": "23c24a16eb951a8f439caa200aab19db0afc661a",
+      "sha256": "6930c2ee86364035f09fc977aa8b76ac0aa96290b8a6ab0cd917e8afb3ba3e08"
+    },
+    "src/townlet/exploration/curiosity_checkpoint.py": {
+      "blob": "66f30a2cb25eb57fec907ed0aa24e111c4d32b0d",
+      "sha256": "3a7e06be33ef848e3e64031f9d64a3f64ea54b8ee1be60e42ecf4ae10a82a81b"
+    },
+    "src/townlet/exploration/epsilon_greedy.py": {
+      "blob": "565de3d463c359df182d081c0774ab59066932f6",
+      "sha256": "36b5bed8b13a4422764e8a108f22f9f7f2ca32a2f31ee5cc2512634c701857cb"
+    },
+    "src/townlet/exploration/icm.py": {
+      "blob": "899063301a79b14fe1e47939095f1f9c39ba9c92",
+      "sha256": "413a31b55349864cf9f25dd7ed5f22e3fac87cd28c6707efd6697e7196286e40"
+    },
+    "src/townlet/exploration/parent_custody.py": {
+      "blob": "45b8e33ff54892484a5c5ec700ca45c18d5e429c",
+      "sha256": "ecf1bf8e339eedd05ec6b2e51ea37cd79779018c7fa7ec3fef3d525dafefc8f8"
+    },
+    "src/townlet/exploration/provider_factory.py": {
+      "blob": "4a8e5b8a12491774f799be9529ab9418b3c01435",
+      "sha256": "dc69a831e045bed5c71b5bd448b1e9ff0163e6bce9d816b41d10af0f580708c8"
+    },
+    "src/townlet/exploration/rnd.py": {
+      "blob": "adcf4df337d40e1e9022ff53f529a111aba3f546",
+      "sha256": "53cccad55acad4018518bd498206129feddc5f54113560103cab60c94659ac46"
+    },
+    "src/townlet/exploration/rng_custody.py": {
+      "blob": "f0b4773d98a711c3ac7f2937c5264fa90f2b3b60",
+      "sha256": "3473c2e2440944204d5d15eba6c1894a610d0bff4cb7c9009c8d14666337bdad"
+    },
+    "src/townlet/exploration/scoped_curiosity.py": {
+      "blob": "34fe44212616eec62815ed5f0cf8dbf73f0f1ee7",
+      "sha256": "8d76dd0560ce2b5d16611e2f68b6778a5048cf88d72cbb0b567963de1b558fe8"
+    },
+    "src/townlet/exploration/world_curiosity_state.py": {
+      "blob": "0376346ab98abcc5d25d0ea00dcc25f912942f18",
+      "sha256": "bee22e86c0a87b5ae7129f22df1f9f9d65783b086e8873c8e8115714384dd38e"
+    },
+    "src/townlet/items/__init__.py": {
+      "blob": "9bafd4463e95168f22e3e07e8d08a9c73eea10a9",
+      "sha256": "53401e4dcdcdf71a2f0d6bc1c98e24f3488b0a61da8b0ffb737b96465298550e"
+    },
+    "src/townlet/items/action_handlers.py": {
+      "blob": "6f044e37330aca7b413063f110d84d73b0221385",
+      "sha256": "496a19a3e7c2b3deb261b644c54f663d607697cbced8f8c01c57ebe525420b9e"
+    },
+    "src/townlet/items/instance.py": {
+      "blob": "a35449f301780ccca3231f0b24ff4dec5eb4308b",
+      "sha256": "f5062388fa9539efdce7106e3b724c7b9a56816c92b464e78392e478f79fa9f1"
+    },
+    "src/townlet/items/inventory.py": {
+      "blob": "b86c1e02fcaddacfb76f224e10a57ea387937023",
+      "sha256": "175036c8faea2a53f34010276c5e4d7257e836c9420d15886d6b66e8dea31c35"
+    },
+    "src/townlet/items/manager.py": {
+      "blob": "6c44aa497aa8c97dbc21aa01421e37895d4976b2",
+      "sha256": "f9a769b0777a65c96fd965b636ebbd6f30c0f02e3a5fb6df71d64e123fd51616"
+    },
+    "src/townlet/numeric.py": {
+      "blob": "6dfd71b29797b21c61501b8219099a3edebcbaf5",
+      "sha256": "96c53eac046b9268732e794c2375b99be6506f97f51a68465f8318d6bf52865d"
+    },
+    "src/townlet/population/__init__.py": {
+      "blob": "0e4f7eb5f179e2ac1cae948ec45eccca92c7e2e9",
+      "sha256": "2a3c875ed4cea9984b0c62983a18feb87970d3d658d7ab48e4c956d963b8830f"
+    },
+    "src/townlet/population/base.py": {
+      "blob": "6bdef9b536aba6ae8193e5567e9375db664dcd41",
+      "sha256": "b10f0e4ed767d91a487b9447a45bd82a2bf80a0696bf29fd4335a0728911b392"
+    },
+    "src/townlet/population/runtime_registry.py": {
+      "blob": "70b495a11b20ae45fdb9fdff318dad93a5d5d6cf",
+      "sha256": "1425748c6abbb01aff170be023547f5a5c11eb35c92d29ea416bbf848b461f50"
+    },
+    "src/townlet/population/vectorized.py": {
+      "blob": "3bf6a27c3b34995ab09dbeb54bdb0ac47f01c891",
+      "sha256": "544efd938a1411c039fc15f1ae9e726d2ae9daa11d136f89bf7ef38889eb1d43"
+    },
+    "src/townlet/recording/__init__.py": {
+      "blob": "d8febff5c8229f446b5475918ac8c2d24783e895",
+      "sha256": "141d8edde1c83f709f01f2c20878caef1ce2e77c9922280b13bff25fb2d24231"
+    },
+    "src/townlet/recording/data_structures.py": {
+      "blob": "0fec37cd9b53d8ea725527f81bb0d18d37852a7a",
+      "sha256": "b8b2a5b2c202e8fc28ee907b645391cfb32f7d1a5530f528fa8ae6e076171158"
+    },
+    "src/townlet/recording/receipts.py": {
+      "blob": "2ff5f84bc96d73fb8cb0b773b8445bf460c0edf6",
+      "sha256": "f4f90c3ae1584965cbfc7ad84170fb3b0413ba5599a9eeb3d0d447f48b6fd647"
+    },
+    "src/townlet/substrate/__init__.py": {
+      "blob": "bd741c6d06baabd5b2f05090903f159aa95cf5a4",
+      "sha256": "a6f4a318bdfa4acd63a57c99159eff35091fb599542e0e1cc269df66f859d018"
+    },
+    "src/townlet/substrate/aspatial.py": {
+      "blob": "51bc3f57b3c732f81c9d1b9f191e160958387839",
+      "sha256": "f6040932c30a6a0c5edd0272c89456eace04d4317514213885ea847477521315"
+    },
+    "src/townlet/substrate/base.py": {
+      "blob": "c656b4d11e97e85f89d2b38c9990169223633be5",
+      "sha256": "36f6bdddac815689993fe7cc94780bd69b3f229e07d623bf65936cc3460d7931"
+    },
+    "src/townlet/substrate/continuous.py": {
+      "blob": "03284bdd5589aecc30f3e1f0acdfdb395246c72e",
+      "sha256": "d5bd3818d5e208bef26ed3c47ae28cecb7f9631b630900f568d3c53b1bf19578"
+    },
+    "src/townlet/substrate/continuousnd.py": {
+      "blob": "33eeafa9860af004ce92a15a81137a27d950a33e",
+      "sha256": "57fe724555f4c2786f27de8cd6b6e58482291cc8fb6bc5bf01e7e3c1586f3f86"
+    },
+    "src/townlet/substrate/factory.py": {
+      "blob": "28d5819f0202f81274479d5addbbc85e5e54f22c",
+      "sha256": "f537479e40e068da399b800d5574bec1f10cfd076e6f18953f3f6c731347a366"
+    },
+    "src/townlet/substrate/grid2d.py": {
+      "blob": "033be2e533b7c214f83a92fb3ce3bc64159584f4",
+      "sha256": "d17bcd2870be1168ce27aa23f153fdf1b97134e0d6e0b124135557dce696475b"
+    },
+    "src/townlet/substrate/grid3d.py": {
+      "blob": "6919ef796eec88451bd6d353a545e795d7b728f1",
+      "sha256": "9ad6173a3259ddbd41fddd221052575b2b9b967e8150196d6c137f157e4cd714"
+    },
+    "src/townlet/substrate/gridnd.py": {
+      "blob": "8f268ca7d8ebbd6c5825c2f2f9ba104c9e37d834",
+      "sha256": "bba779335e80d78e14c6beadc3d407ab3bfd5a1d0b021c06f5ff4ac6d4323631"
+    },
+    "src/townlet/training/__init__.py": {
+      "blob": "0e4f7eb5f179e2ac1cae948ec45eccca92c7e2e9",
+      "sha256": "2a3c875ed4cea9984b0c62983a18feb87970d3d658d7ab48e4c956d963b8830f"
+    },
+    "src/townlet/training/checkpoint_utils.py": {
+      "blob": "cb43fb2d5f0f90bc674774a6e857ce7eeffacf0c",
+      "sha256": "c74836986109294bd880b915f52f07fa2e7915dd6f41a2fec770a23aed884784"
+    },
+    "src/townlet/training/clock_ledger.py": {
+      "blob": "509b3acf2e685af25460f4c3916faa676ef8ab3b",
+      "sha256": "e7b40260b027bc63fd2cb751a4fb55840564c36a38d78fca30f876d9e41473e0"
+    },
+    "src/townlet/training/episode.py": {
+      "blob": "2807d75eab1975df7b26b687f5dd4028d19d8382",
+      "sha256": "1616ba8c526051a4f3b8593a5c86daf5d405d311aacf9f0c375bce1756ceae4f"
+    },
+    "src/townlet/training/historical_checkpoint.py": {
+      "blob": "98c461bbfd66e09e8b7f9aa09c7aed8925eca075",
+      "sha256": "745c0d8f57330359a29711dfc1459c6ca5aa01f82427b249343d01532576b56e"
+    },
+    "src/townlet/training/native_rng.py": {
+      "blob": "e8378fb3b8d0d2377c47ad77e509d3cdcbc463e5",
+      "sha256": "a17473a165b7022f554fca602a78762d54b4a98be52445a8a65160cf1802849d"
+    },
+    "src/townlet/training/per_sampling.py": {
+      "blob": "2a30147071d8f52ce89ed9b30bd0a475ee31097f",
+      "sha256": "0efe801f01a31082aa52c4b9bd40c356d1c97f89690b07c7835b541b7f2c6de6"
+    },
+    "src/townlet/training/prioritized_replay_buffer.py": {
+      "blob": "b5ff14537fec9633b3e692fbfbd51b8eabb8e663",
+      "sha256": "60d2793ad67c4b4de8545b3faebddb120e8a61e4d268086dacb60e28fdf89d57"
+    },
+    "src/townlet/training/q_targets.py": {
+      "blob": "1b0a9662f306018624846f7a39aa63d309de219f",
+      "sha256": "39485fe2447dc4065bd7b806775c93c0e66b51827b088605fba98505b100491f"
+    },
+    "src/townlet/training/replay_buffer.py": {
+      "blob": "dac3a038c366686a01ea1a08a294ca2c0e610901",
+      "sha256": "d9f77e258559c79c7da23610552456db337da58794dab614c50112fc3d1a5068"
+    },
+    "src/townlet/training/replay_contract.py": {
+      "blob": "e0fbb8f790822f444bd842dfb895e63d52071a23",
+      "sha256": "953a058e7254acccf6687860605f2d7fb94c33abdf17d59815a2695988136b65"
+    },
+    "src/townlet/training/sequential_replay_buffer.py": {
+      "blob": "f5a78dde948ada267bdb33cfa911aae9e5ed0200",
+      "sha256": "48a9833a8bbb9db11f4a82115225923b6875749a64f11dabb43cc38a05337983"
+    },
+    "src/townlet/training/state.py": {
+      "blob": "34e04368de96a8b1fa1370f39cdbc488ad257efa",
+      "sha256": "a6f22b0b26ca6422e6a0710f9268386e8d2b7162e1a5e9a43a2decdea4c9d3e3"
+    },
+    "src/townlet/training/tensorboard_logger.py": {
+      "blob": "3ab12d1910accca6dcdc8668c172a125cef400bc",
+      "sha256": "36c5382d61c39598f98ece9402291f1e9ed2b90fd3b1440a51857da28ca7d791"
+    },
+    "src/townlet/universe/__init__.py": {
+      "blob": "d8b0ffdfb42dbd92a0b362fd0680305d899e12aa",
+      "sha256": "f5f10ad3274dfc76983223297f2bc6c47bd7632d8a717e7f5a0f1bee2365c54d"
+    },
+    "src/townlet/universe/compiled.py": {
+      "blob": "05b21f613f8845f4d220e1240ac172b4148b9b4a",
+      "sha256": "d8e2734b0845c7d23ac79180a724b216d7c881e079352356f108cb294d2b7384"
+    },
+    "src/townlet/universe/compiler.py": {
+      "blob": "4c663fa660103755526ad7dc5af56644cdf8dc74",
+      "sha256": "521a72dd6d0a155c89a216fa038828cc8054520714a58cc0e0420c2da9d09e92"
+    },
+    "src/townlet/universe/compilers/__init__.py": {
+      "blob": "0592d71cea21bd260ea36e59fcecf93b57ca1b46",
+      "sha256": "22a0b17fa71b9bb29e4447227b80e9782107dcc95e557cc96e65fe67513c193e"
+    },
+    "src/townlet/universe/compilers/actions.py": {
+      "blob": "48552f9e95db54e19a1dd4f99b8a5c43184a1721",
+      "sha256": "579aab9e190d9ebf87af6b3cca97d85489b39168c92ddb1725c65fb1a829bb30"
+    },
+    "src/townlet/universe/compilers/effects.py": {
+      "blob": "9e0664902e5c66165ae623ffb547d7c7f1437583",
+      "sha256": "e3023977d198b2973d5abc6e8fd8498dbff60097c5da47ec376c498831b414db"
+    },
+    "src/townlet/universe/compilers/metadata.py": {
+      "blob": "0e0ca4b95b60dcaf2f287b9cb4297a6704b5e823",
+      "sha256": "811dc301202433253832f84743cba65823f0d7c273a73d65e376d35a5e2f6beb"
+    },
+    "src/townlet/universe/compilers/observation.py": {
+      "blob": "daf430cd2f4bc8c6bdd888859e2d76c4cda8a7c3",
+      "sha256": "e8ebcd061a8d4e6e6c64632574a1c1296f68fde5b65fff638e73423773f4eaa2"
+    },
+    "src/townlet/universe/compilers/optimization.py": {
+      "blob": "03189047834c0c8ca8d7487380ed5aafdecc0a1f",
+      "sha256": "9cde440bf462cea96115f6131555c3426eda58036a88a23eb14827de95d0d406"
+    },
+    "src/townlet/universe/compilers/vfs.py": {
+      "blob": "b21302cf7ae5979467983b73d33a7f5d05d3d2c5",
+      "sha256": "eb7c67974600f781d4d5963f9e613a612d366120f6459e132c2b47104a6df402"
+    },
+    "src/townlet/universe/declarations.py": {
+      "blob": "b2558853ca1fd8705c3132452842522101b5873a",
+      "sha256": "a06b1fe8f3d16046935ded0fac95cf3312bb3f76bb937a757fb5f9ee598d84bd"
+    },
+    "src/townlet/universe/dto/__init__.py": {
+      "blob": "512931139c6d87628794222c2f219a8c463b4e28",
+      "sha256": "e860d56790f1db0ba91ed0380d6c11ad0ca4ef993a6ecdcd76597d3dda7f124f"
+    },
+    "src/townlet/universe/dto/action_metadata.py": {
+      "blob": "bc1d6c95782c684c0507c41f254ae31d68c96e3f",
+      "sha256": "60d3ef30f6460ed4c98c78fb37d627529312ce48c29efef0d6ac16c72bb7fa60"
+    },
+    "src/townlet/universe/dto/affordance_metadata.py": {
+      "blob": "45067d365d4f207af7008d101536114cebd7937a",
+      "sha256": "346b162d0175f75a1363d63c56ffce68292395e94dca343ea4e5c4fff377033a"
+    },
+    "src/townlet/universe/dto/meter_metadata.py": {
+      "blob": "7738dca8e10423cb0e4aea58e5058067c6547011",
+      "sha256": "7fa052e768dbcd7e3e23628a1ba3820b8772dce19d58a3f821fecaa0ac1c0831"
+    },
+    "src/townlet/universe/dto/token_spec.py": {
+      "blob": "fa61efb86ce025665b3c121f7193266000dc30fa",
+      "sha256": "bec4f86e89819dfd030e787fe39632edf99d8f09b555237ffacc5be8f6ab3068"
+    },
+    "src/townlet/universe/dto/universe_metadata.py": {
+      "blob": "a28ce128e94163e56fb85b6ccd4f2dcb4303d2d6",
+      "sha256": "85089c6e0b0176b741a185f6ddac1ec9e7d5f9cf2a2b7b93f3fe3e4e0a5733fb"
+    },
+    "src/townlet/universe/error_codes.py": {
+      "blob": "175871fbdbe061fecfc81ca0919ca5afb6427738",
+      "sha256": "6aded3f8156d0b6c0b3a0521d3108fc58de4c5b4c346046eba554273cb98bafa"
+    },
+    "src/townlet/universe/errors.py": {
+      "blob": "1cbacaecdfe1ab0013783595eb09cfdf882887c2",
+      "sha256": "af30223624658d5d9cad3f56232353433f72a340d1fdb4caec69b581f91c2a53"
+    },
+    "src/townlet/universe/loaders/__init__.py": {
+      "blob": "1571a9d82020f53db6a12e680b22a9dd05ee5000",
+      "sha256": "12803c85f26b3183619cd987ba311f6cde3eab3b31e9899c955b6d9bd584b9a7"
+    },
+    "src/townlet/universe/loaders/preflight.py": {
+      "blob": "d2231f654cf7371e2c920d89d16695046b40dccb",
+      "sha256": "7fc16741252e0bf6dd0a3fb68f9d492b8c18d1c03912a68fea748ef127bc3435"
+    },
+    "src/townlet/universe/optimization.py": {
+      "blob": "3b72d9bafe515f0281c74de61f3c9118283fa888",
+      "sha256": "bba8c2c7fb2893096030f4a5e5ce89122e2d97a12535e10fdd6b96629be98aef"
+    },
+    "src/townlet/universe/pipeline.py": {
+      "blob": "9d0e85b546c9f28b6203598c5e7ca1dcbdade08a",
+      "sha256": "0a4062e08d594b6260462e1ec83b77f6e6dd6fae5346a22d718cbbf95344a57b"
+    },
+    "src/townlet/universe/raw_configs_v21.py": {
+      "blob": "e3cc31022557b91f664e614272ad39c4706c89c6",
+      "sha256": "c5efb7b8d48001ae56b95adbe02b1dcca78c6a3d5fec928bf88284d90a760834"
+    },
+    "src/townlet/universe/source_map.py": {
+      "blob": "5d3a133bc0697f4c4f9c6c41479e9ef096a6718a",
+      "sha256": "62f108865d91808697db73670efc5bab6a2b55d1e58a6bc78fb2d95e7a8af398"
+    },
+    "src/townlet/universe/stages.py": {
+      "blob": "6201007bb782cf101d0ff7d9d7d122a60e077bb9",
+      "sha256": "7edd5fbfc98901b38e05b1eac0debb1dbec7e67dac17075495cdf5d4f77d84d9"
+    },
+    "src/townlet/universe/symbol_table.py": {
+      "blob": "e802a5e947afee6891e29e49471972127d3429e5",
+      "sha256": "70abe3b93d71e20573ffa6bbca0b2bf4e1065dbca7205f4b7ec26a1a5c6dae2d"
+    },
+    "src/townlet/universe/token_hashes.py": {
+      "blob": "851a2ae4b0096b5173d548c9f3fd381c2cfa4d55",
+      "sha256": "996866109a60b84b9f3b0fc8e1cb0e3da622f13cf3be03f458654213b2cd24ae"
+    },
+    "src/townlet/universe/validation/__init__.py": {
+      "blob": "beb351941225a11bed8d9d6fa1c718746b9814fd",
+      "sha256": "c6c1f481cc1751e1f311c85ac96a735a3a18e0e4fdecaceebdbebd0c5d4be11b"
+    },
+    "src/townlet/universe/validation/feasibility.py": {
+      "blob": "b272c7b17938f55e382867947b826493cb8d210f",
+      "sha256": "a8c1720c04a209c2256628792bdd7529dbede3fc9229ecdf1483ec9b17e7966b"
+    },
+    "src/townlet/universe/validation/limits.py": {
+      "blob": "2fdb7d53b41263f1be85d96399c3b0ee0565df16",
+      "sha256": "50fa4748ed4b063fce0911c8dc8013965982fa939d8e6628d488bc54fc8e1e5c"
+    },
+    "src/townlet/universe/validation/references.py": {
+      "blob": "765a3d112918d7470f03d2559e988808ab775f34",
+      "sha256": "dc41b88a2a47d2269a139cdd8f7d7572bb3b3aa0ba2b26729f25f5bbe4f10e4b"
+    },
+    "src/townlet/universe/validation/semantics.py": {
+      "blob": "bb643537c303222df16f22a178df0ffd6485cb9a",
+      "sha256": "33179b51bce38b1116aa35c7401c6e0231c93980ae64f673be520bace2793f8d"
+    },
+    "src/townlet/universe/validation/static_access.py": {
+      "blob": "62ee0a25e91a71c05cbd5bfa0787e48a63b5a90a",
+      "sha256": "f9cd370ffecb8f99e1d47476e833c5d06fed2fec4d6f15bee8c610a4928d318b"
+    },
+    "src/townlet/vfs/__init__.py": {
+      "blob": "b0795cd6f101bb7ecb4cec316e44ca265ddd6e34",
+      "sha256": "c3615ba0654d62698e54096d045f6417ca29f5b256535ce660bf3a498c7ae4da"
+    },
+    "src/townlet/vfs/access_policy.py": {
+      "blob": "31d0672abad1cfc2a2057fe49db2ce8363f3041d",
+      "sha256": "de4aede09b439f03d38262a06cb443d2d2ec6efd0d4312a090aa2a18a01f81f4"
+    },
+    "src/townlet/vfs/evaluator.py": {
+      "blob": "3c0ac143a6d4968021086036a795531c3c09197e",
+      "sha256": "26b76ccaefa9efe9a656f975c81868b11a1ee3d913e4e4ae85a1f38a7c636b64"
+    },
+    "src/townlet/vfs/history.py": {
+      "blob": "85c637dca128b0f67ec39c00c709f50e7355003f",
+      "sha256": "0e071a06e0631a2d1a04fa40e5b2f9950a9cf8c2a07616034d1130f02e719df0"
+    },
+    "src/townlet/vfs/namespace.py": {
+      "blob": "6c2cf4ebb44b624b7528f517bf9b75d6404de2bb",
+      "sha256": "5dbd7a0446aa1496cccabd27bcb051faf6f186c322424c25dae51b446fd968ef"
+    },
+    "src/townlet/vfs/profiles.py": {
+      "blob": "e0351c69a229a1694cb3c5f5f4087c630b469bda",
+      "sha256": "a8cb6f07009f916ebc8840d01e550c1d5fe7fa3c9ee1fdebc1c02ac1d8fefa47"
+    },
+    "src/townlet/vfs/random_draws.py": {
+      "blob": "57749080668b595eab2c24ccffe23227c9637d5b",
+      "sha256": "751e5766b5efd99a79ccc86c410d76534c397ed9ece59ca67cf2ae4fd83ef676"
+    },
+    "src/townlet/vfs/registry.py": {
+      "blob": "68caac9c6790ac3f457b0c0fbca03bbec012c5f9",
+      "sha256": "4cc7e12aff6217c17d36d5a6ab71b0770f21bc2a0ba8939c5c85504066e49e67"
+    },
+    "src/townlet/vfs/schema.py": {
+      "blob": "94c72f45538a823e481e5d11912f7a50ead24689",
+      "sha256": "7c43adbb008d8513c3098fd14157f5d6810cfaf2d41f57c4277f54ce5278fea3"
+    },
+    "src/townlet/vfs/schema_hashes.py": {
+      "blob": "88943dbb27b07d58c5f2ff7c6d34047495397b07",
+      "sha256": "719017b4a34446e3fa44973cd5566ff0c7b9443e3fe144c8752a14a2434395bc"
+    },
+    "src/townlet/vfs/semantic_type.py": {
+      "blob": "cf21dc01db9a167aab63a7b0373014f849bdbad7",
+      "sha256": "40f5455012c732a913d4d2cf4fe334caf3b886b950b5329f68207736e20454c7"
+    },
+    "src/townlet/vfs/storage_dtype.py": {
+      "blob": "9d72cbe458f18f92d133f896e578a146cdc73b8a",
+      "sha256": "a871a333f38c49684120f3cbf8d4203c29bf112af9a5721823bda06de8de7b94"
+    },
+    "src/townlet/vfs/transition_graph.py": {
+      "blob": "f479580b8a85ae74d41171e6606d36337610309d",
+      "sha256": "8af5aeec8dc9b8965a241dc07dfafc62f0e3ad4d5c48303cb567ed8c18c6db42"
+    },
+    "src/townlet/vfs/transition_schedule.py": {
+      "blob": "8c122a5bb6c0373a13e3be4dd6433394e9def02a",
+      "sha256": "8a493187fc41b374feeb75d36d5716ae71c72ea2bd0c8f0df29fe92002650b4d"
+    },
+    "src/townlet/vfs/vtc.py": {
+      "blob": "7f6affc5fcb7344fc0eba6db337cdcaef1f9eb5f",
+      "sha256": "a2d14e8bf9d7363e36f5778182395a4e5110052ca5591efacb1c98d63dad4390"
+    },
+    "src/townlet/vfs/vtc_kernels.py": {
+      "blob": "fb58f7882fae01cc6d4ce3e78b4e6b111f963578",
+      "sha256": "f2dd6353ca901521cfa0a4983b114acdef0b2276dbdfb1f7ddc35840ec8d9e02"
+    },
+    "src/townlet/world/__init__.py": {
+      "blob": "afd71346b98c4cf66b71cf39b213aae82d8051c5",
+      "sha256": "225dc9aad95dbe86147acc7c8deb09fdf3f041f4c2274c72e47d32d42e9155eb"
+    },
+    "src/townlet/world/expression/__init__.py": {
+      "blob": "08d5131985e1de64b1242621b5e8be631b8a506b",
+      "sha256": "cc6b224e260e0d4e18010fd7d5070859b6686229641c51713da0ae733b41c4a5"
+    },
+    "src/townlet/world/expression/ast_nodes.py": {
+      "blob": "80f9bb89f9b4299fbcc2d45ef9ec1c456dec4a91",
+      "sha256": "492f5eec3a84740d700d7d636b9c492962d3a89468e983b7a2ba94317a579408"
+    },
+    "src/townlet/world/expression/context.py": {
+      "blob": "b8573a7c6e22d28b67ca7d84a5829705305702e5",
+      "sha256": "ffd4993fe75dbb871edc07dfa2a894a5f43508ff1c80fa60ec767c6f60f4839b"
+    },
+    "src/townlet/world/expression/evaluator.py": {
+      "blob": "dcb30c7c78b225b0f8c7a9e6ec03a8019883149a",
+      "sha256": "cc3862dc21c85cd912b96205eb8eeadaad6a39416c06c292b755b24ae14969bf"
+    },
+    "src/townlet/world/expression/functions.py": {
+      "blob": "6c98f0747ffb94f540e7b6c826abe14ecdb2c62a",
+      "sha256": "ba38ff02343c011b1b08d8cfd3a988de88fec83c3712a4a578bcf60169286540"
+    },
+    "src/townlet/world/expression/history.py": {
+      "blob": "e38e5cfc30d9cc2b30f4c60ad9fc2a6ca4befa9e",
+      "sha256": "d6276596e430897bb0d60bec4b885e7a23a6d0fec82973dc69349732d7ff62ee"
+    },
+    "src/townlet/world/expression/parser.py": {
+      "blob": "18c73dee9856b8e83e09a9a5f6f1776fcf18caff",
+      "sha256": "21333133e85ad400f5b9dc9c8f7eb3230f929dd7a4a2ca214006c012044f003d"
+    },
+    "src/townlet/world/expression/references.py": {
+      "blob": "a5a6af89f910c7a346fdd2e0b6a443f72b78902e",
+      "sha256": "88dba36ac759ec633a6d5eb96a284293235dcdfad6715a5461d9ffd36e1920a5"
+    },
+    "src/townlet/world/expression/type_checker.py": {
+      "blob": "799584d3e3bc5bf8680168a437e196ca9b49ce82",
+      "sha256": "28ffff7561b263bdf3256e6cf4a3924eccaa1bc59e50dfedd54b65b237b0ef0b"
+    },
+    "src/townlet/world/types/__init__.py": {
+      "blob": "385bbcd3247f5158ee6d4e536b1ee3676d045554",
+      "sha256": "6222af71011d945b5d218b63bd89c6c5af2672ec3541d95d2bdb38257a07b8d5"
+    },
+    "src/townlet/world/types/primitive.py": {
+      "blob": "f5f2eb1d6b627f13bffd7c53888a23165b514a53",
+      "sha256": "ab9beebe9b8e4befedbe5060560f8caefa8c37baf3cb3e2d9721ad91dffdfe12"
+    },
+    "tests/conftest.py": {
+      "blob": "21912670631df48a3ffd70580723c08e088e3b30",
+      "sha256": "5f06b30c39d0c83949e8726ed7009e5c77f368c279a7aa4f99d9a5238bd6d794"
+    },
+    "tests/test_townlet/conftest.py": {
+      "blob": "a2720b5e4bde0737e026a7fd6070b4b095bcf0ab",
+      "sha256": "547e94c867a2cf27690b87e7b49f5bfd5d9e9389e2308001084859b379805601"
+    },
+    "tests/test_townlet/integration/test_intrinsic_exploration.py": {
+      "blob": "ba4c9e470add9a3e986739fbc8d14044f1f24059",
+      "sha256": "7ee98516a652b28f116e460a7761a3838dd5c33c3ee056d9f45053bb1ee03a12"
+    },
+    "tests/test_townlet/integration/test_rnd_loss_tracking.py": {
+      "blob": "ec3cd725e5648d0a3ec973f90be777fce6c9eb78",
+      "sha256": "a9895d585ec07c8d2a04aa1733324b6df375ad3c4a7c045cd46635147f800dd6"
+    },
+    "tests/test_townlet/performance/conftest.py": {
+      "blob": "492ed6380255a574f56e7767ec44eb64c34f8e51",
+      "sha256": "739f616a3ada7843346117ac3126dedaa17699ce9887820b90fecd29f32c9e77"
+    },
+    "tests/test_townlet/regressions/bac/test_bank_rng_custody.py": {
+      "blob": "4a541400890953eff547efd55ddc9a0e0de47d35",
+      "sha256": "fe07829e2a867a20bd3a7cb2e8d7f9018aeb27edc4ad3ef5c4862393515ef641"
+    },
+    "tests/test_townlet/regressions/bac/test_count_provider.py": {
+      "blob": "fd3cd2860d19e944c5085fccced7123037c340ba",
+      "sha256": "0de2db0e0d2de868d803b97e8e8f0e277b365178dfddacaaa5825de65c5fed94"
+    },
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py": {
+      "blob": "b96d34e6c8f75f1faf15167f097811254c46024d",
+      "sha256": "d5ec948eb584f577552b4c3376e2e3813cc0cbaba2d665c31f1aa232de8be893"
+    },
+    "tests/test_townlet/regressions/bac/test_icm_provider.py": {
+      "blob": "24c4e04cd0941d8aca0e2bb878ab1eaa55648e82",
+      "sha256": "3813073be8f7525f5941cb69caabcba0ba55d6adb1664b19c56fc9d7f2c0467b"
+    },
+    "tests/test_townlet/regressions/bac/test_pw_backend_factory.py": {
+      "blob": "b70526bac7f66c17d39e13f5800836a844827ca0",
+      "sha256": "42011b58b1da4354a9015beee5f9df98638305a7d09f213eaa65969e0a5ba6ec"
+    },
+    "tests/test_townlet/regressions/bac/test_pw_local_service.py": {
+      "blob": "f87866f941b01919aef17a08ed1db6a7dec3e443",
+      "sha256": "5586a2e8c81e2a683785d3288d80c486de705f0e9203902e4eff19fbea0d5115"
+    },
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py": {
+      "blob": "e971f88e6f7265d928c883906b7ba7023d7e5b8e",
+      "sha256": "c1c82da181c9251cc2b9ebe029abeffb0dac9aa280bad0a21681c11cf7f27456"
+    },
+    "tests/test_townlet/regressions/bac/test_pw_scope_conversion.py": {
+      "blob": "0b935a56c72b7811c1a12ea07b7c1198aad6f43d",
+      "sha256": "5d29edc05818cc5d030c795bc4e45a11a5475810c95800570479b9628255d781"
+    },
+    "tests/test_townlet/regressions/bac/test_rnd_service.py": {
+      "blob": "8d1be3abfcbe98d02297e4cacef300af167d97fa",
+      "sha256": "5fef1a4d21dd0f878c4c1355c2c5d21f1ef1428be8bf70c605393bc1c3976055"
+    },
+    "tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py": {
+      "blob": "60665846d83cc0c78ff00a8daeea6f21e5e593d6",
+      "sha256": "f914fddf1e7aecc8332985e9d204f3c42e33394340785cd6a1862a32d1f415f6"
+    },
+    "tests/test_townlet/unit/config/conftest.py": {
+      "blob": "a27091dfa2ed76a79ea1dec3255731299e2619b9",
+      "sha256": "2de0ba3be170ca83668aa550da41d295f20123a4fb8bd766de4e338a491268e3"
+    },
+    "tests/test_townlet/unit/exploration/test_epsilon_greedy_selection.py": {
+      "blob": "1f084220ffca7a60fd1ae2a58151760733f6516e",
+      "sha256": "a777035e3356a145c15d2c6140f13cb5a943bfc30db35292ca5f4c743011c636"
+    },
+    "tests/test_townlet/unit/exploration/test_exploration_strategies.py": {
+      "blob": "af2443b3987afe50b14dc4eca4d6fe67f7a8a4a4",
+      "sha256": "0f91c57a6c166f9362bf9d9aa13013ad3eeeee49e4e4dc4a78f58159d301efad"
+    },
+    "tests/test_townlet/unit/exploration/test_rnd_normalization.py": {
+      "blob": "f5a64bba4c9a1b184cfa0385330f6e5f90536c96",
+      "sha256": "626299c949a45d567664b6142ec66d77dcfc4e35bd1d2938ba9f46dde5c1ea7e"
+    },
+    "tests/test_townlet/unit/exploration/test_rnd_stats_update_timing.py": {
+      "blob": "f5b37905b7c29f811aaf041a6bb65b4e00ea8142",
+      "sha256": "615787133f15e6553a337c30addd2e551222cbb41771d0de4f74c595ebfb13a1"
+    },
+    "tests/test_townlet/unit/substrate/conftest.py": {
+      "blob": "9ec5e96195ba4ee8957cf2a42e257e9da474c47c",
+      "sha256": "052fffeb723be8c98ff6780d12261aa1fffc5ae36545058730724294f58646f0"
+    },
+    "tests/test_townlet/unit/universe/conftest.py": {
+      "blob": "294a4a77b7a724c515f9d0b0c34c674be4eae983",
+      "sha256": "5df9f5563cad51f700114e5d4818057e6ddef4d74e4d63c6006fd7a41f594594"
+    }
+  },
+  "source_head": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "source_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "tracked_diff_after_each_check": "clean relative to named candidate tree",
+  "verified_manifest_entries": {
+    "artifacts": 13,
+    "configs": 573,
+    "source_files": 1052
+  }
+}

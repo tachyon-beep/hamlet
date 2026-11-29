@@ -2,7 +2,7 @@
 
 ## Current recovery status
 
-BAC recovery is active on Nyx. PW04 is qualified. Of the 66 original packages, 29 are qualified and 37 remain. Astra qualified product ef600b62 after rerunning all 19 named PW04 cases. Eight ordinary-runner continuations passed, and 24 malformed checkpoints were refused before observed live state changed. Broad CPU recorded 11,573 passes and 28 skips at 89.35% coverage. The separate standing suite recorded 11,579 passes and 38 skips. All seven scheduled GPU duties passed independent verification on matching product bytes. [WIP34 checkpoint](evidence/wave35-wip-34.json) · [Evidence index](EVIDENCE-INDEX.md)
+BAC recovery is active on Nyx. PW03 is qualified. Of the 66 original packages, 30 are qualified and 36 remain. Independent application review qualified PW03 on ef600. Both named selectors passed all 15 parameter cases. The owner recorded 142 focused passes; overlapping consumer and traced runs retain separate counts. The WIP34 standing, broad and static results were reused on the identical product. [WIP35 checkpoint](evidence/wave35-wip-35.json) · [Evidence index](EVIDENCE-INDEX.md)
 
 ## Historical November handoff
 
