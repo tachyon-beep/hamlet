@@ -4,6 +4,7 @@ import hashlib
 import json
 from copy import deepcopy
 from dataclasses import replace
+from itertools import product
 
 import pytest
 import torch
@@ -13,7 +14,7 @@ from townlet.curriculum.static import StaticCurriculum
 from townlet.training.episode import EpisodeCompletion, LaneOutcome, freeze_lane_outcome, lane_outcome_fingerprint, lane_outcome_state
 
 
-def curriculum(*, lanes=1, dwell=1000, mode="stage_band", rate=0.01, low=0.0, high=1.0, commitment="completion"):
+def curriculum(*, lanes=1, dwell=1000, mode="stage_band", rate=0.01, low=0.0, high=1.0, commitment="completion", entropy_gate=0.5):
     manager = AdversarialCurriculum(
         commit_mode=commitment,
         difficulty_mode=mode,
@@ -23,7 +24,7 @@ def curriculum(*, lanes=1, dwell=1000, mode="stage_band", rate=0.01, low=0.0, hi
         min_steps_at_stage=dwell,
         survival_advance_threshold=0.7,
         survival_retreat_threshold=0.3,
-        entropy_gate=0.5,
+        entropy_gate=entropy_gate,
         device=torch.device("cpu"),
     )
     manager.initialize_population(lanes)
@@ -846,6 +847,62 @@ def test_single_completion_after_stage_transition_requires_exact_dwell():
         assert_same(current_state(manager), current_state(owner))
     assert lane_values(manager, "current_stage") == [2, 1]
     assert lane_values(manager, "steps_at_stage") == [2, 0]
+
+
+def impossible_stage_fixture(kind, *, lanes):
+    manager = curriculum(lanes=lanes, dwell=10)
+    if kind == "latest_retreat":
+        commit(manager, outcome(), outcome(batch=2, horizon=20))
+        assert lane_values(manager, "current_stage")[0] == 1
+        damaged_stage = 2
+    else:
+        commit(manager, outcome(), outcome(batch=2, steps=1))
+        assert lane_values(manager, "current_stage")[0] == 2
+        damaged_stage = 1
+    damaged = current_state(manager)
+    damaged["completion"]["lanes"][0].update(stage=damaged_stage, difficulty=(damaged_stage - 1) / 4)
+    return manager, damaged
+
+
+@pytest.mark.parametrize("kind", ("prefix_stage", "latest_retreat"))
+def test_reachable_stage_history_rejects_impossible_stage_before_install(kind):
+    manager, damaged = impossible_stage_fixture(kind, lanes=2)
+    before = current_state(manager)
+    future = outcome(batch=3, steps=1)
+    pending = prepare(manager, future)
+    with pytest.raises(ValueError, match="unreachable"):
+        manager.load_state(damaged)
+    assert_same(current_state(manager), before)
+    restored = curriculum(lanes=2, dwell=10)
+    restored.load_state(before)
+    accept(manager, pending)
+    commit(restored, future)
+    assert_same(current_state(manager), current_state(restored))
+
+
+@pytest.mark.parametrize("mode,dwell", product(("stage_band", "rate_limited"), (0, 10, 30)))
+def test_genuine_short_stage_histories_restore_and_retry(mode, dwell):
+    readings = ((1, 0.1), (16, 0.1), (18, 0.9), (20, 0.1))
+    histories = list(product(readings, repeat=3))
+    histories.append(((15, 0.1), (16, 0.1), (18, 0.1), (20, 0.1), (20, 0.1), (1, 0.1)))
+    for history in histories:
+        manager = curriculum(lanes=2, mode=mode, dwell=dwell)
+        restored = curriculum(lanes=2, mode=mode, dwell=dwell)
+        events = tuple(outcome(batch=batch, steps=steps, horizon=20, entropy=entropy) for batch, (steps, entropy) in enumerate(history, 1))
+        commit(manager, *events, outcome(lane=1, steps=5))
+        saved = current_state(manager)
+        restored.load_state(saved)
+        commit(restored, *reversed(events))
+        assert_same(current_state(restored), saved)
+
+
+def test_genuine_stage_history_with_negative_entropy_and_zero_gate_restores():
+    manager = curriculum(dwell=1, entropy_gate=0.0)
+    commit(manager, outcome(entropy=-0.1), outcome(batch=2, entropy=-0.1))
+    assert lane_values(manager, "current_stage") == [2]
+    restored = curriculum(dwell=1, entropy_gate=0.0)
+    restored.load_state(current_state(manager))
+    assert_same(current_state(restored), current_state(manager))
 
 
 def test_static_multi_event_resume_keeps_exact_clocks_and_old_equal_retry():

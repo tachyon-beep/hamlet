@@ -8,7 +8,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.regressions.bac.test_curriculum_events import assert_same, outcome
+from tests.test_townlet.regressions.bac.test_curriculum_events import assert_same, impossible_stage_fixture, outcome
 from tests.test_townlet.regressions.bac.test_curriculum_events import curriculum as adversarial_curriculum
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import IDS, make_parent
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import compiled as compiled
@@ -101,6 +101,24 @@ def test_real_curriculum_plan_refuses_impossible_single_completion_dwell(compile
     damaged = deepcopy(genuine)
     damaged["completion"]["lanes"][0]["dwell"] = 9
     with pytest.raises(ValueError, match="Single completion"):
+        owner.prepare_native_state(damaged, parent_plan=plan)
+    assert_same(owner.checkpoint_state(), before)
+    assert_same(owner._native_state_record(prepared, plan)["state"], genuine)
+
+
+@pytest.mark.parametrize("kind", ("prefix_stage", "latest_retreat"))
+def test_real_curriculum_plan_refuses_unreachable_stage(compiled, kind):
+    source, target = make_parent(compiled), make_parent(compiled)
+    owner = adversarial_curriculum(lanes=len(IDS), dwell=10)
+    target.population.curriculum = owner
+    saved = source.population.get_checkpoint_state()
+    target.bind()
+    plan = target.population.prepare_native_checkpoint_data(saved, mode="initial")
+    before = owner.checkpoint_state()
+    producer, damaged = impossible_stage_fixture(kind, lanes=len(IDS))
+    genuine = producer.checkpoint_state()
+    prepared = owner.prepare_native_state(genuine, parent_plan=plan)
+    with pytest.raises(ValueError, match="unreachable"):
         owner.prepare_native_state(damaged, parent_plan=plan)
     assert_same(owner.checkpoint_state(), before)
     assert_same(owner._native_state_record(prepared, plan)["state"], genuine)

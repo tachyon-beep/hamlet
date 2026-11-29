@@ -300,8 +300,6 @@ class CompletionCurriculum(CurriculumManager):
         if self._strategy == "static":
             if count != completion_count:
                 raise ValueError("Static completion counters cannot reset")
-        elif stage > min(5, 1 + completion_count - count):
-            raise ValueError("Committed stage is unreachable from recorded completion count")
         if (count == 0) != (dwell == 0):
             raise ValueError("Stage dwell and completion count must reset together")
         if count == 1 and dwell != event.outcome.survival_time:
@@ -326,17 +324,54 @@ class CompletionCurriculum(CurriculumManager):
                 if lane["difficulty"] < reachable_low or lane["difficulty"] > reachable_high:
                     raise ValueError("Difficulty is unreachable under the latest completion rate budget")
         fraction = event.outcome.survival_time / event.planned_horizon
-        retreat = any((fraction < self._config["survival_retreat_threshold"], fraction - previous < 0))
-        advance = (
-            fraction > self._config["survival_advance_threshold"]
-            and fraction - previous > 0
-            and event.policy_entropy < self._config["entropy_gate"]
-        )
         if count == 0:
-            if not ((stage < 5 and retreat) or (stage > 1 and advance)):
-                raise ValueError("Reset counters require a possible latest stage transition")
-        elif dwell >= self._config["min_steps_at_stage"] and ((stage > 1 and retreat) or (stage < 5 and advance)):
+            predecessors = self._prefix_stages(completion_count - 1, fraction=previous, require_move=False)
+            if not any(
+                prior != stage
+                and self._stage_after_dwell(prior, fraction=fraction, previous=previous, entropy=event.policy_entropy) == stage
+                for prior in predecessors
+            ):
+                raise ValueError("Committed stage is unreachable by the latest completion transition")
+            return
+        prefix = self._prefix_stages(completion_count - count, fraction=previous if count == 1 else None, require_move=True)
+        if stage not in prefix:
+            raise ValueError("Committed stage is unreachable before the current stage residence")
+        if (
+            dwell >= self._config["min_steps_at_stage"]
+            and self._stage_after_dwell(stage, fraction=fraction, previous=previous, entropy=event.policy_entropy) != stage
+        ):
             raise ValueError("Retained stage counters contradict the latest commitment rule")
+
+    def _prefix_stages(self, completions: int, *, fraction: float | None, require_move: bool) -> set[int]:
+        """Bound the prefix's final stage using only the available event evidence."""
+        if completions == 0:
+            return {1}
+        can_advance = self._config["survival_advance_threshold"] < 1
+        # Before the last prefix event there were at most completions - 1 moves from stage 1.
+        predecessors = range(1, min(5, completions) + 1 if can_advance else 2)
+        possible = set() if require_move else set(predecessors)
+        # The older horizon, entropy, dwell and previous fraction are not retained.
+        # Use extrema for each direction; a real move cannot fall outside these candidates.
+        highest = 1.0 if fraction is None else fraction
+        lowest = 0.0 if fraction is None else fraction
+        older_fraction = 0.0 if completions == 1 else 1.0
+        for prior in predecessors:
+            for target in (
+                self._stage_after_dwell(prior, fraction=highest, previous=0.0, entropy=-1.0),
+                self._stage_after_dwell(prior, fraction=lowest, previous=older_fraction, entropy=1.0),
+            ):
+                if target != prior:
+                    possible.add(target)
+        return possible
+
+    def _stage_after_dwell(self, stage: int, *, fraction: float, previous: float, entropy: float) -> int:
+        """Apply the ordered stage rule once the dwell gate is satisfied."""
+        progress = fraction - previous
+        if stage > 1 and (fraction < self._config["survival_retreat_threshold"] or progress < 0):
+            return stage - 1
+        if stage < 5 and fraction > self._config["survival_advance_threshold"] and progress > 0 and entropy < self._config["entropy_gate"]:
+            return stage + 1
+        return stage
 
     def _validate_lane(self, lane: Any) -> None:
         if not isinstance(lane, dict) or set(lane) != {"stage", "dwell", "episodes_at_stage", "difficulty"}:
@@ -574,20 +609,12 @@ class AdversarialCurriculum(CompletionCurriculum):
         lane["dwell"] += event.outcome.survival_time
         lane["episodes_at_stage"] += 1
         dwell = lane["dwell"]
-        reason = None
+        next_stage = stage
         if dwell >= self._config["min_steps_at_stage"]:
-            if stage > 1 and (fraction < self._config["survival_retreat_threshold"] or progress < 0):
-                reason = "retreat"
-            elif (
-                stage < 5
-                and fraction > self._config["survival_advance_threshold"]
-                and progress > 0
-                and event.policy_entropy < self._config["entropy_gate"]
-            ):
-                reason = "advance"
+            next_stage = self._stage_after_dwell(stage, fraction=fraction, previous=previous_fraction, entropy=event.policy_entropy)
         transition = None
-        if reason is not None:
-            lane["stage"] += 1 if reason == "advance" else -1
+        if next_stage != stage:
+            lane["stage"] = next_stage
             lane["dwell"], lane["episodes_at_stage"] = 0, 0
             transition = {
                 "agent_idx": event.outcome.agent_idx,
@@ -595,8 +622,8 @@ class AdversarialCurriculum(CompletionCurriculum):
                 "world_episode_seq": event.world_episode_seq,
                 "batch_episode": event.batch_episode,
                 "from_stage": stage,
-                "to_stage": lane["stage"],
-                "reason": reason,
+                "to_stage": next_stage,
+                "reason": "advance" if next_stage > stage else "retreat",
                 "survival_rate": fraction,
                 "learning_progress": progress,
                 "entropy": event.policy_entropy,
