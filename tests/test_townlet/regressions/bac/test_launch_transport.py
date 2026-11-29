@@ -11,8 +11,12 @@ from pathlib import Path
 
 import pytest
 
+from townlet.config.world_roster import WorldRosterDeclaration
+
 ROOT = Path(__file__).resolve().parents[4]
 LEVEL = "L1_full_observability"
+PACK_ROSTER = WorldRosterDeclaration(tuple(f"launch-world-{index}" for index in range(8)))
+STANDALONE_ROSTER = WorldRosterDeclaration(("standalone-world",))
 TRANSPORTS = ("conventional", "renamed_training", "renamed_experiment", "multidocument")
 SOURCES = (
     ROOT / "scripts/run_demo.py",
@@ -81,11 +85,12 @@ assert torch.get_num_threads() == torch.get_num_interop_threads() == 1
 def bounded_start(self):
     training = self._load_training_config()
     run_directory = self._determine_run_directory('T06-fixed-boundary')
-    assert self.training_thread is None and self.inference_thread is None
+    assert self.training_thread is None and self.inference_process is None
     checkpoint = None
     if self.checkpoint_dir is not None:
         checkpoint = str(self.checkpoint_dir.resolve())
-    record = {'root': str(self.config_dir.resolve()), 'level': self.level_name, 'episodes': self.total_episodes,
+    record = {'roster': self.world_roster.to_dict(), 'root': str(self.config_dir.resolve()),
+        'level': self.level_name, 'episodes': self.total_episodes,
         'checkpoint': checkpoint, 'port': self.inference_port, 'force': self.force_new_vfs,
         'training_path': str(self.training_config_path.resolve()),
         'authored_episodes': training.training_loop.max_episodes,
@@ -104,7 +109,11 @@ finally:
 
 
 def _arguments(entry, episodes, checkpoint):
+    roster_path = checkpoint.parent / "launch-worlds.json"
+    roster_path.write_text(json.dumps(PACK_ROSTER.to_dict()))
     arguments = [
+        "--world-roster",
+        str(roster_path),
         "--config",
         str(entry),
         "--level",
@@ -158,6 +167,7 @@ def _runner(entry, directory, episodes):
     handlers = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
     try:
         with DemoRunner(
+            world_roster=PACK_ROSTER,
             config_dir=entry,
             db_path=directory / "metrics.db",
             checkpoint_dir=directory / "checkpoints",
@@ -184,7 +194,7 @@ def _runner(entry, directory, episodes):
 def _server(entry, directory, episodes):
     from townlet.demo.unified_server import UnifiedServer
 
-    server = UnifiedServer(str(entry), episodes, str(directory / "checkpoints"), 8897, LEVEL, True)
+    server = UnifiedServer(str(entry), episodes, str(directory / "checkpoints"), 8897, LEVEL, True, world_roster=PACK_ROSTER)
     try:
         training = server._load_training_config()
         result = {
@@ -196,7 +206,7 @@ def _server(entry, directory, episodes):
             "training": training.model_dump(),
             "run_directory": server._determine_run_directory("T06-fixed-boundary"),
         }
-        assert server.training_thread is None and server.inference_thread is None
+        assert server.training_thread is None and server.inference_process is None
     finally:
         server.stop()
     return result
@@ -213,6 +223,7 @@ def _assert_consumer(consumer, entry, resolved, directory, episodes):
         records = [line.removeprefix("T06_RESULT=") for line in result.stdout.splitlines() if line.startswith("T06_RESULT=")]
         assert len(records) == 1
         observed = json.loads(records[0])
+        assert observed["roster"] == PACK_ROSTER.to_dict()
         assert observed["checkpoint"] == str(checkpoint.resolve()) and observed["port"] == 8897 and observed["force"] is True
         assert observed["authored_episodes"] == 100000 and observed["output_subdir"] == LEVEL and observed["logging_level"] == 10
         assert observed["run_directory"] == f"runs/{LEVEL}/T06-fixed-boundary"
@@ -248,7 +259,7 @@ def test_direct_level_transport_preserves_explicit_selection(tmp_path, consumer,
     _assert_consumer(consumer, entry, resolved, tmp_path, 3)
 
 
-@pytest.mark.parametrize("missing", ("--config", "--level", "--inference-port"))
+@pytest.mark.parametrize("missing", ("--config", "--level", "--inference-port", "--world-roster"))
 def test_cli_required_parser_flags_remain_required(tmp_path, missing):
     root, _ = _pack(tmp_path, "conventional")
     arguments = _arguments(root, 3, tmp_path / "checkpoints")
@@ -293,10 +304,12 @@ def test_invalid_launch_retains_located_compiler_diagnostics(tmp_path, consumer,
         try:
             with pytest.raises(CompilationError):
                 if consumer == "runner":
-                    with DemoRunner(entry, tmp_path / "metrics.db", tmp_path / "checkpoints", 3, level_name=level):
+                    with DemoRunner(
+                        entry, tmp_path / "metrics.db", tmp_path / "checkpoints", 3, level_name=level, world_roster=PACK_ROSTER
+                    ):
                         pass
                 else:
-                    server = UnifiedServer(str(entry), 3, str(tmp_path / "checkpoints"), 8897, level, False)
+                    server = UnifiedServer(str(entry), 3, str(tmp_path / "checkpoints"), 8897, level, False, world_roster=PACK_ROSTER)
                     server.stop()
         finally:
             for number, handler in handlers.items():
@@ -310,7 +323,9 @@ def test_runner_records_explicit_override_without_mutating_authored_config(tmp_p
     root, resolved = _pack(tmp_path, "conventional")
     handlers = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
     try:
-        with DemoRunner(root, tmp_path / "metrics.db", tmp_path / "checkpoints", episodes, level_name=LEVEL) as runner:
+        with DemoRunner(
+            root, tmp_path / "metrics.db", tmp_path / "checkpoints", episodes, level_name=LEVEL, world_roster=PACK_ROSTER
+        ) as runner:
             overrides = getattr(runner, "launch_overrides", None)
             assert overrides is not None, "T06 requires an immutable receipt for explicit runner episode overrides"
             expected = {}
@@ -388,7 +403,7 @@ def _assert_no_server_resources(server, checkpoint, handlers):
     assert not checkpoint.exists()
     assert not (checkpoint.parent / "config_snapshot").exists()
     assert not (checkpoint.parent / "training.log").exists()
-    assert server.training_thread is None and server.inference_thread is None
+    assert server.training_thread is None and server.inference_process is None
     assert not getattr(server, "_file_handler", None)
     assert tuple(logging.getLogger().handlers) == handlers
 
@@ -411,7 +426,7 @@ def test_server_standalone_training_preserves_prestart_metadata(tmp_path, direct
     assert expected.run_metadata.output_subdir == "Phase 1: Demo"
     assert expected.training_loop.max_episodes == 1
     entry = training_path.parent if direct_level else root
-    server = UnifiedServer(str(entry), 10, str(tmp_path / "checkpoints"), 8897, LEVEL, True)
+    server = UnifiedServer(str(entry), 10, str(tmp_path / "checkpoints"), 8897, LEVEL, True, world_roster=STANDALONE_ROSTER)
     try:
         assert server._training_config is None, "Conventional construction must preserve lazy training validation"
         assert server.resolved_launch is None
@@ -427,7 +442,7 @@ def test_server_standalone_training_preserves_prestart_metadata(tmp_path, direct
         assert dict(server.launch_request) == {"total_episodes": 10}
         with pytest.raises(TypeError):
             server.launch_request["total_episodes"] = 20
-        assert server.training_thread is None and server.inference_thread is None
+        assert server.training_thread is None and server.inference_process is None
     finally:
         server.stop()
 
@@ -442,7 +457,7 @@ def test_server_cached_standalone_training_cannot_admit_start(tmp_path, monkeypa
 
     root, _ = _standalone_training(tmp_path)
     checkpoint = tmp_path / "uncreated" / "checkpoints"
-    server = UnifiedServer(str(root), 10, str(checkpoint) if explicit_checkpoint else None)
+    server = UnifiedServer(str(root), 10, str(checkpoint) if explicit_checkpoint else None, world_roster=STANDALONE_ROSTER)
     try:
         training = server._load_training_config()
         assert training.run_metadata.output_subdir == "Phase 1: Demo"
@@ -495,7 +510,7 @@ def test_server_standalone_helper_refuses_nonmissing_diagnostics(tmp_path, monke
     if invalid in {"training_recording", "top_level_recording"}:
         assert any(issue.code == ErrorCode.LEVEL_LOAD_ERROR for issue in expected.value.issues)
     checkpoint = tmp_path / "uncreated" / "checkpoints"
-    server = UnifiedServer(str(root), 10, str(checkpoint))
+    server = UnifiedServer(str(root), 10, str(checkpoint), world_roster=STANDALONE_ROSTER)
     try:
         handlers = tuple(logging.getLogger().handlers)
         _forbid_server_resources(server, monkeypatch)
@@ -518,7 +533,7 @@ def test_server_standalone_direct_level_conflict_is_located(tmp_path):
 
     _, training = _standalone_training(tmp_path)
     with pytest.raises(CompilationError) as actual:
-        UnifiedServer(str(training.parent), 10, level_name="L3_temporal_mechanics")
+        UnifiedServer(str(training.parent), 10, level_name="L3_temporal_mechanics", world_roster=STANDALONE_ROSTER)
     assert any(issue.code == ErrorCode.DECLARATION_SCOPE and issue.location == f"{training.parent}:1" for issue in actual.value.issues)
     assert not (tmp_path / "checkpoints").exists()
 
@@ -531,7 +546,7 @@ def test_server_standalone_training_validation_remains_lazy(tmp_path):
     training.write_text("training: {}\n")
     with pytest.raises(ValueError) as expected:
         load_training_v2_config(training.parent)
-    server = UnifiedServer(str(root), 10)
+    server = UnifiedServer(str(root), 10, world_roster=STANDALONE_ROSTER)
     try:
         assert server._training_config is None
         with pytest.raises(type(expected.value)) as actual:
@@ -546,7 +561,7 @@ def test_server_runtime_admission_replaces_standalone_cache(tmp_path, monkeypatc
     from townlet.demo.unified_server import UnifiedServer
 
     root, _ = _standalone_training(tmp_path)
-    server = UnifiedServer(str(root), 10)
+    server = UnifiedServer(str(root), 10, world_roster=PACK_ROSTER)
     try:
         standalone = server._load_training_config()
         assert standalone.run_metadata.output_subdir == "Phase 1: Demo"
@@ -569,7 +584,7 @@ def test_server_runtime_admission_replaces_standalone_cache(tmp_path, monkeypatc
             assert server.training_config_origin == resolved.declaration_origins[f"levels/{LEVEL}/training"]
             assert server.training_config_path == _training_path(resolved)
             assert dict(server.launch_request) == {"total_episodes": 10}
-            assert server.training_thread is None and server.inference_thread is None and server.checkpoint_dir is None
+            assert server.training_thread is None and server.inference_process is None and server.checkpoint_dir is None
             raise AdmissionBoundaryError("Complete admission verified before checkpoint naming")
 
         monkeypatch.setattr(server, "_determine_run_directory", admitted_before_resources)

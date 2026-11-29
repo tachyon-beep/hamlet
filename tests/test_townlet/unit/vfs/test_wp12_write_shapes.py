@@ -16,10 +16,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import torch
 import yaml
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -162,10 +161,8 @@ def test_action_write_reading_agent_rows_and_globals_still_compiles_and_runs(tmp
         declarations=[],
         action_write=_action_write("public_state", "hidden_score * immutable_scale", condition="bar.energy >= 0.0"),
     )
-    env = VectorizedHamletEnv.from_universe(_compile(pack), level_name=LEVEL, num_agents=2, device="cpu")
-    env.reset()
-    advance = next(i for i, action in enumerate(env.action_space.actions) if action.name == "ADVANCE")
-    env.step(torch.full((2,), advance, dtype=torch.long))
+    env, step = start_named_action_episode(_compile(pack), level=LEVEL, worlds=("first", "second"))
+    step("ADVANCE")
     assert env.vfs_registry.get("public_state", reader="engine").tolist() == [1.0, 1.0]
 
 

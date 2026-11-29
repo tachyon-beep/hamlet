@@ -4,22 +4,76 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+from townlet.environment.manual_physical import ManualPhysicalSession
 from townlet.oracle import driver
 from townlet.oracle.trace_io import TRACE_FORMAT_VERSION, load_trace
+from townlet.universe.compiler import UniverseCompiler
 
 PACK = "configs/default_curriculum"
 LEVEL = "L0_0_minimal"
+WORLD_IDS = ("oracle-A", "oracle-B", "oracle-C", "oracle-D")
+SCENARIO_POLICY = "legal-actions-exact-horizon-v1"
 
 
-def test_driver_writes_a_loadable_trace(tmp_path: Path) -> None:
+@pytest.mark.parametrize("logical_pack", ("../other", "outside-link"))
+def test_driver_rejects_pack_outside_declared_root(tmp_path: Path, logical_pack: str) -> None:
+    pack_root = tmp_path / "root"
+    pack_root.mkdir()
+    outside = tmp_path / "other"
+    outside.mkdir()
+    (pack_root / "outside-link").symlink_to(outside, target_is_directory=True)
     out = tmp_path / "trace.npz"
-    driver.run_trace(pack=PACK, pack_root=".", level=LEVEL, num_agents=4, steps=3, seed=42, device="cpu", out=out)
+    with pytest.raises(ValueError, match="inside its declared pack root"):
+        driver.run_trace(
+            pack=logical_pack,
+            pack_root=str(pack_root),
+            level=LEVEL,
+            num_agents=4,
+            world_ids=WORLD_IDS,
+            scenario_policy=SCENARIO_POLICY,
+            steps=1,
+            seed=42,
+            device="cpu",
+            out=out,
+        )
+    assert not out.exists()
+
+
+def test_driver_writes_a_loadable_trace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    observed = []
+    step = ManualPhysicalSession.step
+
+    def observe(session, *, accepted, actions, depletion_multiplier):
+        result = step(session, accepted=accepted, actions=actions, depletion_multiplier=depletion_multiplier)
+        assert result.accepted is accepted
+        assert result.receipt.kind == "manual_physical_step"
+        assert result.receipt.accepted is accepted
+        assert result.receipt.world_ids == WORLD_IDS
+        observed.append(result.receipt.physical_tick)
+        return result
+
+    monkeypatch.setattr(ManualPhysicalSession, "step", observe)
+    out = tmp_path / "trace.npz"
+    driver.run_trace(
+        pack=PACK,
+        pack_root=".",
+        level=LEVEL,
+        num_agents=4,
+        steps=3,
+        seed=42,
+        device="cpu",
+        out=out,
+        world_ids=WORLD_IDS,
+        scenario_policy=SCENARIO_POLICY,
+    )
     trace = load_trace(out)
+    assert observed == [1, 2, 3]
     assert trace.params.level == LEVEL
     assert trace.params.seed == 42
     assert trace.obs.shape[0] == 4  # steps + 1, reset included
@@ -30,6 +84,10 @@ def test_driver_writes_a_loadable_trace(tmp_path: Path) -> None:
     assert trace.actions.shape == (3, 4)
     assert trace.actions.dtype == np.int64
     assert trace.action_source == "seeded-random"
+    with np.load(out, allow_pickle=False) as archive:
+        meta = json.loads(str(archive["meta"]))
+    assert meta["world_ids"] == list(WORLD_IDS)
+    assert meta["scenario_policy"] == SCENARIO_POLICY
     # Provenance hashes: shared universe hashes plus the selected level's hashes.
     assert trace.hashes["vfs_hash"]
     assert trace.hashes["observation_schema_hash"]
@@ -49,16 +107,27 @@ def test_driver_format_version_matches_trace_io() -> None:
 def test_driver_is_deterministic_for_same_seed(tmp_path: Path) -> None:
     a, b = tmp_path / "a.npz", tmp_path / "b.npz"
     for out in (a, b):
-        driver.run_trace(pack=PACK, pack_root=".", level=LEVEL, num_agents=4, steps=3, seed=42, device="cpu", out=out)
+        driver.run_trace(
+            pack=PACK,
+            pack_root=".",
+            level=LEVEL,
+            num_agents=4,
+            steps=3,
+            seed=42,
+            device="cpu",
+            out=out,
+            world_ids=WORLD_IDS,
+            scenario_policy=SCENARIO_POLICY,
+        )
     ta, tb = load_trace(a), load_trace(b)
     np.testing.assert_array_equal(ta.obs, tb.obs)
     np.testing.assert_array_equal(ta.rewards, tb.rewards)
     np.testing.assert_array_equal(ta.actions, tb.actions)
+    np.testing.assert_array_equal(ta.dones, tb.dones)
 
 
 def test_driver_source_is_self_contained() -> None:
-    """The driver must run under the frozen tag's src, where townlet.oracle
-    does not exist. Any import of townlet.oracle is a defect by construction."""
+    """The injected current driver is independent of the harness package."""
     source = Path(driver.__file__).read_text()
     assert not re.search(r"from\s+townlet\.oracle|import\s+townlet\.oracle", source)
 
@@ -77,6 +146,8 @@ def _run(tmp_path, out_name, actions_path=None, steps=3, seed=7):
         device="cpu",
         out=out,
         actions_path=actions_path,
+        world_ids=WORLD_IDS[:2],
+        scenario_policy=SCENARIO_POLICY,
     )
     return np.load(out.with_suffix(".npz")) if not out.name.endswith(".npz") else np.load(out)
 
@@ -93,6 +164,7 @@ def test_scripted_actions_are_stepped_verbatim(tmp_path):
     # Same seed + same actions ⇒ identical dynamics on one tree:
     np.testing.assert_array_equal(replay["obs"], first["obs"])
     np.testing.assert_array_equal(replay["rewards"], first["rewards"])
+    np.testing.assert_array_equal(replay["dones"], first["dones"])
 
 
 def test_scripted_actions_wrong_shape_refuses(tmp_path):
@@ -121,3 +193,54 @@ def test_scripted_actions_non_integer_dtype_refuses(tmp_path):
     np.savez_compressed(script, actions=np.zeros((3, 2), dtype=np.float32))
     with pytest.raises(ValueError, match="not integer"):
         _run(tmp_path, "f.npz", actions_path=script)
+
+
+def test_scripted_action_illegal_in_actual_predecessor_refuses(tmp_path):
+    universe = UniverseCompiler().compile(Path("configs/test/model_config"), primary_level="L0_test", use_cache=False)
+    ids = universe.get_level("L0_test").runtime_action_space.action_ids
+    # The seeded initial placement is off the affordance. WAIT leaves the
+    # first lane there, so INTERACT is in range yet illegal on step two.
+    actions = np.full((3, 2), ids["WAIT"], dtype=np.int64)
+    actions[1, 0] = ids["INTERACT"]
+    script = tmp_path / "illegal-interaction.npz"
+    np.savez_compressed(script, actions=actions)
+
+    with pytest.raises(ValueError, match=rf"illegal scripted action at step 2, lane 0 .* action {ids['INTERACT']}"):
+        _run(tmp_path, "illegal-trace.npz", actions_path=script)
+    assert not (tmp_path / "illegal-trace.npz").exists()
+
+
+def test_final_terminal_vector_succeeds_and_next_vector_refuses(tmp_path):
+    pack = tmp_path / "pack"
+    shutil.copytree("configs/test/model_config", pack)
+    training = pack / "levels" / "L0_test" / "training.yaml"
+    source = training.read_text()
+    assert "max_steps_per_episode: 1000" in source
+    training.write_text(source.replace("max_steps_per_episode: 1000", "max_steps_per_episode: 2"))
+    universe = UniverseCompiler().compile(pack, primary_level="L0_test", use_cache=False)
+    wait_id = universe.get_level("L0_test").runtime_action_space.action_ids["WAIT"]
+
+    def attempt(steps: int, out: Path) -> None:
+        script = tmp_path / f"wait-{steps}.npz"
+        np.savez_compressed(script, actions=np.full((steps, 2), wait_id, dtype=np.int64))
+        driver.run_trace(
+            pack="pack",
+            pack_root=str(tmp_path),
+            level="L0_test",
+            num_agents=2,
+            steps=steps,
+            seed=7,
+            device="cpu",
+            out=out,
+            actions_path=script,
+            world_ids=WORLD_IDS[:2],
+            scenario_policy=SCENARIO_POLICY,
+        )
+
+    final_trace = tmp_path / "exact.npz"
+    attempt(2, final_trace)
+    np.testing.assert_array_equal(load_trace(final_trace).dones, [[False, False], [True, True]])
+    refused_trace = tmp_path / "too-long.npz"
+    with pytest.raises(ValueError, match=r"all worlds finished before requested step 3"):
+        attempt(3, refused_trace)
+    assert not refused_trace.exists()

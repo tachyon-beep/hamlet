@@ -23,6 +23,8 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.regressions.fixtures.episode_lanes import include_end_lane_action
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -48,10 +50,8 @@ def _compile(pack: Path) -> CompiledUniverse:
     return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
 
 
-def _env(universe: CompiledUniverse, num_agents: int) -> VectorizedHamletEnv:
-    env = VectorizedHamletEnv.from_universe(universe, level_name=LEVEL, num_agents=num_agents, device="cpu")
-    env.reset()
-    return env
+def _env(universe: CompiledUniverse, num_agents: int):
+    return start_vector_action_episode(universe, level=LEVEL, worlds=tuple(f"writer-{i}" for i in range(num_agents)))
 
 
 def _action_index(env: VectorizedHamletEnv, name: str) -> int:
@@ -150,9 +150,9 @@ def test_agent_axis_action_write_runs_identically_at_any_num_agents(tmp_path: Pa
     universe = _compile(_scoped_write_pack(tmp_path, "agent", _declaration("own_heat", "agent")))
 
     for num_agents in (2, 3):
-        env = _env(universe, num_agents)
+        env, step = _env(universe, num_agents)
         actions = [_action_index(env, "ADVANCE")] + [_action_index(env, "WAIT")] * (num_agents - 1)
-        env.step(torch.tensor(actions))
+        step(torch.tensor(actions))
         assert _read(env, "own_heat") == [1.0] + [0.0] * (num_agents - 1)
 
 
@@ -211,12 +211,15 @@ def _rule_pack(tmp_path: Path, phase: str) -> Path:
 
 @pytest.mark.parametrize("phase", ["apply_passive_depletion", "apply_threshold_cascades"])
 def test_transition_rule_skips_done_agents_at_depletion_and_cascade_phases(tmp_path: Path, phase: str) -> None:
-    env = _env(_compile(_rule_pack(tmp_path, phase)), num_agents=2)
-    env.dones[1] = True
+    pack = _rule_pack(tmp_path, phase)
+    include_end_lane_action(pack)
+    env, step = _env(_compile(pack), num_agents=2)
+    assert step(torch.tensor([env.action_ids["WAIT"], env.action_ids["END_LANE"]])).dones.tolist() == [False, True]
+    live, dead = _read(env, "public_state")
     meters_before = env.meters.clone()
 
-    env.step(torch.full((2,), _action_index(env, "WAIT"), dtype=torch.long))
+    step(torch.full((2,), _action_index(env, "WAIT"), dtype=torch.long))
 
-    assert _read(env, "public_state") == [1.0, 0.0]
+    assert _read(env, "public_state") == [live + 1.0, dead]
     assert torch.equal(env.meters[1], meters_before[1])  # a done agent's bars do not deplete either
     assert not torch.equal(env.meters[0], meters_before[0])

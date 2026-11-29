@@ -17,9 +17,10 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.determinism import seed_all
-from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.items.manager import SpawnPredicateReads
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -52,92 +53,10 @@ def _environment(universe, num_agents: int = N, seed: int = 7):
     )
 
 
-class _EpisodeDriver:
-    """Local sealed producer-test owners, not real population/bank/learning owners."""
-
-    def __init__(self, env):
-        self.env = env
-        self.issuer = WorldReceiptIssuer(owner=self)
-        roles = dict.fromkeys("population curiosity curriculum exploration network optimizer scheduler replay selection".split(), self)
-        self.authority = env.bind_boundary_authority(owner=self, role_owners=roles)
-        self.release = env.install_boundary_release(self.authority.bootstrap(first_batch_episode=1))
-        self.batch = 0
-        self.accepted = None
-        self.participants = set()
-
-    def receipt(self, receipt_kind, **payload):
-        return self.issuer.issue(kind=receipt_kind, payload=payload)
-
-    def reset(self):
-        reservation = self.env.prepare_episode(batch_episode=self.batch + 1, release=self.release)
-        self.env.validate_episode_reservation(reservation)
-        result = self.env.reset(reservation=reservation)
-        self.accepted = result.accepted
-        self.env.activate_episode(
-            accepted=self.accepted,
-            population_receipt=self.receipt("activation", accepted=self.accepted),
-            curiosity_receipt=self.receipt("activation", accepted=self.accepted),
-        )
-        self.batch += 1
-        self.participants.clear()
-        return result.observation
-
-    def step(self, actions):
-        self.participants.update(world_id for index, world_id in enumerate(self.env.world_ids) if not self.env.dones[index])
-        return self.env.step(actions)
-
-    def complete(self):
-        participants = tuple(world_id for world_id in self.accepted.world_ids if world_id in self.participants)
-        assert participants, "completion requires a real participating step"
-        content = tuple(
-            (self.batch, index, world_id, self.accepted.world_episode_seqs[index], "local-interface-outcome")
-            for index, world_id in enumerate(self.accepted.world_ids)
-            if world_id in participants
-        )
-        payload = dict(
-            accepted=self.accepted,
-            boundary_key=self.batch,
-            completion_content=content,
-            participated_world_ids=participants,
-            dispositions=tuple(
-                (world_id, "completed" if world_id in participants else "retired_nonparticipating") for world_id in self.accepted.world_ids
-            ),
-        )
-        prepared = self.env.prepare_episode_close(
-            accepted=self.accepted,
-            boundary_key=self.batch,
-            completion_content=content,
-            participated_world_ids=participants,
-            dispositions=self.receipt("prepared_dispositions", **payload),
-        )
-        self.env.freeze_episode_close(prepared)
-        dispositions = self.receipt("dispositions", **payload)
-        closure = self.env.close_episode(prepared, dispositions=dispositions)
-        children = {
-            name: self.receipt(name, accepted=self.accepted, boundary_key=self.batch, completion_content=content)
-            for name in (
-                "curriculum_receipt",
-                "exploration_receipt",
-                "population_commit_receipt",
-                "epsilon_install_receipt",
-                "selection_sync_receipt",
-            )
-        }
-        effects = self.receipt(
-            "boundary_effects",
-            batch_episode=self.batch,
-            accepted_identity=self.accepted,
-            completion_content=content,
-            retirement_receipt=dispositions,
-            **children,
-        )
-        self.release = self.env.install_boundary_release(self.authority.completed(closure=closure, effects=effects))
-
-
 def _started(universe, num_agents: int = N, seed: int = 7):
-    driver = _EpisodeDriver(_environment(universe, num_agents, seed))
-    driver.reset()
-    return driver.env
+    env = _environment(universe, num_agents, seed)
+    observation, step = start_manual_episode(env, training_seed=seed)
+    return env, observation, step
 
 
 # --- pack helpers ---------------------------------------------------------------------------
@@ -270,13 +189,10 @@ def _snapshot(env, world: int, obs: torch.Tensor) -> dict[str, Any]:
 def _run(universe, actions: list[torch.Tensor], *, num_agents: int = N, seed: int = 7) -> list[list[dict[str, Any]]]:
     """Per step (reset first), every world's snapshot."""
     seed_all(seed)
-    driver = _EpisodeDriver(_environment(universe, num_agents, seed))
-    env = driver.env
-    seed_all(seed)
-    obs = driver.reset()
+    env, obs, step = _started(universe, num_agents, seed)
     trace = [[_snapshot(env, world, obs) for world in range(num_agents)]]
     for step_actions in actions:
-        obs, _, _, _ = env.step(step_actions)
+        obs = step(step_actions).observations
         trace.append([_snapshot(env, world, obs) for world in range(num_agents)])
     return trace
 
@@ -311,7 +227,7 @@ def test_random_draws_compile_in_expressions_rules_and_action_writes(random_univ
 
 def test_a_literal_argument_draw_in_an_agent_expression_is_one_draw_per_row(random_universe) -> None:
     seed_all(3)
-    env = _started(random_universe, seed=3)
+    env, _, step = _started(random_universe, seed=3)
     noise = _reg(env, "noise")
     assert noise.shape == (N,)
     assert len(set(noise.tolist())) == N
@@ -320,9 +236,9 @@ def test_a_literal_argument_draw_in_an_agent_expression_is_one_draw_per_row(rand
 
 def test_a_global_draw_differs_across_worlds_and_a_rule_rolls_per_world(random_universe) -> None:
     seed_all(3)
-    env = _started(random_universe, seed=3)
+    env, _, step = _started(random_universe, seed=3)
     wait = _action(env, "WAIT")
-    env.step(torch.full((N,), wait, dtype=torch.long))
+    step(torch.full((N,), wait, dtype=torch.long))
     assert len(set(_reg(env, "weather").tolist())) == N
     assert len(set(_reg(env, "roll").tolist())) == N
     assert torch.all((_reg(env, "weather") >= 0.0) & (_reg(env, "weather") < 3.0))
@@ -330,12 +246,12 @@ def test_a_global_draw_differs_across_worlds_and_a_rule_rolls_per_world(random_u
 
 def test_weather_holds_for_k_ticks_and_lag_of_a_random_variable_reads_its_history(random_universe) -> None:
     seed_all(5)
-    env = _started(random_universe, seed=5)
+    env, _, step = _started(random_universe, seed=5)
     wait = torch.full((N,), _action(env, "WAIT"), dtype=torch.long)
     weather = [_reg(env, "weather").clone()]
     yesterday = [_reg(env, "yesterday").clone()]
     for _ in range(9):
-        env.step(wait)
+        step(wait)
         weather.append(_reg(env, "weather").clone())
         yesterday.append(_reg(env, "yesterday").clone())
     # Ticks 0..3 hold the tick-0 roll, 4..7 the tick-4 roll, 8.. the tick-8 roll.
@@ -353,10 +269,10 @@ def test_weather_holds_for_k_ticks_and_lag_of_a_random_variable_reads_its_histor
 
 def test_an_action_write_draw_lands_on_the_acting_agents_row_only(random_universe) -> None:
     seed_all(5)
-    env = _started(random_universe, seed=5)
+    env, _, step = _started(random_universe, seed=5)
     actions = torch.full((N,), _action(env, "WAIT"), dtype=torch.long)
     actions[1] = _action(env, "ADVANCE")
-    env.step(actions)
+    step(actions)
     luck = _reg(env, "luck")
     assert luck[1] != 0.0
     assert torch.equal(luck[[0, 2, 3]], torch.zeros(3))
@@ -380,11 +296,15 @@ def test_world0s_actions_leave_every_other_worlds_draws_identical(random_univers
     seed_all(7)
     probe = _environment(random_universe)
     wait, advance = _action(probe, "WAIT"), _action(probe, "ADVANCE")
-    movement = [index for index, action in enumerate(probe.action_space.actions) if action.name not in {"WAIT", "ADVANCE", "INTERACT"}]
+    env, _, _ = _started(random_universe)
+    movements = [action for action in env.action_space.actions if action.type == "movement"]
+    forward = next(action for action in movements if env.get_action_masks()[0, action.id])
+    backward = next(action for action in movements if tuple(action.delta) == tuple(-v for v in forward.delta))
+    movement = (forward.id, backward.id)
     quiet = _quiet(N, wait, STEPS)
     busy = [row.clone() for row in quiet]
     for step in range(STEPS):
-        busy[step][0] = advance if step % 2 else movement[step % len(movement)]
+        busy[step][0] = advance if step % 2 else movement[(step // 2) % len(movement)]
 
     trace_a = _run(random_universe, quiet)
     trace_b = _run(random_universe, busy)
@@ -409,16 +329,20 @@ def test_a_worlds_draws_do_not_depend_on_the_batch_size(random_universe) -> None
                 assert torch.equal(snap_small[world]["registry"][var_id], snap_large[world]["registry"][var_id]), (step, world, var_id)
 
 
-def test_a_new_episode_re_derives_every_worlds_stream(random_universe) -> None:
-    seed_all(11)
-    driver = _EpisodeDriver(_environment(random_universe, seed=11))
-    env = driver.env
-    driver.reset()
-    first = _reg(env, "noise").clone()
-    driver.step(env.get_action_masks().to(torch.int64).argmax(dim=1))
-    driver.complete()
-    driver.reset()
-    assert not torch.equal(_reg(env, "noise"), first)
+def test_a_new_episode_re_derives_every_worlds_stream(tmp_path):
+    pack = _pack(tmp_path, RANDOM_DECLARATIONS, rules=RANDOM_RULES, advance_writes=ADVANCE_LUCK)
+    path = pack / "levels" / LEVEL / "training.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["training"]["seed"] = 11
+    data["training"]["population"]["size"] = N
+    path.write_text(yaml.safe_dump(data))
+    parent = build_authored_parent(pack, tuple(f"expression-world-{i}" for i in range(N)), level_name=LEVEL)
+    parent.enter()
+    first = _reg(parent.env, "noise").clone()
+    step_named_actions(parent, ("WAIT",) * N)
+    parent.complete()
+    parent.enter(batch=1)
+    assert torch.all(_reg(parent.env, "noise") != first)
 
 
 # --- lifetimes and consumers -----------------------------------------------------------------
@@ -433,11 +357,11 @@ def test_a_random_expression_is_stored_not_inlined_so_a_rule_reads_the_observed_
     )
     universe = _compile(pack)
     seed_all(2)
-    env = _started(universe, seed=2)
+    env, _, step = _started(universe, seed=2)
     wait = torch.full((N,), _action(env, "WAIT"), dtype=torch.long)
     for _ in range(3):
         shown = _reg(env, "coin").clone()
-        env.step(wait)
+        step(wait)
         # The rule ran at instant k on the draw the instant-k observation carried; `coin`
         # then re-rolled for instant k+1.
         assert torch.equal(_reg(env, "copy"), shown)

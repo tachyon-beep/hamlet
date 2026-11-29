@@ -12,7 +12,10 @@ from pathlib import Path
 
 import pytest
 import torch
+import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
@@ -39,15 +42,32 @@ def _compile(pack: Path, level: str):
 
 
 def _env(universe, level: str, num_agents: int = 2):
-    env = universe.create_environment(num_agents=num_agents, level_name=level, device="cpu")
-    env.reset()
-    return env
+    return start_vector_action_episode(universe, level=level, worlds=tuple(f"r12-{i}" for i in range(num_agents)))
 
 
-def _step(env, steps: int = 4) -> None:
+def _step(env, step, steps: int = 4) -> None:
     generator = torch.Generator().manual_seed(0)
     for _ in range(steps):
-        env.step(torch.randint(0, env.action_dim, (env.num_agents,), generator=generator))
+        actions = torch.multinomial(env.get_action_masks().float(), 1, generator=generator).flatten()
+        step(actions)
+
+
+def _placement_parent(pack, level, count):
+    path = pack / "levels" / level / "training.yaml"
+    training = yaml.safe_load(path.read_text())
+    training["training"]["population"]["size"] = count
+    path.write_text(yaml.safe_dump(training, sort_keys=False))
+    parent = build_authored_parent(pack, tuple(f"placement-{i}" for i in range(count)), level_name=level)
+    parent.enter()
+    return parent
+
+
+def _next_placement(parent, batch, steps):
+    with controlled_action_schedule(parent.runtime, parent.env, [("WAIT",) * parent.env.num_agents] * steps):
+        for _ in range(steps):
+            parent.population.step_population(parent.env)
+    parent.complete()
+    parent.enter(batch=batch)
 
 
 def _refused(pack: Path, level: str, code: ErrorCode, located_in: str) -> CompilationError:
@@ -97,8 +117,8 @@ def test_d1_keyword_prefixed_ids_declare_and_read_their_own_value(tmp_path: Path
     # `nothing` beside `hing`: once read as `not hing`.
     _declare(pack, *declarations, *readers, _agent_variable("hing", "scalar", -5.0))
     universe = _compile(pack, SEA[1])
-    env = _env(universe, SEA[1])
-    _step(env)
+    env, step = _env(universe, SEA[1])
+    _step(env, step)
     registry = env.vfs_registry
     for index, name in enumerate(KEYWORD_PREFIXED):
         expected = float(index + 1) + 100.0
@@ -117,8 +137,8 @@ def test_d1_notable_beside_able_reads_notable_not_not_able(tmp_path: Path) -> No
         _agent_variable("mix_or", "bool", "false", "able or not notable"),
     )
     universe = _compile(pack, SEA[1])
-    env = _env(universe, SEA[1])
-    _step(env)
+    env, step = _env(universe, SEA[1])
+    _step(env, step)
     registry = env.vfs_registry
     assert registry.get("pick", reader="engine").tolist() == [7.0, 7.0]
     assert registry.get("mix", reader="engine").tolist() == [False, False]
@@ -147,11 +167,10 @@ def test_d1_every_keyword_token_is_whole_word() -> None:
 def test_d2_static_epistemic_access_runs_at_61_worlds(tmp_path: Path) -> None:
     """61 worlds used to exceed the one-grid head count and crash on a missing declared position."""
     pack = _pack(tmp_path, SEA[0])
-    universe = _compile(pack, SEA[1])
-    env = _env(universe, SEA[1], num_agents=61)
+    parent = _placement_parent(pack, SEA[1], 61)
+    env = parent.env
     assert env.randomize_affordances
-    _step(env)
-    env.reset()
+    _next_placement(parent, batch=1, steps=4)
     affordance_cells = {tuple(position.tolist()) for position in env.affordances.values()}
     assert len(affordance_cells) == len(env.affordances)
     assert not affordance_cells & {tuple(row) for row in env.positions.tolist()}
@@ -163,17 +182,16 @@ def test_d2_off_grid_declared_position_is_never_used_under_randomize(tmp_path: P
     level = "L1_full_observability"
     pack = _pack(tmp_path, "default_curriculum")
     _edit(pack, f"levels/{level}/affordances.yaml", "      - - 2\n        - 2", "      - - 99\n        - 2")
-    universe = _compile(pack, level)
 
     def _refuse_declared(self: VectorizedHamletEnv) -> None:
         raise AssertionError("randomize_affordances: true read a declared position")
 
     monkeypatch.setattr(VectorizedHamletEnv, "_apply_configured_affordance_positions", _refuse_declared)
     # 51 worlds tripped the old fallback onto declared positions; under S1 placement is per world.
-    env = _env(universe, level, num_agents=51)
-    for _ in range(3):
-        _step(env, steps=2)
-        env.reset()
+    parent = _placement_parent(pack, level, 51)
+    env = parent.env
+    for batch in range(1, 4):
+        _next_placement(parent, batch=batch, steps=2)
         for name, position in env.affordances.items():
             assert 0 <= int(position[0]) < 8 and 0 <= int(position[1]) < 8, (name, position.tolist())
 
@@ -225,10 +243,10 @@ def _rules_pack(tmp_path: Path, rules: list[dict], name: str) -> Path:
 
 def _meters_after_one_wait(pack: Path) -> dict[str, float]:
     universe = _compile(pack, L1)
-    env = _env(universe, L1, num_agents=1)
+    env, step = _env(universe, L1, num_agents=1)
     wait = next(index for index, action in enumerate(env.action_space.actions) if action.name == "WAIT")
     before = {name: float(env.meters[0, index]) for name, index in env.meter_name_to_index.items()}
-    env.step(torch.tensor([wait]))
+    step(torch.tensor([wait]))
     return {name: float(env.meters[0, index]) - before[name] for name, index in env.meter_name_to_index.items()}
 
 
@@ -316,9 +334,9 @@ def test_d3_action_write_on_a_meter_is_clamped_before_a_same_phase_rule_reads_it
     )
     (pack / "actions.yaml").write_text(yaml.safe_dump(actions, sort_keys=False))
     universe = _compile(pack, L1)
-    env = _env(universe, L1, num_agents=2)
+    env, step = _env(universe, L1, num_agents=2)
     drain = next(index for index, action in enumerate(env.action_space.actions) if action.name == "DRAIN")
-    env.step(torch.tensor([drain, drain]))
+    step(torch.tensor([drain, drain]))
     # Within one phase action writes commit before rules, so the rule reads the action's
     # result, and that result is already held to satiation's declared bounds [0, 1].
     assert env.vfs_registry.get("seen_satiation", reader="engine").tolist() == [0.0, 0.0]
@@ -352,8 +370,8 @@ def test_d4_continuousnd_interaction_radius_refuses_at_parse(tmp_path: Path) -> 
 def test_d4_positive_control_radius_equal_to_the_span_compiles_and_steps(tmp_path: Path) -> None:
     pack = _pack(tmp_path, CONTINUOUS[0])
     _edit(pack, "stratum.yaml", "interaction_radius: 1.0", "interaction_radius: 10.0")
-    env = _env(_compile(pack, CONTINUOUS[1]), CONTINUOUS[1])
-    _step(env)
+    env, step = _env(_compile(pack, CONTINUOUS[1]), CONTINUOUS[1])
+    _step(env, step)
 
 
 @pytest.mark.parametrize("rank", [9, 13, 100])
@@ -431,14 +449,14 @@ def test_aspatial_positive_control_non_positional_expressions_compile_and_step(t
     pack = _pack(tmp_path, ASPATIAL[0])
     declaration = _ASPATIAL_VARIABLE.format(kind="scalar", initial=0.0, expression="bar.energy * 2.0")
     _edit(pack, "variables.yaml", "  declarations: []", "  declarations:\n" + declaration)
-    _step(_env(_compile(pack, ASPATIAL[1]), ASPATIAL[1]))
+    _step(*_env(_compile(pack, ASPATIAL[1]), ASPATIAL[1]))
 
 
 def test_spatial_substrate_still_admits_position_functions(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA[0])
     _declare(pack, _agent_variable("to_sleep", "scalar", 0.0, "'distance_to_affordance(\"SLEEP\")'"))
-    env = _env(_compile(pack, SEA[1]), SEA[1])
-    _step(env)
+    env, step = _env(_compile(pack, SEA[1]), SEA[1])
+    _step(env, step)
     assert bool((env.vfs_registry.get("to_sleep", reader="engine") >= 0.0).all())
 
 
@@ -544,7 +562,7 @@ def test_p3g_persistent_episode_row_reference_refuses_at_the_declaration_line(tm
 def test_p3g_episode_lifetime_references_compile_and_step(tmp_path: Path, kind: str) -> None:
     pack = _pack(tmp_path, SEA[0])
     _declare(pack, _ref_variable("held", kind, "agent", "episode"))
-    _step(_env(_compile(pack, SEA[1]), SEA[1]))
+    _step(*_env(_compile(pack, SEA[1]), SEA[1]))
 
 
 # --- P3(d): the identity gate's docstring names every compared hash ----------------------

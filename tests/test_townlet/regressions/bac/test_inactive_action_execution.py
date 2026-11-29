@@ -5,37 +5,39 @@ from pathlib import Path
 import pytest
 import torch
 import yaml
-from test_successor_producer import _environment as _producer_environment
-from test_successor_producer import _write
+from test_successor_producer import _write, _write_pack
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 
 
-def _step(env: VectorizedHamletEnv, names: list[str]) -> tuple:
+def _step(env: VectorizedHamletEnv, advance, names: list[str]) -> tuple:
     actions = torch.tensor([env.action_space.get_action_by_name(name).id for name in names])
     active = ~env.dones
     selected_legal = env.get_action_masks().gather(1, actions.unsqueeze(1)).squeeze(1)
     assert selected_legal[active].all()  # Only completed transport slots bypass legality.
-    result = env.step(actions)
-    observations, _, dones, info = result
+    result = advance(actions)
+    observations, dones, info = result.observations, result.dones, result.info
     assert torch.equal(observations, env._get_observations())
     assert torch.equal(info["successor_action_masks"], env.get_action_masks())
     assert not info["successor_action_masks"][dones].any()
     assert info["successor_action_masks"][~dones].any(dim=1).all()
-    return result
+    return observations, result.rewards, dones, info
 
 
 def test_authored_terminal_drop_preserves_inventory(tmp_path: Path) -> None:
-    env = _producer_environment(tmp_path, only_get=False, terminal=True, lifespan=5)
-    _step(env, ["GET", "GET"])
-    _, _, dones, terminal = _step(env, ["WAIT", "WAIT"])
+    pack = _write_pack(tmp_path, only_get=False, terminal=True, lifespan=5)
+    universe = UniverseCompiler().compile(pack, primary_level="L0", use_cache=False)
+    env, advance = start_vector_action_episode(universe, level="L0", worlds=("left", "right"))
+    _step(env, advance, ["GET", "GET"])
+    _, _, dones, terminal = _step(env, advance, ["WAIT", "WAIT"])
     assert dones.tolist() == [True, False]
     assert terminal["newly_terminal"].tolist() == [True, False]
     assert env.item_inventory is not None
     inventory = env.item_inventory.slots.clone()
     assert (inventory != -1).all()
-    _, rewards, _, info = _step(env, ["DROP_SLOT_0", "WAIT"])
+    _, rewards, _, info = _step(env, advance, ["DROP_SLOT_0", "WAIT"])
     assert info["active_on_entry"].tolist() == [False, True]
     assert info["step_counts"].tolist() == [2, 3]
     assert rewards[0] == 0
@@ -43,9 +45,8 @@ def test_authored_terminal_drop_preserves_inventory(tmp_path: Path) -> None:
     assert torch.equal(env.item_inventory.slots, inventory)
 
 
-def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bool) -> VectorizedHamletEnv:
-    _producer_environment(tmp_path, only_get=False, terminal=False, lifespan=6)
-    pack = tmp_path / "successor_pack"
+def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bool):
+    pack = _write_pack(tmp_path, only_get=False, terminal=False, lifespan=6)
     items = yaml.safe_load((pack / "items.yaml").read_text())
     token = items["items"]["item_types"][0]
     token["exclusive"] = exclusive
@@ -102,9 +103,7 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
             },
         )
     universe = UniverseCompiler().compile(pack, primary_level="L0", use_cache=False)
-    env = VectorizedHamletEnv(universe=universe, level_name="L0", num_agents=4, device="cpu")
-    env.reset()
-    return env
+    return start_vector_action_episode(universe, level="L0", worlds=("first", "second", "third", "fourth"))
 
 
 def _snapshot(env: VectorizedHamletEnv, rows: slice) -> tuple:
@@ -139,18 +138,18 @@ def _item_action(env: VectorizedHamletEnv, name: str) -> str:
 @pytest.mark.parametrize("exclusive", [True, False], ids=["exclusive", "shared"])
 @pytest.mark.parametrize("name", ["WAIT", "GET", "DROP_SLOT_0", "USE_SLOT_0", "POLISH", "TOUCH"])
 def test_inactive_item_intent_freezes_world_and_live_actions_work(tmp_path: Path, exclusive: bool, name: str) -> None:
-    env = _environment(tmp_path, spatial=False, exclusive=exclusive, terminal=True)
+    env, advance = _environment(tmp_path, spatial=False, exclusive=exclusive, terminal=True)
     action = _item_action(env, name)
     initial = "WAIT" if name in {"GET", "TOUCH"} else "GET"
-    _step(env, [initial] * 4)
-    _, _, dones, terminal = _step(env, ["WAIT"] * 4)
+    _step(env, advance, [initial] * 4)
+    _, _, dones, terminal = _step(env, advance, ["WAIT"] * 4)
     assert dones.tolist() == [True, True, False, False]
     assert terminal["active_on_entry"].all()
     assert terminal["newly_terminal"].tolist() == [True, True, False, False]
     frozen = _snapshot(env, slice(0, 2))
     historical = terminal["successor_action_masks"].clone()
     assert env.item_inventory is not None
-    _, rewards, _, info = _step(env, [action] * 4)
+    _, rewards, _, info = _step(env, advance, [action] * 4)
     assert info["active_on_entry"].tolist() == [False, False, True, True]
     assert info["step_counts"].tolist() == [2, 2, 3, 3]
     assert not info["newly_terminal"].any()
@@ -163,19 +162,16 @@ def test_inactive_item_intent_freezes_world_and_live_actions_work(tmp_path: Path
     if name == "DROP_SLOT_0":
         assert (env.item_inventory.slots[2:] == -1).all()
     for _ in range(3):
-        _, _, _, info = _step(env, [action, action, "WAIT", "WAIT"])
+        _, _, _, info = _step(env, advance, [action, action, "WAIT", "WAIT"])
         _assert_snapshot(env, slice(0, 2), frozen)
     assert info["newly_retired"].tolist() == [False, False, True, True]
     assert info["newly_terminal"].tolist() == [False, False, True, True]
     assert info["step_counts"].tolist() == [2, 2, 6, 6]
     all_frozen = _snapshot(env, slice(None))
-    _, rewards, dones, extra = _step(env, [action] * 4)
+    assert env.dones.all()
+    with pytest.raises(ValueError, match="at least one active physical world"):
+        _step(env, advance, [action] * 4)
     _assert_snapshot(env, slice(None), all_frozen)
-    assert dones.all()
-    assert not rewards.any()
-    assert not extra["active_on_entry"].any()
-    assert not extra["newly_terminal"].any()
-    assert not extra["newly_retired"].any()
     assert torch.equal(terminal["successor_action_masks"], historical)
 
 
@@ -197,13 +193,13 @@ def _movement_names(env: VectorizedHamletEnv) -> list[str]:
 @pytest.mark.parametrize("terminal", [True, False], ids=["authored", "retirement"])
 @pytest.mark.parametrize("inactive_move", [True, False], ids=["move", "wait"])
 def test_movement_and_velocity_freeze_after_eligible_final_action(tmp_path: Path, terminal: bool, inactive_move: bool) -> None:
-    env = _environment(tmp_path, spatial=True, exclusive=True, terminal=terminal)
-    _step(env, ["WAIT"] * 4)
+    env, advance = _environment(tmp_path, spatial=True, exclusive=True, terminal=terminal)
+    _step(env, advance, ["WAIT"] * 4)
     before = env.positions.clone()
     final_tick = 2 if terminal else 6
     for _ in range(final_tick - 1):
         before = env.positions.clone()
-        _, _, _, info = _step(env, _movement_names(env))
+        _, _, _, info = _step(env, advance, _movement_names(env))
         assert env.positions.ne(before).any(dim=1).all()
     assert info["active_on_entry"].all()
     assert info["newly_terminal"][:2].all()
@@ -214,22 +210,24 @@ def test_movement_and_velocity_freeze_after_eligible_final_action(tmp_path: Path
     following = _movement_names(env)
     if not inactive_move:
         following[:2] = ["WAIT", "WAIT"]
-    _, _, _, info = _step(env, following)
-    _assert_snapshot(env, slice(0, 2), frozen)
-    assert not info["newly_terminal"].any()
     if terminal:
+        _, _, _, info = _step(env, advance, following)
+        assert not info["newly_terminal"].any()
         assert env.positions[2:].ne(live_before).any(dim=1).all()
         torch.testing.assert_close(env.meters[2:, env.meter_name_to_index["health"]], health_before[2:] - 0.1)
     else:
-        assert not info["active_on_entry"].any()
+        assert env.dones.all()
+        with pytest.raises(ValueError, match="at least one active physical world"):
+            _step(env, advance, following)
+    _assert_snapshot(env, slice(0, 2), frozen)
 
 
 @pytest.mark.parametrize("name", ["GET", "DROP_SLOT_0", "USE_SLOT_0", "POLISH", "TOUCH"])
 def test_terminal_causing_item_action_executes_once(tmp_path: Path, name: str) -> None:
-    env = _environment(tmp_path, spatial=False, exclusive=True, terminal=True)
+    env, advance = _environment(tmp_path, spatial=False, exclusive=True, terminal=True)
     action = _item_action(env, name)
-    _step(env, ["WAIT" if name in {"GET", "TOUCH"} else "GET"] * 4)
-    _, _, _, info = _step(env, [action] * 4)
+    _step(env, advance, ["WAIT" if name in {"GET", "TOUCH"} else "GET"] * 4)
+    _, _, _, info = _step(env, advance, [action] * 4)
     assert info["active_on_entry"].all()
     assert info["newly_terminal"].tolist() == [True, True, False, False]
     assert env.item_inventory is not None
@@ -240,5 +238,5 @@ def test_terminal_causing_item_action_executes_once(tmp_path: Path, name: str) -
     else:
         assert env.meters[:, env.meter_name_to_index["money"]].tolist() == [1.0] * 4
     frozen = _snapshot(env, slice(0, 2))
-    _step(env, [action, action, "WAIT", "WAIT"])
+    _step(env, advance, [action, action, "WAIT", "WAIT"])
     _assert_snapshot(env, slice(0, 2), frozen)

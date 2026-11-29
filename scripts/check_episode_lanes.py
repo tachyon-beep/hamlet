@@ -538,6 +538,197 @@ class Collector:
                 self.scalar("reset_completion_survival", 0, agent, completion.survival_time if completion is not None else None, "value")
 
 
+class PhysicalRecipe:
+    """Drive a scripted ENV and account its real transitions for boundary release."""
+
+    def __init__(self, env: Any, universe: Any, seed: int):
+        from townlet.config.exploration_policy import build_exploration
+        from townlet.curriculum.factory import build_curriculum
+        from townlet.environment.vectorized_env import WorldReceiptIssuer
+        from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
+
+        self.env = env
+        self.issuer = WorldReceiptIssuer(owner=self)
+        effective = universe.effective_run
+        policy = effective.exploration
+        if policy.strategy != "none":
+            raise ValueError("physical recipe requires the no-intrinsic provider")
+        self.horizon = effective.training.training_loop.max_steps_per_episode
+        self.curriculum = build_curriculum(
+            effective.training, curriculum_options=effective.options.curriculum, static_policy=effective.static_policy, device=env.device
+        )
+        self.curriculum.initialize_population(env.num_agents)
+        descriptor = WorldCuriosityDescriptor.from_policy(
+            policy, world_ids=env.world_ids, observation_dim=env.observation_dim, action_dim=env.action_dim, training_seed=seed
+        )
+
+        def bind_bank(bank: Any) -> Any:
+            self.bank = bank
+            return WorldReceiptIssuer(owner=bank)
+
+        def require_committed(*, batch_episode: int, outcomes: tuple[Any, ...]) -> None:
+            if self.committed != (batch_episode, self.content(outcomes)):
+                raise ValueError("manual completion differs from retained physical outcomes")
+
+        def reject_restore(**kwargs: Any) -> None:
+            raise ValueError("physical recipe has no checkpoint restore operation")
+
+        self.runtime = build_exploration(
+            policy=policy,
+            descriptor=descriptor,
+            device=env.device,
+            validate_accepted_episode=env.validate_accepted_episode,
+            issuer_factory=bind_bank,
+            report_allocation=lambda estimate: None,
+            validate_committed_batch=require_committed,
+            validate_parent_cadence=reject_restore,
+        )
+        # This deterministic controller owns the script and its admitted physical
+        # outcomes. It has no learner network, optimizer, scheduler or replay.
+        roles = dict.fromkeys(("population", "network", "optimizer", "scheduler", "replay", "selection"), self)
+        roles.update(curiosity=self.bank, exploration=self.runtime, curriculum=self.curriculum)
+        self.authority = env.bind_boundary_authority(owner=self, role_owners=roles)
+        self.session = env.bind_manual_execution(population_owner=self)
+        self.release = env.install_boundary_release(self.authority.bootstrap(first_batch_episode=0))
+        self.committed: tuple[int, tuple[Any, ...]] | None = None
+
+    @staticmethod
+    def content(outcomes: tuple[Any, ...]) -> tuple[Any, ...]:
+        from townlet.training.episode import freeze_lane_outcome
+
+        return tuple((item.payload.hex(), item.fingerprint) for item in map(freeze_lane_outcome, outcomes))
+
+    def reset(self, episode: int, *, passive: bool) -> None:
+        from unittest.mock import patch
+
+        import torch
+
+        env = self.env
+        reservation = env.prepare_episode(batch_episode=episode, release=self.release)
+        if passive:
+            # Inject the recipe's two controlled starting energies before reset
+            # evaluates expressions, encodes observations and seals initial state.
+            evaluate = env._evaluate_vfs_profiles
+
+            def seed_energy() -> None:
+                env.meters[:, env.meter_name_to_index["energy"]] = torch.tensor([0.015, 0.045], device=env.device)
+                evaluate()
+
+            with patch.object(env, "_evaluate_vfs_profiles", seed_energy):
+                record = env.reset(reservation=reservation)
+        else:
+            record = env.reset(reservation=reservation)
+        self.accepted = record.accepted
+        env.activate_episode(
+            accepted=self.accepted,
+            population_receipt=self.issuer.issue(kind="activation", payload={"accepted": self.accepted}),
+            curiosity_receipt=self.runtime.begin_episode(accepted=self.accepted),
+        )
+        self.totals = torch.zeros((env.num_agents, 4), dtype=torch.float64)
+        self.outcomes: dict[int, Any] = {}
+        self.epsilons = self.runtime.epsilon_tensor(batch_size=env.num_agents, device=env.device)
+
+    def step(self, actions: Any, depletion_multiplier: float) -> Any:
+        import torch
+
+        from townlet.config.exploration_policy import IntrinsicTransitionContext
+        from townlet.training.episode import EpisodeCompletion, LaneOutcome
+
+        env, accepted = self.env, self.accepted
+        predecessor = env._get_observations().clone()
+        result = self.session.step(accepted=accepted, actions=actions, depletion_multiplier=depletion_multiplier)
+        info = result.info
+        # The physical session has no learner or BANK side effect. Account the
+        # observed real rows separately in the none-provider so its disposition
+        # can authenticate exactly which worlds participated at close.
+        context = IntrinsicTransitionContext(
+            predecessor=predecessor,
+            actions=actions,
+            successor=result.observations,
+            active_on_entry=info["active_on_entry"],
+            vector_tick=result.physical_tick,
+        )
+        stamp = self.runtime.prepare_step_stamp(
+            accepted=accepted,
+            world_ids=accepted.world_ids,
+            active_on_entry=context.active_on_entry,
+            vector_tick=context.vector_tick,
+        )
+        self.runtime.reward(context=context, stamp=stamp, accepted=accepted, update_stats=True)
+        self.runtime.admit_and_service(context=context, stamp=stamp, accepted=accepted)
+        components = info["reward_components"]
+        self.totals += torch.stack(
+            (result.rewards, components["extrinsic"], components["intrinsic"], components["shaping"]), dim=1
+        ).double()
+        for lane in info["newly_terminal"].nonzero().flatten().tolist():
+            self.outcomes[lane] = LaneOutcome(
+                outcome=EpisodeCompletion(
+                    agent_idx=lane,
+                    reason="retirement" if info["newly_retired"][lane] else "authored_terminal",
+                    survival_time=int(info["step_counts"][lane]),
+                    final_observation=result.observations[lane],
+                    final_meters=env.meters[lane],
+                ),
+                batch_episode=accepted.batch_episode,
+                planned_horizon=self.horizon,
+                reward_total=float(self.totals[lane, 0]),
+                reward_extrinsic=float(self.totals[lane, 1]),
+                reward_intrinsic=float(self.totals[lane, 2]),
+                reward_shaping=float(self.totals[lane, 3]),
+                policy_entropy=0.0,  # The scripted policy assigns one action probability one.
+                world_id=accepted.world_ids[lane],
+                world_episode_seq=accepted.world_episode_seqs[lane],
+            )
+        return result.observations, result.rewards, result.dones, info
+
+    def complete(self) -> None:
+        import torch
+
+        from townlet.environment.vectorized_env import WorldReceiptIssuer
+
+        env, accepted = self.env, self.accepted
+        if not bool(env.dones.all()) or set(self.outcomes) != set(range(env.num_agents)):
+            raise ValueError("physical recipe completion requires a genuine terminal outcome for each lane")
+        outcomes = tuple(self.outcomes[lane] for lane in range(env.num_agents))
+        content = self.content(outcomes)
+        payload = dict(accepted=accepted, boundary_key=accepted.batch_episode, completion_content=content)
+        boundary = dict(**payload, participated_world_ids=accepted.world_ids)
+        curriculum = self.curriculum.prepare_episode_outcomes(outcomes)
+        bank = self.runtime.prepare_completion(**boundary, outcomes=outcomes)
+        closing = env.prepare_episode_close(**boundary, dispositions=bank.prepared_receipt)
+        env.freeze_episode_close(closing)
+        self.curriculum.commit_prepared_episode_outcomes(curriculum)
+        self.curriculum.validate_checkpoint_state(self.curriculum.checkpoint_state())
+        dispositions = self.runtime.commit_completion(prepared=bank)
+        self.committed = (accepted.batch_episode, content)
+        self.runtime.commit_batch_episode(batch_episode=accepted.batch_episode, outcomes=outcomes)
+        self.epsilons = self.runtime.epsilon_tensor(batch_size=env.num_agents, device=env.device)
+        if not torch.equal(self.epsilons, torch.full_like(self.epsilons, self.runtime.epsilon)):
+            raise ValueError("manual selection state disagrees with committed cadence")
+        closure = env.close_episode(closing, dispositions=dispositions)
+        effects = {
+            kind: WorldReceiptIssuer(owner=owner).issue(kind=kind, payload=payload)
+            for kind, owner in (
+                ("curriculum_receipt", self.curriculum),
+                ("exploration_receipt", self.runtime),
+                ("population_commit_receipt", self),
+                ("epsilon_install_receipt", self.runtime),
+                ("selection_sync_receipt", self),
+            )
+        }
+        completed = self.issuer.issue(
+            kind="boundary_effects",
+            payload=dict(
+                batch_episode=accepted.batch_episode,
+                accepted_identity=accepted,
+                completion_content=content,
+                retirement_receipt=dispositions,
+                **effects,
+            ),
+        )
+        self.release = env.install_boundary_release(self.authority.completed(closure=closure, effects=completed))
+
+
 def run_producer(args: argparse.Namespace) -> dict[str, Any]:
     # Imports occur only after the isolated process pins sys.path explicitly.
     import torch
@@ -545,10 +736,8 @@ def run_producer(args: argparse.Namespace) -> dict[str, Any]:
 
     import townlet
     from townlet.config.world_roster import WorldRosterDeclaration
-    from townlet.curriculum.static import StaticCurriculum
     from townlet.determinism import seed_all
     from townlet.environment.vectorized_env import VectorizedHamletEnv
-    from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
     from townlet.population.vectorized import VectorizedPopulation
     from townlet.universe.compiler import UniverseCompiler
 
@@ -576,41 +765,27 @@ def run_producer(args: argparse.Namespace) -> dict[str, Any]:
         training["replay_buffer"]["batch_size"] = 128
         config["recording"] = {"enabled": False}
         training_path.write_text(yaml.safe_dump(config, sort_keys=False))
+        population_recipe = args.recipe in {"authored-two-five", "two-episodes-reset", "budget-six"}
+        # The controlled selector measures eligible-row transport with a real
+        # no-intrinsic runtime. The effective inventory includes this authoring.
+        drive_path = level_dirs[0] / "drive.yaml"
+        drive = yaml.safe_load(drive_path.read_text())
+        drive["drive"]["intrinsic"]["strategy"] = "none"
+        drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
         effective_inventory = config_inventory(pack)
         config_identity = {"authored": original_inventory, "effective": effective_inventory}
-        universe = UniverseCompiler().compile(pack, primary_level=level_name, use_cache=False)
         roster = WorldRosterDeclaration(("episode-lanes-early-world", "episode-lanes-late-world"))
-        env = VectorizedHamletEnv(
-            universe=universe,
-            level_name=level_name,
-            num_agents=2,
-            device=torch.device("cpu"),
-            world_roster=roster,
-            training_seed=training["seed"],
-            lane_world_ids=roster.world_ids,
-        )
-        wait = env.action_space.get_action_by_name("WAIT").id
-        end = env.action_space.get_action_by_name("END_LANE").id
-        schedule = [[wait, wait], [end, wait], [wait, wait], [wait, wait], [wait, end]]
-        if args.recipe in {"passive-two-five", "healthy-retirement"}:
-            schedule = [[wait, wait]] * 5
+        env = None
+        schedule: list[list[int]] = []
+
+        def action_schedule(real_env: Any) -> list[list[int]]:
+            wait = real_env.action_space.get_action_by_name("WAIT").id
+            end = real_env.action_space.get_action_by_name("END_LANE").id
+            if args.recipe in {"passive-two-five", "healthy-retirement"}:
+                return [[wait, wait]] * 5
+            return [[wait, wait], [end, wait], [wait, wait], [wait, wait], [wait, end]]
+
         population = None
-        exploration = EpsilonGreedyExploration(epsilon=0.0, epsilon_decay=1.0, epsilon_min=0.0)
-        if args.recipe in {"authored-two-five", "two-episodes-reset", "budget-six"}:
-            population = VectorizedPopulation(
-                env=env,
-                curriculum=StaticCurriculum(difficulty_level=1.0),
-                exploration=exploration,
-                agent_ids=["early", "late"],
-                device=torch.device("cpu"),
-                brain_config=universe.brain,
-                obs_dim=env.observation_dim,
-                train_frequency=1,
-                batch_size=128,
-                sequence_length=1,
-                max_grad_norm=1.0,
-                action_dim=env.action_dim,
-            )
 
         def select(q_values: Any, agent_states: Any, action_masks: Any) -> Any:
             active = ~env.dones
@@ -626,28 +801,14 @@ def run_producer(args: argparse.Namespace) -> dict[str, Any]:
                 raise ValueError("Scripted live action violates compiled action mask")
             return actions
 
-        exploration.select_actions = select
         episodes = 2 if args.recipe == "two-episodes-reset" else 1
-
-        def episode_reset() -> None:
-            if population is None:
-                env.reset()
-            else:
-                population.reset()
-            if args.recipe == "passive-two-five":
-                # Explicit controlled fixture from the retained oracle recipe;
-                # the authored witness never injects meters.
-                env.meters[:, env.meter_name_to_index["energy"]] = torch.tensor([0.015, 0.045])
-            collector.reset(env, population)
 
         live_counts = torch.zeros(2, dtype=torch.long)
         terminal_counts = torch.zeros(2, dtype=torch.long)
         live_transitions = 0
-        last_observation = None
-        original_step = env.step
 
-        def measured_step(actions: Any, depletion_multiplier: float = 1.0) -> Any:
-            nonlocal live_transitions, last_observation
+        def measured_step(actions: Any, depletion_multiplier: float = 1.0, **kwargs: Any) -> Any:
+            nonlocal live_transitions
             if population is not None:
                 # Production has already bound its selected replay and selected
                 # eligible actions; admission follows this real environment step.
@@ -658,9 +819,8 @@ def run_producer(args: argparse.Namespace) -> dict[str, Any]:
                 collector.tensor("selected_q_values", env.global_tick + 1, q_values, num_agents=2, hashed=True)
             before = env.dones.clone()
             predecessor = population.current_obs.clone() if population is not None else env._get_observations().clone()
-            result = original_step(actions, depletion_multiplier)
+            result = original_step(actions, depletion_multiplier, **kwargs)
             observations, rewards, dones, info = result
-            last_observation = observations
             tick = env.global_tick
             active = ~before
             newly = active & dones
@@ -727,8 +887,6 @@ def run_producer(args: argparse.Namespace) -> dict[str, Any]:
                 collector.errors.append(f"episode {collector.episode} tick {tick}: completed lane retains reward contribution")
             return result
 
-        env.step = measured_step
-
         replay_rows: dict[int, str] = {}
         observed_replays: list[Any] = []
 
@@ -792,25 +950,30 @@ def run_producer(args: argparse.Namespace) -> dict[str, Any]:
                 ):
                     collector.scalar(field, tick, agent, value, "value")
 
-        if args.recipe == "budget-six":
+        if population_recipe:
             from unittest.mock import patch
 
             from townlet.demo.runner import DemoRunner
 
-            # Real runner owns budget decision, population steps and completion.
-            # Construct normally from supported bytes, then explicitly select
-            # the controlled no-intrinsic exploration through its existing seam.
             original_population_reset = VectorizedPopulation.reset
             original_population_step = VectorizedPopulation.step_population
 
-            def runner_reset(real_population: Any) -> None:
-                nonlocal env, population, original_step
-                env = real_population.env
+            def runner_reset(real_population: Any, *, reservation: Any, retired_world_ids: tuple[str, ...]) -> Any:
+                nonlocal env, population, original_step, live_transitions, schedule
                 population = real_population
-                original_population_reset(real_population)
-                original_step = env.step
-                env.step = measured_step
+                if env is not real_population.env:
+                    env = real_population.env
+                    schedule = action_schedule(env)
+                    original_step = env.step
+                    env.step = measured_step
+                    population.exploration.select_actions = select
+                result = original_population_reset(population, reservation=reservation, retired_world_ids=retired_world_ids)
+                collector.episode = reservation.batch_episode
+                live_counts.zero_()
+                terminal_counts.zero_()
+                live_transitions = 0
                 collector.reset(env, population)
+                return result
 
             def runner_step(real_population: Any, real_env: Any) -> Any:
                 result = original_population_step(real_population, real_env)
@@ -818,53 +981,70 @@ def run_producer(args: argparse.Namespace) -> dict[str, Any]:
                 return result
 
             with (
-                patch("townlet.demo.runner.AdaptiveIntrinsicExploration", side_effect=lambda **kwargs: exploration),
+                patch.object(torch.cuda, "is_available", return_value=False),
                 patch.object(VectorizedPopulation, "reset", runner_reset),
                 patch.object(VectorizedPopulation, "step_population", runner_step),
                 DemoRunner(
                     config_dir=pack,
                     db_path=Path(temporary) / "demo.db",
                     checkpoint_dir=Path(temporary) / "checkpoints",
-                    max_episodes=1,
+                    max_episodes=episodes,
                     level_name=level_name,
-                    max_environment_steps=6,
+                    max_environment_steps=6 if args.recipe == "budget-six" else None,
                     world_roster=roster,
                 ) as runner,
             ):
                 runner.run()
-                population_readings(99)
-                for field, value in (
-                    ("runner_live_transitions", runner.completed_live_agent_steps),
-                    ("runner_budget_reached", runner.environment_step_budget_reached),
-                    ("runner_budget_shortfall", runner.environment_step_budget_shortfall),
-                    ("runner_episode_count", runner.current_episode),
-                ):
-                    collector.scalar(field, 99, -1, value, "value")
-                if live_counts.tolist() != [2, 4] or terminal_counts.tolist() != [1, 0] or live_transitions != 6 or env.global_tick != 4:
-                    raise ValueError("Real runner did not produce independently enumerated budget-six stop")
-                collector.episode = 1
-                original_population_reset(population)
-                collector.reset(env, population)
+                if args.recipe == "budget-six":
+                    population_readings(99)
+                    for field, value in (
+                        ("runner_live_transitions", runner.completed_live_agent_steps),
+                        ("runner_budget_reached", runner.environment_step_budget_reached),
+                        ("runner_budget_shortfall", runner.environment_step_budget_shortfall),
+                        ("runner_episode_count", runner.current_episode),
+                    ):
+                        collector.scalar(field, 99, -1, value, "value")
+                    if (
+                        live_counts.tolist() != [2, 4]
+                        or terminal_counts.tolist() != [1, 0]
+                        or live_transitions != 6
+                        or env.global_tick != 4
+                    ):
+                        raise ValueError("Real runner did not produce independently enumerated budget-six stop")
+                reservation = env.prepare_episode(batch_episode=episodes, release=runner.boundary_release)
+                population.bind_episode_worlds(world_ids=reservation.world_ids, world_episode_seqs=reservation.world_episode_seqs)
+                population.begin_batch_episode(episodes, planned_horizon=training["training_loop"]["max_steps_per_episode"])
+                record, activation = population.reset(reservation=reservation, retired_world_ids=())
+                env.activate_episode(
+                    accepted=record.accepted,
+                    population_receipt=activation,
+                    curiosity_receipt=population.exploration.begin_episode(accepted=record.accepted),
+                )
         else:
-            for episode in range(episodes):
-                collector.episode = episode
-                live_counts.zero_()
-                terminal_counts.zero_()
-                live_transitions = 0
-                episode_reset()
-                for tick in range(1, 6):
-                    if population is None:
-                        env.step(torch.tensor(schedule[tick - 1], dtype=torch.long))
-                    else:
-                        population.step_population(env)
-                    population_readings(tick)
-                expected = [5, 5] if args.recipe == "healthy-retirement" else [2, 5]
-                if live_counts.tolist() != expected or terminal_counts.tolist() != [1, 1]:
-                    raise ValueError(f"Independent authored event contract failed: {live_counts.tolist()}, {terminal_counts.tolist()}")
-                if last_observation is None:
-                    raise ValueError("No observed production transitions")
-            collector.episode = episodes
-            episode_reset()
+            universe = UniverseCompiler().compile(pack, primary_level=level_name, use_cache=False)
+            env = VectorizedHamletEnv(
+                universe=universe,
+                level_name=level_name,
+                num_agents=2,
+                device=torch.device("cpu"),
+                world_roster=roster,
+                training_seed=training["seed"],
+                lane_world_ids=roster.world_ids,
+            )
+            schedule = action_schedule(env)
+            physical = PhysicalRecipe(env, universe, training["seed"])
+            original_step = physical.step
+            physical.reset(0, passive=args.recipe == "passive-two-five")
+            collector.reset(env, None)
+            for actions in schedule:
+                measured_step(torch.tensor(actions, dtype=torch.long))
+            expected = [5, 5] if args.recipe == "healthy-retirement" else [2, 5]
+            if live_counts.tolist() != expected or terminal_counts.tolist() != [1, 1]:
+                raise ValueError(f"Independent physical event contract failed: {live_counts.tolist()}, {terminal_counts.tolist()}")
+            physical.complete()
+            collector.episode = 1
+            physical.reset(1, passive=args.recipe == "passive-two-five")
+            collector.reset(env, None)
 
         imported = {
             name: str(Path(module.__file__).resolve())

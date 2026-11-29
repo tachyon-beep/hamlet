@@ -12,10 +12,12 @@ import sqlite3
 import pytest
 
 from tests.test_townlet.helpers.config_builder import mutate_brain_yaml
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.universe.errors import CompilationError
 
 LEVEL_NAME = "L0_test"
+RUNNER_WORLDS = WorldRosterDeclaration(tuple(f"runner-{idx}" for idx in range(8)))
 
 
 def _force_huber_loss(config_dir) -> None:
@@ -44,6 +46,7 @@ class TestRunnerRecordingIntegration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=2,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             # Verify recorder attribute exists and starts as None
@@ -74,6 +77,7 @@ class TestRunnerRecordingIntegration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=2,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             # Verify recording config is loaded
@@ -110,6 +114,7 @@ class TestRunnerOrchestration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=3,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         )
 
@@ -154,6 +159,7 @@ class TestRunnerOrchestration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=15,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         )
 
@@ -196,6 +202,7 @@ class TestRunnerOrchestration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=5,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         )
 
@@ -238,89 +245,62 @@ class TestRunnerOrchestration:
 class TestRunnerAffordanceTransitions:
     """Test runner tracking of affordance transitions (Phase 2)."""
 
-    @pytest.mark.skip(reason="Flaky: depends on stochastic agent behavior to interact with affordances")
-    def test_runner_persists_transitions_to_database(self, tmp_path, config_pack_factory):
-        """Runner should persist affordance transitions to database after episode.
-
-        Integration test: When agent uses affordances in sequence (Bed → Hospital → Job),
-        runner should track transitions and save to database using insert_affordance_visits().
-
-        NOTE: This test is currently flaky because it depends on the agent randomly finding and
-        interacting with affordances during training. The implementation (runner.py lines 587-594)
-        is correct, but the test needs to be made more deterministic.
-        """
-        import random
-
-        import numpy as np
+    def test_runner_persists_transitions_to_database(self, tmp_path, config_pack_factory, monkeypatch):
+        """Walk to SLEEP and repeatedly interact, then compare the database with the executed sequence."""
         import torch
 
-        from townlet.demo.runner import DemoRunner
+        horizon = 20
 
-        # Seed all RNGs for deterministic affordance placement and agent behavior
-        torch.manual_seed(42)
-        np.random.seed(42)
-        random.seed(42)
-
-        def modifier(data: dict) -> None:
-            env = data["environment"]
-            env["vision_range"] = 3
+        def modifier(data):
             training = data["training"]
+            training["population"]["size"] = 1
             training["enabled_affordances"] = ["SLEEP"]
-            training_loop = training["training_loop"]
-            training_loop["max_steps_per_episode"] = 50
-            training_loop["max_episodes"] = 15
-            training["intrinsic"]["survival_window"] = 10
-            training["exploration"]["epsilon_start"] = 0.9
-            training["curriculum"]["strategy"] = "adversarial"
+            training["training_loop"].update(max_steps_per_episode=horizon, max_episodes=1)
 
-        config_dir = config_pack_factory(modifier=modifier)
-        _force_huber_loss(config_dir)
-
-        # Create runner
-        db_path = tmp_path / "test.db"
-        checkpoint_dir = tmp_path / "checkpoints"
-        runner = DemoRunner(
-            config_dir=config_dir,
-            db_path=db_path,
-            checkpoint_dir=checkpoint_dir,
-            max_episodes=15,
+        pack = config_pack_factory(modifier=modifier)
+        _force_huber_loss(pack)
+        with DemoRunner(
+            config_dir=pack,
+            db_path=tmp_path / "visits.db",
+            checkpoint_dir=tmp_path / "checkpoints",
+            max_episodes=1,
+            world_roster=WorldRosterDeclaration(("visitor",)),
             level_name=LEVEL_NAME,
-        )
+        ) as runner:
+            selected = []
+            load = runner.load_checkpoint
 
-        # Run training
-        runner.run()
+            def enter():
+                env = runner.env
+                moves = {tuple(action.delta): action.id for action in env.action_space.actions if action.type == "movement"}
 
-        # Verify: Database has affordance_visits records
-        conn = sqlite3.connect(str(db_path))
-        cursor = conn.cursor()
+                def walk_then_interact(q_values, state, action_masks):
+                    dest = env.affordances["SLEEP"].reshape(-1, 2)[0]
+                    dx, dy = (dest - env.positions[0]).sign().tolist()
+                    if dx:
+                        action = moves[(dx, 0)]
+                    elif dy:
+                        action = moves[(0, dy)]
+                    else:
+                        action = env.action_ids["INTERACT"]
+                    assert action_masks[0, action]
+                    selected.append(action)
+                    return torch.tensor([action], device=env.device)
 
-        # Debug: Check if any episodes completed and if agent is interacting
-        cursor.execute("SELECT COUNT(*), AVG(survival_time) FROM episodes")
-        episode_count, avg_survival = cursor.fetchone()
-        cursor.execute("SELECT episode_id, from_affordance, to_affordance FROM affordance_visits LIMIT 3")
-        sample_transitions = cursor.fetchall()
-        print(f"Debug: {episode_count} episodes, avg survival: {avg_survival}, sample transitions: {sample_transitions}")
+                monkeypatch.setattr(runner.exploration, "select_actions", walk_then_interact)
+                return load()
 
-        # Check that affordance_visits table has records
-        cursor.execute("SELECT COUNT(*) FROM affordance_visits")
-        transition_count = cursor.fetchone()[0]
-
-        # We should have at least 1 transition recorded across 15 episodes
-        # (Agent will use Bed multiple times, creating Bed→Bed transitions)
-        assert transition_count > 0, f"Expected at least 1 affordance transition recorded, got {transition_count}"
-
-        # Verify transition structure
-        cursor.execute("SELECT episode_id, from_affordance, to_affordance, visit_count FROM affordance_visits LIMIT 1")
-        record = cursor.fetchone()
-
-        if record is not None:
-            episode_id, from_aff, to_aff, count = record
-            assert isinstance(episode_id, int), "episode_id should be integer"
-            assert isinstance(from_aff, str), "from_affordance should be string"
-            assert isinstance(to_aff, str), "to_affordance should be string"
-            assert isinstance(count, int) and count > 0, "visit_count should be positive integer"
-
-        conn.close()
+            monkeypatch.setattr(runner, "load_checkpoint", enter)
+            runner.run()
+            assert len(selected) == horizon
+            interactions = selected.count(runner.env.action_ids["INTERACT"])
+            assert interactions >= 2
+            with sqlite3.connect(runner.db_path) as db:
+                rows = db.execute(
+                    "SELECT episode_id, from_affordance, to_affordance, visit_count "
+                    "FROM affordance_visits JOIN episodes USING (episode_id)"
+                ).fetchall()
+            assert rows == [(0, "SLEEP", "SLEEP", interactions - 1)]
 
 
 class TestRunnerConfigValidation:
@@ -348,6 +328,7 @@ class TestRunnerConfigValidation:
                 db_path=tmp_path / "test.db",
                 checkpoint_dir=tmp_path / "checkpoints",
                 max_episodes=1,
+                world_roster=RUNNER_WORLDS,
                 level_name=LEVEL_NAME,
             )
 
@@ -370,6 +351,7 @@ class TestRunnerConfigValidation:
                 db_path=tmp_path / "test.db",
                 checkpoint_dir=tmp_path / "checkpoints",
                 max_episodes=1,
+                world_roster=RUNNER_WORLDS,
                 level_name=LEVEL_NAME,
             )
 
@@ -395,6 +377,7 @@ class TestRunnerResourceCleanup:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             assert runner.db is not None
@@ -420,6 +403,7 @@ class TestRunnerResourceCleanup:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             pass
@@ -451,6 +435,7 @@ class TestRunnerResourceCleanup:
                 db_path=db_path,
                 checkpoint_dir=checkpoint_dir,
                 max_episodes=1,
+                world_roster=RUNNER_WORLDS,
                 level_name=LEVEL_NAME,
             ) as runner:
                 runner_ref = runner

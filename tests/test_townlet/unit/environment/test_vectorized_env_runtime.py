@@ -9,6 +9,7 @@ import yaml
 
 import townlet.environment.vectorized_env as vectorized_env_module
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.manual_episode import create_world_environment
 from townlet.substrate.grid2d import Grid2DSubstrate
 from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs.namespace import EFFECT_PIPELINE, ItemBinding
@@ -45,7 +46,7 @@ def test_vectorized_env_avoids_runtime_yaml_reads(monkeypatch, config_name: str)
 
     monkeypatch.setattr(Path, "open", guarded_open, raising=False)
 
-    env = compiled.create_environment(num_agents=1, level_name=level_name, device="cpu")
+    env = create_world_environment(compiled, worlds=("runtime",), level=level_name, device="cpu")
     assert env.observation_dim == compiled.metadata.observation_dim
 
 
@@ -90,7 +91,7 @@ def test_vectorized_env_uses_compiled_vfs_variables_without_profile_synthesis(tm
     assert compiled_variable_ids.count("day_count") == 1
     assert compiled_variable_ids.count("motivation") == 1
 
-    env = compiled.create_environment(num_agents=1, level_name=PRIMARY_LEVEL_NAME, device="cpu")
+    env = create_world_environment(compiled, worlds=("runtime",), level=PRIMARY_LEVEL_NAME, device="cpu")
 
     runtime_variable_ids = [var.id for var in env.vfs_variables]
     assert runtime_variable_ids == compiled_variable_ids
@@ -132,7 +133,7 @@ def test_vectorized_env_builds_the_command_namespace_from_the_compiled_roster(tm
     (experiment_dir / "variables.yaml").write_text(yaml.dump(profiles))
 
     compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
-    env = compiled.create_environment(num_agents=1, level_name=PRIMARY_LEVEL_NAME, device="cpu")
+    env = create_world_environment(compiled, worlds=("runtime",), level=PRIMARY_LEVEL_NAME, device="cpu")
 
     schema = env.command_symbols.namespace.schema(EFFECT_PIPELINE)
     assert schema["day_count"] == "float"
@@ -153,7 +154,7 @@ def test_vectorized_env_passes_its_command_symbols_to_item_manager(monkeypatch: 
 
     monkeypatch.setattr(vectorized_env_module, "ItemManager", CapturingItemManager)
 
-    env = compiled.create_environment(num_agents=1, level_name="L0_smoke", device="cpu")
+    env = create_world_environment(compiled, worlds=("runtime",), level="L0_smoke", device="cpu")
 
     assert captured["symbols"] is env.command_symbols
     assert "item.durability" in env.command_symbols.namespace.schema(EFFECT_PIPELINE.with_item(ItemBinding.of_profile("medical")))
@@ -169,7 +170,7 @@ def test_vectorized_env_uses_compiled_runtime_action_space_without_substrate_reb
 
     monkeypatch.setattr(Grid2DSubstrate, "get_default_actions", fail_get_default_actions)
 
-    env = compiled.create_environment(num_agents=1, level_name="L0", device="cpu")
+    env = create_world_environment(compiled, worlds=("runtime",), level="L0", device="cpu")
 
     assert env.action_space.action_dim == runtime_action_space.action_dim
     assert env.action_ids == runtime_action_space.action_ids

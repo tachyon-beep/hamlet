@@ -17,27 +17,14 @@ path — that severing is Task 10):
 from __future__ import annotations
 
 from pathlib import Path
-from types import SimpleNamespace
+from weakref import ref
 
 import pytest
 import torch
 
+from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import make_parent
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent
 from townlet.agent.networks import TokenSetQNetwork
-from townlet.config.brain_config import (
-    ArchitectureConfig,
-    BrainConfig,
-    LossConfig,
-    OptimizerConfig,
-    QLearningConfig,
-    ReplayConfig,
-    ScheduleConfig,
-    SetAggregatorConfig,
-    TokenSetConfig,
-)
-from townlet.curriculum.static import StaticCurriculum
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.exploration.rnd import RNDExploration
-from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
     assert_checkpoint_dimensions,
@@ -166,16 +153,18 @@ class TestAttachStampsTokenHashes:
 
 
 class TestCompactReplayArtifactCut:
-    def test_checkpoint_format_moves_past_the_full_payload_abi(self) -> None:
-        assert CHECKPOINT_FORMAT_VERSION == 9
+    def test_current_boundary_checkpoint_format(self) -> None:
+        assert CHECKPOINT_FORMAT_VERSION == 10
 
-    def test_full_payload_v4_checkpoint_refuses_before_any_state_is_read(self, compiled_universe) -> None:
-        with pytest.raises(ValueError, match=r"Unsupported checkpoint version: 6\nExpected version 9"):
-            assert_checkpoint_identity({"version": 6}, compiled_universe, force_new_vfs=False)
+    @pytest.mark.parametrize("obsolete", (6, 9))
+    def test_identity_refuses_obsolete_version_before_reading_state(self, compiled_universe, obsolete) -> None:
+        with pytest.raises(ValueError, match=rf"Unsupported checkpoint version: {obsolete}\nExpected version {CHECKPOINT_FORMAT_VERSION}"):
+            assert_checkpoint_identity({"version": obsolete}, compiled_universe, force_new_vfs=False)
 
-    def test_outer_v4_refuses_before_exact_keys_or_nested_state_are_read(self) -> None:
-        with pytest.raises(ValueError, match=r"Unsupported checkpoint version: 6\nExpected version 9"):
-            validate_demo_checkpoint_payload({"version": 6, "population_state": object()})
+    @pytest.mark.parametrize("obsolete", (6, 9))
+    def test_outer_version_refuses_before_reading_keys_or_nested_state(self, obsolete) -> None:
+        with pytest.raises(ValueError, match=rf"Unsupported checkpoint version: {obsolete}\nExpected version {CHECKPOINT_FORMAT_VERSION}"):
+            validate_demo_checkpoint_payload({"version": obsolete, "population_state": object()})
 
     @pytest.mark.parametrize("invalid_version", (5.0, True))
     def test_outer_version_requires_an_exact_integer(self, invalid_version: object) -> None:
@@ -280,6 +269,20 @@ class TestLoadByTypeKey:
         with pytest.raises(ValueError, match="payload-schema mismatch"):
             load_token_network_state_by_type(target_net, doctored)
 
+    @pytest.mark.parametrize("missing", [True, False], ids=["missing-embedding", "unexpected-encoder-parameter"])
+    def test_incomplete_shared_type_refuses_before_any_weight_changes(self, missing: bool) -> None:
+        source = dict(make_net(spec_with_affordances()).state_dict())
+        target = make_net(spec_with_items())
+        before = {key: tensor.clone() for key, tensor in target.state_dict().items()}
+        if missing:
+            del source["encoder.type_embeddings.meter"]
+        else:
+            source["encoder.encoders.meter.extra"] = torch.ones(1)
+        with pytest.raises(ValueError, match="payload-schema mismatch"):
+            load_token_network_state_by_type(target, source)
+        for key, tensor in target.state_dict().items():
+            assert torch.equal(tensor, before[key])
+
     def test_action_dim_mismatch_cold_starts_q_head(self) -> None:
         source_net = make_net(spec_with_affordances(), action_dim=7)
         target_net = make_net(spec_with_items(), action_dim=5)
@@ -299,78 +302,24 @@ class TestLoadByTypeKey:
             load_token_network_state_by_type(torch.nn.Linear(4, 4), {})
 
 
-def _token_brain_config() -> BrainConfig:
-    return BrainConfig(
-        version="1.0",
-        description="token_set cross-universe load seam test",
-        architecture=ArchitectureConfig(
-            type="token_set",
-            token_set=TokenSetConfig(
-                token_embed_dim=16,
-                q_head_hidden_dim=32,
-                aggregator=SetAggregatorConfig(type="mean"),
-            ),
-        ),
-        optimizer=OptimizerConfig(
-            type="adam",
-            learning_rate=1e-3,
-            adam_beta1=0.9,
-            adam_beta2=0.999,
-            adam_eps=1e-8,
-            weight_decay=0.0,
-            schedule=ScheduleConfig(type="constant"),
-        ),
-        loss=LossConfig(type="mse"),
-        q_learning=QLearningConfig(gamma=0.99, target_update_frequency=100, use_double_dqn=False),
-        replay=ReplayConfig(capacity=100, prioritized=False),
-    )
-
-
 class TestCrossUniverseLoadResets:
-    def _population(self, spec: TokenSpec) -> VectorizedPopulation:
-        """Construct the live compact token reader through its public runtime seam."""
-        device = torch.device("cpu")
-        env = SimpleNamespace(
-            token_spec=spec,
-            attach_runtime_registry=lambda registry: None,
-            set_exploration_module=lambda module: None,
-        )
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=StaticCurriculum(
-                commit_mode="completion", difficulty_level=0.5, reward_mode="shaped", active_meters=[], depletion_multiplier=1.0
-            ),
-            exploration=RNDExploration(obs_dim=spec.total_dims, embed_dim=8, device=device),
-            agent_ids=["agent_0"],
-            device=device,
-            brain_config=_token_brain_config(),
-            obs_dim=spec.total_dims,
-            train_frequency=1,
-            batch_size=2,
-            sequence_length=1,
-            max_grad_norm=1.0,
-            action_dim=5,
-        )
-        population.training_step_counter = 7
-        return population
-
-    def test_resets_optimizer_target_and_rnd(self) -> None:
+    def test_resets_optimizer_target_and_rnd(self, token_set_universe) -> None:
         torch.manual_seed(11)
-        population = self._population(spec_with_items())
-        target_universe_net = population.q_network
-        assert isinstance(target_universe_net, TokenSetQNetwork)
+        rig = make_parent(token_set_universe, "rnd", "shared")
+        population = rig.population
+        assert isinstance(population.q_network, TokenSetQNetwork)
+        rig.enter()
+        population.step_population(rig.env)
+        rig.complete()
+        assert len(population.optimizer.state) > 0 and population.training_step_counter > 0
+        before = rig.bank.checkpoint_state()["shared_backend"]["native"]
+        stale_backend = rig.bank._shared.call(ref, lineage=None)
+        assert before["reward_rms_count"] > 1
 
-        # Dirty every piece of state the cross-universe load must reset.
-        obs = torch.rand(2, target_universe_net.obs_dim)
-        population.q_network(obs).sum().backward()
-        population.optimizer.step()
-        assert len(population.optimizer.state) > 0
-        population.exploration.reward_rms.update(torch.rand(64).numpy())
-        stale_predictor = {k: v.detach().clone() for k, v in population.exploration.predictor_network.state_dict().items()}
-        stale_rms_count = population.exploration.reward_rms.count
-        stale_exploration = population.exploration
-
-        source_net = make_net(spec_with_affordances())
+        # This compact source shares only self and meter encoders with the receiving net.
+        source_spec = spec_with_affordances()
+        source_spec = TokenSpec(source_spec.types[:2], source_spec.position_rank, source_spec.transport_version)
+        source_net = make_net(source_spec, action_dim=rig.env.action_dim)
         report = population.load_token_network_cross_universe(source_net.state_dict())
 
         assert report.loaded_types == ("meter", "self")
@@ -380,19 +329,123 @@ class TestCrossUniverseLoadResets:
         # Optimizer moments reset.
         assert len(population.optimizer.state) == 0
         assert population.training_step_counter == 0
-        # RND reset through its existing construction surface: a fresh instance with
-        # fresh statistics (rnd.py itself is byte-untouched this task).
-        assert population.exploration is not stale_exploration
-        assert population.exploration.reward_rms.count < stale_rms_count
-        fresh_predictor = population.exploration.predictor_network.state_dict()
-        assert any(not torch.equal(fresh_predictor[k], stale_predictor[k]) for k in stale_predictor)
+        assert population.exploration is rig.runtime
+        assert rig.bank._shared.call(lambda provider: provider is stale_backend(), lineage=None) is False
+        after = rig.bank.checkpoint_state()["shared_backend"]["native"]
+        assert after["reward_rms_count"] < before["reward_rms_count"]
+        assert any(not torch.equal(after["predictor_network"][k], value) for k, value in before["predictor_network"].items())
 
-    def test_refuses_non_token_population(self) -> None:
-        population = object.__new__(VectorizedPopulation)
-        population.is_token_native = False
-        population.brain_config = _token_brain_config()
-        with pytest.raises(ValueError, match="token_set"):
-            population.load_token_network_cross_universe({})
+    @pytest.mark.parametrize("family", ["none", "count_based", "rnd", "adaptive_rnd", "icm"])
+    @pytest.mark.parametrize("scope", ["shared", "per_world"])
+    def test_repeated_transfer_survives_native_resume_and_next_update(self, token_set_universe, family, scope):
+        from townlet.exploration import curiosity_checkpoint as codec
+
+        rig = make_parent(token_set_universe, family, scope)
+        pop = rig.population
+        rig.enter()
+        pop.step_population(rig.env)
+        rig.complete()
+        initial = rig.completed_transport()["population_state"]
+        assert initial["training_step_counter"] == initial["clock_ledger"]["optimizer_updates"] > 0
+        incoming = make_net(spec_with_affordances(), action_dim=rig.env.action_dim).state_dict()
+        for epoch in (1, 2):
+            pop.load_token_network_cross_universe(incoming)
+            transport = rig.completed_transport()
+            saved = transport["population_state"]
+            assert saved["optimizer_update_origin"] == dict(curiosity_epoch=epoch, lifetime_updates=initial["training_step_counter"])
+            assert saved["training_step_counter"] == 0 and not saved["optimizer"]["state"]
+            assert saved["clock_ledger"] == initial["clock_ledger"]
+            assert codec.same(saved["replay_buffer"], initial["replay_buffer"])
+            runtime = saved["exploration_state"]
+            for key in ("selector", "cadence"):
+                assert codec.same(runtime[key], initial["exploration_state"][key])
+            bank = runtime["bank"]
+            before = initial["exploration_state"]["bank"]
+            for key in ("step", "completion"):
+                assert codec.same(bank[key], before[key])
+            assert bank["curiosity_epoch"] == epoch
+            if family in ("rnd", "adaptive_rnd", "icm"):
+                if scope == "shared":
+                    pairs = [(before["shared_backend"]["native"], bank["shared_backend"]["native"])]
+                else:
+                    pairs = [
+                        (old["backend"]["backend"], new["backend"]["backend"])
+                        for old, new in zip(before["worlds"], bank["worlds"], strict=True)
+                    ]
+                for old, new in pairs:
+                    old_counters, _, old_tail = codec.native_ledger(old, family)
+                    new_counters, _, new_tail = codec.native_ledger(new, family)
+                    assert old_counters["admitted_rows"] == new_counters["admitted_rows"]
+                    assert codec.same(old_tail, new_tail)
+
+        receiver = make_parent(token_set_universe, family, scope)
+        receiver.restore_completed(transport)
+        assert codec.same(receiver.completed_transport()["population_state"], saved)
+        receiver.enter(batch=1)
+        receiver.population.step_population(receiver.env)
+        receiver.complete()
+        after = receiver.completed_transport()["population_state"]
+        assert after["training_step_counter"] > 0
+        assert after["clock_ledger"]["optimizer_updates"] == initial["training_step_counter"] + after["training_step_counter"]
+        assert after["optimizer_update_origin"] == saved["optimizer_update_origin"]
+        for world in after["exploration_state"]["bank"]["worlds"]:
+            assert world["phase_cache"]["service"]["event_id"]["curiosity_epoch"] == 2
+
+    def test_initial_transfer_and_first_episode(self, token_set_universe):
+        rig = make_parent(token_set_universe, "rnd", "per_world")
+        rig.bind()
+        rig.release = rig.boundary.bootstrap(first_batch_episode=0)
+        rig.env.install_boundary_release(rig.release)
+        incoming = make_net(spec_with_affordances(), action_dim=rig.env.action_dim).state_dict()
+        rig.population.load_token_network_cross_universe(incoming)
+        state = rig.bank.checkpoint_state()
+        assert state["bank_phase"] == "initial" and state["learning_reset_origin"]["boundary"] is None
+        rig.enter()
+        with pytest.raises(ValueError, match="world phase"):
+            rig.population.load_token_network_cross_universe(incoming)
+        rig.population.step_population(rig.env)
+        rig.complete()
+        saved = rig.completed_transport()["population_state"]
+        assert saved["optimizer_update_origin"] == dict(curiosity_epoch=1, lifetime_updates=0)
+        assert saved["training_step_counter"] == saved["clock_ledger"]["optimizer_updates"] > 0
+
+    def test_refused_transfer_preserves_checkpoint_and_expires_grant(self, token_set_universe, monkeypatch):
+        from townlet.exploration import curiosity_checkpoint as codec
+
+        rig = make_parent(token_set_universe, "adaptive_rnd", "per_world")
+        rig.enter()
+        rig.population.step_population(rig.env)
+        rig.complete()
+        saved = rig.completed_transport()["population_state"]
+        incoming = make_net(spec_with_affordances(), action_dim=rig.env.action_dim).state_dict()
+        rng = torch.get_rng_state()
+        grants = []
+        report = rig.bank._report
+
+        def refuse(estimate):
+            if estimate.operation == "learning_reset":
+                grants.append(rig.env._token_transfer)
+                raise ValueError("reset exceeds budget")
+            report(estimate)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(rig.bank, "_report", refuse)
+            with pytest.raises(ValueError, match="reset exceeds budget"):
+                rig.population.load_token_network_cross_universe(incoming)
+        with pytest.raises(ValueError, match="expired"):
+            rig.bank.reset_learning_for_transfer(boundary=grants[0])
+        assert torch.equal(rng, torch.get_rng_state())
+        assert codec.same(rig.completed_transport()["population_state"], saved)
+        rig.population.load_token_network_cross_universe(incoming)
+        assert rig.bank.checkpoint_state()["curiosity_epoch"] == 1
+
+    def test_refuses_non_token_population(self, compiled_universe) -> None:
+        training = compiled_universe.effective_run.training
+        worlds = tuple(f"flat-world-{lane}" for lane in range(training.population.size))
+        parent = build_authored_parent(Path("configs/test/model_config"), worlds, level_name="L0_test")
+        assert parent.population.brain_config.architecture.type == "feedforward"
+        with pytest.raises(ValueError, match="token-native architecture"):
+            parent.population.load_token_network_cross_universe({})
 
 
 class TestReviewRound1Pins:
@@ -416,23 +469,27 @@ class TestReviewRound1Pins:
         assert any("q_proj" in key for key in report.cold_started_modules)
         assert not report.is_clean
 
-    def test_adaptive_wrapper_annealing_state_resets(self) -> None:
-        """Cross-universe load resets the AdaptiveIntrinsicExploration WRAPPER's
-        annealing/survival statistics, not just the inner RND (task-9 review I1)."""
+    def test_adaptive_wrapper_annealing_state_resets(self, token_set_universe) -> None:
+        """Transfer preserves the wrapper while resetting its inner predictor and learned annealing state."""
         torch.manual_seed(13)
-        population = TestCrossUniverseLoadResets()._population(spec_with_items())
-        target_universe_net = population.q_network
-        assert isinstance(target_universe_net, TokenSetQNetwork)
-        adaptive = AdaptiveIntrinsicExploration(obs_dim=target_universe_net.obs_dim, embed_dim=8, device=torch.device("cpu"))
-        adaptive.current_intrinsic_weight = 0.25
-        adaptive.survival_history.extend([10.0, 20.0, 30.0])
-        stale_inner = adaptive.rnd
-        population.exploration = adaptive
+        rig = make_parent(token_set_universe, "adaptive_rnd", "shared")
+        rig.enter()
+        rig.population.step_population(rig.env)
+        rig.complete()
 
-        source_net = make_net(spec_with_affordances())
-        population.load_token_network_cross_universe(source_net.state_dict())
+        def dirty_wrapper(adaptive):
+            assert adaptive.survival_history
+            adaptive.anneal_weight()
+            assert adaptive.current_intrinsic_weight < adaptive.initial_intrinsic_weight
+            return ref(adaptive), ref(adaptive.rnd)
 
-        assert population.exploration is adaptive
-        assert adaptive.rnd is not stale_inner
-        assert adaptive.current_intrinsic_weight == adaptive.initial_intrinsic_weight
-        assert adaptive.survival_history == []
+        previous, stale_inner = rig.bank._shared.call(dirty_wrapper, lineage=None)
+        source_net = make_net(spec_with_affordances(), action_dim=rig.env.action_dim)
+        rig.population.load_token_network_cross_universe(source_net.state_dict())
+
+        def verify_reset(adaptive):
+            assert adaptive is previous() and adaptive.rnd is not stale_inner()
+            assert adaptive.current_intrinsic_weight == adaptive.initial_intrinsic_weight
+            assert adaptive.survival_history == []
+
+        rig.bank._shared.call(verify_reset, lineage=None)

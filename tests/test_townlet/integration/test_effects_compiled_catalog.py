@@ -2,8 +2,7 @@
 
 from pathlib import Path
 
-import torch
-
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 
 
@@ -20,19 +19,14 @@ def test_effects_use_compiled_catalog_end_to_end():
     assert "energy_regen" in compiled.compiled_effect_catalog.effects
 
     # Exercise: Create environment and trigger effect
-    env = compiled.create_environment(
-        num_agents=4,
-        level_name="L0_effects",
-        device=torch.device("cpu"),
-    )
+    env, step = start_named_action_episode(compiled, level="L0_effects", worlds=tuple(f"catalog-{i}" for i in range(4)))
 
     # Verify: Effect manager uses compiled catalog
     assert env.effect_manager.catalog is compiled.compiled_effect_catalog
 
     # Reset and step
-    obs = env.reset()
-    actions = torch.zeros(4, dtype=torch.long)
-    obs, rewards, dones, info = env.step(actions)
+    obs = step("WAIT").observations
+    assert obs.shape == (4, env.observation_dim)
 
     # Verify: Effects can be triggered (functional smoke test)
     # (If affordances exist, effects should be executable)
@@ -47,11 +41,7 @@ def test_no_runtime_yaml_loading():
     compiled = compiler.compile(config_dir, primary_level="L0_effects", use_cache=False)
 
     # Create environment
-    env = compiled.create_environment(
-        num_agents=4,
-        level_name="L0_effects",
-        device=torch.device("cpu"),
-    )
+    env, step = start_named_action_episode(compiled, level="L0_effects", worlds=tuple(f"catalog-{i}" for i in range(4)))
 
     # Verify: No effects.yaml read at runtime
     # (If YAML was loaded, catalog would be different object)
@@ -90,18 +80,13 @@ def test_effects_can_reference_item_vfs():
     assert len(food_decay_effect.on_tick) > 0
 
     # Exercise: Create environment and verify effects can execute
-    env = compiled.create_environment(
-        num_agents=4,
-        level_name="L0_smoke",
-        device=torch.device("cpu"),
-    )
+    env, step = start_named_action_episode(compiled, level="L0_smoke", worlds=tuple(f"catalog-{i}" for i in range(4)))
 
     # Verify: Effect manager uses compiled catalog with item effects
     assert env.effect_manager.catalog is compiled.compiled_effect_catalog
 
     # Smoke test: Reset environment (should not crash with item VFS effects)
-    obs = env.reset()
-    assert obs is not None
+    assert env._get_observations().shape == (4, env.observation_dim)
 
 
 def test_effects_cascade_with_item_vfs():
@@ -133,17 +118,11 @@ def test_effects_cascade_with_item_vfs():
     assert len(break_effect.on_spawn) > 0
 
     # Exercise: Create environment with item effects
-    env = compiled.create_environment(
-        num_agents=4,
-        level_name="L0_smoke",
-        device=torch.device("cpu"),
-    )
+    env, step = start_named_action_episode(compiled, level="L0_smoke", worlds=tuple(f"catalog-{i}" for i in range(4)))
 
     # Verify: Environment supports item VFS effects
     assert env.effect_manager.catalog is compiled.compiled_effect_catalog
 
     # Smoke test: Step environment (cascading effects should not crash)
-    obs = env.reset()
-    actions = torch.zeros(4, dtype=torch.long)
-    obs, rewards, dones, info = env.step(actions)
-    assert obs is not None
+    obs = step("WAIT").observations
+    assert obs.shape == (4, env.observation_dim)

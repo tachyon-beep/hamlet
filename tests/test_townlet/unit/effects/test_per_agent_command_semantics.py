@@ -22,6 +22,7 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
@@ -289,28 +290,33 @@ def _pack(tmp_path: Path, on_tick: list[dict]) -> Path:
     return pack
 
 
-def test_if_on_a_per_agent_condition_penalises_only_the_low_agent(tmp_path: Path) -> None:
+def test_if_on_a_per_agent_condition_penalises_only_the_low_agent(tmp_path: Path, monkeypatch) -> None:
     """probe_b.py F: health [1.0, 0.1, 1.0]; only agent 1 loses 0.5 energy."""
     pack = _pack(tmp_path, [{"if": "bar.health < 0.5", "then": [{"modify": "bar.energy", "value": "bar.energy - 0.5"}], "else": []}])
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    env = universe.create_environment(num_agents=3, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, step = start_named_action_episode(universe, level=LEVEL, worlds=("left", "low", "right"))
     health, energy = env.meter_name_to_index["health"], env.meter_name_to_index["energy"]
-    env.meters[1, health] = 0.1
-    bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
-    # S1: each world gets its own crisis; the condition holds in world 1 only.
-    for agent in range(3):
-        env.effect_manager.spawn_effect(
-            "crisis",
-            target_entity_id=agent,
-            intensity=1.0,
-            current_step=env.global_tick,
-            bars=bars,
-            vfs_registry=env.vfs_registry,
-            agent_positions=env.positions,
-            item_manager=env.item_manager,
-        )
-    env.step(torch.full((3,), env.action_dim - 1, dtype=torch.long))  # WAIT
+    execute = env._action_executor._execute_actions
+
+    def spawn_crisis(actions):
+        env.meters[1, health] = 0.1
+        bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
+        # S1: each world gets its own crisis; the condition holds in world 1 only.
+        for agent in range(3):
+            env.effect_manager.spawn_effect(
+                "crisis",
+                target_entity_id=agent,
+                intensity=1.0,
+                current_step=env.global_tick,
+                bars=bars,
+                vfs_registry=env.vfs_registry,
+                agent_positions=env.positions,
+                item_manager=env.item_manager,
+            )
+        return execute(actions)
+
+    monkeypatch.setattr(env._action_executor, "_execute_actions", spawn_crisis)
+    step("WAIT")
 
     after = env.meters[:, energy]
     assert after[0].item() == pytest.approx(after[2].item())

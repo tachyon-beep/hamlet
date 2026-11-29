@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.utils import builders
 from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 
@@ -194,7 +195,7 @@ class TestAffordancePositionSerialization:
             device=cpu_device,
         )
 
-        env.reset()
+        start_manual_episode(env)
 
         # Get affordance positions
         checkpoint_data = env.get_affordance_positions()

@@ -23,6 +23,8 @@ from pathlib import Path
 import pytest
 import torch
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
+
 
 @pytest.fixture
 def masking_env(env_factory):
@@ -58,7 +60,7 @@ class TestBoundaryMasking:
 
     def test_up_masked_at_top_edge(self, masking_env):
         """UP should be masked when agent is at y=0."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
         masking_env.positions[0] = torch.tensor([4, 0], device=masking_env.device)
 
         masks = masking_env.get_action_masks()
@@ -69,7 +71,7 @@ class TestBoundaryMasking:
 
     def test_down_masked_at_bottom_edge(self, masking_env):
         """DOWN should be masked when agent is at y=grid_size-1."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
         masking_env.positions[0] = torch.tensor([4, 7], device=masking_env.device)
 
         masks = masking_env.get_action_masks()
@@ -80,7 +82,7 @@ class TestBoundaryMasking:
 
     def test_left_masked_at_left_edge(self, masking_env):
         """LEFT should be masked when agent is at x=0."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
         masking_env.positions[0] = torch.tensor([0, 4], device=masking_env.device)
 
         masks = masking_env.get_action_masks()
@@ -91,7 +93,7 @@ class TestBoundaryMasking:
 
     def test_right_masked_at_right_edge(self, masking_env):
         """RIGHT should be masked when agent is at x=grid_size-1."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
         masking_env.positions[0] = torch.tensor([7, 4], device=masking_env.device)
 
         masks = masking_env.get_action_masks()
@@ -105,7 +107,7 @@ class TestBoundaryMasking:
 
         Tests all four corners with independent agents.
         """
-        multi_agent_masking_env.reset()
+        start_manual_episode(multi_agent_masking_env)
 
         # Place agents at all four corners
         multi_agent_masking_env.positions = torch.tensor(
@@ -146,7 +148,7 @@ class TestBoundaryMasking:
 
     def test_all_movements_available_in_center(self, masking_env):
         """All movement actions should be available away from boundaries."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
         masking_env.positions[0] = torch.tensor([4, 4], device=masking_env.device)
 
         masks = masking_env.get_action_masks()
@@ -158,21 +160,18 @@ class TestBoundaryMasking:
 
     def test_movement_clamped_at_boundaries(self, masking_env):
         """Movement beyond boundaries should be clamped to grid edges."""
-        masking_env.reset()
-        masking_env.positions[0] = torch.tensor([0, 0], device=masking_env.device)
-
-        # Try to move UP (should clamp to y=0)
-        actions = torch.tensor([0], device=masking_env.device)
-        masking_env.step(actions)
-
-        assert masking_env.positions[0, 1].item() == 0, "Y should be clamped at 0"
-
-        # Try to move LEFT (should clamp to x=0)
-        masking_env.positions[0] = torch.tensor([0, 0], device=masking_env.device)
-        actions = torch.tensor([2], device=masking_env.device)
-        masking_env.step(actions)
-
-        assert masking_env.positions[0, 0].item() == 0, "X should be clamped at 0"
+        _, step = start_manual_episode(masking_env)
+        for name in ("UP", "LEFT"):
+            action = masking_env.action_ids[name]
+            requested = torch.tensor([action], device=masking_env.device)
+            while masking_env.get_action_masks()[0, action]:
+                assert not step(requested).dones.any()
+            boundary = masking_env.positions.clone()
+            delta = torch.tensor([masking_env.action_space.actions[action].delta], device=masking_env.device)
+            assert torch.equal(masking_env.substrate.apply_movement(boundary, delta), boundary)
+            with pytest.raises(ValueError, match="must be legal"):
+                step(requested)
+            assert torch.equal(masking_env.positions, boundary)
 
 
 class TestInteractMasking:
@@ -184,7 +183,7 @@ class TestInteractMasking:
 
     def test_interact_masked_when_not_on_affordance(self, masking_env):
         """INTERACT should be masked when not on any affordance."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
         masking_env.positions[0] = torch.tensor([4, 4], device=masking_env.device)
 
         # Verify not on any affordance
@@ -196,7 +195,7 @@ class TestInteractMasking:
 
     def test_interact_available_on_bed(self, masking_env):
         """INTERACT should be available when on Bed (free affordance)."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
 
         bed_pos = masking_env.affordances["Bed"]
         masking_env.positions[0] = bed_pos.clone()
@@ -210,7 +209,7 @@ class TestInteractMasking:
 
         This tests the P1.4 de-masking: affordability doesn't affect masking.
         """
-        masking_env.reset()
+        start_manual_episode(masking_env)
 
         hospital_pos = masking_env.affordances["Hospital"]
         masking_env.positions[0] = hospital_pos.clone()
@@ -222,7 +221,7 @@ class TestInteractMasking:
 
     def test_interact_available_on_job(self, masking_env):
         """INTERACT should be available on Job (money-generating affordance)."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
 
         job_pos = masking_env.affordances["Job"]
         masking_env.positions[0] = job_pos.clone()
@@ -234,7 +233,7 @@ class TestInteractMasking:
 
     def test_interact_available_on_all_affordance_types(self, masking_env):
         """INTERACT should be available on any affordance type."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
 
         affordance_names = list(masking_env.affordances.keys())
 
@@ -254,7 +253,7 @@ class TestInteractMasking:
 
     def test_multiple_agents_independent_masking(self, multi_agent_masking_env):
         """Each agent should have independent INTERACT masking."""
-        multi_agent_masking_env.reset()
+        start_manual_episode(multi_agent_masking_env)
 
         # Agent 0: on Bed
         bed_pos = multi_agent_masking_env.affordances["Bed"]
@@ -274,7 +273,7 @@ class TestInteractMasking:
 
     def test_movement_actions_unaffected_by_affordance(self, masking_env):
         """Movement masking should not change based on affordance presence."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
 
         # Test in center (not on affordance)
         masking_env.positions[0] = torch.tensor([4, 4], device=masking_env.device)
@@ -302,7 +301,7 @@ class TestTimeBasedMasking:
 
     def test_job_closed_outside_business_hours(self, masking_env):
         """Job should be masked outside business hours (8am-6pm)."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
 
         assert not hasattr(masking_env, "action_mask_table")
 
@@ -321,7 +320,7 @@ class TestTimeBasedMasking:
 
     def test_bar_open_after_6pm(self, masking_env):
         """Bar should open at 6pm."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
 
         bar_pos = masking_env.affordances["Bar"]
         masking_env.positions[0] = bar_pos.clone()
@@ -338,7 +337,7 @@ class TestTimeBasedMasking:
 
     def test_bar_wraparound_midnight(self, masking_env):
         """Bar hours should wrap around midnight (6pm-4am)."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
 
         bar_pos = masking_env.affordances["Bar"]
         masking_env.positions[0] = bar_pos.clone()
@@ -355,7 +354,7 @@ class TestTimeBasedMasking:
 
     def test_bed_available_24_7(self, masking_env):
         """Bed should be available 24/7."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
 
         bed_pos = masking_env.affordances["Bed"]
         masking_env.positions[0] = bed_pos.clone()
@@ -368,7 +367,7 @@ class TestTimeBasedMasking:
 
     def test_movement_unaffected_by_time(self, masking_env):
         """Movement actions should not be affected by time of day."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
         masking_env.positions[0] = torch.tensor([4, 4], device=masking_env.device)
 
         # Test movement at different times
@@ -392,7 +391,7 @@ class TestPostTerminalMasking:
 
     def test_all_actions_masked_after_health_death(self, multi_agent_env):
         """All 6 actions should be masked when agent dies from health=0."""
-        multi_agent_env.reset()
+        start_manual_episode(multi_agent_env)
 
         # Kill agent 0 by setting health to 0
         multi_agent_env.meters[0, 1] = 0.0
@@ -408,7 +407,7 @@ class TestPostTerminalMasking:
 
     def test_all_actions_masked_after_energy_death(self, basic_env):
         """All actions masked when agent dies from energy=0."""
-        basic_env.reset()
+        start_manual_episode(basic_env)
 
         # Kill agent by setting energy to 0
         basic_env.meters[0, 0] = 0.0
@@ -420,7 +419,7 @@ class TestPostTerminalMasking:
 
     def test_near_death_not_masked(self, basic_env):
         """Agent near death (but alive) should still have actions available."""
-        basic_env.reset()
+        start_manual_episode(basic_env)
         basic_env.positions[0] = torch.tensor([4, 4], device=basic_env.device)
 
         # Set health and energy very low but not zero
@@ -434,15 +433,18 @@ class TestPostTerminalMasking:
 
     def test_masking_persists_after_step(self, multi_agent_env):
         """Dead agent should remain masked after environment steps."""
-        multi_agent_env.reset()
+        _, step = start_manual_episode(multi_agent_env)
 
-        # Kill agent 0
-        multi_agent_env.meters[0, 1] = 0.0
-        multi_agent_env.dones[0] = True
-
-        # Take a step
-        actions = torch.tensor([0, 1, 2, 3], device=multi_agent_env.device)
-        multi_agent_env.step(actions)
+        # Only the moving lane pays the movement cost; the other lanes wait.
+        actions = torch.full((4,), multi_agent_env.action_ids["WAIT"], device=multi_agent_env.device)
+        for _ in range(50):
+            masks = multi_agent_env.get_action_masks()
+            actions[0] = next(multi_agent_env.action_ids[name] for name in ("LEFT", "RIGHT") if masks[0, multi_agent_env.action_ids[name]])
+            if step(actions).dones[0]:
+                break
+        assert multi_agent_env.dones.tolist() == [True, False, False, False]
+        actions.fill_(multi_agent_env.action_ids["WAIT"])
+        assert step(actions).dones.tolist() == [True, False, False, False]
 
         # Check masks after step
         masks = multi_agent_env.get_action_masks()
@@ -451,7 +453,7 @@ class TestPostTerminalMasking:
 
     def test_multiple_dead_agents_all_masked(self, multi_agent_env):
         """Multiple dead agents should all have masked actions."""
-        multi_agent_env.reset()
+        start_manual_episode(multi_agent_env)
 
         # Kill first 3 agents
         multi_agent_env.meters[0, 1] = 0.0
@@ -473,7 +475,7 @@ class TestPostTerminalMasking:
 
     def test_dead_agent_masked_with_temporal_mechanics(self, masking_env):
         """Dead agent should be masked even with temporal mechanics."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
 
         # Kill agent
         masking_env.meters[0, 1] = 0.0
@@ -494,7 +496,7 @@ class TestWaitAction:
 
     def test_wait_always_available_for_alive_agents(self, multi_agent_env):
         """WAIT should be available at any position for alive agents."""
-        multi_agent_env.reset()
+        start_manual_episode(multi_agent_env)
 
         # Test at various positions
         test_positions = [
@@ -511,7 +513,7 @@ class TestWaitAction:
 
     def test_wait_masked_for_dead_agents(self, basic_env):
         """WAIT should be masked for dead agents."""
-        basic_env.reset()
+        start_manual_episode(basic_env)
 
         # Kill agent
         basic_env.meters[0, 1] = 0.0
@@ -523,11 +525,11 @@ class TestWaitAction:
 
     def test_wait_action_no_movement(self, basic_env):
         """WAIT should not change agent position."""
-        basic_env.reset()
+        _, step = start_manual_episode(basic_env)
         initial_pos = basic_env.positions[0].clone()
 
         actions = torch.tensor([5], device=basic_env.device)
-        basic_env.step(actions)
+        step(actions)
 
         assert torch.equal(basic_env.positions[0], initial_pos), "WAIT should not move agent"
 
@@ -540,7 +542,7 @@ class TestActionMaskingIntegration:
 
     def test_dead_agent_at_boundary(self, basic_env):
         """Dead agent at boundary should have all actions masked (death overrides boundary)."""
-        basic_env.reset()
+        start_manual_episode(basic_env)
 
         # Place at corner and kill
         basic_env.positions[0] = torch.tensor([0, 0], device=basic_env.device)
@@ -554,7 +556,7 @@ class TestActionMaskingIntegration:
 
     def test_alive_agent_on_closed_affordance(self, masking_env):
         """Alive agent on closed affordance should have movement but not INTERACT."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
 
         # Place on Job at night
         job_pos = masking_env.affordances["Job"]
@@ -576,7 +578,7 @@ class TestActionMaskingIntegration:
 
     def test_alive_agent_on_open_affordable_affordance(self, masking_env):
         """Alive agent on open, affordable affordance should have all actions."""
-        masking_env.reset()
+        start_manual_episode(masking_env)
 
         # Place on Bed (24/7, free)
         bed_pos = masking_env.affordances["Bed"]
@@ -598,7 +600,7 @@ class TestActionMaskingIntegration:
 
     def test_mask_shape_consistency(self, multi_agent_env):
         """Action masks should always have correct shape (num_agents, action_dim)."""
-        multi_agent_env.reset()
+        start_manual_episode(multi_agent_env)
 
         # Test in various configurations
         masks = multi_agent_env.get_action_masks()
@@ -608,7 +610,7 @@ class TestActionMaskingIntegration:
 
     def test_at_least_one_action_always_available_for_alive(self, basic_env):
         """Alive agents should always have at least one action available (WAIT)."""
-        basic_env.reset()
+        start_manual_episode(basic_env)
 
         # Test at various positions, even corners
         test_positions = [
@@ -628,7 +630,7 @@ class TestActionMaskingIntegration:
 
     def test_multi_agent_independent_masking(self, multi_agent_env):
         """Each agent should have independent masking in complex scenario."""
-        multi_agent_env.reset()
+        start_manual_episode(multi_agent_env)
 
         # Agent 0: alive, corner
         multi_agent_env.positions[0] = torch.tensor([0, 0], device=multi_agent_env.device)
@@ -671,7 +673,7 @@ class TestActionMaskingIntegration:
 
         This validates P1.4 de-masking: agents can attempt interaction without money.
         """
-        basic_env.reset()
+        start_manual_episode(basic_env)
 
         hospital_pos = basic_env.affordances["Hospital"]
         basic_env.positions[0] = hospital_pos.clone()

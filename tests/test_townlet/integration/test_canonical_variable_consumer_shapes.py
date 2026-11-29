@@ -7,6 +7,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -65,10 +66,8 @@ def test_expression_functions_produce_declared_state_shape(
     initial = False if variable_type == "bool" else 0.0
     pack = _pack(tmp_path, _declaration(scope, variable_type, initial, expression))
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    env = universe.create_environment(num_agents=2, level_name=LEVEL, device="cpu")
-    env.reset()
-    wait = universe.get_level(LEVEL).runtime_action_space.action_ids["WAIT"]
-    env.step(torch.full((2,), wait, dtype=torch.long))
+    env, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))
+    step("WAIT")
     actual = env.vfs_registry.get("signal", reader="engine")
     assert actual.shape == (2,)  # a global holds one row per world (S1), an agent variable one per agent
     assert torch.allclose(actual, torch.full_like(actual, expected))
@@ -99,8 +98,7 @@ def test_boolean_state_has_numeric_reward_consumer_semantics(tmp_path: Path, sco
     path = pack / "levels" / LEVEL / "drive.yaml"
     payload = yaml.safe_load(path.read_text())
     drive = payload["drive"]
-    drive["intrinsic"]["base_weight"] = 0.0
-    drive["intrinsic"]["apply_modifiers"] = []
+    drive["intrinsic"] = {"strategy": "none", "base_weight": 0.0, "apply_modifiers": []}
     drive["shaping"] = []
     drive["modifiers"] = {}
     if consumer == "modifier":
@@ -128,12 +126,11 @@ def test_boolean_state_has_numeric_reward_consumer_semantics(tmp_path: Path, sco
         expected = 0.5 if value else 0.0
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    env = universe.create_environment(num_agents=2, level_name=LEVEL, device="cpu")
-    env.reset()
-    wait = universe.get_level(LEVEL).runtime_action_space.action_ids["WAIT"]
-    _, rewards, _, info = env.step(torch.full((2,), wait, dtype=torch.long))
+    _, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))
+    result = step("WAIT")
+    rewards = result.rewards
     assert rewards.shape == (2,)
     assert rewards.dtype == torch.float32
     assert torch.allclose(rewards, torch.full((2,), expected))
     component = "shaping" if consumer == "shaping" else "extrinsic"
-    assert torch.allclose(info["reward_components"][component], rewards)
+    assert torch.allclose(result.info["reward_components"][component], rewards)

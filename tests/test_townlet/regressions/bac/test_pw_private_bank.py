@@ -24,6 +24,7 @@ from townlet.config.drive_as_code import IntrinsicStrategyConfig
 from townlet.config.exploration_policy import IntrinsicTransitionContext, ResolvedExplorationPolicy, resolve_exploration_policy
 from townlet.config.training_v2_config import TrainingV2Config
 from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.environment.manual_physical import ManualPhysicalStepResult
 from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldReceiptIssuer
 from townlet.exploration.provider_factory import make_backend, make_policy_selector
 from townlet.exploration.world_curiosity_state import OwnedWorldBackend, WorldCuriosityDescriptor, WorldRNGState
@@ -189,7 +190,7 @@ def _ownership(backend: Any, family: str) -> dict[str, Any]:
 def _inspect(bank: Any, world_id: str, family: str) -> dict[str, Any]:
     # Owned callback is required: accessing live model objects outside custody is
     # deliberately avoided. _owners is the bank's test-visible private ID registry.
-    return bank._owners[world_id].call(lambda backend, sources: _ownership(backend, family))
+    return bank._owners[world_id].call(lambda backend, sources: _ownership(backend, family), lineage=None)
 
 
 def _outcomes(accepted: Any, ids: tuple[str, ...], steps: int) -> tuple[LaneOutcome, ...]:
@@ -591,7 +592,9 @@ class _LocalRole:
 
 @pytest.fixture(scope="module")
 def compiled() -> Any:
-    result = UniverseCompiler().compile(Path("/workspace/hamlet/configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
+    result = UniverseCompiler().compile(
+        Path(__file__).resolve().parents[4] / "configs/test/token_set_smoke", primary_level="L0_test", use_cache=False
+    )
     assert result.to_dict()["compiled_schema_version"] == "1.42"
     assert isinstance(result.effective_run.exploration, ResolvedExplorationPolicy)
     return result
@@ -663,6 +666,7 @@ class _Harness:
         )
         self.population, self.boundary = _LocalRole(), _LocalRole()
         self.authority = _bind(self.env, self.bank, self.population, self.boundary)
+        self.manual = self.env.bind_manual_execution(population_owner=self.population)
         self.release = self.env.install_boundary_release(self.authority.bootstrap(first_batch_episode=1))
         self.accepted: Any = None
         if begin:
@@ -679,6 +683,10 @@ class _Harness:
         self.env.activate_episode(
             accepted=self.accepted, population_receipt=self.population.activation(self.accepted), curiosity_receipt=activation
         )
+
+    def physical_step(self) -> ManualPhysicalStepResult:
+        actions = self.env.get_action_masks().to(torch.int64).argmax(dim=1)
+        return self.manual.step(accepted=self.accepted, actions=actions, depletion_multiplier=1.0)
 
     def close_and_begin(self, steps: int, world0_steps: int | None = None) -> None:
         participants = tuple(world for world, count in zip(self.env.world_ids, self.env.step_counts.tolist(), strict=True) if count > 0)
@@ -755,13 +763,14 @@ def test_pristine_current_producer_and_env_fixture_control(compiled: Any, family
     policy = _policy(compiled, family, "per_world")
     descriptor = _descriptor(policy, WORLD_IDS, 3)
     owner = _owned(policy, descriptor, "world1")
-    snapshot = owner.snapshot()
+    snapshot = owner.snapshot(lineage=None)
     assert snapshot["healthy"] is True and snapshot["rng"]["world_id"] == "world1"
     selector = make_policy_selector(policy)
-    assert owner.call(lambda backend, sources: id(backend)) != id(selector)
+    assert owner.call(lambda backend, sources: id(backend), lineage=None) != id(selector)
     env = _env(compiled, WORLD_IDS)
     curiosity, population, boundary = _LocalRole(), _LocalRole(), _LocalRole()
     authority = _bind(env, curiosity, population, boundary)
+    manual = env.bind_manual_execution(population_owner=population)
     release = env.install_boundary_release(authority.bootstrap(first_batch_episode=1))
     reservation = env.prepare_episode(batch_episode=1, release=release)
     env.validate_episode_reservation(reservation)
@@ -775,10 +784,10 @@ def test_pristine_current_producer_and_env_fixture_control(compiled: Any, family
     WorldReceiptIssuer.validate(activation, "activation", curiosity)
     env.activate_episode(accepted=accepted, population_receipt=population.activation(accepted), curiosity_receipt=activation)
     actions = env.get_action_masks().to(torch.int64).argmax(dim=1)
-    observation, rewards, dones, info = env.step(actions, depletion_multiplier=1.0)
-    assert observation.shape[0] == rewards.shape[0] == dones.shape[0] == 2
+    vector = manual.step(accepted=accepted, actions=actions, depletion_multiplier=1.0)
+    assert vector.observations.shape[0] == vector.rewards.shape[0] == vector.dones.shape[0] == 2
     assert bool((env.step_counts > 0).all())
-    assert isinstance(info, dict)
+    assert isinstance(vector.info, dict)
 
 
 @pytest.mark.parametrize("family", TRAINABLE)
@@ -788,7 +797,7 @@ def test_ordinary_episode_preserves_learning_rng_and_cumulative_clock(harness_fa
         _step(h.bank, h.accepted, _context(tick, (True, True), 3, 0.0))
     # Real ENV participation is required for its close permission; these legal
     # actions are a lifecycle control, not a claim of synthetic context routing.
-    h.env.step(h.env.get_action_masks().to(torch.int64).argmax(dim=1), depletion_multiplier=1.0)
+    h.physical_step()
     previous = h.accepted
     before = h.bank.snapshot_world(world_id="world1")
     h.close_and_begin(7)
@@ -871,7 +880,7 @@ def test_adaptive_real_history_weight_and_per_row_scale(harness_factory: Any) ->
     for episode in range(10):
         for h, other_survival in ((first, 1), (second, 12)):
             _step(h.bank, h.accepted, _context(episode + 1, (True, True), 3, float(other_survival)))
-            h.env.step(h.env.get_action_masks().to(torch.int64).argmax(dim=1), depletion_multiplier=1.0)
+            h.physical_step()
             h.close_and_begin(7, world0_steps=other_survival)
         _equal(
             _private_domain(first.bank.snapshot_world(world_id="world1"), allowed_ticks=None),
@@ -1045,9 +1054,9 @@ def _seed_numeric_prefix(backend: Any, sources: Any) -> None:
 def test_pristine_adaptive_numeric_refusal_control(compiled: Any) -> None:
     policy = _policy(compiled, "adaptive_rnd", "per_world")
     owner = _owned(policy, _descriptor(policy, WORLD_IDS, 3), "world1")
-    owner.call(_seed_numeric_prefix)
-    state = owner.snapshot()
-    owner.call(lambda backend, sources: backend.validate_state(state["backend"]))
+    owner.call(_seed_numeric_prefix, lineage=None)
+    state = owner.snapshot(lineage=None)
+    owner.call(lambda backend, sources: backend.validate_state(state["backend"]), lineage=None)
 
     def candidate(backend: Any, sources: Any) -> bool:
         from copy import copy
@@ -1058,13 +1067,13 @@ def test_pristine_adaptive_numeric_refusal_control(compiled: Any) -> None:
             other.update_on_episode_end(1)
         return True
 
-    assert owner.call(candidate) is True
-    _equal(state, owner.snapshot())
+    assert owner.call(candidate, lineage=None) is True
+    _equal(state, owner.snapshot(lineage=None))
 
 
 def test_expected_numeric_completion_refusal_only_advances_observation_revision(harness_factory: Any) -> None:
     h = harness_factory("adaptive_rnd")
-    h.bank._owners["world1"].call(_seed_numeric_prefix)
+    h.bank._owners["world1"].call(_seed_numeric_prefix, lineage=None)
     _step(h.bank, h.accepted, _context(1, (True, True), 3, 0.0))
     before = {world: h.bank.snapshot_world(world_id=world) for world in WORLD_IDS}
     revision = h.bank.mutation_revision
@@ -1091,7 +1100,7 @@ def test_unexpected_callback_failure_quarantines_earlier_success_and_replay(harn
 
         backend.compute_intrinsic_rewards = fail
 
-    h.bank._owners["world1"].call(inject)
+    h.bank._owners["world1"].call(inject, lineage=None)
     before = h.bank.snapshot_world(world_id="world0")
     context = _context(2, (True, True), 3, 0.0)
     stamp = h.bank.prepare_step_stamp(accepted=h.accepted, world_ids=WORLD_IDS, active_on_entry=context.active_on_entry, vector_tick=2)
@@ -1100,7 +1109,7 @@ def test_unexpected_callback_failure_quarantines_earlier_success_and_replay(harn
     assert calls == ["world1"]
     # Direct WS diagnostic of the earlier healthy owner proves a real preceding
     # effect occurred; no attempt to roll that effect back is permitted.
-    state = h.bank._owners["world0"].snapshot()["backend"]
+    state = h.bank._owners["world0"].snapshot(lineage=None)["backend"]
     assert state["reward_rms_count"] > _native(before)["reward_rms_count"]
     for operation in (
         lambda: h.bank.reward(context=old_context, stamp=old_stamp, accepted=h.accepted, update_stats=True),
@@ -1114,7 +1123,7 @@ def test_unexpected_callback_failure_quarantines_earlier_success_and_replay(harn
 @pytest.mark.parametrize("pending", ("step", "completion"))
 def test_conservative_quarantine_after_actual_env_abandon_refusal(harness_factory: Any, pending: str) -> None:
     h = harness_factory("adaptive_rnd")
-    h.env.step(h.env.get_action_masks().to(torch.int64).argmax(dim=1), depletion_multiplier=1.0)
+    h.physical_step()
     context = _context(1, (True, True), 3, 0.0)
     if pending == "completion":
         _step(h.bank, h.accepted, context)
@@ -1166,7 +1175,7 @@ def test_post_provider_publication_failure_quarantines_real_effect(harness_facto
     )
     if phase == "service":
         h.bank.reward(context=context, stamp=stamp, accepted=h.accepted, update_stats=True)
-    before = h.bank._owners["world0"].snapshot()["backend"]
+    before = h.bank._owners["world0"].snapshot(lineage=None)["backend"]
     if phase == "service":
         # Actual B2 cadence: admissions1/2 already produced update1; admission3
         # leaves one row. Admission4 must consume that tail in update2.
@@ -1190,7 +1199,7 @@ def test_post_provider_publication_failure_quarantines_real_effect(harness_facto
             else:
                 h.bank.admit_and_service(context=context, stamp=stamp, accepted=h.accepted)
     assert calls == [phase]
-    after = h.bank._owners["world0"].snapshot()["backend"]
+    after = h.bank._owners["world0"].snapshot(lineage=None)["backend"]
     if phase == "reward":
         assert after["reward_rms_count"] > before["reward_rms_count"]
     else:
@@ -1210,7 +1219,7 @@ def test_post_provider_publication_failure_quarantines_real_effect(harness_facto
 def test_completion_receipt_failure_after_observation_tracks_revision(harness_factory: Any, monkeypatch: Any) -> None:
     h = harness_factory("adaptive_rnd")
     _step(h.bank, h.accepted, _context(1, (True, True), 3, 0.0))
-    before = {world: h.bank._owners[world].snapshot() for world in WORLD_IDS}
+    before = {world: h.bank._owners[world].snapshot(lineage=None) for world in WORLD_IDS}
     revision = h.bank.mutation_revision
 
     def fail_issue(*, kind: str, payload: Any) -> Any:
@@ -1223,7 +1232,7 @@ def test_completion_receipt_failure_after_observation_tracks_revision(harness_fa
             _completion(h.bank, h.accepted, WORLD_IDS, 1)
     assert h.bank.mutation_revision == revision + 1
     for world in WORLD_IDS:
-        _equal(before[world], h.bank._owners[world].snapshot())
+        _equal(before[world], h.bank._owners[world].snapshot(lineage=None))
     assert h.bank._prepared is None
 
 

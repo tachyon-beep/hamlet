@@ -156,7 +156,7 @@ def _serialized(method: Callable[..., Any]) -> Callable[..., Any]:
             kind = "install"
         cell = None
         if kind == "install":
-            with self._lock:
+            with process_rng_domain()._installation_metadata(), self._lock:
                 cell = _begin_installation(self._restore_observation(kwargs.get("prepared")), self)
         try:
             with _bank_call(self, method.__name__):
@@ -357,6 +357,7 @@ class CuriosityBank:
         self._historical_step: dict[str, Any] | None = None
         self._restore_tokens: dict[object, Any] = {}
         self._initialization_origin: dict[str, Any] | None = None
+        self._learning_reset_origin: dict[str, Any] | None = None
         self._curiosity_epoch = 0
         self._private_initialized = False
         self._owners: dict[str, OwnedWorldBackend] = {}
@@ -1010,6 +1011,66 @@ class CuriosityBank:
         self.mutation_revision += 1
 
     @_serialized
+    def reset_learning_for_transfer(self, *, boundary: Any) -> int:
+        from townlet.environment.vectorized_env import TokenTransferBoundary
+        from townlet.exploration import curiosity_checkpoint as checkpoint
+
+        if type(boundary) is not TokenTransferBoundary:
+            raise ValueError("token transfer requires its destination environment boundary")
+        boundary.validate(role="curiosity", owner=self)
+        self._available()
+        phase = self._checkpoint_phase()
+        if boundary.env._world_phase == "bootstrap-ready":
+            expected = "initial"
+        else:
+            expected = "completed_boundary"
+        _require(phase == expected and not boundary.publishing, "token transfer requires the matching settled BANK")
+        self._report(self._allocation("learning_reset", len(self.world_ids), 0))
+        saved = self._checkpoint_payload()
+        origin = checkpoint.make_learning_reset_origin(saved, policy=self.policy)
+        for record in saved["worlds"]:
+            _require(
+                record["cursor"]["accepted_episode_seq"] == boundary.env._world_cursors[record["world_id"]],
+                "transfer world cursor mismatch",
+            )
+        if saved["completion"] is not None:
+            closed = boundary.env._world_last_closed
+            _require(
+                closed is not None and checkpoint.same(saved["completion"]["completion_content"], closed["completion_content"]),
+                "transfer completion mismatch",
+            )
+        identity = self._preparation_identity()
+        next_epoch = self._curiosity_epoch + 1
+
+        def reset(candidate: Any, fresh: Any) -> None:
+            candidate.install_state(candidate.prepare_learning_reset(fresh=fresh))
+
+        if self.scope == "shared":
+            providers = [(self._shared, partial(self._factory, None, None))]
+        else:
+            providers = [(self._owners[world], partial(self._factory, world)) for world in sorted(self.world_ids)]
+        prepared = [
+            (owner, owner.prepare_learning_reset(factory=factory, prepare_native=reset, lineage=self._lineage))
+            for owner, factory in providers
+        ]
+        for owner, handle in prepared:
+            owner.validate_prepared(handle, lineage=self._lineage)
+        boundary.validate(role="curiosity", owner=self)
+        _require(identity == self._preparation_identity(), "BANK changed during token transfer")
+        boundary.publishing = True
+        try:
+            for owner, handle in prepared:
+                owner.install(handle, lineage=self._lineage)
+            self._curiosity_epoch, self._learning_reset_origin = next_epoch, origin
+            self._restore_tokens.clear()
+            self._publications += 1
+            self.mutation_revision += 1
+        except BaseException:
+            self._failed = True
+            raise
+        return next_epoch
+
+    @_serialized
     def snapshot_world(self, *, world_id: str) -> dict[str, Any]:
         from townlet.exploration import curiosity_checkpoint as checkpoint
 
@@ -1187,13 +1248,14 @@ class CuriosityBank:
                 assert self._accepted is not None
                 dispatch = checkpoint.accepted_identity(self._accepted)
             return dict(
-                schema="curiosity-bank-state-v2",
+                schema="curiosity-bank-state-v3",
                 policy=self.policy.to_dict(),
                 policy_identity=self.policy.policy_identity,
                 descriptor=self.descriptor.to_dict(),
                 source_device=str(self.device),
                 curiosity_epoch=self._curiosity_epoch,
                 initialization_origin=checkpoint.owned(self._initialization_origin),
+                learning_reset_origin=checkpoint.owned(self._learning_reset_origin),
                 bank_phase=phase,
                 dispatch_identity=dispatch,
                 worlds=worlds,
@@ -1251,6 +1313,7 @@ class CuriosityBank:
             id(self._accepted),
             id(self._activation),
             id(self._initialization_origin),
+            id(self._learning_reset_origin),
             self._failed,
             id(self._quarantine),
             self.policy.to_dict(),
@@ -1347,7 +1410,11 @@ class CuriosityBank:
         records = {item["world_id"]: item for item in saved["worlds"]}
         if self.scope == "per_world":
             for world, owner in cohort.owners.items():
-                if saved["initialization_origin"] is not None and mode in ("initial", "private_initialized"):
+                if (
+                    saved["initialization_origin"] is not None
+                    and saved["learning_reset_origin"] is None
+                    and mode in ("initial", "private_initialized")
+                ):
                     owner.call(
                         lambda provider, sources: checkpoint.validate_boundary_template(
                             provider, records[world], origin=saved["initialization_origin"], policy=self.policy
@@ -1433,6 +1500,7 @@ class CuriosityBank:
             _require(
                 self.scope == "per_world"
                 and self._checkpoint_phase() == "initial"
+                and self._learning_reset_origin is None
                 and self._initialization_origin is None
                 and self._pending is None
                 and self._activation is None
@@ -1492,13 +1560,14 @@ class CuriosityBank:
             if source["bank_phase"] == "initial":
                 phase = "initial"
             saved = dict(
-                schema="curiosity-bank-state-v2",
+                schema="curiosity-bank-state-v3",
                 policy=self.policy.to_dict(),
                 policy_identity=self.policy.policy_identity,
                 descriptor=self.descriptor.to_dict(),
                 source_device=str(self.device),
                 curiosity_epoch=source["curiosity_epoch"] + 1,
                 initialization_origin=origin,
+                learning_reset_origin=None,
                 bank_phase=phase,
                 dispatch_identity=None,
                 worlds=[by_world[world] for world in self.world_ids],
@@ -1591,6 +1660,7 @@ class CuriosityBank:
             _completion_values={},
             _restore_tokens={},
             _initialization_origin=checkpoint.owned(saved["initialization_origin"]),
+            _learning_reset_origin=checkpoint.owned(saved["learning_reset_origin"]),
             _curiosity_epoch=saved["curiosity_epoch"],
             _private_initialized=saved["bank_phase"] == "private_initialized",
             mutation_revision=revision + 1,

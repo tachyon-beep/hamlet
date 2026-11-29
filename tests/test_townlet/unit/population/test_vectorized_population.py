@@ -6,6 +6,8 @@ import numpy as np
 import pytest
 import torch
 
+from tests.test_townlet.integration.test_intrinsic_exploration import make_intrinsic_parent, wait_steps
+from tests.test_townlet.regressions.fixtures.episode_lanes import resumed_scheduled_parents
 from townlet.config.brain_config import (
     ArchitectureConfig,
     BrainConfig,
@@ -16,9 +18,9 @@ from townlet.config.brain_config import (
     ReplayConfig,
     ScheduleConfig,
 )
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
-from townlet.exploration.rnd import RNDExploration
+from townlet.config.exploration_policy import build_exploration
+from townlet.environment.vectorized_env import WorldReceiptIssuer
+from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.state import RewardTensor
 
@@ -32,6 +34,10 @@ POPULATION_CHECKPOINT_KEYS = {
     "universe_metadata",
     "target_network",
     "training_step_counter",
+    "optimizer_parameter_updates",
+    "optimizer_update_origin",
+    "clock_ledger",
+    "vector_step_progress",
     "replay_buffer",
 }
 POPULATION_UNIVERSE_METADATA_KEYS = {
@@ -74,6 +80,37 @@ def _make_population(
     )
 
 
+def _make_authored_population(*, env, curriculum, device, brain_config, **overrides):
+    policy = env.universe.effective_run.exploration
+    descriptor = WorldCuriosityDescriptor.from_policy(
+        policy,
+        world_ids=env.world_ids,
+        observation_dim=env.observation_dim,
+        action_dim=env.action_dim,
+        training_seed=env.level.training.seed,
+    )
+    runtime = build_exploration(
+        policy=policy,
+        descriptor=descriptor,
+        device=device,
+        validate_accepted_episode=env.validate_accepted_episode,
+        issuer_factory=lambda owner: WorldReceiptIssuer(owner=owner),
+        report_allocation=lambda estimate: None,
+        validate_committed_batch=lambda **kw: population.validate_committed_batch(**kw),
+        validate_parent_cadence=lambda **kw: population.validate_parent_cadence(**kw),
+    )
+    population = _make_population(
+        env=env, curriculum=curriculum, exploration=runtime, device=device, brain_config=brain_config, **overrides
+    )
+    return population
+
+
+@pytest.fixture
+def resumed_learning_pair(tmp_path):
+    source, target = resumed_scheduled_parents(tmp_path)
+    return source.population, target.population
+
+
 def _population_runtime_snapshot(population) -> dict:
     return deepcopy(
         {
@@ -114,7 +151,6 @@ class TestDoubleDQNConfiguration:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ):
@@ -153,10 +189,9 @@ class TestDoubleDQNConfiguration:
             ),
         )
 
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=brain_config,
         )
@@ -167,16 +202,14 @@ class TestDoubleDQNConfiguration:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ):
         """VectorizedPopulation with use_double_dqn=False in brain_config uses vanilla DQN."""
         # minimal_brain_config has use_double_dqn: false
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -187,9 +220,9 @@ class TestDoubleDQNConfiguration:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
+        cpu_env_factory,
     ):
         """use_double_dqn should be stored as instance attribute from brain_config."""
         # Create brain_config with use_double_dqn=False
@@ -260,18 +293,16 @@ class TestDoubleDQNConfiguration:
             ),
         )
 
-        pop_vanilla = _make_population(
+        pop_vanilla = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=brain_config_vanilla,
         )
 
-        pop_double = _make_population(
-            env=basic_env,
+        pop_double = _make_authored_population(
+            env=cpu_env_factory(),
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=brain_config_double,
         )
@@ -324,15 +355,13 @@ class TestBrainConfigIntegration:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         simple_brain_config,
     ):
         """VectorizedPopulation should accept brain_config parameter."""
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=simple_brain_config,
         )
@@ -343,15 +372,13 @@ class TestBrainConfigIntegration:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         simple_brain_config,
     ):
         """VectorizedPopulation should build Q-network from brain_config."""
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=simple_brain_config,
         )
@@ -370,15 +397,13 @@ class TestBrainConfigIntegration:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         simple_brain_config,
     ):
         """VectorizedPopulation should build optimizer from brain_config."""
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=simple_brain_config,
         )
@@ -394,7 +419,6 @@ class TestBrainConfigIntegration:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ):
@@ -433,10 +457,9 @@ class TestBrainConfigIntegration:
             ),
         )
 
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=brain_config,
         )
@@ -450,7 +473,6 @@ class TestBrainConfigIntegration:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ):
@@ -491,10 +513,9 @@ class TestBrainConfigIntegration:
             ),
         )
 
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=brain_config,
         )
@@ -511,7 +532,6 @@ class TestSchedulerIntegration:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ):
@@ -555,10 +575,9 @@ class TestSchedulerIntegration:
             ),
         )
 
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=brain_config,
         )
@@ -571,7 +590,6 @@ class TestSchedulerIntegration:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ):
@@ -609,10 +627,9 @@ class TestSchedulerIntegration:
             ),
         )
 
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=brain_config,
         )
@@ -625,7 +642,6 @@ class TestSchedulerIntegration:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ):
@@ -668,132 +684,20 @@ class TestSchedulerIntegration:
             ),
         )
 
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=brain_config,
         )
 
         assert isinstance(population.scheduler, ExponentialLR)
 
-    def test_scheduler_state_persists_across_checkpoint_save_load(
-        self,
-        compile_universe,
-        test_config_pack_path,
-        adversarial_curriculum,
-        epsilon_greedy_exploration,
-        cpu_device,
-        minimal_brain_config,
-    ):
-        """Scheduler state should be saved and restored in checkpoints."""
-        from townlet.environment.vectorized_env import VectorizedHamletEnv
-
-        # Create CPU-based environment
-        universe = compile_universe(test_config_pack_path)
-        env = VectorizedHamletEnv.from_universe(
-            universe,
-            level_name="L0_test",
-            num_agents=1,
-            device=cpu_device,
-        )
-
-        brain_config = BrainConfig(
-            version="1.0",
-            description="Test scheduler state persistence",
-            architecture=ArchitectureConfig(
-                type="feedforward",
-                feedforward=FeedforwardConfig(
-                    hidden_layers=[128],
-                    activation="relu",
-                    dropout=0.0,
-                    layer_norm=False,
-                ),
-            ),
-            optimizer=OptimizerConfig(
-                type="adam",
-                learning_rate=0.001,
-                adam_beta1=0.9,
-                adam_beta2=0.999,
-                adam_eps=1e-8,
-                weight_decay=0.0,
-                schedule=ScheduleConfig(
-                    type="step_decay",
-                    step_size=100,
-                    gamma=0.1,
-                ),
-            ),
-            loss=LossConfig(type="mse"),
-            q_learning=QLearningConfig(
-                gamma=0.99,
-                target_update_frequency=100,
-                use_double_dqn=False,
-            ),
-            replay=ReplayConfig(
-                capacity=10000,
-                prioritized=False,
-            ),
-        )
-
-        # Create population with scheduler
-        population1 = _make_population(
-            env=env,
-            curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
-            device=cpu_device,
-            brain_config=brain_config,
-            obs_dim=env.observation_dim,
-        )
-
-        # Initialize curriculum
-        adversarial_curriculum.initialize_population(1)
-
-        # Take training steps to advance scheduler
-        # Add some transitions to replay buffer first
-        population1.reset()
-        for _ in range(10):
-            state = population1.step_population(env)
-            if state.dones.any():
-                break
-
-        # Advance scheduler by triggering training steps
-        # Fill replay buffer with enough transitions
-        for _ in range(100):
-            state = population1.step_population(env)
-            if state.dones.any():
-                env.reset()
-                population1.reset()
-
-        # Get scheduler step count before checkpoint
-        initial_step_count = population1.scheduler.last_epoch
-
-        # Save checkpoint
-        checkpoint = population1.get_checkpoint_state()
-
-        # Verify scheduler state is in checkpoint
-        assert "scheduler" in checkpoint
-        assert checkpoint["scheduler"] is not None
-        assert checkpoint["scheduler"]["last_epoch"] == initial_step_count
-
-        # Create new population
-        population2 = _make_population(
-            env=env,
-            curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
-            device=cpu_device,
-            brain_config=brain_config,
-            obs_dim=env.observation_dim,
-        )
-
-        # Verify new population starts at step 0
-        assert population2.scheduler.last_epoch == 0
-
-        # Load checkpoint
-        population2.load_checkpoint_state(checkpoint)
-
-        # Verify scheduler state restored
-        assert population2.scheduler.last_epoch == initial_step_count
+    def test_scheduler_state_persists_across_checkpoint_save_load(self, resumed_learning_pair):
+        source, target = resumed_learning_pair
+        assert source.scheduler.last_epoch == source.training_step_counter > 0
+        assert source.scheduler.state_dict() == target.scheduler.state_dict()
+        assert source.optimizer.param_groups[0]["lr"] == target.optimizer.param_groups[0]["lr"]
 
 
 class TestPopulationCheckpointSchema:
@@ -803,14 +707,12 @@ class TestPopulationCheckpointSchema:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ):
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -828,7 +730,6 @@ class TestPopulationCheckpointSchema:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ):
@@ -839,7 +740,6 @@ class TestPopulationCheckpointSchema:
         return self._standard_population(
             basic_env,
             adversarial_curriculum,
-            epsilon_greedy_exploration,
             cpu_device,
             brain_config,
         )
@@ -848,40 +748,36 @@ class TestPopulationCheckpointSchema:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
             adversarial_curriculum,
-            epsilon_greedy_exploration,
             cpu_device,
             minimal_brain_config,
         )
         checkpoint = population.get_checkpoint_state()
-        checkpoint["version"] = 5
+        checkpoint["version"] = 8
         before = _population_runtime_snapshot(population)
 
-        with pytest.raises(ValueError, match=r"population checkpoint version.*5.*expected=6"):
+        with pytest.raises(ValueError, match=r"population checkpoint version.*8.*expected=9"):
             population.load_checkpoint_state(checkpoint)
 
         _assert_recursive_state_equal(before, _population_runtime_snapshot(population))
 
-    @pytest.mark.parametrize("invalid_version", (6.0, True))
+    @pytest.mark.parametrize("invalid_version", (9.0, True))
     def test_population_version_requires_an_exact_integer_before_mutation(
         self,
         invalid_version,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
             adversarial_curriculum,
-            epsilon_greedy_exploration,
             cpu_device,
             minimal_brain_config,
         )
@@ -909,14 +805,12 @@ class TestPopulationCheckpointSchema:
         message,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._scheduled_population(
             basic_env,
             adversarial_curriculum,
-            epsilon_greedy_exploration,
             cpu_device,
             minimal_brain_config,
         )
@@ -941,39 +835,39 @@ class TestPopulationCheckpointSchema:
         monkeypatch,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
             adversarial_curriculum,
-            epsilon_greedy_exploration,
             cpu_device,
             minimal_brain_config,
         )
         checkpoint = deepcopy(population.get_checkpoint_state())
-        validation_calls = 0
-        materialization_calls = 0
-        original_validate = population.replay_buffer._validate_serialized
-        original_materialize = population.replay_buffer._materialize_serialized
+        validated = []
+        installed = []
+        buffer = population.replay_buffer
+        buffer_type = type(buffer)
+        validate = buffer_type.validate_serialized
+        materialize = buffer_type.materialize_validated
 
-        def counted_validate(*args, **kwargs):
-            nonlocal validation_calls
-            validation_calls += 1
-            return original_validate(*args, **kwargs)
+        def record_validation(owner, *args, **kwargs):
+            result = validate(owner, *args, **kwargs)
+            validated.append((owner, result))
+            return result
 
-        def counted_materialize(*args, **kwargs):
-            nonlocal materialization_calls
-            materialization_calls += 1
-            return original_materialize(*args, **kwargs)
+        def record_materialization(owner, data, **kwargs):
+            installed.append((owner, data))
+            return materialize(owner, data, **kwargs)
 
-        monkeypatch.setattr(population.replay_buffer, "_validate_serialized", counted_validate)
-        monkeypatch.setattr(population.replay_buffer, "_materialize_serialized", counted_materialize)
+        monkeypatch.setattr(buffer_type, "validate_serialized", record_validation)
+        monkeypatch.setattr(buffer_type, "materialize_validated", record_materialization)
         population.load_checkpoint_state(checkpoint)
-
-        assert validation_calls == 1
-        assert materialization_calls == 1
+        assert len(validated) == len(installed) == 1
+        assert validated[0][0] is buffer
+        assert installed[0][0] is population.replay_buffer and installed[0][0] is not buffer
+        assert validated[0][1] is installed[0][1]
 
     @pytest.mark.parametrize(
         "invalid_case",
@@ -985,19 +879,17 @@ class TestPopulationCheckpointSchema:
         monkeypatch,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
             adversarial_curriculum,
-            epsilon_greedy_exploration,
             cpu_device,
             minimal_brain_config,
         )
         checkpoint = population.get_checkpoint_state()
-        assert checkpoint["version"] == 6
+        assert checkpoint["version"] == 9
         replay_state = checkpoint["replay_buffer"]
         assert replay_state["format_version"] == 5
         assert replay_state["replay_kind"] == "standard"
@@ -1038,15 +930,14 @@ class TestPopulationCheckpointSchema:
             }
         )
         brain_config = minimal_brain_config.model_copy(update={"replay": replay_config})
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=EpsilonGreedyExploration(epsilon=1.0, epsilon_decay=0.99, epsilon_min=0.1),
             device=cpu_device,
             brain_config=brain_config,
         )
         checkpoint = population.get_checkpoint_state()
-        assert checkpoint["version"] == 6
+        assert checkpoint["version"] == 9
         replay_state = checkpoint["replay_buffer"]
         assert replay_state["format_version"] == 6
         assert replay_state["replay_kind"] == "prioritized"
@@ -1062,14 +953,12 @@ class TestPopulationCheckpointSchema:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1083,14 +972,12 @@ class TestPopulationCheckpointSchema:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1109,14 +996,12 @@ class TestPopulationCheckpointSchema:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
             adversarial_curriculum,
-            epsilon_greedy_exploration,
             cpu_device,
             minimal_brain_config,
         )
@@ -1134,14 +1019,12 @@ class TestPopulationCheckpointSchema:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
             adversarial_curriculum,
-            epsilon_greedy_exploration,
             cpu_device,
             minimal_brain_config,
         )
@@ -1160,14 +1043,12 @@ class TestPopulationCheckpointSchema:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
             adversarial_curriculum,
-            epsilon_greedy_exploration,
             cpu_device,
             minimal_brain_config,
         )
@@ -1184,22 +1065,20 @@ class TestPopulationCheckpointSchema:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
             adversarial_curriculum,
-            epsilon_greedy_exploration,
             cpu_device,
             minimal_brain_config,
         )
         checkpoint = population.get_checkpoint_state()
-        checkpoint["exploration_state"]["epsilon_decay"] = 0.5
+        checkpoint["exploration_state"]["selector"]["epsilon_decay"] = 0.5
         before = _population_runtime_snapshot(population)
 
-        with pytest.raises(ValueError, match="exploration_state.epsilon_decay.*current"):
+        with pytest.raises(ValueError, match="selector schedule differs from policy"):
             population.load_checkpoint_state(checkpoint)
 
         _assert_recursive_state_equal(before, _population_runtime_snapshot(population))
@@ -1210,14 +1089,12 @@ class TestPopulationCheckpointSchema:
         counter,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
             adversarial_curriculum,
-            epsilon_greedy_exploration,
             cpu_device,
             minimal_brain_config,
         )
@@ -1236,14 +1113,12 @@ class TestPopulationCheckpointSchema:
         missing_key,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1258,14 +1133,12 @@ class TestPopulationCheckpointSchema:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1281,14 +1154,12 @@ class TestPopulationCheckpointSchema:
         missing_key,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1302,14 +1173,12 @@ class TestPopulationCheckpointSchema:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1333,14 +1202,12 @@ class TestPopulationCheckpointSchema:
         message,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1356,14 +1223,12 @@ class TestPopulationCheckpointSchema:
         state_key,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1377,14 +1242,12 @@ class TestPopulationCheckpointSchema:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1398,7 +1261,6 @@ class TestPopulationCheckpointSchema:
         self,
         basic_env,
         adversarial_curriculum,
-        epsilon_greedy_exploration,
         cpu_device,
         minimal_brain_config,
     ) -> None:
@@ -1406,10 +1268,9 @@ class TestPopulationCheckpointSchema:
             update={"schedule": ScheduleConfig(type="step_decay", step_size=10, gamma=0.5)}
         )
         brain_config = minimal_brain_config.model_copy(update={"optimizer": optimizer})
-        population = _make_population(
+        population = _make_authored_population(
             env=basic_env,
             curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
             device=cpu_device,
             brain_config=brain_config,
         )
@@ -1419,41 +1280,12 @@ class TestPopulationCheckpointSchema:
         with pytest.raises(ValueError, match="scheduler nullability mismatch"):
             population.load_checkpoint_state(checkpoint)
 
-    def test_loader_restores_counters_and_exploration_exactly(
-        self,
-        basic_env,
-        adversarial_curriculum,
-        cpu_device,
-        minimal_brain_config,
-    ) -> None:
-        source_exploration = EpsilonGreedyExploration(epsilon=0.37, epsilon_decay=0.91, epsilon_min=0.07)
-        source = _make_population(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            exploration=source_exploration,
-            device=cpu_device,
-            brain_config=minimal_brain_config,
-        )
-        source.total_steps = 17
-        source.training_step_counter = 23
-        checkpoint = source.get_checkpoint_state()
-
-        target_exploration = EpsilonGreedyExploration(epsilon=1.0, epsilon_decay=0.91, epsilon_min=0.07)
-        target = _make_population(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            exploration=target_exploration,
-            device=cpu_device,
-            brain_config=minimal_brain_config,
-        )
-        target.total_steps = 999
-        target.training_step_counter = 999
-
-        target.load_checkpoint_state(checkpoint)
-
-        assert target.total_steps == 17
-        assert target.training_step_counter == 23
-        assert target.exploration.checkpoint_state() == checkpoint["exploration_state"]
+    def test_loader_restores_counters_and_exploration_exactly(self, resumed_learning_pair):
+        source, target = resumed_learning_pair
+        assert target.total_steps == source.total_steps == 3
+        assert target.training_step_counter == source.training_step_counter > 0
+        assert target.clock_ledger == source.clock_ledger
+        _assert_recursive_state_equal(source.exploration.checkpoint_state(), target.exploration.checkpoint_state())
 
 
 def test_brain_config_none_raises_valueerror(basic_env, adversarial_curriculum, epsilon_greedy_exploration, cpu_device):
@@ -1479,406 +1311,109 @@ def test_brain_config_none_raises_valueerror(basic_env, adversarial_curriculum, 
         )
 
 
-def test_token_spec_none_raises_valueerror(basic_env, adversarial_curriculum, epsilon_greedy_exploration, cpu_device, minimal_brain_config):
-    """VectorizedPopulation raises ValueError when env.token_spec is None.
-
-    Per CLAUDE.md "no implicit defaults" philosophy, we require env.token_spec
-    to be explicitly set rather than silently falling back.
-    """
-    import pytest
-
-    from townlet.population.vectorized import VectorizedPopulation
-
-    # Mock env without token_spec
-    basic_env.token_spec = None
-
+@pytest.mark.parametrize("missing", [False, True], ids=["null", "absent"])
+def test_population_requires_compiled_token_spec(basic_env, adversarial_curriculum, cpu_device, minimal_brain_config, missing):
+    if missing:
+        del basic_env.token_spec
+    else:
+        basic_env.token_spec = None
     with pytest.raises(ValueError, match="token_spec is required"):
-        VectorizedPopulation(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
-            agent_ids=["agent_0"],
-            device=cpu_device,
-            obs_dim=basic_env.observation_dim,
-            action_dim=basic_env.action_dim,
-            train_frequency=1,
-            batch_size=32,
-            sequence_length=1,
-            max_grad_norm=10.0,
-            brain_config=minimal_brain_config,
-        )
+        _make_authored_population(env=basic_env, curriculum=adversarial_curriculum, device=cpu_device, brain_config=minimal_brain_config)
 
 
-def test_token_spec_missing_attribute_raises_valueerror(
-    basic_env, adversarial_curriculum, epsilon_greedy_exploration, cpu_device, minimal_brain_config
-):
-    """VectorizedPopulation raises ValueError when env has no token_spec attribute.
-
-    Covers the case where the env object doesn't have the attribute at all
-    (not just when it's set to None).
-    """
-    import pytest
-
-    from townlet.population.vectorized import VectorizedPopulation
-
-    # Delete the token_spec attribute entirely
-    if hasattr(basic_env, "token_spec"):
-        delattr(basic_env, "token_spec")
-
-    with pytest.raises(ValueError, match="token_spec is required"):
-        VectorizedPopulation(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
-            agent_ids=["agent_0"],
-            device=cpu_device,
-            obs_dim=basic_env.observation_dim,
-            action_dim=basic_env.action_dim,
-            train_frequency=1,
-            batch_size=32,
-            sequence_length=1,
-            max_grad_norm=10.0,
-            brain_config=minimal_brain_config,
-        )
-
-
-def test_device_mismatch_in_step_all_raises_runtime_error(
-    basic_env, adversarial_curriculum, epsilon_greedy_exploration, cpu_device, minimal_brain_config
-):
-    """step_all raises RuntimeError when observation tensor is on wrong device (POP-004).
-
-    Device mismatches cause cryptic PyTorch errors deep in computation graphs.
-    This validation provides clear error messages.
-
-    Note: This test uses monkeypatching to simulate device mismatch since actual
-    device mismatch requires CUDA hardware.
-    """
-    import pytest
-    import torch
-
-    from townlet.population.vectorized import VectorizedPopulation
-
-    population = VectorizedPopulation(
-        env=basic_env,
-        curriculum=adversarial_curriculum,
-        exploration=epsilon_greedy_exploration,
-        agent_ids=["agent_0"],
-        device=cpu_device,
-        obs_dim=basic_env.observation_dim,
-        action_dim=basic_env.action_dim,
-        train_frequency=1,
-        batch_size=32,
-        sequence_length=1,
-        max_grad_norm=10.0,
-        brain_config=minimal_brain_config,
-    )
-
-    # Create a mock tensor with a different device
-    # We can't actually use a different device without CUDA, so we mock the device property
-    class MockTensor:
-        """Mock tensor that reports a different device for testing."""
-
-        def __init__(self, real_tensor):
-            self._real = real_tensor
-            self.device = torch.device("meta")  # Different from cpu_device
-
-        def __getattr__(self, name):
-            return getattr(self._real, name)
-
-    # Replace current_obs with our mock
-    original_obs = population.current_obs
-    population.current_obs = MockTensor(original_obs)
-
-    # Create action mask (required for step_population)
-    action_mask = torch.ones(1, basic_env.action_dim, dtype=torch.bool)
-
-    with pytest.raises(RuntimeError, match="Observation tensor on"):
-        population.step_population(action_mask)
+def test_device_mismatch_refuses_before_the_physical_step(tmp_path):
+    parent = make_intrinsic_parent(tmp_path, weight=0.5, horizon=10, feature_dim=4, predictor_batch=4)
+    population = parent.population
+    population.current_obs = torch.empty_like(population.current_obs, device="meta")
+    with pytest.raises(ValueError, match="Observation tensor on meta but the accepted observation is on cpu"):
+        population.step_population(parent.env)
+    assert parent.env.global_tick == 0
+    assert parent.env.world_phase == "quarantined"
 
 
 class TestPopulationExplorationTelemetry:
-    """Telemetry is defined only for the three production exploration strategies."""
+    """The runtime publishes global epsilon and the scale applied to each lane."""
 
-    def test_exact_values_for_all_supported_strategies(
-        self,
-        basic_env,
-        adversarial_curriculum,
-        epsilon_greedy_exploration,
-        cpu_device,
-        minimal_brain_config,
-    ) -> None:
-        population = _make_population(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
-            device=cpu_device,
-            brain_config=minimal_brain_config,
+    @pytest.mark.parametrize(
+        ("strategy", "epsilon", "weight", "expected_scale"),
+        [
+            ("none", 0.31, 1.0, 0.0),
+            ("rnd", 0.27, 0.0, 0.0),
+            ("rnd", 0.27, 0.52, 0.52),
+            ("adaptive_rnd", 0.19, 0.43, 0.43),
+        ],
+    )
+    def test_exact_values_for_all_supported_strategies(self, tmp_path, strategy, epsilon, weight, expected_scale):
+        parent = make_intrinsic_parent(
+            tmp_path, weight=weight, horizon=10, feature_dim=32, predictor_batch=16, strategy=strategy, epsilon_start=epsilon
         )
+        (state,) = wait_steps(parent, 1)
+        (telemetry,) = parent.population.build_telemetry_snapshot()["agents"]
+        assert parent.runtime.epsilon == parent.population._get_current_epsilon_value() == epsilon
+        assert telemetry["epsilon"] == pytest.approx(epsilon)
+        assert state.info["reward_components"]["runtime_intrinsic_scale"].item() == pytest.approx(expected_scale)
+        assert telemetry["intrinsic_weight"] == pytest.approx(expected_scale)
+        if strategy == "none":
+            assert state.intrinsic_rewards.item() == 0.0
+        else:
+            assert state.intrinsic_rewards.item() > 0.0
 
-        epsilon_greedy_exploration.epsilon = 0.31
-        assert population._get_current_epsilon_value() == 0.31
-        assert population._get_current_intrinsic_weight_value() == 0.0
-
-        rnd = RNDExploration(obs_dim=basic_env.observation_dim, epsilon_start=0.27, device=cpu_device)
-        population.exploration = rnd
-        assert population._get_current_epsilon_value() == 0.27
-        assert population._get_current_intrinsic_weight_value() == 0.0
-
-        adaptive = AdaptiveIntrinsicExploration(
-            obs_dim=basic_env.observation_dim,
-            epsilon_start=0.19,
-            initial_intrinsic_weight=0.43,
-            device=cpu_device,
-        )
-        population.exploration = adaptive
-        assert population._get_current_epsilon_value() == 0.19
-        assert population._get_current_intrinsic_weight_value() == 0.43
-
-    def test_unsupported_strategy_refuses_instead_of_falling_back(
-        self,
-        basic_env,
-        adversarial_curriculum,
-        epsilon_greedy_exploration,
-        cpu_device,
-        minimal_brain_config,
-    ) -> None:
-        population = _make_population(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
-            device=cpu_device,
-            brain_config=minimal_brain_config,
-        )
-        population.exploration = object()  # type: ignore[assignment]
-
-        with pytest.raises(TypeError, match="Unsupported exploration strategy"):
-            population._get_current_epsilon_value()
-        with pytest.raises(TypeError, match="Unsupported exploration strategy"):
-            population._get_current_intrinsic_weight_value()
+    def test_unsupported_strategy_refuses_instead_of_falling_back(self, tmp_path):
+        parent = make_intrinsic_parent(tmp_path, weight=0.43, horizon=10, feature_dim=32, predictor_batch=16)
+        pop = parent.population
+        before = pop.clock_ledger
+        with pytest.raises(TypeError, match="requires the selected current ExplorationRuntime"):
+            _make_population(
+                env=parent.env, curriculum=pop.curriculum, exploration=object(), device=pop.device, brain_config=pop.brain_config
+            )
+        assert pop.exploration is parent.runtime and pop.clock_ledger == before
+        (state,) = wait_steps(parent, 1)
+        assert state.info["reward_components"]["runtime_intrinsic_scale"].item() == pytest.approx(0.43)
 
 
 class TestRewardComponentWiring:
-    """Test that reward components flow from env to population to buffer."""
+    @pytest.fixture
+    def reward_parent(self, tmp_path):
+        return make_intrinsic_parent(tmp_path, weight=0.5, horizon=10, feature_dim=4, predictor_batch=4, strategy="rnd")
 
-    def test_components_extracted_from_info_dict(
-        self,
-        compile_universe,
-        test_config_pack_path,
-        adversarial_curriculum,
-        epsilon_greedy_exploration,
-        cpu_device,
-        minimal_brain_config,
-    ):
-        """VectorizedPopulation extracts reward components from env info dict."""
+    def test_components_extracted_from_info_dict(self, reward_parent):
+        (state,) = wait_steps(reward_parent, 1)
+        components = state.info["reward_components"]
+        torch.testing.assert_close(state.rewards, components["extrinsic"] + components["intrinsic"] + components["shaping"])
+        torch.testing.assert_close(state.intrinsic_rewards, components["provider_intrinsic_raw"])
+        assert components["intrinsic"].item() > 0
 
-        import torch
+    def test_reward_tensor_created_with_components(self, reward_parent):
+        (state,) = wait_steps(reward_parent, 1)
+        buffer = reward_parent.population.replay_buffer
+        assert buffer.retained_transitions == 1
+        for name in ("extrinsic", "intrinsic", "shaping"):
+            assert getattr(buffer, f"rewards_{name}_present")[0].item()
+            torch.testing.assert_close(getattr(buffer, f"rewards_{name}")[:1], state.info["reward_components"][name])
 
-        from townlet.environment.vectorized_env import VectorizedHamletEnv
-
-        # Create CPU-based environment to match cpu_device
-        universe = compile_universe(test_config_pack_path)
-        basic_env = VectorizedHamletEnv.from_universe(
-            universe,
-            level_name="L0_test",
-            num_agents=1,
-            device=cpu_device,
-        )
-
-        population = _make_population(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
-            device=cpu_device,
-            brain_config=minimal_brain_config,
-        )
-
-        # Initialize tb_logger attribute (implementation expects it to exist)
-        population.tb_logger = None
-
-        # Initialize curriculum before stepping population
-        adversarial_curriculum.initialize_population(1)
-
-        # Mock the environment step to return components
-        original_step = basic_env.step
-
-        def mock_step(actions, *args, **kwargs):
-            obs, rewards, dones, info = original_step(actions, *args, **kwargs)
-            # Add mock components to info dict
-            info["reward_components"] = {
-                "extrinsic": torch.tensor([0.5]),
-                "intrinsic": torch.tensor([0.3]),
-                "shaping": torch.tensor([0.2]),
-            }
-            info["intrinsic_weight"] = torch.tensor([1.0])
-            return obs, rewards, dones, info
-
-        basic_env.step = mock_step
-
-        # Step population
-        population.step_population(basic_env)
-
-        # Verify replay buffer has components
-        if hasattr(population.replay_buffer, "rewards_extrinsic"):
-            assert population.replay_buffer.rewards_extrinsic is not None
-            assert population.replay_buffer.rewards_intrinsic is not None
-            assert population.replay_buffer.rewards_shaping is not None
-
-    def test_reward_tensor_created_with_components(
-        self,
-        compile_universe,
-        test_config_pack_path,
-        adversarial_curriculum,
-        epsilon_greedy_exploration,
-        cpu_device,
-        minimal_brain_config,
-    ):
-        """RewardTensor is created with component fields populated."""
-        import torch
-
-        from townlet.environment.vectorized_env import VectorizedHamletEnv
-
-        # Create CPU-based environment to match cpu_device
-        universe = compile_universe(test_config_pack_path)
-        basic_env = VectorizedHamletEnv.from_universe(
-            universe,
-            level_name="L0_test",
-            num_agents=1,
-            device=cpu_device,
-        )
-
-        population = _make_population(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
-            device=cpu_device,
-            brain_config=minimal_brain_config,
-        )
-
-        # Initialize tb_logger attribute (implementation expects it to exist)
-        population.tb_logger = None
-
-        # Initialize curriculum before stepping population
-        adversarial_curriculum.initialize_population(1)
-
-        # Mock environment step
-        original_step = basic_env.step
-
-        def mock_step(actions, *args, **kwargs):
-            obs, rewards, dones, info = original_step(actions, *args, **kwargs)
-            info["reward_components"] = {
-                "extrinsic": torch.tensor([0.5]),
-                "intrinsic": torch.tensor([0.3]),
-                "shaping": torch.tensor([0.2]),
-            }
-            return obs, rewards, dones, info
-
-        basic_env.step = mock_step
-
-        # Step population (this will create RewardTensor internally)
-        population.step_population(basic_env)
-
-        # Verify components are stored in buffer
-        buffer = population.replay_buffer
-        if hasattr(buffer, "rewards_extrinsic") and buffer.size > 0:
-            # Components should be stored
-            assert buffer.rewards_extrinsic[0].item() == pytest.approx(0.5)
-            assert buffer.rewards_intrinsic[0].item() == pytest.approx(0.3)
-            assert buffer.rewards_shaping[0].item() == pytest.approx(0.2)
-
-    def test_tensorboard_logging_called_when_components_present(
-        self,
-        compile_universe,
-        test_config_pack_path,
-        adversarial_curriculum,
-        epsilon_greedy_exploration,
-        cpu_device,
-        minimal_brain_config,
-        tmp_path,
-    ):
-        """TensorBoard logging is called when components are in info dict."""
-        from unittest.mock import MagicMock
-
-        import torch
-
-        from townlet.environment.vectorized_env import VectorizedHamletEnv
-
-        # Create CPU-based environment to match cpu_device
-        universe = compile_universe(test_config_pack_path)
-        basic_env = VectorizedHamletEnv.from_universe(
-            universe,
-            level_name="L0_test",
-            num_agents=1,
-            device=cpu_device,
-        )
-
-        # Create population with TensorBoard logger
+    def test_tensorboard_logging_called_when_components_present(self, reward_parent, tmp_path, monkeypatch):
         from townlet.training.tensorboard_logger import TensorBoardLogger
 
-        population = _make_population(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
-            device=cpu_device,
-            brain_config=minimal_brain_config,
-        )
+        metrics = []
+        logger = TensorBoardLogger(log_dir=tmp_path / "tb_logs")
+        reward_parent.population.tb_logger = logger
+        monkeypatch.setattr(logger, "log_custom_metric", lambda name, value, tick: metrics.append((name, value, tick)))
+        try:
+            (state,) = wait_steps(reward_parent, 1)
+        finally:
+            logger.close()
+        for name in ("extrinsic", "intrinsic", "shaping"):
+            value = state.info["reward_components"][name].mean().item()
+            assert (f"Rewards/{name.capitalize()}_Mean", value, 0) in metrics
 
-        # Initialize curriculum before stepping population
-        adversarial_curriculum.initialize_population(1)
-
-        # Attach TensorBoard logger
-        population.tb_logger = TensorBoardLogger(log_dir=tmp_path / "tb_logs")
-
-        # Mock the log_custom_metric method
-        population.tb_logger.log_custom_metric = MagicMock()
-
-        # Mock environment step
-        original_step = basic_env.step
-
-        def mock_step(actions, *args, **kwargs):
-            obs, rewards, dones, info = original_step(actions, *args, **kwargs)
-            info["reward_components"] = {
-                "extrinsic": torch.tensor([0.5]),
-                "intrinsic": torch.tensor([0.3]),
-                "shaping": torch.tensor([0.2]),
-            }
-            info["intrinsic_weight"] = torch.tensor([1.0])
-            return obs, rewards, dones, info
-
-        basic_env.step = mock_step
-
-        # Step population
-        population.step_population(basic_env)
-
-        # Verify log_custom_metric was called for components
-        assert population.tb_logger.log_custom_metric.call_count >= 3
-        # Should have logged at least: extrinsic, intrinsic, shaping
-
-        # Cleanup
-        population.tb_logger.close()
-
-    def test_episode_container_has_component_keys(
-        self,
-        basic_env,
-        adversarial_curriculum,
-        epsilon_greedy_exploration,
-        cpu_device,
-        minimal_brain_config,
-    ):
-        """Episode containers include component keys for provenance tracking."""
-        population = _make_population(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            exploration=epsilon_greedy_exploration,
-            device=cpu_device,
-            brain_config=minimal_brain_config,
-        )
-
-        # Test _new_episode_container directly
-        episode = population._new_episode_container()
-        assert "rewards" in episode
-        assert "rewards_extrinsic" in episode
-        assert "rewards_intrinsic" in episode
-        assert "rewards_shaping" in episode
-        assert "observations" in episode
-        assert "actions" in episode
-        assert "dones" in episode
+    def test_episode_container_has_component_keys(self, reward_parent):
+        episode = reward_parent.population._new_episode_container()
+        assert {
+            "observations",
+            "actions",
+            "dones",
+            "rewards",
+            "rewards_extrinsic",
+            "rewards_intrinsic",
+            "rewards_shaping",
+        } <= episode.keys()

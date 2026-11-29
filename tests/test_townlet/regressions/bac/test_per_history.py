@@ -113,7 +113,7 @@ def test_per_old_strict_validator_beta_and_legacy_sample_positive(monkeypatch):
     args = rows([0, 1, 2], True)
     owner.push(*args[:5])
     monkeypatch.setattr(np.random, "choice", lambda *args, **kwargs: np.array([2, 0], dtype=np.int64))
-    sample = owner.sample(2)
+    sample = owner.sample(2, lineage=None)
     assert {"observations", "actions", "rewards", "next_observations", "dones", "indices", "weights"} <= set(sample)
     assert sample["indices"].tolist() == [2, 0]
     assert sample["observations"][:, 0].tolist() == [2.0, 0.0]
@@ -132,11 +132,11 @@ def test_per_mask_priority_alignment_and_restore(monkeypatch):
     assert state["format_version"] == 6 and state["position"] == 2
     assert state["observations"][:, 0].tolist() == [3.0, 4.0, 2.0]
     restored = buffer()
-    restored.load_from_serialized(state)
+    restored.load_from_serialized(state, lineage=None)
     equal(restored.serialize(), state)
     monkeypatch.setattr(np.random, "choice", lambda *args, **kwargs: np.array([2, 0, 1], dtype=np.int64))
     for current in (owner, restored):
-        batch = api(current, "sample_batch")(request(3, 3))
+        batch = api(current, "sample_batch")(request(3, 3), lineage=None)
         assert batch.sampling.indices.tolist() == [2, 0, 1]
         assert batch.unit_ids.tolist() == [2, 3, 4]
         assert_batch(batch, [2, 3, 4])
@@ -173,7 +173,7 @@ def test_per_current_restore_refuses_atomically(defect):
         damaged["unknown"] = True
     frozen = copy.deepcopy(damaged)
     with pytest.raises(ValueError):
-        owner.load_from_serialized(damaged)
+        owner.load_from_serialized(damaged, lineage=None)
     equal(owner.serialize(), before)
     equal(damaged, frozen)
 
@@ -182,7 +182,7 @@ def test_per_optional_presence_overwrite_and_readiness():
     owner = buffer()
     push(owner, [0, 1, 2], True)
     push(owner, [3], False)
-    batch = api(owner, "sample_batch")(request(3, 0))
+    batch = api(owner, "sample_batch")(request(3, 0), lineage=None)
     indices = batch.sampling.indices.tolist()
     assert_batch(batch, [[3, 1, 2][index] for index in indices])
     assert batch.rewards_extrinsic_present.tolist() == [index != 0 for index in indices]
@@ -205,7 +205,7 @@ def test_per_old_archive_query_export_fresh_active_and_current_roundtrip(tmp_pat
     loaded = torch.load(source, weights_only=False)
     owner = buffer()
     owner.validate_serialized(loaded, expected_obs_dim=2)
-    owner.load_from_serialized(loaded)
+    owner.load_from_serialized(loaded, lineage=None)
     assert len(owner) == 0, "T11 approved PER4 import must archive, never activate unknown legality"
     assert owner.beta == 1.0 and owner.beta_initial == 0.4
     assert owner.position == 0 and owner.max_priority == 1.0 and not owner.priorities.any()
@@ -228,16 +228,16 @@ def test_per_old_archive_query_export_fresh_active_and_current_roundtrip(tmp_pat
     equal(owner.historical_archives[0].original_state, state)
     push(owner, [0, 1], True)
     assert not api(owner, "readiness")(request(1, 1000)).ready
-    batch = api(owner, "sample_batch")(request(2, 0))
+    batch = api(owner, "sample_batch")(request(2, 0), lineage=None)
     assert set(batch.observations[:, 0].tolist()) == {0.0, 1.0}
     owner.update_priorities(batch.sampling.indices, torch.tensor([2.0, 3.0]))
     equal(owner.historical_archives[0].original_state, state)
     current = owner.serialize()
     second = buffer()
-    api(second, "load_for_mode")(current, requested_mode="recorded_full_resume")
+    api(second, "load_for_mode")(current, requested_mode="recorded_full_resume", lineage=None)
     equal(second.serialize(), current)
     third = buffer()
-    third.load_from_serialized(second.serialize())
+    third.load_from_serialized(second.serialize(), lineage=None)
     equal(third.serialize(), current)
     assert third.retained_transitions == 2 and len(third.historical_archives) == 1
     assert hashlib.sha256(source.read_bytes()).hexdigest() == digest
@@ -271,10 +271,10 @@ def test_per_modes_and_archive_failure_leave_populated_target_unchanged(monkeypa
     before = owner.serialize()
     load = api(owner, "load_for_mode")
     with pytest.raises(HistoricalLegalityUnavailable):
-        load(old_state(), requested_mode="recorded_full_resume")
+        load(old_state(), requested_mode="recorded_full_resume", lineage=None)
     equal(owner.serialize(), before)
     with pytest.raises(ValueError):
-        load(before, requested_mode="archived_history_fresh_episode")
+        load(before, requested_mode="archived_history_fresh_episode", lineage=None)
     equal(owner.serialize(), before)
 
     def fail_archive(state):
@@ -282,36 +282,36 @@ def test_per_modes_and_archive_failure_leave_populated_target_unchanged(monkeypa
 
     monkeypatch.setattr(history, "archive_standalone_replay", fail_archive)
     with pytest.raises(OSError, match="archive preparation"):
-        load(old_state(), requested_mode="auto")
+        load(old_state(), requested_mode="auto", lineage=None)
     equal(owner.serialize(), before)
 
 
 def test_per_current_archive_corruption_and_empty_restore():
     owner = buffer()
-    owner.load_from_serialized(old_state())
+    owner.load_from_serialized(old_state(), lineage=None)
     assert len(owner) == 0, "old unknown-mask rows must be archived before current restore"
     empty = owner.serialize()
     target = buffer()
     push(target, [0, 1], True)
-    api(target, "load_for_mode")(empty, requested_mode="recorded_full_resume")
+    api(target, "load_for_mode")(empty, requested_mode="recorded_full_resume", lineage=None)
     equal(target.serialize(), empty)
     push(target, [0], True)
     before = target.serialize()
     damaged = copy.deepcopy(before)
     damaged["historical_archives"][0]["original_state"]["priorities"][0] += 1
     with pytest.raises(ValueError):
-        target.load_from_serialized(damaged)
+        target.load_from_serialized(damaged, lineage=None)
     equal(target.serialize(), before)
 
 
 def test_per_unconstrained_adapter_requires_declared_geometry_before_qualified_sampling():
     owner = buffer()
     owner.push(*rows([0], True)[:5])
-    assert owner.sample(1)["actions"].tolist() == [0]
+    assert owner.sample(1, lineage=None)["actions"].tolist() == [0]
     ready = api(owner, "readiness")(request(1, 0))
     assert not ready.ready and ready.sampleable_units == 0
     push(owner, [1], True)
-    batch = api(owner, "sample_batch")(request(2, 0))
+    batch = api(owner, "sample_batch")(request(2, 0), lineage=None)
     zero = batch.observations[:, 0].tolist().index(0.0)
     assert batch.next_action_masks[zero].tolist() == [True, True, True]
     assert batch.legality_recorded.all()
@@ -338,5 +338,5 @@ def test_per_clear_retains_owned_archive_and_rejects_changed_domain():
     corrupted = copy.deepcopy(state)
     corrupted["historical_archives"][0]["source_formats"]["replay_kind"] = "standard"
     with pytest.raises(ValueError):
-        owner.load_from_serialized(corrupted)
+        owner.load_from_serialized(corrupted, lineage=None)
     equal(owner.serialize(), state)

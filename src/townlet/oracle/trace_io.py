@@ -14,7 +14,10 @@ from typing import Any
 
 import numpy as np
 
+from townlet.config.world_roster import exact_world_ids
+
 TRACE_FORMAT_VERSION = 4
+LEGAL_ACTION_SCENARIO = "legal-actions-exact-horizon-v1"
 
 # Sentinel distinguishing an ABSENT hash key from a key PRESENT with value
 # None — dict.get(name) alone conflates the two, which would let a field
@@ -32,6 +35,19 @@ class RunParams:
     steps: int
     seed: int
     device: str
+
+
+@dataclass(frozen=True)
+class TraceScenario:
+    """The action and horizon policy and the authored lane identities."""
+
+    policy: str
+    world_ids: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if self.policy != LEGAL_ACTION_SCENARIO:
+            raise HarnessError(f"unsupported oracle scenario policy {self.policy!r}")
+        object.__setattr__(self, "world_ids", exact_world_ids(self.world_ids))
 
 
 @dataclass(frozen=True)
@@ -77,12 +93,84 @@ def save_trace(path: Path, trace: Trace) -> None:
 
 
 def load_trace(path: Path) -> Trace:
+    return _load_trace(path, None)
+
+
+def load_scenario_trace(path: Path, scenario: TraceScenario) -> Trace:
+    """Load a trace only when the archive proves the requested scenario."""
+    trace = _load_trace(path, scenario)
+    if type(trace.params.num_agents) is not int or trace.params.num_agents != len(scenario.world_ids):
+        raise HarnessError(f"trace {path} does not have an authored world ID for each agent")
+    if type(trace.params.steps) is not int or trace.params.steps < 1:
+        raise HarnessError(f"trace {path} requires a positive integer horizon")
+    _validate_scenario_streams(path, trace)
+    return trace
+
+
+def _validate_scenario_streams(path: Path, trace: Trace) -> None:
+    p = trace.params
+    expected_shapes = {
+        "obs": (p.steps + 1, p.num_agents),
+        "rewards": (p.steps, p.num_agents),
+        "dones": (p.steps, p.num_agents),
+        "actions": (p.steps, p.num_agents),
+    }
+    actual_shapes = {
+        "obs": trace.obs.shape[:2],
+        "rewards": trace.rewards.shape,
+        "dones": trace.dones.shape,
+        "actions": trace.actions.shape,
+    }
+    if trace.obs.ndim != 3 or actual_shapes != expected_shapes:
+        raise HarnessError(
+            f"trace for {path} has inconsistent array shape(s): "
+            f"{actual_shapes} vs declared params {p} — harness/driver bug, not a finding"
+        )
+    for field, array, dtype in (
+        ("obs", trace.obs, np.float32),
+        ("rewards", trace.rewards, np.float32),
+        ("dones", trace.dones, np.bool_),
+        ("actions", trace.actions, np.int64),
+    ):
+        if array.dtype != dtype:
+            raise HarnessError(f"trace for {path} has {field} dtype {array.dtype}; expected {np.dtype(dtype)}")
+    completed_early = np.flatnonzero(trace.dones[:-1].all(axis=1))
+    if completed_early.size:
+        completed_step = int(completed_early[0]) + 1
+        raise HarnessError(f"trace for {path} continued after all worlds finished at step {completed_step} of {p.steps}")
+    if (trace.dones[:-1] & ~trace.dones[1:]).any():
+        raise HarnessError(f"trace for {path} reactivated a terminal world within one episode")
+
+
+def read_trace_scenario(path: Path) -> TraceScenario:
+    """Read a trace's explicit scenario declaration for reviewed replay."""
     with np.load(path, allow_pickle=False) as data:
-        meta = json.loads(str(data["meta"]))
-        if meta["format_version"] != TRACE_FORMAT_VERSION:
-            raise ValueError(
-                f"trace {path} has format_version {meta['format_version']}; " f"this harness reads format_version {TRACE_FORMAT_VERSION}"
-            )
+        meta = _read_metadata(path, data)
+    return _declared_scenario(path, meta)
+
+
+def _read_metadata(path: Path, data: Any) -> dict[str, Any]:
+    meta: dict[str, Any] = json.loads(str(data["meta"]))
+    if meta["format_version"] != TRACE_FORMAT_VERSION:
+        raise ValueError(
+            f"trace {path} has format_version {meta['format_version']}; this harness reads format_version {TRACE_FORMAT_VERSION}"
+        )
+    return meta
+
+
+def _declared_scenario(path: Path, meta: dict[str, Any]) -> TraceScenario:
+    policy = meta.get("scenario_policy")
+    world_ids = meta.get("world_ids")
+    if not isinstance(policy, str) or not isinstance(world_ids, list) or not all(isinstance(world, str) for world in world_ids):
+        raise ValueError(f"trace {path} has no valid oracle scenario declaration")
+    return TraceScenario(policy, tuple(world_ids))
+
+
+def _load_trace(path: Path, scenario: TraceScenario | None) -> Trace:
+    with np.load(path, allow_pickle=False) as data:
+        meta = _read_metadata(path, data)
+        if scenario is not None and _declared_scenario(path, meta) != scenario:
+            raise HarnessError(f"trace {path} does not match the declared oracle scenario and ordered world IDs")
         return Trace(
             params=RunParams(**meta["params"]),
             hashes=dict(meta["hashes"]),

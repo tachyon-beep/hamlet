@@ -27,9 +27,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.config.brain_config import apply_training_overrides, compute_brain_hash
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.training.checkpoint_utils import (
@@ -123,10 +123,8 @@ def _six_legs(
     # LEG 1 — runtime. The edit changes observable behaviour, so the config is not inert and
     # the hash is guarding something real.
     if runtime_leg is not None:
-        base_env = VectorizedHamletEnv(universe=base, level_name=level, num_agents=1, device=torch.device("cpu"))
-        mut_env = VectorizedHamletEnv(universe=mutated, level_name=level, num_agents=1, device=torch.device("cpu"))
-        base_env.reset()
-        mut_env.reset()
+        base_env, _ = start_vector_action_episode(base, level=level, worlds=("checkpoint-world",))
+        mut_env, _ = start_vector_action_episode(mutated, level=level, worlds=("checkpoint-world",))
         runtime_leg(base_env, mut_env)
 
     # LEG 2 — pre-existing identity witness. Pin every older mover and non-mover.
@@ -183,9 +181,9 @@ def test_affordances_edit_is_caught(tmp_path: Path) -> None:
 
     def runtime(base_env: VectorizedHamletEnv, mut_env: VectorizedHamletEnv) -> None:
         for env in (base_env, mut_env):
-            env.meters[:, env.meter_name_to_index["money"]] = 22.5
-        assert bool(base_env.affordance_engine.can_afford("EAT", base_env.meters)[0].item()) is True
-        assert bool(mut_env.affordance_engine.can_afford("EAT", mut_env.meters)[0].item()) is False
+            meters = env.meters.clone()
+            meters[:, env.meter_name_to_index["money"]] = 22.5
+            assert env.affordance_engine.can_afford("EAT", meters)[0].item() == (env is base_env)
 
     _six_legs(
         tmp_path,

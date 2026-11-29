@@ -240,6 +240,12 @@ def test_public_required_signatures_and_empty_manifest(domain: Any, monkeypatch:
     # Preserve the historical node ID while replacing its stage-specific oracle.
     descriptor_type = custody._LocalCUDADescriptor
     policies = {
+        "SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA": ("sequence", "update_priorities", "tensor"),
+        "SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA": ("sequence", "store_episode", "mapping"),
+        "SEQUENTIAL_REPLAY_BUFFER_STORE_CAPTURED_EPISODE_CUDA": ("sequence", "store_captured_episode", "mapping"),
+        "SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA": ("sequence", "historical_archives", "none"),
+        "SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA": ("sequence", "serialize", "none"),
+        "SEQUENTIAL_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA": ("sequence", "validate_serialized", "mapping"),
         "REPLAY_BUFFER_PUSH_CUDA": ("flat", "push", "tensor"),
         "REPLAY_BUFFER_PUSH_RECORDED_CUDA": ("flat", "push_recorded", "tensor"),
         "REPLAY_BUFFER_READINESS_CUDA": ("flat", "readiness", "request"),
@@ -260,15 +266,16 @@ def test_public_required_signatures_and_empty_manifest(domain: Any, monkeypatch:
         "PRIORITIZED_REPLAY_BUFFER_UPDATE_UNIT_PRIORITIES_CUDA": ("per", "update_unit_priorities", "indices"),
     }
     contracts = [getattr(custody, name) for name in policies]
-    assert len({id(contract) for contract in contracts}) == 18
+    assert len({id(contract) for contract in contracts}) == len(policies)
     assert set(custody._LOCAL_CUDA_CONTRACTS) == set(contracts)
     monkeypatch.setattr(custody.torch, "cuda", NoCUDA())
     from townlet.training.historical_checkpoint import HistoricalReplayArchive
     from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
     from townlet.training.replay_buffer import ReplayBuffer
     from townlet.training.replay_contract import ReplayRequest
+    from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 
-    owners = {"flat": ReplayBuffer, "per": PrioritizedReplayBuffer}
+    owners = {"flat": ReplayBuffer, "per": PrioritizedReplayBuffer, "sequence": SequentialReplayBuffer}
     inputs = {
         "tensor": torch.Tensor,
         "request": ReplayRequest,
@@ -297,20 +304,20 @@ def test_public_required_signatures_and_empty_manifest(domain: Any, monkeypatch:
             assert type(descriptor) is descriptor_type
             assert (descriptor.owner_kind, descriptor.route, descriptor.input_kind) == (owner_kind, route, input_kind)
             assert type(descriptor.rationale) is str and descriptor.rationale
-            assert descriptor.healthy is True and descriptor.post_poison is False
+            assert descriptor.healthy is True and descriptor.post_poison is (owner_kind in ("flat", "per") and route == "serialize")
             with pytest.raises(AttributeError):
                 descriptor.route = "forged"
             policy = domain._local_cuda_policy(contract=contract)
             assert type(policy) is custody._LocalCUDARecord and policy.owner_type is owners[owner_kind]
             assert policy.input_type is inputs[input_kind] and policy.route == route and policy.rationale == descriptor.rationale
-            assert policy.healthy is True and policy.post_poison is False
+            assert policy.healthy is True and policy.post_poison is (owner_kind in ("flat", "per") and route == "serialize")
             assert domain._local_cuda_policies[contract] == (descriptor, policy)
             assert domain._local_cuda_policies[contract][0] is descriptor
             assert domain._local_cuda_policies[contract][1] is policy
             assert domain._local_cuda_policy(contract=contract) is policy
             resolved.append(policy)
-        assert len(domain._local_cuda_policies) == len({id(policy) for policy in resolved}) == 18
-        assert len(resolutions) == len(set(resolutions)) == 18
+        assert len(domain._local_cuda_policies) == len({id(policy) for policy in resolved}) == len(policies)
+        assert len(resolutions) == len(set(resolutions)) == len(policies)
     assert (domain.status(), domain._currency, domain._cuda_ready) == before
 
 
@@ -1376,6 +1383,10 @@ def assert_ambient_unchanged(before: tuple[Any, Any, torch.Tensor]) -> None:
 
 INVOCATION_CASES = (
     "invocation_same_error",
+    "invocation_multiple_completion_errors",
+    "invocation_observed_completion_errors",
+    "invocation_observed_group_error",
+    "invocation_remaining_device_reentry",
     "invocation_child_failure",
     "invocation_parent_failure",
     "invocation_reported_failure",
@@ -1434,6 +1445,64 @@ def invocation_case(case: str, domain: Any, cuda: CUDASeam) -> dict[str, Any] | 
                 receipts.append(invocation)
         assert syncs(cuda) == [0, 0]
         assert [receipt.completion_failed() for receipt in receipts] == [False, True]
+    elif case == "invocation_multiple_completion_errors":
+        second = RuntimeError("last device completion failed")
+        cuda.sync_errors.update({0: cleanup, 2: second})
+        invocation = factory(participant=members[0], operation_kind="ordinary", lineage=None, cuda_devices=(0, 1, 2))
+        with owners[0].lock:
+            with pytest.raises(BaseExceptionGroup) as raised:
+                with invocation:
+                    raise primary
+            assert syncs(cuda) == [0, 1, 2]
+            assert raised.value.exceptions == (primary, cleanup, second)
+            assert invocation.completion_failed() and domain._poison is cleanup
+    elif case in {"invocation_observed_completion_errors", "invocation_observed_group_error"}:
+        second = RuntimeError("second device completion failed")
+        library_group = BaseExceptionGroup("library error", [cleanup, second])
+        multiple = case == "invocation_observed_completion_errors"
+        if multiple:
+            cuda.sync_errors.update({0: cleanup, 2: second})
+        else:
+            cuda.sync_errors[0] = library_group
+        complete = domain._complete
+        completed: list[tuple[int, ...]] = []
+
+        def observe(devices: tuple[int, ...]) -> None:
+            complete(devices)
+            completed.append(devices)
+
+        invocation = factory(participant=members[0], operation_kind="ordinary", lineage=None, cuda_devices=(0, 1, 2))
+        with pytest.MonkeyPatch.context() as patch, owners[0].lock:
+            patch.setattr(domain, "_complete", observe)
+            with pytest.raises(BaseExceptionGroup) as raised:
+                with invocation:
+                    pass
+            assert not completed and syncs(cuda) == [0, 1, 2] and invocation.completion_failed()
+            if multiple:
+                assert raised.value.exceptions == (cleanup, second) and domain._poison is cleanup
+            else:
+                assert raised.value is library_group and domain._poison is library_group
+    elif case == "invocation_remaining_device_reentry":
+        second = RuntimeError("later synchronization failed")
+        seen: list[int] = []
+        invocation = factory(participant=members[0], operation_kind="parent", lineage=None, cuda_devices=(0, 1))
+
+        def reenter(index: int) -> None:
+            seen.append(index)
+            assert domain._poison is (None if index == 0 else cleanup)
+            with pytest.raises(RuntimeError, match="reentry|poisoned"):
+                with domain.device_operation(participant=members[1], operation_kind="ordinary", lineage=lineage, cuda_devices=(2,)):
+                    pytest.fail("synchronization admitted unrelated child work")
+            if index == 0:
+                raise cleanup
+            raise second
+
+        cuda.sync_hook = reenter
+        with owners[0].lock, pytest.raises(BaseExceptionGroup) as raised:
+            with invocation as lineage:
+                pass
+        assert seen == syncs(cuda) == [0, 1]
+        assert raised.value.exceptions == (cleanup, second) and invocation.completion_failed() and domain._poison is cleanup
     elif case == "invocation_child_failure":
         failures = [0]
 
@@ -2577,6 +2646,12 @@ custody = importlib.import_module(core_name)
 domain = custody.process_rng_domain()
 assert domain._pid == os.getpid() and domain._local_cuda_policies == {}
 rows = [
+    ("SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA", "sequence", "update_priorities", "tensor"),
+    ("SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA", "sequence", "store_episode", "mapping"),
+    ("SEQUENTIAL_REPLAY_BUFFER_STORE_CAPTURED_EPISODE_CUDA", "sequence", "store_captured_episode", "mapping"),
+    ("SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA", "sequence", "historical_archives", "none"),
+    ("SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA", "sequence", "serialize", "none"),
+    ("SEQUENTIAL_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA", "sequence", "validate_serialized", "mapping"),
     ("REPLAY_BUFFER_PUSH_CUDA", "flat", "push", "tensor"),
     ("REPLAY_BUFFER_PUSH_RECORDED_CUDA", "flat", "push_recorded", "tensor"),
     ("REPLAY_BUFFER_READINESS_CUDA", "flat", "readiness", "request"),
@@ -2599,18 +2674,19 @@ rows = [
 from types import MappingProxyType
 contracts = {name: getattr(custody, name) for name, *_ in rows}
 assert type(custody._LOCAL_CUDA_CONTRACTS) is MappingProxyType
-assert len(set(contracts.values())) == 18 and set(custody._LOCAL_CUDA_CONTRACTS) == set(contracts.values())
+assert len(set(contracts.values())) == len(rows) and set(custody._LOCAL_CUDA_CONTRACTS) == set(contracts.values())
 inventory = []
 for name, kind, route, input_kind in rows:
     contract = contracts[name]
     descriptor = custody._LOCAL_CUDA_CONTRACTS[contract]
     assert type(contract) is custody.LocalCUDAContract and type(descriptor) is custody._LocalCUDADescriptor
     assert (descriptor.owner_kind, descriptor.route, descriptor.input_kind) == (kind, route, input_kind)
-    assert descriptor.healthy is True and descriptor.post_poison is False and descriptor.rationale
+    assert descriptor.healthy is True and descriptor.rationale
+    assert descriptor.post_poison is (kind in ("flat", "per") and route == "serialize")
     inventory.append({"name": name, "contract_id": id(contract), "descriptor_id": id(descriptor), "owner_kind": kind,
                       "route": route, "input_kind": input_kind, "rationale": descriptor.rationale,
                       "healthy": descriptor.healthy, "post_poison": descriptor.post_poison})
-assert len({row["descriptor_id"] for row in inventory}) == 18
+assert len({row["descriptor_id"] for row in inventory}) == len(rows)
 flat, per = importlib.import_module(flat_name), importlib.import_module(per_name)
 checkpoints["after_producers"] = modules()
 owners = []
@@ -2678,7 +2754,7 @@ try:
                 assert descriptor is custody._LOCAL_CUDA_CONTRACTS[contract] and live.policy is policy
                 assert policy.owner_type is type(owner) and policy.input_type is type(None)
                 assert policy.route == descriptor.route == "serialize" and policy.rationale == descriptor.rationale
-                assert policy.healthy is True and policy.post_poison is False
+                assert policy.healthy is True and policy.post_poison is True
                 for previous_name, previous in retained.items():
                     assert domain._local_cuda_policies[contracts[previous_name]] is previous
                 if pass_name == "repeat":
@@ -2709,7 +2785,7 @@ finally:
 unresolved = [name for name, *_ in rows if name not in cache()]
 cleanup_state = state()
 assert cleanup_state["members"] == cleanup_state["gates"] == cleanup_state["operations"] == 0
-assert cleanup_state["poisoned"] is cleanup_state["ready"] is False and len(unresolved) == 16
+assert cleanup_state["poisoned"] is cleanup_state["ready"] is False and len(unresolved) == len(rows) - len(names)
 assert cuda_calls == [0] and torch.cuda is sentinel
 checkpoints["final"] = modules()
 threads_after = threads()
@@ -2881,3 +2957,47 @@ def test_fresh_process_canonical_import_order(tmp_path: Path, entry: str) -> Non
 @pytest.mark.parametrize("fault", ["preloaded", "cuda_touch"])
 def test_cold_import_probe_faults(tmp_path: Path, fault: str) -> None:
     _run_cold_import_probe(tmp_path, "preflight_" + fault, "core")
+
+
+def test_released_install_entry_retirement_skips_body_and_barriers(domain: Any, cuda: CUDASeam) -> None:
+    owner, peer = Owner(), Owner()
+    participant = register(domain, owner, (0, 1))
+    register(domain, peer, ())
+    token = prepare_token(domain, participant)
+    invocation = domain.device_invocation(participant=participant, operation_kind="install", lineage=None, cuda_devices=(0, 1))
+    domain._guard_released_install(invocation, token)
+    start = domain._generation, domain._revision, domain._currency
+    cuda.calls.clear()
+    del peer
+    with pytest.raises(ValueError, match="membership changed"):
+        with invocation:
+            pytest.fail("stale guarded install entered its body")
+    assert syncs(cuda) == []
+    assert (domain._generation, domain._revision, domain._currency) == tuple(n + 1 for n in start)
+
+    fresh = prepare_token(domain, participant)
+    invocation = domain.device_invocation(participant=participant, operation_kind="install", lineage=None, cuda_devices=(0, 1))
+    domain._guard_released_install(invocation, fresh)
+    cuda.calls.clear()
+    with invocation as operation:
+        domain.validate_current(token=fresh, operation=operation)
+    assert syncs(cuda) == [0, 1]
+
+
+def test_released_install_guard_is_single_use_bound_to_participant_and_kind(domain: Any, cuda: CUDASeam) -> None:
+    owner, peer = Owner(), Owner()
+    participant, other = register(domain, owner, (0,)), register(domain, peer, ())
+    token = prepare_token(domain, participant)
+    factory = domain.device_invocation
+    with pytest.raises(ValueError, match="participant"):
+        domain._guard_released_install(factory(participant=other, operation_kind="install", lineage=None, cuda_devices=()), token)
+    with pytest.raises(ValueError, match="standalone installation"):
+        domain._guard_released_install(factory(participant=participant, operation_kind="ordinary", lineage=None, cuda_devices=()), token)
+    invocation = factory(participant=participant, operation_kind="install", lineage=None, cuda_devices=(0,))
+    domain._guard_released_install(invocation, token)
+    with pytest.raises(ValueError, match="unused"):
+        domain._guard_released_install(invocation, token)
+    with invocation:
+        pass
+    with pytest.raises(ValueError, match="unused"):
+        domain._guard_released_install(invocation, token)

@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import torch
 
-from townlet.exploration.rng_custody import RNGOperation
+from townlet.exploration.rng_custody import RNGOperation, process_rng_domain
 from townlet.training import historical_checkpoint as history
 from townlet.training.replay_contract import (
     HistoricalLegalityUnavailable,
@@ -32,6 +32,7 @@ from townlet.training.replay_contract import (
     replay_local,
     replay_mutation,
     replay_read,
+    replay_row_selector,
     validate_successor_masks,
 )
 
@@ -153,6 +154,8 @@ class ReplayBuffer(ReplayCustody):
     def _replay_inventory(
         self, route: str, args: tuple[Any, ...], kwargs: Mapping[str, Any]
     ) -> tuple[torch.device | None, tuple[object, ...]]:
+        if route == "load_prepared":
+            return self._flat_install_inventory(self._replay_argument(args, kwargs, 0, "candidate"), self._historical_archives)
         retained = tuple(getattr(self, name) for name in _STORAGE_FIELDS)
         if route in ("push", "push_recorded"):
             return self._push_inventory(route, args, kwargs, retained, size=self.size)
@@ -214,7 +217,7 @@ class ReplayBuffer(ReplayCustody):
         return self.size
 
     @property
-    @replay_local(mutation=False)
+    @replay_local(mutation=False, ordinary_serialization=False)
     def historical_archives(self) -> tuple[history.HistoricalReplayArchive, ...]:
         """Return owned frozen records without exposing the installed records."""
         return tuple(self._own_archive(archive) for archive in self._historical_archives)
@@ -238,7 +241,7 @@ class ReplayBuffer(ReplayCustody):
                 result.append(archive)
         return tuple(result)
 
-    @replay_local(mutation=True)
+    @replay_local(mutation=True, ordinary_serialization=False)
     def install_historical_archive(self, archive: history.HistoricalReplayArchive) -> None:
         """Validate the complete source domain, digest and rows before mutation."""
         archives = self._merge_archives((archive,))
@@ -286,7 +289,7 @@ class ReplayBuffer(ReplayCustody):
             prefix.require(lambda: bool(torch.isfinite(tensor_value).all()), f"{name} must contain only finite values", (tensor_value,))
         return batch_size
 
-    @replay_local(mutation=True)
+    @replay_local(mutation=True, ordinary_serialization=False)
     def push(
         self,
         observations: torch.Tensor,
@@ -305,7 +308,7 @@ class ReplayBuffer(ReplayCustody):
             masks = torch.ones((*dones.shape, self.action_dim), dtype=torch.bool, device=dones.device)
         self._push(observations, actions, rewards, next_observations, dones, masks)
 
-    @replay_local(mutation=True)
+    @replay_local(mutation=True, ordinary_serialization=False)
     def push_recorded(
         self,
         observations: torch.Tensor,
@@ -390,14 +393,15 @@ class ReplayBuffer(ReplayCustody):
     def sample(self, batch_size: int, *, lineage: RNGOperation | None) -> dict[str, torch.Tensor]:
         """Preserve the public without-replacement transition dictionary adapter."""
         indices = self._indices(batch_size)
+        select_rows = replay_row_selector(indices, transport=False)
         result = {
-            name: getattr(self, name)[indices].clone() for name in ("observations", "actions", "rewards", "next_observations", "dones")
+            name: select_rows(getattr(self, name)).clone() for name in ("observations", "actions", "rewards", "next_observations", "dones")
         }
         result["mask"] = torch.ones(batch_size, dtype=torch.bool, device=self._effective_replay_device)
         if self.next_action_masks is not None:
             assert self.legality_recorded is not None
-            result["next_action_masks"] = self.next_action_masks[indices].clone()
-            result["legality_recorded"] = self.legality_recorded[indices].clone()
+            result["next_action_masks"] = select_rows(self.next_action_masks).clone()
+            result["legality_recorded"] = select_rows(self.legality_recorded).clone()
         return result
 
     @staticmethod
@@ -412,7 +416,7 @@ class ReplayBuffer(ReplayCustody):
         ):
             raise ValueError("uniform replay supports flat transitions sampled uniformly without replacement")
 
-    @replay_local(mutation=False)
+    @replay_local(mutation=False, ordinary_serialization=False)
     def readiness(self, request: ReplayRequest) -> ReplayReadiness:
         return self._readiness(request)
 
@@ -437,6 +441,7 @@ class ReplayBuffer(ReplayCustody):
                 f"uniform replay unavailable: {ready.reason}; retained={ready.retained_transitions}, sampleable={ready.sampleable_units}"
             )
         indices = self._indices(request.batch_size)
+        select_rows = replay_row_selector(indices, transport=True)
         weights = np.ones(request.batch_size, dtype=np.float64)
         receipt = SamplingReceipt(
             indices.detach().cpu().numpy().astype(np.int64, copy=True),
@@ -449,9 +454,9 @@ class ReplayBuffer(ReplayCustody):
         )
         components: dict[str, Any] = {}
         for name in _COMPONENTS:
-            present = getattr(self, f"{name}_present")[indices]
+            present = select_rows(getattr(self, f"{name}_present"))
             if bool(present.any()):
-                components[name] = getattr(self, name)[indices]
+                components[name] = select_rows(getattr(self, name))
             else:
                 components[name] = None
             components[f"{name}_present"] = present
@@ -459,13 +464,13 @@ class ReplayBuffer(ReplayCustody):
         assert self.next_observations is not None and self.dones is not None
         assert self.next_action_masks is not None and self.legality_recorded is not None
         return UniformReplayBatch(
-            observations=self.observations[indices],
-            actions=self.actions[indices],
-            rewards=self.rewards[indices],
-            next_observations=self.next_observations[indices],
-            dones=self.dones[indices],
-            next_action_masks=self.next_action_masks[indices],
-            legality_recorded=self.legality_recorded[indices],
+            observations=select_rows(self.observations),
+            actions=select_rows(self.actions),
+            rewards=select_rows(self.rewards),
+            next_observations=select_rows(self.next_observations),
+            dones=select_rows(self.dones),
+            next_action_masks=select_rows(self.next_action_masks),
+            legality_recorded=select_rows(self.legality_recorded),
             loss_mask=torch.ones(request.batch_size, dtype=torch.bool, device=self._effective_replay_device),
             lengths=torch.ones(request.batch_size, dtype=torch.int64, device=self._effective_replay_device),
             unit_ids=indices,
@@ -500,7 +505,7 @@ class ReplayBuffer(ReplayCustody):
             "device": str(self.device),
         }
 
-    @replay_local(mutation=False)
+    @replay_local(mutation=False, ordinary_serialization=True)
     def serialize(self) -> dict[str, Any]:
         """Own chronological active rows and separate complete archive records."""
         position = 0
@@ -768,7 +773,7 @@ class ReplayBuffer(ReplayCustody):
     def _prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ReplayRestoreCandidate:
         return self._materialize_serialized(self._validate_serialized(state, expected_obs_dim=expected_obs_dim))
 
-    @replay_local(mutation=False)
+    @replay_local(mutation=False, ordinary_serialization=False)
     def validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int) -> _ValidatedReplayState:
         """Pure exact validation, including supported pre-capture inspection."""
         return self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
@@ -785,8 +790,9 @@ class ReplayBuffer(ReplayCustody):
     def load_prepared(self, candidate: object, *, lineage: RNGOperation | None) -> None:
         """Transfer one prepared storage candidate after archive checks pass."""
         with self._device_operation("install", lineage, "load_prepared", (candidate,), {}, mutation=False) as lease:
-            if not isinstance(candidate, PreparedReplay):
+            if type(candidate) is not PreparedReplay:
                 raise ValueError("Prepared replay is foreign, fabricated or already consumed")
+            self._validate_replay(candidate, lease)
             material = self._prepared_payload(candidate)
             if not isinstance(material, _ReplayRestoreCandidate):
                 raise ValueError("uniform installation requires a prepared restore candidate")
@@ -853,7 +859,8 @@ class ReplayBuffer(ReplayCustody):
             raise HistoricalLegalityUnavailable("missing historical successor masks; use approved archived_history_fresh_episode")
         if validated.legacy_state is None and requested_mode == "archived_history_fresh_episode":
             raise ValueError("current replay cannot discard qualified active rows")
-        self.load_prepared(self.materialize_validated(validated, lineage=lineage), lineage=lineage)
+        with process_rng_domain().hold_restore_membership(lineage=lineage):
+            self.load_prepared(self.materialize_validated(validated, lineage=lineage), lineage=lineage)
 
     def load_from_serialized(self, state: Mapping[str, Any], *, lineage: RNGOperation | None) -> None:
         """Ordinary old imports archive/fresh-start; current imports retain capture."""

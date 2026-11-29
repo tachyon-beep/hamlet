@@ -8,9 +8,11 @@ A stochastic public step hook must defeat the no-consumption detector.
 import hashlib
 import os
 import random
+import subprocess
 import sys
 from copy import deepcopy
 from pathlib import Path
+from xml.etree import ElementTree
 
 import numpy as np
 import pytest
@@ -73,7 +75,7 @@ def _assert_no_hooks(optimizer):
     assert not optimizer._optimizer_step_post_hooks
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def ambient_custody():
     original = _capture_rng()
     try:
@@ -96,6 +98,41 @@ def ambient_custody():
 @pytest.fixture
 def compiled(ambient_custody):
     return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
+
+
+@pytest.fixture
+def run_profile(request):
+    """Keep the qualification in its observed process, including under the standing xdist suite."""
+
+    def run(body, *args):
+        if not hasattr(request.config, "workerinput"):
+            body(request.getfixturevalue("compiled"), *args)
+            return
+
+        result = request.getfixturevalue("tmp_path") / "serial-adam.xml"
+        environment = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_XDIST_") and k != "PYTEST_ADDOPTS"}
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-o",
+                "addopts=",
+                "-p",
+                "no:cacheprovider",
+                "-q",
+                "-s",
+                f"--junitxml={result}",
+                request.node.nodeid,
+            ],
+            cwd=request.config.rootpath,
+            env=environment,
+            check=True,
+        )
+        (case,) = ElementTree.parse(result).iter("testcase")
+        assert case.get("name") == request.node.name and all(child.tag not in {"failure", "error", "skipped"} for child in case)
+
+    return run
 
 
 def _construct(family, compiled):
@@ -233,7 +270,11 @@ def _measured_step(parameters, optimizer, step):
 
 
 @pytest.mark.parametrize("family", ["rnd", "adaptive", "icm", "q_factory"])
-def test_cpu_adam_public_steps_preserve_global_rng(compiled, family):
+def test_cpu_adam_public_steps_preserve_global_rng(run_profile, family):
+    run_profile(_dense_steps, family)
+
+
+def _dense_steps(compiled, family):
     """A real dense public update consuming any ambient stream defeats qualification."""
     owner, parameters, optimizer = _construct(family, compiled)
     _profile(parameters, optimizer)
@@ -246,7 +287,11 @@ def test_cpu_adam_public_steps_preserve_global_rng(compiled, family):
     # ICM was manually advanced: deliberately do not claim native checkpoint validity.
 
 
-def test_stochastic_instance_hook_is_detected_and_removed(compiled):
+def test_stochastic_instance_hook_is_detected_and_removed(run_profile):
+    run_profile(_stochastic_hook)
+
+
+def _stochastic_hook(compiled):
     """The same detector must observe actual callback RNG work, then a clean bare step."""
     _, parameters, optimizer = _construct("q_factory", compiled)
     _profile(parameters, optimizer)
@@ -280,7 +325,11 @@ def test_stochastic_instance_hook_is_detected_and_removed(compiled):
     _measured_step(parameters, optimizer, 3)
 
 
-def test_sparse_cpu_adam_refusal_preserves_global_rng(compiled):
+def test_sparse_cpu_adam_refusal_preserves_global_rng(run_profile):
+    run_profile(_sparse_refusal)
+
+
+def _sparse_refusal(compiled):
     """A first sparse-gradient refusal is neither an update nor a rollback guarantee."""
     _, parameters, optimizer = _construct("q_factory", compiled)
     _profile(parameters, optimizer)

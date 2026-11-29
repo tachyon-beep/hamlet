@@ -19,6 +19,7 @@ import msgpack
 import pytest
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.recording.data_structures import EpisodeEndMarker, RecordedStep
 from townlet.recording.recorder import EpisodeRecorder, RecordingWriter, _Boundary, _Capture
@@ -95,6 +96,7 @@ def test_ordinary_runner_shutdown_persists_accepted_episode(
     try:
         with DemoRunner(
             config_dir=config_dir,
+            world_roster=WorldRosterDeclaration(("recording-world",)),
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,

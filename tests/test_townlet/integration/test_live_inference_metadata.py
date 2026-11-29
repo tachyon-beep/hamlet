@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.substrate.aspatial import AspatialSubstrate
 from townlet.substrate.continuous import Continuous2DSubstrate
@@ -30,6 +31,7 @@ def test_metadata_includes_grid2d_topology():
 
     # Mock the server just enough to test _build_substrate_metadata
     server = LiveInferenceServer(
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir="",
         port=8766,
         step_delay=0.2,
@@ -60,6 +62,7 @@ def test_metadata_includes_grid3d_topology():
     )
 
     server = LiveInferenceServer(
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir="",
         port=8766,
         step_delay=0.2,
@@ -87,6 +90,7 @@ def test_metadata_includes_gridnd_topology():
     )
 
     server = LiveInferenceServer(
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir="",
         port=8766,
         step_delay=0.2,
@@ -119,6 +123,7 @@ def test_metadata_omits_topology_for_continuous():
     )
 
     server = LiveInferenceServer(
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir="",
         port=8766,
         step_delay=0.2,
@@ -140,6 +145,7 @@ def test_metadata_omits_topology_for_aspatial():
     substrate = AspatialSubstrate()
 
     server = LiveInferenceServer(
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir="",
         port=8766,
         step_delay=0.2,
@@ -168,6 +174,7 @@ def test_metadata_topology_respects_substrate_attribute():
     )
 
     server = LiveInferenceServer(
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir="",
         port=8766,
         step_delay=0.2,

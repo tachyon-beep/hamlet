@@ -23,6 +23,7 @@ import torch
 import yaml
 
 from townlet.agent.networks import RecurrentTokenQNetwork
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.replay_buffer import ReplayBuffer
@@ -214,8 +215,8 @@ def _run(pack: Path, out: Path, monkeypatch: pytest.MonkeyPatch, *, episodes: in
 
     original_sample = SequentialReplayBuffer.sample_batch
 
-    def sample_spy(self, request):
-        batch = original_sample(self, request)
+    def sample_spy(self, request, *, lineage):
+        batch = original_sample(self, request, lineage=lineage)
         batches.append(
             {
                 key: getattr(batch, key).detach().clone()
@@ -260,6 +261,7 @@ def _run(pack: Path, out: Path, monkeypatch: pytest.MonkeyPatch, *, episodes: in
     monkeypatch.setattr(vec_mod, "F", LossSpy(vec_mod.F))
 
     runner = DemoRunner(
+        world_roster=WorldRosterDeclaration(tuple(f"recurrent-{i}" for i in range(4))),
         config_dir=pack,
         db_path=out / "demo.db",
         checkpoint_dir=out / "checkpoints",

@@ -21,8 +21,8 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.effects.schema import CommandNode, CommandType
-from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -92,8 +92,7 @@ def test_item_effect_reads_and_writes_its_worlds_agent(tmp_path: Path, command: 
 
 def test_item_effect_writes_its_item_through_target(tmp_path: Path) -> None:
     universe = _compile(_pack(tmp_path, {"modify": "item.condition", "value": "item.condition - 10.0"}))
-    env = VectorizedHamletEnv.from_universe(universe, level_name=LEVEL, num_agents=2, device="cpu")
-    env.reset()
+    env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("a", "b"))
     registry = env.vfs_registry
     (item,) = [
         item for item in env.item_manager.worlds[0].active.values() if registry.get_item_profile_for_index(item.vfs_index) == "food"
@@ -110,7 +109,7 @@ def test_item_effect_writes_its_item_through_target(tmp_path: Path) -> None:
     )
     before = float(registry.read_item("food", "condition", item.vfs_index, reader="engine"))
     wait = next(i for i, action in enumerate(env.action_space.actions) if action.name == "WAIT")
-    env.step(torch.full((2,), wait, dtype=torch.long))
+    step(torch.full((2,), wait, dtype=torch.long))
     after = float(registry.read_item("food", "condition", item.vfs_index, reader="engine"))
     assert after == pytest.approx(before - 10.0)
 

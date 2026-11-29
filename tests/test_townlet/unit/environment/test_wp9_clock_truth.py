@@ -16,6 +16,8 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.universe.compiler import UniverseCompiler
 
 REPO = Path(__file__).resolve().parents[4]
@@ -49,10 +51,10 @@ def _wait(env) -> torch.Tensor:
     return torch.full((env.num_agents,), index, dtype=torch.long, device=env.device)
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def l3_env():
     universe = UniverseCompiler().compile(REPO / "configs" / "default_curriculum", primary_level=L3)
-    return universe.create_environment(num_agents=1, level_name=L3, device="cpu")
+    return start_vector_action_episode(universe, level=L3, worlds=("clock",))
 
 
 def _observed_hour(env, obs: torch.Tensor) -> float:
@@ -70,58 +72,50 @@ def _assert_one_instant(env, obs: torch.Tensor) -> None:
 
 
 def test_shipped_l3_clock_agrees_at_reset_and_every_step(l3_env):
-    env = l3_env
+    env, step = l3_env
     assert int(env.day_length) == 24
-    obs = env.reset()
-    _assert_one_instant(env, obs)
+    _assert_one_instant(env, env._get_observations())
     assert env.time_of_day == 0
-    for _ in range(30):  # crosses the day boundary
-        obs, *_ = env.step(_wait(env))
-        _assert_one_instant(env, obs)
+    for _ in range(30):
+        _assert_one_instant(env, step(_wait(env)).observations)
 
 
-def test_shipped_l3_second_episode_starts_at_hour_zero(l3_env):
-    """r2: the reset observation used to carry the previous episode's final hour."""
-    env = l3_env
-    env.reset()
-    for _ in range(29):
-        env.step(_wait(env))
-    obs = env.reset()
-    _assert_one_instant(env, obs)
-    assert _observed_hour(env, obs) == 0.0
+def _wait_ticks(parent, count):
+    with controlled_action_schedule(parent.runtime, parent.env, [("WAIT",) * parent.env.num_agents] * count):
+        for _ in range(count):
+            parent.population.step_population(parent.env)
 
 
-def _interact_at(env, affordance: str) -> tuple[dict, float]:
-    """INTERACT standing on `affordance` with full energy/mood; return (successes, money delta)."""
-    interact = next(i for i, action in enumerate(env.action_space.actions) if action.name == "INTERACT")
-    env.positions[0] = env.affordances[affordance].to(env.positions.dtype)
-    for meter in ("energy", "mood"):
-        env.meters[0, env.meter_name_to_index[meter]] = 1.0
-    money = env.meter_name_to_index["money"]
-    before = float(env.meters[0, money])
-    _obs, _reward, _done, info = env.step(torch.full((env.num_agents,), interact, dtype=torch.long, device=env.device))
-    return dict(info["successful_interactions"]), float(env.meters[0, money]) - before
+def test_shipped_l3_second_episode_starts_at_hour_zero():
+    parent = build_authored_parent(REPO / "configs/default_curriculum", tuple(f"clock-{i}" for i in range(8)), level_name=L3)
+    parent.enter()
+    _wait_ticks(parent, 5)
+    assert parent.env.time_of_day == 5
+    parent.complete()
+    parent.enter(batch=1)
+    assert parent.env.time_of_day == 0
+    _assert_one_instant(parent.env, parent.record.observation)
 
 
 def test_opening_hours_gate_the_hour_the_observation_shows(l3_env):
-    """WORK opens at hour 9. INTERACT taken when the observation reads hour 8 does nothing;
-    taken when it reads hour 9 it succeeds and pays: the gate is the observed hour."""
-    env = l3_env
-    obs = env.reset()
-    for _ in range(8):
-        obs, *_ = env.step(_wait(env))
-    assert _observed_hour(env, obs) == pytest.approx(8.0, abs=1e-3)
-    successes, paid = _interact_at(env, "WORK")
-    assert successes == {}
-    assert paid <= 0.0
-
-    obs = env.reset()
-    for _ in range(9):
-        obs, *_ = env.step(_wait(env))
-    assert _observed_hour(env, obs) == pytest.approx(9.0, abs=1e-3)
-    successes, paid = _interact_at(env, "WORK")
-    assert successes == {0: "WORK"}
-    assert paid > 0.0
+    """At hour eight WORK is refused. The next observed hour admits it and pays the worker."""
+    env, step = l3_env
+    walk_to_affordances(env, step, ("WORK",))
+    for _ in range((8 - env.time_of_day) % env.day_length):
+        step(_wait(env))
+    assert _observed_hour(env, env._get_observations()) == pytest.approx(8.0, abs=1e-3)
+    money = env.meter_name_to_index["money"]
+    before = float(env.meters[0, money])
+    interact = torch.tensor([env.action_ids["INTERACT"]], device=env.device)
+    assert not env.get_action_masks()[0, interact.item()]
+    with pytest.raises(ValueError, match="legal in the actual predecessor"):
+        step(interact)
+    assert float(env.meters[0, money]) == before and env.time_of_day == 8
+    assert _observed_hour(env, step(_wait(env)).observations) == pytest.approx(9.0, abs=1e-3)
+    assert env.get_action_masks()[0, interact.item()]
+    result = step(interact)
+    assert dict(result.info["successful_interactions"]) == {0: "WORK"}
+    assert float(env.meters[0, money]) > before
 
 
 _MM2 = {"kind": "minmax", "min": 0.0, "max": 2.0, "clip": True}
@@ -159,13 +153,18 @@ def expression_env(tmp_path):
         }
     }
     (config_dir / "variables.yaml").write_text(yaml.safe_dump(variables))
-    universe = UniverseCompiler().compile(config_dir, primary_level=PRIMARY_LEVEL_NAME)
-    return universe.create_environment(num_agents=2, level_name=PRIMARY_LEVEL_NAME, device="cpu")
+    path = config_dir / "levels" / PRIMARY_LEVEL_NAME / "training.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["training"]["population"]["size"] = 2
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    parent = build_authored_parent(config_dir, ("expression-0", "expression-1"), level_name=PRIMARY_LEVEL_NAME)
+    parent.enter()
+    return parent
 
 
 def test_episode_expression_publishes_its_evaluated_value_at_reset(expression_env):
-    env = expression_env
-    obs = env.reset()
+    env = expression_env.env
+    obs = expression_env.record.observation
     energy = env.meters[:, env.meter_name_to_index["energy"]]
     assert torch.equal(_registry(env, "e_energy"), energy * 2.0)
     assert float(energy[0]) != 0.0  # the declared literal (0.0) would be distinguishable
@@ -175,22 +174,22 @@ def test_episode_expression_publishes_its_evaluated_value_at_reset(expression_en
 
 
 def test_persistent_expression_does_not_leak_previous_episode(expression_env):
-    env = expression_env
-    env.reset()
+    env = expression_env.env
     for _ in range(5):
-        env.step(_wait(env))
+        _wait_ticks(expression_env, 1)
     assert _global(env, "g_persist_tick") == 5.0
-    obs = env.reset()
+    expression_env.complete()
+    expression_env.enter(batch=1)
+    obs = expression_env.record.observation
     assert _global(env, "g_persist_tick") == 0.0
     assert _variable_rows(env, obs)["g_persist_tick"][1] == 0.0
 
 
 def test_tick_lifetime_expression_tracks_the_clock(expression_env):
     """r1's `tick_mirror: tick + 1` read global_tick, one ahead of the registry tick."""
-    env = expression_env
-    env.reset()
+    env = expression_env.env
     assert _global(env, "tick_mirror") == 1.0
     for _ in range(3):
-        env.step(_wait(env))
+        _wait_ticks(expression_env, 1)
         assert _global(env, "tick") == float(env.global_tick)
         assert _global(env, "tick_mirror") == float(env.global_tick) + 1.0

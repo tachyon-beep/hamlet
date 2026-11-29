@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 import torch
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -42,7 +43,7 @@ def test_rect_boundary_masks_use_each_axis_own_extent() -> None:
         num_agents=3,
         device=torch.device("cpu"),
     )
-    env.reset()
+    start_manual_episode(env)
     # (0,0) top-left, (7,5) bottom-right corner of the 8×6 grid, (3,2) interior
     env.positions = torch.tensor([[0, 0], [7, 5], [3, 2]], dtype=env.positions.dtype, device=env.device)
     masks = env.get_action_masks()

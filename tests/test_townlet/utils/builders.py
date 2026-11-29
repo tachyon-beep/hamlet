@@ -24,6 +24,7 @@ from typing import Literal
 
 import torch
 
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.recording.data_structures import EpisodeMetadata, RecordedStep
 from townlet.substrate.grid2d import Grid2DSubstrate
@@ -479,11 +480,15 @@ def make_vectorized_env_from_pack(
     """Instantiate VectorizedHamletEnv from a compiled config pack."""
 
     universe = _compile_universe(config_dir, primary_level=level_name)
+    roster = WorldRosterDeclaration(tuple(f"builder-world-{i}" for i in range(num_agents)))
     return VectorizedHamletEnv.from_universe(
         universe,
         level_name=level_name,
         num_agents=num_agents,
         device=device,
+        world_roster=roster,
+        training_seed=universe.get_level(level_name).training.seed,
+        lane_world_ids=roster.world_ids,
     )
 
 

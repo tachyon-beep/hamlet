@@ -9,6 +9,7 @@ import pytest
 import torch
 
 from townlet.config.bac_options import ReplayOptions
+from townlet.exploration.rng_custody import process_rng_domain
 from townlet.training import historical_checkpoint as history
 from townlet.training.replay_contract import HistoricalLegalityUnavailable, ReplayRequest
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
@@ -143,7 +144,7 @@ def old_state(interior):
 
 
 def load_mode(owner, state, mode):
-    return api(owner, "load_for_mode")(state, requested_mode=mode)
+    return api(owner, "load_for_mode")(state, requested_mode=mode, lineage=None)
 
 
 def test_legacy_postterminal_sampling_and_strict5_inspection_remain_callable(monkeypatch):
@@ -155,7 +156,7 @@ def test_legacy_postterminal_sampling_and_strict5_inspection_remain_callable(mon
     equal((random.getstate(), np.random.get_state(), torch.get_rng_state()), rng)
     monkeypatch.setattr(random, "choices", lambda population, weights, k: [population[0]])
     monkeypatch.setattr(random, "randint", lambda lower, upper: 0)
-    batch = owner.sample_sequences(4, 3)
+    batch = owner.sample_sequences(4, 3, lineage=None)
     assert batch["mask"].tolist() == [[True, True, False]] * 4
     assert batch["observations"][:, :, 0].tolist() == [[30, 31, 32]] * 4
     equal(batch["next_observations"][0], before["episodes"][0]["next_observations"])
@@ -179,7 +180,7 @@ def test_legacy_input_and_serialized_tensors_are_owned(monkeypatch):
     equal(owner.serialize(), expected)
     monkeypatch.setattr(random, "choices", lambda population, weights, k: [population[0]])
     monkeypatch.setattr(random, "randint", lambda lower, upper: 0)
-    assert owner.sample_sequences(1, 2)["observations"][0, :, 0].tolist() == [0, 1]
+    assert owner.sample_sequences(1, 2, lineage=None)["observations"][0, :, 0].tolist() == [0, 1]
 
 
 def test_sixteen_short_episodes_do_not_crash():
@@ -193,11 +194,11 @@ def test_sixteen_short_episodes_do_not_crash():
         if mode == "fixed_full":
             assert not ready.ready and ready.sampleable_units == 0 and ready.reason == "window_unavailable"
             with pytest.raises(ValueError):
-                api(owner, "sample_batch")(asked)
+                api(owner, "sample_batch")(asked, lineage=None)
         else:
             assert ready.ready and ready.sampleable_units == 32
             allowed = {(10 * number,) for number in range(16)} | {(10 * number, 10 * number + 1) for number in range(16)}
-            batch = api(owner, "sample_batch")(asked)
+            batch = api(owner, "sample_batch")(asked, lineage=None)
             assert batch.observations.shape == (16, 3, 2)
             check_batch(batch, allowed, catalog(*inputs), "window_mean")
 
@@ -211,7 +212,7 @@ def test_capacity15_has_viable_two_step_windows(adapter):
     ready = api(owner, "readiness")(asked)
     assert ready.ready and ready.retained_transitions == 14 and ready.sampleable_units == 7
     allowed = {(10 * number, 10 * number + 1) for number in range(9, 16)}
-    batch = api(owner, "sample_batch")(asked)
+    batch = api(owner, "sample_batch")(asked, lineage=None)
     check_batch(batch, allowed, catalog(*inputs), "window_mean")
     assert len(set(batch.unit_ids.tolist())) < 16  # B>M necessarily repeats actual units.
     assert batch.sampling.mode == adapter and batch.sampling.population_size == 7
@@ -226,7 +227,7 @@ def test_capacity1_adaptive_retains_one_real_row():
     asked = request(policy, 4, 8, 1)
     ready = api(owner, "readiness")(asked)
     assert ready.ready and ready.retained_transitions == ready.sampleable_units == 1
-    batch = api(owner, "sample_batch")(asked)
+    batch = api(owner, "sample_batch")(asked, lineage=None)
     assert batch.observations.shape == (4, 8, 2)
     check_batch(batch, {(2,)}, catalog(source), "anchor_transition")
     state = owner.serialize()
@@ -271,7 +272,7 @@ def test_fragment_masks_stable_ids_and_current6_resume(objective):
     equal(target.serialize(), before)
     allowed = {(2,), (10,), (10, 11), (10, 11, 12)}
     expected = catalog(episode([0, 1, 2], True, False), episode([10, 11, 12], False, True))
-    batch = api(target, "sample_batch")(request(policy, 32, 3, 4))
+    batch = api(target, "sample_batch")(request(policy, 32, 3, 4), lineage=None)
     check_batch(batch, allowed, expected, objective)
     endpoints = {
         int(code): int(unit) for ep in before["episodes"] for code, unit in zip(ep["observations"][:, 0], ep["transition_ids"], strict=True)
@@ -299,7 +300,7 @@ def test_actual_sequence_proposals_and_receipt_weights(mode, adapter, sampling):
     np.random.seed(20261101)
     torch.manual_seed(20261101)
     try:
-        batch = api(owner, "sample_batch")(request(policy, 4096, 3, 8))
+        batch = api(owner, "sample_batch")(request(policy, 4096, 3, 8), lineage=None)
     finally:
         random.setstate(previous_rng[0])
         np.random.set_state(previous_rng[1])
@@ -343,18 +344,18 @@ def test_component_presence_and_unconstrained_adapter(monkeypatch):
     choices = iter([0, 1, 0, 1])
     monkeypatch.setattr(random, "choices", lambda population, weights, k: [population[next(choices)]])
     monkeypatch.setattr(random, "randint", lambda lower, upper: 0)
-    batch = api(owner, "sample_batch")(request(policy, 4, 2, 4))
+    batch = api(owner, "sample_batch")(request(policy, 4, 2, 4), lineage=None)
     check_batch(batch, {(0, 1), (10, 11)}, catalog(first, second), "anchor_transition")
     assert batch.rewards_extrinsic_present.tolist() == [[True, True], [False, False]] * 2
     assert batch.sampling.objective_unit == "anchor_transition"
     choices = iter([0])
-    all_present = api(owner, "sample_batch")(request(policy, 1, 2, 0))
+    all_present = api(owner, "sample_batch")(request(policy, 1, 2, 0), lineage=None)
     assert all_present.rewards_extrinsic_present.all()
     equal(all_present.rewards_extrinsic[0], first[0]["rewards_extrinsic"])
     unconstrained = qualified(10, policy, "unconstrained")
     unconstrained.store_episode(episode([20, 21], False, False)[0])
     choices = iter([0])
-    assert api(unconstrained, "sample_batch")(request(policy, 1, 2, 0)).next_action_masks.all()
+    assert api(unconstrained, "sample_batch")(request(policy, 1, 2, 0), lineage=None).next_action_masks.all()
     with pytest.raises(HistoricalLegalityUnavailable):
         owner.store_episode(episode([30], False, False)[0])
     legacy = SequentialReplayBuffer(10, DEVICE)
@@ -413,7 +414,7 @@ def test_sequence5_interior_terminal_archive_fidelity(tmp_path, monkeypatch):
     legacy.validate_serialized(state, expected_obs_dim=2)
     monkeypatch.setattr(random, "choices", lambda population, weights, k: [population[0]])
     monkeypatch.setattr(random, "randint", lambda lower, upper: 0)
-    assert legacy.sample_sequences(1, 3)["mask"].tolist() == [[True, True, False]]
+    assert legacy.sample_sequences(1, 3, lineage=None)["mask"].tolist() == [[True, True, False]]
     source = tmp_path / "original-sequential5.pt"
     torch.save(state, source)
     source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -439,15 +440,15 @@ def test_sequence5_interior_terminal_archive_fidelity(tmp_path, monkeypatch):
 def test_old5_auto_import_archives_instead_of_activating_rows():
     _, state = old_state(False)
     owner = SequentialReplayBuffer(10, DEVICE)
-    owner.load_from_serialized(state)
+    owner.load_from_serialized(state, lineage=None)
     assert owner.num_transitions == 0 and len(owner) == 0, "approved old5 import must archive and start fresh"
     assert owner.retained_transitions == 0
     equal(owner.historical_archives[0].original_state, state)
     with pytest.raises(ValueError):
-        owner.sample_sequences(1, 1)
+        owner.sample_sequences(1, 1, lineage=None)
     second = SequentialReplayBuffer(10, DEVICE)
     validated = second.validate_serialized(state, expected_obs_dim=2)
-    second.load_prepared(second.materialize_validated(validated))
+    second.load_prepared(second.materialize_validated(validated, lineage=None), lineage=None)
     assert second.num_transitions == 0 and second.retained_transitions == 0
     equal(second.historical_archives[0].original_state, state)
 
@@ -465,7 +466,7 @@ def test_old5_modes_fresh_readiness_and_current6_with_history_resume():
         load_mode(owner, old, "recorded_full_resume")
     equal(owner.serialize(), before)
     equal(old, frozen_old)
-    owner.load_from_serialized(old)
+    owner.load_from_serialized(old, lineage=None)
     assert owner.retained_transitions == owner.num_transitions == 0
     equal(owner.historical_archives[0].original_state, frozen_old)
     fresh = api(owner, "readiness")(request(policy, 4, 3, 1000))
@@ -473,7 +474,7 @@ def test_old5_modes_fresh_readiness_and_current6_with_history_resume():
     new = store(owner, [0, 1], True, False)
     warming = api(owner, "readiness")(request(policy, 1, 3, 1000))
     assert not warming.ready and warming.reason == "warmup" and warming.retained_transitions == 2
-    batch = api(owner, "sample_batch")(request(policy, 8, 3, 0))
+    batch = api(owner, "sample_batch")(request(policy, 8, 3, 0), lineage=None)
     check_batch(batch, {(0,), (0, 1)}, catalog(new), "anchor_transition")
     current = owner.serialize()
     target = qualified(10, policy, "captured")
@@ -481,7 +482,7 @@ def test_old5_modes_fresh_readiness_and_current6_with_history_resume():
     load_mode(target, current, "recorded_full_resume")
     equal(target.serialize(), current)
     second = qualified(10, policy, "captured")
-    second.load_from_serialized(target.serialize())
+    second.load_from_serialized(target.serialize(), lineage=None)
     equal(second.serialize(), current)
     assert second.retained_transitions == 2 and len(second.historical_archives) == 1
     with pytest.raises(ValueError):
@@ -554,7 +555,7 @@ def test_current6_restore_refuses_atomically(defect):
         damaged["replay_options"] = {**policy.model_dump(), "sequence_mode": None}
     frozen = copy.deepcopy(damaged)
     with pytest.raises(ValueError):
-        owner.load_from_serialized(damaged)
+        owner.load_from_serialized(damaged, lineage=None)
     equal(owner.serialize(), before)
     equal(damaged, frozen)
 
@@ -571,9 +572,9 @@ def test_archive_preparation_dedup_corruption_and_late_failure_are_atomic(monkey
     other_legacy = SequentialReplayBuffer(10, DEVICE)
     other_legacy.store_episode(episode([80, 81], False, False)[0])
     other = history.archive_standalone_replay(other_legacy.serialize())
-    candidate = api(owner, "prepare_archived_import")((standalone, other, standalone), expected_obs_dim=2)
+    candidate = api(owner, "prepare_archived_import")((standalone, other, standalone), expected_obs_dim=2, lineage=None)
     equal(owner.serialize(), before)
-    owner.load_prepared(candidate)
+    owner.load_prepared(candidate, lineage=None)
     assert owner.retained_transitions == 0 and len(owner.historical_archives) == 2
     assert {archive.source_digest for archive in owner.historical_archives} == {standalone.source_digest, other.source_digest}
     store(owner, [10], False, False)
@@ -581,7 +582,7 @@ def test_archive_preparation_dedup_corruption_and_late_failure_are_atomic(monkey
     damaged = copy.deepcopy(current)
     damaged["historical_archives"][0]["original_state"]["episodes"][0]["rewards"][0] += 1
     with pytest.raises(ValueError):
-        owner.load_from_serialized(damaged)
+        owner.load_from_serialized(damaged, lineage=None)
     equal(owner.serialize(), current)
     real_materialize = owner._materialize_serialized
 
@@ -591,7 +592,7 @@ def test_archive_preparation_dedup_corruption_and_late_failure_are_atomic(monkey
 
     monkeypatch.setattr(owner, "_materialize_serialized", fail_after_real_preparation)
     with pytest.raises(OSError, match="late sequence materialization"):
-        owner.load_from_serialized(current)
+        owner.load_from_serialized(current, lineage=None)
     equal(owner.serialize(), current)
 
 
@@ -628,7 +629,7 @@ def test_captured_outputs_detach_autograd_inputs():
     for name in ("observations", "next_observations", "rewards", "rewards_extrinsic"):
         data[name].requires_grad_()
     api(owner, "store_captured_episode")(data, next_action_masks=masks, legality_recorded=torch.ones(2, dtype=torch.bool))
-    batch = api(owner, "sample_batch")(request(policy, 1, 2, 0))
+    batch = api(owner, "sample_batch")(request(policy, 1, 2, 0), lineage=None)
     for name in ("observations", "next_observations", "rewards", "rewards_extrinsic"):
         assert not getattr(batch, name).requires_grad
         assert not owner.serialize()["episodes"][0][name].requires_grad
@@ -643,8 +644,8 @@ def test_legacy_import_second_save_relocation_preserves_archives_and_new_transpo
     second = second_producer.serialize()
     assert set(second) == OLD_KEYS and second["format_version"] == 5
     owner = SequentialReplayBuffer(10, DEVICE)
-    owner.load_from_serialized(first)
-    owner.load_from_serialized(second)
+    owner.load_from_serialized(first, lineage=None)
+    owner.load_from_serialized(second, lineage=None)
     initial = {archive.source_digest: history._record(archive) for archive in owner.historical_archives}
     assert len(initial) == 2
     assert {record["archived_row_count"] for record in initial.values()} == {2, 3}
@@ -664,7 +665,7 @@ def test_legacy_import_second_save_relocation_preserves_archives_and_new_transpo
     supplied = torch.load(artifact, weights_only=False)
     before_supplied = copy.deepcopy(supplied)
     restored = SequentialReplayBuffer(10, DEVICE)
-    restored.load_from_serialized(supplied)
+    restored.load_from_serialized(supplied, lineage=None)
     equal(supplied, before_supplied)
     actual = {archive.source_digest: history._record(archive) for archive in restored.historical_archives}
     assert set(actual) == set(initial), "second public save/load lost or relabeled original historical archive identities"
@@ -686,14 +687,14 @@ def test_legacy_import_second_save_relocation_preserves_archives_and_new_transpo
     monkeypatch.setattr(random, "randint", lambda lower, upper: 0)
     if new_legacy_rows:
         assert restored.num_transitions == 2 and len(restored) == 1
-        sampled = restored.sample_sequences(4, 2)
+        sampled = restored.sample_sequences(4, 2, lineage=None)
         assert sampled["observations"][:, :, 0].tolist() == [[80, 81]] * 4
         assert sampled["next_observations"][:, :, 0].tolist() == [[1080, 1081]] * 4
         assert sampled["mask"].all()
     else:
         assert restored.num_transitions == 0 and len(restored) == 0
         with pytest.raises(ValueError):
-            restored.sample_sequences(1, 1)
+            restored.sample_sequences(1, 1, lineage=None)
     for index, archive in enumerate(restored.historical_archives):
         record = initial[archive.source_digest]
         expected = record["original_state"]["episodes"][0]
@@ -711,18 +712,18 @@ def test_legacy_import_second_save_relocation_preserves_archives_and_new_transpo
         queried["observations"].fill_(-99)
     equal({archive.source_digest: history._record(archive) for archive in restored.historical_archives}, initial)
     another = SequentialReplayBuffer(10, DEVICE)
-    another.load_from_serialized(restored.serialize())
+    another.load_from_serialized(restored.serialize(), lineage=None)
     equal({archive.source_digest: history._record(archive) for archive in another.historical_archives}, initial)
     assert another.retained_transitions == 0 and another.num_transitions == restored.num_transitions
     if new_legacy_rows:
-        assert another.sample_sequences(1, 2)["observations"][0, :, 0].tolist() == [80, 81]
+        assert another.sample_sequences(1, 2, lineage=None)["observations"][0, :, 0].tolist() == [80, 81]
     assert hashlib.sha256(artifact.read_bytes()).hexdigest() == artifact_digest
 
 
 def inspection_state():
     _, old = old_state(False)
     owner = SequentialReplayBuffer(10, DEVICE)
-    owner.load_from_serialized(old)
+    owner.load_from_serialized(old, lineage=None)
     owner.store_episode(episode([80, 81], True, False)[0])
     state = owner.serialize()
     assert set(state) == {"inspection_kind", "inspection_version", "legacy_transport", "historical_archives"}
@@ -759,12 +760,12 @@ def test_inspection_corruption_refuses_before_populated_target_or_rng_mutation(p
     else:
         cursor[path[-1]] = value
     target, old = old_state(True)
-    target.load_from_serialized(old)
+    target.load_from_serialized(old, lineage=None)
     target.store_episode(episode([90, 91], False, False)[0])
     before, source = target.serialize(), copy.deepcopy(damaged)
     rng = (random.getstate(), np.random.get_state(), torch.get_rng_state().clone())
     with pytest.raises(ValueError):
-        target.load_from_serialized(damaged)
+        target.load_from_serialized(damaged, lineage=None)
     equal(target.serialize(), before)
     equal(damaged, source)
     equal((random.getstate(), np.random.get_state(), torch.get_rng_state()), rng)
@@ -774,20 +775,21 @@ def test_inspection_corruption_refuses_before_populated_target_or_rng_mutation(p
 def test_inspection_modes_preserve_new_rows_and_union_target_history(mode):
     state = inspection_state()
     target, old = old_state(True)
-    target.load_from_serialized(old)
+    target.load_from_serialized(old, lineage=None)
     target.store_episode(episode([90, 91], False, False)[0])
     before = target.serialize()
     validated = target.validate_serialized(state, expected_obs_dim=2)
     equal(target.serialize(), before)
-    target.load_prepared(target.materialize_validated(validated))
+    with process_rng_domain().hold_restore_membership(lineage=None):
+        target.load_prepared(target.materialize_validated(validated, lineage=None), lineage=None)
     load_mode(target, state, mode)
     assert len(target.historical_archives) == 2 and target.retained_transitions == 0 and target.num_transitions == 2
     assert target.action_dim is None and target.replay_options is None
-    assert target.sample_sequences(1, 2)["observations"][0, :, 0].tolist() == [80, 81]
+    assert target.sample_sequences(1, 2, lineage=None)["observations"][0, :, 0].tolist() == [80, 81]
     empty = copy.deepcopy(state)
     empty["historical_archives"] = []
     plain = SequentialReplayBuffer(10, DEVICE)
-    plain.load_from_serialized(empty)
+    plain.load_from_serialized(empty, lineage=None)
     assert not plain.historical_archives and set(plain.serialize()) == OLD_KEYS and plain.num_transitions == 2
 
 
@@ -804,7 +806,7 @@ def test_inspection_full_resume_configured_downgrade_and_late_failure_refuse_ato
     store(captured, [10], True, False)
     captured_before = captured.serialize()
     with pytest.raises(ValueError):
-        captured.load_from_serialized(state)
+        captured.load_from_serialized(state, lineage=None)
     equal(captured.serialize(), captured_before)
     materialize = target._materialize_serialized
 
@@ -814,6 +816,6 @@ def test_inspection_full_resume_configured_downgrade_and_late_failure_refuse_ato
 
     monkeypatch.setattr(target, "_materialize_serialized", fail_after_preparation)
     with pytest.raises(OSError, match="late inspection preparation"):
-        target.load_from_serialized(state)
+        target.load_from_serialized(state, lineage=None)
     equal(target.serialize(), before)
     equal(state, source)

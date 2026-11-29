@@ -269,7 +269,7 @@ class TestSerializationFormatVersion6:
             beta_annealing=False,
             device=CPU,
         )
-        buffer2.load_from_serialized(state)
+        buffer2.load_from_serialized(state, lineage=None)
 
         assert buffer2.size_current == 5
         restored = buffer2.serialize()
@@ -318,7 +318,7 @@ class TestLegacyFormatRejection:
         }
 
         with pytest.raises(ValueError, match="supported format_version values are 4, 5 and 6"):
-            buffer.load_from_serialized(old_format)
+            buffer.load_from_serialized(old_format, lineage=None)
 
     def test_load_format_version_1_raises_error(self):
         """Loading format_version 1 should raise ValueError."""
@@ -350,7 +350,7 @@ class TestLegacyFormatRejection:
         }
 
         with pytest.raises(ValueError, match="supported format_version values are 4, 5 and 6"):
-            buffer.load_from_serialized(legacy_format)
+            buffer.load_from_serialized(legacy_format, lineage=None)
 
     def test_load_missing_format_version_raises_error(self):
         """Loading state without format_version should raise ValueError."""
@@ -381,7 +381,7 @@ class TestLegacyFormatRejection:
         }
 
         with pytest.raises(ValueError, match="supported format_version values are 4, 5 and 6"):
-            buffer.load_from_serialized(old_format)
+            buffer.load_from_serialized(old_format, lineage=None)
 
 
 class TestClearAndStatsWithComponents:

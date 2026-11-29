@@ -13,6 +13,47 @@ Architecture: Three fundamental action types
 """
 
 import torch
+import yaml
+
+from townlet.environment.vectorized_env import WorldReceiptIssuer
+from townlet.exploration.scoped_curiosity import CuriosityBank
+from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
+
+
+def _start_physical_session(env):
+    owner = object()
+    issuer = WorldReceiptIssuer(owner=owner)
+    policy = env.universe.effective_run.exploration
+    descriptor = WorldCuriosityDescriptor.from_policy(
+        policy,
+        world_ids=env.world_ids,
+        observation_dim=env.observation_dim,
+        action_dim=env.action_dim,
+        training_seed=env._world_seed,
+    )
+    bank = CuriosityBank(
+        policy=policy,
+        descriptor=descriptor,
+        device=env.device,
+        validate_accepted_episode=env.validate_accepted_episode,
+        issuer_factory=lambda bank_owner: WorldReceiptIssuer(owner=bank_owner),
+        report_allocation=lambda estimate: None,
+    )
+    role_owners = dict.fromkeys(
+        ("population", "curriculum", "exploration", "network", "optimizer", "scheduler", "replay", "selection"), owner
+    )
+    role_owners["curiosity"] = bank
+    authority = env.bind_boundary_authority(owner=owner, role_owners=role_owners)
+    session = env.bind_manual_execution(population_owner=owner)
+    release = env.install_boundary_release(authority.bootstrap(first_batch_episode=0))
+    reset = env.reset(reservation=env.prepare_episode(batch_episode=0, release=release))
+    accepted = reset.accepted
+    env.activate_episode(
+        accepted=accepted,
+        population_receipt=issuer.issue(kind="activation", payload={"accepted": accepted}),
+        curiosity_receipt=bank.begin_episode(accepted=accepted),
+    )
+    return session, accepted
 
 
 def _passive_rate(env, name: str) -> float:
@@ -22,26 +63,29 @@ def _passive_rate(env, name: str) -> float:
     return rate
 
 
+def _movement_action(env):
+    legal = env.get_action_masks()[0]
+    moving = env._movement_deltas.ne(0).any(dim=1)
+    return int(torch.where(legal & moving)[0][0])
+
+
 class TestMovementCosts:
     """Test that movement actions apply base_move_depletion from bars.yaml."""
 
     def test_movement_applies_base_move_depletion(self, cpu_env_factory):
         """Movement actions should apply base_move_depletion from bars.yaml."""
         env = cpu_env_factory()
-        obs = env.reset()
+        session, accepted = _start_physical_session(env)
 
         # Get initial energy level
         initial_energy = env.meters[0, 0].item()
         base_depletion = _passive_rate(env, "energy")
         move_cost = next(bar.depletion.move for bar in env.bars_config.meters if bar.name == "energy")
 
-        # Execute UP action (movement) - UP is typically index 0
-        action_labels = env.get_action_label_names()
-        up_action = next(idx for idx, label in action_labels.items() if label == "UP")
-        actions = torch.tensor([up_action], device=env.device)
+        actions = torch.tensor([_movement_action(env)], device=env.device)
 
         # One step includes: base_depletion + movement cost
-        obs, rewards, dones, info = env.step(actions)
+        session.step(accepted=accepted, actions=actions, depletion_multiplier=1.0)
 
         expected_energy = initial_energy - (base_depletion + move_cost)
         actual_energy = env.meters[0, 0].item()
@@ -53,15 +97,13 @@ class TestMovementCosts:
     def test_movement_costs_per_meter_from_bars(self, cpu_env_factory):
         """Only energy should have movement cost; other meters should not."""
         env = cpu_env_factory()
-        env.reset()
+        session, accepted = _start_physical_session(env)
 
         # Get initial meter state
         initial_meters = env.meters.clone()
 
-        # Execute UP action
-        up_action = next(idx for idx, label in env.get_action_label_names().items() if label == "UP")
-        actions = torch.tensor([up_action], device=env.device)
-        env.step(actions)
+        actions = torch.tensor([_movement_action(env)], device=env.device)
+        session.step(accepted=accepted, actions=actions, depletion_multiplier=1.0)
 
         # Calculate meter changes
         meter_deltas = initial_meters - env.meters
@@ -79,10 +121,26 @@ class TestMovementCosts:
 class TestInteractionCosts:
     """Test that INTERACT action applies base_interaction_cost from bars.yaml."""
 
-    def test_interact_applies_base_interaction_cost(self, cpu_env_factory):
+    def test_interact_applies_base_interaction_cost(self, cpu_env_factory, temp_config_pack):
         """INTERACT action should apply base_interaction_cost from bars.yaml."""
-        env = cpu_env_factory()
-        obs = env.reset()
+        affordances_path = temp_config_pack / "levels/L0_test/affordances.yaml"
+        payload = yaml.safe_load(affordances_path.read_text())
+        # Open, zero-cost venues isolate the configured bar charge.
+        for venue in payload["affordances"]["affordances"]:
+            venue["costs"] = {}
+            venue["opening_hours"] = {"enabled": False}
+            venue["interactions"] = {phase: [] for phase in venue["interactions"]}
+        affordances_path.write_text(yaml.safe_dump(payload))
+        env = cpu_env_factory(config_dir=temp_config_pack, level_name="L0_test")
+        session, accepted = _start_physical_session(env)
+        target = min(env.affordances.values(), key=lambda point: int((env.positions[0] - point).abs().sum()))
+        distance = int((env.positions[0] - target).abs().sum())
+        for _ in range(distance):
+            successor_distances = (env.positions[0] + env._movement_deltas - target).abs().sum(dim=1)
+            legal_moves = env.get_action_masks()[0] & (successor_distances < (env.positions[0] - target).abs().sum())
+            action = torch.where(legal_moves)[0][:1]
+            assert action.numel() == 1
+            session.step(accepted=accepted, actions=action, depletion_multiplier=1.0)
 
         # Get initial energy level
         initial_energy = env.meters[0, 0].item()
@@ -91,10 +149,11 @@ class TestInteractionCosts:
 
         # Execute INTERACT action - typically index 4 in Grid2D
         interact_action = env.action_ids["INTERACT"]
+        assert env.get_action_masks()[0, interact_action]
         actions = torch.tensor([interact_action], device=env.device)
 
         # One step includes: base_depletion + interaction cost
-        obs, rewards, dones, info = env.step(actions)
+        session.step(accepted=accepted, actions=actions, depletion_multiplier=1.0)
 
         expected_energy = initial_energy - (base_depletion + interaction_cost)
         actual_energy = env.meters[0, 0].item()
@@ -110,7 +169,7 @@ class TestWaitActionIsolation:
     def test_wait_only_pays_base_depletion(self, cpu_env_factory):
         """WAIT action should NOT apply any movement or interaction costs."""
         env = cpu_env_factory()
-        obs = env.reset()
+        session, accepted = _start_physical_session(env)
 
         # Get initial energy level
         initial_energy = env.meters[0, 0].item()
@@ -120,7 +179,7 @@ class TestWaitActionIsolation:
         actions = torch.tensor([wait_action], device=env.device)
 
         # One step includes: only base_depletion (no action costs)
-        obs, rewards, dones, info = env.step(actions)
+        session.step(accepted=accepted, actions=actions, depletion_multiplier=1.0)
 
         base_depletion = _passive_rate(env, "energy")
         move_cost = next(bar.depletion.move for bar in env.bars_config.meters if bar.name == "energy")
@@ -139,17 +198,18 @@ class TestWaitActionIsolation:
         env = cpu_env_factory()
 
         # Test WAIT
-        env.reset()
+        session, accepted = _start_physical_session(env)
         initial_energy_wait = env.meters[0, 0].item()
         wait_action = next(idx for idx, label in env.get_action_label_names().items() if label == "WAIT")
-        env.step(torch.tensor([wait_action], device=env.device))
+        session.step(accepted=accepted, actions=torch.tensor([wait_action], device=env.device), depletion_multiplier=1.0)
         wait_energy_cost = initial_energy_wait - env.meters[0, 0].item()
 
-        # Test UP (movement)
-        env.reset()
+        # Compare movement in a second independently initialized episode.
+        env = cpu_env_factory()
+        session, accepted = _start_physical_session(env)
         initial_energy_move = env.meters[0, 0].item()
-        up_action = next(idx for idx, label in env.get_action_label_names().items() if label == "UP")
-        env.step(torch.tensor([up_action], device=env.device))
+        actions = torch.tensor([_movement_action(env)], device=env.device)
+        session.step(accepted=accepted, actions=actions, depletion_multiplier=1.0)
         move_energy_cost = initial_energy_move - env.meters[0, 0].item()
 
         # Movement should cost more than WAIT when WAIT has no movement delta.

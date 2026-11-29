@@ -7,9 +7,9 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 
+from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.agent.network_factory import NetworkFactory
 from townlet.config.brain_config import FeedforwardConfig
-from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.training.replay_buffer import ReplayBuffer
 from townlet.training.state import RewardTensor
 from townlet.universe.compiler import UniverseCompiler
@@ -22,27 +22,23 @@ def test_l1_compact_vertical_trace() -> None:
         primary_level="L1_full_observability",
         use_cache=False,
     )
-    env = VectorizedHamletEnv(
-        universe=universe,
-        level_name="L1_full_observability",
-        num_agents=2,
-        device=device,
-    )
-
-    observations = env.reset()
-    next_observations, rewards, dones, _ = env.step(torch.zeros(env.num_agents, dtype=torch.long))
+    env = create_world_environment(universe, level="L1_full_observability", worlds=("a", "b"), device=device)
+    observations, step = start_manual_episode(env)
+    actions = torch.full((env.num_agents,), env.action_ids["WAIT"], dtype=torch.long)
+    result = step(actions)
+    next_observations, rewards, dones = result.observations, result.rewards, result.dones
     assert observations.shape == next_observations.shape == (env.num_agents, 118)
     assert env.token_spec.total_dims == env.observation_dim == 118
 
     replay = ReplayBuffer(capacity=4, device=device)
     replay.push(
         observations,
-        torch.zeros(env.num_agents, dtype=torch.long),
+        actions,
         RewardTensor.from_dac(rewards),
         next_observations,
         dones,
     )
-    batch = replay.sample(batch_size=2)
+    batch = replay.sample(batch_size=2, lineage=None)
     assert batch["observations"].shape == (2, 118)
 
     flat = NetworkFactory.build_feedforward(

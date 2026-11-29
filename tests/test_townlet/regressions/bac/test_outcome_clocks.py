@@ -1,6 +1,5 @@
 """C07 owned envelopes: real authored lanes, explicit identity, event-owned clocks."""
 
-import copy
 import importlib
 import importlib.util
 from dataclasses import FrozenInstanceError, replace
@@ -11,14 +10,12 @@ import yaml
 
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
     UNEQUAL_ENDINGS,
-    build_authored_population,
+    build_authored_parent,
     controlled_action_schedule,
     copy_authored_config,
     observe_environment_steps,
 )
-from townlet.config.bac_options import RNDOptions
 from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 from townlet.training.replay_contract import ReplayRequest
 
 CLOCKS = (
@@ -33,17 +30,38 @@ CLOCKS = (
 WORLDS = ("world-cedar", "world-elm")  # Explicit caller-owned world-instance names.
 
 
-def _population(tmp_path, *, learning=False):
-    config = copy_authored_config(tmp_path / "pack", lifespan=10, num_agents=2)
-    if learning:
-        path = config / "levels/L0_test/training.yaml"
-        data = yaml.safe_load(path.read_text())
-        training = data["training"]
+def _population(tmp_path, *, worlds=WORLDS, overflow=None, predictor_batch=None, warmup=True):
+    config = copy_authored_config(tmp_path / "pack", lifespan=10, num_agents=len(worlds))
+    path = config / "levels/L0_test/training.yaml"
+    drive_path = path.with_name("drive.yaml")
+    data, drive = yaml.safe_load(path.read_text()), yaml.safe_load(drive_path.read_text())
+    training = data["training"]
+    if predictor_batch is None:
+        drive["drive"]["intrinsic"]["strategy"] = "none"
+    else:
+        training["bac_options"] = {"provider_parameter_source": "drive"}
+        drive["drive"]["intrinsic"]["rnd_config"] = {"predictor_batch_size": predictor_batch}
+    if overflow is not None:
+        training["bac_options"]["rnd"] = {
+            "service_mode": "paced_fifo",
+            "max_updates_per_tick": 1,
+            "max_pending_rows": 1,
+            "overflow_policy": overflow,
+        }
         training["replay_buffer"].update(batch_size=2, min_size=10)
         training["training_loop"]["train_frequency"] = 2
         training["q_learning"]["target_update_frequency"] = 2
-        path.write_text(yaml.safe_dump(data, sort_keys=False))
-    pop = build_authored_population(config, num_agents=2, exploration=EpsilonGreedyExploration(0.0, 1.0, 0.0))
+        brain_path = config / "brain.yaml"
+        brain = yaml.safe_load(brain_path.read_text())
+        brain["optimizer"]["schedule"] = {"type": "step_decay", "step_size": 1, "gamma": 0.5}
+        brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    parent = build_authored_parent(config, worlds)
+    parent.enter(batch=6)
+    pop = parent.population
+    if not warmup:
+        return parent
     # Run real fixture/physics/replay prerequisites BEFORE any missing-feature assertion.
     with controlled_action_schedule(pop.exploration, pop.env, UNEQUAL_ENDINGS):
         states = [pop.step_population(pop.env) for _ in UNEQUAL_ENDINGS]
@@ -51,7 +69,8 @@ def _population(tmp_path, *, learning=False):
     assert sum(len(state.info["episode_completions"]) for state in states) == 2
     assert [item.reason for item in pop.episode_completions] == ["authored_terminal"] * 2
     assert pop.replay_buffer.retained_transitions == 7
-    return pop
+    parent.complete()
+    return parent
 
 
 def _owned_api(pop):
@@ -69,12 +88,6 @@ def _owned_api(pop):
 
 def _clocks(pop):
     return tuple(getattr(pop.clock_ledger, name) for name in CLOCKS)
-
-
-def _begin(pop, *, batch, worlds, sequences):
-    pop.bind_episode_worlds(world_ids=worlds, world_episode_seqs=sequences)
-    pop.begin_batch_episode(index=batch, planned_horizon=10)
-    pop.reset()  # The helper's initial empty reset is outside the measured episodes.
 
 
 def _entropy(values):
@@ -112,14 +125,17 @@ def _unchanged(event, expected):
 
 @pytest.mark.parametrize("reverse", [False, True])
 def test_lengths2_5_owned_events_and_clock_units(tmp_path, reverse):
-    pop = _population(tmp_path)
+    worlds = tuple(reversed(WORLDS)) if reverse else WORLDS
+    parent = _population(tmp_path, worlds=worlds)
+    pop = parent.population
     outcome_type = _owned_api(pop)
     schedule = tuple(tuple(reversed(row)) if reverse else row for row in UNEQUAL_ENDINGS)
-    worlds = tuple(reversed(WORLDS)) if reverse else WORLDS
     retained = []
-    for batch, declared in ((9, {WORLDS[0]: 17, WORLDS[1]: 83}), (42, {WORLDS[0]: 18, WORLDS[1]: 84})):
+    for batch in (7, 8):
         before = _clocks(pop)
-        _begin(pop, batch=batch, worlds=worlds, sequences=tuple(declared[world] for world in worlds))
+        parent.enter(batch)
+        declared = dict(zip(worlds, parent.record.accepted.world_episode_seqs, strict=True))
+        assert set(declared.values()) == {batch - 5}
         for event, frozen in retained:
             _unchanged(event, frozen)
         totals = torch.zeros((2, 4), dtype=torch.float64)
@@ -157,12 +173,12 @@ def test_lengths2_5_owned_events_and_clock_units(tmp_path, reverse):
         assert len(published) == 2
         assert pop.total_steps == pop.clock_ledger.vector_ticks
         assert tuple(now - old for now, old in zip(_clocks(pop), before)) == (5, 7, 0, 0, 0, 0, 0)
-        pop.commit_episode_outcomes(tuple(published))
+        assert all(pop.flush_episode(lane, "checkpoint") is None for lane in range(2))
+        parent.complete()
         committed = _clocks(pop)
         assert committed[3] == before[3] + 1  # Batch commitment is distinct from two lane events.
         pop.commit_episode_outcomes(tuple(reversed(published)))
         assert _clocks(pop) == committed
-        assert all(pop.flush_episode(lane, "checkpoint") is None for lane in range(2))
         with pytest.raises(FrozenInstanceError):
             published[0].reward_total = -999.0
         with pytest.raises(FrozenInstanceError):
@@ -171,9 +187,10 @@ def test_lengths2_5_owned_events_and_clock_units(tmp_path, reverse):
 
 @pytest.mark.parametrize("reason", ["cap", "budget", "shutdown", "checkpoint"])
 def test_external_cuts_keep_owned_reason_and_nonterminal_successor(tmp_path, reason):
-    pop = _population(tmp_path)
+    parent = _population(tmp_path)
+    pop = parent.population
     _owned_api(pop)
-    _begin(pop, batch=31, worlds=WORLDS, sequences=(107, 204))
+    parent.enter(7)
     with controlled_action_schedule(pop.exploration, pop.env, (("WAIT", "WAIT"),) * 2):
         pop.step_population(pop.env)
         state = pop.step_population(pop.env)
@@ -188,7 +205,8 @@ def test_external_cuts_keep_owned_reason_and_nonterminal_successor(tmp_path, rea
     assert all(event.outcome.reason == reason for event in pop.completed_outcomes)
     # Sampling all real rows independently checks that flush did not forge done=True.
     batch = pop.replay_buffer.sample_batch(
-        ReplayRequest(pop.replay_buffer.retained_transitions, 1, 0, "uniform_without_replacement", "feedforward", "transition")
+        ReplayRequest(pop.replay_buffer.retained_transitions, 1, 0, "uniform_without_replacement", "feedforward", "transition"),
+        lineage=None,
     )
     assert batch.dones.sum().item() == 2  # Only the two prerequisite authored deaths.
     for lane in range(2):
@@ -196,14 +214,15 @@ def test_external_cuts_keep_owned_reason_and_nonterminal_successor(tmp_path, rea
         assert matching.any()
         assert (batch.next_action_masks[matching] == state.info["successor_action_masks"][lane]).all()
     frozen = [(event, _snapshot(event)) for event in pop.completed_outcomes]
-    pop.commit_episode_outcomes(pop.completed_outcomes)
-    _begin(pop, batch=91, worlds=WORLDS, sequences=(108, 205))
+    parent.complete()
+    parent.enter(8)
     for event, expected in frozen:
         _unchanged(event, expected)
 
 
 def test_owned_binding_requires_concrete_fresh_caller_identity(tmp_path):
-    pop = _population(tmp_path)
+    parent = _population(tmp_path)
+    pop = parent.population
     outcome_type = _owned_api(pop)
     before = _clocks(pop)
     with pytest.raises((ValueError, RuntimeError)):
@@ -220,7 +239,7 @@ def test_owned_binding_requires_concrete_fresh_caller_identity(tmp_path):
         with pytest.raises((TypeError, ValueError)):
             pop.bind_episode_worlds(world_ids=ids, world_episode_seqs=sequences)
         assert _clocks(pop) == before
-    _begin(pop, batch=3, worlds=WORLDS, sequences=(7, 80))
+    parent.enter(7)
     with controlled_action_schedule(pop.exploration, pop.env, (("WAIT", "WAIT"),)):
         pop.step_population(pop.env)
     for lane in range(2):
@@ -230,66 +249,72 @@ def test_owned_binding_requires_concrete_fresh_caller_identity(tmp_path):
     for changes in ({"world_id": None}, {"world_id": ""}, {"world_episode_seq": None}, {"world_episode_seq": True}):
         with pytest.raises((TypeError, ValueError)):
             replace(event, **changes)
-    pop.commit_episode_outcomes(pop.completed_outcomes)
+    parent.complete()
     with pytest.raises((ValueError, RuntimeError)):
         pop.begin_batch_episode(index=4, planned_horizon=10)  # No implicit world sequence from batch/tick/row.
 
 
+@pytest.mark.parametrize("damage", ("roster_order", "cursor"))
+def test_bound_identity_must_match_the_physical_reservation(tmp_path, damage):
+    parent = _population(tmp_path)
+    pop = parent.population
+    reservation = parent.env.prepare_episode(batch_episode=7, release=parent.release)
+    worlds, sequences = reservation.world_ids, reservation.world_episode_seqs
+    if damage == "roster_order":
+        worlds = tuple(reversed(worlds))
+    else:
+        sequences = (sequences[0] + 1, *sequences[1:])
+    before = _clocks(pop)
+    pop.bind_episode_worlds(world_ids=worlds, world_episode_seqs=sequences)
+    pop.begin_batch_episode(index=7, planned_horizon=10)
+    with pytest.raises(ValueError, match="reservation must match"):
+        pop.reset(reservation=reservation, retired_world_ids=())
+    assert _clocks(pop) == before
+    assert parent.env.world_phase == "released-completed"
+
+
 @pytest.mark.parametrize("overflow", ["service_before_admit", "drop_newest"])
 def test_receipts_and_unequal_train_target_lr_clocks(tmp_path, monkeypatch, overflow):
-    pop = _population(tmp_path, learning=True)
+    parent = _population(tmp_path, overflow=overflow, predictor_batch=1)
+    pop = parent.population
     _owned_api(pop)
-    adaptive = AdaptiveIntrinsicExploration(
-        obs_dim=pop.env.observation_dim, rnd_training_batch_size=1, rnd_learning_rate=1e-3, device=pop.device
-    )
-    rnd = adaptive.rnd
-    rnd.configure_service(RNDOptions(service_mode="paced_fifo", max_updates_per_tick=1, max_pending_rows=1, overflow_policy=overflow))
-    pop.exploration = adaptive
-    pop.env.set_exploration_module(adaptive)
-    pop.sync_exploration_metrics()
-    pop.scheduler = torch.optim.lr_scheduler.StepLR(pop.optimizer, step_size=1, gamma=0.5)
     initial_lr = pop.optimizer.param_groups[0]["lr"]
-    initial_predictor = copy.deepcopy(rnd.predictor_network.state_dict())
-    receipts, attempts, updates, targets, completions = [], [], [], [], []
-    service, learn = rnd.admit_and_service, pop._learn
-    optimizer_step, target_load = pop.optimizer.step, pop.target_network.load_state_dict
-    adaptive_end = adaptive.update_on_episode_end
+    initial = _shared_native(parent)
+    initial_predictor = initial["rnd_state"]["predictor_network"]
+    receipts, attempts, updates, targets = [], [], [], []
+    service, learn = parent.runtime.admit_and_service, pop._learn
+    target_load = pop.target_network.load_state_dict
 
-    def service_spy(observations, *, vector_tick):
-        receipt = service(observations, vector_tick=vector_tick)
-        receipts.append((observations.detach().clone(), vector_tick, receipt))
-        return receipt
+    def service_spy(*, context, stamp, accepted):
+        result = service(context=context, stamp=stamp, accepted=accepted)
+        assert len(result) == 1
+        receipts.append((context.predecessor[context.active_on_entry], context.vector_tick, result[0]))
+        return result
 
     def learn_spy():
         attempts.append(pop.total_steps)
         return learn()
 
-    def optimizer_spy(*args, **kwargs):
-        result = optimizer_step(*args, **kwargs)
+    def optimizer_spy(_optimizer, _args, _kwargs):
         updates.append(pop.total_steps)
-        return result
 
     def target_spy(*args, **kwargs):
         result = target_load(*args, **kwargs)
         targets.append(pop.total_steps)
         return result
 
-    def completion_spy(*, survival_time):
-        completions.append(survival_time)
-        return adaptive_end(survival_time=survival_time)
-
-    monkeypatch.setattr(rnd, "admit_and_service", service_spy)
+    monkeypatch.setattr(parent.runtime, "admit_and_service", service_spy)
     monkeypatch.setattr(pop, "_learn", learn_spy)
-    monkeypatch.setattr(pop.optimizer, "step", optimizer_spy)
+    optimizer_hook = pop.optimizer.register_step_post_hook(optimizer_spy)
     monkeypatch.setattr(pop.target_network, "load_state_dict", target_spy)
-    monkeypatch.setattr(adaptive, "update_on_episode_end", completion_spy)
     before = _clocks(pop)
-    _begin(pop, batch=57, worlds=WORLDS, sequences=(300, 701))
+    parent.enter(7)
     predecessors = []
-    with controlled_action_schedule(adaptive, pop.env, UNEQUAL_ENDINGS):
+    with controlled_action_schedule(pop.exploration, pop.env, UNEQUAL_ENDINGS):
         for row in UNEQUAL_ENDINGS:
             predecessors.append(pop.current_obs[~pop.env.dones].clone())
             pop.step_population(pop.env)
+    optimizer_hook.remove()
     assert len(receipts) == 5, "POP must consume the real configured row-service receipt on each vector tick"
     assert all(torch.equal(rows, expected) for (rows, _, _), expected in zip(receipts, predecessors))
     assert [tick for _, tick, _ in receipts] == list(range(6, 11))  # Accepted step's vector tick.
@@ -302,26 +327,31 @@ def test_receipts_and_unequal_train_target_lr_clocks(tmp_path, monkeypatch, over
         sum(r.dropped_rows for r in actual),
     )
     assert delta[4] == 7
-    assert sum(r.consumed_rows for r in actual) + delta[6] + actual[-1].pending_rows == 7
+    starting_pending = len(initial["rnd_state"]["predictor_service"]["pending_observations"])
+    assert sum(r.consumed_rows for r in actual) + delta[6] + actual[-1].pending_rows == starting_pending + 7
     if overflow == "service_before_admit":
-        assert sum(r.overflow_optimizer_updates for r in actual) > 0
+        assert sum(r.mandatory_service_updates for r in actual) > 0
     else:
         assert delta[6] > 0
-    assert any(not torch.equal(value, initial_predictor[key]) for key, value in rnd.predictor_network.state_dict().items())
+    current = _shared_native(parent)
+    assert any(not torch.equal(value, initial_predictor[key]) for key, value in current["rnd_state"]["predictor_network"].items())
     assert attempts == [6, 8, 10] and updates == [8, 10] and targets == [10]
     assert pop.training_step_counter == 2
     assert pop.scheduler.last_epoch == 2
     assert pop.optimizer.param_groups[0]["lr"] == pytest.approx(initial_lr * 0.25)
-    assert completions == [2, 5]
-    pop.commit_episode_outcomes(pop.completed_outcomes)
+    assert sorted(event.outcome.survival_time for event in pop.completed_outcomes) == [2, 5]
+    parent.complete()
     pop.commit_episode_outcomes(pop.completed_outcomes)
     assert pop.clock_ledger.completed_batch_episodes == before[3] + 1
-    assert completions == [2, 5] and adaptive.survival_history == [2, 5]
+    assert _shared_native(parent)["survival_history"] == initial["survival_history"] + [2, 5]
 
 
-def test_legacy_direct_predictor_still_services_one_minibatch(tmp_path):
-    pop = _population(tmp_path)
-    adaptive = AdaptiveIntrinsicExploration(obs_dim=pop.env.observation_dim, rnd_training_batch_size=1, device=pop.device)
+def test_direct_predictor_services_one_minibatch(tmp_path):
+    parent = _population(tmp_path)
+    pop = parent.population
+    adaptive = AdaptiveIntrinsicExploration(
+        obs_dim=pop.env.observation_dim, rnd_training_batch_size=1, device=pop.device, rng=None, service_clock_unit="vector_tick"
+    )
     rnd = adaptive.rnd
     rnd.obs_buffer.extend(row.detach().cpu().clone() for row in pop.current_obs)
     rnd.update_predictor()
@@ -329,8 +359,9 @@ def test_legacy_direct_predictor_still_services_one_minibatch(tmp_path):
     assert torch.equal(rnd.obs_buffer[0], pop.current_obs[1].cpu())
 
 
-def _cut_owned(pop, *, batch=71):
-    _begin(pop, batch=batch, worlds=WORLDS, sequences=(501, 907))
+def _cut_owned(parent):
+    pop = parent.population
+    parent.enter(7)
     with controlled_action_schedule(pop.exploration, pop.env, (("WAIT", "WAIT"),) * 2):
         pop.step_population(pop.env)
         pop.step_population(pop.env)
@@ -343,9 +374,10 @@ def _cut_owned(pop, *, batch=71):
 @pytest.mark.parametrize("field", ["final_observation", "final_meters", "reward_total"])
 @pytest.mark.parametrize("already_committed", [False, True])
 def test_exposed_event_mutation_cannot_rewrite_publication_authority(tmp_path, field, already_committed):
-    pop = _population(tmp_path)
+    parent = _population(tmp_path)
+    pop = parent.population
     _owned_api(pop)
-    returned = _cut_owned(pop)
+    returned = _cut_owned(parent)
     originals = tuple(replace(event) for event in returned)
     expected = _snapshot(originals[0])
     before = _clocks(pop)
@@ -369,101 +401,94 @@ def test_exposed_event_mutation_cannot_rewrite_publication_authority(tmp_path, f
 
 
 @pytest.mark.parametrize("partial", [False, True])
-def test_delayed_partial_commit_survives_reset_and_reordered_replay(tmp_path, partial):
-    pop = _population(tmp_path)
-    _owned_api(pop)
-    adaptive = AdaptiveIntrinsicExploration(obs_dim=pop.env.observation_dim, rnd_training_batch_size=128, device=pop.device)
-    pop.exploration = adaptive
-    pop.env.set_exploration_module(adaptive)
-    pop.sync_exploration_metrics()
-    originals = tuple(replace(event) for event in _cut_owned(pop))
+def test_partial_commit_then_closed_boundary_and_reordered_replay(tmp_path, partial):
+    parent = _population(tmp_path, predictor_batch=128)
+    pop = parent.population
+    originals = tuple(replace(event) for event in _cut_owned(parent))
     before = _clocks(pop)
     if partial:
         pop.commit_episode_outcomes(originals[:1])
     assert pop.clock_ledger.completed_batch_episodes == before[3]
-    assert adaptive.survival_history == [2, 2]
-    _begin(pop, batch=82, worlds=tuple(reversed(WORLDS)), sequences=(908, 502))
+    assert _shared_native(parent)["survival_history"] == [2, 5]
+    # A fresh physical reset needs the completed BANK and parent release.
+    with pytest.raises((RuntimeError, ValueError)):
+        parent.env.prepare_episode(batch_episode=8, release=parent.release)
+    parent.complete()
+    assert _shared_native(parent)["survival_history"] == [2, 5, 2, 2]
+    parent.enter(8)
     assert pop.completed_outcomes == ()
-    pop.commit_episode_outcomes(originals[1:] if partial else originals)
     pop.commit_episode_outcomes(tuple(reversed(originals)))
     assert pop.clock_ledger.completed_batch_episodes == before[3] + 1
-    assert adaptive.survival_history == [2, 2]  # Commitment/reset never replays adaptive death.
     changed_old = replace(originals[0], reward_total=originals[0].reward_total + 1.0)
     unchanged = _clocks(pop)
     with pytest.raises(ValueError, match="content"):
         pop.commit_episode_outcomes((changed_old,))
     assert _clocks(pop) == unchanged
-    with controlled_action_schedule(adaptive, pop.env, (("WAIT", "WAIT"),)):
+    with controlled_action_schedule(pop.exploration, pop.env, (("WAIT", "WAIT"),)):
         pop.step_population(pop.env)
     for lane in range(2):
         pop.flush_episode(lane, "cap")
-    pop.commit_episode_outcomes(pop.completed_outcomes)
+    parent.complete()
     assert pop.clock_ledger.completed_batch_episodes == before[3] + 2
-    assert adaptive.survival_history == [2, 2, 1, 1]
+    assert _shared_native(parent)["survival_history"] == [2, 5, 2, 2, 1, 1]
 
 
-def test_duplicate_begin_ordinary_reset_and_historical_ledger_accessor(tmp_path):
-    pop = _population(tmp_path)
-    _owned_api(pop)
-    originals = tuple(replace(event) for event in _cut_owned(pop))
-    pop.commit_episode_outcomes(originals)
+def test_duplicate_begin_owned_reset_and_held_ledger_reading(tmp_path):
+    parent = _population(tmp_path)
+    pop = parent.population
+    originals = tuple(replace(event) for event in _cut_owned(parent))
+    parent.complete()
     old_reading = pop.clock_ledger
-    pop.reset()  # Accepted ordinary reset must retain the legacy DTO-only API.
+    parent.enter(8)
     with controlled_action_schedule(pop.exploration, pop.env, (("WAIT", "WAIT"),)):
         pop.step_population(pop.env)
     for lane in range(2):
         assert pop.flush_episode(lane, "cap").survival_time == 1
-    assert pop.completed_outcomes == ()
+    assert len(pop.completed_outcomes) == 2
     assert pop.clock_ledger.vector_ticks == old_reading.vector_ticks + 1
-    assert old_reading.vector_ticks == 7  # Held immutable reading did not advance.
-    pop.bind_episode_worlds(world_ids=WORLDS, world_episode_seqs=(502, 908))
+    assert old_reading.vector_ticks == 7
+    parent.complete()
+    reservation = pop.env.prepare_episode(batch_episode=9, release=parent.release)
+    pop.bind_episode_worlds(world_ids=reservation.world_ids, world_episode_seqs=reservation.world_episode_seqs)
     before = _clocks(pop)
     with pytest.raises(ValueError, match="reused"):
-        pop.begin_batch_episode(index=71, planned_horizon=10)
-    assert _clocks(pop) == before
+        pop.begin_batch_episode(index=7, planned_horizon=10)
     pop.commit_episode_outcomes(tuple(reversed(originals)))
-    checkpoint = pop.get_checkpoint_state()
-    pop.load_checkpoint_state(checkpoint)
-    with pytest.raises(RuntimeError, match="ledger"):
-        _ = pop.clock_ledger  # Historical payload has no complete ledger; unknown units are not zeros.
+    assert _clocks(pop) == before
 
 
-def test_population_unconfigured_predictor_counts_short_tail_and_real_updates(tmp_path, monkeypatch):
-    pop = _population(tmp_path)
-    _owned_api(pop)
-    adaptive = AdaptiveIntrinsicExploration(obs_dim=pop.env.observation_dim, rnd_training_batch_size=3, device=pop.device)
-    rnd = adaptive.rnd
-    pop.exploration = adaptive
-    pop.env.set_exploration_module(adaptive)
-    pop.sync_exploration_metrics()
-    readings = []
-    counters = rnd.predictor_service_counters
-    initial = copy.deepcopy(rnd.predictor_network.state_dict())
+def _shared_native(parent):
+    return parent.runtime.diagnostic_state()["bank"]["shared_backend"]["native"]
 
-    def read_counters():
-        reading = counters()
-        readings.append(reading)
-        return reading
 
-    def bounded_service(*args, **kwargs):
-        pytest.fail("The unconfigured POP path must retain its direct one-minibatch service")
-
-    monkeypatch.setattr(rnd, "predictor_service_counters", read_counters)
-    monkeypatch.setattr(rnd, "admit_and_service", bounded_service)
-    _begin(pop, batch=63, worlds=WORLDS, sequences=(601, 1009))
+def test_population_occupancy_service_counts_short_tail_and_real_updates(tmp_path, monkeypatch):
+    parent = _population(tmp_path, predictor_batch=3, warmup=False)
+    pop = parent.population
+    initial = _shared_native(parent)["rnd_state"]["predictor_network"]
     before = _clocks(pop)
+    receipts = []
+    service = parent.runtime.admit_and_service
+
+    def observe(**kwargs):
+        result = service(**kwargs)
+        receipts.append(result)
+        return result
+
+    monkeypatch.setattr(parent.runtime, "admit_and_service", observe)
     expected = ((1, 2, 0, 0, 2, 0, 0), (2, 4, 0, 0, 4, 1, 0), (3, 6, 0, 0, 6, 2, 0))
-    with controlled_action_schedule(adaptive, pop.env, (("WAIT", "WAIT"),) * 3):
-        for tick in range(3):
+    with controlled_action_schedule(pop.exploration, pop.env, (("WAIT", "WAIT"),) * 3):
+        for index, clocks in enumerate(expected):
             pop.step_population(pop.env)
-            assert tuple(now - old for now, old in zip(_clocks(pop), before)) == expected[tick]
-    assert len(readings) == 6  # Pure before/after view brackets append plus actual direct service.
-    assert [reading.optimizer_updates for reading in readings] == [0, 0, 0, 1, 1, 2]
-    assert [reading.pending_rows for reading in readings] == [0, 2, 2, 1, 1, 0]
-    assert any(not torch.equal(value, initial[key]) for key, value in rnd.predictor_network.state_dict().items())
+            assert tuple(now - old for now, old in zip(_clocks(pop), before)) == clocks
+            (receipt,) = receipts[index]
+            assert receipt.pending_rows == (2, 1, 0)[index]
+            assert receipt.consumed_rows == (0, 3, 3)[index]
+    trained = _shared_native(parent)["rnd_state"]["predictor_network"]
+    assert any(not torch.equal(value, initial[key]) for key, value in trained.items())
     for lane in range(2):
         pop.flush_episode(lane, "cap")
-    assert adaptive.survival_history == [3, 3]
+    parent.complete()
+    assert _shared_native(parent)["survival_history"] == [3, 3]
 
 
 def _singleton_population(tmp_path):
@@ -485,13 +510,14 @@ def _singleton_population(tmp_path):
     data = yaml.safe_load(path.read_text())
     data["training"]["enabled_actions"]["custom"] = []
     path.write_text(yaml.safe_dump(data, sort_keys=False))
-    pop = build_authored_population(config, num_agents=1, exploration=EpsilonGreedyExploration(0.0, 1.0, 0.0))
+    parent = build_authored_parent(config, ("world-singleton-orchid",))
+    parent.enter(29)
+    pop = parent.population
     assert pop.action_dim == pop.env.action_dim == 1, "Singleton fixture prerequisite: actual emitted action width must be1"
     assert set(pop.env.action_ids) == {"WAIT"}, "Singleton fixture prerequisite: actual vocabulary must contain only WAIT"
     masks = pop.env.get_action_masks()
     assert masks.shape == (1, 1) and masks.all(), "Singleton fixture prerequisite: actual WAIT successor geometry must be legal"
     _owned_api(pop)
-    _begin(pop, batch=29, worlds=("world-singleton-orchid",), sequences=(1501,))
     return pop
 
 

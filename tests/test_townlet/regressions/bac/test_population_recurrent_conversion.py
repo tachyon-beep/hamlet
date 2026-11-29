@@ -145,3 +145,36 @@ def test_inspection_conversion_preserves_archives_without_training_historical_ro
     equal(source_replay.serialize(), captured)
     target.bind()
     assert target.env.world_phase == "fresh-bound"
+
+
+def test_raw_uncaptured_replay_refuses_ordinary_training_binding(recurrent_packs):
+    """Unrecorded transitions require explicit archiving before a learner can bind."""
+    uniform, prioritized = recurrent_packs
+    source = make_parent(uniform)
+    source.enter()
+    for _ in range(2):
+        source.population.step_population(source.env)
+    source.complete()
+    storage = source.population.replay_buffer
+    current = storage.serialize()["episodes"][0]
+    old = SequentialReplayBuffer(storage.capacity, storage.device)
+    fields = (
+        "observations",
+        "actions",
+        "rewards",
+        "next_observations",
+        "dones",
+        "rewards_extrinsic",
+        "rewards_intrinsic",
+        "rewards_shaping",
+    )
+    old.store_episode({key: current[key] for key in fields if current[key] is not None})
+    before = copy.deepcopy(old.serialize())
+    assert before["format_version"] == 5 and before["num_transitions"] > 0
+    receiver = make_parent(prioritized)
+    receiver.population.replay_buffer = old
+    with pytest.raises(ValueError, match="format_version"):
+        receiver.population._bind_training()
+    assert receiver.population.replay_buffer is old
+    assert receiver.boundary is None
+    equal(old.serialize(), before)

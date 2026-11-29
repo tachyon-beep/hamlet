@@ -163,3 +163,97 @@ def test_plain_tensor_instance_override_is_refused_without_running_callback(meth
             owner.validate_payload(payload)
     assert calls == []
     assert torch.equal(torch.get_rng_state(), before)
+
+
+def _run_native_setter_fault(pack, directory, cut):
+    from unittest.mock import patch
+
+    from townlet.config.world_roster import WorldRosterDeclaration
+    from townlet.demo.runner import DemoRunner
+    from townlet.training.native_rng import NativeRNGState
+
+    kwargs = dict(
+        config_dir=pack,
+        db_path=directory / "run.db",
+        checkpoint_dir=directory / "checkpoints",
+        world_roster=WorldRosterDeclaration(("fault-a", "fault-b")),
+        level_name="L0_0_minimal",
+        max_episodes=1,
+    )
+    with DemoRunner(**kwargs) as source:
+        source.run()
+    assert (directory / "checkpoints/checkpoint_ep00001.pt").is_file()
+
+    original_install = NativeRNGState.install
+    original_python = random.setstate
+    original_torch = torch.set_rng_state
+    writes = []
+    fault = RuntimeError("injected native RNG setter failure after write")
+
+    def python_setter(state):
+        original_python(state)
+        assert random.getstate() == state
+        writes.append("python")
+        if cut == "python":
+            raise fault
+
+    def torch_setter(state):
+        original_torch(state)
+        assert torch.equal(torch.get_rng_state(), state)
+        writes.append("torch")
+        raise fault
+
+    def install(owner, **arguments):
+        with patch.object(random, "setstate", python_setter), patch.object(torch, "set_rng_state", torch_setter):
+            return original_install(owner, **arguments)
+
+    domain = process_rng_domain()
+    assert not domain.status()[2]
+    with patch.object(NativeRNGState, "install", install), DemoRunner(**kwargs) as receiver:
+        with pytest.raises(RuntimeError) as failed:
+            receiver.run()
+        chain = failed.value
+        while chain is not None and chain is not fault:
+            chain = chain.__cause__
+        assert chain is fault
+        assert receiver.boundary_release is None
+    assert writes == (["python"] if cut == "python" else ["python", "torch"])
+    assert domain.status()[2]
+    with pytest.raises(RuntimeError, match="poisoned") as refused:
+        with domain.admission(lineage=None):
+            pytest.fail("A poisoned RNG domain admitted new work")
+    assert refused.value.__cause__ is fault
+
+
+@pytest.mark.parametrize("cut", ["python", "torch"])
+def test_native_restore_setter_failure_quarantines_real_receiver(tmp_path, cut):
+    import multiprocessing
+    import shutil
+    from pathlib import Path
+
+    import yaml
+
+    pack = tmp_path / "pack"
+    shutil.copytree(
+        Path(__file__).resolve().parents[4] / "configs/test/bac_remediation/feedforward", pack, ignore=shutil.ignore_patterns(".compiled")
+    )
+    path = pack / "levels/L0_0_minimal/training.yaml"
+    document = yaml.safe_load(path.read_text())
+    training = document["training"]
+    training["population"]["size"] = 2
+    training["replay_buffer"].update(capacity=64, batch_size=2, min_size=2)
+    training["training_loop"].update(max_episodes=1, max_steps_per_episode=3, train_frequency=1)
+    training["training_loop"]["checkpointing"]["interval"] = 1
+    training["bac_options"]["curiosity_scope"] = {"scope": "shared", "seed_policy": "legacy_shared_v1"}
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    before = process_rng_domain().status()
+    child = multiprocessing.get_context("spawn").Process(target=_run_native_setter_fault, args=(pack, tmp_path / "run", cut))
+    child.start()
+    try:
+        child.join(timeout=120)
+        assert child.exitcode == 0
+    finally:
+        if child.is_alive():
+            child.kill()
+            child.join()
+    assert process_rng_domain().status() == before

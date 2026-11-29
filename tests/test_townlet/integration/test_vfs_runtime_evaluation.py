@@ -7,6 +7,7 @@ from unittest.mock import patch
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs.evaluator import VFSEvaluator
 
@@ -20,15 +21,10 @@ def test_vfs_expressions_evaluated_at_runtime():
     compiled = compiler.compile(config_dir, primary_level="L0_effects", use_cache=False)
 
     # Create environment
-    env = compiled.create_environment(
-        num_agents=4,
-        level_name="L0_effects",
-        device=torch.device("cpu"),
-    )
+    env, step = start_vector_action_episode(compiled, level="L0_effects", worlds=("a", "b", "c", "d"))
 
     # Exercise: Step environment
-    env.reset()
-    obs, rewards, dones, info = env.step(torch.zeros(4, dtype=torch.long))
+    step(torch.full((4,), env.action_ids["WAIT"]))
 
     # Verify: VFS variables should be in registry and updated
     # (day_count should increment each step if expression is "day_count + 1")
@@ -64,16 +60,11 @@ def test_mark_and_sweep_evaluates_unexposed_authored_expressions(tmp_path):
 
     with patch.object(VFSEvaluator, "evaluate_global_profile", track_evaluation):
         # Create environment
-        env = compiled.create_environment(
-            num_agents=4,
-            level_name="L0_effects",
-            device=torch.device("cpu"),
-        )
+        env, step = start_vector_action_episode(compiled, level="L0_effects", worlds=("a", "b", "c", "d"))
 
         # Exercise: Step environment
-        env.reset()
         evaluated_vars.clear()  # Clear any evaluation from reset
-        env.step(torch.zeros(4, dtype=torch.long))
+        step(torch.full((4,), env.action_ids["WAIT"]))
 
     assert compiled.vfs_evaluation_marks is not None
     assert compiled.vfs_evaluation_marks["global"] == {"day_count"}
@@ -95,15 +86,10 @@ def test_vfs_expression_dependency_chain():
     compiled = compiler.compile(config_dir, primary_level="L0_deps", use_cache=False)
 
     # Create environment
-    env = compiled.create_environment(
-        num_agents=4,
-        level_name="L0_deps",
-        device=torch.device("cpu"),
-    )
+    env, step = start_vector_action_episode(compiled, level="L0_deps", worlds=("a", "b", "c", "d"))
 
     # Exercise: Reset and step environment
-    env.reset()
-    obs, rewards, dones, info = env.step(torch.zeros(4, dtype=torch.long))
+    step(torch.full((4,), env.action_ids["WAIT"]))
 
     # Verify: Registry exists and has variables
     assert hasattr(env, "vfs_registry")
@@ -123,63 +109,39 @@ def test_vfs_expression_dependency_chain():
     assert torch.all(c_value == 30.0), f"Expected c=30.0, got {c_value}"
 
 
-def test_vfs_expressions_access_bars():
-    """VFS expressions should be able to read bar values.
-
-    Tests:
-    - VFS variable depends on bar.energy
-    - Bar values change during step
-    - VFS expression reflects updated bar values
-    """
-    # Setup: Use config with VFS var that reads bar.energy
-    config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "vfs_bar_access"
-
-    compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_bars", use_cache=False)
-
-    # Create environment
-    env = compiled.create_environment(
-        num_agents=4,
-        level_name="L0_bars",
-        device=torch.device("cpu"),
-    )
-
-    # Exercise: Reset environment
-    env.reset()
-
-    # Verify registry exists
-    assert hasattr(env, "vfs_registry")
-    assert "low_energy_flag" in env.vfs_registry._storage, "Variable 'low_energy_flag' not found in registry"
-
-    # Test 1: Set energy to high value (0.8 > 0.3)
-    # Manually set bars (simulating high energy)
-    energy_idx = env.meter_name_to_index["energy"]
-    env.meters[:, energy_idx] = torch.tensor([0.8, 0.8, 0.8, 0.8], device=env.device)
-    env.step(torch.zeros(4, dtype=torch.long))
-
-    # Verify: low_energy_flag should be False (energy > 0.3)
-    low_energy_flag = env.vfs_registry._storage["low_energy_flag"]
-    assert low_energy_flag.dtype == torch.bool, f"Expected bool type, got {low_energy_flag.dtype}"
-    # low_energy_flag is agent-scoped (hamlet-d970ef83f0 / token-obs unit 3 Task 5b — a
-    # bar.energy-derived expression is inherently per-agent, so the variable is declared
-    # agent scope, not global). [num_agents] is the DECLARED shape here, not a bypass.
-    # low_energy_flag = bar.energy < 0.3 -> [0.8, 0.8, 0.8, 0.8] < 0.3 -> [False, False, False, False]
-    assert low_energy_flag.shape == (4,), f"Expected shape [4], got {low_energy_flag.shape}"
-    assert torch.all(~low_energy_flag), f"Expected all False when energy=0.8, got {low_energy_flag}"
-
-    # Test 2: Set energy to low value (0.2 < 0.3)
-    env.meters[:, energy_idx] = torch.tensor([0.2, 0.2, 0.2, 0.2], device=env.device)
-    env.step(torch.zeros(4, dtype=torch.long))
-
-    # Verify: low_energy_flag should be True (energy < 0.3)
-    low_energy_flag = env.vfs_registry._storage["low_energy_flag"]
-    assert torch.all(low_energy_flag), f"Expected all True when energy=0.2, got {low_energy_flag}"
-
-    # Test 3: Mixed energy values
-    env.meters[:, energy_idx] = torch.tensor([0.1, 0.5, 0.2, 0.9], device=env.device)
-    env.step(torch.zeros(4, dtype=torch.long))
-
-    # Verify: low_energy_flag should match per-agent energy levels
-    low_energy_flag = env.vfs_registry._storage["low_energy_flag"]
-    expected = torch.tensor([True, False, True, False])  # [0.1<0.3, 0.5<0.3, 0.2<0.3, 0.9<0.3]
-    assert torch.equal(low_energy_flag, expected), f"Expected {expected} when energy=[0.1,0.5,0.2,0.9], got {low_energy_flag}"
+def test_vfs_expressions_access_bars(tmp_path):
+    """Authored actions set different energy values in four worlds; the expression follows each successor."""
+    pack = tmp_path / "bars"
+    shutil.copytree("configs/test/vfs_bar_access", pack, ignore=shutil.ignore_patterns(".compiled"))
+    path = pack / "actions.yaml"
+    doc = yaml.safe_load(path.read_text())
+    for name, value in (("ENERGIZE", 0.8), ("DEPLETE", 0.2)):
+        doc["actions"]["custom_actions"].append(
+            dict(
+                name=name,
+                description="Set the acting world's energy",
+                enabled_by_default=True,
+                writes=[
+                    dict(
+                        variable_id="bar.energy",
+                        expression=str(value),
+                        condition=None,
+                        composition="overwrite",
+                        phase="apply_action_effects",
+                        priority=0,
+                        clamp=None,
+                        telemetry_label="set_energy",
+                    )
+                ],
+            )
+        )
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    compiled = UniverseCompiler().compile(pack, primary_level="L0_bars", use_cache=False)
+    env, step = start_vector_action_episode(compiled, level="L0_bars", worlds=("a", "b", "c", "d"))
+    high, low = env.action_ids["ENERGIZE"], env.action_ids["DEPLETE"]
+    for actions in ((high,) * 4, (low,) * 4, (low, high, low, high)):
+        step(torch.tensor(actions))
+        flags = env.vfs_registry.get("low_energy_flag", reader="engine")
+        assert flags.dtype == torch.bool and flags.shape == (4,)
+        assert flags.tolist() == [action == low for action in actions]
+        assert torch.equal(flags, env.meters[:, env.meter_name_to_index["energy"]] < 0.3)

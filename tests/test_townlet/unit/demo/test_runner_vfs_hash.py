@@ -1,149 +1,85 @@
-"""Tests for VFS hash handling in demo checkpoint resume."""
+"""VFS identity and digest checks on completed demo checkpoints."""
 
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import torch
 
+from tests.test_townlet.integration.test_live_inference_checkpoint_identity import LEVEL, _copy_pack, _make_server
+from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.demo import live_inference
+from townlet.demo import runner as runner_module
 from townlet.demo.runner import DemoRunner
-from townlet.training.checkpoint_utils import (
-    CHECKPOINT_FORMAT_VERSION,
-    DEMO_CHECKPOINT_KEYS,
-    attach_universe_metadata,
-    persist_checkpoint_digest,
-)
-from townlet.universe.compiled import CompiledUniverse
+from townlet.training import checkpoint_utils
+from townlet.training.checkpoint_utils import assert_checkpoint_identity, persist_checkpoint_digest
 
 
-def _write_mismatched_checkpoint(
-    checkpoint_dir: Path,
-    universe: CompiledUniverse,
-    *,
-    write_digest: bool = True,
-) -> Path:
-    checkpoint_dir.mkdir(parents=True, exist_ok=True)
-    checkpoint_path = checkpoint_dir / "checkpoint_ep00012.pt"
-    checkpoint = {key: None for key in DEMO_CHECKPOINT_KEYS}
-    checkpoint.update(
-        {
-            "version": CHECKPOINT_FORMAT_VERSION,
-            "episode": 12,
-            "timestamp": 1.0,
-            "substrate_metadata": {"position_dim": 2, "substrate_type": "Grid2DSubstrate"},
-            "population_state": {},
-            "curriculum_state": {},
-            "affordance_layout": {},
-            "agent_ids": ["agent_0"],
-            "epsilon": 0.25,
-            "training_config": {},
-            "config_dir": "configs/test/model_config",
-        }
-    )
-    attach_universe_metadata(checkpoint, universe)
-    checkpoint["vfs_hash"] = "deadbeef" * 8
-    torch.save(checkpoint, checkpoint_path)
-    if write_digest:
-        persist_checkpoint_digest(checkpoint_path)
-    return checkpoint_path
+@pytest.fixture
+def completed_runner(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    pack = _copy_pack(tmp_path, "pack")
+    with DemoRunner(
+        config_dir=pack,
+        db_path=tmp_path / "run.db",
+        checkpoint_dir=tmp_path / "checkpoints",
+        max_episodes=7,
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
+        level_name=LEVEL,
+    ) as runner:
+        runner.run()
+        yield runner, runner.checkpoint_dir / "checkpoint_ep00007.pt"
 
 
-def _initialize_checkpoint_components(runner: DemoRunner) -> None:
-    # These tests stop at the VFS/digest gate, before any component API is used.
-    runner.env = object()  # type: ignore[assignment]
-    runner.population = object()  # type: ignore[assignment]
-    runner.curriculum = object()  # type: ignore[assignment]
-
-
-def test_runner_rejects_checkpoint_vfs_hash_mismatch(tmp_path: Path) -> None:
-    """Resuming across a VFS ABI change should fail loudly."""
-    checkpoint_dir = tmp_path / "checkpoints"
-    runner = DemoRunner(
-        config_dir=Path("configs/test/model_config"),
-        db_path=tmp_path / "test.db",
-        checkpoint_dir=checkpoint_dir,
-        max_episodes=1,
-        level_name="L0_test",
-    )
-    _initialize_checkpoint_components(runner)
-    _write_mismatched_checkpoint(checkpoint_dir, runner.compiled)
-
-    try:
-        try:
-            runner.load_checkpoint()
-        except ValueError as exc:
-            assert "vfs_hash mismatch" in str(exc)
-            assert "--force-new-vfs" in str(exc)
-        else:
-            raise AssertionError("Expected VFS hash mismatch to reject checkpoint resume")
-    finally:
-        runner._cleanup()
-
-
-def test_runner_force_new_vfs_branches_without_loading_checkpoint(tmp_path: Path) -> None:
-    """The explicit override should start fresh instead of loading incompatible state."""
-    checkpoint_dir = tmp_path / "checkpoints"
-    runner = DemoRunner(
-        config_dir=Path("configs/test/model_config"),
-        db_path=tmp_path / "test.db",
-        checkpoint_dir=checkpoint_dir,
-        max_episodes=1,
-        level_name="L0_test",
-        force_new_vfs=True,
-    )
-    _initialize_checkpoint_components(runner)
-    _write_mismatched_checkpoint(checkpoint_dir, runner.compiled)
-
-    try:
+@pytest.mark.parametrize("force", [False, True])
+def test_runner_checkpoint_vfs_hash_mismatch(completed_runner, force):
+    runner, path = completed_runner
+    payload = torch.load(path, map_location="cpu", weights_only=False)
+    payload["vfs_hash"] = "deadbeef" * 8
+    torch.save(payload, path)
+    persist_checkpoint_digest(path)
+    runner.force_new_vfs = force
+    episode = runner.current_episode
+    if force:
         assert runner.load_checkpoint() is None
-        assert runner.current_episode == 0
-    finally:
-        runner._cleanup()
+    else:
+        with pytest.raises(ValueError, match="vfs_hash mismatch.*--force-new-vfs"):
+            runner.load_checkpoint()
+    assert runner.current_episode == episode
 
 
-def test_both_checkpoint_consumers_call_the_shared_identity_guard() -> None:
-    """WS-1 task 5: `assert_checkpoint_identity` is the single insertion point.
+@pytest.mark.asyncio
+async def test_both_checkpoint_consumers_call_the_shared_identity_guard(completed_runner):
+    runner, path = completed_runner
+    server = _make_server(runner.config_dir, path.parent)
+    for consumer in (runner_module, live_inference):
+        assert consumer.assert_checkpoint_identity is assert_checkpoint_identity
+        with patch.object(consumer, "assert_checkpoint_identity", wraps=assert_checkpoint_identity) as guard:
+            if consumer is runner_module:
+                with DemoRunner(
+                    config_dir=runner.config_dir,
+                    db_path=path.parent.parent / "resume.db",
+                    checkpoint_dir=path.parent,
+                    max_episodes=7,
+                    world_roster=runner.world_roster,
+                    level_name=LEVEL,
+                ) as receiver:
+                    receiver.run()
+                    assert receiver.current_episode == 7
+                    universe = receiver.compiled
+            else:
+                assert await server._check_and_load_checkpoint()
+                universe = server.compiled_universe
+            guard.assert_called_once()
+            checkpoint, compiled = guard.call_args.args
+            assert checkpoint["episode"] == 7 and compiled is universe
+            assert guard.call_args.kwargs == {"force_new_vfs": False}
 
-    The claim "a check added there is enforced on both paths" is only true while
-    both consumers actually route through it and neither keeps a hand-rolled copy
-    of the chain. Source-level pin so a drive-by 'optimization' on either path
-    fails here by name.
-    """
-    import inspect
 
-    from townlet.demo import live_inference
-
-    runner_src = inspect.getsource(DemoRunner.load_checkpoint)
-    serving_src = inspect.getsource(live_inference.LiveInferenceServer._check_and_load_checkpoint)
-
-    assert "assert_checkpoint_identity(" in runner_src, "DemoRunner.load_checkpoint no longer routes through the shared identity guard"
-    assert "assert_checkpoint_identity(" in serving_src, "the serving path no longer routes through the shared identity guard"
-
-    # No second hand-rolled copy of the chain on either path — the piecemeal
-    # checks must be called only inside assert_checkpoint_identity itself.
-    for name, source in (("DemoRunner.load_checkpoint", runner_src), ("LiveInferenceServer._check_and_load_checkpoint", serving_src)):
-        for piecemeal in ("assert_checkpoint_vfs_hash(", "assert_checkpoint_dimensions(", "assert_checkpoint_pack_hashes("):
-            assert piecemeal not in source, f"{name} hand-rolls {piecemeal}...) instead of the shared guard"
-
-    # H8: the named regression shape. `if self.compiled_universe is not None:` around the
-    # guard is the silent skip this unit exists to delete — None must RAISE, not skip.
-    assert "if self.compiled_universe is not None" not in serving_src, "the serving path reintroduced the silent skip (plan §3 H8)"
-
-
-def test_runner_requires_checkpoint_digest_before_pickle_load(tmp_path: Path) -> None:
-    """Demo checkpoint resume must verify a sidecar digest before unsafe pickle loading."""
-    checkpoint_dir = tmp_path / "checkpoints"
-    runner = DemoRunner(
-        config_dir=Path("configs/test/model_config"),
-        db_path=tmp_path / "test.db",
-        checkpoint_dir=checkpoint_dir,
-        max_episodes=1,
-        level_name="L0_test",
-    )
-    _initialize_checkpoint_components(runner)
-    _write_mismatched_checkpoint(checkpoint_dir, runner.compiled, write_digest=False)
-
-    try:
+def test_runner_requires_checkpoint_digest_before_pickle_load(completed_runner):
+    runner, path = completed_runner
+    Path(str(path) + ".sha256").unlink()
+    with patch.object(checkpoint_utils, "safe_torch_load") as loader:
         with pytest.raises(FileNotFoundError, match="Missing checksum file"):
             runner.load_checkpoint()
-    finally:
-        runner._cleanup()
+        loader.assert_not_called()

@@ -15,9 +15,10 @@ import yaml
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
 from tests.test_townlet.regressions.fixtures.episode_lanes import LEVEL_NAME, action_ids, copy_authored_config
+from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.curriculum.static import StaticCurriculum
 from townlet.demo.runner import DemoRunner, build_curriculum
 from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 from townlet.population.vectorized import VectorizedPopulation
 
 
@@ -45,11 +46,16 @@ def run_lane_runner(
         drive["drive"]["modifiers"]["energy_crisis"]["ranges"][1]["multiplier"] = 0.5
         drive["drive"]["shaping"][0]["max_distance"] = 100.0
         drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    else:
+        drive_path = config / "levels" / LEVEL_NAME / "drive.yaml"
+        drive = yaml.safe_load(drive_path.read_text())
+        drive["drive"]["intrinsic"]["strategy"] = "none"
+        drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     ticks: list[dict] = []
     curricula: list[tuple[torch.Tensor, torch.Tensor]] = []
     original_reset = VectorizedPopulation.reset
     original_step = VectorizedHamletEnv.step
-    original_curriculum = VectorizedPopulation.update_curriculum_tracker
+    original_curriculum = StaticCurriculum.commit_prepared_episode_outcomes
     episode = -1
     runtime_loop_cfg = None
 
@@ -58,9 +64,9 @@ def run_lane_runner(
         runtime_loop_cfg = training_config.training_loop
         return build_curriculum(training_config, *args, **kwargs)
 
-    def reset(population: VectorizedPopulation) -> None:
+    def reset(population: VectorizedPopulation, *, reservation, retired_world_ids):
         nonlocal episode
-        original_reset(population)
+        result = original_reset(population, reservation=reservation, retired_world_ids=retired_world_ids)
         episode += 1
         env = population.env
         if cap is not None:
@@ -88,10 +94,11 @@ def run_lane_runner(
             return selected
 
         population.exploration.select_actions = select
+        return result
 
-    def step(env: VectorizedHamletEnv, actions: torch.Tensor, depletion_multiplier: float = 1.0):
+    def step(env: VectorizedHamletEnv, actions: torch.Tensor, depletion_multiplier: float = 1.0, *, vector_step):
         active = (~env.dones).clone()
-        result = original_step(env, actions, depletion_multiplier)
+        result = original_step(env, actions, depletion_multiplier, vector_step=vector_step)
         observations, rewards, dones, info = result
         ticks.append(
             {
@@ -110,28 +117,25 @@ def run_lane_runner(
         )
         return result
 
-    def curriculum(population, survival_times, dones):
-        curricula.append((survival_times.detach().cpu().clone(), dones.detach().cpu().clone()))
-        return original_curriculum(population, survival_times, dones)
-
-    exploration_patch = (
-        patch("townlet.demo.runner.AdaptiveIntrinsicExploration", side_effect=lambda **kwargs: EpsilonGreedyExploration(0.0, 1.0, 0.0))
-        if not real_dac
-        else patch(
-            "townlet.demo.runner.AdaptiveIntrinsicExploration",
-            wraps=__import__(
-                "townlet.exploration.adaptive_intrinsic", fromlist=["AdaptiveIntrinsicExploration"]
-            ).AdaptiveIntrinsicExploration,
+    def curriculum(manager, prepared):
+        result = original_curriculum(manager, prepared)
+        readings = [item.to_outcome().outcome for item in prepared.outcomes]
+        curricula.append(
+            (
+                torch.tensor([item.survival_time for item in readings]),
+                torch.tensor([item.reason == "authored_terminal" for item in readings]),
+            )
         )
-    )
+        return result
+
     with (
-        exploration_patch,
         patch("townlet.demo.runner.build_curriculum", side_effect=build_curriculum_with_runtime_training),
         patch.object(VectorizedPopulation, "reset", reset),
         patch.object(VectorizedHamletEnv, "step", step),
-        patch.object(VectorizedPopulation, "update_curriculum_tracker", curriculum),
+        patch.object(StaticCurriculum, "commit_prepared_episode_outcomes", curriculum),
         DemoRunner(
             config_dir=config,
+            world_roster=WorldRosterDeclaration(("sink-A", "sink-B")),
             db_path=run_dir / "demo.db",
             checkpoint_dir=run_dir / "checkpoints",
             max_episodes=episodes,
@@ -229,13 +233,16 @@ def test_budget_six_retains_terminal_and_once_only_survivor_truncation(tmp_path:
     assert runner.completed_live_agent_steps == 6
     assert len(curricula) == 1
     assert runner.population is not None
-    outcomes = runner.population.episode_completions
+    outcomes = tuple(runner.population.episode_completions)
     assert [(item.survival_time, item.reason) for item in outcomes] == [(2, "authored_terminal"), (4, "budget")]
     replay = runner.population.replay_buffer
     assert len(replay) == 6
     assert replay.dones[:6].sum() == 1
     assert not replay.dones[5]
-    assert runner.population.flush_episode(1, reason="checkpoint") is None
+    with pytest.raises(ValueError, match="released-completed"):
+        runner.population.flush_episode(1, reason="checkpoint")
+    assert tuple(runner.population.episode_completions) == outcomes
+    assert len(replay) == 6 and runner.completed_live_agent_steps == 6
 
 
 @pytest.mark.parametrize("end_ticks", [(2, 5), (5, 2)])
@@ -278,15 +285,15 @@ def test_indivisible_zero_work_budget_publishes_no_episode(tmp_path: Path) -> No
 
 
 def test_runner_publishes_owned_completion_meters_after_live_storage_changes(tmp_path: Path) -> None:
-    original = VectorizedPopulation.update_curriculum_tracker
+    original = DemoRunner._complete_training_episode
 
-    def mutate_storage(population, survival_times, dones):
-        result = original(population, survival_times, dones)
-        population.env.meters.add_(0.25)
+    def mutate_storage(runner):
+        result = original(runner)
+        runner.env.meters.add_(0.25)
         return result
 
     # Explicit aliasing control after completion, rather than authored state.
-    with patch.object(VectorizedPopulation, "update_curriculum_tracker", mutate_storage):
+    with patch.object(DemoRunner, "_complete_training_episode", mutate_storage):
         runner, ticks, _ = run_lane_runner(
             tmp_path / "run", episodes=1, budget=None, cap=None, end_ticks=(2, 5), real_dac=False, recording=False
         )
@@ -301,12 +308,13 @@ def test_runner_publishes_owned_completion_meters_after_live_storage_changes(tmp
 
 
 def test_caller_cap_completes_lanes_before_curriculum_publication(tmp_path: Path) -> None:
-    original = VectorizedPopulation.update_curriculum_tracker
+    original = DemoRunner._complete_training_episode
 
-    def require_completions(population, survival_times, dones):
+    def require_completions(runner):
+        population = runner.population
         assert all(item is not None for item in population.episode_completions)
         assert [item.reason for item in population.episode_completions] == ["authored_terminal", "cap"]
-        return original(population, survival_times, dones)
+        return original(runner)
 
-    with patch.object(VectorizedPopulation, "update_curriculum_tracker", require_completions):
+    with patch.object(DemoRunner, "_complete_training_episode", require_completions):
         run_lane_runner(tmp_path / "run", episodes=1, budget=None, cap=3, end_ticks=(2, 5), real_dac=False, recording=False)

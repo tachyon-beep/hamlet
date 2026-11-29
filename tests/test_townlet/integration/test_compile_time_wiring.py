@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from tests.test_townlet.helpers.manual_episode import create_world_environment
 from townlet.universe.compiler import UniverseCompiler
 
 
@@ -47,7 +48,7 @@ def test_command_namespace_includes_bars_and_globals():
 
     config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "effects_smoke"
     compiled = UniverseCompiler().compile(config_dir, primary_level="L0_effects", use_cache=False)
-    env = compiled.create_environment(num_agents=1, level_name="L0_effects", device="cpu")
+    env = create_world_environment(compiled, level="L0_effects", worlds=("observer",), device="cpu")
     schema = env.command_symbols.namespace.schema(EFFECT_PIPELINE)
     assert schema["bar.energy"] == "float"
     assert schema["bar.health"] == "float"

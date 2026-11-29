@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
+import shutil
 from pathlib import Path
 from typing import Any
 
 import pytest
+import torch
+import yaml
 
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo import live_inference
 from townlet.demo.live_inference import LiveInferenceServer, build_agent_telemetry_payload
 from townlet.substrate.aspatial import AspatialSubstrate
@@ -34,6 +39,7 @@ def live_server(tmp_path: Path, test_config_pack_path: Path, noop_qvalue_log):
     checkpoint_dir = tmp_path / "ckpts"
     checkpoint_dir.mkdir()
     server = LiveInferenceServer(
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir=checkpoint_dir,
         port=9999,
         step_delay=0.01,
@@ -45,6 +51,44 @@ def live_server(tmp_path: Path, test_config_pack_path: Path, noop_qvalue_log):
     # ensure we don't leave open descriptors
     if getattr(server, "_qvalue_log_file", None):
         server._qvalue_log_file.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ("greedy_eval", "mc_dropout"))
+async def test_live_policy_uses_resolved_dropout_mode(tmp_path, test_config_pack_path, noop_qvalue_log, mode):
+    pack = tmp_path / "viewer-pack"
+    shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
+    brain_path = pack / "brain.yaml"
+    brain = yaml.safe_load(brain_path.read_text())
+    brain["architecture"]["feedforward"]["dropout"] = 0.5
+    brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
+    if mode == "mc_dropout":
+        training_path = pack / "levels/L0_test/training.yaml"
+        training = yaml.safe_load(training_path.read_text())
+        training["training"]["bac_options"] = {"serving": {"policy_mode": mode}}
+        training_path.write_text(yaml.safe_dump(training, sort_keys=False))
+    server = LiveInferenceServer(
+        checkpoint_dir=tmp_path,
+        level_name="L0_test",
+        config_dir=pack,
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
+    )
+    server.device = torch.device("cpu")
+    try:
+        await server.startup()
+        policy = server.population.q_network
+        assert any(isinstance(layer, torch.nn.Dropout) and layer.p == 0.5 for layer in policy.modules())
+        observation = torch.ones(8, server.env.observation_dim)
+        before = torch.get_rng_state()
+        with torch.no_grad():
+            first = policy(observation)
+            second = policy(observation)
+        deterministic = mode == "greedy_eval"
+        assert torch.equal(before, torch.get_rng_state()) == deterministic
+        assert torch.equal(first, second) == deterministic
+        assert policy.training == (mode == "mc_dropout")
+    finally:
+        await server.shutdown()
 
 
 def test_build_agent_telemetry_payload_includes_schema():
@@ -69,6 +113,7 @@ def test_live_inference_requires_explicit_level_name(tmp_path: Path, test_config
 
     with pytest.raises(ValueError, match="level_name is required"):
         LiveInferenceServer(
+            world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
             checkpoint_dir=checkpoint_dir,
             port=9999,
             step_delay=0.01,
@@ -84,6 +129,7 @@ def test_live_inference_requires_complete_replay_paths(tmp_path: Path, test_conf
 
     with pytest.raises(ValueError, match="db_path.*recordings_dir"):
         LiveInferenceServer(
+            world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
             checkpoint_dir=checkpoint_dir,
             port=9999,
             step_delay=0.01,
@@ -156,6 +202,31 @@ async def test_unknown_websocket_command_fails_loudly(live_server: LiveInference
         await live_server._handle_command(object(), {"command": "not-a-command"})  # type: ignore[arg-type]
 
 
+@pytest.mark.asyncio
+async def test_manual_refresh_waits_for_suspended_episode_after_pause(live_server, monkeypatch):
+    started, finish = asyncio.Event(), asyncio.Event()
+
+    async def serve_episode():
+        started.set()
+        await finish.wait()
+
+    monkeypatch.setattr(live_server, "_serve_episode", serve_episode)
+    episode = asyncio.create_task(live_server._run_single_episode())
+    try:
+        await asyncio.wait_for(started.wait(), timeout=5)
+        await live_server._handle_command(None, {"command": "pause"})
+        refresh = asyncio.create_task(live_server._handle_command(None, {"command": "refresh_checkpoint"}))
+        await asyncio.sleep(0)
+        assert not refresh.done()
+        # The loader must discover the directory after the episode ends.
+        (live_server.checkpoint_dir / "checkpoint_epinvalid.pt").touch()
+    finally:
+        finish.set()
+        await episode
+    with pytest.raises(ValueError, match="Invalid checkpoint filename"):
+        await asyncio.wait_for(refresh, timeout=5)
+
+
 def test_build_agent_telemetry_payload_uses_episode_index(live_server: LiveInferenceServer):
     live_server.population = _StubPopulation()
 
@@ -205,6 +276,7 @@ def test_declared_icons_and_formats_reach_the_payload(tmp_path: Path, test_confi
     checkpoint_dir = tmp_path / "ckpts"
     checkpoint_dir.mkdir()
     server = LiveInferenceServer(
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir=checkpoint_dir,
         port=9999,
         step_delay=0.01,

@@ -93,7 +93,7 @@ def _reward_content(reward):
 def _prepared_cohort_refs(bank):
     refs = []
     for record in bank._restore_tokens.values():
-        cohort = record[-1]
+        _, _, _, _, _, cohort, _ = record
         owners = [cohort.bank, *cohort.input_rngs, *cohort.owners.values()]
         if cohort.shared is not None:
             owners.append(cohort.shared)
@@ -318,7 +318,6 @@ def test_learned_shared_archive_source_precedes_private_target(compiled, monkeyp
         "runtime": source.runtime.checkpoint_state(),
         "component": source.component_state(),
         "ledger": source.ledger,
-        "release": None,
     }
     create, rng_refs = WorldRNGState.create, []
 
@@ -349,12 +348,12 @@ def test_learned_shared_archive_source_precedes_private_target(compiled, monkeyp
     if family in TRAINABLE:
         expected = _updates(source_bank, family, "shared") if initialization == "clone_learned_archive_pending" else 0
         assert _updates(converted, family, "per_world") == expected * len(identity.IDS)
-    assert target.restore_context["release"] is not None
     target.ledger = source.ledger
     target.component_commitment = target.restore_context["component"]["last_committed"]
     target.current_epsilons = target.runtime.epsilon_tensor(batch_size=target.env.num_agents, device=target.env.device)
-    target.release = target.env.install_world_restore(prepared=parent, release=target.restore_context["release"])
-    assert target.env.install_world_restore(prepared=parent, release=target.restore_context["release"]) is target.release
+    release = target.authority.restored(restore=parent, boundary=boundary)
+    target.release = target.env.install_world_restore(prepared=parent, release=release)
+    assert target.env.install_world_restore(prepared=parent, release=release) is target.release
     reset = _cycle(target, 4)
     assert reset.accepted.world_episode_seqs == (4, 4)
     _cycle(target, 5)
@@ -967,16 +966,24 @@ def test_domain_admission_precedes_actual_bank_lock(compiled):
     from townlet.exploration.rng_custody import process_rng_domain
 
     run, _ = _run(compiled, "none", "shared")
-    peer, _ = _run(compiled, "none", "per_world")
+    domain = process_rng_domain()
     actual_lock = run.bank._lock
-    entered = []
+    domain_probe = []
+
+    def probe_from_other_thread():
+        acquired = domain._lock.acquire(blocking=False)
+        domain_probe.append(acquired)
+        if acquired:
+            domain._lock.release()
 
     class ObservedLock:
         def __enter__(self):
-            with pytest.raises(RuntimeError, match="reentry"):
-                peer.bank.checkpoint_state()
+            # An admission holds the domain lock before a device invocation begins.
+            probe = Thread(target=probe_from_other_thread)
+            probe.start()
+            probe.join(5)
+            assert not probe.is_alive() and domain_probe[-1] is False
             actual_lock.acquire()
-            entered.append(True)
 
         def __exit__(self, *error):
             actual_lock.release()
@@ -986,11 +993,16 @@ def test_domain_admission_precedes_actual_bank_lock(compiled):
         run.bank.checkpoint_state()
     finally:
         run.bank._lock = actual_lock
-    assert entered == [True] and not process_rng_domain().status()[2]
+    # Prove the same probe succeeds once all BANK admissions have exited.
+    outside = Thread(target=probe_from_other_thread)
+    outside.start()
+    outside.join(5)
+    assert not outside.is_alive() and domain_probe[:-1] and not any(domain_probe[:-1]) and domain_probe[-1] is True
+    assert not domain.status()[2]
 
 
 @pytest.mark.parametrize("scope", SCOPES)
-def test_idle_registration_reentry_reauthenticates_destination(compiled, monkeypatch, scope):
+def test_idle_registration_refuses_reentrant_destination_before_capture(compiled, monkeypatch, scope):
     from townlet.exploration.world_curiosity_state import OwnedWorldBackend, SharedWorldBackend
 
     run, _ = _run(compiled, "none", scope)
@@ -1002,13 +1014,18 @@ def test_idle_registration_reentry_reauthenticates_destination(compiled, monkeyp
     def interleaving(*args, **kwargs):
         value = original(*args, **kwargs)
         if not touched:
-            touched.append(run.bank.checkpoint_state())
+            touched.append(True)
+            run.bank.checkpoint_state()
         return value
 
     monkeypatch.setattr(cls, name, interleaving)
-    with pytest.raises(ValueError, match="idle registration"):
+    with pytest.raises(RuntimeError, match="reentrant BANK public call"):
         run.bank.prepare_restore(state=saved, mode="initial", accepted=None, parent_restore=None, validate_parent_restore=None)
-    assert touched
+    assert touched == [True] and not run.bank._restore_tokens and not run.bank._failed
+    identity._same(run.bank.checkpoint_state(), saved)
+    monkeypatch.setattr(cls, name, original)
+    retry = run.bank.prepare_restore(state=saved, mode="initial", accepted=None, parent_restore=None, validate_parent_restore=None)
+    run.bank.install_restore(prepared=retry)
     identity._same(run.bank.checkpoint_state(), saved)
 
 
@@ -1036,7 +1053,6 @@ def test_final_parent_callback_cannot_refresh_currency_after_peer_work(compiled,
         runtime=source.runtime.checkpoint_state(),
         component=source.component_state(),
         ledger=source.ledger,
-        release=None,
     )
     armed, work, views = [], [], []
 

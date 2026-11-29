@@ -13,8 +13,11 @@ import pytest
 import torch
 import torch.nn as nn
 import torch.nn.functional as F  # noqa: N812
+import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.helpers.token_widths import fixed_width_for
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent
 from townlet.agent.network_factory import NetworkFactory
 from townlet.agent.token_input import TokenInputAssembler
 from townlet.config.bac_options import ReplayOptions
@@ -26,15 +29,12 @@ from townlet.config.brain_config import (
     RecurrentConfig,
     SetAggregatorConfig,
     TokenSetConfig,
-    apply_training_overrides,
 )
-from townlet.curriculum.factory import build_curriculum
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.environment.token_publishers import EffectSlotBatch, EffectTokenPublisher, TokenPublishContext
 from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 from townlet.exploration.rnd import RNDExploration
-from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.checkpoint_utils import CHECKPOINT_FORMAT_VERSION, persist_checkpoint_digest
 from townlet.training.prioritized_replay_buffer import (
     PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
@@ -138,59 +138,42 @@ def _assert_per_type_assembly_parity(spec: TokenSpec, compact: torch.Tensor) -> 
         torch.testing.assert_close(actual, expected, rtol=0.0, atol=0.0)
 
 
-def _attach_checkpoint_runtime(runner: DemoRunner, *, num_agents: int) -> None:
-    training = runner.training_config
-    loop = training.training_loop
-    env = VectorizedHamletEnv.from_universe(runner.compiled, level_name=runner.level_name, num_agents=num_agents, device=CPU)
-    curriculum = build_curriculum(training, max_steps_per_episode=loop.max_steps_per_episode, device=CPU)
-    curriculum.initialize_population(num_agents)
-    exploration = EpsilonGreedyExploration(epsilon=0.5, epsilon_decay=0.99, epsilon_min=0.1)
-    population = VectorizedPopulation(
-        env=env,
-        curriculum=curriculum,
-        exploration=exploration,
-        agent_ids=[f"agent_{index}" for index in range(num_agents)],
-        device=CPU,
-        obs_dim=env.observation_dim,
-        brain_config=apply_training_overrides(runner.brain_config, training),
-        train_frequency=loop.train_frequency,
-        batch_size=training.replay_buffer.batch_size,
-        sequence_length=loop.sequence_length,
-        max_grad_norm=loop.max_grad_norm,
-        action_dim=env.action_dim,
-        max_episodes=1,
-        max_steps_per_episode=loop.max_steps_per_episode,
-    )
-    runner.env = env
-    runner.curriculum = curriculum
-    runner.exploration = exploration
-    runner.population = population
-
-
 def _assert_outer_checkpoint_roundtrip(case: _SubstrateCase, tmp_path: Path) -> None:
     copied_pack = tmp_path / f"{case.key}-pack"
     shutil.copytree(case.config_path, copied_pack)
+    training_path = copied_pack / "levels" / case.level_name / "training.yaml"
+    payload = yaml.safe_load(training_path.read_text())
+    payload["training"]["population"]["size"] = 2
+    payload["training"]["training_loop"]["max_steps_per_episode"] = 4
+    training_path.write_text(yaml.safe_dump(payload, sort_keys=False))
     checkpoint_dir = tmp_path / f"{case.key}-checkpoints"
-    with DemoRunner(
-        config_dir=copied_pack,
-        db_path=tmp_path / f"{case.key}.db",
-        checkpoint_dir=checkpoint_dir,
-        max_episodes=1,
-        level_name=case.level_name,
-    ) as runner:
-        _attach_checkpoint_runtime(runner, num_agents=2)
-        runner.current_episode = 7
-        runner.save_checkpoint()
-        assert runner.load_checkpoint() == 7
 
-        current_path = checkpoint_dir / "checkpoint_ep00007.pt"
-        previous_payload = torch.load(current_path, map_location=CPU, weights_only=False)
-        previous_payload["version"] = CHECKPOINT_FORMAT_VERSION - 1
-        previous_path = checkpoint_dir / "checkpoint_ep99999.pt"
-        torch.save(previous_payload, previous_path)
-        persist_checkpoint_digest(previous_path)
-        with pytest.raises(ValueError, match=rf"Expected version {CHECKPOINT_FORMAT_VERSION}"):
-            runner.load_checkpoint()
+    def runner(role: str) -> DemoRunner:
+        return DemoRunner(
+            config_dir=copied_pack,
+            db_path=tmp_path / f"{case.key}-{role}.db",
+            checkpoint_dir=checkpoint_dir,
+            max_episodes=1,
+            level_name=case.level_name,
+            world_roster=WorldRosterDeclaration(("substrate-left", "substrate-right")),
+        )
+
+    with runner("producer") as producer:
+        producer.run()
+        saved_ledger = producer.population.clock_ledger
+        assert saved_ledger.completed_batch_episodes == 1
+    with runner("receiver") as receiver:
+        receiver.run()
+        assert receiver.population.clock_ledger == saved_ledger
+
+    current_path = checkpoint_dir / "checkpoint_ep00001.pt"
+    previous_payload = torch.load(current_path, map_location=CPU, weights_only=False)
+    previous_payload["version"] = CHECKPOINT_FORMAT_VERSION - 1
+    previous_path = checkpoint_dir / "checkpoint_ep99999.pt"
+    torch.save(previous_payload, previous_path)
+    persist_checkpoint_digest(previous_path)
+    with runner("invalid") as receiver, pytest.raises(ValueError, match=rf"Expected version {CHECKPOINT_FORMAT_VERSION}"):
+        receiver.run()
 
 
 @pytest.mark.parametrize("case", SUBSTRATE_CASES, ids=lambda case: case.key)
@@ -211,10 +194,20 @@ def test_substrate_matrix(
     assert level.layout_hash == original_level.layout_hash
     assert level.observation_schema_hash == original_level.observation_schema_hash
 
-    env = VectorizedHamletEnv(universe=restored, level_name=case.level_name, num_agents=2, device=CPU)
-    observations = env.reset()
+    worlds = ("substrate-left", "substrate-right")
+    env = VectorizedHamletEnv.from_universe(
+        restored,
+        level_name=case.level_name,
+        num_agents=2,
+        device=CPU,
+        world_roster=WorldRosterDeclaration(worlds),
+        lane_world_ids=worlds,
+        training_seed=level.training.seed,
+    )
+    observations, step = start_manual_episode(env)
     wait_actions = torch.full((2,), env.action_ids["WAIT"], dtype=torch.long)
-    next_observations, rewards, dones, _ = env.step(wait_actions)
+    result = step(wait_actions)
+    next_observations, rewards, dones = result.observations, result.rewards, result.dones
     spec = env.token_spec
 
     assert spec.position_rank == case.position_rank
@@ -256,10 +249,17 @@ def test_substrate_hash_boundary(substrate_universes: dict[str, CompiledUniverse
 
 
 @pytest.fixture(scope="module")
-def l1_runtime(substrate_universes: dict[str, CompiledUniverse]) -> tuple[TokenSpec, int, torch.Tensor]:
-    universe = substrate_universes["grid2d"]
-    env = VectorizedHamletEnv(universe=universe, level_name="L1_full_observability", num_agents=4, device=CPU)
-    return env.token_spec, env.action_dim, env.reset()
+def l1_runtime(tmp_path_factory: pytest.TempPathFactory) -> tuple[TokenSpec, int, torch.Tensor]:
+    case = next(case for case in SUBSTRATE_CASES if case.key == "grid2d")
+    pack = tmp_path_factory.mktemp("compact-l1") / "pack"
+    shutil.copytree(case.config_path, pack, ignore=shutil.ignore_patterns(".compiled"))
+    path = pack / "levels" / case.level_name / "training.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["training"]["population"]["size"] = 4
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    rig = build_authored_parent(pack, tuple(f"compact-{n}" for n in range(4)), level_name=case.level_name)
+    rig.enter()
+    return rig.env.token_spec, rig.env.action_dim, rig.record.observation
 
 
 def _batch_256_observations(observations: torch.Tensor) -> torch.Tensor:
@@ -330,6 +330,8 @@ def test_batch_256_architecture_matrix(
         _train_network_once(network, batch, action_dim)
     elif architecture == "rnd":
         rnd = RNDExploration(
+            rng=None,
+            service_clock_unit="vector_tick",
             obs_dim=spec.total_dims,
             embed_dim=16,
             learning_rate=1e-3,
@@ -455,13 +457,13 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
     if replay_kind == "standard":
         replay: Any = ReplayBuffer(capacity=16, device=CPU)
         replay.push(observations, actions, rewards, next_observations, dones)
-        sample = replay.sample(batch_size=4)
+        sample = replay.sample(batch_size=4, lineage=None)
         current_version = REPLAY_BUFFER_FORMAT_VERSION
         restored: Any = ReplayBuffer(capacity=16, device=CPU)
     elif replay_kind == "prioritized":
         replay = PrioritizedReplayBuffer(capacity=16, alpha=0.6, beta=0.4, beta_annealing=True, device=CPU)
         replay.push(observations, actions, rewards, next_observations, dones)
-        sample = replay.sample(batch_size=4)
+        sample = replay.sample(batch_size=4, lineage=None)
         current_version = PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
         restored = PrioritizedReplayBuffer(capacity=16, alpha=0.6, beta=0.4, beta_annealing=True, device=CPU)
     elif replay_kind == "sequential":
@@ -477,7 +479,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         }
         legacy_transport = SequentialReplayBuffer(capacity=16, device=CPU)
         legacy_transport.store_episode(episode)
-        sample = legacy_transport.sample_sequences(batch_size=2, seq_len=4)
+        sample = legacy_transport.sample_sequences(batch_size=2, seq_len=4, lineage=None)
         assert legacy_transport.serialize()["format_version"] == 5
         replay = _qualified_sequence(action_dim)
         replay.store_episode(episode)
@@ -489,7 +491,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
             sequence_mode="fixed_full",
             sequence_objective="window_mean",
         )
-        qualified = replay.sample_batch(request)
+        qualified = replay.sample_batch(request, lineage=None)
         assert qualified.observations.shape == qualified.next_observations.shape == (2, 4, spec.total_dims)
         assert qualified.observations.dtype is qualified.next_observations.dtype is torch.float32
         assert qualified.actions.dtype is torch.int64 and qualified.dones.dtype is torch.bool
@@ -553,7 +555,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         _assert_exact_state(torch.ones(8, dtype=torch.bool), record["legality_recorded"])
         for name, values in episode.items():
             _assert_exact_state(values, record[name])
-    restored.load_from_serialized(state)
+    restored.load_from_serialized(state, lineage=None)
     restored_state = restored.serialize()
     _assert_exact_state(state, restored_state)
 
@@ -566,7 +568,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         previous["format_version"] = 4
         before_input = copy.deepcopy(previous)
         with pytest.raises(ValueError, match="Replay checkpoint key set mismatch"):
-            restored.load_from_serialized(previous)
+            restored.load_from_serialized(previous, lineage=None)
     elif replay_kind == "prioritized":
         # PER6 keys with old5 or old4 tags are mixed schemas, not captured history.
         assert state["format_version"] == 6
@@ -575,7 +577,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
             previous["format_version"] = old_version
             before_input = copy.deepcopy(previous)
             with pytest.raises(ValueError, match="PER checkpoint key set mismatch"):
-                restored.load_from_serialized(previous)
+                restored.load_from_serialized(previous, lineage=None)
             _assert_exact_state(before_input, previous)
             _assert_exact_state(before_live, restored.serialize())
     else:
@@ -585,7 +587,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
             previous["format_version"] = mixed_version
             before_input = copy.deepcopy(previous)
             with pytest.raises(ValueError, match="Sequential checkpoint key set mismatch"):
-                restored.load_from_serialized(previous)
+                restored.load_from_serialized(previous, lineage=None)
             _assert_exact_state(before_input, previous)
             _assert_exact_state(before_live, restored.serialize())
     _assert_exact_state(before_input, previous)
@@ -613,28 +615,28 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         _assert_exact_state(before_legacy, legacy)
         _assert_exact_state(before_live, restored.serialize())
         with pytest.raises(HistoricalLegalityUnavailable, match="missing historical successor masks"):
-            restored.load_for_mode(legacy, requested_mode="recorded_full_resume")
+            restored.load_for_mode(legacy, requested_mode="recorded_full_resume", lineage=None)
         _assert_exact_state(before_legacy, legacy)
         _assert_exact_state(before_live, restored.serialize())
 
         archived = ReplayBuffer(capacity=16, device=CPU)
-        archived.load_from_serialized(legacy)
+        archived.load_from_serialized(legacy, lineage=None)
         assert archived.retained_transitions == len(archived) == archived.position == 0
         assert len(archived.historical_archives) == 1
         with pytest.raises(ValueError, match="Buffer size"):
-            archived.sample(batch_size=1)
+            archived.sample(batch_size=1, lineage=None)
         _assert_exact_state(before_legacy, legacy)
         archived_state = archived.serialize()
         assert archived_state["format_version"] == current_version
         archive_restored = ReplayBuffer(capacity=16, device=CPU)
-        archive_restored.load_from_serialized(archived_state)
+        archive_restored.load_from_serialized(archived_state, lineage=None)
         _assert_exact_state(archived_state, archive_restored.serialize())
 
         unsupported = copy.deepcopy(legacy)
         unsupported["format_version"] = 3
         before_unsupported = copy.deepcopy(unsupported)
         with pytest.raises(ValueError, match="Cannot load replay buffer checkpoint with format_version"):
-            restored.load_from_serialized(unsupported)
+            restored.load_from_serialized(unsupported, lineage=None)
         _assert_exact_state(before_unsupported, unsupported)
         _assert_exact_state(before_live, restored.serialize())
     elif replay_kind == "prioritized":
@@ -667,12 +669,12 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         _assert_exact_state(before_legacy, legacy)
         _assert_exact_state(before_live, restored.serialize())
         with pytest.raises(HistoricalLegalityUnavailable, match="missing historical successor masks"):
-            restored.load_for_mode(legacy, requested_mode="recorded_full_resume")
+            restored.load_for_mode(legacy, requested_mode="recorded_full_resume", lineage=None)
         _assert_exact_state(before_legacy, legacy)
         _assert_exact_state(before_live, restored.serialize())
 
         archived = PrioritizedReplayBuffer(capacity=16, alpha=0.6, beta=0.4, beta_annealing=True, device=CPU)
-        archived.load_from_serialized(legacy)
+        archived.load_from_serialized(legacy, lineage=None)
         assert archived.retained_transitions == len(archived) == archived.size_current == archived.position == 0
         assert np.array_equal(archived.priorities, np.zeros(16, dtype=np.float32))
         assert archived.max_priority == 1.0
@@ -698,14 +700,14 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
             _assert_exact_state(before_legacy[field], archived_rows[field])
         assert torch.equal(archived_rows["priorities"], torch.from_numpy(legacy_priorities[:8]))
         with pytest.raises(ValueError, match="Buffer size"):
-            archived.sample(batch_size=1)
+            archived.sample(batch_size=1, lineage=None)
         _assert_exact_state(before_legacy, legacy)
 
         archived_state = archived.serialize()
         assert archived_state["format_version"] == 6
         before_archived_state = copy.deepcopy(archived_state)
         archive_restored = PrioritizedReplayBuffer(capacity=16, alpha=0.6, beta=0.4, beta_annealing=True, device=CPU)
-        archive_restored.load_from_serialized(archived_state)
+        archive_restored.load_from_serialized(archived_state, lineage=None)
         _assert_exact_state(before_archived_state, archived_state)
         _assert_exact_state(before_archived_state, archive_restored.serialize())
 
@@ -713,7 +715,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         unsupported["format_version"] = 3
         before_unsupported = copy.deepcopy(unsupported)
         with pytest.raises(ValueError, match="Cannot load PER checkpoint with format_version 3"):
-            restored.load_from_serialized(unsupported)
+            restored.load_from_serialized(unsupported, lineage=None)
         _assert_exact_state(before_unsupported, unsupported)
         _assert_exact_state(before_live, restored.serialize())
 
@@ -742,18 +744,18 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         _assert_exact_state(before_legacy, legacy)
         _assert_exact_state(before_live, restored.serialize())
         with pytest.raises(HistoricalLegalityUnavailable, match="missing historical successor masks"):
-            restored.load_for_mode(legacy, requested_mode="recorded_full_resume")
+            restored.load_for_mode(legacy, requested_mode="recorded_full_resume", lineage=None)
         _assert_exact_state(before_legacy, legacy)
         _assert_exact_state(before_live, restored.serialize())
 
         archived = _qualified_sequence(action_dim)
-        archived.load_from_serialized(legacy)
+        archived.load_from_serialized(legacy, lineage=None)
         assert archived.retained_transitions == archived.num_transitions == len(archived) == 0
         assert archived.readiness(request).reason == "warmup"
         with pytest.raises(ValueError, match="buffer is empty"):
-            archived.sample_sequences(batch_size=1, seq_len=1)
+            archived.sample_sequences(batch_size=1, seq_len=1, lineage=None)
         with pytest.raises(ValueError, match="warmup"):
-            archived.sample_batch(request)
+            archived.sample_batch(request, lineage=None)
         archives = archived.historical_archives
         assert len(archives) == 1
         archive = archives[0]
@@ -771,7 +773,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         archived_state = archived.serialize()
         assert archived_state["format_version"] == 6
         archive_restored = _qualified_sequence(action_dim)
-        archive_restored.load_from_serialized(archived_state)
+        archive_restored.load_from_serialized(archived_state, lineage=None)
         _assert_exact_state(archived_state, archive_restored.serialize())
         # Fresh qualified data stays active while the old artifact stays archive-only.
         archive_restored.store_episode(episode)
@@ -780,7 +782,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         assert combined["next_episode_id"] == 1 and combined["next_transition_id"] == 8
         _assert_exact_state(archived_state["historical_archives"], combined["historical_archives"])
         combined_restored = _qualified_sequence(action_dim)
-        combined_restored.load_for_mode(combined, requested_mode="recorded_full_resume")
+        combined_restored.load_for_mode(combined, requested_mode="recorded_full_resume", lineage=None)
         _assert_exact_state(combined, combined_restored.serialize())
 
         # Old5 keys retagged7 still fail the key-set contract; supported7 never supplies missing priority state.
@@ -788,7 +790,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         mixed_legacy["format_version"] = 7
         before_mixed_legacy = copy.deepcopy(mixed_legacy)
         with pytest.raises(ValueError, match="Sequential checkpoint key set mismatch"):
-            restored.load_from_serialized(mixed_legacy)
+            restored.load_from_serialized(mixed_legacy, lineage=None)
         _assert_exact_state(before_mixed_legacy, mixed_legacy)
         _assert_exact_state(before_live, restored.serialize())
 
@@ -797,7 +799,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
             unsupported["format_version"] = unsupported_version
             before_unsupported = copy.deepcopy(unsupported)
             with pytest.raises(ValueError, match="supported format_version values are 5, 6 and 7"):
-                restored.load_from_serialized(unsupported)
+                restored.load_from_serialized(unsupported, lineage=None)
             _assert_exact_state(before_unsupported, unsupported)
             _assert_exact_state(before_live, restored.serialize())
 

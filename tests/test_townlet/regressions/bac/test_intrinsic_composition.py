@@ -140,7 +140,7 @@ def test_real_composer_applies_runtime_scale_once(
     receipts = calls["service"][0][1]
     assert sum(receipt.admitted_rows for receipt in receipts) == len(IDS)  # Includes genuine scale0 work.
     request = ReplayRequest(len(IDS), 1, 2, "uniform_without_replacement", "feedforward", "transition")
-    batch = rig.population.replay_buffer.sample_batch(request)
+    batch = rig.population.replay_buffer.sample_batch(request, lineage=None)
     equal(batch.rewards, state.rewards[batch.unit_ids])
     for name in ("extrinsic", "intrinsic", "shaping"):
         assert bool(getattr(batch, f"rewards_{name}_present").all())
@@ -306,7 +306,7 @@ def test_retirement_preserves_live_composition_then_adds_bonus(compiled: Any, mo
     torch.testing.assert_close(state.rewards, torch.full_like(state.rewards, 2.6))
     equal(state.info["intrinsic_transition"].context.successor, state.observations)
     request = ReplayRequest(len(IDS), 1, 2, "uniform_without_replacement", "feedforward", "transition")
-    batch = rig.population.replay_buffer.sample_batch(request)
+    batch = rig.population.replay_buffer.sample_batch(request, lineage=None)
     equal(batch.rewards, state.rewards[batch.unit_ids])
     for name in ("extrinsic", "intrinsic", "shaping"):
         assert bool(getattr(batch, f"rewards_{name}_present").all())

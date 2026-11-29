@@ -585,6 +585,26 @@ class VariableRegistry:
                     "the checkpoint identity gate should have refused it."
                 )
 
+    def project_persistent_rows(self, state: Mapping[str, torch.Tensor], *, producer_rows: tuple[int, ...]) -> dict[str, torch.Tensor]:
+        """Project a producer's world rows and its row-local references into receiving lane order."""
+        if sorted(producer_rows) != list(range(self.num_worlds)) or any(type(row) is not int for row in producer_rows):
+            raise ValueError("Persistent row projection requires an exact permutation of world lanes")
+        self.validate_persistent_state(state)
+        projected = {}
+        for name, value in state.items():
+            self._validate_world_refs(name, value)
+            rows = torch.tensor(producer_rows, dtype=torch.long, device=value.device)
+            reordered = value.index_select(0, rows)
+            kind = self._definitions[name].type
+            if kind in BATCH_ROW_REFERENCE_TYPES:
+                delta = torch.arange(self.num_worlds, device=value.device) - rows
+                if kind == "item_ref":
+                    delta = delta * self.items_per_world
+                offset = delta.reshape((self.num_worlds,) + (1,) * (value.ndim - 1))
+                reordered = torch.where(reordered == -1, reordered, reordered + offset)
+            projected[name] = reordered
+        return projected
+
     def restore_persistent_state(self, state: Mapping[str, torch.Tensor]) -> None:
         """Restore a ``persistent_state`` snapshot onto this registry's device.
 

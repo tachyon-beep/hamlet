@@ -204,12 +204,12 @@ def test_recurrent_per_window_objective(mode, sequence, objective, reducer):
                 support.remove(selected)
         buffer = _per(options=_options(mode, sequence, objective, reducer=reducer), rng=_tape([0.5, *uniforms]))
         rows = _store(buffer, 4 if sequence == "fixed_full" else 3)
-        buffer.sample_batch(_request(buffer, 2))
+        buffer.sample_batch(_request(buffer, 2), lineage=None)
         domain = _domain(buffer, 2)
         expected_keys = [[0, 0, 1], [0, 1, 2], [0, 2, 3]] if sequence == "fixed_full" else [[0, 0, 0], [0, 0, 1], [0, 1, 2]]
         assert domain["window_keys"].tolist() == expected_keys
         _put(buffer, 2, priorities)
-        batch = buffer.sample_batch(_request(buffer, 2, 2))
+        batch = buffer.sample_batch(_request(buffer, 2, 2), lineage=None)
         assert tuple(batch.sampling.indices) == order
         assert batch.unit_ids.tolist() == domain["unit_ids"][list(order)].tolist()
         np.testing.assert_allclose(batch.sampling.conditional_draw_probabilities, conditional, rtol=1e-13)
@@ -245,7 +245,7 @@ def test_recurrent_priority_restore_and_eviction(retention, sequence):
     buffer = _per(capacity=4, options=_options(sequence=sequence, retention=retention))
     _store(buffer, 4)
     for length in (1, 2):
-        buffer.sample_batch(_request(buffer, length))
+        buffer.sample_batch(_request(buffer, length), lineage=None)
         _put(buffer, length, np.arange(len(_domain(buffer, length)["unit_ids"])) + 2 + length)
     before = buffer.serialize()
     old = {
@@ -279,13 +279,13 @@ def test_recurrent_priority_restore_and_eviction(retention, sequence):
     )
     restored = _per(capacity=4, options=buffer.replay_options)
     validated = restored.validate_serialized(after, expected_obs_dim=2)
-    restored.load_prepared(restored.materialize_validated(validated))
+    restored.load_prepared(restored.materialize_validated(validated, lineage=None), lineage=None)
     _same(restored.serialize(), after)
     high, maximum = after["priority_state"]["next_unit_id"], after["priority_state"]["max_priority"]
     restored.clear()
     assert all(not len(d["unit_ids"]) for d in restored.serialize()["priority_state"]["domains"])
     _store(restored, 1, start=20)
-    restored.sample_batch(_request(restored, 1))
+    restored.sample_batch(_request(restored, 1), lineage=None)
     assert min(_domain(restored, 1)["unit_ids"]).item() >= high
     assert _domain(restored, 1)["priorities"].tolist() == [maximum]
 
@@ -293,7 +293,7 @@ def test_recurrent_priority_restore_and_eviction(retention, sequence):
 def test_context_is_not_an_endpoint_or_a_row_coverage_count():
     buffer, model = _per(), _model()
     _store(buffer, 3)
-    batches = [buffer.sample_batch(_request(buffer, length, 3)) for length in (1, 2)]
+    batches = [buffer.sample_batch(_request(buffer, length, 3), lineage=None) for length in (1, 2)]
     domains = [_domain(buffer, length) for length in (1, 2)]
     assert set(domains[0]["unit_ids"].tolist()).isdisjoint(domains[1]["unit_ids"].tolist())
     losses = []
@@ -309,7 +309,7 @@ def test_context_is_not_an_endpoint_or_a_row_coverage_count():
 def test_priority_reduction_ignores_padding_and_merges_duplicates(objective, reducer, expected):
     buffer = _per(options=_options(objective=objective, reducer=reducer))
     _store(buffer, 2)
-    buffer.sample_batch(_request(buffer, 4))
+    buffer.sample_batch(_request(buffer, 4), lineage=None)
     domain = _domain(buffer, 4)
     ids, errors, mask = _updates(buffer, 4, [2.0, 2.0])
     errors[1, 1] = -8.0
@@ -333,7 +333,7 @@ def test_multiple_domain_priority_update_is_one_atomic_operation():
     buffer = _per(options=_options(reducer="mean_abs"))
     _store(buffer, 2)
     for length in (1, 2):
-        buffer.sample_batch(_request(buffer, length))
+        buffer.sample_batch(_request(buffer, length), lineage=None)
     first = _updates(buffer, 1, [123.0], [_domain(buffer, 1)["unit_ids"][0].item()], width=2)
     second = _updates(buffer, 2, [float("inf")], [_domain(buffer, 2)["unit_ids"][-1].item()])
     ids, errors, mask = (torch.cat(items) for items in zip(first, second, strict=True))
@@ -358,9 +358,9 @@ def test_rng_codec_owned_roundtrip_and_failed_sample(family, tmp_path, monkeypat
             raise ValueError("injected late batch validation")
 
         patch.setattr(ReplayBatch, "__post_init__", fail_batch)
-        _atomic(buffer, lambda: buffer.sample_batch(_request(buffer, 2, 2)), "injected late")
+        _atomic(buffer, lambda: buffer.sample_batch(_request(buffer, 2, 2), lineage=None), "injected late")
     _same(buffer.serialize(), before)
-    buffer.sample_batch(_request(buffer, 2, 2))
+    buffer.sample_batch(_request(buffer, 2, 2), lineage=None)
     _put(buffer, 2, [2, 3, 4])
     buffer.set_vector_tick(8)
     saved = copy.deepcopy(buffer.serialize())
@@ -378,10 +378,10 @@ def test_rng_codec_owned_roundtrip_and_failed_sample(family, tmp_path, monkeypat
     torch.save(saved, source)
     source.rename(destination)
     target = _per(beta=0.4, annealing=True)
-    target.load_from_serialized(torch.load(destination, weights_only=False))
+    target.load_from_serialized(torch.load(destination, weights_only=False), lineage=None)
     _same(target.serialize(), saved)
     for _ in range(2):
-        left, right = buffer.sample_batch(_request(buffer, 2, 3)), target.sample_batch(_request(target, 2, 3))
+        left, right = buffer.sample_batch(_request(buffer, 2, 3), lineage=None), target.sample_batch(_request(target, 2, 3), lineage=None)
         _same(left.unit_ids, right.unit_ids)
         _same(left.weights, right.weights)
     owned = target.serialize()
@@ -396,13 +396,13 @@ def test_rng_codec_owned_roundtrip_and_failed_sample(family, tmp_path, monkeypat
 def test_extreme_support_and_tempered_actual_weights(mode, alpha, beta):
     buffer = _per(options=_options(mode), alpha=alpha, beta=beta, rng=_tape([0.0] * 16))
     _store(buffer, 2)
-    buffer.sample_batch(_request(buffer, 1))
+    buffer.sample_batch(_request(buffer, 1), lineage=None)
     _put(buffer, 1, [EPS, 1e308])
     before = copy.deepcopy(buffer.serialize())
     restored = _per(options=_options(mode), alpha=alpha, beta=beta)
-    restored.load_from_serialized(before)
+    restored.load_from_serialized(before, lineage=None)
     _same(restored.serialize(), before)
-    batch = restored.sample_batch(_request(restored, 1))
+    batch = restored.sample_batch(_request(restored, 1), lineage=None)
     assert batch.sampling.indices.tolist() == [0]
     assert 0 < batch.sampling.conditional_draw_probabilities[0] < 1e-100
     log_weight = -beta * (math.log(2) + math.log(batch.sampling.conditional_draw_probabilities[0]))
@@ -413,32 +413,32 @@ def test_extreme_support_and_tempered_actual_weights(mode, alpha, beta):
 def test_extreme_full_population_roundtrip_survives_actual_b1_refusal_and_clock():
     buffer = _per(beta=0.0, annealing=True, rng=_tape([0.0] * 24))
     _store(buffer, 2)
-    buffer.sample_batch(_request(buffer, 1))
+    buffer.sample_batch(_request(buffer, 1), lineage=None)
     _put(buffer, 1, [EPS, 1e308])
     buffer.set_vector_tick(10)
     assert buffer.serialize()["priority_state"]["beta"] == 1.0
     saved = copy.deepcopy(buffer.serialize())
     target = _per(beta=0.0, annealing=True)
-    target.load_from_serialized(saved)
+    target.load_from_serialized(saved, lineage=None)
     _same(target.serialize(), saved)
-    _atomic(target, lambda: target.sample_batch(_request(target, 1)), "weight")
-    full = target.sample_batch(_request(target, 1, 2))
+    _atomic(target, lambda: target.sample_batch(_request(target, 1), lineage=None), "weight")
+    full = target.sample_batch(_request(target, 1, 2), lineage=None)
     assert len(set(full.unit_ids.tolist())) == 2 and full.weights.tolist() == [1.0, 1.0]
-    target.load_from_serialized(target.serialize())
+    target.load_from_serialized(target.serialize(), lineage=None)
     replacement = _per(options=_options(INDEPENDENT), rng=_tape([0.0] * 12))
     _store(replacement, 2)
-    replacement.sample_batch(_request(replacement, 1))
+    replacement.sample_batch(_request(replacement, 1), lineage=None)
     _put(replacement, 1, [EPS, 1e308])
-    _atomic(replacement, lambda: replacement.sample_batch(_request(replacement, 1)), "weight")
+    _atomic(replacement, lambda: replacement.sample_batch(_request(replacement, 1), lineage=None), "weight")
 
 
 @pytest.mark.parametrize("mode", [SUCCESSIVE, INDEPENDENT])
 def test_alpha_zero_keeps_the_actual_law_specific_estimator(mode):
     buffer = _per(options=_options(mode), alpha=0.0, rng=_tape([0.5, 1 / 6, 0.75]))
     _store(buffer, 3)
-    buffer.sample_batch(_request(buffer, 1))
+    buffer.sample_batch(_request(buffer, 1), lineage=None)
     _put(buffer, 1, [EPS, 1e308, 4])
-    sampled = buffer.sample_batch(_request(buffer, 1, 2))
+    sampled = buffer.sample_batch(_request(buffer, 1, 2), lineage=None)
     assert sampled.sampling.indices.tolist() == [0, 2]
     q, weights = ([1 / 3, 1 / 2], [4 / 3, 2 / 3]) if mode == SUCCESSIVE else ([1 / 3, 1 / 3], [1, 1])
     np.testing.assert_allclose(sampled.sampling.conditional_draw_probabilities, q, rtol=1e-13)
@@ -465,7 +465,7 @@ def test_readiness_and_absolute_beta_clock_are_observational(sequence, mode):
     for invalid in (29, -1, True, 1.5):
         _atomic(buffer, lambda value=invalid: buffer.set_vector_tick(value))
     if mode == INDEPENDENT:
-        sample = buffer.sample_batch(_request(buffer, 8, 2))
+        sample = buffer.sample_batch(_request(buffer, 8, 2), lineage=None)
         assert sample.lengths.tolist() == [1, 1] and sample.loss_mask.sum().item() == 2
     _same(_globals(), external)
 
@@ -476,7 +476,7 @@ def test_readiness_and_absolute_beta_clock_are_observational(sequence, mode):
 def test_malformed_restore_refuses_before_any_target_install(damage, monkeypatch):
     source, target = _per(), _per()
     _store(source, 3)
-    source.sample_batch(_request(source, 2))
+    source.sample_batch(_request(source, 2), lineage=None)
     _store(target, 2, start=50)
     payload = copy.deepcopy(source.serialize())
     priority, domain = payload["priority_state"], payload["priority_state"]["domains"][0]
@@ -505,7 +505,7 @@ def test_malformed_restore_refuses_before_any_target_install(damage, monkeypatch
     else:
         priority["rng"]["state"]["state"]["state"] = -1
     original = copy.deepcopy(payload)
-    _atomic(target, lambda: target.load_from_serialized(payload))
+    _atomic(target, lambda: target.load_from_serialized(payload, lineage=None))
     _same(payload, original)
     good = source.serialize()
     before, external, original_good = copy.deepcopy(target.serialize()), _globals(), copy.deepcopy(good)
@@ -519,7 +519,7 @@ def test_malformed_restore_refuses_before_any_target_install(damage, monkeypatch
 
         patch.setattr(torch.Tensor, "to", allocation_failure)
         with pytest.raises(MemoryError, match="injected replay"):
-            target.materialize_validated(validated)
+            target.materialize_validated(validated, lineage=None)
     _same(target.serialize(), before)
     _same(good, original_good)
     _same(source.serialize(), original_good)
@@ -543,10 +543,10 @@ def test_authentic_captured6_active_adapter_preserves_every_owned_row(archive):
     target.store_captured_episode(
         rows, next_action_masks=torch.ones((1, 12), dtype=torch.bool), legality_recorded=torch.ones(1, dtype=torch.bool)
     )
-    target.sample_batch(_request(target, 1))
+    target.sample_batch(_request(target, 1), lineage=None)
     _put(target, 1, [99.0])
     high = target.serialize()["priority_state"]["next_unit_id"]
-    target.load_for_mode(payload, requested_mode="recorded_full_resume")
+    target.load_for_mode(payload, requested_mode="recorded_full_resume", lineage=None)
     restored = target.serialize()
     assert restored["format_version"] == 7
     _same(
@@ -561,7 +561,7 @@ def test_authentic_captured6_active_adapter_preserves_every_owned_row(archive):
     assert restored["priority_state"]["domains"] == [] and restored["priority_state"]["current_vector_tick"] == 37
     assert restored["priority_state"]["max_priority"] == 1.0 and restored["priority_state"]["next_unit_id"] >= high
     assert target.retained_transitions == 3 and len(target.historical_archives) == int(archive)
-    batch = target.sample_batch(_request(target, 8, 3))
+    batch = target.sample_batch(_request(target, 8, 3), lineage=None)
     assert sorted(batch.lengths.tolist()) == [1, 1, 2]
     assert batch.weights.tolist() == [1.0] * 3 and batch.loss_mask.sum().item() == 3
     assert batch.legality_recorded[torch.arange(8)[None, :] < batch.lengths[:, None]].all()
@@ -580,10 +580,10 @@ def test_authentic_captured6_active_adapter_preserves_every_owned_row(archive):
             if episode[component] is not None:
                 _same(getattr(batch, component)[row, :size], episode[component][start:stop])
     uniform = SequentialReplayBuffer.for_replay(3, DEVICE, options=options, action_dim=12, legality_mode="captured")
-    uniform.load_from_serialized(payload)
+    uniform.load_from_serialized(payload, lineage=None)
     _same(uniform.serialize(), original)
     adopting = SequentialReplayBuffer(3, DEVICE)
-    adopting.load_from_serialized(target.serialize())
+    adopting.load_from_serialized(target.serialize(), lineage=None)
     _same(adopting.serialize(), target.serialize())
     _same(payload, original)
     assert hashlib.sha256((DATA / name).read_bytes()).hexdigest() == digest
@@ -594,7 +594,7 @@ def test_historical5_inspection_and_uniform_adapters_remain_distinct(tmp_path):
     old.store_episode(_rows(2, component="rewards_shaping"))
     payload = old.serialize()
     qualified = _per(capacity=8)
-    qualified.load_from_serialized(payload)
+    qualified.load_from_serialized(payload, lineage=None)
     assert qualified.retained_transitions == 0 and qualified.serialize()["priority_state"]["domains"] == []
     assert qualified.readiness(_request(qualified, 2, minimum=1)).reason == "warmup"
     archive = qualified.historical_archives[0]
@@ -603,33 +603,33 @@ def test_historical5_inspection_and_uniform_adapters_remain_distinct(tmp_path):
     exported = tmp_path / "archive.pt"
     receipt = archive.export(exported)
     assert receipt.row_count == 2 and receipt.source_digest == archive.source_digest and exported.is_file()
-    _atomic(qualified, lambda: qualified.load_for_mode(payload, requested_mode="recorded_full_resume"))
+    _atomic(qualified, lambda: qualified.load_for_mode(payload, requested_mode="recorded_full_resume", lineage=None))
     _store(qualified, 1, start=77)
-    assert qualified.sample_batch(_request(qualified, 8)).observations[0, 0, 0].item() == 77
+    assert qualified.sample_batch(_request(qualified, 8), lineage=None).observations[0, 0, 0].item() == 77
     inspection = SequentialReplayBuffer(8, DEVICE)
-    inspection.load_from_serialized(payload)
+    inspection.load_from_serialized(payload, lineage=None)
     inspection.store_episode(_rows(1, start=99))
     envelope = inspection.serialize()
     assert set(envelope) == {"inspection_kind", "inspection_version", "legacy_transport", "historical_archives"}
     restored = SequentialReplayBuffer(8, DEVICE)
-    restored.load_from_serialized(envelope)
+    restored.load_from_serialized(envelope, lineage=None)
     assert restored.retained_transitions == 0 and len(restored.historical_archives) == 1
-    assert restored.sample_sequences(2, 1)["observations"][:, :, 0].tolist() == [[99.0], [99.0]]
+    assert restored.sample_sequences(2, 1, lineage=None)["observations"][:, :, 0].tolist() == [[99.0], [99.0]]
     _same(restored.serialize(), envelope)
-    _atomic(qualified, lambda: qualified.load_from_serialized(envelope))
+    _atomic(qualified, lambda: qualified.load_from_serialized(envelope, lineage=None))
     for adapter in ("legacy_episode_length_with_replacement", "uniform_windows_with_replacement"):
         options = _options(sequence="fixed_full").model_copy(update={"uniform_sequence_adapter": adapter})
         uniform = SequentialReplayBuffer.for_replay(8, DEVICE, options=options, action_dim=3, legality_mode="captured")
         _store(uniform, 2)
         _store(uniform, 4, start=5)
-        sampled = uniform.sample_batch(_request(uniform, 2, 8))
+        sampled = uniform.sample_batch(_request(uniform, 2, 8), lineage=None)
         assert sampled.sampling.mode == adapter and uniform.serialize()["format_version"] == 6
         want = 1 / (sampled.sampling.population_size * sampled.sampling.conditional_draw_probabilities)
         np.testing.assert_allclose(sampled.weights, want, rtol=1e-13)
         assert "priority_state" not in uniform.serialize()
     unconstrained = SequentialReplayBuffer.for_replay(8, DEVICE, options=_options(), action_dim=3, legality_mode="unconstrained")
     unconstrained.store_episode(_rows(1))
-    assert unconstrained.sample_batch(_request(unconstrained, 8)).next_action_masks[0, 0].all()
+    assert unconstrained.sample_batch(_request(unconstrained, 8), lineage=None).next_action_masks[0, 0].all()
 
 
 @pytest.mark.parametrize(
@@ -668,10 +668,64 @@ def test_explicit_inactive_horizon_unsupported_codec_and_early_target_refusal():
     with pytest.raises(ValueError, match="codec|generator|Generator"):
         _per(rng=np.random.Generator(Unsupported(1)))
     _store(buffer, 2)
-    buffer.sample_batch(_request(buffer, 2))
+    buffer.sample_batch(_request(buffer, 2), lineage=None)
     uniform = SequentialReplayBuffer.for_replay(32, DEVICE, options=_options(), action_dim=3, legality_mode="captured")
     _store(uniform, 1, start=9)
     _atomic(uniform, lambda: uniform.validate_serialized(buffer.serialize(), expected_obs_dim=2))
     incompatible = _per(alpha=0.5, beta=0.3, horizon=7)
     _store(incompatible, 1, start=8)
     _atomic(incompatible, lambda: incompatible.validate_serialized(buffer.serialize(), expected_obs_dim=2))
+
+
+def test_priority_update_inventories_only_inputs_reached_by_the_cpu_copies():
+    owner = _per()
+    _store(owner, 3)
+    owner.sample_batch(_request(owner, 2), lineage=None)
+    ids, errors, mask = _updates(owner, 2, [3.0, 4.0, 5.0])
+    target, sources = owner._replay_inventory("update_priorities", (ids,), {"td_errors": errors, "loss_mask": mask})
+    assert target is None and tuple(map(id, sources)) == (id(ids), id(errors), id(mask))
+
+    duplicate = {"unit_ids": ids, "td_errors": errors, "loss_mask": mask}
+    assert owner._replay_inventory("update_priorities", (ids,), duplicate) == (None, ())
+    with pytest.raises(TypeError):
+        owner.update_priorities(ids, **duplicate)
+
+    class CallbackTensor(torch.Tensor):
+        @property
+        def dtype(self):
+            raise AssertionError("unclassified tensor callback")
+
+    hostile = errors.as_subclass(CallbackTensor)
+    assert owner._replay_inventory("update_priorities", (ids, hostile), {"loss_mask": mask}) == (None, ())
+    with pytest.raises(ValueError, match="plain tensors"):
+        owner.update_priorities(ids, hostile, loss_mask=mask)
+
+
+def test_priority_update_rejects_retained_action_callbacks_before_reading_window_lengths():
+    owner = _per()
+    _store(owner, 3)
+    owner.sample_batch(_request(owner, 2), lineage=None)
+    ids, errors, mask = _updates(owner, 2, [3.0, 4.0, 5.0])
+
+    class CallbackActions(torch.Tensor):
+        def __len__(self):
+            raise AssertionError("unclassified length callback")
+
+    owner.episodes[0]["actions"] = owner.episodes[0]["actions"].as_subclass(CallbackActions)
+    with pytest.raises(ValueError, match="retained action"):
+        owner.update_priorities(ids, errors, loss_mask=mask)
+
+
+def test_priority_update_rejects_replaced_policy_without_comparing_its_fields():
+    owner = _per()
+    _store(owner, 3)
+    owner.sample_batch(_request(owner, 2), lineage=None)
+    ids, errors, mask = _updates(owner, 2, [3.0, 4.0, 5.0])
+
+    class CallbackMode(str):
+        def __eq__(self, other):
+            raise AssertionError("unclassified policy comparison")
+
+    owner.replay_options = owner.replay_options.model_copy(update={"sequence_mode": CallbackMode("fixed_full")})
+    with pytest.raises(ValueError):
+        owner.update_priorities(ids, errors, loss_mask=mask)

@@ -17,7 +17,7 @@ import pytest
 import torch
 import yaml
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -92,16 +92,10 @@ def test_each_world_claims_its_own_bed(temp_config_pack: Path) -> None:
     _declare_claim_action(temp_config_pack)
 
     universe = UniverseCompiler().compile(temp_config_pack, primary_level=PRIMARY_LEVEL, use_cache=False)
-    env = VectorizedHamletEnv.from_universe(
-        universe,
-        level_name=PRIMARY_LEVEL,
-        num_agents=2,
-        device=torch.device("cpu"),
-    )
-    env.reset()
+    env, step = start_vector_action_episode(universe, level=PRIMARY_LEVEL, worlds=("a", "b"))
 
     claim_id = universe.get_level(PRIMARY_LEVEL).runtime_action_space.action_ids["CLAIM_BED"]
-    env.step(torch.tensor([claim_id, claim_id]))
+    step(torch.tensor([claim_id, claim_id]))
 
     occupied = env.vfs_registry.get("occupied_by", reader="engine")
     sleep_index = universe.metadata.affordance_id_to_index["SLEEP"]

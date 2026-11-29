@@ -6,6 +6,8 @@ This test file validates that the test utilities in utils/ work correctly.
 import pytest
 import torch
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
+
 from ..utils.assertions import (
     assert_meters_in_range,
     assert_positions_in_bounds,
@@ -171,7 +173,7 @@ def test_make_positions():
 
 def test_assert_valid_observation_success(basic_env):
     """Test assert_valid_observation passes for valid observation."""
-    obs = basic_env.reset()
+    obs, _ = start_manual_episode(basic_env)
     assert_valid_observation(basic_env, obs)  # Should not raise
 
 
@@ -224,11 +226,11 @@ def test_assert_valid_observation_nan():
 def test_assert_valid_action_mask_success(basic_env):
     """Test assert_valid_action_mask passes for valid mask."""
     # Reset environment to ensure fresh state
-    basic_env.reset()
+    _, step = start_manual_episode(basic_env)
 
     # Take a wait action (should keep agent alive)
-    wait_action = torch.full((basic_env.num_agents,), 5, dtype=torch.long, device=basic_env.device)
-    basic_env.step(wait_action)
+    wait_action = torch.full((basic_env.num_agents,), basic_env.action_ids["WAIT"], dtype=torch.long, device=basic_env.device)
+    step(wait_action)
 
     # Get action masks - agent should have at least movement actions available
     mask = basic_env.get_action_masks()
@@ -252,7 +254,7 @@ def test_assert_valid_action_mask_no_valid_actions():
 
 def test_assert_meters_in_range_success(basic_env):
     """Test assert_meters_in_range passes for valid meters."""
-    basic_env.reset()
+    start_manual_episode(basic_env)
     assert_meters_in_range(basic_env)  # Should not raise
 
 
@@ -313,8 +315,9 @@ def test_assert_positions_in_bounds_3d():
 
 def test_assert_valid_rewards_success(basic_env):
     """Test assert_valid_rewards passes for valid rewards."""
-    actions = torch.zeros(basic_env.num_agents, dtype=torch.long, device=basic_env.device)
-    _, rewards, _, _ = basic_env.step(actions)
+    _, step = start_manual_episode(basic_env)
+    actions = torch.full((basic_env.num_agents,), basic_env.action_ids["WAIT"], device=basic_env.device)
+    rewards = step(actions).rewards
 
     assert_valid_rewards(rewards, basic_env.num_agents)  # Should not raise
 
@@ -329,8 +332,9 @@ def test_assert_valid_rewards_invalid_shape():
 
 def test_assert_valid_dones_success(basic_env):
     """Test assert_valid_dones passes for valid dones."""
-    actions = torch.zeros(basic_env.num_agents, dtype=torch.long, device=basic_env.device)
-    _, _, dones, _ = basic_env.step(actions)
+    _, step = start_manual_episode(basic_env)
+    actions = torch.full((basic_env.num_agents,), basic_env.action_ids["WAIT"], device=basic_env.device)
+    dones = step(actions).dones
 
     assert_valid_dones(dones, basic_env.num_agents)  # Should not raise
 

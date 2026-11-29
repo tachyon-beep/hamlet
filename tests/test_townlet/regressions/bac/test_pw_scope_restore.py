@@ -264,6 +264,7 @@ class Rig:
         roles = {key: self.other for key in ("curriculum", "exploration", "network", "optimizer", "scheduler", "replay", "selection")}
         roles.update(population=self.population, curiosity=self.bank)
         self.authority = self.env.bind_boundary_authority(owner=self.other, role_owners=roles)
+        self.manual_session = self.env.bind_manual_execution(population_owner=self.population)
         self.release, self.accepted, self.observation = None, None, None
         self.retained_batches = (1,)
 
@@ -289,7 +290,7 @@ class Rig:
 
     def actual_step(self):
         actions = self.env.get_action_masks().to(torch.int64).argmax(dim=1)
-        result = self.env.step(actions, depletion_multiplier=1.0)
+        result = self.manual_session.step(accepted=self.accepted, actions=actions, depletion_multiplier=1.0)
         assert bool((self.env.step_counts > 0).all())
         return result
 
@@ -426,11 +427,10 @@ class Correlation:
         self.calls = 0
 
     def validate(self, *, prepared, curiosity_state):
-        assert prepared is self.prepared
-        assert self.rig.env.world_phase == "fresh-bound"
+        # Read the phase without starting a guarded ENV operation under the BANK RNG scope.
+        if prepared is not self.prepared or self.rig.release is not None or self.rig.env._world_phase != "fresh-bound":
+            raise ValueError("parent comparison requires this receiver's pending preparation")
         assert self.rig.env.world_ids == self.rig.order
-        boundary = self.rig.other.receipt("restored_boundary", kind="COMPLETED", state=self.world_state, prepared=self.prepared)
-        self.rig.authority.restored(restore=prepared, boundary=boundary)
         data = prepared.payload
         assert set(data) == {"state", "destination_world_ids", "destination_vfs_context"}
         same(data["state"], self.world_state)
@@ -1173,6 +1173,7 @@ def test_restore_allocation_refusal_is_atomic(compiled, monkeypatch, allocation)
     elif allocation == "last_owner":
         original = OwnedWorldBackend.construct
         calls = []
+        existing_owner_count = len(trace.owners)
 
         def fail_last(cls, *, rng, factory):
             calls.append(rng.snapshot()["world_id"])
@@ -1185,7 +1186,9 @@ def test_restore_allocation_refusal_is_atomic(compiled, monkeypatch, allocation)
             with pytest.raises(MemoryError, match="last actual owner"):
                 prepare(rig, saved, mode, parent)
         assert calls == list(IDS)
-        assert any(name == "prepared_native" for name, _ in trace.events)
+        assert len(trace.owners) == existing_owner_count + 1
+        assert trace.owners[-1][0] == IDS[0]
+        assert all(name not in ("prepared_native", "install") for name, _ in trace.events)
     else:
         # Proposed precise same-CP allocation seam, not a current provider API.
         # CP must call it only after actual native candidates are prepared.
@@ -1477,6 +1480,7 @@ def test_parent_retained_callback_view_cannot_mutate_prepared_history(compiled, 
     expected = deepcopy(saved)
     destination = Rig(compiled, "count_based", "per_world", IDS[::-1])
     parent = Correlation(destination, world_state)
+    initial = destination.bank.checkpoint_state()
     retained = []
 
     def validate(*, prepared, curiosity_state):
@@ -1499,6 +1503,12 @@ def test_parent_retained_callback_view_cannot_mutate_prepared_history(compiled, 
     view["step"]["stamp"]["eligible_seqs"].fill_(713)
     view["step"]["context"]["predecessor"].fill_(714.0)
     same(saved, expected)
+    with pytest.raises(ValueError, match="retained parent callback changed curiosity state"):
+        destination.bank.install_restore(prepared=prepared)
+    same(destination.bank.checkpoint_state(), initial)
+    caller_state = deepcopy(saved)
+    prepared = prepare(destination, caller_state, "completed_boundary", parent)
+    caller_state["step"]["context"]["predecessor"].fill_(715.0)
     destination.bank.install_restore(prepared=prepared)
     restored = destination.bank.checkpoint_state()
     independent(restored["completion"], expected["completion"])

@@ -14,6 +14,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import copy_config_pack
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode, walk_to_affordances
 from townlet.config.variables_config import VariablesConfig
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.vfs import VFSCompiler
@@ -51,16 +52,10 @@ def _pack_with(tmp_path: Path, declarations: list[dict]) -> Path:
     return pack
 
 
-def _env(pack: Path, num_agents: int = 2):
+def _episode(pack: Path):
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    env = universe.create_environment(num_agents=num_agents, level_name=LEVEL, device="cpu")
-    env.reset()
-    return universe, env
-
-
-def _advance(env) -> None:
-    ids = env.universe.get_level(LEVEL).runtime_action_space.action_ids
-    env.step(torch.full((env.num_agents,), ids["ADVANCE"], dtype=torch.long))
+    env, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))
+    return universe, env, step
 
 
 def test_agent_expression_compiles_against_a_global_and_tracks_engine_writes(tmp_path: Path):
@@ -73,15 +68,26 @@ def test_agent_expression_compiles_against_a_global_and_tracks_engine_writes(tmp
             _declaration("scaled_immutable", scope="agent", expression="public_state * immutable_scale"),
         ],
     )
-    universe, env = _env(pack)
+    path = pack / "levels" / LEVEL / "affordances.yaml"
+    data = yaml.safe_load(path.read_text())
+    values = {"SLEEP": "2.0", "WORK": "3.0"}
+    for affordance in data["affordances"]["affordances"]:
+        if affordance["name"] in values:
+            affordance["interactions"]["on_start"].append({"modify": "scale", "value": values[affordance["name"]]})
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("first", "second"))
+    advance = torch.full((2,), env.action_ids["ADVANCE"])
     assert {"scaled", "scaled_immutable"} <= universe.vfs_evaluation_marks["agent"]
 
-    _advance(env)  # public_state 0 -> 1 per agent
+    step(advance)  # public_state 0 -> 1 per agent
     assert torch.equal(env.vfs_registry.get("scaled", reader="engine"), torch.tensor([0.5, 0.5]))
     assert torch.equal(env.vfs_registry.get("scaled_immutable", reader="engine"), torch.tensor([0.5, 0.5]))
 
-    env.vfs_registry.set_engine_value("scale", torch.tensor([2.0, 3.0]))  # one value per world (S1)
-    _advance(env)  # public_state 1 -> 2 per agent, each read against its own world's global
+    walk_to_affordances(env, step, ("SLEEP", "WORK"))
+    step(torch.full((2,), env.action_ids["INTERACT"]))
+    assert env.vfs_registry.get("scale", reader="engine").tolist() == [2.0, 3.0]
+    step(advance)  # public_state 1 -> 2 per agent, each read against its own world's global
     assert torch.equal(env.vfs_registry.get("scaled", reader="engine"), torch.tensor([4.0, 6.0]))
     assert torch.equal(env.vfs_registry.get("scaled_immutable", reader="engine"), torch.tensor([1.0, 1.0]))
 
@@ -104,9 +110,9 @@ def test_agent_expression_over_a_global_expression_reads_the_same_tick_value(tmp
             _declaration("clock_seen", scope="agent", expression="clock + 0.0 * public_state"),
         ],
     )
-    _, env = _env(pack)
+    _, env, step = _episode(pack)
     for _ in range(3):
-        _advance(env)
+        step("ADVANCE")
         clock = env.vfs_registry.get("clock", reader="engine")
         assert torch.equal(env.vfs_registry.get("clock_seen", reader="engine"), clock.expand(env.num_agents))
 

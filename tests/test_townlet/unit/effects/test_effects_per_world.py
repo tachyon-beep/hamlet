@@ -19,6 +19,13 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances, walk_to_positions
+from tests.test_townlet.regressions.fixtures.episode_lanes import (
+    build_authored_parent,
+    include_end_lane_action,
+    step_named_actions,
+    walk_training_lanes,
+)
 from townlet.determinism import seed_all
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
@@ -94,13 +101,16 @@ def _action(env, name: str) -> int:
     return next(index for index, action in enumerate(env.action_space.actions) if action.name == name)
 
 
-def _place_world0_on_sleep(env) -> None:
+def _episode(universe, level, num_agents):
+    worlds = tuple(f"effect-world-{i}" for i in range(num_agents))
+    return start_vector_action_episode(universe, level=level, worlds=worlds)
+
+
+def _place_world0_on_sleep(env, step) -> None:
+    targets = env.positions.clone()
     sleep = env.affordances["SLEEP"]
-    occupied = {tuple((p[0] if p.dim() > 1 else p).tolist()) for p in env.affordances.values()}
-    free = [(x, y) for x in range(7, -1, -1) for y in range(7, -1, -1) if (x, y) not in occupied]
-    env.positions[0] = (sleep[0] if sleep.dim() > 1 else sleep).to(env.positions.dtype)
-    for agent in range(1, env.num_agents):
-        env.positions[agent] = torch.tensor(free[agent], dtype=env.positions.dtype)
+    targets[0] = sleep[0] if sleep.ndim == 2 else sleep
+    walk_to_positions(env, step, targets)
 
 
 def _world_snapshot(env, world: int, obs: torch.Tensor, rewards: torch.Tensor) -> dict:
@@ -140,17 +150,15 @@ def _world_snapshot(env, world: int, obs: torch.Tensor, rewards: torch.Tensor) -
     return snapshot
 
 
-def _run(universe, level: str, actions: list[torch.Tensor], *, setup, seed: int = 7) -> list[list[dict]]:
+def _run(universe, level: str, *, steps: int, select_actions, setup, seed: int = 7) -> list[list[dict]]:
     """One run: per step, every world's snapshot."""
     seed_all(seed)
-    env = universe.create_environment(num_agents=N, level_name=level, device="cpu")
-    seed_all(seed)
-    env.reset()
-    setup(env)
+    env, step = _episode(universe, level, N)
+    setup(env, step)
     trace = []
-    for step_actions in actions:
-        obs, rewards, _, _ = env.step(step_actions)
-        trace.append([_world_snapshot(env, world, obs, rewards) for world in range(N)])
+    for tick in range(steps):
+        result = step(select_actions(env, tick))
+        trace.append([_world_snapshot(env, world, result.observations, result.rewards) for world in range(N)])
     return trace
 
 
@@ -225,13 +233,13 @@ def _world0_interacts(env, steps: int) -> list[torch.Tensor]:
 
 
 def test_world0s_effects_of_every_scope_leave_every_other_world_identical(effects_universe) -> None:
-    env = effects_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
+    env, _ = _episode(effects_universe, LEVEL, N)
     wait = _action(env, "WAIT")
     quiet = [torch.full((N,), wait, dtype=torch.long) for _ in range(6)]
     active = _world0_interacts(env, 6)
 
-    trace_a = _run(effects_universe, LEVEL, quiet, setup=_place_world0_on_sleep)
-    trace_b = _run(effects_universe, LEVEL, active, setup=_place_world0_on_sleep)
+    trace_a = _run(effects_universe, LEVEL, steps=len(quiet), select_actions=lambda env, tick: quiet[tick], setup=_place_world0_on_sleep)
+    trace_b = _run(effects_universe, LEVEL, steps=len(active), select_actions=lambda env, tick: active[tick], setup=_place_world0_on_sleep)
 
     _assert_worlds_identical(trace_a, trace_b, range(1, N))
     # World 0 did change: every scope's effect lives and writes there.
@@ -245,14 +253,11 @@ def test_world0s_effects_of_every_scope_leave_every_other_world_identical(effect
 def test_each_world_gets_its_own_instance_and_its_own_random_stream(effects_universe) -> None:
     """Two worlds that both interact each own one global instance; their sampled values differ."""
     seed_all(7)
-    env = effects_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    seed_all(7)
-    env.reset()
-    sleep = env.affordances["SLEEP"]
-    env.positions[:] = (sleep[0] if sleep.dim() > 1 else sleep).to(env.positions.dtype)
+    env, step = _episode(effects_universe, LEVEL, N)
+    walk_to_affordances(env, step, ("SLEEP",) * N)
     interact, wait = _action(env, "INTERACT"), _action(env, "WAIT")
-    env.step(torch.tensor([interact, interact, wait, wait]))
-    env.step(torch.full((N,), wait, dtype=torch.long))
+    step(torch.tensor([interact, interact, wait, wait]))
+    step(torch.full((N,), wait, dtype=torch.long))
     manager = env.effect_manager
     assert sorted(manager.global_effects) == [0, 1]
     assert [len(manager.global_effects[w]) for w in (0, 1)] == [1, 1]
@@ -263,8 +268,7 @@ def test_each_world_gets_its_own_instance_and_its_own_random_stream(effects_univ
 
 
 def test_a_spawner_bound_to_no_world_spawns_one_global_instance_per_live_world(effects_universe) -> None:
-    env = effects_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, _ = _episode(effects_universe, LEVEL, N)
     bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
     command = CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="world_proc", target=0, intensity=1.0)
     context = ExecutionContext(
@@ -279,8 +283,7 @@ def test_a_spawner_bound_to_no_world_spawns_one_global_instance_per_live_world(e
 
 
 def test_an_agent_scoped_spawn_into_another_world_is_refused(effects_universe) -> None:
-    env = effects_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, _ = _episode(effects_universe, LEVEL, N)
     bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
     command = CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="agent_proc", target=2, intensity=1.0)
     context = ExecutionContext(bars=bars, vfs_registry=env.vfs_registry, effect_manager=env.effect_manager, target_index=0)
@@ -317,16 +320,12 @@ def test_nearby_agents_is_refused_at_compile(tmp_path: Path) -> None:
 
 def test_trial_k_cold_winter_is_per_world() -> None:
     universe = UniverseCompiler().compile(REPO / "configs" / "trial_k_cold", primary_level="L0_cold", use_cache=False)
-    env = universe.create_environment(num_agents=3, level_name="L0_cold", device="cpu")
-    env.reset()
-    onset = env.affordances["WINTER_ONSET"]
-    env.positions[1] = (onset[0] if onset.dim() > 1 else onset).to(env.positions.dtype)
-    env.positions[0] = torch.tensor([7, 7], dtype=env.positions.dtype)
-    env.positions[2] = torch.tensor([6, 7], dtype=env.positions.dtype)
+    env, step = _episode(universe, "L0_cold", 3)
+    walk_to_affordances(env, step, ("WINTER_ONSET",) * 3)
     interact, wait = _action(env, "INTERACT"), _action(env, "WAIT")
-    env.step(torch.tensor([wait, interact, wait]))
+    step(torch.tensor([wait, interact, wait]))
     for _ in range(3):
-        env.step(torch.full((3,), wait, dtype=torch.long))
+        step(torch.full((3,), wait, dtype=torch.long))
     winter_ticks = env.vfs_registry.get("winter_ticks", reader="engine").tolist()
     assert winter_ticks[1] > 0 and winter_ticks[0] == winter_ticks[2] == 0.0
     assert [e.world for e in env.effect_manager.get_all_active_effects()] == [1]
@@ -349,24 +348,26 @@ def test_a_dead_agents_world_is_frozen_and_its_persistent_global_carries_no_post
         spawns=["ticker"],
         budget={"global": 0, "agent": 1, "item": 0, "affordance": 0},
     )
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    env = universe.create_environment(num_agents=2, level_name=LEVEL, device="cpu")
-    env.reset()
-    sleep = env.affordances["SLEEP"]
-    env.positions[:] = (sleep[0] if sleep.dim() > 1 else sleep).to(env.positions.dtype)
-    interact, wait = _action(env, "INTERACT"), _action(env, "WAIT")
-    env.step(torch.tensor([interact, interact]))
-    env.meters[0, env.meter_name_to_index["energy"]] = 0.001  # world 0's agent dies this tick
-    _, _, dones, _ = env.step(torch.tensor([wait, wait]))
-    assert dones.tolist() == [True, False]
+    include_end_lane_action(pack)
+    training = pack / "levels" / LEVEL / "training.yaml"
+    config = _yaml(training)
+    config["training"]["population"]["size"] = 2
+    _write(training, config)
+    parent = build_authored_parent(pack, ("terminal-world", "live-world"), level_name=LEVEL)
+    parent.enter()
+    env = parent.env
+    walk_training_lanes(parent, env.affordances["SLEEP"].expand_as(env.positions))
+    step_named_actions(parent, ("INTERACT", "INTERACT"))
+    assert step_named_actions(parent, ("END_LANE", "WAIT")).dones.tolist() == [True, False]
     frozen = env.vfs_registry.get("g_persist", reader="engine")[0].item()
     for _ in range(3):
-        env.step(torch.tensor([wait, wait]))
+        step_named_actions(parent, ("WAIT", "WAIT"))
     g_eff = env.vfs_registry.get("g_eff", reader="engine").tolist()
     g_persist = env.vfs_registry.get("g_persist", reader="engine").tolist()
     assert g_persist[0] == frozen
     assert g_eff[1] > g_eff[0]
-    env.reset()
+    parent.complete()
+    parent.enter(batch=1)
     assert env.vfs_registry.get("g_persist", reader="engine")[0].item() == frozen
 
 
@@ -397,11 +398,11 @@ def test_a_variable_named_velocity_x_is_never_written_by_the_engine(tmp_path: Pa
         tmp_path, declarations=declarations, effects=[], spawns=[], budget={"global": 0, "agent": 0, "item": 0, "affordance": 0}
     )
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    env = universe.create_environment(num_agents=2, level_name=LEVEL, device="cpu")
-    env.reset()
-    env.positions[:] = torch.tensor([[2, 2], [5, 5]], dtype=env.positions.dtype)
-    move = next(a.id for a in env.action_space.actions if a.name in ("RIGHT", "UP", "DOWN", "LEFT"))
-    env.step(torch.full((2,), move, dtype=torch.long))
+    env, step = _episode(universe, LEVEL, 2)
+    walk_to_positions(env, step, torch.tensor([[2, 2], [5, 5]], dtype=env.positions.dtype))
+    move = env.action_ids["RIGHT"]
+    result = step(torch.full((2,), move, dtype=torch.long))
+    assert not result.dones.any()
     for name in ("velocity_x", "velocity_y", "velocity_magnitude"):
         assert env.vfs_registry.get(name, reader="engine").tolist() == [0.0, 0.0]
 
@@ -444,72 +445,82 @@ def _bars(env) -> dict[str, torch.Tensor]:
     return {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
 
 
-def _items_env(universe, num_agents: int = N, seed: int = 7):
-    seed_all(seed)
-    env = universe.create_environment(num_agents=num_agents, level_name=ITEMS_LEVEL, device="cpu")
-    seed_all(seed)
-    env.reset()
-    return env
+def _items_env(universe, num_agents: int = N):
+    return _episode(universe, ITEMS_LEVEL, num_agents)
 
 
 def test_world0s_item_activity_and_random_draws_leave_every_other_world_identical(items_universe) -> None:
     """The verifier's items_leak: world 0's extra spawns used to shift every later world's placement."""
-    env = _items_env(items_universe)
+    env, _ = _items_env(items_universe)
     names = {a.name: a.id for a in env.action_space.actions}
     cycle = [names["GET"], names["USE_SLOT_0"], names["RIGHT"], names["WAIT"], names["GET"], names["DOWN"], names["DROP_SLOT_0"]]
     wait = names["WAIT"]
     steps = 60
     quiet = [torch.full((N,), wait, dtype=torch.long) for _ in range(steps)]
-    active = []
-    for step in range(steps):
+    executed = []
+
+    def select_item_actions(env, tick):
         actions = torch.full((N,), wait, dtype=torch.long)
-        actions[0] = cycle[step % len(cycle)]
-        active.append(actions)
+        preferred = cycle[tick % len(cycle)]
+        if env.get_action_masks()[0, preferred]:
+            actions[0] = preferred
+        executed.append(int(actions[0]))
+        return actions
 
-    def setup(env) -> None:
+    def setup(env, step) -> None:
         apple = next(i for i in env.item_manager.worlds[0].active.values() if i.item_type == "apple")
-        env.positions[0] = torch.tensor(apple.position, dtype=env.positions.dtype)
+        targets = env.positions.clone()
+        targets[0] = torch.tensor(apple.position)
+        walk_to_positions(env, step, targets)
 
-    trace_a = _run(items_universe, ITEMS_LEVEL, quiet, setup=setup)
-    trace_b = _run(items_universe, ITEMS_LEVEL, active, setup=setup)
+    trace_a = _run(items_universe, ITEMS_LEVEL, steps=len(quiet), select_actions=lambda env, tick: quiet[tick], setup=setup)
+    trace_b = _run(items_universe, ITEMS_LEVEL, steps=steps, select_actions=select_item_actions, setup=setup)
+    assert names["GET"] in executed and names["USE_SLOT_0"] in executed
     _assert_worlds_identical(trace_a, trace_b, range(1, N))
     assert any(a[0]["items"] != b[0]["items"] for a, b in zip(trace_a, trace_b, strict=True))
 
 
 def test_same_seed_is_the_same_run(items_universe) -> None:
-    env = _items_env(items_universe)
+    env, _ = _items_env(items_universe)
     wait = _action(env, "WAIT")
     actions = [torch.full((N,), wait, dtype=torch.long) for _ in range(30)]
-    trace_a = _run(items_universe, ITEMS_LEVEL, actions, setup=lambda env: None)
-    trace_b = _run(items_universe, ITEMS_LEVEL, actions, setup=lambda env: None)
+    trace_a = _run(
+        items_universe, ITEMS_LEVEL, steps=len(actions), select_actions=lambda env, tick: actions[tick], setup=lambda env, step: None
+    )
+    trace_b = _run(
+        items_universe, ITEMS_LEVEL, steps=len(actions), select_actions=lambda env, tick: actions[tick], setup=lambda env, step: None
+    )
     _assert_worlds_identical(trace_a, trace_b, range(N))
 
 
 def test_a_bare_bar_write_from_an_item_effect_is_its_items_world_only(items_universe) -> None:
-    env = _items_env(items_universe, num_agents=3)
+    env, step = _items_env(items_universe, num_agents=3)
     apple = next(iter(env.item_manager.worlds[0].active.values()))
     energy = env.meter_name_to_index["energy"]
     before = env.meters[:, energy].clone()
     env.effect_manager.spawn_effect(
         "drain", apple.vfs_index, 1.0, env.global_tick, bars=_bars(env), vfs_registry=env.vfs_registry, item_manager=env.item_manager
     )
-    env.step(torch.full((3,), _action(env, "WAIT"), dtype=torch.long))
+    step(torch.full((3,), _action(env, "WAIT"), dtype=torch.long))
     loss = (before - env.meters[:, energy]).tolist()
     assert loss[0] == pytest.approx(loss[1] + 0.2, abs=1e-5)
     assert loss[1] == pytest.approx(loss[2], abs=1e-6)
 
 
 def test_spawn_at_self_from_a_carried_item_is_at_its_holder(items_universe) -> None:
-    env = _items_env(items_universe, num_agents=3)
+    env, step = _items_env(items_universe, num_agents=3)
     manager = env.item_manager
     apple = next(i for i in manager.worlds[1].active.values() if i.item_type == "apple")
-    env.positions[1] = torch.tensor(apple.position, dtype=env.positions.dtype)
+    targets = env.positions.clone()
+    targets[1] = torch.tensor(apple.position)
+    walk_to_positions(env, step, targets)
     get, wait = _action(env, "GET"), _action(env, "WAIT")
-    env.step(torch.tensor([wait, get, wait]))
+    step(torch.tensor([wait, get, wait]))
     assert apple.instance_id in manager.worlds[1].held
     ground = tuple(apple.position)
     holder_at = ((ground[0] + 2) % 5, (ground[1] + 2) % 5)
-    env.positions[1] = torch.tensor(holder_at, dtype=env.positions.dtype)
+    targets[1] = torch.tensor(holder_at)
+    walk_to_positions(env, step, targets)
     coins = {i.instance_id for i in manager.worlds[1].active.values()}
     env.effect_manager.spawn_effect(
         "drop_coin",
@@ -527,7 +538,7 @@ def test_spawn_at_self_from_a_carried_item_is_at_its_holder(items_universe) -> N
 
 def test_an_item_effect_outliving_its_item_is_discarded_with_it(items_universe) -> None:
     """Verifier: wear_and_tear renewed on a medkit about to expire crashed the batch (KeyError)."""
-    env = _items_env(items_universe, num_agents=2)
+    env, step = _items_env(items_universe, num_agents=2)
     manager = env.item_manager
     medkit = next(i for i in manager.worlds[0].active.values() if i.item_type == "medkit")
     medkit.duration_remaining = 2
@@ -536,13 +547,13 @@ def test_an_item_effect_outliving_its_item_is_discarded_with_it(items_universe) 
     )
     wait = torch.full((2,), _action(env, "WAIT"), dtype=torch.long)
     for _ in range(5):
-        env.step(wait)
+        step(wait)
     assert medkit.instance_id not in manager.live_items
     assert medkit.vfs_index not in env.effect_manager.item_effects
 
 
 def test_ground_capacity_is_max_items_in_world(items_universe) -> None:
-    env = _items_env(items_universe, num_agents=2)
+    env, step = _items_env(items_universe, num_agents=2)
     manager = env.item_manager
     manager.reset_state()
     limit = items_universe.items_catalog.max_items_in_world

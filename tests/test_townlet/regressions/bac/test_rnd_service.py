@@ -268,7 +268,7 @@ def test_configured_direct_operation_is_one_batch_and_update_adapter_advances_cl
 
 @pytest.mark.parametrize(
     "corruption_group",
-    ["rnd", "pop_missing", "pop_empty", "pop_reset_steps", "pop_shifted_steps", "scheduler_rewind"],
+    ["rnd", "pop_missing", "pop_empty", "pop_reset_steps", "pop_shifted_steps", "pop_negative_square", "scheduler_rewind"],
 )
 def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, corruption_group):
     import hashlib
@@ -402,13 +402,15 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
                 del optimizer_state[next(iter(optimizer_state))]
             elif damage == "pop_empty":
                 optimizer_state.clear()
+            elif damage == "pop_negative_square":
+                next(iter(optimizer_state.values()))["exp_avg_sq"].view(-1)[0] = -1
             elif damage == "pop_reset_steps":
                 for moment in optimizer_state.values():
                     moment["step"].zero_()
             else:
                 for moment in optimizer_state.values():
                     moment["step"].add_(1)
-            reason = "optimizer|Optimizer|Adam|adam|update|step"
+            reason = "exp_avg_sq" if damage == "pop_negative_square" else "optimizer|Optimizer|Adam|adam|update|step"
         elif damage == "scheduler_rewind":
             scheduler = bad["population_state"]["scheduler"]
             scheduler["last_epoch"] -= 1

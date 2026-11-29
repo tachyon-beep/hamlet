@@ -13,30 +13,27 @@ from __future__ import annotations
 import pytest
 import torch
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.regressions.fixtures.episode_lanes import observe_environment_steps
 from townlet.training.replay_buffer import ReplayBuffer
 from townlet.training.state import RewardTensor
-
-# Use the same test level as test_dac_integration.py
-LEVEL_NAME = "L0_test"
 
 
 class TestRewardComponentFlow:
     """Verify components flow from DAC to buffer."""
 
-    def test_dac_returns_components(self, compile_universe, test_config_pack_path, cpu_device):
-        """DACEngine.calculate_rewards returns component dict via info."""
-        universe = compile_universe(test_config_pack_path)
-        env = VectorizedHamletEnv.from_universe(
-            universe,
-            level_name=LEVEL_NAME,
-            num_agents=2,
-            device=cpu_device,
-        )
+    @pytest.fixture
+    def training_step(self, rnd_training_parent):
+        rig = rnd_training_parent(num_agents=2, feature_dim=64, batch_size=32)
+        before = rig.population.current_obs.clone()
+        with observe_environment_steps(rig.env) as ticks:
+            rig.population.step_population(rig.env)
+        (tick,) = ticks
+        return before, tick, rig.population.current_obs.clone()
 
-        env.reset()
-        actions = torch.zeros(2, dtype=torch.long, device=cpu_device)
-        obs, rewards, dones, info = env.step(actions)
+    def test_dac_returns_components(self, training_step):
+        """DACEngine.calculate_rewards returns component dict via info."""
+        _, tick, _ = training_step
+        info = tick.info
 
         # Verify components in info dict
         assert "reward_components" in info, "info dict should contain reward_components"
@@ -50,18 +47,10 @@ class TestRewardComponentFlow:
         assert components["intrinsic"].shape == (2,), "Intrinsic should match num_agents"
         assert components["shaping"].shape == (2,), "Shaping should match num_agents"
 
-    def test_components_in_info_dict(self, compile_universe, test_config_pack_path, cpu_device):
+    def test_components_in_info_dict(self, training_step):
         """step() returns components and intrinsic_weight in info dict."""
-        universe = compile_universe(test_config_pack_path)
-        env = VectorizedHamletEnv.from_universe(
-            universe,
-            level_name=LEVEL_NAME,
-            num_agents=2,
-            device=cpu_device,
-        )
-
-        env.reset()
-        obs, rewards, dones, info = env.step(torch.zeros(2, dtype=torch.long, device=cpu_device))
+        _, tick, _ = training_step
+        info = tick.info
 
         assert "reward_components" in info, "info should have reward_components"
         assert "intrinsic_weight" in info, "info should have intrinsic_weight"
@@ -165,7 +154,7 @@ class TestRewardComponentFlow:
 
         # The version gate must refuse this artifact before reading its shape.
         with pytest.raises(ValueError, match="Cannot load replay buffer checkpoint with format_version 3"):
-            buffer.load_from_serialized(old_format)
+            buffer.load_from_serialized(old_format, lineage=None)
 
     def test_buffer_handles_missing_components(self, cpu_device):
         """Buffer handles RewardTensor without components gracefully."""
@@ -198,63 +187,26 @@ class TestRewardComponentFlow:
             assert serialized[f"rewards_{component}"] is None
             assert serialized[f"rewards_{component}_present"].tolist() == [False]
         restored = ReplayBuffer(capacity=100, device=cpu_device)
-        restored.load_from_serialized(serialized)
+        restored.load_from_serialized(serialized, lineage=None)
         assert restored.size == 1
         assert restored.rewards[0].item() == pytest.approx(1.0)
         for component in ("extrinsic", "intrinsic", "shaping"):
             assert getattr(restored, f"rewards_{component}")[0].item() == 0.0
             assert getattr(restored, f"rewards_{component}_present")[0].item() is False
 
-    def test_intrinsic_raw_in_components(self, compile_universe, test_config_pack_path, cpu_device):
-        """DACEngine returns intrinsic_raw in components for TensorBoard logging."""
-        universe = compile_universe(test_config_pack_path)
-        env = VectorizedHamletEnv.from_universe(
-            universe,
-            level_name=LEVEL_NAME,
-            num_agents=2,
-            device=cpu_device,
-        )
+    def test_intrinsic_raw_in_components(self, rnd_training_parent):
+        """The real DAC exposes raw novelty for every live lane."""
+        rig = rnd_training_parent(num_agents=2, feature_dim=64, batch_size=32)
+        with observe_environment_steps(rig.env) as ticks:
+            rig.population.step_population(rig.env)
+        raw = ticks[0].info["reward_components"]["intrinsic_raw"]
+        assert raw.shape == (2,) and torch.isfinite(raw).all() and (raw > 0).any()
 
-        # Set up RND exploration to generate non-zero intrinsic rewards
-        from townlet.exploration.rnd import RNDExploration
-
-        obs = env.reset()
-        exploration = RNDExploration(
-            obs_dim=obs.shape[1],
-            embed_dim=64,
-            learning_rate=1e-4,
-            training_batch_size=32,
-            epsilon_start=1.0,
-            epsilon_min=0.01,
-            epsilon_decay=0.995,
-            device=cpu_device,
-        )
-        env.set_exploration_module(exploration)
-
-        actions = torch.zeros(2, dtype=torch.long, device=cpu_device)
-        obs, rewards, dones, info = env.step(actions)
-
-        # Verify intrinsic_raw is present
-        components = info["reward_components"]
-        assert "intrinsic_raw" in components, "Components should include intrinsic_raw"
-        assert components["intrinsic_raw"].shape == (2,), "intrinsic_raw should match num_agents"
-
-    def test_end_to_end_component_flow(self, compile_universe, test_config_pack_path, cpu_device):
+    def test_end_to_end_component_flow(self, training_step, cpu_device):
         """Verify complete flow from environment through buffer to serialization."""
-        universe = compile_universe(test_config_pack_path)
-        env = VectorizedHamletEnv.from_universe(
-            universe,
-            level_name=LEVEL_NAME,
-            num_agents=2,
-            device=cpu_device,
-        )
-
+        obs, tick, next_obs = training_step
+        actions, rewards, dones, info = tick.actions, tick.rewards, tick.dones, tick.info
         buffer = ReplayBuffer(capacity=100, device=cpu_device)
-
-        # Step environment
-        obs = env.reset()
-        actions = torch.zeros(2, dtype=torch.long, device=cpu_device)
-        next_obs, rewards, dones, info = env.step(actions)
 
         # Extract components from info
         components = info.get("reward_components", {})
@@ -295,7 +247,7 @@ class TestRewardComponentFlow:
 
         # Load into new buffer
         new_buffer = ReplayBuffer(capacity=100, device=cpu_device)
-        new_buffer.load_from_serialized(serialized)
+        new_buffer.load_from_serialized(serialized, lineage=None)
 
         # Verify components were preserved
         assert new_buffer.size == 2

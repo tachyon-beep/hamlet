@@ -13,10 +13,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-import torch
 import yaml
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.helpers.manual_episode import create_world_environment
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -78,12 +77,7 @@ def test_affordance_scope_rows_come_from_the_level(temp_config_pack: Path) -> No
     _add_variable(temp_config_pack, AFFORDANCE_VARIABLE)
 
     universe = UniverseCompiler().compile(temp_config_pack, primary_level=PRIMARY_LEVEL, use_cache=False)
-    env = VectorizedHamletEnv.from_universe(
-        universe,
-        level_name=PRIMARY_LEVEL,
-        num_agents=2,
-        device=torch.device("cpu"),
-    )
+    env = create_world_environment(universe, level=PRIMARY_LEVEL, worlds=("east", "west"), device="cpu")
 
     rows = env.vfs_registry.get(AFFORDANCE_VARIABLE["id"], reader="engine")
     assert rows.shape == (2, universe.metadata.affordance_count)

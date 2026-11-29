@@ -21,6 +21,7 @@ import pytest
 import torch
 import yaml
 
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
 
@@ -144,8 +145,8 @@ class RunnerAudit:
         original_scheduler = scheduler_class.step
         original_target = population.target_network.load_state_dict
 
-        def observe_sample(buffer, request):
-            batch = original_sample(buffer, request)
+        def observe_sample(buffer, request, *, lineage):
+            batch = original_sample(buffer, request, lineage=lineage)
             assert buffer is population.replay_buffer
             selected_rewards = batch.rewards[batch.loss_mask] if population.is_recurrent else batch.rewards
             self.samples.append(
@@ -298,6 +299,7 @@ def _run(
     audit = RunnerAudit(monkeypatch)
     with DemoRunner(
         config_dir=pack,
+        world_roster=WorldRosterDeclaration(("readiness-world",)),
         level_name=LEVEL,
         db_path=tmp_path / "demo.db",
         checkpoint_dir=tmp_path / "checkpoints",

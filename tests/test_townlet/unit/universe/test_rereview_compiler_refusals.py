@@ -14,6 +14,8 @@ from pathlib import Path
 import pytest
 import torch
 
+from tests.test_townlet.helpers.manual_episode import reset_manual_episode, start_vector_action_episode
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.universe import __main__ as compiler_cli
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
@@ -47,11 +49,11 @@ def _compile(pack: Path, level: str):
 
 
 def _step(universe, level: str, steps: int = 4) -> None:
-    env = universe.create_environment(num_agents=2, level_name=level, device="cpu")
-    env.reset()
+    env, step = start_vector_action_episode(universe, level=level, worlds=("control-a", "control-b"))
     generator = torch.Generator().manual_seed(0)
     for _ in range(steps):
-        env.step(torch.randint(0, env.action_dim, (2,), generator=generator))
+        actions = torch.multinomial(env.get_action_masks().float(), 1, generator=generator).squeeze(1)
+        step(actions)
 
 
 def _refused(pack: Path, level: str, code: ErrorCode, located_in: str) -> CompilationError:
@@ -224,8 +226,18 @@ def test_n4_nonfinite_continuous_bounds_refuse_at_the_declaration(tmp_path: Path
 def test_n4_positive_control_finite_bounds_produce_finite_observations(tmp_path: Path) -> None:
     pack = _pack(tmp_path, CONTINUOUS[0])
     universe = _compile(pack, CONTINUOUS[1])
-    env = universe.create_environment(num_agents=2, level_name=CONTINUOUS[1], device="cpu")
-    observation = env.reset()
+    seed = universe.get_level(CONTINUOUS[1]).training.seed
+    worlds = ("control-a", "control-b")
+    env = universe.create_environment(
+        num_agents=len(worlds),
+        level_name=CONTINUOUS[1],
+        device="cpu",
+        world_roster=WorldRosterDeclaration(worlds),
+        training_seed=seed,
+        lane_world_ids=worlds,
+    )
+    reset, _, _, _ = reset_manual_episode(env, training_seed=seed)
+    observation = reset.observation
     assert torch.isfinite(env.positions).all()
     assert torch.isfinite(observation).all()
 
@@ -243,9 +255,8 @@ def test_green_call_r2_large_float32_bounds_still_step(tmp_path: Path) -> None:
     pack = _pack(tmp_path, CONTINUOUS[0])
     _edit(pack, "stratum.yaml", "- [0.0, 10.0]", "- [0.0, 1.0e30]")
     universe = _compile(pack, CONTINUOUS[1])
-    env = universe.create_environment(num_agents=2, level_name=CONTINUOUS[1], device="cpu")
-    env.reset()
-    env.step(torch.zeros(2, dtype=torch.long))
+    env, step = start_vector_action_episode(universe, level=CONTINUOUS[1], worlds=("control-a", "control-b"))
+    step(torch.zeros(2, dtype=torch.long))
     assert torch.isfinite(env.positions).all()
 
 

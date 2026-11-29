@@ -103,6 +103,10 @@ extend-exclude = ["review-2026-10-24", "rereview-2026-10-31"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP"]
 
+# Preserve the line wrapping in the hash-verified recovery copy.
+[tool.ruff.lint.per-file-ignores]
+"docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/build_acceptance.py" = ["E501"]
+
 [tool.mypy]
 python_version = "3.13"
 warn_return_any = true

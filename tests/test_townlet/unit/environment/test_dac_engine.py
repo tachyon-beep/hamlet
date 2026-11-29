@@ -2321,6 +2321,7 @@ class TestCalculateRewards:
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Verify extrinsic (dead agents get 0.0)
@@ -2417,6 +2418,7 @@ class TestCalculateRewards:
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
             last_action_affordance=last_action_affordance,
         )
 
@@ -2493,6 +2495,7 @@ class TestCalculateRewards:
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Verify components dict contains intrinsic_raw
@@ -2561,6 +2564,7 @@ class TestCalculateRewards:
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Should have only extrinsic rewards
@@ -2633,6 +2637,7 @@ class TestCalculateRewards:
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
             agent_positions=agent_positions,
             affordance_positions=affordance_positions,
         )
@@ -2723,6 +2728,7 @@ class TestDACEngineBugFixes:
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Dead agents (indices 1, 3) must have 0.0 for intrinsic rewards
@@ -2795,6 +2801,7 @@ class TestDACEngineBugFixes:
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Expected: intrinsic = intrinsic_raw * base_weight
@@ -2871,6 +2878,7 @@ class TestDACEngineBugFixes:
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Expected: intrinsic = intrinsic_raw * base_weight * modifier_a
@@ -2949,6 +2957,7 @@ class TestDACEngineBugFixes:
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Expected: extrinsic = (base * energy * health) * modifier
@@ -2992,6 +3001,7 @@ class TestDACEngineBugFixes:
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Expected: extrinsic = (base + energy + health) * modifier
@@ -3058,6 +3068,7 @@ class TestDeviceMismatch:
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
         assert total.device == device
 

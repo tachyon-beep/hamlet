@@ -13,13 +13,21 @@ A full old-vs-new run is a CLI operation, not a suite test (by design)."""
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
-from townlet.oracle.harness import run_cell
+from townlet.oracle.harness import DriverArtifact, run_cell
 from townlet.oracle.matrix import Cell
-from townlet.oracle.trace_io import RunParams
+from townlet.oracle.trace_io import LEGAL_ACTION_SCENARIO, RunParams, TraceScenario
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _driver_arguments(num_agents: int) -> dict[str, object]:
+    path = REPO_ROOT / "src" / "townlet" / "oracle" / "driver.py"
+    driver = DriverArtifact(path, hashlib.sha256(path.read_bytes()).hexdigest(), "manual-physical-v1")
+    scenario = TraceScenario(LEGAL_ACTION_SCENARIO, tuple(f"oracle-{lane}" for lane in range(num_agents)))
+    return {"old_driver": driver, "new_driver": driver, "scenario": scenario}
 
 
 def test_self_comparison_agrees(tmp_path: Path) -> None:
@@ -38,6 +46,7 @@ def test_self_comparison_agrees(tmp_path: Path) -> None:
         old_src=REPO_ROOT / "src",
         old_pack_root=REPO_ROOT,  # self-comparison: same code, same inputs
         new_src=REPO_ROOT / "src",
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=tmp_path,
         run_cuda=False,
@@ -62,6 +71,7 @@ def test_driver_failure_is_a_loud_side_error(tmp_path: Path) -> None:
         old_src=REPO_ROOT / "src",
         old_pack_root=REPO_ROOT,
         new_src=REPO_ROOT / "src",
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=tmp_path,
         run_cuda=False,

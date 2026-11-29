@@ -1,375 +1,74 @@
-"""Tests for population-level action selection.
+"""Population inference applies the real predecessor mask to eligible Q values."""
 
-This file tests VectorizedPopulation action selection methods:
-- Greedy selection (argmax of masked Q-values)
-- Epsilon-greedy exploration (random + greedy with masks)
-- Q-value masking (-inf for invalid actions)
-- Recurrent network handling (tuple unpacking)
-
-Extracted from test_action_selection.py lines 207-560.
-
-NOTE: Environment-level masking tests are in unit/environment/test_action_masking.py
-(lines 31-205 from original test_action_selection.py).
-
-Coverage Target: VectorizedPopulation.select_greedy_actions() and
-                 VectorizedPopulation.select_epsilon_greedy_actions()
-
-Critical Behaviors:
-1. Greedy selection chooses argmax of masked Q-values (deterministic)
-2. Epsilon-greedy mixes exploitation (greedy) and exploration (random valid actions)
-3. Invalid actions get -inf Q-value before argmax (masking)
-4. Recurrent networks return (q_values, hidden_state) tuple - must unpack
-5. Random exploration only samples from valid actions (respects masks)
-"""
+from pathlib import Path
 
 import pytest
 import torch
+import yaml
 
-from townlet.agent.networks import SimpleQNetwork
-from townlet.curriculum.static import StaticCurriculum
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
-from townlet.population.vectorized import VectorizedPopulation
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, copy_authored_config, walk_training_lanes
 
 
-class TestGreedyActionSelection:
-    """Test greedy action selection with Q-value masking."""
-
-    @pytest.fixture
-    def simple_setup(self, cpu_env_factory, minimal_brain_config):
-        """Create simple network + environment."""
-        env = cpu_env_factory(num_agents=2)
-
-        obs_dim = env.observation_dim
-        network = SimpleQNetwork(obs_dim=obs_dim, action_dim=env.action_dim, hidden_dim=128)
-
-        curriculum = StaticCurriculum()
-        exploration = EpsilonGreedyExploration(epsilon=0.1)
-
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=[0, 1],
-            device=env.device,
-            obs_dim=obs_dim,
-            brain_config=minimal_brain_config,
-            action_dim=env.action_dim,
-            train_frequency=1,
-            batch_size=2,
-            sequence_length=1,
-            max_grad_norm=1.0,
-        )
-
-        population.reset()
-        return population, env, network
-
-    def test_greedy_selection_respects_masks(self, simple_setup):
-        """Greedy selection should never choose masked actions."""
-        population, env, _ = simple_setup
-
-        # Place agents at top-left corner (UP and LEFT masked)
-        env.positions = torch.tensor([[0, 0], [0, 0]], device=env.device)
-
-        # Get valid actions at (0,0) - should exclude UP (0) and LEFT (2)
-        masks = env.get_action_masks()
-        valid_actions = [i for i in range(env.action_dim) if masks[0, i]]
-
-        # Select actions 100 times - should never see UP (0) or LEFT (2)
-        for _ in range(100):
-            actions = population.select_greedy_actions(env)
-            assert actions.shape == (2,)
-
-            # Should only select from valid (non-masked) actions
-            assert all(a in valid_actions for a in actions.tolist())
-
-    def test_greedy_selects_highest_q_value(self, simple_setup):
-        """Greedy selection should choose action with highest Q-value."""
-        population, env, network = simple_setup
-
-        # Place agents in center (all actions valid)
-        env.positions = torch.tensor([[2, 2], [2, 2]], device=env.device)
-
-        # Test that greedy selection uses Q-values
-        # We can't easily control untrained network outputs, but we can verify:
-        # 1. Actions are selected (no errors)
-        # 2. Same observation gives same action (deterministic)
-
-        actions1 = population.select_greedy_actions(env)
-        actions2 = population.select_greedy_actions(env)
-
-        # Greedy should be deterministic for same state
-        assert torch.equal(actions1, actions2)
-
-        # Actions should be valid (0 to env.action_dim-1)
-        assert all(0 <= a < env.action_dim for a in actions1.tolist())
-
-    def test_masked_actions_get_negative_infinity(self, simple_setup):
-        """Masked actions should get -inf Q-value before argmax."""
-        population, env, _network = simple_setup
-
-        obs = env.reset()
-        population.current_obs = obs
-
-        # Place agent at top-left corner
-        env.positions = torch.tensor([[0, 0], [2, 2]], device=env.device)
-
-        with torch.no_grad():
-            q_values = population.q_network(obs)
-            if isinstance(q_values, tuple):  # Recurrent network
-                q_values = q_values[0]
-
-            # Get masks
-            action_masks = env.get_action_masks()
-
-            # Mask Q-values (this is what select_greedy_actions does internally)
-            masked_q_values = q_values.clone()
-            masked_q_values[~action_masks] = float("-inf")
-
-            # For agent 0 (corner), UP and LEFT should be -inf
-            assert masked_q_values[0, 0] == float("-inf")  # UP
-            assert masked_q_values[0, 2] == float("-inf")  # LEFT
-
-            # For agent 1 (center), at least DOWN, LEFT, RIGHT, UP should be valid (not -inf)
-            # INTERACT and WAIT may or may not be valid depending on affordances
-            movement_actions = [0, 1, 2, 3]  # UP, DOWN, LEFT, RIGHT
-            assert all(masked_q_values[1, a] > float("-inf") for a in movement_actions)
+def _build_parent(tmp_path, architecture, destinations):
+    worlds = tuple(f"selection-{lane}" for lane in range(len(destinations)))
+    config = copy_authored_config(tmp_path / "pack", lifespan=50, num_agents=len(worlds))
+    path = config / "brain.yaml"
+    brain = yaml.safe_load(path.read_text())
+    family = Path(__file__).resolve().parents[4] / "configs/test/bac_remediation" / architecture / "brain.yaml"
+    brain["architecture"] = yaml.safe_load(family.read_text())["architecture"]
+    path.write_text(yaml.safe_dump(brain, sort_keys=False))
+    parent = build_authored_parent(config, worlds)
+    parent.enter()
+    walk_training_lanes(parent, torch.tensor(destinations, device=parent.env.device))
+    return parent
 
 
-class TestEpsilonGreedyActionSelection:
-    """Test epsilon-greedy action selection."""
-
-    @pytest.fixture
-    def simple_setup(self, cpu_env_factory, minimal_brain_config):
-        """Create simple network + environment."""
-        env = cpu_env_factory(num_agents=2)
-
-        obs_dim = env.observation_dim
-
-        curriculum = StaticCurriculum()
-        exploration = EpsilonGreedyExploration(epsilon=0.5)
-
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=[0, 1],
-            device=env.device,
-            obs_dim=obs_dim,
-            brain_config=minimal_brain_config,
-            action_dim=env.action_dim,
-            train_frequency=1,
-            batch_size=2,
-            sequence_length=1,
-            max_grad_norm=1.0,
-        )
-
-        population.reset()
-        return population, env
-
-    def test_epsilon_zero_is_greedy(self, simple_setup):
-        """With epsilon=0, should always select greedy action."""
-        population, env = simple_setup
-
-        # Place agents in center
-        env.positions = torch.tensor([[2, 2], [2, 2]], device=env.device)
-
-        # Select with epsilon=0
-        actions_list = []
-        for _ in range(10):
-            actions = population.select_epsilon_greedy_actions(env, epsilon=0.0)
-            actions_list.append(actions.clone())
-
-        # All selections should be identical (greedy)
-        for actions in actions_list[1:]:
-            assert torch.equal(actions, actions_list[0])
-
-    def test_epsilon_one_is_random(self, simple_setup):
-        """With epsilon=1, should always select random valid action."""
-        population, env = simple_setup
-
-        # Place agents in center (all 6 actions valid)
-        env.positions = torch.tensor([[2, 2], [2, 2]], device=env.device)
-
-        # Select with epsilon=1.0 many times
-        actions_seen = set()
-        for _ in range(50):
-            actions = population.select_epsilon_greedy_actions(env, epsilon=1.0)
-            actions_seen.update(actions.tolist())
-
-        # Should see variety of actions (probabilistic, but with 50 tries very likely)
-        assert len(actions_seen) >= 3  # Should see at least 3 different actions
-
-    def test_epsilon_greedy_respects_masks(self, simple_setup):
-        """Random exploration should only choose valid actions."""
-        population, env = simple_setup
-
-        # Place agents at top-left corner (UP and LEFT masked)
-        env.positions = torch.tensor([[0, 0], [0, 0]], device=env.device)
-
-        # Derive valid actions directly from masks
-        masks = env.get_action_masks()
-        valid_actions = [i for i, allowed in enumerate(masks[0].tolist()) if allowed]
-
-        # Select with epsilon=1.0 (always random)
-        for _ in range(100):
-            actions = population.select_epsilon_greedy_actions(env, epsilon=1.0)
-
-            # Should never see UP (0) or LEFT (2)
-            assert all(a in valid_actions for a in actions.tolist())
-
-    def test_epsilon_greedy_mixes_exploration_exploitation(self, simple_setup):
-        """With 0 < epsilon < 1, should see mix of greedy and random."""
-        population, env = simple_setup
-
-        # Place agents in center
-        env.positions = torch.tensor([[2, 2], [2, 2]], device=env.device)
-
-        # Select with epsilon=0.5
-        actions_list = []
-        for _ in range(50):
-            actions = population.select_epsilon_greedy_actions(env, epsilon=0.5)
-            actions_list.append(actions.clone())
-
-        # Should see some variation (not all identical)
-        unique_action_pairs = set()
-        for actions in actions_list:
-            unique_action_pairs.add(tuple(actions.tolist()))
-
-        # With epsilon=0.5 and 50 trials, should see multiple different action pairs
-        assert len(unique_action_pairs) > 1
+@pytest.fixture(params=("feedforward", "recurrent"))
+def selection_parent(tmp_path, request):
+    return _build_parent(tmp_path, request.param, [(0, 0), (2, 2)])
 
 
-class TestRecurrentNetworkActionSelection:
-    """Test action selection with recurrent networks."""
-
-    @pytest.fixture
-    def recurrent_setup(self, custom_env_builder, recurrent_brain_config):
-        """Create recurrent network + environment."""
-        env = custom_env_builder(
-            num_agents=2,
-            overrides={"environment": {"partial_observability": True, "vision_range": 2}},
-        )
-
-        obs_dim = env.observation_dim
-
-        curriculum = StaticCurriculum()
-        exploration = EpsilonGreedyExploration(epsilon=0.1)
-
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=[0, 1],
-            device=env.device,
-            obs_dim=obs_dim,
-            brain_config=recurrent_brain_config,
-            action_dim=env.action_dim,
-            train_frequency=1,
-            batch_size=2,
-            sequence_length=1,
-            max_grad_norm=1.0,
-        )
-
-        population.reset()
-        return population, env
-
-    def test_recurrent_greedy_selection(self, recurrent_setup):
-        """Recurrent network should handle tuple output in action selection."""
-        population, env = recurrent_setup
-
-        # Place agents in center
-        env.positions = torch.tensor([[2, 2], [2, 2]], device=env.device)
-
-        # Should not raise error (handles tuple unpacking)
-        actions = population.select_greedy_actions(env)
-
+def test_greedy_uses_highest_legal_q_per_lane(selection_parent):
+    env, pop = selection_parent.env, selection_parent.population
+    masks = env.get_action_masks()
+    moves = [env.action_ids[name] for name in ("UP", "LEFT", "DOWN", "RIGHT")]
+    assert not masks[0, moves[:2]].any() and masks[1, moves].all()
+    for _ in range(3):
+        actions = pop.select_greedy_actions(env)
         assert actions.shape == (2,)
-        assert actions.dtype == torch.long
-
-    def test_recurrent_epsilon_greedy_selection(self, recurrent_setup):
-        """Recurrent network should work with epsilon-greedy."""
-        population, env = recurrent_setup
-
-        # Place agents in center
-        env.positions = torch.tensor([[2, 2], [2, 2]], device=env.device)
-
-        # Should not raise error
-        actions = population.select_epsilon_greedy_actions(env, epsilon=0.5)
-
-        assert actions.shape == (2,)
-        assert actions.dtype == torch.long
-
-    def test_recurrent_respects_masks_at_boundary(self, recurrent_setup):
-        """Recurrent network should respect action masks."""
-        population, env = recurrent_setup
-
-        # Place agents at top boundary
-        env.positions = torch.tensor([[2, 0], [2, 0]], device=env.device)
-
-        # Select actions many times
-        for _ in range(50):
-            actions = population.select_greedy_actions(env)
-
-            # Should never select UP (0)
-            assert all(a != 0 for a in actions.tolist())
+        values = pop.last_selected_q_values
+        expected = values.masked_fill(~masks, -torch.inf).argmax(dim=1)
+        assert torch.equal(actions, expected)
+        assert masks.gather(1, actions[:, None]).all()
 
 
-class TestActionSelectionEdgeCases:
-    """Test edge cases in action selection."""
+@pytest.mark.parametrize("epsilon", [0.0, 0.5, 1.0])
+def test_epsilon_greedy_selection(selection_parent, epsilon):
+    env, pop = selection_parent.env, selection_parent.population
+    masks = env.get_action_masks()
+    expected = []
+    actions = []
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(714)
+        for _ in range(64):
+            actions.append(pop.select_epsilon_greedy_actions(env, epsilon=epsilon))
+            expected.append(pop.last_selected_q_values.masked_fill(~masks, -torch.inf).argmax(dim=1))
+    selected = torch.stack(actions)
+    assert selected.shape == (64, 2)
+    assert masks[torch.arange(2), selected].all()
+    greedy = selected == torch.stack(expected)
+    if epsilon == 0:
+        assert greedy.all()
+    else:
+        assert not greedy.all()
+        assert selected[:, 0].unique().numel() > 1
+        if epsilon == 0.5:
+            assert greedy.any()
 
-    @pytest.fixture
-    def minimal_env(self, cpu_env_factory):
-        """Create minimal environment with single agent."""
-        env = cpu_env_factory(num_agents=1)
-        env.reset()
-        return env
 
-    def test_single_agent_at_corner(self, minimal_env, minimal_brain_config):
-        """Should handle case where some actions are masked at corner."""
-        obs_dim = minimal_env.observation_dim
-
-        curriculum = StaticCurriculum()
-        exploration = EpsilonGreedyExploration(epsilon=0.1)
-
-        population = VectorizedPopulation(
-            env=minimal_env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=[0],
-            device=torch.device("cpu"),
-            obs_dim=obs_dim,
-            brain_config=minimal_brain_config,
-            action_dim=minimal_env.action_dim,
-            train_frequency=1,
-            batch_size=1,
-            sequence_length=1,
-            max_grad_norm=1.0,
-        )
-
-        population.reset()
-
-        # Place agent at top-left corner
-        # UP and LEFT are masked
-        minimal_env.positions = torch.tensor([[0, 0]], device=minimal_env.device)
-
-        # Should select one of the valid actions (not UP or LEFT)
-        actions = population.select_greedy_actions(minimal_env)
-        assert actions[0] not in [0, 2]  # Should NOT be UP or LEFT
-
-    def test_all_movement_actions_valid_at_center(self, cpu_env_factory):
-        """Test case where all movement actions are valid (center position)."""
-        # This verifies masking logic works correctly when no movements are masked
-
-        env = cpu_env_factory(num_agents=1)
-        env.reset()
-
-        # Place in center - all movements valid
-        env.positions = torch.tensor([[2, 2]], device=env.device)
-        masks = env.get_action_masks()
-
-        # All movement actions should be valid
-        assert masks[0, 0]  # UP
-        assert masks[0, 1]  # DOWN
-        assert masks[0, 2]  # LEFT
-        assert masks[0, 3]  # RIGHT
-        # INTERACT and WAIT validity depends on affordances/temporal mechanics
+def test_single_agent_corner_respects_actual_boundary(tmp_path):
+    parent = _build_parent(tmp_path, "feedforward", [(0, 0)])
+    action = parent.population.select_greedy_actions(parent.env)
+    assert action.shape == (1,)
+    assert action.item() not in (parent.env.action_ids["UP"], parent.env.action_ids["LEFT"])
+    assert parent.env.get_action_masks()[0, action.item()]

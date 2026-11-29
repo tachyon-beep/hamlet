@@ -9,6 +9,7 @@ replaying it) only exists once a real driver runs on both sides."""
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -18,11 +19,11 @@ import pytest
 
 from townlet.oracle.harness import (
     ORACLE_PACK_ROOT,
+    DriverArtifact,
     SideFailure,
     _collect_run_meta,
     _final_exception_text,
     _git,
-    _validate_lone_trace,
     ensure_worktree,
     exit_code,
     run_cell,
@@ -31,9 +32,25 @@ from townlet.oracle.harness import (
     write_report,
 )
 from townlet.oracle.matrix import Cell, RegisteredDivergence
-from townlet.oracle.trace_io import CellVerdict, HarnessError, RunParams, Trace
+from townlet.oracle.trace_io import (
+    LEGAL_ACTION_SCENARIO,
+    TRACE_FORMAT_VERSION,
+    CellVerdict,
+    HarnessError,
+    RunParams,
+    Trace,
+    TraceScenario,
+    load_scenario_trace,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
+
+
+def _driver_arguments(num_agents: int) -> dict[str, object]:
+    path = REPO_ROOT / "src" / "townlet" / "oracle" / "driver.py"
+    driver = DriverArtifact(path, hashlib.sha256(path.read_bytes()).hexdigest(), "manual-physical-v1")
+    scenario = TraceScenario(LEGAL_ACTION_SCENARIO, tuple(f"oracle-{lane}" for lane in range(num_agents)))
+    return {"old_driver": driver, "new_driver": driver, "scenario": scenario}
 
 
 def _v(kind: str, cell: str = "c") -> CellVerdict:
@@ -133,6 +150,7 @@ def test_cuda_cell_without_flag_is_skipped_without_subprocess(tmp_path: Path) ->
         old_src=bogus,
         old_pack_root=bogus / ORACLE_PACK_ROOT,
         new_src=bogus,
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=tmp_path,
         run_cuda=False,
@@ -221,6 +239,7 @@ def test_run_cell_safely_converts_exception_to_harness_error(monkeypatch: pytest
         old_src=Path("/nonexistent/old"),
         old_pack_root=Path("/nonexistent") / ORACLE_PACK_ROOT,
         new_src=Path("/nonexistent/new"),
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=Path("/nonexistent/run"),
         run_cuda=False,
@@ -242,6 +261,7 @@ def test_run_cell_safely_passes_through_normal_verdicts(monkeypatch: pytest.Monk
         old_src=Path("."),
         old_pack_root=Path("."),
         new_src=Path("."),
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=Path("."),
         run_cuda=False,
@@ -260,7 +280,15 @@ def test_run_side_flags_missing_out_after_zero_exit(tmp_path: Path) -> None:
     fake_driver.write_text("import sys\nsys.exit(0)\n")
     out = tmp_path / "missing.npz"
     params = RunParams(pack="p", level="l", num_agents=1, steps=1, seed=1, device="cpu")
-    result = run_side(driver=fake_driver, src=tmp_path, params=params, out=out, repo_root=tmp_path, pack_root=tmp_path)
+    result = run_side(
+        driver=DriverArtifact(fake_driver, hashlib.sha256(fake_driver.read_bytes()).hexdigest(), "test-protocol"),
+        scenario=TraceScenario(LEGAL_ACTION_SCENARIO, ("oracle-0",)),
+        src=tmp_path,
+        params=params,
+        out=out,
+        repo_root=tmp_path,
+        pack_root=tmp_path,
+    )
     assert result is not None
     assert result.kind == "no_trace"
     assert str(out) in result.stderr
@@ -271,7 +299,15 @@ def test_run_side_reports_a_nonzero_exit_as_crashed(tmp_path: Path) -> None:
     fake_driver.write_text("import sys\nsys.stderr.write('it broke loudly\\n')\nsys.exit(3)\n")
     out = tmp_path / "never.npz"
     params = RunParams(pack="p", level="l", num_agents=1, steps=1, seed=1, device="cpu")
-    result = run_side(driver=fake_driver, src=tmp_path, params=params, out=out, repo_root=tmp_path, pack_root=tmp_path)
+    result = run_side(
+        driver=DriverArtifact(fake_driver, hashlib.sha256(fake_driver.read_bytes()).hexdigest(), "test-protocol"),
+        scenario=TraceScenario(LEGAL_ACTION_SCENARIO, ("oracle-0",)),
+        src=tmp_path,
+        params=params,
+        out=out,
+        repo_root=tmp_path,
+        pack_root=tmp_path,
+    )
     assert result is not None
     assert result.kind == "crashed"
     assert "it broke loudly" in result.stderr
@@ -282,7 +318,15 @@ def test_run_side_succeeds_when_out_exists(tmp_path: Path) -> None:
     fake_driver = tmp_path / "fake_driver.py"
     fake_driver.write_text(f"import sys\nopen({str(out)!r}, 'w').close()\nsys.exit(0)\n")
     params = RunParams(pack="p", level="l", num_agents=1, steps=1, seed=1, device="cpu")
-    result = run_side(driver=fake_driver, src=tmp_path, params=params, out=out, repo_root=tmp_path, pack_root=tmp_path)
+    result = run_side(
+        driver=DriverArtifact(fake_driver, hashlib.sha256(fake_driver.read_bytes()).hexdigest(), "test-protocol"),
+        scenario=TraceScenario(LEGAL_ACTION_SCENARIO, ("oracle-0",)),
+        src=tmp_path,
+        params=params,
+        out=out,
+        repo_root=tmp_path,
+        pack_root=tmp_path,
+    )
     assert result is None
 
 
@@ -299,7 +343,7 @@ def _fake_trace(code_root: str) -> Trace:
         dones=np.zeros((1, 1), dtype=bool),
         actions=np.zeros((1, 1), dtype=np.int64),
         code_root=code_root,
-        pack_root="/fake/pack-root",
+        pack_root=str(Path(code_root).parent / ORACLE_PACK_ROOT if Path(code_root).name == "old" else Path(code_root).parent),
         action_source="seeded-random",
     )
 
@@ -312,31 +356,32 @@ def test_injection_guard_fires_when_sides_report_same_code_root(monkeypatch: pyt
     import townlet.oracle.harness as harness_mod
 
     monkeypatch.setattr(harness_mod, "run_side", lambda **kwargs: None)
-    monkeypatch.setattr(harness_mod, "load_trace", lambda path: _fake_trace("/same/src"))
+    monkeypatch.setattr(harness_mod, "load_scenario_trace", lambda path, scenario: _fake_trace(str(tmp_path / "src")))
 
     cell = Cell(RunParams(pack="p", level="l", num_agents=1, steps=1, seed=1, device="cpu"))
-    verdict = run_cell(
+    verdict = run_cell_safely(
         repo_root=tmp_path,
         old_src=tmp_path / "old",
         old_pack_root=tmp_path / ORACLE_PACK_ROOT,
         new_src=tmp_path / "new",
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=tmp_path,
         run_cuda=False,
         scripted=False,
     )
     assert verdict.kind == "HARNESS_ERROR"
-    assert "PYTHONPATH" in str(verdict.detail["reason"])
-    assert verdict.detail["code_root"] == "/same/src"
+    assert "PYTHONPATH" in str(verdict.detail["message"])
+    assert str(tmp_path / "src") in str(verdict.detail["message"])
 
 
 def test_injection_guard_silent_when_code_roots_differ(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     import townlet.oracle.harness as harness_mod
 
-    traces = {"old": _fake_trace("/old/src"), "new": _fake_trace("/new/src")}
+    traces = {"old": _fake_trace(str(tmp_path / "old")), "new": _fake_trace(str(tmp_path / "new"))}
     calls = iter(["old", "new"])
     monkeypatch.setattr(harness_mod, "run_side", lambda **kwargs: None)
-    monkeypatch.setattr(harness_mod, "load_trace", lambda path: traces[next(calls)])
+    monkeypatch.setattr(harness_mod, "load_scenario_trace", lambda path, scenario: traces[next(calls)])
 
     cell = Cell(RunParams(pack="p", level="l", num_agents=1, steps=1, seed=1, device="cpu"))
     verdict = run_cell(
@@ -344,6 +389,7 @@ def test_injection_guard_silent_when_code_roots_differ(monkeypatch: pytest.Monke
         old_src=tmp_path / "old",
         old_pack_root=tmp_path / ORACLE_PACK_ROOT,
         new_src=tmp_path / "new",
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=tmp_path,
         run_cuda=False,
@@ -352,14 +398,12 @@ def test_injection_guard_silent_when_code_roots_differ(monkeypatch: pytest.Monke
     assert verdict.kind == "AGREE"  # both fake traces are identical apart from code_root
 
 
-def test_injection_guard_not_applied_to_self_comparison(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """test_self_comparison_agrees deliberately passes old_src == new_src; the
-    guard must not fire for that case even though both sides report the same
-    code_root, since that IS the same code by design there."""
+def test_injection_guard_accepts_matching_roots_in_self_comparison(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Both sides of a self-comparison must report the declared shared src."""
     import townlet.oracle.harness as harness_mod
 
     monkeypatch.setattr(harness_mod, "run_side", lambda **kwargs: None)
-    monkeypatch.setattr(harness_mod, "load_trace", lambda path: _fake_trace("/same/src"))
+    monkeypatch.setattr(harness_mod, "load_scenario_trace", lambda path, scenario: _fake_trace(str(tmp_path / "src")))
 
     cell = Cell(RunParams(pack="p", level="l", num_agents=1, steps=1, seed=1, device="cpu"))
     same_src = tmp_path / "src"
@@ -368,6 +412,7 @@ def test_injection_guard_not_applied_to_self_comparison(monkeypatch: pytest.Monk
         old_src=same_src,
         old_pack_root=tmp_path,  # self-comparison: same code, same inputs
         new_src=same_src,
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=tmp_path,
         run_cuda=False,
@@ -410,9 +455,27 @@ def _trace_for(params: RunParams, code_root: str, obs_fill: float = 0.0) -> Trac
         dones=np.zeros((params.steps, params.num_agents), dtype=bool),
         actions=np.zeros((params.steps, params.num_agents), dtype=np.int64),
         code_root=code_root,
-        pack_root="/fake/pack-root",
+        pack_root=str(Path(code_root).parent / ORACLE_PACK_ROOT if Path(code_root).name == "old" else Path(code_root).parent),
         action_source="seeded-random",
     )
+
+
+def _write_scenario_trace(path: Path, trace: Trace, scenario: TraceScenario) -> None:
+    meta = {
+        "format_version": TRACE_FORMAT_VERSION,
+        "params": dataclasses.asdict(trace.params),
+        "hashes": trace.hashes,
+        "code_root": trace.code_root,
+        "pack_root": trace.pack_root,
+        "action_source": trace.action_source,
+        "scenario_policy": scenario.policy,
+        "world_ids": list(scenario.world_ids),
+    }
+    np.savez(path, obs=trace.obs, rewards=trace.rewards, dones=trace.dones, actions=trace.actions, meta=np.array(json.dumps(meta)))
+
+
+def _two_world_scenario() -> TraceScenario:
+    return TraceScenario(LEGAL_ACTION_SCENARIO, ("oracle-0", "oracle-1"))
 
 
 def _fake_sides(monkeypatch: pytest.MonkeyPatch, *, old: SideFailure | None, new: SideFailure | None) -> list[str]:
@@ -422,7 +485,15 @@ def _fake_sides(monkeypatch: pytest.MonkeyPatch, *, old: SideFailure | None, new
     calls: list[str] = []
 
     def fake_run_side(
-        *, driver: Path, src: Path, params: RunParams, out: Path, repo_root: Path, pack_root: Path, actions: Path | None = None
+        *,
+        driver: DriverArtifact,
+        scenario: TraceScenario,
+        src: Path,
+        params: RunParams,
+        out: Path,
+        repo_root: Path,
+        pack_root: Path,
+        actions: Path | None = None,
     ) -> SideFailure | None:
         side = "old" if str(src).endswith("old") else "new"
         # Each side must resolve its OWN pack root (hamlet-2090c9f16d): the
@@ -444,6 +515,7 @@ def _run_expect_cell(cell: Cell, tmp_path: Path) -> CellVerdict:
         old_src=tmp_path / "old",
         old_pack_root=tmp_path / ORACLE_PACK_ROOT,
         new_src=tmp_path / "new",
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=tmp_path,
         run_cuda=False,
@@ -457,7 +529,7 @@ def test_registered_old_crash_with_running_new_side_passes_as_registered(monkeyp
     cell = _expect_cell()
     new_root = str((tmp_path / "new").resolve())
     calls = _fake_sides(monkeypatch, old=_crashed(), new=None)
-    monkeypatch.setattr(harness_mod, "load_trace", lambda path: _trace_for(cell.params, new_root))
+    monkeypatch.setattr(harness_mod, "load_scenario_trace", lambda path, scenario: _trace_for(cell.params, new_root))
 
     verdict = _run_expect_cell(cell, tmp_path)
     assert verdict.kind == "DIVERGED_AS_REGISTERED"
@@ -478,7 +550,9 @@ def test_matched_ref_is_the_declared_one_not_a_constant(monkeypatch: pytest.Monk
 
     cell = _expect_cell(ref="DIV-042")
     _fake_sides(monkeypatch, old=_crashed(), new=None)
-    monkeypatch.setattr(harness_mod, "load_trace", lambda path: _trace_for(cell.params, str((tmp_path / "new").resolve())))
+    monkeypatch.setattr(
+        harness_mod, "load_scenario_trace", lambda path, scenario: _trace_for(cell.params, str((tmp_path / "new").resolve()))
+    )
 
     verdict = _run_expect_cell(cell, tmp_path)
     assert verdict.kind == "DIVERGED_AS_REGISTERED"
@@ -586,7 +660,7 @@ def test_matched_path_rejects_a_new_trace_from_the_wrong_code_root(monkeypatch: 
 
     cell = _expect_cell()
     _fake_sides(monkeypatch, old=_crashed(), new=None)
-    monkeypatch.setattr(harness_mod, "load_trace", lambda path: _trace_for(cell.params, "/somewhere/else/src"))
+    monkeypatch.setattr(harness_mod, "load_scenario_trace", lambda path, scenario: _trace_for(cell.params, "/somewhere/else/src"))
 
     with pytest.raises(HarnessError, match="code_root"):
         _run_expect_cell(cell, tmp_path)
@@ -623,9 +697,9 @@ def test_expectation_with_agreeing_sides_fails_as_absent(monkeypatch: pytest.Mon
 
     cell = _expect_cell()
     _fake_sides(monkeypatch, old=None, new=None)
-    traces = {"old": _trace_for(cell.params, "/old/src"), "new": _trace_for(cell.params, "/new/src")}
+    traces = {"old": _trace_for(cell.params, str(tmp_path / "old")), "new": _trace_for(cell.params, str(tmp_path / "new"))}
     order = iter(["old", "new"])
-    monkeypatch.setattr(harness_mod, "load_trace", lambda path: traces[next(order)])
+    monkeypatch.setattr(harness_mod, "load_scenario_trace", lambda path, scenario: traces[next(order)])
 
     verdict = _run_expect_cell(cell, tmp_path)
     assert verdict.kind == "REGISTERED_DIVERGENCE_ABSENT"
@@ -643,9 +717,12 @@ def test_expectation_with_diverging_sides_fails_as_absent_with_evidence(monkeypa
 
     cell = _expect_cell()
     _fake_sides(monkeypatch, old=None, new=None)
-    traces = {"old": _trace_for(cell.params, "/old/src", obs_fill=0.0), "new": _trace_for(cell.params, "/new/src", obs_fill=1.0)}
+    traces = {
+        "old": _trace_for(cell.params, str(tmp_path / "old"), obs_fill=0.0),
+        "new": _trace_for(cell.params, str(tmp_path / "new"), obs_fill=1.0),
+    }
     order = iter(["old", "new"])
-    monkeypatch.setattr(harness_mod, "load_trace", lambda path: traces[next(order)])
+    monkeypatch.setattr(harness_mod, "load_scenario_trace", lambda path, scenario: traces[next(order)])
 
     verdict = _run_expect_cell(cell, tmp_path)
     assert verdict.kind == "REGISTERED_DIVERGENCE_ABSENT"
@@ -655,8 +732,11 @@ def test_expectation_with_diverging_sides_fails_as_absent_with_evidence(monkeypa
 
 
 def test_expectation_with_old_running_and_new_crashing_fails_as_new_side_error(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import townlet.oracle.harness as harness_mod
+
     cell = _expect_cell()
     _fake_sides(monkeypatch, old=None, new=_crashed("RuntimeError: rebuild dies"))
+    monkeypatch.setattr(harness_mod, "load_scenario_trace", lambda path, scenario: _trace_for(cell.params, str(tmp_path / "old")))
 
     verdict = _run_expect_cell(cell, tmp_path)
     assert verdict.kind == "NEW_SIDE_ERROR"
@@ -675,30 +755,19 @@ def test_matched_path_rejects_a_new_trace_with_wrong_params(monkeypatch: pytest.
     cell = _expect_cell()
     _fake_sides(monkeypatch, old=_crashed(), new=None)
     wrong = RunParams(pack="p", level="l", num_agents=2, steps=3, seed=8, device="cpu")  # seed differs
-    monkeypatch.setattr(harness_mod, "load_trace", lambda path: _trace_for(wrong, str((tmp_path / "new").resolve())))
+    monkeypatch.setattr(harness_mod, "load_scenario_trace", lambda path, scenario: _trace_for(wrong, str((tmp_path / "new").resolve())))
 
     with pytest.raises(HarnessError, match="params"):
         _run_expect_cell(cell, tmp_path)
 
 
 def test_matched_path_rejects_a_new_trace_with_inconsistent_shapes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    import townlet.oracle.harness as harness_mod
-
     cell = _expect_cell()
     _fake_sides(monkeypatch, old=_crashed(), new=None)
-    good = _trace_for(cell.params, str((tmp_path / "new").resolve()))
-    truncated = Trace(
-        params=good.params,
-        hashes=good.hashes,
-        obs=good.obs[:-1],  # one frame short of steps+1
-        rewards=good.rewards,
-        dones=good.dones,
-        actions=good.actions,
-        code_root=good.code_root,
-        pack_root="/fake/pack-root",
-        action_source="seeded-random",
-    )
-    monkeypatch.setattr(harness_mod, "load_trace", lambda path: truncated)
+    good = _trace_for(cell.params, str(tmp_path / "new"))
+    truncated = dataclasses.replace(good, obs=good.obs[:-1])
+    safe = cell.cell_id.replace(":", "_")
+    _write_scenario_trace(tmp_path / f"{safe}.new.npz", truncated, _two_world_scenario())
 
     with pytest.raises(HarnessError, match="shape"):
         _run_expect_cell(cell, tmp_path)
@@ -724,6 +793,7 @@ def test_expectation_cell_cuda_skip_carries_no_refs(tmp_path: Path) -> None:
         old_src=Path("/nonexistent/old"),
         old_pack_root=Path("/nonexistent") / ORACLE_PACK_ROOT,
         new_src=Path("/nonexistent/new"),
+        **_driver_arguments(_expect_cell("cuda").params.num_agents),
         cell=_expect_cell("cuda"),
         run_dir=tmp_path,
         run_cuda=False,
@@ -743,7 +813,7 @@ def test_exit_code_fails_an_all_skipped_run() -> None:
     assert exit_code([_v("SKIPPED"), _v("AGREE")]) == 0  # one executed cell suffices
 
 
-def test_validate_lone_trace_rejects_each_array_shape_independently() -> None:
+def test_load_scenario_trace_rejects_each_array_shape_independently(tmp_path: Path) -> None:
     """Mutation kills: a validator that checks obs alone (or drops the ndim
     check) must not survive — every array is validated against the cell's own
     declared params."""
@@ -758,9 +828,62 @@ def test_validate_lone_trace_rejects_each_array_shape_independently() -> None:
     }
     for field, bad in bad_arrays.items():
         mutated = dataclasses.replace(good, **{field: bad})
+        path = tmp_path / f"{field}.npz"
+        _write_scenario_trace(path, mutated, _two_world_scenario())
         with pytest.raises(HarnessError, match="shape"):
-            _validate_lone_trace(mutated, cell)
-    _validate_lone_trace(good, cell)  # and the unmutated trace passes
+            load_scenario_trace(path, _two_world_scenario())
+
+
+@pytest.mark.parametrize(
+    ("field", "dtype"),
+    [("obs", np.float64), ("rewards", np.int32), ("dones", np.uint8), ("actions", np.int32)],
+)
+def test_load_scenario_trace_rejects_wrong_wire_dtype(tmp_path: Path, field: str, dtype: type) -> None:
+    cell = _expect_cell()
+    good = _trace_for(cell.params, "/s")
+    bad = dataclasses.replace(good, **{field: getattr(good, field).astype(dtype)})
+
+    path = tmp_path / f"{field}.npz"
+    _write_scenario_trace(path, bad, _two_world_scenario())
+    with pytest.raises(HarnessError, match=f"{field}.*dtype"):
+        load_scenario_trace(path, _two_world_scenario())
+
+
+@pytest.mark.parametrize("registered", [False, True])
+def test_comparison_refuses_trace_that_continues_past_completion(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, registered: bool) -> None:
+    expected = _expect_cell()
+    cell = expected if registered else dataclasses.replace(expected, expected=None)
+    _fake_sides(monkeypatch, old=_crashed() if registered else None, new=None)
+    old = _trace_for(cell.params, str(tmp_path / "old"))
+    new = _trace_for(cell.params, str(tmp_path / "new"))
+    new.dones[:] = True
+    safe = cell.cell_id.replace(":", "_")
+    if not registered:
+        _write_scenario_trace(tmp_path / f"{safe}.old.npz", old, _two_world_scenario())
+    _write_scenario_trace(tmp_path / f"{safe}.new.npz", new, _two_world_scenario())
+
+    with pytest.raises(HarnessError, match="all worlds finished"):
+        _run_expect_cell(cell, tmp_path)
+
+
+def test_load_scenario_trace_accepts_completion_on_requested_final_vector(tmp_path: Path) -> None:
+    cell = _expect_cell()
+    trace = _trace_for(cell.params, "/s")
+    trace.dones[-1] = True
+    path = tmp_path / "trace.npz"
+    _write_scenario_trace(path, trace, _two_world_scenario())
+    assert load_scenario_trace(path, _two_world_scenario()).dones[-1].all()
+
+
+def test_load_scenario_trace_refuses_reactivated_world(tmp_path: Path) -> None:
+    cell = _expect_cell()
+    trace = _trace_for(cell.params, "/s")
+    trace.dones[0, 0] = True
+
+    path = tmp_path / "trace.npz"
+    _write_scenario_trace(path, trace, _two_world_scenario())
+    with pytest.raises(HarnessError, match="reactivated"):
+        load_scenario_trace(path, _two_world_scenario())
 
 
 def test_final_exception_text_extraction() -> None:
@@ -832,6 +955,14 @@ def test_main_collects_meta_before_running_any_cell(monkeypatch: pytest.MonkeyPa
 
     order: list[str] = []
     cell = Cell(RunParams(pack="p", level="l", num_agents=1, steps=1, seed=1, device="cpu"))
+    old_path = tmp_path / "frozen_driver.py"
+    old_path.write_text("# frozen-side test instrument\n")
+    new_path = tmp_path / "current_driver.py"
+    new_path.write_text("# current-side test instrument\n")
+    drivers = {
+        "old": DriverArtifact(old_path, hashlib.sha256(old_path.read_bytes()).hexdigest(), "frozen-test-v1"),
+        "new": DriverArtifact(new_path, hashlib.sha256(new_path.read_bytes()).hexdigest(), "current-test-v1"),
+    }
 
     def fake_collect_run_meta(repo_root: Path, oracle_ref: str, run_id: str) -> dict[str, object]:
         order.append("meta")
@@ -841,15 +972,37 @@ def test_main_collects_meta_before_running_any_cell(monkeypatch: pytest.MonkeyPa
         order.append("cell")
         got_cell = kwargs["cell"]
         assert isinstance(got_cell, Cell)
+        assert kwargs["old_driver"] == drivers["old"]
+        assert kwargs["new_driver"] == drivers["new"]
         return CellVerdict(kind="AGREE", cell_id=got_cell.cell_id, detail={})
+
+    def fake_write_report(run_dir: Path, verdicts: list[CellVerdict], meta: dict[str, object]) -> Path:
+        for side, artifact in drivers.items():
+            reported_side = meta[f"{side}_side"]
+            assert isinstance(reported_side, dict)
+            assert reported_side["driver"] == artifact.provenance()
+        assert meta["scenario"] == {"policy": LEGAL_ACTION_SCENARIO, "world_ids": ("oracle-0",)}
+        return run_dir / "report.json"
 
     monkeypatch.setattr(harness_mod, "ensure_worktree", lambda repo_root, tag: tmp_path / "worktree")
     monkeypatch.setattr(harness_mod, "default_cells", lambda: (cell,))
     monkeypatch.setattr(harness_mod, "run_cell_safely", fake_run_cell_safely)
     monkeypatch.setattr(harness_mod, "_collect_run_meta", fake_collect_run_meta)
-    monkeypatch.setattr(harness_mod, "write_report", lambda run_dir, verdicts, meta: run_dir / "report.json")
+    monkeypatch.setattr(harness_mod, "write_report", fake_write_report)
 
-    exit_status = harness_mod.main([])
+    arguments = ["--scenario-policy", LEGAL_ACTION_SCENARIO, "--world-id", "oracle-0"]
+    for side, artifact in drivers.items():
+        arguments.extend(
+            [
+                f"--{side}-driver",
+                str(artifact.path),
+                f"--{side}-driver-sha256",
+                artifact.sha256,
+                f"--{side}-driver-protocol",
+                artifact.protocol,
+            ]
+        )
+    exit_status = harness_mod.main(arguments)
 
     assert order == ["meta", "cell"]
     assert exit_status == 0
@@ -867,6 +1020,7 @@ def test_scripted_self_comparison_agrees_and_replays_actions(tmp_path: Path) -> 
         old_src=REPO_ROOT / "src",
         old_pack_root=REPO_ROOT,
         new_src=REPO_ROOT / "src",
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=tmp_path,
         run_cuda=False,
@@ -894,6 +1048,7 @@ def test_scripted_mode_refuses_expected_crash_cells(tmp_path: Path) -> None:
         old_src=REPO_ROOT / "src",
         old_pack_root=REPO_ROOT,
         new_src=REPO_ROOT / "src",
+        **_driver_arguments(cell.params.num_agents),
         cell=cell,
         run_dir=tmp_path,
         run_cuda=False,
@@ -901,3 +1056,75 @@ def test_scripted_mode_refuses_expected_crash_cells(tmp_path: Path) -> None:
     )
     assert verdict.kind == "HARNESS_ERROR"
     assert "scripted" in str(verdict.detail)
+
+
+def test_run_side_refuses_changed_driver_before_launch(tmp_path: Path) -> None:
+    from hashlib import sha256
+
+    import townlet.oracle.harness as harness_mod
+
+    path = tmp_path / "driver.py"
+    source = b"pass\n"
+    driver = harness_mod.DriverArtifact(path, sha256(source).hexdigest(), "test-protocol")
+    scenario = harness_mod.TraceScenario("legal-actions-exact-horizon-v1", ("world-0", "world-1"))
+    path.write_bytes(source + b"raise RuntimeError('unapproved bytes')\n")
+
+    with pytest.raises(HarnessError, match="digest"):
+        run_side(
+            driver=driver,
+            scenario=scenario,
+            src=tmp_path,
+            params=_small_cell().params,
+            out=tmp_path / "result.npz",
+            repo_root=tmp_path,
+            pack_root=tmp_path,
+        )
+
+
+def test_run_side_refuses_an_existing_trace(tmp_path: Path) -> None:
+    script = tmp_path / "driver.py"
+    script.write_text("pass\n")
+    artifact = DriverArtifact(script, hashlib.sha256(script.read_bytes()).hexdigest(), "test-protocol")
+    scenario = TraceScenario(LEGAL_ACTION_SCENARIO, ("oracle-0", "oracle-1"))
+    path = tmp_path / "stale.npz"
+    path.write_bytes(b"previous attempt")
+
+    with pytest.raises(HarnessError, match="already exists"):
+        run_side(
+            driver=artifact,
+            scenario=scenario,
+            src=tmp_path,
+            params=_small_cell().params,
+            out=path,
+            repo_root=tmp_path,
+            pack_root=tmp_path,
+        )
+    assert path.read_bytes() == b"previous attempt"
+
+
+@pytest.mark.parametrize("pack", ["/outside", "../outside"])
+def test_harness_refuses_pack_path_outside_declared_root(tmp_path: Path, pack: str) -> None:
+    cell = _small_cell()
+    cell = dataclasses.replace(cell, params=dataclasses.replace(cell.params, pack=pack))
+    with pytest.raises(HarnessError, match="pack.*root"):
+        _run_expect_cell(cell, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("policy", "world_ids"),
+    [("unrestricted", ["world-0", "world-1"]), (LEGAL_ACTION_SCENARIO, ["world-1", "world-0"])],
+)
+def test_declared_scenario_refuses_different_policy_or_lane_order(tmp_path: Path, policy: str, world_ids: list[str]) -> None:
+    import json
+
+    import townlet.oracle.harness as harness_mod
+
+    path = tmp_path / "trace.npz"
+    np.savez(
+        path,
+        meta=np.array(json.dumps({"format_version": TRACE_FORMAT_VERSION, "scenario_policy": policy, "world_ids": world_ids})),
+    )
+    scenario = harness_mod.TraceScenario(LEGAL_ACTION_SCENARIO, ("world-0", "world-1"))
+
+    with pytest.raises(HarnessError, match="scenario"):
+        load_scenario_trace(path, scenario)

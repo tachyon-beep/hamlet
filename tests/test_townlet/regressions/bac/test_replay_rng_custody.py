@@ -8,6 +8,7 @@ their earlier R73/R74 RED evidence remains tied to its original source.
 from __future__ import annotations
 
 import copy
+import gc
 import hashlib
 import importlib
 import json
@@ -17,6 +18,7 @@ import pickle
 import random
 import sys
 import threading
+import weakref
 from collections.abc import Mapping
 from contextlib import contextmanager
 from functools import partial
@@ -289,33 +291,19 @@ def test_direct_ambient_sample_waits_for_registered_peer(kind: str, monkeypatch:
     """Observe attempted entry and authentic acquisition on each real replay route.
 
     The original Stage A source at SHA 70cb5aa0 demonstrated actual bypass.
-    Flat/PER admission precedes invocation issuance; recurrent uses public operation.
+    Admission precedes invocation issuance on all three sampling routes.
     """
     owner = _direct_owner(kind)
     peer, participant = _peer()
     replay_participant = owner.rng_participant
     domain = process_rng_domain()
-    original_operation = domain.operation
     original_device_operation = owner._device_operation
     original_invocation = domain.device_invocation
     reached, acquired, done = threading.Event(), threading.Event(), threading.Event()
-    observed: list[tuple[object, str, object]] = []
     invocations: list[tuple[object, str, object, tuple[int, ...], RNGDeviceInvocation]] = []
     yielded_operations: list[RNGOperation] = []
     outcome: list[object] = []
     worker: threading.Thread
-
-    @contextmanager
-    def observed_operation(_domain: object, *, participant: object, operation_kind: str, lineage: object) -> Any:
-        selected = threading.current_thread() is worker and participant is replay_participant
-        if selected:
-            observed.append((participant, operation_kind, lineage))
-            reached.set()
-        with original_operation(participant=participant, operation_kind=operation_kind, lineage=lineage) as lease:
-            if selected:
-                yielded_operations.append(lease)
-                acquired.set()
-            yield lease
 
     @contextmanager
     def observed_device_operation(
@@ -349,11 +337,8 @@ def test_direct_ambient_sample_waits_for_registered_peer(kind: str, monkeypatch:
             invocations.append((participant, operation_kind, lineage, cuda_devices, invocation))
         return invocation
 
-    if kind == "recurrent":
-        monkeypatch.setattr(type(domain), "operation", observed_operation)
-    else:
-        monkeypatch.setattr(owner, "_device_operation", observed_device_operation)
-        monkeypatch.setattr(type(domain), "device_invocation", observed_invocation)
+    monkeypatch.setattr(owner, "_device_operation", observed_device_operation)
+    monkeypatch.setattr(type(domain), "device_invocation", observed_invocation)
 
     def draw() -> None:
         try:
@@ -384,8 +369,7 @@ def test_direct_ambient_sample_waits_for_registered_peer(kind: str, monkeypatch:
             assert not done.wait(0.5), "direct replay sampling bypassed the held process domain"
             assert not acquired.is_set(), "replay acquired the domain during the peer-held wait"
             assert yielded_operations == [], "replay received an operation while the peer held the domain"
-            if kind != "recurrent":
-                assert invocations == [], "replay issued an invocation before peer release"
+            assert invocations == [], "replay issued an invocation before peer release"
             _assert_live_rows_unchanged(owner, live_before)
             if kind == "flat":
                 assert torch.equal(ambient_before, torch.get_rng_state())
@@ -401,18 +385,13 @@ def test_direct_ambient_sample_waits_for_registered_peer(kind: str, monkeypatch:
     assert acquired.is_set(), "replay did not acquire after peer release"
     assert done.is_set(), "direct replay did not complete after peer release"
     assert len(yielded_operations) == 1 and type(yielded_operations[0]) is RNGOperation
-    if kind == "recurrent":
-        assert observed == [(replay_participant, "sample", None)]
-        assert invocations == []
-    else:
-        assert observed == []
-        assert len(invocations) == 1
-        actual_participant, operation_kind, lineage, devices, invocation = invocations[0]
-        assert actual_participant is replay_participant
-        assert operation_kind == "sample"
-        assert lineage is None
-        assert devices == ()
-        assert type(invocation) is RNGDeviceInvocation
+    assert len(invocations) == 1
+    actual_participant, operation_kind, lineage, devices, invocation = invocations[0]
+    assert actual_participant is replay_participant
+    assert operation_kind == "sample"
+    assert lineage is None
+    assert devices == ()
+    assert type(invocation) is RNGDeviceInvocation
     assert len(outcome) == 1 and not isinstance(outcome[0], BaseException)
     _assert_same_transport(live_before, owner.serialize())
     if kind == "flat":
@@ -1154,3 +1133,34 @@ def test_isolated_replay_poison_refuses_all_direct_samplers() -> None:
             raise AssertionError("replay poison child survived bounded cleanup") from sys.exc_info()[1]
     assert not process_rng_domain().status()[2]
     _assert_same_transport(ambient, _ambient_cpu_state())
+
+
+@pytest.mark.parametrize(
+    "factory", (_flat, partial(_per, local=True), partial(_sequence_qualified, prioritized=True)), ids=("flat", "per", "sequence")
+)
+@pytest.mark.parametrize("route", ("single-load", "mode-load", "released-preparation"))
+def test_peer_retirement_across_replay_restore(factory, route, monkeypatch):
+    destination = factory()
+    state = destination.serialize()
+    peer = _flat()
+    reference = weakref.ref(peer)
+    install = destination.load_prepared
+
+    def drop_peer(prepared, *, lineage):
+        nonlocal peer
+        del peer
+        gc.collect()
+        return install(prepared, lineage=lineage)
+
+    monkeypatch.setattr(destination, "load_prepared", drop_peer)
+    if route == "single-load":
+        destination.load_from_serialized(state, lineage=None)
+    elif route == "mode-load":
+        destination.load_for_mode(state, requested_mode="auto", lineage=None)
+    else:
+        prepared = destination.prepare_serialized(state, expected_obs_dim=None, lineage=None)
+        with pytest.raises(ValueError, match="membership changed"):
+            destination.load_prepared(prepared, lineage=None)
+    gc.collect()
+    assert reference() is None
+    _assert_same_transport(state, destination.serialize())

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from townlet.oracle.driver import run_trace
+from townlet.oracle.driver import SCENARIO_POLICY, run_trace
 
 PACK = "configs/test/model_config"
 LEVEL = "L0_test"
@@ -33,6 +33,8 @@ def _trace(tmp_path: Path, name: str) -> dict[str, np.ndarray]:
         device="cpu",
         out=out,
         actions_path=None,
+        world_ids=("rng-A", "rng-B"),
+        scenario_policy=SCENARIO_POLICY,
     )
     with np.load(out if out.suffix == ".npz" else out.with_suffix(".npz")) as data:
         return {k: np.asarray(data[k]) for k in ("obs", "rewards", "dones", "actions")} | {

@@ -15,6 +15,7 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers.config_builder import mutate_curriculum_yaml
+from tests.test_townlet.helpers.manual_episode import start_manual_episode, walk_to_affordances
 
 
 def _set_global_vision(config_dir):
@@ -51,6 +52,8 @@ def _zero_bar_depletions(config_dir):
     meters = bars_section.get("meters") if isinstance(bars_section, dict) else data.get("meters") or bars_section
     meters = meters or []
     for bar in meters:
+        if bar["name"] in {"energy", "money"}:
+            bar["initial"] = {"energy": 0.3, "money": 1.0}[bar["name"]]
         dep = bar.get("depletion", {})
         for key in ("passive", "move", "interact"):
             if key in dep:
@@ -170,25 +173,15 @@ class TestMultiTickVsInstant:
         env_multi_tick = cpu_env_factory(config_dir=config_dir, level_name="L0_test", num_agents=1)
         env_inst = cpu_env_factory(config_dir=config_dir_instant, level_name="L0_test", num_agents=1)
 
-        env_multi_tick.reset()
-        env_inst.reset()
-        env_multi_tick.positions[0] = env_multi_tick.affordances["SLEEP"]
-        env_inst.positions[0] = env_inst.affordances["SLEEP"]
-        env_multi_tick.meters[0, 0] = 0.3
-        env_inst.meters[0, 0] = 0.3
-        env_multi_tick.meters[0, 3] = 0.5
-        env_inst.meters[0, 3] = 0.5
-        money_idx = env_multi_tick.meter_name_to_index.get("money")
-        if money_idx is not None:
-            env_multi_tick.meters[0, money_idx] = 1.0
-            env_inst.meters[0, money_idx] = 1.0
+        def energy_gain(env, ticks):
+            _, step = start_manual_episode(env)
+            walk_to_affordances(env, step, ("SLEEP",))
+            energy = env.meter_name_to_index["energy"]
+            before = env.meters[0, energy].item()
+            for _ in range(ticks):
+                step(torch.tensor([env.action_ids["INTERACT"]], device=env.device))
+            return env.meters[0, energy].item() - before
 
-        interact_id = env_multi_tick.action_ids["INTERACT"]
-        for _ in range(5):
-            env_multi_tick.step(torch.tensor([interact_id], device=env_multi_tick.device))
-        multi_tick_gain = env_multi_tick.meters[0, 0].item() - 0.3
-
-        env_inst.step(torch.tensor([interact_id], device=env_inst.device))
-        inst_gain = env_inst.meters[0, 0].item() - 0.3
-
-        assert pytest.approx(inst_gain, rel=0.05) == multi_tick_gain
+        instant = energy_gain(env_inst, 1)
+        assert instant == pytest.approx(0.5)
+        assert energy_gain(env_multi_tick, 5) == pytest.approx(instant)

@@ -110,7 +110,7 @@ def policy(compiled, family, scope, mode):
 class Rig:
     """Actual ENV authority; other roles are explicitly local receipt interfaces."""
 
-    def __init__(self, compiled, selected, ids=IDS, *, width=3, seed=701, membership=IDS):
+    def __init__(self, compiled, selected, ids=IDS, *, width=3, seed=701, membership=IDS, bind_manual=True):
         self.roster = WorldRosterDeclaration.from_dict({"schema": "world-roster-v1", "world_ids": list(membership)})
         self.env = VectorizedHamletEnv(
             universe=compiled,
@@ -143,16 +143,34 @@ class Rig:
         }
         roles["curiosity"] = self.bank
         self.authority = self.env.bind_boundary_authority(owner=self, role_owners=roles)
+        self.manual_session = self.env.bind_manual_execution(population_owner=self) if bind_manual else None
         self.release = None
         self.accepted = None
         self.batches = []
 
-    def begin(self, batch):
+    def begin(self, batch, *, initial_active=None):
         if self.release is None:
             self.release = self.env.install_boundary_release(self.authority.bootstrap(first_batch_episode=batch))
         reservation = self.env.prepare_episode(batch_episode=batch, release=self.release)
         self.env.validate_episode_reservation(reservation)
         self.accepted = self.env.reset(reservation=reservation).accepted
+        if initial_active is not None:
+            retired = tuple(world for world, active in zip(self.accepted.world_ids, initial_active, strict=True) if not active)
+            intent = self.issuer.issue(
+                kind="initial_participation_intent",
+                payload={
+                    "accepted": self.accepted,
+                    "world_ids": self.accepted.world_ids,
+                    "retired_world_ids": retired,
+                    "population_revision": 0,
+                },
+            )
+            prepared = self.env.prepare_initial_participation(accepted=self.accepted, intent=intent)
+            ready = self.issuer.issue(
+                kind="initial_participation_ready",
+                payload={"accepted": self.accepted, "intent": intent, "prepared": prepared, "population_revision": 0},
+            )
+            self.env.commit_initial_participation(prepared=prepared, population_ready=ready)
         self.env.activate_episode(
             accepted=self.accepted,
             population_receipt=self.issuer.issue(kind="activation", payload={"accepted": self.accepted}),
@@ -162,11 +180,17 @@ class Rig:
 
     def step(self, tick, active=(True, True)):
         # Actual ENV supplies participation and authority; curiosity uses explicit synthetic geometry.
-        for index, eligible in enumerate(active):
-            if not eligible:
-                self.env.dones[index] = True
+        assert self.manual_session is not None
+        retired = tuple(
+            world
+            for world, eligible, done in zip(self.accepted.world_ids, active, self.env.dones.tolist(), strict=True)
+            if not eligible and not done
+        )
+        if retired:
+            self.manual_session.retire(accepted=self.accepted, world_ids=retired, reason="cap")
         actions = self.env.get_action_masks().to(torch.int64).argmax(dim=1)
-        self.env.step(actions, depletion_multiplier=1.0)
+        physical = self.manual_session.step(accepted=self.accepted, actions=actions, depletion_multiplier=1.0)
+        assert physical.info["active_on_entry"].tolist() == list(active)
         return service(self.bank, self.accepted, tick, active)
 
     def close(self):
@@ -244,6 +268,7 @@ class Rig:
 
     def prepare_parent(self, source):
         world_state = source.world_state()
+        self.parent_world_state = world_state
         self.parent = self.env.prepare_world_restore(
             kind="COMPLETED",
             state=world_state,
@@ -252,21 +277,24 @@ class Rig:
             semantic_execution_identity=self.env.semantic_execution_identity,
         )
         self.views = []
+        parent = self.parent
 
         def validate(*, prepared, curiosity_state):
-            # Real ENV authority authenticates the retained record and native parent state.
-            boundary = self.issuer.issue(
-                kind="restored_boundary", payload={"kind": "COMPLETED", "state": world_state, "prepared": prepared}
-            )
-            self.restored_release = self.authority.restored(restore=prepared, boundary=boundary)
-            assert prepared is self.parent
+            # Read the phase without starting a guarded ENV operation under the BANK RNG scope.
+            if prepared is not parent or self.release is not None or self.env._world_phase != "fresh-bound":
+                raise ValueError("parent comparison requires this receiver's pending preparation")
+            equal(prepared.state, world_state)
             self.views.append(curiosity_state)
 
         self.validate_parent = validate
         return self.parent, validate
 
     def install_parent(self):
-        self.release = self.env.install_world_restore(prepared=self.parent, release=self.restored_release)
+        boundary = self.issuer.issue(
+            kind="restored_boundary", payload={"kind": "COMPLETED", "state": self.parent_world_state, "prepared": self.parent}
+        )
+        release = self.authority.restored(restore=self.parent, boundary=boundary)
+        self.release = self.env.install_world_restore(prepared=self.parent, release=release)
 
 
 def service(bank, accepted, tick, active):
@@ -563,7 +591,9 @@ def test_fixture_actual_shared_learning_and_completed_parent(compiled, family, m
         assert native["counts"] and native["eviction_count"] > 0 and len(native["lru"]) == 4
     target = destination(compiled, source)
     target.validate_parent(prepared=target.parent, curiosity_state=deepcopy(source.saved))
-    assert target.restored_release.next_batch_episode == source.accepted.batch_episode + 1
+    assert target.release is None and target.env.world_phase == "fresh-bound"
+    target.install_parent()
+    assert target.release.next_batch_episode == source.accepted.batch_episode + 1
 
 
 def test_fixture_icm_rejects_erased_updates_with_inherited_adam(compiled):
@@ -596,7 +626,7 @@ def test_fresh_private_and_clone_learned_origins(compiled, family, choice, mode)
     selector_before = selector.checkpoint_state()
     convert(target, source.saved, choice)
     exported = target.bank.checkpoint_state()
-    assert exported["schema"] == "curiosity-bank-state-v2"
+    assert exported["schema"] == "curiosity-bank-state-v3"
     assert exported["curiosity_epoch"] == 1 and exported["bank_phase"] == "private_initialized"
     assert exported["completion"] is None and exported["step"] is None and exported["dispatch_identity"] is None
     origin = exported["initialization_origin"]
@@ -642,7 +672,7 @@ def test_fresh_private_and_clone_learned_origins(compiled, family, choice, mode)
     for world in IDS:
         equal(learned(live(resumed.bank, world)["native"], family), learned(live(target.bank, world)["native"], family))
         equal(live(resumed.bank, world)["gradients"], live(target.bank, world)["gradients"])
-    target.begin(source.accepted.batch_episode + 1)
+    target.begin(source.accepted.batch_episode + 1, initial_active=(True, False))
     context, stamp, _, receipts = target.step(101, (True, False))
     assert stamp.event_ids[0].curiosity_epoch == 1 and stamp.event_ids[0].eligible_seq == 1
     if family in TRAINABLE:
@@ -690,7 +720,7 @@ def test_fresh_private_and_clone_learned_origins(compiled, family, choice, mode)
     )
     restored.bank.install_restore(prepared=token)
     restored.install_parent()
-    restored.begin(target.accepted.batch_episode + 1)
+    restored.begin(target.accepted.batch_episode + 1, initial_active=(True, False))
     restored.step(201, (True, False))
     restored.step(202, (True, False))
     assert_future(restored.bank.snapshot_world(world_id="A"), family, 4, 2)
@@ -708,13 +738,18 @@ def test_shared_pending_is_archived_not_falsely_attributed(compiled, family, cho
     target = destination(compiled, source)
     caller_state = deepcopy(source.saved)
     fresh = {world: live(target.bank, world) for world in IDS}
+    before = target.bank.checkpoint_state()
     ambient = torch.get_rng_state().clone()
     token = prepare(target, caller_state, choice)
     equal(torch.get_rng_state(), ambient)
-    caller_state["worlds"][0]["cursor"]["eligible_seq"] = 999
-    poison_shared_numeric(caller_state, family)
     for retained in target.views:
         retained.clear()
+    with pytest.raises(ValueError, match="retained parent callback changed curiosity state"):
+        target.bank.install_restore(prepared=token)
+    equal(target.bank.checkpoint_state(), before)
+    token = prepare(target, caller_state, choice)
+    caller_state["worlds"][0]["cursor"]["eligible_seq"] = 999
+    poison_shared_numeric(caller_state, family)
     target.bank.install_restore(prepared=token)
     target.install_parent()
     snapshot = target.bank.snapshot_world(world_id="A")
@@ -731,7 +766,7 @@ def test_shared_pending_is_archived_not_falsely_attributed(compiled, family, cho
         assert len(pending) == 0
     with observe_training(target.bank, family) if family in TRAINABLE else nullcontext([]) as trained_batches:
         before_b = live(target.bank, "B")
-        target.begin(source.accepted.batch_episode + 1)
+        target.begin(source.accepted.batch_episode + 1, initial_active=(True, False))
         first, _, _, _ = target.step(301, (True, False))
         second, _, _, _ = target.step(302, (True, False))
     if family in TRAINABLE:
@@ -1231,7 +1266,7 @@ def test_initial_and_live_private_continuation(compiled, family, origin):
     token = receiving.bank.prepare_restore(state=initial, mode="initial", accepted=None, parent_restore=None, validate_parent_restore=None)
     receiving.bank.install_restore(prepared=token)
     equal(receiving.bank.checkpoint_state(), initial)
-    receiving.begin(0)
+    receiving.begin(0, initial_active=(True, False))
     receiving.step(1, (True, False))
     receiving.step(2, (True, False))
     context, stamp, _, receipts = receiving.step(3, (True, False))
@@ -1366,7 +1401,7 @@ def test_signed_rnd_offset_survives_clone_and_next_real_update(compiled, sign):
     equal(live(restored.bank)["native"], live(target.bank)["native"])
     equal(live(restored.bank)["gradients"], live(target.bank)["gradients"])
     target = restored
-    target.begin(1)
+    target.begin(1, initial_active=(True, False))
     target.step(51, (True, False))
     target.step(52, (True, False))
     actual = live(target.bank)["native"]
@@ -1391,7 +1426,7 @@ def test_nonzero_drop_baseline_and_multirow_archive_exclusion(compiled, family, 
     assert_baseline(target.bank, source.saved, choice, "A", 0, 0)
     b = live(target.bank, "B")
     with observe_training(target.bank, family) as trained:
-        target.begin(1)
+        target.begin(1, initial_active=(True, False, False, False, False))
         first, _, _, receipts = target.step(71, (True, False, False, False, False))
         assert receipts[0].clock == ServiceClock("world_eligible_admission", 1)
         second, _, _, receipts = target.step(72, (True, False, False, False, False))
@@ -1416,7 +1451,7 @@ def test_fixture_actual_private_callback_witnesses(compiled, family):
     if family in TRAINABLE:
         assert before["storage_ids"]
     with observe_training(rig.bank, family) if family in TRAINABLE else nullcontext([]) as batches:
-        rig.begin(0)
+        rig.begin(0, initial_active=(True, False))
         first, _, _, _ = rig.step(1, (True, False))
         second, _, _, _ = rig.step(2, (True, False))
     if family in TRAINABLE:
@@ -1505,7 +1540,7 @@ def test_unstarted_count_origin_requires_selected_template(compiled, mutation):
     receiver.bank.install_restore(prepared=token)
     receiver.install_parent()
     equal(learned(live(receiver.bank)["native"], "count_based"), learned(source_before["native"], "count_based"))
-    receiver.begin(source.accepted.batch_episode + 1)
+    receiver.begin(source.accepted.batch_episode + 1, initial_active=(True, False))
     receiver.step(401, (True, False))
     assert receiver.bank.snapshot_world(world_id="A")["cursor"]["cumulative_service_position"] == 1
     assert_source(source, source_before, source.saved)

@@ -219,7 +219,7 @@ class LocalProducerOwners:
         if context is None or prepared is not context["prepared"]:
             raise ValueError("VFS BANK continuation has no genuine parent custody")
         assert_nested_equal(curiosity_state, context["runtime"]["bank"])
-        context["release"] = self.authority.restored(restore=prepared, boundary=context["boundary"])
+        context["validated_parent"] = prepared
 
     def adopt(self, reservation, result, *, retired_world_ids):
         self.reservation, self.result, self.accepted = reservation, result, result.accepted
@@ -526,7 +526,8 @@ def test_vectorized_uniform_normal_shapes_match_independent_domain_spec(device_n
     ).reshape(result_shape)
     assert actual.shape == normal.shape == result_shape
     assert actual.dtype == normal.dtype == torch.float32
-    assert actual.device == normal.device == device
+    expected_device = torch.device("cuda", torch.cuda.current_device()) if device.type == "cuda" else device
+    assert actual.device == normal.device == expected_device
     assert torch.equal(actual, expected)
     expected_normal = []
     for wid, seq in zip(ids, sequences):
@@ -908,7 +909,7 @@ def prepare_restore(owners, state, *, runtime_state, component_ledger, component
         "runtime": copy.deepcopy(runtime_state),
         "ledger": component_ledger,
         "component": copy.deepcopy(component_state),
-        "release": None,
+        "validated_parent": None,
     }
     return prepared
 
@@ -920,7 +921,6 @@ def install_restore(owners, prepared):
     context = owners.restore_context
     if context is None or context["prepared"] is not prepared:
         raise ValueError("VFS restore requires its exact retained runtime/world pairing")
-    context["boundary"] = receipt
     # Actual runtime/BANK continuation only. Other component children are fresh;
     # this remains explicitly short of all-child T26/full-parent installation.
     child = owners.runtime.prepare_restore(
@@ -930,12 +930,12 @@ def install_restore(owners, prepared):
         parent_restore=prepared,
         validate_parent_restore=owners.validate_parent_restore,
     )
+    assert context["validated_parent"] is prepared
     owners.runtime.install_restore(prepared=child)
     owners.ledger = context["ledger"]
     owners.component_commitment = context["component"]["last_committed"]
     owners.current_epsilons = owners.runtime.epsilon_tensor(batch_size=owners.env.num_agents, device=owners.env.device)
-    release = context["release"]
-    assert release is not None
+    release = owners.authority.restored(restore=prepared, boundary=receipt)
     installed = owners.env.install_world_restore(prepared=prepared, release=release)
     assert owners.env.install_world_restore(prepared=prepared, release=release) is installed
     return installed

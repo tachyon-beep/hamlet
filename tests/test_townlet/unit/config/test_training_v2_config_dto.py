@@ -151,7 +151,7 @@ class TestReplayBufferConfigValidation:
 
         assert buffer.readiness(request).reason == "warmup"
         with pytest.raises(ValueError, match="warmup"):
-            buffer.sample_batch(request)
+            buffer.sample_batch(request, lineage=None)
         assert buffer.serialize()["sampling_rng"] == before
 
         buffer.push_recorded(
@@ -168,12 +168,12 @@ class TestReplayBufferConfigValidation:
 
         if sampling_mode == "independent_with_replacement":
             assert ready.ready and ready.reason == "ready"
-            batch = buffer.sample_batch(request)
+            batch = buffer.sample_batch(request, lineage=None)
             assert batch.observations.shape == (config.batch_size, 1)
             assert batch.unit_ids.tolist() == [0, 0, 0]
             assert batch.sampling.population_size == 1
         else:
             assert not ready.ready and ready.reason == "batch_unavailable"
             with pytest.raises(ValueError, match="batch_unavailable"):
-                buffer.sample_batch(request)
+                buffer.sample_batch(request, lineage=None)
             assert buffer.serialize()["sampling_rng"] == before

@@ -157,7 +157,7 @@ class TestReplayBufferSamplingProperties:
             transitions_pushed += batch
 
         # Sample batch
-        batch = buffer.sample(batch_size=sample_batch_size)
+        batch = buffer.sample(batch_size=sample_batch_size, lineage=None)
 
         # PROPERTY: Correct shapes
         assert batch["observations"].shape == (sample_batch_size, obs_dim)
@@ -206,7 +206,7 @@ class TestReplayBufferSamplingProperties:
         buffer.push(obs, actions, rewards, next_obs, dones)
 
         # Sample all transitions
-        batch = buffer.sample(batch_size=num_transitions)
+        batch = buffer.sample(batch_size=num_transitions, lineage=None)
 
         # Compute expected rewards for verification
         # Since we know extrinsic ∈ [0, 49] and intrinsic = 2.0
@@ -254,7 +254,7 @@ class TestReplayBufferSamplingProperties:
             elif operation == "sample":
                 # Only sample if buffer has enough data
                 if len(buffer) >= count:
-                    batch = buffer.sample(batch_size=count)
+                    batch = buffer.sample(batch_size=count, lineage=None)
 
                     # PROPERTY: Sampled batch has correct size
                     assert batch["observations"].shape[0] == count
@@ -309,7 +309,7 @@ class TestReplayBufferSerializationProperties:
 
         # Create new buffer and deserialize
         new_buffer = ReplayBuffer(capacity=capacity, device=torch.device("cpu"))
-        new_buffer.load_from_serialized(state)
+        new_buffer.load_from_serialized(state, lineage=None)
 
         # PROPERTY: Buffer size is preserved
         assert len(new_buffer) == len(buffer)

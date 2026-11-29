@@ -27,7 +27,8 @@ import pytest
 import torch
 import yaml
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
+from tests.test_townlet.regressions.fixtures.episode_lanes import include_end_lane_action
 from townlet.universe.compiler import UniverseCompiler
 
 PACK = Path("configs/default_curriculum")
@@ -35,19 +36,22 @@ LEVEL = "L1_full_observability"
 L3_LEVEL = "L3_temporal_mechanics"
 
 
+def _terminal_pack(target: Path) -> Path:
+    shutil.copytree(PACK, target, ignore=shutil.ignore_patterns(".compiled"))
+    include_end_lane_action(target)
+    return target
+
+
 @pytest.fixture(scope="module")
-def universe():
-    return UniverseCompiler().compile(PACK, primary_level=LEVEL, use_cache=False)
+def universe(tmp_path_factory):
+    target = _terminal_pack(tmp_path_factory.mktemp("dead_agent_instant") / "pack")
+    return UniverseCompiler().compile(target, primary_level=LEVEL, use_cache=False)
 
 
 @pytest.fixture(scope="module")
 def multi_tick_universe(tmp_path_factory):
     """L3 with SLEEP rewritten to a 3-tick multi-tick interaction (zero per-tick cost)."""
-    target = tmp_path_factory.mktemp("dead_agent_multi_tick") / "default_curriculum"
-    shutil.copytree(PACK, target)
-    compiled = target / ".compiled"
-    if compiled.exists():
-        shutil.rmtree(compiled)
+    target = _terminal_pack(tmp_path_factory.mktemp("dead_agent_multi_tick") / "pack")
     affordances = target / "levels" / L3_LEVEL / "affordances.yaml"
     document = yaml.safe_load(affordances.read_text())
     sleep = next(entry for entry in document["affordances"]["affordances"] if entry["name"] == "SLEEP")
@@ -62,24 +66,17 @@ def multi_tick_universe(tmp_path_factory):
     return UniverseCompiler().compile(target, primary_level=L3_LEVEL, use_cache=False)
 
 
-def _env_with_one_dead_agent(universe, level_name=LEVEL):
-    env = VectorizedHamletEnv(universe=universe, level_name=level_name, num_agents=2, device="cpu")
-    env.reset()
-    health = env.meter_name_to_index["health"]
-    env.meters[1, health] = 0.0
-    env.step(torch.full((2,), env.action_ids["WAIT"], dtype=torch.long))
-    assert env.dones.tolist() == [False, True], "vacuity: terminal condition did not kill agent 1"
-    return env
+def _env_with_one_dead_agent(universe, *, level: str, affordance: str):
+    env, step = start_vector_action_episode(universe, level=level, worlds=("live", "terminal"))
+    walk_to_affordances(env, step, (affordance, affordance))
+    step(torch.tensor([env.action_ids["WAIT"], env.action_ids["END_LANE"]]))
+    assert env.dones.tolist() == [False, True]
+    return env, step
 
 
 def test_a_dead_agent_is_not_charged_the_interaction_cost(universe):
-    env = _env_with_one_dead_agent(universe)
+    env, _ = _env_with_one_dead_agent(universe, level=LEVEL, affordance="WORK")
     energy = env.meter_name_to_index["energy"]
-    occupied = {tuple(v.tolist()) for v in env.affordances.values()}
-    free = next((x, y) for x in range(8) for y in range(8) if (x, y) not in occupied)
-    env.positions[0] = torch.tensor(free)
-    env.positions[1] = torch.tensor(free)
-    env.meters[:, energy] = 0.5
     before = env.meters[:, energy].clone()
     env._action_executor._execute_actions(torch.full((2,), env.action_ids["INTERACT"], dtype=torch.long))
     after = env.meters[:, energy]
@@ -88,29 +85,20 @@ def test_a_dead_agent_is_not_charged_the_interaction_cost(universe):
 
 
 def test_a_dead_agent_does_not_complete_an_instant_interaction(universe):
-    env = _env_with_one_dead_agent(universe)
-    energy = env.meter_name_to_index["energy"]
+    env, step = _env_with_one_dead_agent(universe, level=LEVEL, affordance="WORK")
     money = env.meter_name_to_index["money"]
-    work = env.affordances["WORK"]
-    env.positions[0] = work.clone()
-    env.positions[1] = work.clone()
-    env.meters[:, energy] = 0.5
-    env.meters[:, money] = 0.0
-    _, _, _, info = env.step(torch.full((2,), env.action_ids["INTERACT"], dtype=torch.long))
+    before = env.meters[1, money].item()
+    info = step(torch.full((2,), env.action_ids["INTERACT"], dtype=torch.long)).info
     assert info["successful_interactions"].get(0) == "WORK", "vacuity: live agent did not interact"
     assert 1 not in info["successful_interactions"], "dead agent completed an interaction"
-    assert env.meters[1, money].item() == pytest.approx(0.0), "dead agent was paid"
+    assert env.meters[1, money].item() == pytest.approx(before), "dead agent was paid"
     assert env._last_affordances[1] is None, "dead agent polluted affordance tracking"
     assert env._affordance_streaks["WORK"][1].item() == 0, "dead agent polluted streaks"
 
 
 def test_a_dead_agent_makes_no_multi_tick_progress_and_pays_nothing(multi_tick_universe):
-    env = _env_with_one_dead_agent(multi_tick_universe, level_name=L3_LEVEL)
+    env, _ = _env_with_one_dead_agent(multi_tick_universe, level=L3_LEVEL, affordance="SLEEP")
     energy = env.meter_name_to_index["energy"]
-    sleep = env.affordances["SLEEP"]
-    env.positions[0] = sleep.clone()
-    env.positions[1] = sleep.clone()
-    env.meters[:, energy] = 0.5
     before = env.meters[:, energy].clone()
     interact = torch.full((2,), env.action_ids["INTERACT"], dtype=torch.long)
     progress_after_first_tick = None
@@ -133,14 +121,9 @@ def test_a_live_agent_keeps_its_affordance_tracking_when_only_dead_agents_intera
     # intent, so a tick where only a dead agent intends INTERACT still clears
     # the live agent's stale tracking.  Green on current production code; red
     # under the one-term "simplification".
-    env = _env_with_one_dead_agent(universe)
-    energy = env.meter_name_to_index["energy"]
-    work = env.affordances["WORK"]
-    env.positions[0] = work.clone()
-    env.positions[1] = work.clone()
-    env.meters[:, energy] = 0.5
-    _, _, _, info = env.step(torch.tensor([env.action_ids["INTERACT"], env.action_ids["WAIT"]], dtype=torch.long))
+    env, step = _env_with_one_dead_agent(universe, level=LEVEL, affordance="WORK")
+    info = step(torch.tensor([env.action_ids["INTERACT"], env.action_ids["WAIT"]], dtype=torch.long)).info
     assert info["successful_interactions"].get(0) == "WORK", "vacuity: live agent did not interact"
     assert env._last_affordances[0] == "WORK", "vacuity: tracking did not record the live interaction"
-    env.step(torch.tensor([env.action_ids["WAIT"], env.action_ids["INTERACT"]], dtype=torch.long))
+    step(torch.tensor([env.action_ids["WAIT"], env.action_ids["INTERACT"]], dtype=torch.long))
     assert env._last_affordances[0] is None, "tracking went stale: a dead-only INTERACT tick must still run _update_affordance_tracking"

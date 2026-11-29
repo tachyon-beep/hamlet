@@ -23,6 +23,8 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.config.variables_config import VariableDeclaration
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -72,9 +74,22 @@ def _compile(pack: Path, level: str = LEVEL):
 
 
 def _env(universe, num_agents: int = 2, level: str = LEVEL):
-    env = universe.create_environment(num_agents=num_agents, level_name=level, device="cpu")
-    env.reset()
-    return env
+    return start_vector_action_episode(universe, level=level, worlds=tuple(f"history-{i}" for i in range(num_agents)))
+
+
+def _history_parent(pack):
+    path = pack / "levels" / LEVEL / "training.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["training"]["population"]["size"] = 2
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    parent = build_authored_parent(pack, ("history-0", "history-1"), level_name=LEVEL)
+    parent.enter()
+    return parent
+
+
+def _tick_parent(parent, action):
+    with controlled_action_schedule(parent.runtime, parent.env, [(action, action)]):
+        parent.population.step_population(parent.env)
 
 
 def _action(env, name: str) -> int:
@@ -131,10 +146,10 @@ def test_r9_operator_compiles_is_collected_and_tracks(tmp_path: Path, case: str)
     declarations, spec, expected = R9_CASES[case]
     universe = _compile(_pack(tmp_path, declarations))
     assert universe.vfs_history_spec == spec
-    env = _env(universe)
+    env, step = _env(universe)
     seen: dict[str, list] = {var_id: [_reg(env, var_id)[0]] for var_id in expected}
     for _ in range(3):
-        env.step(_all(env, "ADVANCE"))
+        step(_all(env, "ADVANCE"))
         for var_id in expected:
             seen[var_id].append(_reg(env, var_id)[0])
     for var_id, values in expected.items():
@@ -280,10 +295,10 @@ def test_a_lag_self_edge_accumulator_is_one_declaration(tmp_path: Path) -> None:
     pack = _pack(tmp_path, [_decl("streak", initial_value=-1.0, expression="where(public_state > 1.5, 0.0, lag(streak, 1) + 1.0)")])
     universe = _compile(pack)
     assert universe.vfs_history_spec == {"vfs.streak": 1}
-    env = _env(universe)
+    env, step = _env(universe)
     values = [_reg(env, "streak")]
     for name in ("WAIT", "WAIT", "ADVANCE", "ADVANCE", "WAIT", "WAIT"):
-        env.step(torch.tensor([_action(env, name), _action(env, "WAIT")]))
+        step(torch.tensor([_action(env, name), _action(env, "WAIT")]))
         values.append(_reg(env, "streak"))
     # World 0: public_state 0,0,0,1,2,2,2 -> passes 1.5 at the 4th step and stays there.
     assert [v[0] for v in values] == [0.0, 1.0, 2.0, 3.0, 0.0, 0.0, 0.0]
@@ -292,10 +307,10 @@ def test_a_lag_self_edge_accumulator_is_one_declaration(tmp_path: Path) -> None:
 
 def test_a_cycle_closed_only_by_lag_sorts_and_evaluates(tmp_path: Path) -> None:
     pack = _pack(tmp_path, [_decl("a", expression="lag(b, 1) + 1.0"), _decl("b", expression="a * 2.0")])
-    env = _env(_compile(pack))
+    env, step = _env(_compile(pack))
     seen = [(_reg(env, "a")[0], _reg(env, "b")[0])]
     for _ in range(2):
-        env.step(_all(env, "WAIT"))
+        step(_all(env, "WAIT"))
         seen.append((_reg(env, "a")[0], _reg(env, "b")[0]))
     assert seen == [(1.0, 2.0), (3.0, 6.0), (7.0, 14.0)]
 
@@ -324,14 +339,16 @@ def test_lag_of_an_agent_variable_in_a_global_expression_is_still_scope_widening
 
 
 def test_episode_history_restarts_at_reset_from_the_declared_initial_value(tmp_path: Path) -> None:
-    env = _env(_compile(_pack(tmp_path, [_decl("prev_public", expression="lag(public_state, 1)")])))
+    parent = _history_parent(_pack(tmp_path, [_decl("prev_public", expression="lag(public_state, 1)")]))
+    env = parent.env
     for _ in range(3):
-        env.step(_all(env, "ADVANCE"))
+        _tick_parent(parent, "ADVANCE")
     assert _reg(env, "prev_public") == [2.0, 2.0]
-    env.reset()
+    parent.complete()
+    parent.enter(batch=1)
     # public_state is back at 0.0, and so is its history: not last episode's 3.0.
     assert _reg(env, "prev_public") == [0.0, 0.0]
-    env.step(_all(env, "WAIT"))
+    _tick_parent(parent, "WAIT")
     assert _reg(env, "prev_public") == [0.0, 0.0]
 
 
@@ -350,17 +367,19 @@ def test_a_persistent_variables_history_is_seeded_with_its_carried_value_at_rese
     """History is episode-scoped for every lifetime. A persistent value carries across the
     reset, so `lag(p, 1)` continues the accumulation exactly, and every deeper lag collapses
     to the carried value until the ring refills."""
-    env = _env(_compile(_persistent_pack(tmp_path)))
+    parent = _history_parent(_persistent_pack(tmp_path))
+    env = parent.env
     for _ in range(4):
-        env.step(_all(env, "WAIT"))
+        _tick_parent(parent, "WAIT")
     assert _reg(env, "p_count") == [5.0, 5.0]  # instants 0..4
     assert _reg(env, "p_lag3") == [2.0, 2.0]
-    env.reset()
+    parent.complete()
+    parent.enter(batch=1)
     assert _reg(env, "p_count") == [6.0, 6.0]  # lag(p_count, 1) = the carried 5.0
     assert _reg(env, "p_lag3") == [5.0, 5.0]  # not 3.0: the previous episode is not history
     trace = []
     for _ in range(3):
-        env.step(_all(env, "WAIT"))
+        _tick_parent(parent, "WAIT")
         trace.append((_reg(env, "p_count")[0], _reg(env, "p_lag3")[0]))
     assert trace == [(7.0, 5.0), (8.0, 5.0), (9.0, 6.0)]
 
@@ -368,21 +387,20 @@ def test_a_persistent_variables_history_is_seeded_with_its_carried_value_at_rese
 def test_resume_from_the_persistent_snapshot_reproduces_history_exactly(tmp_path: Path) -> None:
     """Checkpoints are taken between episodes and resume begins with reset(), which seeds
     every ring from the restored registry: history needs no checkpoint of its own."""
-    universe = _compile(_persistent_pack(tmp_path))
-    continuing = _env(universe)
+    pack = _persistent_pack(tmp_path)
+    continuing = _history_parent(pack)
     for _ in range(4):
-        continuing.step(_all(continuing, "WAIT"))
-    snapshot = continuing.vfs_registry.persistent_state()
-
-    resumed = universe.create_environment(num_agents=2, level_name=LEVEL, device="cpu")
-    resumed.vfs_registry.restore_persistent_state(snapshot)
-    for env in (continuing, resumed):
-        env.reset()
+        _tick_parent(continuing, "WAIT")
+    continuing.complete()
+    resumed = build_authored_parent(pack, continuing.env.world_ids, level_name=LEVEL)
+    resumed.restore_completed(continuing.completed_transport())
+    for parent in (continuing, resumed):
+        parent.enter(batch=1)
     for _ in range(4):
-        assert _reg(resumed, "p_count") == _reg(continuing, "p_count")
-        assert _reg(resumed, "p_lag3") == _reg(continuing, "p_lag3")
-        for env in (continuing, resumed):
-            env.step(_all(env, "WAIT"))
+        for name in ("p_count", "p_lag3"):
+            assert _reg(resumed.env, name) == _reg(continuing.env, name)
+        for parent in (continuing, resumed):
+            _tick_parent(parent, "WAIT")
 
 
 # --- per-world independence ---------------------------------------------------------------------
@@ -398,24 +416,32 @@ def test_history_is_per_world_a_world0_difference_never_reaches_world1(tmp_path:
         ],
     )
     universe = _compile(pack)
-    run_a, run_b = _env(universe), _env(universe)
+    (run_a, step_a), (run_b, step_b) = _env(universe), _env(universe)
     wait, advance = _action(run_a, "WAIT"), _action(run_a, "ADVANCE")
     for k in range(5):
-        run_a.step(torch.tensor([advance, wait]))
-        run_b.step(torch.tensor([wait if k % 2 else advance, wait]))
+        step_a(torch.tensor([advance, wait]))
+        step_b(torch.tensor([wait if k % 2 else advance, wait]))
         for var_id in ("prev2", "smooth", "climb"):
             assert _reg(run_a, var_id)[1] == _reg(run_b, var_id)[1], (k, var_id)
     assert _reg(run_a, "smooth")[0] != _reg(run_b, "smooth")[0]
 
 
 def test_a_done_worlds_history_freezes_in_the_environment(tmp_path: Path) -> None:
-    env = _env(_compile(_pack(tmp_path, [_decl("prev_tick", scope="global", expression="lag(tick, 1)")])))
-    for _ in range(3):
-        env.step(_all(env, "WAIT"))
-    assert _reg(env, "prev_tick") == [2.0, 2.0]
-    env.dones[0] = True  # world 0's agent is done: its world is frozen
+    pack = _pack(tmp_path, [_decl("prev_tick", scope="global", expression="lag(tick, 1)")])
+    path = pack / "actions.yaml"
+    data = yaml.safe_load(path.read_text())
+    advance = next(action for action in data["actions"]["custom_actions"] if action["name"] == "ADVANCE")
+    write = dict(advance["writes"][0], variable_id="bar.energy", expression="0.0", composition="overwrite", telemetry_label="end_lane")
+    advance["writes"].append(write)
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    env, step = _env(_compile(pack))
     for _ in range(2):
-        env.step(_all(env, "WAIT"))
+        step(_all(env, "WAIT"))
+    result = step(torch.tensor([_action(env, "ADVANCE"), _action(env, "WAIT")]))
+    assert result.dones.tolist() == [True, False]
+    assert _reg(env, "prev_tick") == [2.0, 2.0]
+    for _ in range(2):
+        step(_all(env, "WAIT"))
     # World 0's last committed tick is 3 (the step it was last live); world 1 reads tick 4.
     assert _reg(env, "prev_tick") == [3.0, 4.0]
 
@@ -450,15 +476,17 @@ def test_a_lag_read_is_not_a_dependency_but_a_same_instant_read_is(tmp_path: Pat
 def test_l5_time_since_last_sleep_counts_ticks_since_energy_last_rose() -> None:
     universe = _compile(L5, level=L5_LEVEL)
     assert universe.vfs_history_spec == {"bar.energy": 1, "vfs.time_since_last_sleep": 1}
-    env = _env(universe, level=L5_LEVEL)
+    env, step = _env(universe, level=L5_LEVEL)
     sleep = env.affordances["SLEEP"]
-    env.positions[0] = (sleep[0] if sleep.dim() > 1 else sleep).to(env.positions.dtype)
+    targets = env.positions.clone()
+    targets[0] = sleep[0] if sleep.dim() > 1 else sleep
     occupied = {tuple((p[0] if p.dim() > 1 else p).tolist()) for p in env.affordances.values()}
-    env.positions[1] = torch.tensor(next((x, y) for x in range(7, -1, -1) for y in range(7, -1, -1) if (x, y) not in occupied))
+    targets[1] = torch.tensor(next((x, y) for x in range(7, -1, -1) for y in range(7, -1, -1) if (x, y) not in occupied))
+    walk_to_positions(env, step, targets)
     wait, interact = _action(env, "WAIT"), _action(env, "INTERACT")
     values = [_reg(env, "time_since_last_sleep")]
     for k in range(6):
-        env.step(torch.tensor([interact if k == 3 else wait, wait]))
+        step(torch.tensor([interact if k == 3 else wait, wait]))
         values.append(_reg(env, "time_since_last_sleep"))
-    assert [v[0] for v in values] == [0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0]
-    assert [v[1] for v in values] == [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    assert [v[0] for v in values] == [values[0][0] + i for i in range(4)] + [0.0, 1.0, 2.0]
+    assert [v[1] for v in values] == [values[0][1] + i for i in range(7)]

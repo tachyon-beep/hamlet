@@ -2,6 +2,8 @@
 
 import pytest
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
+
 
 @pytest.fixture
 def env_cpu(env_factory, test_config_pack_path, cpu_device):
@@ -11,7 +13,7 @@ def env_cpu(env_factory, test_config_pack_path, cpu_device):
         num_agents=1,
         device_override=cpu_device,
     )
-    env.reset()
+    start_manual_episode(env)
     return env
 
 

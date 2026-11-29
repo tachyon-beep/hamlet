@@ -10,6 +10,7 @@ import torch
 import yaml
 
 from townlet.config.stratum_config import SubstrateConfig
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.substrate.factory import SubstrateFactory
 
@@ -57,6 +58,7 @@ def test_topology_propagates_from_config_to_websocket_metadata_grid2d():
 
         # Step 4: Build WebSocket metadata
         server = LiveInferenceServer(
+            world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
             checkpoint_dir="",
             port=8766,
             step_delay=0.2,
@@ -104,6 +106,7 @@ def test_topology_propagates_from_config_to_websocket_metadata_gridnd():
 
         # Step 4: Build WebSocket metadata
         server = LiveInferenceServer(
+            world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
             checkpoint_dir="",
             port=8766,
             step_delay=0.2,
@@ -154,6 +157,7 @@ def test_continuous_substrate_has_no_topology_in_metadata():
 
         # Step 4: Build WebSocket metadata
         server = LiveInferenceServer(
+            world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
             checkpoint_dir="",
             port=8766,
             step_delay=0.2,

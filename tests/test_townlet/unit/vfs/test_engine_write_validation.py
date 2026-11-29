@@ -27,6 +27,8 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.regressions.fixtures.episode_lanes import start_pack_parent, step_named_actions
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -53,12 +55,6 @@ def _edit_yaml(path: Path, edit: Any) -> None:
 
 def _compile(pack: Path) -> CompiledUniverse:
     return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-
-
-def _env(universe: CompiledUniverse, num_agents: int) -> VectorizedHamletEnv:
-    env = VectorizedHamletEnv.from_universe(universe, level_name=LEVEL, num_agents=num_agents, device="cpu")
-    env.reset()
-    return env
 
 
 def _action_index(env: VectorizedHamletEnv, name: str) -> int:
@@ -218,9 +214,9 @@ def test_typed_writes_still_apply(tmp_path: Path) -> None:
         _write("buddy", "agent_id", composition="overwrite"),
         _write("public_state", "2"),
     )
-    env = _env(_compile(pack), num_agents=2)
+    env, step = start_vector_action_episode(_compile(pack), level=LEVEL, worlds=("a", "b"))
 
-    env.step(torch.full((2,), _action_index(env, "ADVANCE"), dtype=torch.long))
+    step(torch.full((2,), _action_index(env, "ADVANCE"), dtype=torch.long))
 
     assert _read(env, "flag").tolist() == [True, True]
     assert _read(env, "buddy").tolist() == [0, 1]
@@ -309,9 +305,12 @@ def test_env_reset_redraws_a_random_global_tensor(tmp_path: Path) -> None:
     del noise["initial_value"]
     _declare(pack, noise)
 
-    env = _env(_compile(pack), num_agents=2)
+    parent = start_pack_parent(pack, tmp_path / "two-worlds", LEVEL, ("a", "b"))
+    env = parent.env
     first = _read(env, "noise").tolist()
-    env.reset()
+    step_named_actions(parent, ("WAIT", "WAIT"))
+    parent.complete()
+    parent.enter(batch=1)
     second = _read(env, "noise").tolist()
 
     assert first != second
