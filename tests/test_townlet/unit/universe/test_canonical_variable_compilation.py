@@ -7,6 +7,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -149,8 +150,7 @@ def test_exposed_deterministic_tensor_lowers_to_one_literal_default(tmp_path: Pa
         assert tensor.default == expected_default
         assert tensor.initial_value_mode is None
         assert tensor.initial_value_params is None
-        env = universe.create_environment(num_agents=2, level_name=PRIMARY_LEVEL_NAME, device="cpu")
-        env.reset()
+        env, _ = start_vector_action_episode(universe, level=PRIMARY_LEVEL_NAME, worlds=("tensor-left", "tensor-right"))
         expected = torch.tensor(expected_default).unsqueeze(0).expand(2, *shape)
         assert torch.equal(env.vfs_registry.get("tensor", reader="engine"), expected)
 

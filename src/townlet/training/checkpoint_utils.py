@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import logging
 import math
+import os
 import pickle
-from collections.abc import Mapping
+import stat
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import torch
@@ -107,6 +112,23 @@ SUBSTRATE_METADATA_KEYS = frozenset({"position_dim", "substrate_type"})
 logger = logging.getLogger(__name__)
 
 
+def latest_demo_checkpoint(directory: Path) -> tuple[int, Path] | None:
+    """Locate the highest episode written by the demo checkpoint producer."""
+    episodes: dict[int, Path] = {}
+    for path in directory.glob("checkpoint_ep*.pt"):
+        suffix = path.stem.removeprefix("checkpoint_ep")
+        if not suffix.isascii() or not suffix.isdecimal():
+            raise ValueError(f"Invalid checkpoint filename episode: {path.name!r}.")
+        episode = int(suffix)
+        if episode in episodes:
+            raise ValueError(f"Ambiguous demo checkpoint files for episode {episode}")
+        episodes[episode] = path
+    if not episodes:
+        return None
+    latest = max(episodes)
+    return latest, episodes[latest]
+
+
 def _validate_checkpoint_format_version(checkpoint: Mapping[str, Any]) -> None:
     if not isinstance(checkpoint, Mapping):
         raise ValueError(f"Demo checkpoint payload must be a mapping; got {type(checkpoint).__name__}.")
@@ -140,6 +162,12 @@ def validate_demo_native_boundary(checkpoint: Mapping[str, Any], *, cuda_devices
     """
     from townlet.training.native_rng import validate_native_rng_payload
 
+    validate_demo_world_boundary(checkpoint)
+    validate_native_rng_payload(checkpoint["native_boundary"]["rng_state"], cuda_devices=cuda_devices)
+
+
+def validate_demo_world_boundary(checkpoint: Mapping[str, Any]) -> None:
+    """Check that the outer VFS cursor and the native world describe one boundary."""
     boundary = checkpoint.get("native_boundary")
     if type(boundary) is not dict or set(boundary) != {"kind", "world_state", "rng_state"}:
         raise ValueError("Native boundary requires exact kind, world_state and rng_state fields")
@@ -154,7 +182,18 @@ def validate_demo_native_boundary(checkpoint: Mapping[str, Any], *, cuda_devices
     _validate_current_vfs_random_state(world_vfs)
     if outer_vfs != world_vfs:
         raise ValueError("Native boundary VFS context disagrees with the outer checkpoint")
-    validate_native_rng_payload(boundary["rng_state"], cuda_devices=cuda_devices)
+
+
+def validate_demo_continuation_fields(checkpoint: Mapping[str, Any]) -> None:
+    """Correlate externally reported progress and epsilon with the saved learner."""
+    population = checkpoint["population_state"]
+    ledger = population["clock_ledger"]
+    if (
+        checkpoint["episode"] != ledger["completed_batch_episodes"]
+        or checkpoint["completed_live_agent_steps"] != ledger["eligible_transitions"]
+        or checkpoint["epsilon"] != population["exploration_state"]["selector"]["epsilon"]
+    ):
+        raise ValueError("Runner continuation fields disagree with the actual native population state")
 
 
 def _validate_current_vfs_random_state(state: Any) -> None:
@@ -629,6 +668,17 @@ def load_token_network_state_by_type(
     cold_started_types = tuple(sorted(target_types - source_types))
     dropped_types = tuple(sorted(source_types - target_types))
 
+    # A shared type is a single transferable encoder plus its embedding.
+    # A partial encoder must never be reported as successfully loaded.
+    shared = target_types & source_types
+    expected = {key for key in target_state if _type_of(key) in shared}
+    supplied = {key for key in source_state if _type_of(key) in shared}
+    if expected != supplied:
+        raise ValueError(
+            f"Token payload-schema mismatch on shared types: missing parameters {sorted(expected - supplied)}, "
+            f"unexpected parameters {sorted(supplied - expected)}"
+        )
+
     merged: dict[str, torch.Tensor] = dict(target_state)
     cold_started_modules: list[str] = []
     for key, source_tensor in source_state.items():
@@ -702,6 +752,73 @@ def persist_checkpoint_digest(checkpoint_path: Path) -> str:
     digest_path = _digest_path(checkpoint_path)
     digest_path.write_text(digest + "\n", encoding="utf-8")
     return digest
+
+
+@contextmanager
+def _demo_checkpoint_lock(directory: Path, *, operation: int) -> Iterator[None]:
+    """Coordinate file and sidecar access across runner and viewer processes."""
+    descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(descriptor, operation)
+        yield
+    finally:
+        os.close(descriptor)
+
+
+def load_verified_demo_checkpoint(checkpoint_path: Path) -> Any:
+    """Keep the verified generation pinned while loading trusted training state."""
+    with _demo_checkpoint_lock(checkpoint_path.parent, operation=fcntl.LOCK_SH):
+        verify_checkpoint_digest(checkpoint_path, required=True)
+        return safe_torch_load(checkpoint_path, allow_unsafe_pickle=True)
+
+
+def _preserve_checkpoint_access(destination: Path, staged: Path) -> None:
+    """Require write access and preserve each replaced file's ownership and POSIX access ACL."""
+    try:
+        descriptor = os.open(destination, os.O_WRONLY)
+    except FileNotFoundError:
+        return
+    try:
+        source = os.fstat(descriptor)
+        target = staged.stat()
+        if (target.st_uid, target.st_gid) != (source.st_uid, source.st_gid):
+            os.chown(staged, source.st_uid, source.st_gid)
+        staged.chmod(stat.S_IMODE(source.st_mode))
+        acl = "system.posix_acl_access"
+        if acl in os.listxattr(descriptor):
+            os.setxattr(staged, acl, os.getxattr(descriptor, acl))
+        elif acl in os.listxattr(staged):
+            # A newly staged inode may inherit an ACL that the destination never had.
+            os.removexattr(staged, acl)
+    finally:
+        os.close(descriptor)
+
+
+def publish_demo_checkpoint(checkpoint: dict[str, Any], checkpoint_path: Path) -> None:
+    """Stage a complete file and digest before publishing the discoverable episode."""
+    directory = checkpoint_path.parent
+    with TemporaryDirectory(dir=directory, prefix=".checkpoint-") as staging:
+        staged = Path(staging) / checkpoint_path.name
+        torch.save(checkpoint, staged)
+        persist_checkpoint_digest(staged)
+        digest = _digest_path(checkpoint_path)
+        previous = Path(staging) / "previous.sha256"
+        # Serialize publishers of the pair without introducing a discoverable lock file.
+        with _demo_checkpoint_lock(directory, operation=fcntl.LOCK_EX):
+            staged_digest = _digest_path(staged)
+            _preserve_checkpoint_access(checkpoint_path, staged)
+            _preserve_checkpoint_access(digest, staged_digest)
+            if digest.exists():
+                previous.hardlink_to(digest)
+            staged_digest.replace(digest)
+            try:
+                staged.replace(checkpoint_path)
+            except OSError:
+                if previous.exists():
+                    previous.replace(digest)
+                else:
+                    digest.unlink()
+                raise
 
 
 def verify_checkpoint_digest(checkpoint_path: Path, *, required: bool = True) -> bool:

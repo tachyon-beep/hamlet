@@ -1,7 +1,12 @@
 """Consolidated tests for meter dynamics and cascade effects (v2.1 configs)."""
 
+import shutil
+
 import pytest
 import torch
+import yaml
+
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 
 # =============================================================================
 # Fixtures
@@ -29,7 +34,7 @@ class TestBaseDepletion:
     def test_base_depletion_rates(self, cpu_env_factory):
         """Base depletion rates applied correctly via VTC passive-depletion rules."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         # Set all meters to 1.0
         env.meters = torch.ones(1, 8)
@@ -53,7 +58,7 @@ class TestBaseDepletion:
         """The phase helpers take the step-entry active mask; they never re-derive it from
         ``dones``, so an agent outside the mask is untouched even while ``dones`` says live."""
         env = cpu_env_factory(num_agents=2)
-        env.reset()
+        start_manual_episode(env)
         env.meters = torch.ones(2, 8)
         assert not env.dones.any()
 
@@ -65,7 +70,7 @@ class TestBaseDepletion:
     def test_clamping_at_zero(self, cpu_env_factory):
         """Meters clamped at 0.0 (no negative values)."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         # Set all meters very low
         env.meters = torch.full((1, 8), 0.001)
@@ -80,14 +85,14 @@ class TestBaseDepletion:
     def test_step_uses_vtc_passive_depletion_not_meter_dynamics(self, cpu_env_factory):
         """The environment step should not call the legacy MeterDynamics depletion executor."""
         env = cpu_env_factory()
-        env.reset()
+        _, step = start_manual_episode(env)
         assert hasattr(env, "vtc_passive_depletion_program")
         assert not hasattr(env, "meter_dynamics")
-        env.meters = torch.ones(1, 8)
+        initial_energy = env.meters[0, env.meter_name_to_index["energy"]].item()
 
-        env.step(torch.tensor([0]))
+        step(torch.tensor([env.action_ids["WAIT"]], device=env.device))
 
-        assert env.meters[0, env.meter_name_to_index["energy"]].item() < 1.0
+        assert env.meters[0, env.meter_name_to_index["energy"]].item() < initial_energy
 
 
 class TestCascadeEffects:
@@ -98,7 +103,7 @@ class TestCascadeEffects:
     def test_low_satiation_affects_both_primaries(self, cpu_env_factory):
         """Low satiation damages both health AND energy (fundamental need)."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         energy_idx = env.meter_name_to_index["energy"]
         health_idx = env.meter_name_to_index["health"]
@@ -129,7 +134,7 @@ class TestCascadeEffects:
     def test_low_mood_affects_energy(self, cpu_env_factory):
         """Low mood damages energy (depressed → exhausted)."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         energy_idx = env.meter_name_to_index["energy"]
         mood_idx = env.meter_name_to_index["mood"]
@@ -153,7 +158,7 @@ class TestCascadeEffects:
     def test_high_satiation_no_penalty(self, cpu_env_factory):
         """Satiation above threshold → no penalties."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         energy_idx = env.meter_name_to_index["energy"]
         health_idx = env.meter_name_to_index["health"]
@@ -171,18 +176,19 @@ class TestCascadeEffects:
         assert env.meters[0, health_idx] == initial_health
         assert env.meters[0, energy_idx] == initial_energy
 
-    def test_step_applies_threshold_cascades_through_vtc_rules(self, cpu_env_factory):
+    def test_step_applies_threshold_cascades_through_vtc_rules(self, tmp_path, test_config_pack_path, compile_universe, env_factory):
         """The step path should execute passive threshold cascades through VTC rules."""
-        env = cpu_env_factory()
-        env.reset()
-
+        pack = tmp_path / "low_satiation"
+        shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
+        bars_path = pack / "levels/L0_test/bars.yaml"
+        bars = yaml.safe_load(bars_path.read_text())
+        for meter in bars["bars"]["meters"]:
+            meter["initial"] = 0.2 if meter["name"] == "satiation" else 1.0
+        bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
+        env = env_factory(universe=compile_universe(pack), level_name="L0_test", num_agents=1, device_override="cpu")
+        _, step = start_manual_episode(env)
         energy_idx = env.meter_name_to_index["energy"]
-        satiation_idx = env.meter_name_to_index["satiation"]
-        env.meters = torch.ones(1, 8)
-        env.meters[0, satiation_idx] = 0.2
-
-        actions = torch.tensor([env.action_ids["WAIT"]], device=env.device)
-        env.step(actions)
+        step(torch.tensor([env.action_ids["WAIT"]], device=env.device))
 
         rates = {rule.variable_id: rule.passive_rate for rule in env.vtc_passive_depletion_program.rules}
         passive_energy = 1.0 - rates["energy"]
@@ -209,7 +215,7 @@ class TestTerminalConditions:
     def test_health_zero_death(self, cpu_env_factory):
         """Health at 0 → death."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         health_idx = env.meter_name_to_index["health"]
 
@@ -224,7 +230,7 @@ class TestTerminalConditions:
     def test_energy_zero_death(self, cpu_env_factory):
         """Energy at 0 → death."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         energy_idx = env.meter_name_to_index["energy"]
 
@@ -239,7 +245,7 @@ class TestTerminalConditions:
     def test_both_primaries_above_zero_alive(self, cpu_env_factory):
         """Both primaries > 0 → alive."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         energy_idx = env.meter_name_to_index["energy"]
         health_idx = env.meter_name_to_index["health"]
@@ -260,7 +266,7 @@ class TestMeterClamping:
     def test_no_negative_values_after_depletion(self, cpu_env_factory):
         """Meters don't go negative after depletion."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         # Set all meters very low
         env.meters = torch.full((1, 8), 0.001)
@@ -275,7 +281,7 @@ class TestMeterClamping:
     def test_no_overflow_above_one(self, cpu_env_factory):
         """Meters don't overflow above 1.0."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         # Set all meters to 1.0
         env.meters = torch.ones(1, 8)
@@ -290,7 +296,7 @@ class TestMultiAgentMeters:
     def test_multi_agent_selective_death(self, cpu_env_factory):
         """Multiple agents: only those with primary=0 die."""
         env = cpu_env_factory(num_agents=3)
-        env.reset()
+        start_manual_episode(env)
 
         energy_idx = env.meter_name_to_index["energy"]
         health_idx = env.meter_name_to_index["health"]
@@ -309,7 +315,7 @@ class TestMultiAgentMeters:
 
     def test_agents_have_independent_meters(self, multi_agent_env):
         """Different agents have independent meter states."""
-        multi_agent_env.reset()
+        start_manual_episode(multi_agent_env)
 
         energy_idx = multi_agent_env.meter_name_to_index["energy"]
         satiation_idx = multi_agent_env.meter_name_to_index["satiation"]
@@ -335,7 +341,7 @@ class TestCascadeIntegration:
     def test_full_cascade_sequence(self, cpu_env_factory):
         """Test complete cascade: deplete → secondary → tertiary → check_dones."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         energy_idx = env.meter_name_to_index["energy"]
         health_idx = env.meter_name_to_index["health"]

@@ -626,7 +626,7 @@ def test_fresh_private_and_clone_learned_origins(compiled, family, choice, mode)
     selector_before = selector.checkpoint_state()
     convert(target, source.saved, choice)
     exported = target.bank.checkpoint_state()
-    assert exported["schema"] == "curiosity-bank-state-v2"
+    assert exported["schema"] == "curiosity-bank-state-v3"
     assert exported["curiosity_epoch"] == 1 and exported["bank_phase"] == "private_initialized"
     assert exported["completion"] is None and exported["step"] is None and exported["dispatch_identity"] is None
     origin = exported["initialization_origin"]

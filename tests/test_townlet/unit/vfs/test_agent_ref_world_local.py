@@ -25,9 +25,11 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from tests.test_townlet.unit.vfs.test_vtc_action_writes import _action, _write
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
+from townlet.vfs.profiles import CompiledItemProfile
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.vfs.vtc import VTCWriteRefusalError, VTCWriteTarget, compile_vtc_action_writes
@@ -72,6 +74,23 @@ def test_a_restored_snapshot_with_a_cross_world_ref_is_refused_whole() -> None:
     with pytest.raises(RuntimeError, match="agent_ref 'buddy' in world 1 names agent 0"):
         target.restore_persistent_state(state)
     assert target.get("buddy", reader="engine").tolist() == [-1, -1, -1]
+
+
+def test_persistent_projection_keeps_world_local_references_and_item_slots():
+    registry = VariableRegistry(
+        variables=[_ref("buddy", "global", lifetime="persistent"), _ref("held", "affordance", "item_ref", "persistent")],
+        num_agents=3,
+        num_affordances=2,
+        items_per_world=3,
+        item_profiles={"tool": CompiledItemProfile("tool", [])},
+        device=torch.device("cpu"),
+    )
+    snapshot = {"buddy": torch.tensor([0, -1, 2]), "held": torch.tensor([[2, -1], [-1, 3], [7, 8]])}
+    projected = registry.project_persistent_rows(snapshot, producer_rows=(2, 0, 1))
+    registry.restore_persistent_state(projected)
+    assert registry.get("buddy", reader="engine").tolist() == [0, 1, -1]
+    assert registry.get("held", reader="engine").tolist() == [[1, 2], [5, -1], [-1, 6]]
+    assert snapshot["held"].tolist() == [[2, -1], [-1, 3], [7, 8]]
 
 
 def test_an_item_profile_agent_ref_names_its_items_world() -> None:
@@ -146,8 +165,7 @@ def test_a_null_reference_initial_value_compiles(tmp_path: Path, initial: int | 
         },
     )
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    env = universe.create_environment(num_agents=3, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, _ = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second", "third"))
     assert env.vfs_registry.get("buddy", reader="engine").tolist() == [-1, -1, -1]
 
 

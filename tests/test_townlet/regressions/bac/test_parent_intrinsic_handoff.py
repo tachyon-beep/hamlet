@@ -378,10 +378,10 @@ def test_partial_failure_records_reached_cut_and_refuses_reexecution(
         assert len(captured) == 1
         equal(diagnostic["exploration_state"], captured[0])
         assert set(diagnostic) == set(
-            "version clock_ledger vector_step_progress q_network optimizer optimizer_parameter_updates scheduler "
+            "version clock_ledger vector_step_progress q_network optimizer optimizer_parameter_updates optimizer_update_origin scheduler "
             "total_steps exploration_state universe_metadata target_network training_step_counter replay_buffer".split()
         )
-        assert diagnostic["version"] == 8 and diagnostic["scheduler"] is pop.scheduler is None
+        assert diagnostic["version"] == 9 and diagnostic["scheduler"] is pop.scheduler is None
         assert diagnostic["total_steps"] == pop.total_steps == 1
         assert diagnostic["training_step_counter"] == pop.training_step_counter == 0
         equal(diagnostic["clock_ledger"], {name: getattr(pop.clock_ledger, name) for name in UNITS})
@@ -461,7 +461,7 @@ def test_failed_step_diagnostic_preserves_available_bank(compiled: Any, monkeypa
     healthy = copy.deepcopy(rig.runtime.checkpoint_state())
     diagnostic = copy.deepcopy(pop.get_checkpoint_state())
     assert set(diagnostic) == set(
-        "version clock_ledger vector_step_progress q_network optimizer optimizer_parameter_updates scheduler "
+        "version clock_ledger vector_step_progress q_network optimizer optimizer_parameter_updates optimizer_update_origin scheduler "
         "total_steps exploration_state universe_metadata target_network training_step_counter replay_buffer".split()
     )
     exploration = copy.deepcopy(diagnostic["exploration_state"])
@@ -486,12 +486,13 @@ def test_failed_step_diagnostic_preserves_available_bank(compiled: Any, monkeypa
 def test_current_initial_transport_has_complete_exact_ledger(compiled: Any) -> None:
     rig = make_parent(compiled)
     checkpoint = rig.population.get_checkpoint_state()
-    assert checkpoint["version"] == 8
+    assert checkpoint["version"] == 9
     assert set(checkpoint) == {
         "version",
         "q_network",
         "optimizer",
         "optimizer_parameter_updates",
+        "optimizer_update_origin",
         "scheduler",
         "total_steps",
         "exploration_state",
@@ -503,6 +504,7 @@ def test_current_initial_transport_has_complete_exact_ledger(compiled: Any) -> N
         "vector_step_progress",
     }
     assert checkpoint["optimizer_parameter_updates"] == [0 for group in rig.population.optimizer.param_groups for _ in group["params"]]
+    assert checkpoint["optimizer_update_origin"] is None
     assert checkpoint["vector_step_progress"] is None
     assert set(checkpoint["clock_ledger"]) == UNITS
     assert all(type(value) is int and value == 0 for value in checkpoint["clock_ledger"].values())
@@ -724,3 +726,76 @@ def test_initial_install_refuses_roles_bound_after_preparation(compiled: Any, mo
     assert not publications
     assert all(getattr(pop, name) is owner for name, owner in zip(names, owners, strict=True))
     equal(pop.get_checkpoint_state(), before)
+
+
+@pytest.mark.parametrize("scope", ["shared", "per_world"])
+@pytest.mark.parametrize("family", FAMILIES)
+def test_completed_learning_reset_transport_retains_original_receipts(compiled, family, scope):
+    """Exercise the checkpoint codec with actual reset providers and pre-transfer completion evidence."""
+    from functools import partial
+
+    from townlet.exploration import curiosity_checkpoint as checkpoint
+
+    rig = make_parent(compiled, family, scope)
+    rig.enter()
+    rig.population.step_population(rig.env)
+    rig.complete()
+    bank = rig.bank
+    transport = rig.completed_transport()
+    saved = bank.checkpoint_state()
+
+    def prepare_native(candidate, fresh):
+        candidate.install_state(candidate.prepare_learning_reset(fresh=fresh))
+
+    for epoch in (1, 2):
+        origin = checkpoint.make_learning_reset_origin(saved, policy=bank.policy)
+        owners = (
+            [(bank._shared, partial(bank._factory, None, None))]
+            if scope == "shared"
+            else [(bank._owners[world], partial(bank._factory, world)) for world in bank.world_ids]
+        )
+        for owner, factory in owners:
+            prepared = owner.prepare_learning_reset(factory=factory, prepare_native=prepare_native, lineage=None)
+            owner.install(prepared, lineage=None)
+        candidate = bank.checkpoint_state()
+        candidate.update(curiosity_epoch=epoch, learning_reset_origin=origin)
+        bank.validate_restore_data(state=candidate, mode="completed_boundary")
+        runtime = checkpoint.runtime_data(candidate, descriptor=bank.descriptor, device=bank.device)
+        assert runtime["historical_step"] is not None and runtime["pending"] is None
+        for cache in runtime["cache"].values():
+            assert cache["service"]["event_id"].curiosity_epoch == 0
+        assert checkpoint.same(candidate["completion"], saved["completion"])
+        assert checkpoint.same(candidate["step"], saved["step"])
+        assert origin["count"] == epoch and origin["receipt_epoch"] == 0
+        saved = candidate
+
+    damaged = copy.deepcopy(saved)
+    damaged["learning_reset_origin"]["receipt_epoch"] = 1
+    with pytest.raises(ValueError, match="event epoch mismatch"):
+        bank.validate_restore_data(state=damaged, mode="completed_boundary")
+
+    damaged = copy.deepcopy(saved)
+    damaged["learning_reset_origin"]["service_positions"][bank.world_ids[0]] += 1
+    with pytest.raises(ValueError, match="reset service position exceeds lifetime"):
+        bank.validate_restore_data(state=damaged, mode="completed_boundary")
+    if origin["optimizer_origins"]:
+        damaged = copy.deepcopy(saved)
+        owner_key = next(iter(origin["optimizer_origins"]))
+        damaged["learning_reset_origin"]["optimizer_origins"][owner_key] += 1
+        with pytest.raises(ValueError, match="native reset optimizer origin"):
+            bank.validate_restore_data(state=damaged, mode="completed_boundary")
+
+    transport["population_state"]["exploration_state"]["bank"] = saved
+    receiver = make_parent(compiled, family, scope)
+    receiver.restore_completed(transport)
+    restored = receiver.bank.checkpoint_state()
+    assert checkpoint.same(saved, restored)
+    receiver.enter(batch=1)
+    receiver.population.step_population(receiver.env)
+    receiver.complete()
+    continued = receiver.completed_transport()["population_state"]["exploration_state"]["bank"]
+    assert continued["curiosity_epoch"] == 2
+    for world in continued["worlds"]:
+        assert world["cursor"]["accepted_episode_seq"] == 2
+        assert world["phase_cache"]["service"]["event_id"]["curiosity_epoch"] == 2
+    assert checkpoint.same(continued["learning_reset_origin"], origin)

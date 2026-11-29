@@ -17,11 +17,12 @@ import torch
 import torch.nn as nn
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from townlet.agent.network_factory import NetworkFactory
 from townlet.agent.networks import RecurrentTokenQNetwork, TokenSetEncoder, TokenSetQNetwork
 from townlet.config.bac_options import TokenEncoderOptions, resolve_token_encoder
 from townlet.config.brain_config import LSTMConfig, RecurrentConfig, SetAggregatorConfig, TokenSetConfig, load_brain_config
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import PAYLOAD_SCHEMAS, TOKEN_TRANSPORT_VERSION, SlotBinding, TokenSpec, build_token_type
 
@@ -188,8 +189,17 @@ def authored_pair(tmp_path_factory: pytest.TempPathFactory) -> AuthoredPair:
     assert config is not None
     assert config.token_encoder == TokenEncoderOptions(mode="interaction_mlp", hidden_width=1)
     universe = UniverseCompiler().compile(pack, primary_level="L0_test", use_cache=False)
-    env = VectorizedHamletEnv.from_universe(universe, level_name="L0_test", num_agents=2, device="cpu")
-    first = env.reset().clone()
+    worlds = ("binding-left", "binding-right")
+    env = universe.create_environment(
+        level_name="L0_test",
+        num_agents=len(worlds),
+        device="cpu",
+        world_roster=WorldRosterDeclaration(worlds),
+        lane_world_ids=worlds,
+        training_seed=universe.get_level("L0_test").training.seed,
+    )
+    initial, step = start_manual_episode(env)
+    first = initial.clone()
     assert first.is_floating_point() and first.device.type == "cpu"
     assert first.shape == (2, env.token_spec.total_dims)
     waits = [action for action in env.level.runtime_action_space.actions if action.name == "WAIT"]
@@ -200,12 +210,12 @@ def authored_pair(tmp_path_factory: pytest.TempPathFactory) -> AuthoredPair:
     assert masks.dtype == torch.bool and masks.shape == (2, env.action_dim)
     assert masks[:, wait_id].all()
     actions = torch.full((env.num_agents,), wait_id, dtype=torch.long, device=env.device)
-    second, rewards, dones, info = env.step(actions)
-    second = second.clone()
+    result = step(actions)
+    second = result.observations.clone()
     assert second.is_floating_point() and second.device.type == "cpu"
-    assert second.shape == first.shape and rewards.shape == dones.shape == (2,)
-    assert dones.dtype == torch.bool and not dones.any()
-    successor = info["successor_action_masks"]
+    assert second.shape == first.shape and result.rewards.shape == result.dones.shape == (2,)
+    assert result.dones.dtype == torch.bool and not result.dones.any()
+    successor = result.info["successor_action_masks"]
     assert successor.dtype == torch.bool and successor.shape == masks.shape
     torch.testing.assert_close(successor, env.get_action_masks(), rtol=0, atol=0)
     spec = env.token_spec

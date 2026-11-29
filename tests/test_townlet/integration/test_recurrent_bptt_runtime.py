@@ -12,6 +12,7 @@ import torch
 import yaml
 
 from townlet.agent.networks import RecurrentTokenQNetwork
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
 
@@ -69,6 +70,7 @@ def _run(pack: Path, output: Path) -> VectorizedPopulation:
         stack.enter_context(patch.object(VectorizedPopulation, "_initialize", new=initialize))
         runner = stack.enter_context(
             DemoRunner(
+                world_roster=WorldRosterDeclaration(tuple(f"recurrent-{i}" for i in range(8))),
                 config_dir=pack,
                 db_path=output.with_suffix(".sqlite"),
                 checkpoint_dir=output,

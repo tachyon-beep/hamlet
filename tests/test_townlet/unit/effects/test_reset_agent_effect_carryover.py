@@ -12,35 +12,44 @@ from pathlib import Path
 
 import torch
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.universe.compiler import UniverseCompiler
+from tests.test_townlet.regressions.fixtures.episode_lanes import start_pack_parent, step_named_actions
 
 PACK = Path(__file__).resolve().parents[4] / "configs" / "test" / "effects_smoke"
 LEVEL = "L0_effects"
-NUM_AGENTS = 2
 
 
-def test_agent_effect_does_not_survive_reset() -> None:
-    universe = UniverseCompiler().compile(PACK, primary_level=LEVEL, use_cache=False)
-    env = VectorizedHamletEnv.from_universe(universe, level_name=LEVEL, num_agents=NUM_AGENTS, device="cpu")
+def test_agent_effect_does_not_survive_reset(tmp_path, monkeypatch) -> None:
+    parent = start_pack_parent(PACK, tmp_path / "pack", LEVEL, ("effect-0", "effect-1"))
+    env = parent.env
     manager = env.effect_manager
     assert manager is not None
     energy = env.meter_name_to_index["energy"]
-    wait = torch.full((NUM_AGENTS,), env.action_dim - 1, dtype=torch.long)
+    tick = manager.tick
 
-    env.reset()
-    bars = {name: env.meters[:, index] for name, index in env.meter_name_to_index.items()}
-    manager.spawn_effect("energy_regen", target_entity_id=1, intensity=1.0, current_step=0, bars=bars, vfs_registry=env.vfs_registry)
-    env.step(wait)
+    def spawn_and_tick(**kwargs):
+        manager.spawn_effect(
+            "energy_regen",
+            target_entity_id=1,
+            intensity=1.0,
+            current_step=env.global_tick,
+            bars=kwargs["bars"],
+            vfs_registry=env.vfs_registry,
+        )
+        return tick(**kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(manager, "tick", spawn_and_tick)
+        step_named_actions(parent, ("WAIT", "WAIT"))
     # Control: the agent store really holds a ticked instance on agent 1.
     assert [(e.effect_id, e.target_entity_id, e.elapsed_ticks) for e in manager.get_all_active_effects()] == [("energy_regen", 1, 1)]
 
-    env.reset()
+    parent.complete()
+    parent.enter(batch=1)
     assert manager.agent_effects == {}
     assert manager.get_all_active_effects() == []
 
     before = env.meters[:, energy].clone()
-    env.step(wait)
+    step_named_actions(parent, ("WAIT", "WAIT"))
     delta = env.meters[:, energy] - before
     assert manager.get_all_active_effects() == []
     torch.testing.assert_close(delta[0], delta[1])

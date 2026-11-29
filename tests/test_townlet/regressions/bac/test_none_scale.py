@@ -46,7 +46,7 @@ def assert_no_predictor_work(receipts):
 
 
 def assert_cache(state, active):
-    assert state["schema"] == "curiosity-bank-state-v2"
+    assert state["schema"] == "curiosity-bank-state-v3"
     equal(state["step"]["reward"]["raw"], torch.zeros(len(IDS)))
     equal(state["step"]["reward"]["scales"], torch.zeros(len(IDS)))
     equal(state["step"]["reward"]["eligible"], torch.tensor(active))

@@ -105,6 +105,11 @@ def _state_digest(state: Mapping[str, object], source_formats: Mapping[str, obje
     return _STATE_PREFIX + hashlib.sha256(b"BAC-HC-state-v1\0" + _canonical((source_formats, state))).hexdigest()
 
 
+def _state_digest_well_formed(digest: str) -> bool:
+    suffix = digest.removeprefix(_STATE_PREFIX)
+    return digest.startswith(_STATE_PREFIX) and len(suffix) == 64 and all(char in "0123456789abcdef" for char in suffix)
+
+
 def _mapping(value, location: str) -> Mapping:
     if not isinstance(value, Mapping):
         raise ValueError(f"{location} must be a mapping")
@@ -166,7 +171,7 @@ def _count(replay: Mapping) -> int:
     return count
 
 
-def _validate_rows(rows: Mapping, location: str) -> int:
+def _validate_rows(rows: Mapping, location: str, *, cpu_values_only: bool) -> int:
     _keys(rows, (*_ROWS, *_COMPONENTS), location)
     observations = rows["observations"]
     if not isinstance(observations, Tensor) or observations.ndim != 2 or observations.shape[1] < 1:
@@ -189,14 +194,17 @@ def _validate_rows(rows: Mapping, location: str) -> int:
             dtype = torch.float32
         if not isinstance(tensor, Tensor) or tensor.shape != shape or tensor.dtype != dtype:
             raise ValueError(f"{location}.{key} row shape/dtype mismatch")
-        if tensor.device != observations.device or not torch.isfinite(tensor).all():
+        if tensor.device != observations.device or (
+            (not cpu_values_only or tensor.device.type == "cpu") and not torch.isfinite(tensor).all()
+        ):
             raise ValueError(f"{location}.{key} row device/finite-value mismatch")
-    if (rows["actions"] < 0).any():
+    actions = rows["actions"]
+    if (not cpu_values_only or actions.device.type == "cpu") and (actions < 0).any():
         raise ValueError(f"{location}.actions contains a negative action")
     return count
 
 
-def _validate_archive_state(state: Mapping, formats: Mapping) -> int:
+def _validate_archive_state(state: Mapping, formats: Mapping, *, cpu_values_only: bool) -> int:
     standalone = set(formats) == {"scope", "replay", "replay_kind"}
     version_keys: tuple[str, ...]
     if standalone:
@@ -213,7 +221,12 @@ def _validate_archive_state(state: Mapping, formats: Mapping) -> int:
         raise ValueError("archive source format domain is invalid")
     if formats["replay"] != _KINDS[kind] or (not standalone and (formats["demo"], formats["population"]) != (9, 6)):
         raise ValueError("archive source formats must be exact pre-capture 9/6/4,4,5")
-    if state.get("replay_kind") != kind or type(state.get("format_version")) is not int or state["format_version"] != _KINDS[kind]:
+    if (
+        type(state.get("replay_kind")) is not str
+        or state.get("replay_kind") != kind
+        or type(state.get("format_version")) is not int
+        or state["format_version"] != _KINDS[kind]
+    ):
         raise ValueError("archive state replay format differs from declared source format")
     count = _count(state)
     base = ("replay_kind", "format_version", "capacity")
@@ -224,7 +237,7 @@ def _validate_archive_state(state: Mapping, formats: Mapping) -> int:
         total, width = 0, None
         for index, episode in enumerate(state["episodes"]):
             episode = _mapping(episode, f"archive.episodes[{index}]")
-            length = _validate_rows(episode, f"archive.episodes[{index}]")
+            length = _validate_rows(episode, f"archive.episodes[{index}]", cpu_values_only=cpu_values_only)
             if length < 1:
                 raise ValueError("archive episode boundaries contain empty episodes")
             if width is not None and width != episode["observations"].shape[1]:
@@ -240,7 +253,11 @@ def _validate_archive_state(state: Mapping, formats: Mapping) -> int:
             extra = ("alpha", "beta", "beta_initial", "beta_annealing", "priorities", "max_priority", "position", "size_current")
         _keys(state, (*base, *_ROWS, *_COMPONENTS, *extra), "archive.replay")
         empty_unallocated = count == 0 and all(state[key] is None for key in (*_ROWS, *_COMPONENTS))
-        if not empty_unallocated and _validate_rows({key: state[key] for key in (*_ROWS, *_COMPONENTS)}, "archive.replay") != count:
+        if (
+            not empty_unallocated
+            and _validate_rows({key: state[key] for key in (*_ROWS, *_COMPONENTS)}, "archive.replay", cpu_values_only=cpu_values_only)
+            != count
+        ):
             raise ValueError("archive replay row shape differs from retained count")
         position = _integer(state["position"], "archive.replay.position", 0)
         if position >= state["capacity"]:
@@ -297,7 +314,9 @@ class HistoricalReplayArchive(_Owned):
         state, formats = self.original_state, self.source_formats
         if self.reward_semantics != REWARD_SEMANTICS or self.approval_reference != APPROVAL_REFERENCE:
             raise ValueError("archive reward semantics/approval differs from approved historical policy")
-        count = _validate_archive_state(_mapping(state, "archive.original_state"), _mapping(formats, "archive.source_formats"))
+        count = _validate_archive_state(
+            _mapping(state, "archive.original_state"), _mapping(formats, "archive.source_formats"), cpu_values_only=False
+        )
         if count != _integer(self.archived_row_count, "archive.archived_row_count", 0):
             raise ValueError("archive row count differs from original state")
         if self.source_digest != _state_digest(state, formats):
@@ -387,11 +406,15 @@ class HistoricalReplayArchive(_Owned):
             temporary.unlink(missing_ok=True)
 
 
+def _standalone_formats(state: Mapping[str, object]) -> dict[str, object]:
+    return {"scope": "standalone_replay", "replay": state.get("format_version"), "replay_kind": state.get("replay_kind")}
+
+
 def archive_standalone_replay(state: Mapping[str, object]) -> HistoricalReplayArchive:
     """Archive a known pre-capture replay without claiming container provenance."""
     owned = _clone(_mapping(state, "standalone replay"))
-    formats = {"scope": "standalone_replay", "replay": owned.get("format_version"), "replay_kind": owned.get("replay_kind")}
-    count = _validate_archive_state(owned, formats)
+    formats = _standalone_formats(owned)
+    count = _validate_archive_state(owned, formats, cpu_values_only=False)
     return HistoricalReplayArchive(formats, owned, _state_digest(owned, formats), count, REWARD_SEMANTICS, APPROVAL_REFERENCE)
 
 
@@ -520,7 +543,7 @@ def resolve_historical_access(payload: Mapping[str, object], *, requested_mode: 
     legacy = formats["demo"] == 9
     effective: AccessMode
     if legacy:
-        _validate_archive_state(replay, formats)
+        _validate_archive_state(replay, formats, cpu_values_only=False)
         if requested_mode == "recorded_full_resume":
             raise HistoricalLegalityUnavailable(
                 f"missing historical successor masks; use archived_history_fresh_episode under {APPROVAL_REFERENCE}"

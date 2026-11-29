@@ -12,11 +12,13 @@ from unittest.mock import patch
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import walk_to_positions
 from tests.test_townlet.regressions.fixtures.training_parent import ParentFixture, make_configured_parent
 from townlet.config.exploration_policy import ExplorationRuntime
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.training.state import BatchedAgentState
+from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
 EPISODE_LANE_CONFIG = Path(__file__).resolve().parents[4] / "configs/test/episode_lanes"
@@ -28,6 +30,17 @@ UNEQUAL_ENDINGS = (
     ("WAIT", "WAIT"),
     ("WAIT", "END_LANE"),
 )
+
+
+def include_end_lane_action(pack: Path) -> None:
+    """Add the authored energy-depletion action to a temporary test pack."""
+    path = pack / "actions.yaml"
+    actions = yaml.safe_load(path.read_text())
+    source = yaml.safe_load((EPISODE_LANE_CONFIG / "actions.yaml").read_text())
+    actions["actions"]["custom_actions"].append(
+        next(action for action in source["actions"]["custom_actions"] if action["name"] == "END_LANE")
+    )
+    path.write_text(yaml.safe_dump(actions, sort_keys=False))
 
 
 def copy_authored_config(destination: Path, *, lifespan: int, num_agents: int) -> Path:
@@ -58,6 +71,11 @@ def compile_authored_environment(config_dir: Path, *, num_agents: int) -> Vector
 def build_authored_parent(config_dir: Path, worlds: tuple[str, ...], *, level_name: str = LEVEL_NAME) -> ParentFixture:
     """Use selected authored learner, service policy, and replay cadence throughout."""
     compiled = UniverseCompiler().compile(config_dir, primary_level=level_name, use_cache=False)
+    return build_compiled_parent(compiled, worlds)
+
+
+def build_compiled_parent(compiled: CompiledUniverse, worlds: tuple[str, ...]) -> ParentFixture:
+    """Construct the authored learner from the exact compiled or cache-loaded artifact."""
     effective = compiled.effective_run
     training = effective.training
     loop = training.training_loop
@@ -73,6 +91,55 @@ def build_authored_parent(config_dir: Path, worlds: tuple[str, ...], *, level_na
         horizon=loop.max_steps_per_episode,
         min_transitions=training.replay_buffer.min_size,
     )
+
+
+def start_pack_parent(source: Path, destination: Path, level: str, worlds: tuple[str, ...]) -> ParentFixture:
+    """Start the copied pack with one population member per declared world."""
+    shutil.copytree(source, destination, ignore=shutil.ignore_patterns(".compiled"))
+    path = destination / "levels" / level / "training.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["training"]["population"]["size"] = len(worlds)
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    parent = build_authored_parent(destination, worlds, level_name=level)
+    parent.enter()
+    return parent
+
+
+def step_named_actions(parent: ParentFixture, actions: tuple[str, ...]) -> BatchedAgentState:
+    with controlled_action_schedule(parent.runtime, parent.env, (actions,)):
+        return parent.population.step_population(parent.env)
+
+
+def walk_training_lanes(parent: ParentFixture, targets: torch.Tensor) -> None:
+    def step(actions):
+        return step_named_actions(parent, tuple(parent.env.action_space.get_action_by_id(i).name for i in actions.tolist()))
+
+    walk_to_positions(parent.env, step, targets)
+
+
+def resumed_scheduled_parents(tmp_path: Path) -> tuple[ParentFixture, ParentFixture]:
+    """Resume an independently constructed learner after three real optimizer updates."""
+    pack = copy_authored_config(tmp_path / "scheduled", lifespan=5, num_agents=1)
+    level = pack / "levels/L0_test/training.yaml"
+    config = yaml.safe_load(level.read_text())
+    config["training"]["training_loop"]["train_frequency"] = 1
+    config["training"]["replay_buffer"].update(batch_size=1, min_size=1)
+    level.write_text(yaml.safe_dump(config, sort_keys=False))
+    brain = pack / "brain.yaml"
+    config = yaml.safe_load(brain.read_text())
+    config["optimizer"]["schedule"] = dict(type="step_decay", step_size=2, gamma=0.5)
+    brain.write_text(yaml.safe_dump(config, sort_keys=False))
+    worlds = ("learner",)
+    source = build_authored_parent(pack, worlds)
+    source.enter()
+    with controlled_action_schedule(source.runtime, source.env, (("WAIT",),) * 3):
+        for _ in range(3):
+            source.population.step_population(source.env)
+    source.complete()
+    target = build_authored_parent(pack, worlds)
+    assert target.population.training_step_counter == 0
+    target.restore_completed(source.completed_transport())
+    return source, target
 
 
 def action_ids(env: VectorizedHamletEnv, names: Sequence[str]) -> torch.Tensor:

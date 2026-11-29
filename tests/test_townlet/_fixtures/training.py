@@ -34,23 +34,36 @@ def replay_buffer(device: torch.device) -> ReplayBuffer:
 
 
 @pytest.fixture
-def adversarial_curriculum() -> AdversarialCurriculum:
+def adversarial_curriculum(device: torch.device) -> AdversarialCurriculum:
     """Adversarial curriculum with short test-friendly parameters."""
 
     return AdversarialCurriculum(
-        max_steps_per_episode=200,
+        commit_mode="completion",
+        difficulty_mode="stage_band",
+        min_difficulty=0.2,
+        max_difficulty=1.0,
+        adaptation_rate=0.1,
         survival_advance_threshold=0.7,
         survival_retreat_threshold=0.3,
         entropy_gate=0.5,
         min_steps_at_stage=50,
+        device=device,
     )
 
 
 @pytest.fixture
-def static_curriculum() -> StaticCurriculum:
+def static_curriculum(basic_env: VectorizedHamletEnv) -> StaticCurriculum:
     """Static curriculum with fixed difficulty."""
 
-    return StaticCurriculum(max_steps_per_episode=200)
+    effective = basic_env.universe.effective_run
+    policy = effective.static_policy
+    return StaticCurriculum(
+        commit_mode=effective.options.curriculum.commit_mode,
+        difficulty_level=policy.difficulty_level,
+        reward_mode=policy.reward_mode,
+        active_meters=list(policy.active_meters),
+        depletion_multiplier=policy.depletion_multiplier,
+    )
 
 
 @pytest.fixture

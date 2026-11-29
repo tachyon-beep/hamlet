@@ -22,6 +22,8 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode, walk_to_positions
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -115,18 +117,8 @@ def _compile(pack: Path, level: str) -> CompiledUniverse:
     return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
 
 
-def _env(universe: CompiledUniverse, level: str, num_agents: int = 2) -> VectorizedHamletEnv:
-    env = VectorizedHamletEnv.from_universe(universe, level_name=level, num_agents=num_agents, device="cpu")
-    env.reset()
-    return env
-
-
-def _action(env: VectorizedHamletEnv, name: str) -> int:
-    return next(index for index, action in enumerate(env.action_space.actions) if action.name == name)
-
-
-def _step(env: VectorizedHamletEnv, name: str) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, dict]:
-    return env.step(torch.full((env.num_agents,), _action(env, name), dtype=torch.long))
+def _env(universe: CompiledUniverse, level: str, num_agents: int = 2):
+    return start_named_action_episode(universe, level=level, worlds=tuple(f"write-{i}" for i in range(num_agents)))
 
 
 def _meter(env: VectorizedHamletEnv, name: str) -> torch.Tensor:
@@ -147,8 +139,8 @@ def _line_of(path: Path, needle: str) -> int:
 
 
 def _energy_after_one_wait(tmp_path: Path, rules: list[dict[str, Any]] | None, name: str) -> torch.Tensor:
-    env = _env(_compile(_pack(tmp_path, CURRICULUM, rules=rules, name=name), CURRICULUM_LEVEL), CURRICULUM_LEVEL)
-    _step(env, "WAIT")
+    env, step = _env(_compile(_pack(tmp_path, CURRICULUM, rules=rules, name=name), CURRICULUM_LEVEL), CURRICULUM_LEVEL)
+    step("WAIT")
     return _meter(env, "energy")
 
 
@@ -185,8 +177,8 @@ def test_a_meter_rule_reads_the_meter_it_writes_at_phase_entry(tmp_path: Path) -
 def test_a_rule_zeroing_a_lethal_meter_ends_the_episode_that_tick(tmp_path: Path) -> None:
     """The variable-driven death the review's m13 workaround reached for: a rule, then the terminal check."""
     rules = [_rule("bar.health", "0.0", composition="overwrite", condition="agent_id == 1")]
-    env = _env(_compile(_pack(tmp_path, CURRICULUM, rules=rules), CURRICULUM_LEVEL), CURRICULUM_LEVEL)
-    _, _, dones, _ = _step(env, "WAIT")
+    env, step = _env(_compile(_pack(tmp_path, CURRICULUM, rules=rules), CURRICULUM_LEVEL), CURRICULUM_LEVEL)
+    dones = step("WAIT").dones
     assert dones.tolist() == [False, True]
 
 
@@ -203,8 +195,8 @@ def test_a_variable_rule_at_evaluate_terminal_conditions_still_compiles(tmp_path
     """Only meters are bounded at clamp_and_validate; a variable rule may run at any phase."""
     rules = [_rule("g", "1.0", phase="evaluate_terminal_conditions")]
     universe = _compile(_pack(tmp_path, WITNESS, declarations=[_decl("g", scope="global")], rules=rules), WITNESS_LEVEL)
-    env = _env(universe, WITNESS_LEVEL)
-    _step(env, "WAIT")
+    env, step = _env(universe, WITNESS_LEVEL)
+    step("WAIT")
     assert env.vfs_registry.get("g", reader="engine").tolist() == [1.0, 1.0]
 
 
@@ -233,20 +225,22 @@ def _items_pack(tmp_path: Path, on_use: list[dict[str, Any]]) -> Path:
 
 
 def _pick_up_and_use_apple(universe: CompiledUniverse, uses: int) -> list[float]:
-    env = _env(universe, ITEMS_LEVEL)
+    env, step = start_vector_action_episode(universe, level=ITEMS_LEVEL, worlds=("picker", "observer"))
     apple = next(item for item in env.item_manager.items_in_world(0) if item.item_type == "apple")
-    env.positions[0] = torch.as_tensor(apple.position, dtype=env.positions.dtype)
+    targets = env.positions.clone()
+    targets[0] = torch.as_tensor(apple.position, dtype=targets.dtype)
+    walk_to_positions(env, step, targets)
     names = [action.name for action in env.action_space.actions]
     get = next(name for name in names if name.startswith("GET"))
     use = next(name for name in names if name.startswith("USE"))
-    actions = torch.full((env.num_agents,), _action(env, "WAIT"), dtype=torch.long)
-    actions[0] = _action(env, get)
-    env.step(actions)
+    actions = torch.full((env.num_agents,), env.action_ids["WAIT"], dtype=torch.long)
+    actions[0] = env.action_ids[get]
+    step(actions)
     flags = []
     for _ in range(uses):
-        actions = torch.full((env.num_agents,), _action(env, "WAIT"), dtype=torch.long)
-        actions[0] = _action(env, use)
-        env.step(actions)
+        actions = torch.full((env.num_agents,), env.action_ids["WAIT"], dtype=torch.long)
+        actions[0] = env.action_ids[use]
+        step(actions)
         flags.append(env.vfs_registry.read_item("food", "flag", apple.vfs_index, reader="engine"))
     return flags
 
@@ -298,8 +292,8 @@ def test_a_constant_fills_a_vector_target_in_both_programs(tmp_path: Path, progr
         pack, action = _pack(tmp_path, WITNESS, declarations=_VECTORS, writes=[_write("vec", expression)]), "ADVANCE"
     else:
         pack, action = _pack(tmp_path, WITNESS, declarations=_VECTORS, rules=[_rule("vec", expression, composition="overwrite")]), "WAIT"
-    env = _env(_compile(pack, WITNESS_LEVEL), WITNESS_LEVEL, num_agents=3)
-    _step(env, action)
+    env, step = _env(_compile(pack, WITNESS_LEVEL), WITNESS_LEVEL, num_agents=3)
+    step(action)
     assert env.vfs_registry.get("vec", reader="engine").tolist() == [[value] * 3] * 3
 
 
@@ -332,8 +326,8 @@ def test_clamp_on_a_bool_or_reference_target_refuses_at_compile(
 
 def test_the_same_writes_without_clamp_compile_and_step(tmp_path: Path) -> None:
     writes = [_write("flag", "true"), _write("aref", "agent_id")]
-    env = _env(_compile(_pack(tmp_path, WITNESS, declarations=_FLAGS, writes=writes), WITNESS_LEVEL), WITNESS_LEVEL, num_agents=3)
-    _step(env, "ADVANCE")
+    env, step = _env(_compile(_pack(tmp_path, WITNESS, declarations=_FLAGS, writes=writes), WITNESS_LEVEL), WITNESS_LEVEL, num_agents=3)
+    step("ADVANCE")
     assert env.vfs_registry.get("flag", reader="engine").tolist() == [True, True, True]
     assert env.vfs_registry.get("aref", reader="engine").tolist() == [0, 1, 2]
 
@@ -353,10 +347,17 @@ def test_a_persistent_agent_ref_compiles_and_survives_reset(tmp_path: Path) -> N
     """An agent row is its world under S1 and is never repopulated, so a persistent agent_ref stays valid."""
     declarations = [_decl("who", type="agent_ref", lifetime="persistent")]
     pack = _pack(tmp_path, WITNESS, declarations=declarations, writes=[_write("who", "agent_id")])
-    env = _env(_compile(pack, WITNESS_LEVEL), WITNESS_LEVEL)
-    _step(env, "ADVANCE")
-    env.reset()
-    assert env.vfs_registry.get("who", reader="engine").tolist() == [0, 1]
+    path = pack / "levels" / WITNESS_LEVEL / "training.yaml"
+    data = _yaml(path)
+    data["training"]["population"]["size"] = 2
+    _dump(path, data)
+    parent = build_authored_parent(pack, ("persistent-left", "persistent-right"), level_name=WITNESS_LEVEL)
+    parent.enter()
+    with controlled_action_schedule(parent.runtime, parent.env, [("ADVANCE", "ADVANCE")]):
+        parent.population.step_population(parent.env)
+    parent.complete()
+    parent.enter(batch=1)
+    assert parent.env.vfs_registry.get("who", reader="engine").tolist() == [0, 1]
 
 
 # -- A6: vocabulary refusals name the vocabulary -----------------------------------------

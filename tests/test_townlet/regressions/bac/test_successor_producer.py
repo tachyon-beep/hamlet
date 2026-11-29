@@ -7,16 +7,15 @@ import pytest
 import torch
 import yaml
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.training.replay_contract import validate_successor_masks
-from townlet.universe.compiler import UniverseCompiler
 
 
 def _write(path: Path, value: dict) -> None:
     path.write_text(yaml.safe_dump(value, sort_keys=False))
 
 
-def _environment(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int) -> VectorizedHamletEnv:
+def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int) -> Path:
     """Compile real item pickup and lane death, without injecting runtime state."""
     torch.set_num_threads(1)
     source = Path(__file__).resolve().parents[4] / "configs" / "aspatial_test"
@@ -106,18 +105,21 @@ def _environment(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: in
                 ],
             },
         )
-    universe = UniverseCompiler().compile(pack, primary_level="L0", use_cache=False)
-    env = VectorizedHamletEnv(universe=universe, level_name="L0", num_agents=2, device="cpu")
-    env.reset()
-    return env
+    return pack
 
 
-def _actions(env: VectorizedHamletEnv, name: str) -> torch.Tensor:
-    return torch.full((env.num_agents,), env.action_space.get_action_by_name(name).id, dtype=torch.long)
+def _parent(tmp_path, *, only_get, terminal, lifespan):
+    pack = _write_pack(tmp_path, only_get=only_get, terminal=terminal, lifespan=lifespan)
+    rig = build_authored_parent(pack, ("left", "right"), level_name="L0")
+    rig.enter()
+    return rig
 
 
-def _successor(env: VectorizedHamletEnv, name: str) -> tuple:
-    observations, rewards, dones, info = env.step(_actions(env, name))
+def _successor(rig, name: str) -> tuple:
+    env = rig.env
+    with controlled_action_schedule(rig.runtime, env, [(name,) * env.num_agents]):
+        state = rig.population.step_population(env)
+    observations, rewards, dones, info = state.observations, state.rewards, state.dones, state.info
     masks = info["successor_action_masks"]
     assert masks.dtype == torch.bool
     assert masks.shape == (env.num_agents, env.action_dim)
@@ -129,72 +131,78 @@ def _successor(env: VectorizedHamletEnv, name: str) -> tuple:
 
 
 def test_mask_belongs_to_returned_successor(tmp_path: Path) -> None:
-    env = _environment(tmp_path, only_get=False, terminal=False, lifespan=6)
+    rig = _parent(tmp_path, only_get=False, terminal=False, lifespan=6)
+    env = rig.env
     get_id = env.action_space.get_action_by_name("GET").id
     assert env.get_action_masks()[:, get_id].all()
 
-    _, _, dones, pickup = _successor(env, "GET")
+    _, _, dones, pickup = _successor(rig, "GET")
     assert not dones.any()
     captured = pickup["successor_action_masks"].clone()
     assert not captured[:, get_id].any()  # Actual pickup filled the inventory.
     assert env.item_inventory is not None
     assert (env.item_inventory.slots != -1).all()
 
-    _, _, _, dropped = _successor(env, "DROP_SLOT_0")
+    _, _, _, dropped = _successor(rig, "DROP_SLOT_0")
     assert dropped["successor_action_masks"][:, get_id].all()
     assert torch.equal(pickup["successor_action_masks"], captured)
     dropped["successor_action_masks"].zero_()  # Caller owns its snapshot.
     assert env.get_action_masks()[:, get_id].all()
     assert torch.equal(pickup["successor_action_masks"], captured)
-    env.reset()
+    rig.complete()
+    rig.enter(batch=1)
     assert torch.equal(pickup["successor_action_masks"], captured)
 
 
 def test_terminal_and_inactive_rows_are_valid_empty_successors(tmp_path: Path) -> None:
-    env = _environment(tmp_path, only_get=False, terminal=True, lifespan=5)
-    _successor(env, "WAIT")
-    _, _, dones, terminal = _successor(env, "WAIT")
+    rig = _parent(tmp_path, only_get=False, terminal=True, lifespan=5)
+    env = rig.env
+    _successor(rig, "WAIT")
+    _, _, dones, terminal = _successor(rig, "WAIT")
     assert dones.tolist() == [True, False]
     assert terminal["active_on_entry"].tolist() == [True, True]
     assert terminal["newly_terminal"].tolist() == [True, False]
     assert not terminal["successor_action_masks"][0].any()
     assert terminal["successor_action_masks"][1].any()
     historical = terminal["successor_action_masks"].clone()
-    _, rewards, _, following = _successor(env, "WAIT")
+    _, rewards, _, following = _successor(rig, "WAIT")
     assert following["active_on_entry"].tolist() == [False, True]
     assert following["step_counts"].tolist() == [2, 3]
     assert rewards[0] == 0
     assert not following["newly_terminal"].any()
     assert torch.equal(terminal["successor_action_masks"], historical)
-    _successor(env, "WAIT")
-    _, rewards, dones, extra = _successor(env, "WAIT")
+    _, _, dones, final = _successor(rig, "WAIT")
     assert dones.all()
-    assert not extra["successor_action_masks"].any()
-    assert not extra["active_on_entry"].any()
-    assert not extra["newly_terminal"].any()
-    assert not rewards.any()
-    env.reset()
+    assert not final["successor_action_masks"].any()
+    before_tick = env.global_tick
+    with pytest.raises(RuntimeError, match="episode is complete"):
+        _successor(rig, "WAIT")
+    assert env.global_tick == before_tick
+    rig.complete()
+    rig.enter(batch=1)
     assert torch.equal(terminal["successor_action_masks"], historical)
 
 
 def test_external_cap_keeps_real_selectable_nonterminal_successor(tmp_path: Path) -> None:
-    env = _environment(tmp_path, only_get=False, terminal=False, lifespan=10)
+    rig = _parent(tmp_path, only_get=False, terminal=False, lifespan=10)
     # The runner stops collecting after two ticks; this is not an environment retirement.
-    _successor(env, "WAIT")
-    _, _, dones, capped = _successor(env, "WAIT")
+    _successor(rig, "WAIT")
+    _, _, dones, capped = _successor(rig, "WAIT")
     assert not dones.any()
     assert not capped["newly_terminal"].any()
     assert capped["successor_action_masks"].any(dim=1).all()
     snapshot = capped["successor_action_masks"].clone()
-    env.reset()
+    rig.complete()
+    rig.enter(batch=1)
     assert torch.equal(capped["successor_action_masks"], snapshot)
 
 
 def test_truly_live_empty_successor_has_located_diagnostic(tmp_path: Path) -> None:
-    env = _environment(tmp_path, only_get=True, terminal=False, lifespan=10)
+    rig = _parent(tmp_path, only_get=True, terminal=False, lifespan=10)
+    env = rig.env
     assert env.get_action_masks().sum(dim=1).tolist() == [1, 1]
     with pytest.raises(ValueError, match=r"nonterminal successor.*no legal action") as error:
-        env.step(_actions(env, "GET"))
+        _successor(rig, "GET")
     message = str(error.value)
     assert str(env.config_pack_path) in message
     assert "L0" in message
@@ -205,8 +213,8 @@ def test_truly_live_empty_successor_has_located_diagnostic(tmp_path: Path) -> No
 
 
 def test_empty_mask_at_retirement_is_valid(tmp_path: Path) -> None:
-    env = _environment(tmp_path, only_get=True, terminal=False, lifespan=1)
-    _, _, dones, info = _successor(env, "GET")
+    rig = _parent(tmp_path, only_get=True, terminal=False, lifespan=1)
+    _, _, dones, info = _successor(rig, "GET")
     assert dones.all()
     assert info["newly_retired"].all()
     assert not info["successor_action_masks"].any()

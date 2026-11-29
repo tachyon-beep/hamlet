@@ -12,6 +12,7 @@ import yaml
 from tests.test_townlet.integration.test_live_inference_checkpoint_identity import (
     LEVEL,
     SOURCE_PACK,
+    _copy_pack,
     _make_server,
     _q_state_snapshot,
     _write_checkpoint,
@@ -23,8 +24,7 @@ TOKEN_BRAIN = SOURCE_PACK.parents[1] / "benchmarks/l2_token_regression/brain_tem
 
 
 def _policy_pack(tmp_path: Path, name: str, architecture: str) -> Path:
-    pack = tmp_path / name
-    shutil.copytree(SOURCE_PACK, pack, ignore=shutil.ignore_patterns(".compiled", "*.msgpack"))
+    pack = _copy_pack(tmp_path, name)
     variables = yaml.safe_load((pack / "variables.yaml").read_text())
     variables["variables"]["item_profiles"] = ["policy_item"]
     variables["variables"]["declarations"].append(
@@ -128,14 +128,23 @@ async def test_policy_only_change_refuses_serving_and_resume_before_weight_mutat
     assert all(torch.equal(before[k], changed.population.q_network.state_dict()[k]) for k in before)
     assert changed.current_checkpoint_path is None
 
-    # Use real initialized server components as the runner's required runtime
-    # dependencies; exercise the production resume consumer without training.
-    with DemoRunner(changed_pack, tmp_path / "resume.db", checkpoint_dir, level_name=LEVEL) as runner:
-        runner.env, runner.population, runner.curriculum = changed.env, changed.population, changed.curriculum
+    # Check the training receiver's own weights immediately around its real restore.
+    with DemoRunner(changed_pack, tmp_path / "resume.db", checkpoint_dir, level_name=LEVEL, world_roster=changed.world_roster) as runner:
+        load = runner.load_checkpoint
+        attempted = []
+
+        def check_load():
+            weights = {key: tensor.clone() for key, tensor in runner.population.q_network.state_dict().items()}
+            try:
+                return load()
+            finally:
+                attempted.append(True)
+                assert all(torch.equal(value, runner.population.q_network.state_dict()[key]) for key, value in weights.items())
+
+        monkeypatch.setattr(runner, "load_checkpoint", check_load)
         with pytest.raises(ValueError, match="vfs_hash mismatch"):
-            runner.load_checkpoint()
-        assert all(torch.equal(before[k], runner.population.q_network.state_dict()[k]) for k in before)
-        assert runner.current_episode == 0
+            runner.run()
+        assert attempted == [True] and runner.current_episode == 0
 
 
 @pytest.mark.asyncio

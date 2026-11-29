@@ -54,8 +54,8 @@ def _resolve_deployable_affordances(
     return deployable
 
 
-def from_universe(
-    env_cls: type[VectorizedHamletEnv],
+def from_universe[Env: VectorizedHamletEnv](
+    env_cls: type[Env],
     universe: CompiledUniverse,
     *,
     level_name: str,
@@ -64,7 +64,7 @@ def from_universe(
     world_roster: WorldRosterDeclaration,
     training_seed: int,
     lane_world_ids: tuple[str, ...],
-) -> VectorizedHamletEnv:
+) -> Env:
     """Instantiate an environment using metadata from a compiled universe."""
     if level_name is None:
         raise ValueError(

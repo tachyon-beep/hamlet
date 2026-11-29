@@ -15,6 +15,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.items.manager import SpawnPredicateReads
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.vfs import VFSCompiler
@@ -78,8 +79,7 @@ def _when_location(pack: Path) -> str:
 
 def _apples_after_reset(pack: Path) -> int:
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
-    env = universe.create_environment(num_agents=1, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard",))
     return sum(1 for item in env.item_manager.items_in_world(0) if item.item_type == "apple")
 
 
@@ -147,8 +147,7 @@ def test_compile_schema_and_runtime_context_cannot_drift(tmp_path):
     """Every spelling the compiler admits resolves in the runtime context, and the context serves nothing else."""
     pack = _pack(tmp_path, "season > 0.5", (SEASON,))
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
-    env = universe.create_environment(num_agents=2, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard", "grove"))
 
     raw = RawConfigsV21.from_declarations(DeclarationStore.discover(pack))
     schema = SpawnPredicateReads.namespace(
@@ -167,8 +166,7 @@ def test_agent_scope_read_decides_per_world(tmp_path):
     """S1: each world's spawn follows its own agent's value; there is no all-worlds reduction."""
     pack = _pack(tmp_path, "bar.energy > 0.5")
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
-    env = universe.create_environment(num_agents=2, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard", "grove"))
     rule = next(rule for rule in env.level.items_appearance.items if rule.item_type == "apple")
     bars = {name: tensor.clone() for name, tensor in env.bars.items()}
     bars["energy"] = torch.tensor([0.9, 0.1])
@@ -192,12 +190,11 @@ def test_rejected_initial_spawn_retries_on_its_declared_period(tmp_path):
     items_path.write_text(yaml.safe_dump(items, sort_keys=False))
 
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
-    env = universe.create_environment(num_agents=1, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard",))
     wait = next(i for i, action in enumerate(env.action_space.actions) if action.name == "WAIT")
     apples_by_tick = {0: sum(1 for item in env.item_manager.items_in_world(0) if item.item_type == "apple")}
     for _ in range(12):
-        env.step(torch.tensor([wait], device=env.device))
+        step(torch.tensor([wait], device=env.device))
         apples_by_tick[env.global_tick] = sum(1 for item in env.item_manager.items_in_world(0) if item.item_type == "apple")
     assert all(apples_by_tick[tick] == 0 for tick in range(10))  # rejected at 0 and 5; true from 7
     assert apples_by_tick[10] == 1

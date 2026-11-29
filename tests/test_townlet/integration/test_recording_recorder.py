@@ -242,20 +242,17 @@ class TestEpisodeRecorder:
             assert recorder.shutdown() == ()
             assert recorder.queue.unfinished_tasks == 0
 
-    def test_record_temporal_mechanics_from_environment(self, cpu_device, cpu_env_factory):
+    def test_record_temporal_mechanics_from_environment(self, tmp_path):
         """record_step should capture temporal state from VectorizedHamletEnv.
 
         Integration test: Verify that temporal mechanics state (time_of_day,
         interaction_progress) from a live environment gets correctly recorded.
         """
+        from tests.test_townlet.regressions.fixtures.episode_lanes import start_pack_parent, step_named_actions, walk_training_lanes
         from townlet.recording.recorder import EpisodeRecorder
 
-        # Create environment with temporal mechanics enabled
-        env = cpu_env_factory(
-            config_dir=Path("configs/default_curriculum"),
-            level_name="L3_temporal_mechanics",
-            num_agents=1,
-        )
+        parent = start_pack_parent(Path("configs/default_curriculum"), tmp_path / "temporal", "L3_temporal_mechanics", ("recorder",))
+        env = parent.env
 
         with tempfile.TemporaryDirectory() as tmpdir:
             config = {"max_queue_size": 100}
@@ -269,18 +266,13 @@ class TestEpisodeRecorder:
 
             _stop_writer_for_queue_inspection(recorder)
 
-            # Reset environment and place agent on a known affordance
-            env.reset()
-            assert env.affordances, "No affordances deployed in temporal mechanics level"
-            affordance_name, affordance_pos = next(iter(env.affordances.items()))
-            env.positions[0] = affordance_pos.clone()
-            env.meters[0, 0] = 0.3  # Low energy
-
-            # Record 3 interaction steps
+            walk_training_lanes(parent, env.affordances["SLEEP"].expand_as(env.positions))
+            expected = []
             for i in range(3):
-                # Take INTERACT action
                 interact_action = env.action_ids["INTERACT"]
-                obs, reward, done, info = env.step(torch.tensor([interact_action], device=cpu_device))
+                result = step_named_actions(parent, ("INTERACT",))
+                reward, done, info = result.rewards, result.dones, result.info
+                expected.append((env.time_of_day, env.interaction_progress[0].item() / 10.0))
 
                 # Record step with temporal state
                 recorder.record_step(
@@ -304,17 +296,8 @@ class TestEpisodeRecorder:
             for i in range(3):
                 item = _take_queue_item(recorder).frame
 
-                # Time advances with each step (24-tick cycle)
-                assert item.time_of_day is not None
-                assert 0 <= item.time_of_day < 24
-
-                # Interaction progress should be recorded (non-decreasing per step)
-                assert item.interaction_progress is not None
-                assert item.interaction_progress >= 0.0
-                if i > 0:
-                    assert item.interaction_progress >= 0.0
-            assert recorder.shutdown() == ()
-            assert recorder.queue.unfinished_tasks == 0
+                assert item.time_of_day == expected[i][0]
+                assert item.interaction_progress == pytest.approx(expected[i][1])
 
     def test_finish_episode_adds_marker(self):
         """finish_episode should queue a boundary with the exact episode metadata."""

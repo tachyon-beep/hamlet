@@ -92,6 +92,18 @@ class SpawnRefusal:
     live: int
     step: int
 
+    def to_dict(self) -> dict[str, Any]:
+        """Export the per-world refusal as portable step telemetry."""
+        return {
+            "world": self.world,
+            "effect_id": self.effect_id,
+            "scope": self.scope.value,
+            "key": self.key,
+            "budget": self.budget,
+            "live": self.live,
+            "step": self.step,
+        }
+
 
 @dataclass(frozen=True)
 class _Spatial:

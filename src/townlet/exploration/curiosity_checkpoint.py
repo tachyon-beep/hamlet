@@ -31,7 +31,7 @@ from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext
 ENVELOPE = set(
     (
         "schema policy policy_identity descriptor source_device curiosity_epoch bank_phase "
-        "dispatch_identity worlds shared_backend step completion initialization_origin"
+        "dispatch_identity worlds shared_backend step completion initialization_origin learning_reset_origin"
     ).split()
 )
 CURSOR = set("accepted_episode_seq eligible_seq cumulative_service_position participated disposition".split())
@@ -177,7 +177,7 @@ def preflight(
     state: Any, *, policy: ResolvedExplorationPolicy, descriptor: WorldCuriosityDescriptor, device: torch.device, mode: str
 ) -> None:
     keys(state, ENVELOPE, "bank checkpoint")
-    require(type(state["schema"]) is str and state["schema"] == "curiosity-bank-state-v2", "bank schema")
+    require(type(state["schema"]) is str and state["schema"] == "curiosity-bank-state-v3", "bank schema")
     require(
         type(mode) is str
         and mode in ("initial", "live_episode", "completed_boundary", "private_initialized")
@@ -186,7 +186,10 @@ def preflight(
     )
     integer(state["curiosity_epoch"], 0, "curiosity epoch")
     if state["initialization_origin"] is None:
-        require(state["curiosity_epoch"] == 0 and mode != "private_initialized", "ordinary origin requires epoch zero")
+        require(
+            mode != "private_initialized" and (state["learning_reset_origin"] is not None or state["curiosity_epoch"] == 0),
+            "ordinary origin requires epoch zero",
+        )
     else:
         require(descriptor.scope == "per_world", "only private state has initialization origin")
     restored_policy = ResolvedExplorationPolicy.from_dict(state["policy"])
@@ -229,6 +232,126 @@ def preflight(
         require(state["completion"] is None, "live/initial state cannot import completion")
     if mode in ("initial", "private_initialized"):
         require(state["dispatch_identity"] is None and state["step"] is None, "INITIAL has no dispatch/step")
+
+    validate_learning_reset_origin(state, policy=policy, descriptor=descriptor)
+
+
+def receipt_epoch(state: dict[str, Any]) -> int:
+    """A repeated transfer at one boundary retains the first completion's actual epoch."""
+    origin = state["learning_reset_origin"]
+    completion = state["completion"]
+    if origin is not None and completion is not None and same(origin["boundary"], completion["original_accepted_identity"]):
+        return int(origin["receipt_epoch"])
+    return int(state["curiosity_epoch"])
+
+
+def _model_providers(state: dict[str, Any], strategy: str) -> dict[str | None, dict[str, Any]]:
+    if strategy not in ("rnd", "adaptive_rnd", "icm"):
+        return {}
+    if state["shared_backend"] is not None:
+        return {None: state["shared_backend"]["native"]}
+    return {record["world_id"]: record["backend"]["backend"] for record in state["worlds"]}
+
+
+def make_learning_reset_origin(state: dict[str, Any], *, policy: ResolvedExplorationPolicy) -> dict[str, Any]:
+    """Take bounded reset evidence from the settled destination before fresh native learning is installed."""
+    require(state["bank_phase"] in ("initial", "completed_boundary"), "reset requires a settled initial or completed boundary")
+    previous = state["learning_reset_origin"]
+    completion = state["completion"]
+    return dict(
+        count=1 if previous is None else previous["count"] + 1,
+        previous_epoch=state["curiosity_epoch"],
+        receipt_epoch=None if completion is None else receipt_epoch(state),
+        boundary=None if completion is None else owned(completion["original_accepted_identity"]),
+        service_positions={r["world_id"]: r["cursor"]["cumulative_service_position"] for r in state["worlds"]},
+        optimizer_origins={
+            key: native_ledger(native, policy.strategy)[0]["optimizer_updates"]
+            for key, native in _model_providers(state, policy.strategy).items()
+        },
+    )
+
+
+def validate_learning_reset_origin(
+    state: dict[str, Any], *, policy: ResolvedExplorationPolicy, descriptor: WorldCuriosityDescriptor
+) -> None:
+    origin = state["learning_reset_origin"]
+    if origin is None:
+        return
+    keys(
+        origin, {"count", "previous_epoch", "receipt_epoch", "boundary", "service_positions", "optimizer_origins"}, "learning reset origin"
+    )
+    integer(origin["count"], 1, "learning reset count")
+    integer(origin["previous_epoch"], 0, "previous learning epoch")
+    require(state["bank_phase"] != "private_initialized", "private initialization cannot carry a later learning reset")
+    initial_epoch = 0
+    if state["initialization_origin"] is not None:
+        initial_epoch = state["initialization_origin"]["source_checkpoint"]["curiosity_epoch"] + 1
+    require(state["curiosity_epoch"] == origin["previous_epoch"] + 1 == initial_epoch + origin["count"], "learning reset epoch relation")
+    keys(origin["service_positions"], set(descriptor.world_ids), "reset service positions")
+    boundary = origin["boundary"]
+    at_boundary = state["bank_phase"] == "initial"
+    if boundary is None:
+        require(
+            origin["receipt_epoch"] is None and all(type(v) is int and v == 0 for v in origin["service_positions"].values()),
+            "initial reset evidence",
+        )
+    else:
+        integer(origin["receipt_epoch"], initial_epoch, "original receipt epoch")
+        require(origin["receipt_epoch"] <= origin["previous_epoch"], "future reset receipt epoch")
+        require(origin["count"] > 1 or origin["receipt_epoch"] == origin["previous_epoch"], "first reset receipt epoch")
+        episodes = identity(boundary, descriptor.world_ids)
+        if state["completion"] is None:
+            current = state["dispatch_identity"]
+        else:
+            current = state["completion"]["original_accepted_identity"]
+        require(current is not None, "reset completion cannot precede initial state")
+        current_episodes = identity(current, descriptor.world_ids)
+        distance = current["batch_episode"] - boundary["batch_episode"]
+        require(distance >= 0 and all(current_episodes[w] == episodes[w] + distance for w in episodes), "reset boundary sequence")
+        if distance == 0:
+            require(state["completion"] is not None and same(current, boundary), "reset requires original completion binding")
+            at_boundary = True
+    for record in state["worlds"]:
+        position = origin["service_positions"][record["world_id"]]
+        integer(position, 0, "reset service position")
+        total = record["cursor"]["cumulative_service_position"]
+        require(type(total) is int and total >= position, "reset service position exceeds lifetime")
+        if at_boundary:
+            require(total == position, "service position changed at reset boundary")
+    if at_boundary:
+        if descriptor.scope == "shared":
+            payloads = [(state["shared_backend"]["native"], state["shared_backend"]["gradients"])]
+        else:
+            payloads = [(record["backend"]["backend"], record["gradients"]) for record in state["worlds"]]
+        for native, gradients in payloads:
+            require(all(value is None for module in gradients.values() for value in module.values()), "reset boundary retains gradients")
+            if policy.strategy == "count_based":
+                require(not native["counts"] and not native["lru"] and native["eviction_count"] == 0, "reset count history")
+            if policy.strategy == "adaptive_rnd":
+                require(
+                    not native["survival_history"] and native["current_intrinsic_weight"] == policy.initial_intrinsic_weight,
+                    "reset adaptive history",
+                )
+                native = native["rnd_state"]
+            if policy.strategy in ("rnd", "adaptive_rnd"):
+                require(
+                    (native["reward_rms_mean"], native["reward_rms_var"], native["reward_rms_count"]) == (0.0, 1.0, 1e-4),
+                    "reset novelty normalization",
+                )
+                require(native["predictor_service"]["optimizer_step_offset"] == 0, "reset optimizer step offset")
+            if policy.strategy == "icm":
+                require(native["last_loss"] == 0.0, "reset ICM loss")
+            if policy.strategy in ("rnd", "adaptive_rnd", "icm"):
+                require(not native["optimizer"]["state"], "reset boundary retains optimizer state")
+    providers = _model_providers(state, policy.strategy)
+    require(type(origin["optimizer_origins"]) is dict and origin["optimizer_origins"].keys() == providers.keys(), "reset optimizer owners")
+    for key, native in providers.items():
+        value = origin["optimizer_origins"][key]
+        integer(value, 0, "reset optimizer origin")
+        counters, clock, _ = native_ledger(native, policy.strategy)
+        require(value == clock["optimizer_epoch_origin"] and value <= counters["optimizer_updates"], "native reset optimizer origin")
+        if at_boundary:
+            require(value == counters["optimizer_updates"], "optimizer work changed at reset boundary")
 
 
 def check_mode(*, mode: str, accepted: Any, parent: Any, validate: Any) -> None:
@@ -486,7 +609,11 @@ def validate_origin(
     source = origin["source_checkpoint"]
     source_policy, source_descriptor = conversion_source(source, policy=policy, descriptor=descriptor, device=device)
     validate_records(source, policy=source_policy, descriptor=source_descriptor, device=device)
-    require(state["curiosity_epoch"] == source["curiosity_epoch"] + 1, "origin epoch relation")
+    require(
+        state["curiosity_epoch"]
+        == source["curiosity_epoch"] + 1 + (state["learning_reset_origin"]["count"] if state["learning_reset_origin"] is not None else 0),
+        "origin epoch relation",
+    )
     expected_baseline = inherited_baseline(source["shared_backend"]["native"], family=policy.strategy, initialization=choice)
     require(same(origin["inherited_baseline"], expected_baseline), "source-derived native baseline")
     episodes = {record["world_id"]: record["cursor"]["accepted_episode_seq"] for record in source["worlds"]}
@@ -813,7 +940,7 @@ def validate_step(state: dict[str, Any], *, descriptor: WorldCuriosityDescriptor
         )
     else:
         require(same(binding, state["dispatch_identity"]), "step/dispatch binding")
-    stamp = stamp_value(step["stamp"], device=device, epoch=state["curiosity_epoch"])
+    stamp = stamp_value(step["stamp"], device=device, epoch=receipt_epoch(state))
     require(
         list(stamp.world_ids) == binding["world_ids"] and stamp.world_episode_seqs.tolist() == binding["world_episode_seqs"],
         "step stamp binding",
@@ -844,7 +971,7 @@ def validate_step(state: dict[str, Any], *, descriptor: WorldCuriosityDescriptor
     receipts = step["receipts"]
     if step["serviced"]:
         require(reward is not None and type(receipts) is tuple, "settled step needs reward/receipts")
-        decoded = tuple(receipt_value(receipt, descriptor=descriptor, epoch=state["curiosity_epoch"]) for receipt in receipts)
+        decoded = tuple(receipt_value(receipt, descriptor=descriptor, epoch=receipt_epoch(state)) for receipt in receipts)
         if descriptor.scope == "per_world":
             require(len(decoded) == n, "private receipt rows")
             require(
@@ -899,7 +1026,7 @@ def validate_records(
     if mode == "live_episode":
         episodes = identity(state["dispatch_identity"], descriptor.world_ids)
     for record in state["worlds"]:
-        validate_cache(record, descriptor=descriptor, device=device, mode=mode, epoch=state["curiosity_epoch"])
+        validate_cache(record, descriptor=descriptor, device=device, mode=mode, epoch=receipt_epoch(state))
         cursor = record["cursor"]
         if episodes is not None:
             require(cursor["accepted_episode_seq"] == episodes[record["world_id"]], "live cursor accepted identity")
@@ -1148,10 +1275,10 @@ def runtime_data(state: dict[str, Any], *, descriptor: WorldCuriosityDescriptor,
         projected = dict(step, receipts=receipts)
         if descriptor.scope == "per_world":
             projected = project_step(projected, order=descriptor.world_ids)
-        pending = decode_step(projected, descriptor=descriptor, device=device, epoch=state["curiosity_epoch"])
+        pending = decode_step(projected, descriptor=descriptor, device=device, epoch=receipt_epoch(state))
     return dict(
         cursor={record["world_id"]: owned(record["cursor"]) for record in state["worlds"]},
-        cache=decode_cache(caches, descriptor=descriptor, epoch=state["curiosity_epoch"]),
+        cache=decode_cache(caches, descriptor=descriptor, epoch=receipt_epoch(state)),
         pending=pending,
         history=history,
         historical_step=historical_step,

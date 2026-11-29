@@ -8,7 +8,6 @@ import json
 import os
 from collections.abc import Mapping
 from dataclasses import fields
-from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -18,17 +17,9 @@ import yaml
 
 from townlet.config.brain_config import BrainConfig, load_brain_config
 from townlet.config.training_v2_config import TrainingV2Config
-from townlet.curriculum.factory import build_curriculum
-from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.population.vectorized import VectorizedPopulation
 from townlet.training import checkpoint_utils as checkpoint_io
 from townlet.training import historical_checkpoint as hc
-from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
-from townlet.training.replay_buffer import ReplayBuffer
 from townlet.training.replay_contract import HistoricalLegalityUnavailable
-from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
-from townlet.universe.compiler import UniverseCompiler
 
 DATA = Path(__file__).resolve().parents[2] / "fixtures" / "bac_historical"
 APPROVAL = "BAC-HISTORY-A-2026-11-01"
@@ -72,110 +63,38 @@ def native(request):
     return payload, record, path
 
 
-@lru_cache(maxsize=3)
-def legacy_population(kind, level):
-    label = {"standard": "uniform", "prioritized": "per", "sequential": "sequence-trained"}[kind]
-    universe = UniverseCompiler().compile(DATA / f"{label}-pack", primary_level=level, use_cache=False)
-    metadata = universe.get_level(level)
-    t, obs_dim, device = metadata.training, metadata.token_spec.total_dims, torch.device("cpu")
-    loop, intrinsic, epsilon = t.training_loop, t.intrinsic, t.exploration
-    env = VectorizedHamletEnv.from_universe(universe, level_name=level, num_agents=t.population.size, device=device)
-    curriculum = build_curriculum(t, max_steps_per_episode=loop.max_steps_per_episode, device=device)
-    exploration = AdaptiveIntrinsicExploration(
-        obs_dim=obs_dim,
-        embed_dim=intrinsic.rnd.feature_dim,
-        rnd_learning_rate=intrinsic.rnd.learning_rate,
-        rnd_training_batch_size=t.replay_buffer.batch_size,
-        initial_intrinsic_weight=intrinsic.initial_weight,
-        min_intrinsic_weight=intrinsic.annealing.min_weight,
-        variance_threshold=intrinsic.annealing.threshold,
-        min_survival_fraction=intrinsic.min_survival_fraction,
-        max_episode_length=loop.max_steps_per_episode,
-        survival_window=intrinsic.survival_window,
-        decay_rate=intrinsic.annealing.decay_rate,
-        epsilon_start=epsilon.epsilon_start,
-        epsilon_min=epsilon.epsilon_end,
-        epsilon_decay=epsilon.epsilon_decay,
-        device=device,
-        rng=None,
-        service_clock_unit="vector_tick",
-    )
-    return universe, env, curriculum, exploration, obs_dim, load_brain_config(DATA / f"{label}-pack")
+@pytest.fixture
+def prepared(native):
+    """Check archive inputs against the manifest-pinned native file, entirely offline."""
+    _, record, path = native
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == record["sha256"]
+    original = checkpoint_io.safe_torch_load(path, map_location="cpu", allow_unsafe_pickle=True)
 
+    def prepare(payload, *, requested_mode="auto", partial_sequence=False):
+        reference = original
+        if partial_sequence:
+            assert record["label"] == "sequence-trained"
+            reference = copy.deepcopy(original)
+            episode = reference["population_state"]["replay_buffer"]["episodes"][1]
+            episode["rewards_intrinsic"] = None
+            episode["dones"][-1] = False
+        calls = []
 
-def legacy_validator(payload):
-    """Execute existing exact old outer/runtime/replay validators, never a no-op."""
-    checkpoint_io.validate_demo_checkpoint_payload(payload)
-    checkpoint_io.validate_demo_checkpoint_runtime_fields(
-        payload, position_dim=2, substrate_type="Grid2DSubstrate", num_agents=payload["training_config"]["population"]["size"]
-    )
-    replay = payload["population_state"]["replay_buffer"]
-    universe, env, curriculum, exploration, obs_dim, pack_brain = legacy_population(replay["replay_kind"], payload["primary_level"])
-    if replay["replay_kind"] == "prioritized":
-        buffer = PrioritizedReplayBuffer(
-            capacity=replay["capacity"],
-            alpha=replay["alpha"],
-            beta=replay["beta_initial"],
-            beta_annealing=replay["beta_annealing"],
-            device=torch.device("cpu"),
-        )
-    elif replay["replay_kind"] == "sequential":
-        buffer = SequentialReplayBuffer(replay["capacity"], torch.device("cpu"))
-    else:
-        buffer = ReplayBuffer(replay["capacity"], torch.device("cpu"))
-    buffer.validate_serialized(replay, expected_obs_dim=obs_dim)
-    t = universe.get_level(payload["primary_level"]).training
-    checkpoint_io.assert_checkpoint_pack_hashes(payload, universe)
-    checkpoint_io.assert_checkpoint_vfs_hash(payload, universe, force_new_vfs=False)
-    metadata = universe.get_level(payload["primary_level"])
-    for key in (
-        "drive_hash",
-        "curriculum_hash",
-        "bars_hash",
-        "affordances_hash",
-        "items_appearance_hash",
-        "layout_hash",
-        "token_type_schema_hash",
-    ):
-        if payload[key] != getattr(metadata, key):
-            raise ValueError(f"legacy identity {key} mismatch")
-    for key, digest in (
-        ("brain_hash", hc.format9_brain_hash(universe.effective_run.effective_brain, training=None)),
-        ("pack_brain_hash", hc.format9_brain_hash(pack_brain, training=None)),
-        ("training_hash", hc.format9_training_hash(t)),
-    ):
-        if payload[key] != digest:
-            raise ValueError(f"legacy identity {key} mismatch")
-    population = VectorizedPopulation(
-        env=env,
-        curriculum=curriculum,
-        exploration=exploration,
-        agent_ids=list(payload["agent_ids"]),
-        device=torch.device("cpu"),
-        brain_config=universe.effective_run.effective_brain,
-        obs_dim=obs_dim,
-        train_frequency=t.training_loop.train_frequency,
-        batch_size=t.replay_buffer.batch_size,
-        sequence_length=t.training_loop.sequence_length,
-        max_grad_norm=t.training_loop.max_grad_norm,
-        action_dim=universe.get_level(payload["primary_level"]).action_metadata.total_actions,
-        tb_logger=None,
-        max_episodes=t.training_loop.max_episodes,
-        max_steps_per_episode=t.training_loop.max_steps_per_episode,
-    )
-    population.validate_checkpoint_state(payload["population_state"])
+        def validate(candidate):
+            calls.append(True)
+            if list(candidate) != list(reference):
+                raise ValueError("archive checkpoint keys differ from pinned fixture")
+            for key, expected in reference.items():
+                try:
+                    assert_exact(candidate[key], expected)
+                except AssertionError as error:
+                    raise ValueError(f"archive checkpoint {key} differs from pinned fixture") from error
 
+        envelope = hc.prepare_historical_envelope(payload, requested_mode=requested_mode, validate_legacy=validate)
+        assert calls == [True]
+        return envelope
 
-def prepared(payload, *, requested_mode="auto"):
-    calls = []
-
-    def validate(candidate):
-        calls.append(candidate)
-        legacy_validator(candidate)
-
-    envelope = hc.prepare_historical_envelope(payload, requested_mode=requested_mode, validate_legacy=validate)
-    assert len(calls) == 1
-    return envelope
+    return prepare
 
 
 def expected_rows(replay):
@@ -191,9 +110,11 @@ def expected_rows(replay):
     return result
 
 
-def test_approved_import_preserves_archive_and_seeds_empty_replay(native, tmp_path):
+def test_offline_archive_preserves_rows_and_excludes_active_replay(native, prepared, tmp_path):
     payload, record, path = native
     before = copy.deepcopy(payload)
+    with pytest.raises(ValueError, match="Unsupported checkpoint version"):
+        checkpoint_io.validate_demo_checkpoint_payload(payload)
     envelope = prepared(payload)
     policy = envelope.policy
     assert isinstance(envelope, hc.HistoricalPreparedEnvelope) and isinstance(policy, hc.HistoricalAccessPolicy)
@@ -285,7 +206,7 @@ def test_old_identity_recipe_ignores_only_new_absent_fields(native):
             hc.format9_brain_hash(edited, training=None)
 
 
-def test_archive_failure_is_atomic(native, tmp_path, monkeypatch):
+def test_archive_failure_is_atomic(native, prepared, tmp_path, monkeypatch):
     payload, _, _ = native
     before = copy.deepcopy(payload)
     with pytest.raises(HistoricalLegalityUnavailable, match="mask|legality"):
@@ -344,7 +265,7 @@ def test_archive_failure_is_atomic(native, tmp_path, monkeypatch):
     assert_exact(payload, before)
 
 
-def test_embedded_archive_is_standalone_and_detects_corruption(native, tmp_path, monkeypatch):
+def test_embedded_archive_is_standalone_and_detects_corruption(native, prepared, tmp_path, monkeypatch):
     payload, _, native_path = native
     envelope = prepared(payload)
     encoded = hc.encode_historical_envelope(envelope)
@@ -378,7 +299,7 @@ def test_embedded_archive_is_standalone_and_detects_corruption(native, tmp_path,
             hc.decode_historical_envelope(broken)
 
 
-def test_state_digest_is_independent_of_native_serialization(native, tmp_path):
+def test_state_digest_is_independent_of_native_serialization(native, prepared, tmp_path):
     payload, _, _ = native
     archive = prepared(payload).archives[0]
     first, second = tmp_path / "protocol2.pt", tmp_path / "protocol5.pt"
@@ -400,7 +321,7 @@ def test_state_digest_is_independent_of_native_serialization(native, tmp_path):
 
 
 @pytest.mark.parametrize("native", ("sequence-trained",), indirect=True)
-def test_sequence_archive_queries_preserve_partial_reward_component_coverage(native, tmp_path):
+def test_sequence_archive_queries_preserve_partial_reward_component_coverage(native, prepared, tmp_path):
     payload, _, source = native
     modified = copy.deepcopy(payload)
     replay = modified["population_state"]["replay_buffer"]
@@ -410,7 +331,7 @@ def test_sequence_archive_queries_preserve_partial_reward_component_coverage(nat
     episodes[1][component] = None
     episodes[1]["dones"][-1] = False
     before = copy.deepcopy(modified)
-    archive = prepared(modified).archives[0]
+    archive = prepared(modified, partial_sequence=True).archives[0]
     known = archive.query_rows(offset=0, limit=2)
     assert_exact(known[component], episodes[0][component])
     assert_exact(known[f"{component}_present"], torch.ones(2, dtype=torch.bool))

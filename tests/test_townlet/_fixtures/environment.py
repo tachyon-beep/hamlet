@@ -57,6 +57,7 @@ def basic_env(
 
 @pytest.fixture
 def pomdp_env(
+    env_factory,
     compile_universe: Callable[[Path | str], CompiledUniverse],
     device: torch.device,
 ) -> VectorizedHamletEnv:
@@ -73,16 +74,12 @@ def pomdp_env(
         VectorizedHamletEnv instance with POMDP
     """
     universe = compile_universe(Path("configs/default_curriculum"), primary_level="L2_partial_observability")
-    return VectorizedHamletEnv.from_universe(
-        universe,
-        level_name="L2_partial_observability",
-        num_agents=1,
-        device=device,
-    )
+    return env_factory(universe=universe, level_name="L2_partial_observability", num_agents=1, device_override=device)
 
 
 @pytest.fixture
 def temporal_env(
+    env_factory,
     compile_universe: Callable[[Path | str], CompiledUniverse],
     device: torch.device,
 ) -> VectorizedHamletEnv:
@@ -99,16 +96,12 @@ def temporal_env(
         VectorizedHamletEnv instance with temporal mechanics
     """
     universe = compile_universe(Path("configs/default_curriculum"), primary_level="L3_temporal_mechanics")
-    return VectorizedHamletEnv.from_universe(
-        universe,
-        level_name="L3_temporal_mechanics",
-        num_agents=1,
-        device=device,
-    )
+    return env_factory(universe=universe, level_name="L3_temporal_mechanics", num_agents=1, device_override=device)
 
 
 @pytest.fixture
 def multi_agent_env(
+    env_factory,
     compile_universe: Callable[[Path | str], CompiledUniverse],
     test_config_pack_path: Path,
     device: torch.device,
@@ -126,12 +119,7 @@ def multi_agent_env(
         VectorizedHamletEnv instance with 4 agents
     """
     universe = compile_universe(test_config_pack_path)
-    return VectorizedHamletEnv.from_universe(
-        universe,
-        level_name="L0_test",
-        num_agents=4,
-        device=device,
-    )
+    return env_factory(universe=universe, level_name="L0_test", num_agents=4, device_override=device)
 
 
 @pytest.fixture
@@ -243,6 +231,7 @@ def custom_env_builder(
 
 @pytest.fixture
 def grid2d_3x3_env(
+    env_factory,
     compile_universe: Callable[[Path | str], CompiledUniverse],
     device: torch.device,
 ) -> VectorizedHamletEnv:
@@ -261,16 +250,12 @@ def grid2d_3x3_env(
         VectorizedHamletEnv with 3×3 Grid2D substrate
     """
     universe = compile_universe(Path("configs/default_curriculum"), primary_level="L0_0_minimal")
-    return VectorizedHamletEnv.from_universe(
-        universe,
-        level_name="L0_0_minimal",
-        num_agents=1,
-        device=device,
-    )
+    return env_factory(universe=universe, level_name="L0_0_minimal", num_agents=1, device_override=device)
 
 
 @pytest.fixture
 def grid2d_8x8_env(
+    env_factory,
     compile_universe: Callable[[Path | str], CompiledUniverse],
     test_config_pack_path: Path,
     device: torch.device,
@@ -290,12 +275,7 @@ def grid2d_8x8_env(
         VectorizedHamletEnv with 8×8 Grid2D substrate
     """
     universe = compile_universe(test_config_pack_path)
-    return VectorizedHamletEnv.from_universe(
-        universe,
-        level_name="L0_test",
-        num_agents=1,
-        device=device,
-    )
+    return env_factory(universe=universe, level_name="L0_test", num_agents=1, device_override=device)
 
 
 @pytest.fixture
@@ -358,17 +338,22 @@ def aspatial_env(
     bars_path.write_text(yaml.safe_dump(bars_data, sort_keys=False))
 
     universe = compile_universe(aspatial_config_path)
-    target_level = getattr(universe, "primary_level", None) or (universe.available_levels[0] if universe.available_levels else None)
+    target_level = universe.metadata.primary_level
+    roster = WorldRosterDeclaration(("aspatial-test-world",))
     return VectorizedHamletEnv.from_universe(
         universe,
         level_name=target_level,
         num_agents=1,
         device=device,
+        world_roster=roster,
+        training_seed=universe.get_level(target_level).training.seed,
+        lane_world_ids=roster.world_ids,
     )
 
 
 @pytest.fixture
 def continuous1d_env(
+    env_factory,
     compile_universe: Callable[[Path | str], CompiledUniverse],
     device: torch.device,
     tmp_path: Path,
@@ -394,12 +379,19 @@ def continuous1d_env(
         bars_data["meters"] = meters
     bars_path.write_text(yaml.safe_dump(bars_data, sort_keys=False))
 
+    # Allow a full ten-unit traversal at half a unit per tick, plus interaction.
+    training_path = config_dir / "levels" / "L0" / "training.yaml"
+    training = yaml.safe_load(training_path.read_text())
+    training["training"]["training_loop"]["max_steps_per_episode"] = 24
+    training_path.write_text(yaml.safe_dump(training, sort_keys=False))
+
     universe = compile_universe(config_dir)
-    return VectorizedHamletEnv.from_universe(universe, level_name="L0", num_agents=1, device=device)
+    return env_factory(universe=universe, level_name="L0", num_agents=1, device_override=device)
 
 
 @pytest.fixture
 def continuous3d_env(
+    env_factory,
     compile_universe: Callable[[Path | str], CompiledUniverse],
     device: torch.device,
     tmp_path: Path,
@@ -448,6 +440,12 @@ def continuous3d_env(
         bars_data["meters"] = meters
     bars_path.write_text(yaml.safe_dump(bars_data, sort_keys=False))
 
+    # Crossing three ten-unit axes in half-unit steps can take sixty ticks.
+    training_path = config_dir / "levels" / "L0" / "training.yaml"
+    training = yaml.safe_load(training_path.read_text())
+    training["training"]["training_loop"]["max_steps_per_episode"] = 64
+    training_path.write_text(yaml.safe_dump(training, sort_keys=False))
+
     # Update affordance positions to 3D points
     aff_path = config_dir / "levels" / "L0" / "affordances.yaml"
     aff_data = yaml.safe_load(aff_path.read_text())
@@ -463,7 +461,7 @@ def continuous3d_env(
     aff_path.write_text(yaml.safe_dump(aff_data, sort_keys=False))
 
     universe = compile_universe(config_dir)
-    return VectorizedHamletEnv.from_universe(universe, level_name="L0", num_agents=1, device=device)
+    return env_factory(universe=universe, level_name="L0", num_agents=1, device_override=device)
 
 
 # Parameterization helper for multi-substrate tests

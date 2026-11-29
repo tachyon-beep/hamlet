@@ -1,85 +1,90 @@
-"""Integration tests for Items, Effects, and VTC passive dynamics.
+"""An apple pickup triggers an effect and a downstream meter cascade in its world."""
 
-Tests complex interactions:
-  Item Pickup → Effect Spawned → Meters Updated → VTC Cascades Applied
-"""
-
-from pathlib import Path
+import shutil
 
 import pytest
+import torch
+import yaml
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
 from townlet.universe.compiler import UniverseCompiler
 
 
-@pytest.fixture
-def items_test_env():
-    """Environment with Items integration from items_smoke config."""
-    compiler = UniverseCompiler()
-    universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
+@pytest.fixture(scope="module")
+def universe(tmp_path_factory):
+    pack = tmp_path_factory.mktemp("pickup-cascade") / "items"
+    shutil.copytree("configs/test/items_smoke", pack, ignore=shutil.ignore_patterns(".compiled"))
+    items = pack / "items.yaml"
+    data = yaml.safe_load(items.read_text())
+    apple = next(item for item in data["items"]["item_types"] if item["id"] == "apple")
+    apple["interactions"]["on_pickup"] = [{"spawn_effect": "pickup_fatigue", "target": "self", "intensity": 1.0}]
+    items.write_text(yaml.safe_dump(data))
 
-    env = VectorizedHamletEnv(
-        universe=universe,
-        level_name="L0_smoke",
-        num_agents=2,
-        device="cpu",
+    effects = pack / "effects.yaml"
+    data = yaml.safe_load(effects.read_text())
+    data["effect_definitions"].append(
+        dict(
+            id="pickup_fatigue",
+            scope="item",
+            duration=5,
+            reapply_policy="renew",
+            observable=True,
+            on_spawn=[],
+            on_tick=[{"modify": "bar.energy", "value": "0.2"}],
+            on_despawn=[],
+            on_interrupt=[],
+        )
     )
+    effects.write_text(yaml.safe_dump(data))
 
-    return env
+    environment = pack / "environment.yaml"
+    data = yaml.safe_load(environment.read_text())
+    data["environment"]["cascade_graph"] = [dict(source="energy", target="health", description="Low energy drains health")]
+    environment.write_text(yaml.safe_dump(data))
+
+    bars = pack / "levels/L0_smoke/bars.yaml"
+    data = yaml.safe_load(bars.read_text())
+    data["bars"]["cascades"] = [dict(source="energy", target="health", threshold=0.5, strength=0.1)]
+    bars.write_text(yaml.safe_dump(data))
+    return UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
 
 
-class TestItemsEffectsCascade:
-    """Test Items triggering Effects triggering Cascades."""
+def _pickup(universe):
+    env, step = start_vector_action_episode(universe, level="L0_smoke", worlds=("picker", "control"))
+    apple = next(item for item in env.item_manager.items_in_world(0) if item.item_type == "apple")
+    targets = env.positions.clone()
+    targets[0] = torch.tensor(apple.position)
+    walk_to_positions(env, step, targets)
+    health = env.meter_name_to_index["health"]
+    before = env.meters[:, health].clone()
+    step(torch.tensor([env.action_ids["GET"], env.action_ids["WAIT"]]))
+    return env, step, apple, before
 
-    def test_item_pickup_spawns_effect(self, items_test_env):
-        """Picking up item spawns effect."""
-        # Verify ItemManager has compiled item types with Effects
-        assert items_test_env.item_manager is not None
-        assert len(items_test_env.item_manager.compiled_item_types) > 0
 
-        # Check that item types have compiled Effects commands
-        apple_type = next((t for t in items_test_env.item_manager.compiled_item_types if t.id == "apple"), None)
-        assert apple_type is not None, "apple item type not found"
+def test_item_pickup_spawns_effect(universe):
+    env, _, apple, _ = _pickup(universe)
+    assert apple.instance_id in env.item_manager.worlds[0].held
+    assert [effect.effect_id for effect in env.effect_manager.effects_in_world(0)] == ["pickup_fatigue"]
+    assert not env.effect_manager.effects_in_world(1)
 
-        # Verify on_pickup/on_use/on_drop have compiled commands
-        # (even if empty, the lists should exist)
-        assert isinstance(apple_type.compiled_on_pickup, list)
-        assert isinstance(apple_type.compiled_on_use, list)
-        assert isinstance(apple_type.compiled_on_drop, list)
 
-    def test_effect_modifies_bars_triggers_cascade(self, items_test_env):
-        """Effect modifying bar triggers cascade to other bars."""
-        assert hasattr(items_test_env, "vtc_threshold_cascade_program")
+def test_effect_modifies_bars_triggers_cascade(universe):
+    env, step, _, before = _pickup(universe)
+    step(torch.full((2,), env.action_ids["WAIT"]))
+    energy = env.meters[:, env.meter_name_to_index["energy"]]
+    health = env.meters[:, env.meter_name_to_index["health"]]
+    assert energy[0] < 0.5 < energy[1]
+    assert health[0] < before[0] and health[1] == before[1]
 
-        # Verify that bars exist
-        initial_bars = items_test_env.reset()
-        assert initial_bars is not None
 
-        # Check that energy and health bars exist (common cascades: health → energy)
-        # Bars are in vectorized environment state
-        assert hasattr(items_test_env, "bars")
-
-    def test_full_chain_item_to_cascade(self, items_test_env):
-        """Complete chain: Item → Effect → Bar → Cascade → Bar."""
-        # Full integration test: Environment initializes with all systems
-        # - ItemManager (items)
-        # - EffectManager (effects)
-        # - VTC threshold cascade program (passive dynamics)
-
-        env = items_test_env
-
-        # Verify all components initialized
-        assert env.item_manager is not None, "ItemManager missing"
-        assert env.item_inventory is not None, "InventoryState missing"
-        assert env.item_handler is not None, "ItemActionHandler missing"
-
-        # Reset environment to trigger initialization
-        obs = env.reset()
-
-        # Verify observation shape (includes item slots)
-        assert obs.shape[0] == 2, f"Expected 2 agents, got {obs.shape[0]}"
-        assert obs.shape[1] > 0, "Observation should have >0 dims"
-
-        # Successfully initialized full chain:
-        # Items can spawn → Effects can apply → Cascades can propagate
-        # (Detailed interaction testing covered by test_items_integration.py)
+def test_full_chain_item_to_cascade(universe):
+    env, step, apple, _ = _pickup(universe)
+    assert apple.instance_id in env.item_manager.worlds[0].held
+    health_idx = env.meter_name_to_index["health"]
+    step(torch.full((2,), env.action_ids["WAIT"]))
+    before = env.meters[:, health_idx].clone()
+    result = step(torch.full((2,), env.action_ids["WAIT"]))
+    assert result.observations.shape == (2, env.token_spec.total_dims)
+    assert torch.isfinite(result.observations).all()
+    assert env.meters[0, health_idx] < before[0]
+    assert env.meters[1, health_idx] == before[1]

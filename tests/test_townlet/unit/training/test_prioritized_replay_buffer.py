@@ -103,7 +103,7 @@ def test_prioritized_replay_buffer_sample():
     buffer.push(obs, actions, rewards, next_obs, dones)
 
     # Sample batch
-    batch = buffer.sample(batch_size=16)
+    batch = buffer.sample(batch_size=16, lineage=None)
 
     assert batch["observations"].shape == (16, 10)
     assert batch["actions"].shape == (16,)
@@ -133,7 +133,7 @@ def test_prioritized_replay_buffer_update_priorities():
     buffer.push(obs, actions, rewards, next_obs, dones)
 
     # Sample batch
-    batch = buffer.sample(batch_size=10)
+    batch = buffer.sample(batch_size=10, lineage=None)
 
     # Update priorities with TD errors
     td_errors = torch.randn(10).abs()  # Absolute TD errors
@@ -285,7 +285,7 @@ def test_prioritized_replay_buffer_serialize():
         beta_annealing=False,
         device=torch.device("cpu"),
     )
-    new_buffer.load_from_serialized(state)
+    new_buffer.load_from_serialized(state, lineage=None)
 
     # Verify state restored
     assert len(new_buffer) == 10
@@ -338,7 +338,7 @@ def test_prioritized_replay_buffer_device_placement():
     assert buffer.dones.shape == (100,)
 
     # Verify sampling returns tensors on target device (no device churn)
-    batch = buffer.sample(batch_size=5)
+    batch = buffer.sample(batch_size=5, lineage=None)
     assert batch["observations"].device == device
     assert batch["actions"].device == device
     assert batch["rewards"].device == device
@@ -402,10 +402,10 @@ def test_prioritized_replay_buffer_sample_size_guard():
 
     # Try to sample more than available (batch_size=10 > size=5)
     with pytest.raises(ValueError, match=r"Buffer size \(5\) < batch_size \(10\)"):
-        buffer.sample(batch_size=10)
+        buffer.sample(batch_size=10, lineage=None)
 
     # Should work when batch_size <= size
-    batch = buffer.sample(batch_size=5)
+    batch = buffer.sample(batch_size=5, lineage=None)
     assert batch["observations"].shape == (5, 10)
 
 
@@ -438,7 +438,7 @@ def test_prioritized_replay_buffer_unsupported_format3_rejected():
     }
 
     with pytest.raises(ValueError, match="supported format_version values are 4, 5 and 6"):
-        buffer.load_from_serialized(previous_state)
+        buffer.load_from_serialized(previous_state, lineage=None)
 
 
 def test_prioritized_replay_buffer_future_format_rejected():
@@ -451,7 +451,7 @@ def test_prioritized_replay_buffer_future_format_rejected():
     )
 
     with pytest.raises(ValueError, match="format_version 7; supported format_version values are 4, 5 and 6"):
-        buffer.load_from_serialized({"format_version": 7})
+        buffer.load_from_serialized({"format_version": 7}, lineage=None)
 
 
 class TestCompactPrioritizedReplayCheckpointABI:
@@ -572,7 +572,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         frozen = copy.deepcopy(state)
 
         with pytest.raises(ValueError, match="supported format_version values are 4, 5 and 6"):
-            buffer.load_from_serialized(state)
+            buffer.load_from_serialized(state, lineage=None)
 
         _assert_state_equal(buffer.serialize(), before)
         _assert_state_equal(state, frozen)
@@ -653,7 +653,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         state = source.serialize()
         assert state["beta_initial"] == 0.4 and state["beta"] == 1.0
         restored = self._buffer()
-        restored.load_from_serialized(state)
+        restored.load_from_serialized(state, lineage=None)
 
         assert restored.beta_initial == 0.4 and restored.beta == 1.0
         assert len(restored) == 1 and restored.historical_archives == ()
@@ -663,7 +663,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         replay = self._buffer(capacity=4)
 
         with pytest.raises(ValueError, match="payload must be a mapping"):
-            replay.load_from_serialized(None)
+            replay.load_from_serialized(None, lineage=None)
 
     def test_unsupported_format3_refuses_without_mutation(self):
         buffer = self._buffer()
@@ -680,7 +680,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         previous["format_version"] = 3
 
         with pytest.raises(ValueError, match=r"format_version 3.*supported format_version values are 4, 5 and 6"):
-            buffer.load_from_serialized(previous)
+            buffer.load_from_serialized(previous, lineage=None)
 
         _assert_state_equal(before, buffer.serialize())
 
@@ -700,7 +700,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         mutation(state)
 
         with pytest.raises(ValueError, match=message):
-            self._buffer().load_from_serialized(state)
+            self._buffer().load_from_serialized(state, lineage=None)
 
     @pytest.mark.parametrize(
         ("field", "replacement", "message"),
@@ -725,7 +725,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         state[field] = replacement(state[field])
 
         with pytest.raises(ValueError, match=message):
-            self._buffer().load_from_serialized(state)
+            self._buffer().load_from_serialized(state, lineage=None)
 
 
 class TestPrioritizedReplayBufferClearAPI:
@@ -806,7 +806,7 @@ class TestPrioritizedReplayBufferClearAPI:
         buffer.push(obs, actions, rewards, next_obs, dones)
 
         # Sample and update priorities to change max_priority
-        batch = buffer.sample(batch_size=5)
+        batch = buffer.sample(batch_size=5, lineage=None)
         buffer.update_priorities(batch["indices"], torch.tensor([10.0, 5.0, 8.0, 3.0, 12.0]))
 
         assert buffer.max_priority > 1.0  # Should have increased

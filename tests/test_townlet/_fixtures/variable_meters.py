@@ -604,6 +604,7 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
 
 @pytest.fixture
 def task001_env_4meter(
+    env_factory,
     compile_universe: Callable[[Path | str], CompiledUniverse],
     cpu_device: torch.device,
     task001_config_4meter: Path,
@@ -618,17 +619,13 @@ def task001_env_4meter(
         VectorizedHamletEnv instance with 4 meters
     """
     universe = compile_universe(task001_config_4meter)
-    target_level = getattr(universe, "primary_level", None) or (universe.available_levels[0] if universe.available_levels else None)
-    return VectorizedHamletEnv.from_universe(
-        universe,
-        level_name=target_level,
-        num_agents=1,
-        device=cpu_device,
-    )
+    target_level = universe.metadata.primary_level
+    return env_factory(universe=universe, level_name=target_level, num_agents=1, device_override=cpu_device)
 
 
 @pytest.fixture
 def task001_env_12meter(
+    env_factory,
     compile_universe: Callable[[Path | str], CompiledUniverse],
     cpu_device: torch.device,
     task001_config_12meter: Path,
@@ -643,10 +640,5 @@ def task001_env_12meter(
         VectorizedHamletEnv instance with 12 meters
     """
     universe = compile_universe(task001_config_12meter)
-    target_level = getattr(universe, "primary_level", None) or (universe.available_levels[0] if universe.available_levels else None)
-    return VectorizedHamletEnv.from_universe(
-        universe,
-        level_name=target_level,
-        num_agents=1,
-        device=cpu_device,
-    )
+    target_level = universe.metadata.primary_level
+    return env_factory(universe=universe, level_name=target_level, num_agents=1, device_override=cpu_device)

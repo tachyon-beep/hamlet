@@ -10,12 +10,26 @@ See: docs/bugs/movement-mask-dynamic-action-spaces.md
 
 import torch
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
+
 
 def _action_tensor(env, action_name: str) -> torch.Tensor:
     """Helper to build one-step action tensors on the correct device."""
 
     action_id = env.action_space.get_action_by_name(action_name).id
     return torch.tensor([action_id], dtype=torch.long, device=env.device)
+
+
+def _approach_bed(env, step):
+    target = env.affordances["Bed"].reshape(-1)
+    for _ in range(64):
+        if env.get_action_masks()[0, env.action_ids["INTERACT"]]:
+            return
+        delta = target - env.positions[0]
+        axis = int(delta.abs().argmax())
+        move = next(action for action in env.action_space.actions if action.type == "movement" and action.delta[axis] * delta[axis] > 0)
+        assert not step(_action_tensor(env, move.name)).dones.any()
+    raise AssertionError("Bed remained outside the interaction radius")
 
 
 def _meter_idx(env, name: str) -> int | None:
@@ -44,7 +58,7 @@ def test_aspatial_interact_should_not_pay_movement_cost(aspatial_env):
     flagged as movement for aspatial substrates.
     """
     env = aspatial_env
-    env.reset()
+    _, step = start_manual_episode(env)
 
     # Remove affordance side-effects so we isolate pure action costs.
     env._handle_interactions = lambda interact_mask: {}
@@ -56,7 +70,7 @@ def test_aspatial_interact_should_not_pay_movement_cost(aspatial_env):
 
     # Agent takes INTERACT action (action 0 for aspatial)
     interact_action = _action_tensor(env, "INTERACT")
-    env.step(interact_action)
+    step(interact_action)
 
     # Check energy cost
     final_energy = env.meters[0, energy_idx].item()
@@ -82,7 +96,7 @@ def test_aspatial_wait_should_not_pay_movement_cost(aspatial_env):
     This test verifies WAIT no longer pays movement costs for aspatial substrates.
     """
     env = aspatial_env
-    env.reset()
+    _, step = start_manual_episode(env)
 
     # Record initial energy
     energy_idx = _meter_idx(env, "energy")
@@ -91,7 +105,7 @@ def test_aspatial_wait_should_not_pay_movement_cost(aspatial_env):
 
     # Agent takes WAIT action (action 1 for aspatial)
     wait_action = _action_tensor(env, "WAIT")
-    env.step(wait_action)
+    step(wait_action)
 
     # Check energy cost
     final_energy = env.meters[0, energy_idx].item()
@@ -117,7 +131,8 @@ def test_1d_interact_should_not_pay_movement_cost(continuous1d_env):
     This test verifies INTERACT no longer pays movement costs for 1D substrates.
     """
     env = continuous1d_env
-    env.reset()
+    _, step = start_manual_episode(env)
+    _approach_bed(env, step)
 
     env._handle_interactions = lambda interact_mask: {}
 
@@ -128,7 +143,7 @@ def test_1d_interact_should_not_pay_movement_cost(continuous1d_env):
 
     # Agent takes INTERACT action (action 2 for 1D)
     interact_action = _action_tensor(env, "INTERACT")
-    env.step(interact_action)
+    step(interact_action)
 
     # Check energy cost
     final_energy = env.meters[0, energy_idx].item()
@@ -152,7 +167,7 @@ def test_1d_wait_should_not_pay_movement_cost(continuous1d_env):
     This test verifies WAIT no longer pays movement costs for 1D substrates.
     """
     env = continuous1d_env
-    env.reset()
+    _, step = start_manual_episode(env)
 
     # Record initial energy
     energy_idx = _meter_idx(env, "energy")
@@ -161,7 +176,7 @@ def test_1d_wait_should_not_pay_movement_cost(continuous1d_env):
 
     # Agent takes WAIT action (action 3 for 1D)
     wait_action = _action_tensor(env, "WAIT")
-    env.step(wait_action)
+    step(wait_action)
 
     # Check energy cost
     final_energy = env.meters[0, energy_idx].item()
@@ -186,7 +201,7 @@ def test_aspatial_hygiene_satiation_only_pay_base_depletion(aspatial_env):
     movement-specific penalties (0.3% hygiene, 0.4% satiation).
     """
     env = aspatial_env
-    env.reset()
+    _, step = start_manual_episode(env)
 
     # Record initial meters
     hygiene_idx = _meter_idx(env, "hygiene")
@@ -197,7 +212,7 @@ def test_aspatial_hygiene_satiation_only_pay_base_depletion(aspatial_env):
     # Agent takes INTERACT action
     env._handle_interactions = lambda interact_mask: {}
     interact_action = _action_tensor(env, "INTERACT")
-    env.step(interact_action)
+    step(interact_action)
 
     # Check hygiene/satiation changes match base_depletion (not movement penalties)
     if hygiene_idx is not None:
@@ -229,7 +244,7 @@ def test_1d_movement_should_pay_movement_cost(continuous1d_env):
     the difference between movement (1.0%) and INTERACT (0.5%).
     """
     env = continuous1d_env
-    env.reset()
+    _, step = start_manual_episode(env)
 
     # Record initial energy
     energy_idx = _meter_idx(env, "energy")
@@ -238,7 +253,7 @@ def test_1d_movement_should_pay_movement_cost(continuous1d_env):
 
     # Agent takes LEFT action (action 0 for 1D)
     left_action = _action_tensor(env, "LEFT")
-    env.step(left_action)
+    step(left_action)
 
     # Check energy cost
     final_energy = env.meters[0, energy_idx].item()
@@ -254,7 +269,8 @@ def test_1d_movement_should_pay_movement_cost(continuous1d_env):
 def test_3d_interact_should_not_pay_movement_cost(continuous3d_env):
     """3D INTERACT (action 6) should pay base depletion + interaction cost (JANK-03)."""
     env = continuous3d_env
-    env.reset()
+    _, step = start_manual_episode(env)
+    _approach_bed(env, step)
 
     # Remove affordance side-effects to isolate action costs
     env._handle_interactions = lambda interact_mask: {}
@@ -264,7 +280,7 @@ def test_3d_interact_should_not_pay_movement_cost(continuous3d_env):
     initial_energy = env.meters[0, energy_idx].item()
 
     interact_action = _action_tensor(env, "INTERACT")
-    env.step(interact_action)
+    step(interact_action)
 
     final_energy = env.meters[0, energy_idx].item()
     energy_cost = initial_energy - final_energy
@@ -278,14 +294,14 @@ def test_3d_interact_should_not_pay_movement_cost(continuous3d_env):
 def test_3d_wait_should_not_pay_movement_cost(continuous3d_env):
     """3D WAIT (action 7) should pay base depletion only (JANK-03)."""
     env = continuous3d_env
-    env.reset()
+    _, step = start_manual_episode(env)
 
     energy_idx = _meter_idx(env, "energy")
     assert energy_idx is not None
     initial_energy = env.meters[0, energy_idx].item()
 
     wait_action = _action_tensor(env, "WAIT")
-    env.step(wait_action)
+    step(wait_action)
 
     final_energy = env.meters[0, energy_idx].item()
     energy_cost = initial_energy - final_energy
@@ -301,14 +317,14 @@ def test_3d_vertical_movement_should_pay_movement_cost(continuous3d_env):
     The substrate's per-action costs (UP_Z=0.008) are not currently enabled.
     """
     env = continuous3d_env
-    env.reset()
+    _, step = start_manual_episode(env)
 
     energy_idx = _meter_idx(env, "energy")
     assert energy_idx is not None
     initial_energy = env.meters[0, energy_idx].item()
 
     up_z_action = _action_tensor(env, "UP_Z")
-    env.step(up_z_action)
+    step(up_z_action)
 
     final_energy = env.meters[0, energy_idx].item()
     energy_cost = initial_energy - final_energy

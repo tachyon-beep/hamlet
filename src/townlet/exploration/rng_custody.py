@@ -19,6 +19,10 @@ from typing import Any, Literal, Protocol, cast
 import torch
 
 
+class _DeviceCompletionError(BaseExceptionGroup[BaseException]):
+    """Failures from separate device barriers within one invocation."""
+
+
 class _OwnedRLock(Protocol):
     """Ownership extension of the actual process RLock and its forwarding probe."""
 
@@ -138,7 +142,7 @@ class _LocalCUDARecord:
 
 @dataclass(frozen=True)
 class _LocalCUDADescriptor:
-    owner_kind: Literal["flat", "per"]
+    owner_kind: Literal["flat", "per", "sequence"]
     route: str
     input_kind: Literal["tensor", "request", "mapping", "archive", "none", "integer", "indices"]
     rationale: str
@@ -148,6 +152,12 @@ class _LocalCUDADescriptor:
 
 # Fixed source-issued identities. Canonical classes resolve only under actual
 # custody after their producer modules initialize; importing core is CUDA-free.
+SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA = object.__new__(LocalCUDAContract)
+SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA = object.__new__(LocalCUDAContract)
+SEQUENTIAL_REPLAY_BUFFER_STORE_CAPTURED_EPISODE_CUDA = object.__new__(LocalCUDAContract)
+SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA = object.__new__(LocalCUDAContract)
+SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA = object.__new__(LocalCUDAContract)
+SEQUENTIAL_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA = object.__new__(LocalCUDAContract)
 REPLAY_BUFFER_PUSH_CUDA = object.__new__(LocalCUDAContract)
 REPLAY_BUFFER_PUSH_RECORDED_CUDA = object.__new__(LocalCUDAContract)
 REPLAY_BUFFER_READINESS_CUDA = object.__new__(LocalCUDAContract)
@@ -172,6 +182,54 @@ PRIORITIZED_REPLAY_BUFFER_UPDATE_UNIT_PRIORITIES_CUDA = object.__new__(LocalCUDA
 # runtime purity detector. GPU post-poison qualification remains separate.
 _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = MappingProxyType(
     {
+        SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA: _LocalCUDADescriptor(
+            "sequence",
+            "update_priorities",
+            "tensor",
+            "Copy stable unit IDs, objective masks and TD errors to CPU before replacing priority domains.",
+            True,
+            False,
+        ),
+        SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA: _LocalCUDADescriptor(
+            "sequence",
+            "store_episode",
+            "mapping",
+            "Own validated direct rows or derive explicit unconstrained successor masks.",
+            True,
+            False,
+        ),
+        SEQUENTIAL_REPLAY_BUFFER_STORE_CAPTURED_EPISODE_CUDA: _LocalCUDADescriptor(
+            "sequence",
+            "store_captured_episode",
+            "mapping",
+            "Validate and own captured rows, retained tails and priority window identities.",
+            True,
+            False,
+        ),
+        SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA: _LocalCUDADescriptor(
+            "sequence",
+            "historical_archives",
+            "none",
+            "Clone and validate retained historical archives on their concrete source devices.",
+            True,
+            False,
+        ),
+        SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA: _LocalCUDADescriptor(
+            "sequence",
+            "serialize",
+            "none",
+            "Copy owned sequence rows and archives and export the owned priority sampler without drawing.",
+            True,
+            False,
+        ),
+        SEQUENTIAL_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA: _LocalCUDADescriptor(
+            "sequence",
+            "validate_serialized",
+            "mapping",
+            "Validate and own the reached sequence checkpoint rows and historical archive data.",
+            True,
+            False,
+        ),
         REPLAY_BUFFER_PUSH_CUDA: _LocalCUDADescriptor(
             "flat",
             "push",
@@ -202,7 +260,7 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
             "none",
             "Retained rows and ordinary canonical archives: chronological CPU copies and archive records.",
             True,
-            False,
+            True,
         ),
         REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA: _LocalCUDADescriptor(
             "flat",
@@ -274,7 +332,7 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
             "none",
             "Ordinary rows, archives, numeric priorities/IDs and sampler metadata: copies without RNG advancement.",
             True,
-            False,
+            True,
         ),
         PRIORITIZED_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA: _LocalCUDADescriptor(
             "per",
@@ -372,6 +430,7 @@ class _Invocation:
     cuda_devices: tuple[int, ...]
     context: AbstractContextManager[RNGOperation] | None
     failed_completion: bool
+    install_token: RNGCurrentToken | None
 
 
 _CONSTRUCTION = object()
@@ -521,17 +580,33 @@ class AmbientRNGDomain:
             raise ValueError("RNG operation lineage belongs to another thread or membership")
         return record
 
-    @staticmethod
-    def _complete(devices: tuple[int, ...]) -> None:
+    def _complete(self, devices: tuple[int, ...]) -> None:
         # Empty CPU inventory never accesses a CUDA attribute or availability API.
-        for index in devices:
-            torch.cuda.synchronize(index)
+        if not devices:
+            return
+        errors: list[BaseException] = []
+        self._cuda_busy = threading.get_ident()
+        try:
+            for index in devices:
+                try:
+                    torch.cuda.synchronize(index)
+                except BaseException as error:
+                    self._retain_first_failure(error)
+                    errors.append(error)
+        finally:
+            self._cuda_busy = None
+        if len(errors) == 1:
+            raise errors[0]
+        if errors:
+            raise _DeviceCompletionError("Multiple device synchronizations failed", errors)
 
     def _finish(
         self, operation: RNGOperation, devices: tuple[int, ...], failures: list[BaseException], completion: _Invocation | None
     ) -> None:
         try:
             self._complete(devices)
+        except _DeviceCompletionError as multiple:
+            failures.extend(multiple.exceptions)
         except BaseException as error:
             self.poison(operation=operation, error=error)
             failures.append(error)
@@ -600,6 +675,10 @@ class AmbientRNGDomain:
             from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
 
             owner_type = PrioritizedReplayBuffer
+        elif descriptor.owner_kind == "sequence":
+            from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
+
+            owner_type = SequentialReplayBuffer
         else:
             raise ValueError("Local CUDA descriptor has no canonical owner")
         input_type: type[object]
@@ -700,6 +779,13 @@ class AmbientRNGDomain:
             raise error
 
     @contextmanager
+    def _serialization_health(self) -> Iterator[bool]:
+        """Keep common poison stable while an owner classifies and serializes local state."""
+        self._check_pid()
+        with self._lock:
+            yield self._poison is None
+
+    @contextmanager
     def _installation_metadata(self) -> Iterator[None]:
         """Order restore bookkeeping before the owner lock, including refused calls."""
         self._check_pid()
@@ -732,6 +818,17 @@ class AmbientRNGDomain:
                 self._close_gate(gate)
 
     @contextmanager
+    def hold_restore_membership(self, *, lineage: RNGOperation | None) -> Iterator[None]:
+        """Pin live members while a single restore call prepares and consumes its token."""
+        with self.admission(lineage=lineage) as gate:
+            pins = self._gate_record(gate).pins
+            for member in self._members.values():
+                owner = member.owner()
+                if owner is not None:
+                    pins.append(owner)
+            yield
+
+    @contextmanager
     def local_cuda_access(self, *, participant: RNGParticipant, contract: LocalCUDAContract) -> Iterator[LocalCUDAGate]:
         self._check_pid()
         self._not_busy()
@@ -762,10 +859,13 @@ class AmbientRNGDomain:
             raise TypeError("RNG gate failure must be an exception")
         self._record_failure(error)
 
-    def _record_failure(self, error: BaseException) -> None:
-        """Internal first cause/reporting under already authenticated custody."""
+    def _retain_first_failure(self, error: BaseException) -> None:
         if self._poison is None:
             self._poison = error
+
+    def _record_failure(self, error: BaseException) -> None:
+        """Internal first cause/reporting under already authenticated custody."""
+        self._retain_first_failure(error)
         active = self._active()
         if active is not None:
             reported = self._authenticate(active).reported
@@ -938,7 +1038,7 @@ class AmbientRNGDomain:
         self._device_tuple(cuda_devices)
         invocation = object.__new__(RNGDeviceInvocation)
         self._invocations[invocation] = _Invocation(
-            threading.current_thread(), "issued", participant, operation_kind, lineage, cuda_devices, None, True
+            threading.current_thread(), "issued", participant, operation_kind, lineage, cuda_devices, None, True, None
         )
         return invocation
 
@@ -952,9 +1052,19 @@ class AmbientRNGDomain:
             raise ValueError("RNG invocation belongs to another thread")
         return record
 
+    def _guard_released_install(self, invocation: RNGDeviceInvocation, token: RNGCurrentToken) -> None:
+        """Bind a read-only currentness condition before this standalone install can enter its body."""
+        record = self._invocation_record(invocation)
+        if record.state != "issued" or record.lineage is not None or record.operation_kind != "install" or record.install_token is not None:
+            raise ValueError("RNG install guard requires an unused standalone installation")
+        if type(token) is not RNGCurrentToken or token not in self._tokens or self._tokens[token].participant is not record.participant:
+            raise ValueError("RNG install guard requires the installing participant's token")
+        record.install_token = token
+
     @staticmethod
     def _release_invocation(record: _Invocation) -> None:
         record.participant = None
+        record.install_token = None
         record.operation_kind = None
         record.lineage = None
         record.cuda_devices = ()
@@ -1116,6 +1226,13 @@ class AmbientRNGDomain:
                 self._currency += 1
             failures = []
             try:
+                if completion is not None and completion.install_token is not None:
+                    # Idle entry drains weak retirements after admission's last device plan.
+                    # No body has run, and a standalone record has no prior child's barriers.
+                    reason = self._stale_token_reason(self._tokens[completion.install_token], operation)
+                    if reason is not None:
+                        record.devices.clear()
+                        raise ValueError(reason)
                 yield operation
             except BaseException as error:
                 failures.append(error)
@@ -1158,6 +1275,31 @@ class AmbientRNGDomain:
             record.issued.append(token)
             return token
 
+    def _stale_token_reason(self, expected: _Current, operation: RNGOperation | None) -> str | None:
+        if expected.generation != self._generation:
+            return "RNG preparation membership changed"
+        revision = expected.revision
+        if expected.operation is not operation:
+            revision += 1
+        if self._revision != revision:
+            return "RNG preparation is stale after an intervening operation"
+        if self._currency != expected.currency:
+            return "RNG preparation is stale after intervening nested work"
+        return None
+
+    def _install_token_stale(self, *, gate: RNGAdmission, participant: RNGParticipant, token: RNGCurrentToken) -> bool:
+        """Detect already-stale work under admission. Installation still validates inside its actual operation."""
+        if type(gate) is not RNGAdmission:
+            raise ValueError("RNG installation planning requires an admission gate")
+        record = self._gate_record(gate)
+        self._not_busy()
+        if self._active() is not record.lineage:
+            raise ValueError("RNG installation planning requires the gate's active lineage")
+        self._member(participant)
+        if type(token) is not RNGCurrentToken or token not in self._tokens or self._tokens[token].participant is not participant:
+            raise ValueError("RNG installation planning requires the participant's current token")
+        return self._stale_token_reason(self._tokens[token], record.lineage) is not None
+
     def validate_current(self, *, token: RNGCurrentToken, operation: RNGOperation) -> None:
         self._check_pid()
         with self._lock:
@@ -1168,16 +1310,11 @@ class AmbientRNGDomain:
                 raise ValueError("RNG current token is foreign or consumed")
             expected = self._tokens[token]
             self._member(expected.participant)
-            if expected.participant not in record.participants or expected.generation != self._generation:
+            if expected.participant not in record.participants:
                 raise ValueError("RNG preparation membership changed")
-            if expected.operation is operation:
-                revision = expected.revision
-            else:
-                revision = expected.revision + 1
-            if self._revision != revision:
-                raise ValueError("RNG preparation is stale after an intervening operation")
-            if self._currency != expected.currency:
-                raise ValueError("RNG preparation is stale after intervening nested work")
+            reason = self._stale_token_reason(expected, operation)
+            if reason is not None:
+                raise ValueError(reason)
 
     def _consume_token(self, token: RNGCurrentToken) -> None:
         self._tokens.pop(token)
@@ -1185,8 +1322,7 @@ class AmbientRNGDomain:
     def poison(self, *, operation: RNGOperation, error: BaseException) -> None:
         with self._lock:
             self._authenticate(operation)
-            if self._poison is None:
-                self._poison = error
+            self._retain_first_failure(error)
 
     def status(self) -> tuple[int, int, bool]:
         """Pure diagnostics; these values never grant publication authority."""

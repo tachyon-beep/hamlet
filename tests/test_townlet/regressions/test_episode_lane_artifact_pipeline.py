@@ -11,6 +11,7 @@ import json
 import math
 import os
 import queue
+import random
 import shutil
 import sqlite3
 import subprocess
@@ -35,6 +36,7 @@ from townlet.demo.runner import DemoRunner
 from townlet.recording.data_structures import EpisodeEndMarker, RecordedStep
 from townlet.recording.recorder import RecordingWriter, _Boundary, _Capture
 from townlet.recording.replay import ReplayManager
+from townlet.training.checkpoint_utils import persist_checkpoint_digest
 
 REWARD_FIELDS = {
     "reward": "total_reward",
@@ -336,6 +338,61 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
         assert server._qvalue_log_file is None
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "field", ("completed_live_agent_steps", "vfs_random_state", "completed_boundary_key", "manifest_digest", "world_episode_seqs")
+)
+async def test_observer_refuses_contradictory_completed_checkpoint_before_publication(persisted_run, tmp_path, monkeypatch, field):
+    runner = persisted_run.runner
+    source = sorted(runner.checkpoint_dir.glob("checkpoint_ep*.pt"))[-1]
+    payload = torch.load(source, map_location="cpu", weights_only=False)
+    assert payload["native_boundary"]["kind"] == "COMPLETED"
+    if field == "completed_live_agent_steps":
+        payload[field] += 1
+        expected = "continuation fields"
+    elif field == "vfs_random_state":
+        payload[field] = copy.deepcopy(payload[field])
+        payload[field]["world_episode_seqs"][0] += 1
+        expected = "VFS context disagrees"
+    elif field == "completed_boundary_key":
+        payload["native_boundary"]["world_state"][field] += 1
+        expected = "completed next batch"
+    elif field == "manifest_digest":
+        payload["native_boundary"]["world_state"][field] = "0" * 64
+        expected = "world snapshot declaration"
+    else:
+        payload["population_state"]["vector_step_progress"]["accepted_identity"][field][0] += 1
+        expected = "disagree with the last closed world episode"
+    path = tmp_path / source.name
+    torch.save(payload, path)
+    persist_checkpoint_digest(path)
+
+    monkeypatch.chdir(tmp_path)
+    server = LiveInferenceServer(
+        world_roster=runner.world_roster,
+        checkpoint_dir=tmp_path,
+        level_name=LEVEL_NAME,
+        port=8766,
+        step_delay=0.01,
+        total_episodes=2,
+        config_dir=runner.config_dir,
+    )
+    try:
+        server._initialize_components()
+        weights = copy.deepcopy(server.population.q_network.state_dict())
+        vfs = server.env.vfs_random_state()
+        python_rng, torch_rng = random.getstate(), torch.get_rng_state()
+        with pytest.raises(ValueError, match=expected):
+            await server._check_and_load_checkpoint()
+        assert server.current_checkpoint_path is None
+        assert server.env.vfs_random_state() == vfs
+        assert random.getstate() == python_rng and torch.equal(torch.get_rng_state(), torch_rng)
+        for key, tensor in server.population.q_network.state_dict().items():
+            assert torch.equal(tensor, weights[key])
+    finally:
+        await server.shutdown()
+
+
 def test_both_real_exporters_use_same_run_and_actual_fourteen_transition_metadata(persisted_run: PersistedRun) -> None:
     run = persisted_run
     run_dir = run.runner.db_path.parent
@@ -423,3 +480,32 @@ def test_copied_real_artifact_corruption_is_refused_or_detected_against_ledger(p
             assert replay.episode_id is None and not replay.steps and replay.metadata is None
     assert hashlib.sha256(original.read_bytes()).hexdigest() == original_digest
     (root / "outcome.json").write_text(json.dumps({"reader_loaded": loaded, "independent_ledger_detected": semantic}) + "\n")
+
+
+@pytest.mark.asyncio
+async def test_training_and_viewer_inspect_latest_numeric_episode(persisted_run, tmp_path, monkeypatch):
+    runner = persisted_run.runner
+    # Distinct invalid versions identify which artifact each loader verified and read.
+    for episode, version in ((99999, 2), (100000, 3)):
+        path = tmp_path / f"checkpoint_ep{episode:05d}.pt"
+        torch.save({"version": version}, path)
+        persist_checkpoint_digest(path)
+    monkeypatch.setattr(runner, "checkpoint_dir", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    server = LiveInferenceServer(
+        world_roster=runner.world_roster,
+        checkpoint_dir=tmp_path,
+        level_name=LEVEL_NAME,
+        port=8766,
+        step_delay=0.01,
+        total_episodes=2,
+        config_dir=runner.config_dir,
+    )
+    try:
+        server._initialize_components()
+        with pytest.raises(ValueError, match="Unsupported checkpoint version: 3"):
+            await server._check_and_load_checkpoint()
+        with pytest.raises(ValueError, match="Unsupported checkpoint version: 3"):
+            runner.load_checkpoint()
+    finally:
+        await server.shutdown()

@@ -17,10 +17,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import torch
 import yaml
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
@@ -181,10 +180,8 @@ def test_the_meter_spelling_in_a_vtc_expression_reads_the_bar(tmp_path: Path) ->
     _set_advance_writes(pack, [_write("public_state", f"bar.{METER}", composition="overwrite")])
 
     universe = _compile(pack)
-    env = VectorizedHamletEnv.from_universe(universe, level_name=LEVEL, num_agents=2, device="cpu")
-    env.reset()
-    advance = next(i for i, action in enumerate(env.action_space.actions) if action.name == "ADVANCE")
-    env.step(torch.full((2,), advance, dtype=torch.long))
+    env, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))
+    step("ADVANCE")
 
     # The write phase (apply_completion_bonuses) precedes passive depletion in the
     # same tick, so the copied value is the bar's initial 1.0 (bars.yaml), not the

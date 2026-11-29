@@ -214,7 +214,7 @@ def test_full_buffer_huber_gradient_zero():
     buffer = _buffer(2, alpha=1.0, beta=1.0, annealing=False)
     _push(buffer, [0, 1])
     buffer.update_priorities(np.array([0, 1]), torch.tensor([1.0, -9.0]))
-    batch = buffer.sample(2)
+    batch = buffer.sample(2, lineage=None)
     errors = torch.tensor([1.0, -9.0])[batch["indices"]]
     theta = torch.tensor(0.0, requires_grad=True)
     loss = (functional.smooth_l1_loss(theta.expand(2), -errors, reduction="none") * batch["weights"].detach()).mean()
@@ -317,7 +317,7 @@ def test_large_finite_priorities():
     buffer = _buffer(2, alpha=1.0, beta=1.0, annealing=False)
     _push(buffer, [0, 1])
     buffer.update_priorities(np.array([0, 1]), torch.tensor([3e38, 3e38]))
-    legacy = buffer.sample(1)
+    legacy = buffer.sample(1, lineage=None)
     assert bool(torch.isfinite(legacy["weights"]).all())
     torch.testing.assert_close(legacy["weights"], torch.ones(1), rtol=0, atol=0)
     for mode in (SUCCESSIVE, INDEPENDENT):
@@ -437,7 +437,7 @@ def test_actual_global_adapter_retains_seed_control_and_correct_weights(mode):
         _same(np.random.get_state(), wanted_global)
         expected_global = np.random.get_state()
         np.random.seed(843)
-        actual = buffer.sample(2)
+        actual = buffer.sample(2, lineage=None)
         np.testing.assert_array_equal(actual["indices"], expected.indices)
         torch.testing.assert_close(actual["weights"], torch.tensor(expected.weights, dtype=torch.float32), rtol=0, atol=0)
         _same(np.random.get_state(), expected_global)
@@ -496,13 +496,13 @@ def test_qualified_replacement_readiness_mode_and_stable_mapping():
     buffer = _buffer(2)
     _push(buffer, [0, 1])
     with pytest.raises(ValueError):
-        buffer.sample_batch(_request(3, INDEPENDENT))
+        buffer.sample_batch(_request(3, INDEPENDENT), lineage=None)
     _configure(buffer)
     ready = buffer.readiness(_request(5, INDEPENDENT))
     assert ready.ready and ready.retained_transitions == ready.sampleable_units == 2
     assert buffer.readiness(_request(5, INDEPENDENT, minimum=3)).reason == "warmup"
     before = buffer.serialize()
-    batch = buffer.sample_batch(_request(5, INDEPENDENT))
+    batch = buffer.sample_batch(_request(5, INDEPENDENT), lineage=None)
     _check_receipt(batch.sampling, 2, INDEPENDENT)
     assert len(batch.unit_ids) == 5 and len(set(batch.unit_ids.tolist())) <= 2
     np.testing.assert_array_equal(batch.unit_ids.numpy(), before["unit_ids"][batch.sampling.indices])
@@ -510,7 +510,7 @@ def test_qualified_replacement_readiness_mode_and_stable_mapping():
     torch.testing.assert_close(batch.weights, torch.from_numpy(batch.sampling.weights), rtol=0, atol=0)
     assert batch.weights.dtype == torch.float64 and not batch.weights.requires_grad
     with pytest.raises(ValueError):
-        buffer.sample_batch(_request(1, SUCCESSIVE))
+        buffer.sample_batch(_request(1, SUCCESSIVE), lineage=None)
     persisted = buffer.serialize()
     _configure(buffer, SUCCESSIVE)
     reconfigured = buffer.serialize()
@@ -525,7 +525,7 @@ def test_unconstrained_public_adapter_still_requires_explicit_legality_declarati
     assert not buffer.readiness(_request(1)).ready
     buffer.declare_unconstrained_action_dim(action_dim=3)
     assert buffer.readiness(_request(2)).ready
-    batch = buffer.sample_batch(_request(2))
+    batch = buffer.sample_batch(_request(2), lineage=None)
     assert bool(batch.next_action_masks.all()) and bool(batch.legality_recorded.all())
     torch.testing.assert_close(batch.weights, torch.ones(2, dtype=torch.float64), rtol=0, atol=0)
 
@@ -598,7 +598,7 @@ def test_id_exhaustion_refuses_push_before_any_storage_or_counter_write():
     _push(buffer, [0, 1])
     state = buffer.serialize()
     state["next_unit_id"] = int(np.iinfo(np.int64).max)
-    buffer.load_from_serialized(state)
+    buffer.load_from_serialized(state, lineage=None)
     before = buffer.serialize()
     with pytest.raises((ValueError, OverflowError), match=r"(?i)(id|counter|exhaust|overflow)"):
         _push(buffer, [2, 3])
@@ -615,8 +615,8 @@ def test_owned_generator_configuration_roundtrip_continues_without_aliasing(engi
         target.configure_sampling(sampling_mode=INDEPENDENT, rng=supplied, origin="bac-options-v1")
     _same(supplied.bit_generator.state, supplied_before)
     supplied.random(41)
-    first = buffer.sample_batch(_request(7, INDEPENDENT))
-    counterpart = control.sample_batch(_request(7, INDEPENDENT))
+    first = buffer.sample_batch(_request(7, INDEPENDENT), lineage=None)
+    counterpart = control.sample_batch(_request(7, INDEPENDENT), lineage=None)
     np.testing.assert_array_equal(first.sampling.indices, counterpart.sampling.indices)
     saved = buffer.serialize()
     descriptor = saved["sampling_rng"]
@@ -624,11 +624,13 @@ def test_owned_generator_configuration_roundtrip_continues_without_aliasing(engi
     assert descriptor["ownership"] == "owned_numpy_generator" and descriptor["bit_generator"] == engine_name
     restored = _buffer(3)
     global_before, torch_before = np.random.get_state(), torch.get_rng_state().clone()
-    restored.load_from_serialized(saved)
+    restored.load_from_serialized(saved, lineage=None)
     _same(np.random.get_state(), global_before)
     torch.testing.assert_close(torch.get_rng_state(), torch_before, rtol=0, atol=0)
     for _ in range(4):
-        left, right = buffer.sample_batch(_request(7, INDEPENDENT)), restored.sample_batch(_request(7, INDEPENDENT))
+        left, right = buffer.sample_batch(_request(7, INDEPENDENT), lineage=None), restored.sample_batch(
+            _request(7, INDEPENDENT), lineage=None
+        )
         np.testing.assert_array_equal(left.sampling.indices, right.sampling.indices)
         torch.testing.assert_close(left.weights, right.weights, rtol=0, atol=0)
     before = restored.serialize()
@@ -675,7 +677,7 @@ def test_legacy_persistence_labels_external_global_ownership_without_restoring_i
     assert state["sampling_rng"] == {"ownership": "numpy_global_legacy", "bit_generator": None, "state": None}
     target = _buffer(3)
     before = np.random.get_state()
-    target.load_from_serialized(state)
+    target.load_from_serialized(state, lineage=None)
     _same(np.random.get_state(), before)
     _same(target.serialize(), state)
 
@@ -687,7 +689,7 @@ def test_authentic_captured5_adapter_preserves_all_original_fields_and_full_resu
     validated = target.validate_serialized(state, expected_obs_dim=2)
     _same(state, original)
     _same(target.serialize(), before)
-    target.load_prepared(target.materialize_validated(validated))
+    target.load_prepared(target.materialize_validated(validated, lineage=None), lineage=None)
     adapted = target.serialize()
     assert adapted["format_version"] == 6 and set(adapted) == CAPTURED_KEYS | NEW_KEYS
     for key in CAPTURED_KEYS - {"format_version"}:
@@ -698,17 +700,17 @@ def test_authentic_captured5_adapter_preserves_all_original_fields_and_full_resu
     assert adapted["sampling_rng"] == {"ownership": "numpy_global_legacy", "bit_generator": None, "state": None}
     assert target.retained_transitions == 3 and target.position == 2 and target.beta == 0.7 and target.beta_initial == 0.4
     assert target.readiness(_request(3)).ready
-    batch = target.sample_batch(_request(3))
+    batch = target.sample_batch(_request(3), lineage=None)
     assert sorted(batch.observations[:, 0].tolist()) == [2.0, 3.0, 4.0]
     assert bool((~batch.next_action_masks[batch.dones]).all())
     full = _buffer(3)
-    full.load_for_mode(state, requested_mode="recorded_full_resume")
+    full.load_for_mode(state, requested_mode="recorded_full_resume", lineage=None)
     assert full.retained_transitions == 3
     with pytest.raises(ValueError):
-        target.load_for_mode(state, requested_mode="archived_history_fresh_episode")
+        target.load_for_mode(state, requested_mode="archived_history_fresh_episode", lineage=None)
     _same(state, original)
     restored = _buffer(3)
-    restored.load_from_serialized(adapted)
+    restored.load_from_serialized(adapted, lineage=None)
     _same(restored.serialize(), adapted)
     state["observations"].fill_(-100)
     _same(target.serialize(), adapted)
@@ -734,7 +736,7 @@ def test_original_closed5_schema_is_validated_before_adaptation(archived, case):
         state["priorities"][-1] = np.inf
     original, before = copy.deepcopy(state), target.serialize()
     with pytest.raises(ValueError):
-        target.load_from_serialized(state)
+        target.load_from_serialized(state, lineage=None)
     _same(target.serialize(), before)
     _same(state, original)
 
@@ -823,13 +825,16 @@ def test_closed6_malformed_restore_is_pure_and_atomic_against_populated_target(c
     for buffer, rows in ((source, [0, 1, 2]), (target, [6, 7, 8])):
         _push(buffer, rows)
         _configure(buffer)
-    source.sample_batch(_request(4, INDEPENDENT))
+    source.sample_batch(_request(4, INDEPENDENT), lineage=None)
     state = source.serialize()
     assert state["format_version"] == 6
     _bad6(state, case)
     original, before = copy.deepcopy(state), target.serialize()
     global_before, torch_before = np.random.get_state(), torch.get_rng_state().clone()
-    for operation in (lambda: target.validate_serialized(state, expected_obs_dim=2), lambda: target.load_from_serialized(state)):
+    for operation in (
+        lambda: target.validate_serialized(state, expected_obs_dim=2),
+        lambda: target.load_from_serialized(state, lineage=None),
+    ):
         with pytest.raises((ValueError, TypeError, OverflowError)):
             operation()
         _same(target.serialize(), before)
@@ -856,7 +861,7 @@ def test_preparation_allocation_failure_does_not_mutate_populated_target(monkeyp
     with monkeypatch.context() as patch:
         patch.setattr(torch, "zeros", fail_late)
         with pytest.raises(RuntimeError, match="injected materialization"):
-            target.prepare_serialized(state, expected_obs_dim=2)
+            target.prepare_serialized(state, expected_obs_dim=2, lineage=None)
     assert calls == 3
     _same(target.serialize(), before)
     _same(state, original)
@@ -880,7 +885,7 @@ def test_wrap_component_presence_owned_inputs_and_new6_roundtrip():
     for name, expected in zip(COMPONENTS, ([False, False, True], [True, True, False], [False, False, True]), strict=True):
         torch.testing.assert_close(state[f"{name}_present"], torch.tensor(expected))
     restored = _buffer(3)
-    restored.load_from_serialized(state)
+    restored.load_from_serialized(state, lineage=None)
     _same(restored.serialize(), state)
     _push(restored, [5])
     assert restored.serialize()["unit_ids"][2] == 5
@@ -889,9 +894,9 @@ def test_wrap_component_presence_owned_inputs_and_new6_roundtrip():
 
 def test_archive_union_clear_and_optional_component_absence_survive_current_restore():
     target = _buffer(3)
-    target.load_from_serialized(_captured(True))
+    target.load_from_serialized(_captured(True), lineage=None)
     retained = target.historical_archives
-    target.load_from_serialized(_captured(False))
+    target.load_from_serialized(_captured(False), lineage=None)
     assert len(target.historical_archives) == 1
     assert target.historical_archives[0].source_digest == retained[0].source_digest
     before = target.serialize()
@@ -899,7 +904,7 @@ def test_archive_union_clear_and_optional_component_absence_survive_current_rest
     assert target.retained_transitions == 0 and target.serialize()["next_unit_id"] == before["next_unit_id"]
     assert len(target.historical_archives) == 1
     _push(target, [9], present=(False, False, False))
-    batch = target.sample_batch(_request(1))
+    batch = target.sample_batch(_request(1), lineage=None)
     for name in COMPONENTS:
         assert getattr(batch, name) is None and not bool(getattr(batch, f"{name}_present").any())
 
@@ -919,9 +924,9 @@ def test_genuine_per4_stays_strict_archival_fresh_zero_and_exportable(tmp_path):
     target.validate_serialized(old, expected_obs_dim=None)
     _same(target.serialize(), before)
     with pytest.raises(_pb().HistoricalLegalityUnavailable):
-        target.load_for_mode(old, requested_mode="recorded_full_resume")
+        target.load_for_mode(old, requested_mode="recorded_full_resume", lineage=None)
     _same(target.serialize(), before)
-    target.load_from_serialized(old)
+    target.load_from_serialized(old, lineage=None)
     assert target.retained_transitions == 0 and not target.priorities.any()
     assert not target.readiness(_request(1)).ready
     (archive,) = target.historical_archives
@@ -942,7 +947,7 @@ def test_hc_explicit_current_per_classification_policy_and_codec(version):
     replay = _captured(False)
     if version == 6:
         buffer = _buffer(3)
-        buffer.load_from_serialized(replay)
+        buffer.load_from_serialized(replay, lineage=None)
         replay = buffer.serialize()
         assert replay["format_version"] == 6
     payload = {"version": 10, "action_dim": 3, "population_state": {"version": 7, "replay_buffer": replay}}
@@ -1025,7 +1030,7 @@ def test_legacy_float32_weight_refuses_before_global_choice_or_rng_consumption(m
         with monkeypatch.context() as patch:
             patch.setattr(np.random, "choice", force_low)
             with pytest.raises(ValueError, match=r"(?i)(?=.*(?:index|unit).*0)(?=.*(?:represent|float32))"):
-                buffer.sample(1)
+                buffer.sample(1, lineage=None)
         global_after = np.random.get_state()
     finally:
         np.random.set_state(global_before)
@@ -1050,7 +1055,7 @@ def test_legacy_float32_representable_beta_and_full_population_positives(monkeyp
         return np.array(order, dtype=np.int64)
 
     monkeypatch.setattr(np.random, "choice", force_order)
-    batch = buffer.sample(batch_size)
+    batch = buffer.sample(batch_size, lineage=None)
     _, expected, _ = _oracle(buffer.priorities, order, 1.0, beta, SUCCESSIVE)
     assert batch["weights"].dtype == torch.float32 and bool(torch.isfinite(batch["weights"]).all())
     torch.testing.assert_close(batch["weights"], torch.tensor(expected, dtype=torch.float32), rtol=1e-6, atol=0)
@@ -1069,7 +1074,7 @@ def test_qualified_float64_retains_positive_support_above_legacy_weight_range(mo
         return np.array([0], dtype=np.int64)
 
     monkeypatch.setattr(np.random, "choice", force_low)
-    batch = buffer.sample_batch(_request(1))
+    batch = buffer.sample_batch(_request(1), lineage=None)
     _, expected, _ = _oracle(buffer.priorities, (0,), 1.0, 1.0, SUCCESSIVE)
     assert batch.weights.dtype == torch.float64 and bool(torch.isfinite(batch.weights).all())
     assert float(batch.weights[0]) > float(np.finfo(np.float32).max)
@@ -1093,7 +1098,7 @@ def test_new6_unrepresentable_insertion_max_refuses_purely_before_install(operat
         if operation == "validate":
             target.validate_serialized(state, expected_obs_dim=2)
         else:
-            target.load_from_serialized(state)
+            target.load_from_serialized(state, lineage=None)
     _same(target.serialize(), before)
     _same(state, original)
     _same(np.random.get_state(), global_before)
@@ -1104,11 +1109,11 @@ def test_legacy_dictionary_indices_are_owned_writable_int64():
     buffer = _buffer(2, alpha=1.0, beta=1.0, annealing=False)
     _push(buffer, [0, 1])
     before = buffer.serialize()
-    qualified = buffer.sample_batch(_request(2))
+    qualified = buffer.sample_batch(_request(2), lineage=None)
     assert not qualified.sampling.indices.flags.writeable
     with pytest.raises(ValueError):
         qualified.sampling.indices[0] = 0
-    legacy = buffer.sample(2)
+    legacy = buffer.sample(2, lineage=None)
     indices = legacy["indices"]
     assert isinstance(indices, np.ndarray) and indices.dtype == np.int64 and indices.flags.owndata
     assert indices.flags.writeable, "legacy indices must retain the writable np.random.choice result contract"
@@ -1132,7 +1137,7 @@ def test_max_invariant_empty6_underflow_refuses_atomically(operation):
         if operation == "validate":
             target.validate_serialized(state, expected_obs_dim=None)
         else:
-            target.load_from_serialized(state)
+            target.load_from_serialized(state, lineage=None)
     _same(target.serialize(), before)
     _same(state, original)
     _same(np.random.get_state(), global_before)
@@ -1167,7 +1172,7 @@ def test_max_invariant_captured5_adapter_refuses_unloadable_latest_state(operati
         if operation == "validate":
             target.validate_serialized(state, expected_obs_dim=2)
         else:
-            target.load_from_serialized(state)
+            target.load_from_serialized(state, lineage=None)
     _same(target.serialize(), before)
     _same(state, original)
     _same(np.random.get_state(), global_before)
@@ -1184,7 +1189,7 @@ def test_max_invariant_ordinary_round_up_preserves_restore_then_serves_and_reloa
         state["max_priority"] = 1.00000007
     original, buffer = copy.deepcopy(state), _buffer(3)
     global_before, torch_before = np.random.get_state(), torch.get_rng_state().clone()
-    buffer.load_from_serialized(state)
+    buffer.load_from_serialized(state, lineage=None)
     restored = buffer.serialize()
     for key in set(state) - {"format_version"}:
         _same(restored[key], state[key])
@@ -1197,9 +1202,9 @@ def test_max_invariant_ordinary_round_up_preserves_restore_then_serves_and_reloa
     assert np.isfinite(active).all() and np.all(active > 0)
     assert after["max_priority"] >= float(active.max()), "insertion rounded an active priority above its cached maximum"
     continuation = _buffer(3)
-    continuation.load_from_serialized(after)
+    continuation.load_from_serialized(after, lineage=None)
     _same(continuation.serialize(), after)
-    batch = continuation.sample_batch(_request(continuation.retained_transitions))
+    batch = continuation.sample_batch(_request(continuation.retained_transitions), lineage=None)
     assert bool(torch.isfinite(batch.weights).all()) and bool(batch.legality_recorded.all())
     _push(continuation, [10])
     assert continuation.max_priority >= float(continuation.priorities.max())
@@ -1210,15 +1215,17 @@ def test_max_invariant_positive_float32_subnormal_and_upper_boundary_remain_supp
     state, buffer = _buffer(3).serialize(), _buffer(3)
     state["max_priority"] = maximum
     original = copy.deepcopy(state)
-    buffer.load_from_serialized(state)
+    buffer.load_from_serialized(state, lineage=None)
     _same(buffer.serialize(), state)
     _same(state, original)
     _push(buffer, [0])
     assert buffer.priorities[0] == np.float32(maximum) and buffer.priorities[0] > 0
     after, continuation = buffer.serialize(), _buffer(3)
-    continuation.load_from_serialized(after)
+    continuation.load_from_serialized(after, lineage=None)
     _same(continuation.serialize(), after)
-    torch.testing.assert_close(continuation.sample_batch(_request(1)).weights, torch.ones(1, dtype=torch.float64), rtol=0, atol=0)
+    torch.testing.assert_close(
+        continuation.sample_batch(_request(1), lineage=None).weights, torch.ones(1, dtype=torch.float64), rtol=0, atol=0
+    )
 
 
 def test_max_invariant_old4_archive_maximum_does_not_become_an_active_bound():
@@ -1229,7 +1236,7 @@ def test_max_invariant_old4_archive_maximum_does_not_become_an_active_bound():
     original = copy.deepcopy(old)
     target = _buffer(old["capacity"], alpha=old["alpha"], beta=old["beta_initial"], annealing=old["beta_annealing"])
     target.validate_serialized(old, expected_obs_dim=None)
-    target.load_from_serialized(old)
+    target.load_from_serialized(old, lineage=None)
     assert target.retained_transitions == 0 and not target.priorities.any()
     (archive,) = target.historical_archives
     assert archive.original_state["max_priority"] == 1e300

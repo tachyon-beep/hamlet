@@ -27,7 +27,8 @@ import pytest
 import torch
 import yaml
 
-import townlet.environment.vectorized_env as vectorized_env_module
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.environment.env_factory import (
     _build_bar_index_map,
     _resolve_deployable_affordances,
@@ -227,7 +228,7 @@ class TestVectorizedHamletEnvInitialization:
         """Should initialize positions, meters, lifetimes, and dones tensors."""
         num_agents = 3
         env = cpu_env_factory(num_agents=num_agents)
-        env.reset()
+        start_manual_episode(env)
 
         # Verify state tensors exist with correct shapes
         assert env.positions.shape == (num_agents, env.substrate.position_dim)
@@ -252,13 +253,13 @@ class TestVectorizedHamletEnvReset:
 
     def test_reset_returns_observations(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=2)
-        obs = env.reset()
+        obs, _ = start_manual_episode(env)
         assert isinstance(obs, torch.Tensor)
         assert obs.shape == (env.num_agents, env.observation_dim)
 
     def test_reset_initializes_meters_from_config(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=2)
-        env.reset()
+        start_manual_episode(env)
         assert torch.all(env.meters >= 0.0)
         assert torch.all(env.meters <= 1.0)
         assert torch.all(env.meters[0] == env.meters[1])
@@ -266,18 +267,18 @@ class TestVectorizedHamletEnvReset:
     def test_reset_clears_dones_flag(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=2)
         env.dones = torch.ones(2, dtype=torch.bool)
-        env.reset()
+        start_manual_episode(env)
         assert torch.all(~env.dones)
 
     def test_reset_initializes_step_counts(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=2)
         env.step_counts = torch.tensor([10, 20])
-        env.reset()
+        start_manual_episode(env)
         assert torch.all(env.step_counts == 0)
 
     def test_reset_randomizes_agent_positions(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=5)
-        env.reset()
+        start_manual_episode(env)
         assert torch.all(env.positions >= 0)
         bounds = torch.tensor((env.substrate.width, env.substrate.height), device=env.device)
         assert torch.all(env.positions < bounds)
@@ -289,7 +290,7 @@ class TestVectorizedHamletEnvReset:
             num_agents=1,
             device_override=cpu_device,
         )
-        env.reset()
+        start_manual_episode(env)
         assert env.enable_temporal_mechanics is True
         assert env.time_of_day == 0
 
@@ -338,10 +339,11 @@ class TestVectorizedHamletEnvStep:
 
     def test_step_returns_correct_types(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=2)
-        env.reset()
+        _, step = start_manual_episode(env)
 
         actions = torch.full((2,), 5, device=env.device, dtype=torch.long)
-        obs, rewards, dones, info = env.step(actions)
+        result = step(actions)
+        obs, rewards, dones, info = result.observations, result.rewards, result.dones, result.info
 
         assert isinstance(obs, torch.Tensor)
         assert isinstance(rewards, torch.Tensor)
@@ -350,10 +352,11 @@ class TestVectorizedHamletEnvStep:
 
     def test_step_returns_correct_shapes(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=3)
-        env.reset()
+        _, step = start_manual_episode(env)
 
         actions = torch.full((3,), 5, device=env.device, dtype=torch.long)
-        obs, rewards, dones, _ = env.step(actions)
+        result = step(actions)
+        obs, rewards, dones = result.observations, result.rewards, result.dones
 
         assert obs.shape == (3, env.observation_dim)
         assert rewards.shape == (3,)
@@ -361,25 +364,25 @@ class TestVectorizedHamletEnvStep:
 
     def test_step_increments_step_counts(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=2)
-        env.reset()
+        _, step = start_manual_episode(env)
 
         initial_counts = env.step_counts.clone()
         actions = torch.full((2,), 5, device=env.device, dtype=torch.long)
-        env.step(actions)
+        step(actions)
 
         assert torch.all(env.step_counts == initial_counts + 1)
 
     def test_step_depletes_meters(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=2)
-        env.reset()
+        _, step = start_manual_episode(env)
 
         initial_meters = env.meters.clone()
         actions = torch.full((2,), 5, device=env.device, dtype=torch.long)
-        env.step(actions)
+        step(actions)
 
         assert not torch.allclose(env.meters, initial_meters)
 
-    def test_step_executes_vtc_action_writes(self, compile_universe, test_config_pack_path, cpu_device):
+    def test_step_executes_vtc_action_writes(self, compile_universe, test_config_pack_path, cpu_device, env_factory):
         universe = compile_universe(test_config_pack_path)
         write = WriteSpec(
             variable_id="deficit_energy",
@@ -392,22 +395,17 @@ class TestVectorizedHamletEnvStep:
             telemetry_label="wait_deficit_energy",
         )
         universe = _with_runtime_action_write(universe, "L0_test", "WAIT", write)
-        env = vectorized_env_module.VectorizedHamletEnv.from_universe(
-            universe,
-            level_name="L0_test",
-            num_agents=2,
-            device=cpu_device,
-        )
-        env.reset()
+        env = env_factory(universe=universe, level_name="L0_test", num_agents=2, device_override=cpu_device)
+        _, step = start_manual_episode(env)
 
         before = env.vfs_registry.get("deficit_energy", reader="engine").clone()
         actions = torch.tensor([env.action_ids["WAIT"], env.action_ids["REST"]], device=env.device)
-        env.step(actions)
+        step(actions)
         after = env.vfs_registry.get("deficit_energy", reader="engine")
 
         assert torch.allclose(after, torch.tensor([before[0] + 0.25, before[1]], device=env.device))
 
-    def test_vtc_action_effects_apply_all_curriculum_levels(self, compile_universe, cpu_device):
+    def test_vtc_action_effects_apply_all_curriculum_levels(self, compile_universe, cpu_device, env_factory, tmp_path):
         write = WriteSpec(
             variable_id="bar.energy",
             expression="0.13",
@@ -419,47 +417,40 @@ class TestVectorizedHamletEnvStep:
             telemetry_label="rest_energy_gain",
         )
 
+        pack = tmp_path / "rest-energy"
+        shutil.copytree("configs/default_curriculum", pack, ignore=shutil.ignore_patterns(".compiled"))
         for level_name in DEFAULT_CURRICULUM_LEVELS:
-            universe = compile_universe(Path("configs/default_curriculum"), primary_level=level_name)
+            _set_initial_energy(pack / "levels" / level_name, 0.5)
+            universe = compile_universe(pack, primary_level=level_name)
             vtc_universe = _with_runtime_action_surface(
                 universe,
                 level_name,
                 "REST",
                 writes=(write,),
             )
-            control_env = vectorized_env_module.VectorizedHamletEnv.from_universe(
-                universe,
-                level_name=level_name,
-                num_agents=3,
-                device=cpu_device,
-            )
-            vtc_env = vectorized_env_module.VectorizedHamletEnv.from_universe(
-                vtc_universe,
-                level_name=level_name,
-                num_agents=3,
-                device=cpu_device,
-            )
+            control_env = env_factory(universe=universe, level_name=level_name, num_agents=3, device_override=cpu_device)
+            vtc_env = env_factory(universe=vtc_universe, level_name=level_name, num_agents=3, device_override=cpu_device)
 
             torch.manual_seed(17)
-            control_env.reset()
+            _, control_step = start_manual_episode(control_env)
             torch.manual_seed(17)
-            vtc_env.reset()
-            vtc_env.positions = control_env.positions.clone()
-            vtc_env.meters = control_env.meters.clone()
-            vtc_env.dones = control_env.dones.clone()
-            vtc_env.step_counts = control_env.step_counts.clone()
-            vtc_env.global_tick = control_env.global_tick
-            vtc_env.time_of_day = control_env.time_of_day
-
+            _, vtc_step = start_manual_episode(vtc_env)
+            assert torch.equal(vtc_env.positions, control_env.positions)
+            assert torch.equal(vtc_env.meters, control_env.meters)
+            assert torch.equal(vtc_env.dones, control_env.dones)
+            assert torch.equal(vtc_env.step_counts, control_env.step_counts)
+            assert vtc_env.global_tick == control_env.global_tick
+            assert vtc_env.time_of_day == control_env.time_of_day
             energy_idx = control_env.meter_name_to_index["energy"]
-            control_env.meters[:, energy_idx] = 0.5
-            vtc_env.meters[:, energy_idx] = 0.5
+            assert (control_env.meters[:, energy_idx] == 0.5).all()
 
             actions = torch.full((control_env.num_agents,), control_env.action_ids["REST"], dtype=torch.long, device=control_env.device)
             assert torch.equal(control_env.get_action_masks(), vtc_env.get_action_masks())
 
-            _, control_rewards, control_dones, _ = control_env.step(actions)
-            _, vtc_rewards, vtc_dones, _ = vtc_env.step(actions)
+            result = control_step(actions)
+            control_rewards, control_dones = result.rewards, result.dones
+            result = vtc_step(actions)
+            vtc_rewards, vtc_dones = result.rewards, result.dones
 
             energy_delta = vtc_env.meters[:, energy_idx] - control_env.meters[:, energy_idx]
             assert torch.allclose(energy_delta, torch.full_like(energy_delta, 0.13), atol=1e-6), level_name
@@ -475,18 +466,18 @@ class TestVectorizedHamletEnvStep:
             level_name="L3_temporal_mechanics",
             overrides=None,
         )
-        env.reset()
+        _, step = start_manual_episode(env)
 
         wait_action_idx = env.action_ids["WAIT"]
         actions = torch.tensor([wait_action_idx], device=env.device)
-        env.step(actions)
+        step(actions)
         assert env.time_of_day == 1
 
         # time_of_day is derived from global_tick (token-obs unit 2c) — there is no
         # second counter left to seed independently, so wraparound is driven by
         # stepping global_tick to a full day, not by assigning time_of_day directly.
         for _ in range(23):
-            env.step(actions)
+            step(actions)
         assert env.global_tick == 24
         assert env.time_of_day == 0
 
@@ -495,24 +486,25 @@ class TestVectorizedHamletEnvStep:
             overrides={"training_loop": {"max_steps_per_episode": 5}},
         )
         env.agent_lifespan = 5
-        env.reset()
+        _, step = start_manual_episode(env)
 
         wait_action_idx = env.action_ids["WAIT"]
         actions = torch.tensor([wait_action_idx], device=env.device)
         for _ in range(4):
-            _, _, dones, _ = env.step(actions)
+            dones = step(actions).dones
             assert not dones[0]
 
-        _, rewards, dones, _ = env.step(actions)
+        result = step(actions)
+        rewards, dones = result.rewards, result.dones
         assert dones[0]
         assert rewards[0].item() >= 1.0
 
     def test_step_info_contains_metadata(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=2)
-        env.reset()
+        _, step = start_manual_episode(env)
 
         actions = torch.full((2,), 5, device=env.device, dtype=torch.long)
-        _, _, _, info = env.step(actions)
+        info = step(actions).info
 
         assert set(info.keys()) >= {"step_counts", "positions", "successful_interactions"}
         assert isinstance(info["step_counts"], torch.Tensor)
@@ -522,10 +514,10 @@ class TestVectorizedHamletEnvStep:
     def test_step_info_contains_reward_components(self, cpu_env_factory):
         """Test that info dict contains reward_components and intrinsic_weight."""
         env = cpu_env_factory(num_agents=2)
-        env.reset()
+        _, step = start_manual_episode(env)
 
         actions = torch.full((2,), 5, device=env.device, dtype=torch.long)
-        _, _, _, info = env.step(actions)
+        info = step(actions).info
 
         # Verify reward_components is present and is a dict
         assert "reward_components" in info
@@ -560,7 +552,7 @@ class TestVFSWriteBackLoudness:
 
     def test_commit_vtc_transition_state_raises_on_unknown_id(self, cpu_env_factory):
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         state = VTCTransitionState(
             vfs_state={"__definitely_not_a_registered_variable__": torch.zeros(env.num_agents)},
@@ -574,7 +566,7 @@ class TestVFSWriteBackLoudness:
 
     def test_global_profile_write_back_raises_on_unknown_id(self, custom_env_builder, monkeypatch):
         env = custom_env_builder()
-        env.reset()
+        _, step = start_manual_episode(env)
 
         profile = CompiledGlobalProfile(
             variables=[
@@ -607,11 +599,11 @@ class TestVFSWriteBackLoudness:
         )
 
         with pytest.raises(KeyError, match=r"__unknown_global_expr__.*Write source: global_profile expression evaluation"):
-            env.step(torch.zeros(env.num_agents, dtype=torch.long))
+            step(torch.full((env.num_agents,), env.action_ids["WAIT"], dtype=torch.long, device=env.device))
 
     def test_agent_profile_write_back_raises_on_unknown_id(self, custom_env_builder, monkeypatch):
         env = custom_env_builder()
-        env.reset()
+        _, step = start_manual_episode(env)
 
         agent_profile = CompiledGlobalProfile(
             variables=[
@@ -644,7 +636,41 @@ class TestVFSWriteBackLoudness:
         )
 
         with pytest.raises(KeyError, match=r"__unknown_agent_expr__.*Write source: agent_profile expression evaluation"):
-            env.step(torch.zeros(env.num_agents, dtype=torch.long))
+            step(torch.full((env.num_agents,), env.action_ids["WAIT"], dtype=torch.long, device=env.device))
+
+
+@pytest.fixture
+def reward_parent(tmp_path, test_config_pack_path):
+    def build(num_agents: int, energy: float = 1.0):
+        pack = tmp_path / f"reward-{num_agents}-{energy}"
+        shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
+        level = pack / "levels/L0_test"
+        training = yaml.safe_load((level / "training.yaml").read_text())
+        training["training"]["population"]["size"] = num_agents
+        (level / "training.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
+        drive = yaml.safe_load((level / "drive.yaml").read_text())
+        drive["drive"]["intrinsic"] = {"strategy": "none", "base_weight": 0.0, "apply_modifiers": []}
+        (level / "drive.yaml").write_text(yaml.safe_dump(drive, sort_keys=False))
+        _set_initial_energy(level, energy)
+        worlds = tuple(f"reward-world-{index}" for index in range(num_agents))
+        parent = build_authored_parent(pack, worlds, level_name="L0_test")
+        parent.enter()
+        return parent
+
+    return build
+
+
+def _set_initial_energy(level: Path, energy: float) -> None:
+    path = level / "bars.yaml"
+    bars = yaml.safe_load(path.read_text())
+    next(meter for meter in bars["bars"]["meters"] if meter["name"] == "energy")["initial"] = energy
+    path.write_text(yaml.safe_dump(bars, sort_keys=False))
+
+
+def _step_wait(parent):
+    schedule = [("WAIT",) * parent.env.num_agents]
+    with controlled_action_schedule(parent.runtime, parent.env, schedule):
+        return parent.population.step_population(parent.env)
 
 
 class TestVectorizedHamletEnvGoldenTick:
@@ -672,10 +698,10 @@ class TestVectorizedHamletEnvGoldenTick:
         assert env._reward_calculator is not None
         assert env.vtc_transition_runner is not None
 
-    def test_golden_tick_delegates_through_components(self, cpu_env_factory, monkeypatch):
+    def test_golden_tick_delegates_through_components(self, reward_parent, monkeypatch):
         """A single env.step invokes the named delegation chain in order."""
-        env = cpu_env_factory(num_agents=2)
-        env.reset()
+        parent = reward_parent(2)
+        env = parent.env
 
         invocation_log: list[str] = []
 
@@ -697,14 +723,14 @@ class TestVectorizedHamletEnvGoldenTick:
 
         real_rewards = env._reward_calculator._calculate_shaped_rewards
 
-        def spy_rewards(*, active_on_entry):
+        def spy_rewards(**kwargs):
             invocation_log.append("reward_calculator._calculate_shaped_rewards")
-            return real_rewards(active_on_entry=active_on_entry)
+            return real_rewards(**kwargs)
 
         monkeypatch.setattr(env._reward_calculator, "_calculate_shaped_rewards", spy_rewards)
 
-        actions = torch.zeros(2, dtype=torch.long, device=env.device)
-        obs, rewards, dones, info = env.step(actions)
+        result = _step_wait(parent)
+        obs, rewards, dones, info = result.observations, result.rewards, result.dones, result.info
 
         # Delegation contract: action executor runs first, then at least one
         # VTC phase batch, then reward calculation. Order matters for the
@@ -726,7 +752,7 @@ class TestVectorizedHamletEnvGoldenTick:
     def test_get_action_masks_flows_through_builder(self, cpu_env_factory, monkeypatch):
         """env.get_action_masks must reach the extracted ActionMaskBuilder."""
         env = cpu_env_factory(num_agents=2)
-        env.reset()
+        start_manual_episode(env)
 
         invoked = {"flag": False}
         real_build = env.action_mask_builder.build
@@ -750,7 +776,7 @@ class TestExecuteActions:
         """Should update agent positions for movement actions."""
 
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         # Place agent away from borders so the UP action can't clamp back into the
         # same cell, which previously made this test randomly fail when the
@@ -770,7 +796,7 @@ class TestExecuteActions:
     def test_execute_actions_wait_preserves_position(self, cpu_env_factory):
         """Should not change position for WAIT action."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         initial_position = env.positions[0].clone()
 
@@ -785,7 +811,7 @@ class TestExecuteActions:
     def test_execute_actions_interact_preserves_position(self, cpu_env_factory):
         """Should not change position for INTERACT action."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         initial_position = env.positions[0].clone()
 
@@ -801,7 +827,7 @@ class TestExecuteActions:
     def test_execute_actions_returns_interaction_dict(self, cpu_env_factory):
         """Should return dict mapping agent indices to affordance names for successful interactions."""
         env = cpu_env_factory(num_agents=2)
-        env.reset()
+        start_manual_episode(env)
 
         actions = torch.tensor([4, 5], device=env.device)  # INTERACT, WAIT
         result = env._execute_actions(actions)
@@ -814,19 +840,19 @@ class TestGetActionMasks:
 
     def test_get_action_masks_returns_tensor(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=2)
-        env.reset()
+        start_manual_episode(env)
         masks = env.get_action_masks()
         assert masks.dtype == torch.bool
 
     def test_get_action_masks_correct_shape(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=3)
-        env.reset()
+        start_manual_episode(env)
         masks = env.get_action_masks()
         assert masks.shape == (3, env.action_dim)
 
     def test_get_action_masks_some_actions_available(self, cpu_env_factory):
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
         masks = env.get_action_masks()
         assert torch.any(masks)
         assert masks.shape == (1, env.action_dim)
@@ -835,7 +861,7 @@ class TestGetActionMasks:
         env = custom_env_builder(
             overrides={"environment": {"enable_temporal_mechanics": True}},
         )
-        env.reset()
+        start_manual_episode(env)
 
         bar_pos = env.affordances.get("Bar")
         if bar_pos is None:
@@ -857,7 +883,7 @@ class TestGetActionMasks:
             overrides={"enabled_actions": {"custom": ["INTERACT", "WAIT"]}},
             num_agents=2,
         )
-        env.reset()
+        start_manual_episode(env)
 
         masks = env.get_action_masks()
         disabled_ids = [action.id for action in env.action_space.get_disabled_actions()]
@@ -883,7 +909,7 @@ class TestHandleInteractions:
     def test_handle_interactions_legacy_when_temporal_disabled(self, cpu_env_factory):
         """Should use legacy instant interactions when temporal mechanics disabled."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         # Create interact mask
         interact_mask = torch.tensor([True])
@@ -895,7 +921,7 @@ class TestHandleInteractions:
     def test_handle_interactions_multi_tick_when_temporal_enabled(self, custom_env_builder):
         """Should use multi-tick interactions when temporal mechanics enabled."""
         env = custom_env_builder(overrides={"environment": {"enable_temporal_mechanics": True}})
-        env.reset()
+        start_manual_episode(env)
 
         # Multi-tick mode should initialize progress tracking
         assert hasattr(env, "interaction_progress")
@@ -986,7 +1012,7 @@ class TestHandleInteractions:
     def test_handle_interactions_returns_empty_when_no_interact(self, cpu_env_factory):
         """Should return empty dict when no agents interact."""
         env = cpu_env_factory(num_agents=2)
-        env.reset()
+        start_manual_episode(env)
 
         # No agents interacting
         interact_mask = torch.tensor([False, False])
@@ -998,47 +1024,27 @@ class TestHandleInteractions:
 class TestCalculateShapedRewards:
     """Test VectorizedHamletEnv._calculate_shaped_rewards()."""
 
-    def test_calculate_shaped_rewards_returns_tensor(self, cpu_env_factory):
-        """Should return rewards tensor."""
-        env = cpu_env_factory(num_agents=2)
-        env.reset()
-
-        rewards = env._calculate_shaped_rewards(active_on_entry=~env.dones)
-
+    def test_calculate_shaped_rewards_returns_tensor(self, reward_parent):
+        rewards = _step_wait(reward_parent(2)).rewards
         assert isinstance(rewards, torch.Tensor)
         assert rewards.shape == (2,)
 
-    def test_calculate_shaped_rewards_uses_meter_values(self, cpu_env_factory):
-        """Should calculate rewards based on current meter values."""
-        env = cpu_env_factory()
-        env.reset()
+    def test_calculate_shaped_rewards_uses_meter_values(self, reward_parent):
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(17)
+            high = _step_wait(reward_parent(1, energy=1.0))
+            torch.manual_seed(17)
+            low = _step_wait(reward_parent(1, energy=0.1))
+        assert high.rewards.item() > low.rewards.item()
 
-        # Get initial reward
-        initial_reward = env._calculate_shaped_rewards(active_on_entry=~env.dones)
-
-        # Modify meters (reduce energy)
-        energy_idx = next(m.index for m in env.level.meter_metadata.meters if m.name == "energy")
-        env.meters[0, energy_idx] = 0.1
-
-        # Reward should change
-        new_reward = env._calculate_shaped_rewards(active_on_entry=~env.dones)
-        # Rewards are based on meter states, so they should differ
-        assert initial_reward.item() != new_reward.item()
-
-    def test_calculate_shaped_rewards_returns_finite_values(self, cpu_env_factory):
-        """Should return finite reward values (no NaN or inf)."""
-        env = cpu_env_factory(num_agents=3)
-        env.reset()
-
-        rewards = env._calculate_shaped_rewards(active_on_entry=~env.dones)
-
-        assert torch.all(torch.isfinite(rewards)).item()
+    def test_calculate_shaped_rewards_returns_finite_values(self, reward_parent):
+        assert torch.isfinite(_step_wait(reward_parent(3)).rewards).all()
 
 
 class TestCustomActionExecution:
     """Test custom actions after VTC owns action meter effects."""
 
-    def test_execute_actions_does_not_apply_legacy_runtime_costs_or_effects(self, compile_universe, cpu_device):
+    def test_execute_actions_does_not_apply_legacy_runtime_costs_or_effects(self, compile_universe, cpu_device, env_factory):
         universe = compile_universe(Path("configs/default_curriculum"), primary_level="L0_0_minimal")
         universe = _with_runtime_action_surface(
             universe,
@@ -1048,13 +1054,8 @@ class TestCustomActionExecution:
             effects={"energy": 0.2},
             writes=(),
         )
-        env = vectorized_env_module.VectorizedHamletEnv.from_universe(
-            universe,
-            level_name="L0_0_minimal",
-            num_agents=2,
-            device=cpu_device,
-        )
-        env.reset()
+        env = env_factory(universe=universe, level_name="L0_0_minimal", num_agents=2, device_override=cpu_device)
+        start_manual_episode(env)
         env.meters.fill_(0.5)
 
         before = env.meters.clone()
@@ -1066,7 +1067,7 @@ class TestCustomActionExecution:
     def test_action_id_lookup_returns_int_or_none(self, cpu_env_factory):
         """action_ids lookup returns int for valid actions, None otherwise."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         rest_idx = env.action_ids.get("REST")
         assert rest_idx is None or isinstance(rest_idx, int)
@@ -1086,7 +1087,7 @@ class TestGetAffordancePositions:
     def test_get_affordance_positions_returns_dict(self, cpu_env_factory):
         """Should return dict with positions, ordering, and position_dim."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         positions = env.get_affordance_positions()
 
@@ -1098,7 +1099,7 @@ class TestGetAffordancePositions:
     def test_get_affordance_positions_has_correct_position_dim(self, cpu_env_factory):
         """Should include position_dim matching substrate."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         checkpoint_data = env.get_affordance_positions()
 
@@ -1108,7 +1109,7 @@ class TestGetAffordancePositions:
     def test_get_affordance_positions_includes_all_affordances(self, cpu_env_factory):
         """Should include all affordances in positions dict."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         checkpoint_data = env.get_affordance_positions()
 
@@ -1118,7 +1119,7 @@ class TestGetAffordancePositions:
     def test_get_affordance_positions_converts_to_lists(self, cpu_env_factory):
         """Should convert tensor positions to lists."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         checkpoint_data = env.get_affordance_positions()
 
@@ -1128,7 +1129,7 @@ class TestGetAffordancePositions:
 
     def test_get_affordance_positions_uses_exact_deployed_subset(self, cpu_env_factory):
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
         deployed_name = next(iter(env.affordances))
         env.affordances = {deployed_name: env.affordances[deployed_name]}
 
@@ -1139,7 +1140,7 @@ class TestGetAffordancePositions:
         env.validate_affordance_positions(checkpoint_data)
 
     def test_get_affordance_positions_preserves_continuous_coordinates(self, continuous1d_env):
-        continuous1d_env.reset()
+        start_manual_episode(continuous1d_env)
         deployed_name = next(iter(continuous1d_env.affordances))
         continuous1d_env.affordances[deployed_name] = torch.tensor([3.25], device=continuous1d_env.device)
 
@@ -1155,7 +1156,7 @@ class TestSetAffordancePositions:
     def test_set_affordance_positions_updates_affordances(self, cpu_env_factory):
         """Should update affordance positions from checkpoint data."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         # Get current positions
         original_checkpoint = env.get_affordance_positions()
@@ -1173,7 +1174,7 @@ class TestSetAffordancePositions:
     def test_set_affordance_positions_validates_position_dim(self, cpu_env_factory):
         """Should validate position_dim matches substrate."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         # Create invalid checkpoint with wrong position_dim
         invalid_checkpoint = {
@@ -1187,7 +1188,7 @@ class TestSetAffordancePositions:
 
     def test_validate_affordance_positions_requires_exact_layout_keys(self, cpu_env_factory):
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
         checkpoint = env.get_affordance_positions()
 
         missing = deepcopy(checkpoint)
@@ -1202,7 +1203,7 @@ class TestSetAffordancePositions:
 
     def test_validate_affordance_positions_requires_exact_affordance_identity(self, cpu_env_factory):
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
         checkpoint = env.get_affordance_positions()
         assert len(checkpoint["ordering"]) >= 2
 
@@ -1239,7 +1240,7 @@ class TestSetAffordancePositions:
     )
     def test_validate_affordance_positions_rejects_malformed_coordinates(self, cpu_env_factory, position, error_match):
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
         checkpoint = env.get_affordance_positions()
         checkpoint["positions"][checkpoint["ordering"][0]] = position
 
@@ -1248,7 +1249,7 @@ class TestSetAffordancePositions:
 
     def test_bad_late_position_causes_zero_state_mutation(self, cpu_env_factory):
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
         checkpoint = env.get_affordance_positions()
         ordering = checkpoint["ordering"]
         assert len(ordering) >= 2
@@ -1278,7 +1279,7 @@ class TestRandomizeAffordancePositions:
     def test_randomize_affordance_positions_changes_positions(self, cpu_env_factory):
         """Should change affordance positions."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         # Get current positions
         original_positions = env.get_affordance_positions()
@@ -1296,7 +1297,7 @@ class TestRandomizeAffordancePositions:
     def test_randomize_affordance_positions_maintains_affordance_count(self, cpu_env_factory):
         """Should keep same number of affordances."""
         env = cpu_env_factory()
-        env.reset()
+        start_manual_episode(env)
 
         original_count = len(env.affordances)
 
@@ -1308,7 +1309,7 @@ class TestRandomizeAffordancePositions:
         """Should keep all positions within grid bounds."""
         env = cpu_env_factory()
         bounds = torch.tensor((env.substrate.width, env.substrate.height), device=env.device)
-        env.reset()
+        start_manual_episode(env)
 
         env.randomize_affordance_positions()
 
@@ -1336,7 +1337,7 @@ class TestRandomizeAffordancePositions:
         training_path.write_text(yaml.safe_dump(training_data, sort_keys=False))
 
         env = env_factory(config_dir=target, num_agents=1, device_override=cpu_device)
-        env.reset()
+        start_manual_episode(env)
 
         assert env.randomize_affordances is False
         initial_positions = {name: pos.clone() for name, pos in env.affordances.items()}

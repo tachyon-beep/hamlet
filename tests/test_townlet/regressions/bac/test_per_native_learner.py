@@ -2,8 +2,8 @@
 
 The high-alpha1 case qualifies C01 only after its real first update succeeds.
 Compiler admission, reward bounds and liveness are explicit prerequisites; an
-earlier failure is not evidence of the replay normalization defect. This uses
-the shipped global-NumPy/physical-index learner adapter, not captured replay.
+earlier failure is not evidence of the replay normalization defect. The fixture
+exercises the authored prioritized learner with captured successor masks.
 """
 
 from __future__ import annotations
@@ -21,13 +21,11 @@ import pytest
 import torch
 import yaml
 
-from townlet.config.brain_config import apply_training_overrides
-from townlet.curriculum.factory import build_curriculum
-from townlet.demo.runner import DemoRunner
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_compiled_parent
 from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
+from townlet.universe.compiler import UniverseCompiler
 
 CPU = torch.device("cpu")
 LEVEL = "L1_full_observability"
@@ -213,58 +211,33 @@ def test_public_learner_two_finite_priority_updates(
         np.random.seed(731)
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(731)
-            with DemoRunner(
-                config_dir=pack,
-                db_path=tmp_path / "learner.db",
-                checkpoint_dir=tmp_path / "checkpoints",
-                max_episodes=1,
-                level_name=LEVEL,
-            ) as runner:
-                training = runner.training_config
-                loop = training.training_loop
-                brain = apply_training_overrides(runner.brain_config, training)
-                assert brain.architecture.type == "feedforward" and brain.replay.prioritized
-                assert brain.replay.capacity == training.replay_buffer.capacity == 2
-                assert training.replay_buffer.batch_size == training.replay_buffer.min_size == 2
-                assert brain.replay.priority_alpha == alpha and brain.replay.priority_beta == 1.0
-                assert brain.replay.priority_beta_annealing is False
-                assert runner.brain_config.q_learning.gamma == training.q_learning.gamma == brain.q_learning.gamma == 0.0
-                assert brain.loss.type == "huber" and brain.loss.huber_delta == 0.25
-                assert brain.optimizer.learning_rate == 0.0001
-                assert loop.max_grad_norm == 10.0 and loop.train_frequency == loop.sequence_length == 1
-                assert loop.max_steps_per_episode == 20
-                _report(
-                    record_property,
-                    "admitted_config",
-                    {"brain": brain.model_dump(mode="json"), "training": training.model_dump(mode="json")},
-                )
-                env = VectorizedHamletEnv.from_universe(runner.compiled, level_name=runner.level_name, num_agents=2, device=CPU)
-                curriculum = build_curriculum(training, max_steps_per_episode=loop.max_steps_per_episode, device=CPU)
-                curriculum.initialize_population(2)
-                exploration = EpsilonGreedyExploration(epsilon=0.5, epsilon_decay=0.99, epsilon_min=0.1)
-                population = VectorizedPopulation(
-                    env=env,
-                    curriculum=curriculum,
-                    exploration=exploration,
-                    agent_ids=["agent_0", "agent_1"],
-                    device=CPU,
-                    obs_dim=env.observation_dim,
-                    brain_config=brain,
-                    train_frequency=loop.train_frequency,
-                    batch_size=training.replay_buffer.batch_size,
-                    sequence_length=loop.sequence_length,
-                    max_grad_norm=loop.max_grad_norm,
-                    action_dim=env.action_dim,
-                    max_episodes=1,
-                    max_steps_per_episode=loop.max_steps_per_episode,
-                )
-                runner.env, runner.curriculum, runner.exploration, runner.population = env, curriculum, exploration, population
-                assert isinstance(population.replay_buffer, PrioritizedReplayBuffer) and population.use_per and not population.is_recurrent
-                assert isinstance(population.optimizer, torch.optim.Adam)
-                assert population.gamma == 0.0 and population.loss_delta == 0.25
-                assert population.training_step_counter == 0 and not population.optimizer.state_dict()["state"]
-                population.reset()
-                for tick in (1, 2):
-                    _observe_update(population, env, tick=tick, base=base, alpha=alpha, record_property=record_property)
+            compiled = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+            parent = build_compiled_parent(compiled, ("first", "second"))
+            training = compiled.effective_run.training
+            loop = training.training_loop
+            brain = compiled.effective_run.effective_brain
+            assert brain.architecture.type == "feedforward" and brain.replay.prioritized
+            assert brain.replay.capacity == training.replay_buffer.capacity == 2
+            assert training.replay_buffer.batch_size == training.replay_buffer.min_size == 2
+            assert brain.replay.priority_alpha == alpha and brain.replay.priority_beta == 1.0
+            assert brain.replay.priority_beta_annealing is False
+            assert training.q_learning.gamma == brain.q_learning.gamma == 0.0
+            assert brain.loss.type == "huber" and brain.loss.huber_delta == 0.25
+            assert brain.optimizer.learning_rate == 0.0001
+            assert loop.max_grad_norm == 10.0 and loop.train_frequency == loop.sequence_length == 1
+            assert loop.max_steps_per_episode == 20
+            _report(
+                record_property,
+                "admitted_config",
+                {"brain": brain.model_dump(mode="json"), "training": training.model_dump(mode="json")},
+            )
+            env, population = parent.env, parent.population
+            assert isinstance(population.replay_buffer, PrioritizedReplayBuffer) and population.use_per and not population.is_recurrent
+            assert isinstance(population.optimizer, torch.optim.Adam)
+            assert population.gamma == 0.0 and population.loss_delta == 0.25
+            assert population.training_step_counter == 0 and not population.optimizer.state_dict()["state"]
+            parent.enter()
+            for tick in (1, 2):
+                _observe_update(population, env, tick=tick, base=base, alpha=alpha, record_property=record_property)
     finally:
         np.random.set_state(numpy_state)

@@ -1111,6 +1111,15 @@ class ExplorationRuntime:
         self._bank_call("quarantine_episode", accepted=accepted, reason=reason)
 
     @_runtime_operation
+    def reset_learning_for_transfer(self, *, boundary: Any) -> int:
+        from townlet.environment.vectorized_env import TokenTransferBoundary
+
+        if type(boundary) is not TokenTransferBoundary:
+            raise ValueError("token transfer requires its destination environment boundary")
+        boundary.validate(role="exploration", owner=self)
+        return int(self._bank_call("reset_learning_for_transfer", boundary=boundary))
+
+    @_runtime_operation
     def snapshot_world(self, *, world_id: str) -> dict[str, Any]:
         result = self._bank_call("snapshot_world", world_id=world_id)
         if not isinstance(result, dict) or any(not isinstance(key, str) for key in result):

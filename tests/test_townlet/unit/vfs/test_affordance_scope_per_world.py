@@ -21,11 +21,14 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.regressions.fixtures.episode_lanes import include_end_lane_action
 from tests.test_townlet.unit.vfs.test_vtc_affordance_occupancy import _affordance_action, _write
 from townlet.determinism import seed_all
 from townlet.effects.context import ExecutionContext
@@ -98,6 +101,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
         ],
     }
     _edit(pack / "actions.yaml", lambda a: a["actions"]["custom_actions"].append(claim))
+    include_end_lane_action(pack)
     # Wear grows by its world's pressure (a global read, refused before S1-per-world
     # affordance state) and by one where its world's bed is claimed.
     rule = {
@@ -126,19 +130,29 @@ def _action(env, name: str) -> int:
 PRESSURE = torch.tensor([0.5, 1.0, 1.5, 2.0])
 
 
+def _first_pressure_step(env, advance, actions):
+    execute = env._action_executor._execute_actions
+
+    def publish_pressure(decisions):
+        env.vfs_registry.set("pressure", PRESSURE.clone(), writer="engine")
+        return execute(decisions)
+
+    with patch.object(env._action_executor, "_execute_actions", publish_pressure):
+        return advance(actions)
+
+
 def _run(universe, world0_claims: bool, steps: int = 3) -> tuple[Any, list[dict[str, torch.Tensor]]]:
     seed_all(7)
-    env = universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
+    env, advance = start_vector_action_episode(universe, level=LEVEL, worlds=tuple(f"room-{i}" for i in range(N)))
     seed_all(7)
-    env.reset()
-    env.vfs_registry.set("pressure", PRESSURE.clone(), writer="engine")
     wait, claim = _action(env, "WAIT"), _action(env, "CLAIM_SLEEP")
     trace = []
     for step in range(steps):
         actions = torch.full((N,), wait, dtype=torch.long)
         if world0_claims and step == 0:
             actions[0] = claim
-        obs, rewards, _, _ = env.step(actions)
+        result = _first_pressure_step(env, advance, actions) if step == 0 else advance(actions)
+        obs, rewards = result.observations, result.rewards
         trace.append(
             {
                 "obs": obs.clone(),
@@ -173,14 +187,15 @@ def test_world0s_claim_and_wear_leave_every_other_world_bitwise_identical(univer
 
 
 def test_a_done_worlds_affordance_state_is_frozen(universe) -> None:
-    env = universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    env.reset()
-    env.vfs_registry.set("pressure", PRESSURE.clone(), writer="engine")
-    env.dones[2] = True
-    env.step(torch.full((N,), _action(env, "WAIT"), dtype=torch.long))
+    env, advance = start_vector_action_episode(universe, level=LEVEL, worlds=tuple(f"room-{i}" for i in range(N)))
+    wait = _action(env, "WAIT")
+    first = _first_pressure_step(env, advance, torch.tensor([wait, wait, _action(env, "END_LANE"), wait]))
+    assert first.dones.tolist() == [False, False, True, False]
+    before = env.vfs_registry.get("wear", reader="engine").clone()
+    advance(torch.full((N,), wait, dtype=torch.long))
     wear = env.vfs_registry.get("wear", reader="engine")
-    assert bool((wear[2] == 0.0).all())
-    assert torch.allclose(wear[3], torch.full((4,), 2.0))
+    assert torch.equal(wear[2], before[2])
+    torch.testing.assert_close(wear[3] - before[3], torch.full((4,), 2.0))
 
 
 # --- the transition-rule compile and runtime ------------------------------------------------

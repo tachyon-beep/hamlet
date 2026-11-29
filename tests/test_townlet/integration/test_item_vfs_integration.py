@@ -4,7 +4,7 @@ from pathlib import Path
 
 import torch
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import item_capacity
 
@@ -38,12 +38,7 @@ def test_item_vfs_profile_driven_end_to_end():
     assert [variable.name for variable in currency_profile.variables] == ["condition"]
 
     # Create environment
-    env = VectorizedHamletEnv(
-        universe=compiled,
-        level_name="L0_smoke",
-        num_agents=4,
-        device=torch.device("cpu"),
-    )
+    env = create_world_environment(compiled, level="L0_smoke", worlds=tuple(f"item-world-{i}" for i in range(4)), device="cpu")
 
     # Verify: Item VFS storage allocated
     assert env.vfs_registry.item_vfs is not None, "Item VFS storage not allocated"
@@ -80,7 +75,7 @@ def test_item_vfs_profile_driven_end_to_end():
     assert env.vfs_registry.item_vfs.shape[1] == 2, f"Expected 2 variables per item, got {env.vfs_registry.item_vfs.shape[1]}"
 
     # Exercise: Spawn item and observe VFS
-    env.reset()
+    start_manual_episode(env)
 
     # Spawn apple (food profile with freshness=100.0)
     apple = env.item_manager.spawn_item(0, "apple", position=(2, 2), current_tick=0)
@@ -103,14 +98,9 @@ def test_item_spawn_with_initial_state():
     compiled = compiler.compile(config_dir, primary_level="L0_smoke", use_cache=False)
 
     # Create environment
-    env = VectorizedHamletEnv(
-        universe=compiled,
-        level_name="L0_smoke",
-        num_agents=1,
-        device=torch.device("cpu"),
-    )
+    env = create_world_environment(compiled, level="L0_smoke", worlds=("item-world",), device="cpu")
 
-    env.reset()
+    start_manual_episode(env)
 
     # Exercise: Spawn apple with custom initial_state
     custom_freshness = 75.5
@@ -154,23 +144,19 @@ def test_item_vfs_in_observations():
     compiled = compiler.compile(config_dir, primary_level="L0_smoke", use_cache=False)
 
     # Create environment
-    env = VectorizedHamletEnv(
-        universe=compiled,
-        level_name="L0_smoke",
-        num_agents=1,
-        device=torch.device("cpu"),
-    )
+    env = create_world_environment(compiled, level="L0_smoke", worlds=("item-world",), device="cpu")
 
-    obs = env.reset()
+    obs, step = start_manual_episode(env)
 
     # Get initial observation (no items held)
     initial_obs_dim = obs.shape[1]
 
     # Spawn apple and pick it up
-    env.item_manager.spawn_item(0, "apple", position=(0, 0), current_tick=0)
-    env.positions[0] = torch.tensor([0, 0], dtype=torch.long)
+    position = tuple(env.positions[0].tolist())
+    apple = env.item_manager.spawn_item(0, "apple", position=position, current_tick=env.global_tick)
+    assert apple is not None
     get_action = env.action_space.get_action_by_name("GET")
-    obs, _, _, _ = env.step(torch.tensor([get_action.id]))
+    obs = step(torch.tensor([get_action.id])).observations
 
     # Verify: Agent now has apple in inventory
     assert env.item_inventory.count_items(0) == 1, "Apple not in inventory"
@@ -199,14 +185,9 @@ def test_item_profile_switch_updates_vfs_layout():
     compiler = UniverseCompiler()
     compiled = compiler.compile(config_dir, primary_level="L0_smoke", use_cache=False)
 
-    env = VectorizedHamletEnv(
-        universe=compiled,
-        level_name="L0_smoke",
-        num_agents=1,
-        device=torch.device("cpu"),
-    )
+    env = create_world_environment(compiled, level="L0_smoke", worlds=("item-world",), device="cpu")
 
-    env.reset()
+    start_manual_episode(env)
 
     # Exercise: Spawn apple (food profile)
     apple = env.item_manager.spawn_item(0, "apple", position=(2, 2), current_tick=0)

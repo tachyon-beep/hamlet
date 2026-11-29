@@ -242,7 +242,7 @@ class TestSerializationFormatVersion5:
 
         # Create new buffer and restore
         buffer2 = ReplayBuffer(capacity=10, device=CPU)
-        buffer2.load_from_serialized(state)
+        buffer2.load_from_serialized(state, lineage=None)
 
         assert buffer2.size == 5
         assert buffer2.historical_archives == ()
@@ -275,7 +275,7 @@ class TestUnsupportedFormatRejection:
         }
 
         with pytest.raises(ValueError, match=r"^Cannot load replay buffer checkpoint with format_version 2$"):
-            buffer.load_from_serialized(old_format)
+            buffer.load_from_serialized(old_format, lineage=None)
 
     def test_load_format_version_1_raises_error(self):
         """Loading format_version 1 should raise ValueError."""
@@ -295,7 +295,7 @@ class TestUnsupportedFormatRejection:
         }
 
         with pytest.raises(ValueError, match=r"^Cannot load replay buffer checkpoint with format_version 1$"):
-            buffer.load_from_serialized(legacy_format)
+            buffer.load_from_serialized(legacy_format, lineage=None)
 
     def test_load_missing_format_version_raises_error(self):
         """Loading state without format_version should raise ValueError."""
@@ -314,13 +314,13 @@ class TestUnsupportedFormatRejection:
         }
 
         with pytest.raises(ValueError, match=r"^Cannot load replay buffer checkpoint with format_version None$"):
-            buffer.load_from_serialized(old_format)
+            buffer.load_from_serialized(old_format, lineage=None)
 
     def test_load_unknown_future_format_version_raises_error(self):
         buffer = ReplayBuffer(capacity=10, device=CPU)
 
         with pytest.raises(ValueError, match=r"^Cannot load replay buffer checkpoint with format_version 6$"):
-            buffer.load_from_serialized({"format_version": 6})
+            buffer.load_from_serialized({"format_version": 6}, lineage=None)
 
 
 class TestClearAndStatsWithComponents:

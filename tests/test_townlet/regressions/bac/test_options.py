@@ -47,7 +47,7 @@ def training():
     return load_training_v2_config(PACK / "levels" / LEVEL)
 
 
-def test_old_options_remain_accepted():
+def test_default_options_and_authored_overrides_record_their_origins():
     options, resolve = api()
     t = training()
     resolved = resolve(t.bac_options, training=t)
@@ -60,7 +60,8 @@ def test_old_options_remain_accepted():
     assert resolved.options.evaluation.seed == 42
     assert resolved.options.checkpoint.save_initial is False
     assert resolved.options.checkpoint.save_final is True
-    assert all(entry.origin.startswith("bac-options-v1") for entry in resolved.provenance)
+    assert resolved.schema_version == "bac-options-v2"
+    assert all(entry.origin == resolved.schema_version for entry in resolved.provenance)
     explicit = resolve(options.model_validate({"rnd": {"max_updates_per_tick": 3}}), training=t)
     assert explicit.options.rnd.max_updates_per_tick == 3
     assert explicit.options.rnd.max_pending_rows == 32

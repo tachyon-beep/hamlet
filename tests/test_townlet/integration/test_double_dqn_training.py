@@ -14,9 +14,11 @@ import sqlite3
 import torch
 
 from tests.test_townlet.helpers.config_builder import mutate_brain_yaml, mutate_training_yaml
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 
 LEVEL_NAME = "L0_test"
+WORLDS = WorldRosterDeclaration(("learner",))
 
 
 class TestDoubleDoubleTraining:
@@ -28,6 +30,7 @@ class TestDoubleDoubleTraining:
 
         def modifier(data: dict) -> None:
             training = data["training"]
+            training["population"]["size"] = len(WORLDS.world_ids)
             training_loop = training["training_loop"]
 
             # Keep runs short for integration speed
@@ -82,6 +85,7 @@ class TestDoubleDoubleTraining:
         # Create runner
         runner = DemoRunner(
             config_dir=config_dir,
+            world_roster=WORLDS,
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=10,
@@ -98,9 +102,10 @@ class TestDoubleDoubleTraining:
         assert runner.current_episode == 10, "Should complete 10 episodes"
 
         # Verify: Replay buffer has transitions (indicates learning occurred)
-        assert runner.population.replay_buffer.size > 0, "Replay buffer should contain transitions"
+        assert runner.population.replay_buffer.retained_transitions > 0, "Replay buffer should contain transitions"
 
         # Verify: use_double_dqn flag is True
+        assert runner.population.training_step_counter > 0
         assert runner.population.use_double_dqn is True, "Population should have use_double_dqn=True"
 
         # Verify: Database has episode records
@@ -135,6 +140,7 @@ class TestDoubleDoubleTraining:
         # Create runner
         runner = DemoRunner(
             config_dir=config_dir,
+            world_roster=WORLDS,
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=10,
@@ -148,6 +154,7 @@ class TestDoubleDoubleTraining:
         assert runner.current_episode == 10, "Should complete 10 episodes"
 
         # Verify: use_double_dqn flag is False
+        assert runner.population.training_step_counter > 0
         assert runner.population.use_double_dqn is False, "Population should have use_double_dqn=False"
 
         # Verify: Database has episode records
@@ -171,6 +178,7 @@ class TestDoubleDoubleTraining:
         # Create config with 5 episodes to hit checkpoint interval
         def modifier(data: dict) -> None:
             training = data["training"]
+            training["population"]["size"] = len(WORLDS.world_ids)
             training_loop = training["training_loop"]
 
             training_loop["max_episodes"] = 5
@@ -200,6 +208,7 @@ class TestDoubleDoubleTraining:
         # Phase 1: Train and save checkpoint
         runner1 = DemoRunner(
             config_dir=config_dir,
+            world_roster=WORLDS,
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=5,
@@ -223,6 +232,7 @@ class TestDoubleDoubleTraining:
         # Phase 2: Load checkpoint and resume training
         runner2 = DemoRunner(
             config_dir=config_dir,
+            world_roster=WORLDS,
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=10,  # Train 5 more episodes

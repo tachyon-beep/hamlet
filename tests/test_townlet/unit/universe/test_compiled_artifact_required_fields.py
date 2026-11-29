@@ -151,8 +151,11 @@ def test_primary_level_products_exist_only_on_level_metadata(artifact_payload: d
     assert set(PRIMARY_LEVEL_PAYLOAD_FIELDS) <= set(artifact_payload["all_levels"]["L0_demo"])
 
 
-def test_scope_surface_cut_bumps_exact_artifact_schema() -> None:
-    assert COMPILED_SCHEMA_VERSION == "1.41"
+def test_roster_bound_effective_view_requires_current_artifact_schema(artifact_payload) -> None:
+    assert artifact_payload["compiled_schema_version"] == COMPILED_SCHEMA_VERSION == "1.42"
+    previous = dict(artifact_payload, compiled_schema_version="1.41")
+    with pytest.raises(ValueError, match=r"1\.41.*1\.42"):
+        CompiledUniverse.from_dict(previous)
 
 
 def test_compiled_artifact_requires_presentation(artifact_payload: dict[str, Any]) -> None:

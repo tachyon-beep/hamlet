@@ -16,6 +16,8 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
+from tests.test_townlet.regressions.fixtures.episode_lanes import start_pack_parent, step_named_actions
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 from townlet.vfs.registry import VariableRegistry
@@ -79,18 +81,18 @@ def _pack(tmp_path: Path, *, declarations: list[dict] = (), rules: list[dict] | 
 
 def _env(pack: Path, num_agents: int = 2):
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    env = universe.create_environment(num_agents=num_agents, level_name=LEVEL, device="cpu")
-    env.reset()
-    return env
+    return start_vector_action_episode(universe, level=LEVEL, worlds=tuple(f"global-{i}" for i in range(num_agents)))
 
 
-def _place_agent0_on_sleep(env) -> None:
+def _place_agent0_on_sleep(env, step) -> None:
     """Agent 0 stands on SLEEP; agent 1 stands on a cell no affordance occupies."""
     sleep = env.affordances["SLEEP"]
-    env.positions[0] = (sleep[0] if sleep.dim() > 1 else sleep).to(env.positions.dtype)
+    targets = env.positions.clone()
+    targets[0] = sleep[0] if sleep.dim() > 1 else sleep
     occupied = {tuple((p[0] if p.dim() > 1 else p).tolist()) for p in env.affordances.values()}
     free = next((x, y) for x in range(7, -1, -1) for y in range(7, -1, -1) if (x, y) not in occupied)
-    env.positions[1] = torch.tensor(free, dtype=env.positions.dtype)
+    targets[1] = torch.tensor(free, dtype=env.positions.dtype)
+    walk_to_positions(env, step, targets)
 
 
 def _action(env, name: str) -> int:
@@ -117,16 +119,18 @@ def _registry(env, var_id: str) -> list[float]:
 def test_agent0s_interaction_leaves_agent1s_world_unchanged_in_registry_observation_and_reward(tmp_path: Path) -> None:
     pack = _pack(tmp_path)
     torch.manual_seed(0)
-    interacting = _env(pack)
+    interacting, step_a = _env(pack)
     torch.manual_seed(0)
-    control = _env(pack)  # the same layout, where nobody interacts
-    for env in (interacting, control):
-        _place_agent0_on_sleep(env)
+    control, step_b = _env(pack)  # the same layout, where nobody interacts
+    for env, step in ((interacting, step_a), (control, step_b)):
+        _place_agent0_on_sleep(env, step)
     wait = _action(interacting, "WAIT")
 
-    obs, reward, _, info = interacting.step(torch.tensor([_action(interacting, "INTERACT"), wait]))
-    control_obs, control_reward, _, _ = control.step(torch.tensor([wait, wait]))
+    result = step_a(torch.tensor([_action(interacting, "INTERACT"), wait]))
+    obs, reward, info = result.observations, result.rewards, result.info
+    baseline = step_b(torch.tensor([wait, wait]))
 
+    control_obs, control_reward = baseline.observations, baseline.rewards
     assert info["successful_interactions"] == {0: "SLEEP"}
     # Registry: world 0 counted the visit; world 1 did not.
     assert _registry(interacting, "visits") == [1.0, 0.0]
@@ -142,12 +146,14 @@ def test_agent0s_interaction_leaves_agent1s_world_unchanged_in_registry_observat
 
 
 def test_the_engine_tick_is_the_same_instant_in_every_world(tmp_path: Path) -> None:
-    env = _env(_pack(tmp_path), num_agents=3)
+    parent = start_pack_parent(_pack(tmp_path), tmp_path / "clock-pack", LEVEL, ("a", "b", "c"))
+    env = parent.env
     assert _registry(env, "tick") == [0.0, 0.0, 0.0]
     for expected in (1.0, 2.0, 3.0):
-        env.step(torch.full((3,), _action(env, "WAIT"), dtype=torch.long))
+        step_named_actions(parent, ("WAIT",) * 3)
         assert _registry(env, "tick") == [expected] * 3
-    env.reset()
+    parent.complete()
+    parent.enter(batch=1)
     assert _registry(env, "tick") == [0.0, 0.0, 0.0]
 
 
@@ -170,13 +176,13 @@ def test_a_global_rule_advances_each_world_independently(tmp_path: Path) -> None
             }
         ],
     }
-    env = _env(_pack(tmp_path, declarations=[_declaration("afterglow")], rules=[rule]))
-    _place_agent0_on_sleep(env)
+    env, step = _env(_pack(tmp_path, declarations=[_declaration("afterglow")], rules=[rule]))
+    _place_agent0_on_sleep(env, step)
     wait = _action(env, "WAIT")
-    env.step(torch.tensor([_action(env, "INTERACT"), wait]))
+    step(torch.tensor([_action(env, "INTERACT"), wait]))
     after_visit = _registry(env, "afterglow")
     for _ in range(2):
-        env.step(torch.tensor([wait, wait]))
+        step(torch.tensor([wait, wait]))
     # Only world 0 ever visited, so only world 0's rule fires, once per tick.
     assert after_visit[1] == 0.0
     assert _registry(env, "afterglow") == [after_visit[0] + 2.0, 0.0]
@@ -194,9 +200,9 @@ def test_global_and_agent_expressions_read_their_own_worlds_global(tmp_path: Pat
             _declaration("constant", expression="3.0"),
         ],
     )
-    env = _env(pack)
-    _place_agent0_on_sleep(env)
-    env.step(torch.tensor([_action(env, "INTERACT"), _action(env, "WAIT")]))
+    env, step = _env(pack)
+    _place_agent0_on_sleep(env, step)
+    step(torch.tensor([_action(env, "INTERACT"), _action(env, "WAIT")]))
     assert _registry(env, "visits_doubled") == [2.0, 0.0]
     assert _registry(env, "seen") == [1.0, 0.0]
     # A literal-only global expression is world-invariant: the same value in every row.

@@ -15,9 +15,10 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.determinism import seed_all
-from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -40,108 +41,13 @@ def _environment(universe, num_agents: int, seed: int):
     )
 
 
-class _EpisodeDriver:
-    """Explicit local receipt owners exercise ENV, not actual runner/bank/learning."""
-
-    def __init__(self, env, *, bootstrap=True):
-        self.env = env
-        self.issuer = WorldReceiptIssuer(owner=self)
-        roles = dict.fromkeys("population curiosity curriculum exploration network optimizer scheduler replay selection".split(), self)
-        self.authority = env.bind_boundary_authority(owner=self, role_owners=roles)
-        self.release = env.install_boundary_release(self.authority.bootstrap(first_batch_episode=1)) if bootstrap else None
-        self.batch = 0
-        self.accepted = None
-        self.participants = set()
-
-    def receipt(self, receipt_kind, **payload):
-        return self.issuer.issue(kind=receipt_kind, payload=payload)
-
-    def reset(self):
-        reservation = self.env.prepare_episode(batch_episode=self.batch + 1, release=self.release)
-        self.env.validate_episode_reservation(reservation)
-        result = self.env.reset(reservation=reservation)
-        self.accepted = result.accepted
-        self.env.activate_episode(
-            accepted=self.accepted,
-            population_receipt=self.receipt("activation", accepted=self.accepted),
-            curiosity_receipt=self.receipt("activation", accepted=self.accepted),
-        )
-        self.batch += 1
-        self.participants.clear()
-        return result.observation
-
-    def step(self, actions):
-        self.participants.update(world_id for index, world_id in enumerate(self.env.world_ids) if not self.env.dones[index])
-        return self.env.step(actions)
-
-    def complete(self):
-        participants = tuple(world_id for world_id in self.accepted.world_ids if world_id in self.participants)
-        assert participants, "completion requires a real participating step"
-        content = tuple(
-            (self.batch, index, world_id, self.accepted.world_episode_seqs[index], "local-interface-outcome")
-            for index, world_id in enumerate(self.accepted.world_ids)
-            if world_id in participants
-        )
-        payload = dict(
-            accepted=self.accepted,
-            boundary_key=self.batch,
-            completion_content=content,
-            participated_world_ids=participants,
-            dispositions=tuple(
-                (world_id, "completed" if world_id in participants else "retired_nonparticipating") for world_id in self.accepted.world_ids
-            ),
-        )
-        prepared = self.env.prepare_episode_close(
-            accepted=self.accepted,
-            boundary_key=self.batch,
-            completion_content=content,
-            participated_world_ids=participants,
-            dispositions=self.receipt("prepared_dispositions", **payload),
-        )
-        self.env.freeze_episode_close(prepared)
-        dispositions = self.receipt("dispositions", **payload)
-        closure = self.env.close_episode(prepared, dispositions=dispositions)
-        children = {
-            name: self.receipt(name, accepted=self.accepted, boundary_key=self.batch, completion_content=content)
-            for name in (
-                "curriculum_receipt",
-                "exploration_receipt",
-                "population_commit_receipt",
-                "epsilon_install_receipt",
-                "selection_sync_receipt",
-            )
-        }
-        effects = self.receipt(
-            "boundary_effects",
-            batch_episode=self.batch,
-            accepted_identity=self.accepted,
-            completion_content=content,
-            retirement_receipt=dispositions,
-            **children,
-        )
-        self.release = self.env.install_boundary_release(self.authority.completed(closure=closure, effects=effects))
-
-    def checkpoint(self):
-        return self.env.checkpoint_world_state(
-            kind="COMPLETED",
-            release=self.release,
-            retained_binding_batches=tuple(range(1, self.batch + 1)),
-            initial=None,
-        )
-
-    def restore(self, state):
-        roster = WorldRosterDeclaration.from_dict(state["world_roster"])
-        prepared = self.env.prepare_world_restore(
-            kind="COMPLETED",
-            state=state,
-            world_roster=roster,
-            destination_world_ids=self.env.world_ids,
-            semantic_execution_identity=self.env.semantic_execution_identity,
-        )
-        boundary = self.receipt("restored_boundary", kind="COMPLETED", state=state, prepared=prepared)
-        release = self.authority.restored(restore=prepared, boundary=boundary)
-        self.release = self.env.install_world_restore(prepared=prepared, release=release)
-        self.batch = state["next_batch_episode"] - 1
+def _seeded_parent(pack, num_agents, seed):
+    path = pack / "levels" / LEVEL / "training.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["training"]["seed"] = seed
+    data["training"]["population"]["size"] = num_agents
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    return build_authored_parent(pack, tuple(f"repair-world-{i}" for i in range(num_agents)), level_name=LEVEL)
 
 
 def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime: str = "episode", **extra: object) -> dict:
@@ -199,9 +105,9 @@ def _refusal(pack: Path) -> str:
 
 def _env(universe, num_agents: int, seed: int = 7):
     seed_all(seed)
-    driver = _EpisodeDriver(_environment(universe, num_agents, seed))
-    driver.reset()
-    return driver.env
+    env = _environment(universe, num_agents, seed)
+    _, execute = start_manual_episode(env, training_seed=seed)
+    return env, execute
 
 
 def _wait(env) -> int:
@@ -213,11 +119,11 @@ def _reg(env, var_id: str) -> torch.Tensor:
 
 
 def _trajectory(universe, variables: tuple[str, ...], *, num_agents: int, steps: int, seed: int = 7) -> list[dict[str, torch.Tensor]]:
-    env = _env(universe, num_agents, seed)
+    env, execute = _env(universe, num_agents, seed)
     wait = _wait(env)
     trace = [{name: _reg(env, name) for name in variables}]
     for _ in range(steps):
-        env.step(torch.full((num_agents,), wait, dtype=torch.long))
+        execute(torch.full((num_agents,), wait, dtype=torch.long))
         trace.append({name: _reg(env, name) for name in variables})
     return trace
 
@@ -235,8 +141,8 @@ def test_v1_an_affordance_rule_draw_is_one_value_per_world_affordance_row(tmp_pa
     universe = _compile(_pack(tmp_path, AFFORDANCE_DECLS, rules=[_rule("roll", [_write("aff_v", expression)])]))
     by_n: dict[int, torch.Tensor] = {}
     for num_agents in (1, 3, 4, 7):
-        env = _env(universe, num_agents)
-        env.step(torch.full((num_agents,), _wait(env), dtype=torch.long))
+        env, execute = _env(universe, num_agents)
+        execute(torch.full((num_agents,), _wait(env), dtype=torch.long))
         value = _reg(env, "aff_v")
         affordances = value.shape[1]
         assert value.shape == (num_agents, affordances)
@@ -252,10 +158,10 @@ def test_v1_an_affordance_rule_draw_is_one_value_per_world_affordance_row(tmp_pa
 def test_v1_a_rule_condition_draw_on_an_affordance_target_is_per_row(tmp_path: Path) -> None:
     rules = [_rule("gate", [_write("aff_v", "1.0", condition="uniform() < aff_w * 0.5")])]
     universe = _compile(_pack(tmp_path, AFFORDANCE_DECLS, rules=rules))
-    seven = _env(universe, 7)
-    seven.step(torch.full((7,), _wait(seven), dtype=torch.long))
-    one = _env(universe, 1)
-    one.step(torch.full((1,), _wait(one), dtype=torch.long))
+    seven, step_seven = _env(universe, 7)
+    step_seven(torch.full((7,), _wait(seven), dtype=torch.long))
+    one, step_one = _env(universe, 1)
+    step_one(torch.full((1,), _wait(one), dtype=torch.long))
     fired = _reg(seven, "aff_v")
     assert torch.equal(fired[:1], _reg(one, "aff_v"))
     assert len({tuple(fired[world].tolist()) for world in range(7)}) > 1
@@ -266,8 +172,8 @@ def test_v1_a_rule_conditions_draw_is_shared_by_all_its_writes(tmp_path: Path) -
     declarations = [_decl("first"), _decl("second")]
     rules = [_rule("coin", [_write("first", "1.0"), _write("second", "1.0")], condition="uniform() < 0.5")]
     universe = _compile(_pack(tmp_path, declarations, rules=rules))
-    env = _env(universe, 64)
-    env.step(torch.full((64,), _wait(env), dtype=torch.long))
+    env, execute = _env(universe, 64)
+    execute(torch.full((64,), _wait(env), dtype=torch.long))
     first, second = _reg(env, "first"), _reg(env, "second")
     assert torch.equal(first, second)
     assert 0 < int(first.sum()) < 64
@@ -360,18 +266,19 @@ def test_v3_same_seed_is_bitwise_identical_and_another_seed_differs(tmp_path: Pa
 @pytest.mark.parametrize("num_agents", [2, 4, 7])
 def test_v3_world0_differential(tmp_path: Path, num_agents: int) -> None:
     """World 0 acts differently (ADVANCE, then dies by its action stream); worlds 1..N-1 are untouched."""
-    universe = _compile(_pack(tmp_path, V3_DECLS, rules=V3_RULES))
+    end_lane = _rule("end_after_advances", [_write("bar.energy", "-2.0")], condition="public_state >= 3.0")
+    universe = _compile(_pack(tmp_path, V3_DECLS, rules=[*V3_RULES, end_lane]))
 
     def run(perturb: bool) -> list[dict[str, Any]]:
-        env = _env(universe, num_agents)
-        wait = _wait(env)
-        advance = next(index for index, action in enumerate(env.action_space.actions) if action.name == "ADVANCE")
+        env, execute = _env(universe, num_agents)
+        wait, advance = _wait(env), env.action_ids["ADVANCE"]
         trace = []
-        for step in range(24):
+        for tick in range(24):
             actions = torch.full((num_agents,), wait, dtype=torch.long)
-            if perturb:
-                actions[0] = advance if step % 2 == 0 else (step % env.action_dim)
-            obs, rewards, dones, _ = env.step(actions)
+            if perturb and not env.dones[0] and tick % 2 == 0:
+                actions[0] = advance
+            result = execute(actions)
+            obs, rewards, dones = result.observations, result.rewards, result.dones
             trace.append(
                 {
                     "obs": obs[1:].clone(),
@@ -381,6 +288,7 @@ def test_v3_world0_differential(tmp_path: Path, num_agents: int) -> None:
                     **{name: _reg(env, name)[1:] for name in env.vfs_registry.variables if _reg(env, name).dim() >= 1},
                 }
             )
+        assert bool(env.dones[0]) == perturb and not env.dones[1:].any()
         return trace
 
     quiet, perturbed = run(False), run(True)
@@ -390,72 +298,59 @@ def test_v3_world0_differential(tmp_path: Path, num_agents: int) -> None:
 
 
 def test_v3_resume_from_a_checkpoint_reproduces_the_draws(tmp_path: Path) -> None:
-    """Direct ENV boundary restore reproduces the next reset plus five ticks.
-
-    Local sealed owners exercise the real world checkpoint gates. This does not run
-    actual runner save/load or qualify the still-open outer checkpoint integration.
-    """
-    universe = _compile(_pack(tmp_path, V3_DECLS, rules=V3_RULES))
+    """Restore a completed native checkpoint and compare the next reset and five ticks."""
+    pack = _pack(tmp_path, V3_DECLS, rules=V3_RULES)
     seed_all(11)
-    driver = _EpisodeDriver(_environment(universe, 3, 11))
-    original = driver.env
-    driver.reset()
-    wait = _wait(original)
-    for episode in range(3):
+    source = _seeded_parent(pack, 3, 11)
+    for batch in range(3):
+        source.enter(batch)
         for _ in range(3):
-            driver.step(torch.full((3,), wait, dtype=torch.long))
-        driver.complete()
-        if episode < 2:
-            driver.reset()
-    checkpoint = driver.checkpoint()
-    assert checkpoint["vfs_random_context"]["world_episode_seqs"] == [3, 3, 3]
-    driver.reset()
-    original_ticks = [{name: _reg(original, name) for name in V3_VARS}]
-    for _ in range(5):
-        original.step(torch.full((3,), wait, dtype=torch.long))
-        original_ticks.append({name: _reg(original, name) for name in V3_VARS})
+            step_named_actions(source, ("WAIT",) * 3)
+        source.complete()
+    checkpoint = source.completed_transport()
+    assert checkpoint["native_boundary"]["world_state"]["vfs_random_context"]["world_episode_seqs"] == [3, 3, 3]
 
+    def trace(parent):
+        parent.enter(batch=3)
+        readings = [{name: _reg(parent.env, name) for name in V3_VARS}]
+        for _ in range(5):
+            step_named_actions(parent, ("WAIT",) * 3)
+            readings.append({name: _reg(parent.env, name) for name in V3_VARS})
+        return readings
+
+    expected = trace(source)
     seed_all(999)
-    restored = _EpisodeDriver(_environment(universe, 3, 11), bootstrap=False)
-    restored.restore(checkpoint)
-    restored.reset()
-    resumed = restored.env
-    for tick, expected in enumerate(original_ticks):
-        if tick:
-            resumed.step(torch.full((3,), wait, dtype=torch.long))
-        for name in V3_VARS:
-            assert torch.equal(_reg(resumed, name), expected[name]), (tick, name)
+    receiver = build_authored_parent(pack, source.env.world_ids, level_name=LEVEL)
+    receiver.restore_completed(checkpoint)
+    assert _same(expected, trace(receiver))
 
 
 def test_v3_the_runner_checkpoint_carries_the_draw_state() -> None:
     from townlet.training.checkpoint_utils import CHECKPOINT_FORMAT_VERSION, DEMO_CHECKPOINT_KEYS
 
-    assert "vfs_random_state" in DEMO_CHECKPOINT_KEYS and CHECKPOINT_FORMAT_VERSION == 9
+    assert {"vfs_random_state", "native_boundary"} <= DEMO_CHECKPOINT_KEYS
+    assert CHECKPOINT_FORMAT_VERSION == 10
 
 
 def test_v7_the_seed_is_captured_at_construction(tmp_path: Path) -> None:
     """Another environment's seed_all after construction never shifts this environment's draws."""
-    universe = _compile(_pack(tmp_path, V3_DECLS, rules=V3_RULES))
-    seed_all(1)
-    solo_driver = _EpisodeDriver(_environment(universe, 2, 1))
-    solo = solo_driver.env
-    solo_driver.reset()
-    solo_driver.step(solo.get_action_masks().to(torch.int64).argmax(dim=1))
-    solo_driver.complete()
-    solo_driver.reset()
-    expected = _reg(solo, "g_rand")
+    pack = _pack(tmp_path, V3_DECLS, rules=V3_RULES)
+    other_pack = _pack(tmp_path, V3_DECLS, rules=V3_RULES, name="other")
 
-    seed_all(1)
-    shared_driver = _EpisodeDriver(_environment(universe, 2, 1))
-    shared = shared_driver.env
-    shared_driver.reset()
-    shared_driver.step(shared.get_action_masks().to(torch.int64).argmax(dim=1))
-    shared_driver.complete()
-    seed_all(2)
-    other = _EpisodeDriver(_environment(universe, 2, 2))
-    other.reset()
-    shared_driver.reset()
-    assert torch.equal(_reg(shared, "g_rand"), expected)
+    def run(interleave):
+        seed_all(1)
+        source = _seeded_parent(pack, 2, 1)
+        source.enter()
+        step_named_actions(source, ("WAIT", "WAIT"))
+        source.complete()
+        if interleave:
+            seed_all(2)
+            other = _seeded_parent(other_pack, 2, 2)
+            other.enter()
+        source.enter(batch=1)
+        return _reg(source.env, "g_rand")
+
+    assert torch.equal(run(False), run(True))
 
 
 def test_draw_kernel_matches_the_reference_specification() -> None:
@@ -503,9 +398,9 @@ def test_v4_an_expression_over_a_mode_initialised_tensor_compiles_resets_and_ste
     tensor = _decl("t1", type_="tensor1d", shape=[3], initial_value_mode="ones")
     del tensor["initial_value"]
     declarations = [tensor, _decl("first_element", expression="gather(t1, 0) + bar.energy * 0.0")]
-    env = _env(_compile(_pack(tmp_path, declarations)), 2)
+    env, execute = _env(_compile(_pack(tmp_path, declarations)), 2)
     assert _reg(env, "first_element").tolist() == [1.0, 1.0]
-    env.step(torch.full((2,), _wait(env), dtype=torch.long))
+    execute(torch.full((2,), _wait(env), dtype=torch.long))
     assert _reg(env, "first_element").tolist() == [1.0, 1.0]
 
 
@@ -526,8 +421,8 @@ def test_v5_element_equality_compiles_and_steps(tmp_path: Path) -> None:
         _decl("vecv", type_="vec2f", initial_value=[0.0, 1.0]),
         _decl("same", type_="bool", expression="gather(vecv, 1) == 1.0"),
     ]
-    env = _env(_compile(_pack(tmp_path, declarations)), 2)
-    env.step(torch.full((2,), _wait(env), dtype=torch.long))
+    env, execute = _env(_compile(_pack(tmp_path, declarations)), 2)
+    execute(torch.full((2,), _wait(env), dtype=torch.long))
     assert _reg(env, "same").tolist() == [True, True]
 
 
@@ -568,8 +463,8 @@ def test_v6_a_deployed_affordance_compiles_exposed_and_reads_a_finite_distance(t
         exposed_to=["agent"],
         normalization={"kind": "minmax", "min": 0.0, "max": 16.0, "clip": True},
     )
-    env = _env(_compile(_pack(tmp_path, [declaration])), 2)
-    env.step(torch.full((2,), _wait(env), dtype=torch.long))
+    env, execute = _env(_compile(_pack(tmp_path, [declaration])), 2)
+    execute(torch.full((2,), _wait(env), dtype=torch.long))
     assert bool(torch.isfinite(_reg(env, "to_cook")).all())
 
 
@@ -605,6 +500,6 @@ def test_p3_matching_widths_and_in_range_indices_compile_and_step(tmp_path: Path
         _decl("w2", type_="vec2f", initial_value=[0.0, 0.0]),
         _decl("probe", expression="distance(v2, w2) + gather(v2, 1) + bar.energy * 0.0"),
     ]
-    env = _env(_compile(_pack(tmp_path, declarations)), 2)
-    env.step(torch.full((2,), _wait(env), dtype=torch.long))
+    env, execute = _env(_compile(_pack(tmp_path, declarations)), 2)
+    execute(torch.full((2,), _wait(env), dtype=torch.long))
     assert _reg(env, "probe").tolist() == pytest.approx([9.0, 9.0])

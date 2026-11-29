@@ -23,11 +23,18 @@ from townlet.training.historical_checkpoint import HistoricalReplayArchive, arch
 from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
 from townlet.training.replay_buffer import ReplayBuffer
 from townlet.training.replay_contract import ReplayRequest
+from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 from townlet.training.state import RewardTensor
 
 # Each row names one actual source route, including flat's distinct validation
 # prelude. PER load_for_mode calls its existing validate_serialized route.
 _ROUTES = (
+    ("sequence", "update_priorities", "SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA", "tensor", torch.Tensor),
+    ("sequence", "store_episode", "SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA", "mapping", Mapping),
+    ("sequence", "store_captured_episode", "SEQUENTIAL_REPLAY_BUFFER_STORE_CAPTURED_EPISODE_CUDA", "mapping", Mapping),
+    ("sequence", "historical_archives", "SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA", "none", type(None)),
+    ("sequence", "serialize", "SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA", "none", type(None)),
+    ("sequence", "validate_serialized", "SEQUENTIAL_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA", "mapping", Mapping),
     ("flat", "push", "REPLAY_BUFFER_PUSH_CUDA", "tensor", torch.Tensor),
     ("flat", "push_recorded", "REPLAY_BUFFER_PUSH_RECORDED_CUDA", "tensor", torch.Tensor),
     ("flat", "readiness", "REPLAY_BUFFER_READINESS_CUDA", "request", ReplayRequest),
@@ -48,7 +55,7 @@ _ROUTES = (
     ("per", "update_unit_priorities", "PRIORITIZED_REPLAY_BUFFER_UPDATE_UNIT_PRIORITIES_CUDA", "indices", np.ndarray),
 )
 _ROUTE_IDS = tuple(f"{row[0]}-{row[1]}" for row in _ROUTES)
-_CLASSES = {"flat": ReplayBuffer, "per": PrioritizedReplayBuffer}
+_CLASSES = {"flat": ReplayBuffer, "per": PrioritizedReplayBuffer, "sequence": SequentialReplayBuffer}
 
 
 def _contract(name: str) -> custody.LocalCUDAContract:
@@ -69,13 +76,16 @@ class _NoCUDA:
 
 @pytest.fixture
 def owners() -> Iterator[Any]:
+    # Retire unreachable owners from earlier cases before measuring generation changes.
+    gc.collect()
     domain = custody.process_rng_domain()
+    domain.status()
     retained: list[object] = []
     participants: list[custody.RNGParticipant] = []
 
     def make(family: str, *, owner_type: type | None = None) -> Any:
         cls = _CLASSES[family] if owner_type is None else owner_type
-        if family == "flat":
+        if family in ("flat", "sequence"):
             owner = cls(4, torch.device("cpu"))
         else:
             owner = cls(4, 1.0, 0.0, False, torch.device("cpu"))
@@ -97,7 +107,7 @@ def owners() -> Iterator[Any]:
 
 def test_exact_source_manifest_and_immutable_descriptors() -> None:
     constants = [_contract(row[2]) for row in _ROUTES]
-    assert len(constants) == len(set(constants)) == 18
+    assert len(constants) == len(set(constants)) == len(_ROUTES)
     manifest = custody._LOCAL_CUDA_CONTRACTS
     assert type(manifest) is MappingProxyType
     assert set(manifest) == set(constants)
@@ -107,7 +117,7 @@ def test_exact_source_manifest_and_immutable_descriptors() -> None:
         descriptor = manifest[contract]
         assert type(descriptor) is descriptor_type
         assert (descriptor.owner_kind, descriptor.route, descriptor.input_kind) == (family, route, input_kind)
-        assert descriptor.healthy is True and descriptor.post_poison is False
+        assert descriptor.healthy is True and descriptor.post_poison is (family in ("flat", "per") and route == "serialize")
         assert type(descriptor.rationale) is str and descriptor.rationale.strip()
         with pytest.raises(FrozenInstanceError):
             descriptor.route = "unreviewed"
@@ -133,7 +143,7 @@ def test_every_contract_binds_real_canonical_owner(
         assert policy.owner_type is type(owner) is _CLASSES[family]
         assert policy.input_type is input_type
         assert policy.route == route
-        assert policy.healthy is True and policy.post_poison is False
+        assert policy.healthy is True and policy.post_poison is (family in ("flat", "per") and route == "serialize")
         with gate.complete(cuda_devices=()):
             pass
         assert gate.completion_failed() is False
@@ -595,3 +605,338 @@ def test_real_stale_unit_priority_refusal_preserves_numeric_state(owners: Any, m
     assert owner.max_priority == maximum and owner._replay_revision == revision + 1
     assert custody.process_rng_domain().status() == before
     owner._check_custody()
+
+
+@pytest.mark.parametrize("family", ("direct", "unconstrained", "uniform", "prioritized"))
+def test_recurrent_ingestion_refuses_callbacks_before_ownership(family: str) -> None:
+    from test_replay_rng_custody import _assert_same_transport, _episode, _options, _sequence_qualified
+
+    class CallbackTensor(torch.Tensor):
+        @property
+        def device(self) -> torch.device:
+            pytest.fail("foreign device callback ran")
+
+        def detach(self) -> torch.Tensor:
+            pytest.fail("foreign ownership callback ran")
+
+    class CallbackMapping(dict):
+        def items(self) -> Any:
+            pytest.fail("foreign mapping callback ran")
+
+    if family == "direct":
+        owner = SequentialReplayBuffer(8, torch.device("cpu"))
+    elif family == "unconstrained":
+        owner = SequentialReplayBuffer.for_replay(8, torch.device("cpu"), options=_options(), action_dim=2, legality_mode="unconstrained")
+    else:
+        owner = _sequence_qualified(prioritized=family == "prioritized")
+
+    def store(rows: Any, masks: torch.Tensor) -> None:
+        if family in ("direct", "unconstrained"):
+            owner.store_episode(rows)
+        else:
+            owner.store_captured_episode(rows, next_action_masks=masks, legality_recorded=torch.ones(3, dtype=torch.bool))
+
+    masks = torch.ones(3, 2, dtype=torch.bool)
+    before = owner.serialize()
+    rows = _episode()
+    with pytest.raises(ValueError, match="plain"):
+        store({**rows, "observations": rows["observations"].as_subclass(CallbackTensor)}, masks)
+    overridden = rows["observations"].clone()
+    overridden.detach = lambda: pytest.fail("foreign per-instance callback ran")
+    with pytest.raises(ValueError, match="plain"):
+        store({**rows, "observations": overridden}, masks)
+    with pytest.raises(ValueError, match="plain"):
+        store(CallbackMapping(rows), masks)
+    if family in ("uniform", "prioritized"):
+        with pytest.raises(ValueError, match="plain"):
+            store(rows, masks.as_subclass(CallbackTensor))
+    _assert_same_transport(before, owner.serialize())
+    store(rows, masks)
+    assert type(owner.serialize()["episodes"][-1]["observations"]) is torch.Tensor
+
+
+def test_recurrent_foreign_nested_archive_refuses_before_cloning_or_inventory() -> None:
+    from dataclasses import replace
+
+    from test_replay_rng_custody import _assert_same_transport, _sequence_direct, _sequence_qualified
+
+    class ForeignRow(dict):
+        def items(self) -> Any:
+            pytest.fail("foreign nested row clone or inventory ran")
+
+    direct = _sequence_direct()
+    owner = _sequence_qualified(prioritized=False)
+    before = owner.serialize()
+    state = owner.serialize()
+    state["episodes"][0] = ForeignRow(state["episodes"][0])
+    with pytest.raises(ValueError, match="plain"):
+        owner.prepare_serialized(state, expected_obs_dim=1, lineage=None)
+    dto = owner.validate_serialized(before, expected_obs_dim=1)
+    with pytest.raises(ValueError, match="plain"):
+        owner.materialize_validated(replace(dto, episodes=(ForeignRow(dto.episodes[0]),)), lineage=None)
+    from townlet.training.historical_checkpoint import archive_standalone_replay
+
+    archive = archive_standalone_replay(direct.serialize())
+    raw = object.__getattribute__(archive, "original_state")
+    raw["episodes"][0] = ForeignRow(raw["episodes"][0])
+    with pytest.raises(ValueError, match="plain"):
+        owner.prepare_archived_import((archive,), expected_obs_dim=1, lineage=None)
+    _assert_same_transport(before, owner.serialize())
+    owner._historical_archives = (archive,)
+    with pytest.raises(ValueError, match="plain"):
+        owner.serialize()
+
+
+@pytest.mark.parametrize("location", ("live", "prepared", "native"))
+def test_recurrent_preflight_checks_plain_material_before_device_resolution(location: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from pathlib import Path
+
+    from test_native_sequential_replay_data import native_pair, stage
+    from test_replay_rng_custody import _sequence_qualified
+
+    from townlet.training.replay_contract import replay_cuda_preflight
+    from townlet.universe.compiler import UniverseCompiler
+
+    if location == "native":
+        compiled = UniverseCompiler().compile(Path("configs/test/bac_remediation/recurrent"), primary_level="L0_0_minimal", use_cache=False)
+        _, target, plan, state = native_pair(compiled, populated=True)
+        owner = target.population.replay_buffer
+        handle = stage(target, plan, state)
+        rows = owner._replay_native_data[handle].payload.episodes
+    else:
+        owner = _sequence_qualified(prioritized=False)
+        rows = owner.episodes
+        if location == "prepared":
+            handle = owner.prepare_serialized(owner.serialize(), expected_obs_dim=1, lineage=None)
+            rows = owner._prepared_payload(handle).episodes
+
+    class ForeignTensor(torch.Tensor):
+        @property
+        def device(self) -> torch.device:
+            pytest.fail("preflight read foreign tensor device")
+
+    rows[0]["observations"] = rows[0]["observations"].as_subclass(ForeignTensor)
+    peer = SequentialReplayBuffer(8, torch.device("cpu"))
+    monkeypatch.setattr(torch, "cuda", _NoCUDA())
+    with pytest.raises(ValueError, match="plain"):
+        with owner.cuda_preflight(anticipated_devices=()):
+            pytest.fail("published invalid single-owner preflight")
+    with pytest.raises(ValueError, match="plain"):
+        with replay_cuda_preflight(owners=(peer, owner), anticipated_devices=(torch.device("cuda:0"),)):
+            pytest.fail("published invalid multi-owner preflight")
+
+
+@pytest.mark.parametrize("prioritized", (False, True))
+def test_recurrent_readonly_snapshot_round_trip(prioritized: bool) -> None:
+    from test_replay_rng_custody import _assert_same_transport, _sequence_qualified
+
+    owner = _sequence_qualified(prioritized=prioritized)
+    expected = owner.serialize()
+    snapshot = owner.serialize()
+    snapshot["episodes"] = [MappingProxyType(row) for row in snapshot["episodes"]]
+    view = MappingProxyType(MappingProxyType(snapshot))
+    dto = owner.validate_serialized(view, expected_obs_dim=1)
+    snapshot["episodes"][0]["observations"].fill_(123)
+    owner.load_prepared(owner.materialize_validated(dto, lineage=None), lineage=None)
+    _assert_same_transport(owner.serialize(), expected)
+    owner.load_prepared(owner.prepare_serialized(MappingProxyType(expected), expected_obs_dim=1, lineage=None), lineage=None)
+    _assert_same_transport(owner.serialize(), expected)
+
+    class ForeignMapping(dict):
+        def items(self) -> Any:
+            pytest.fail("read-only proxy delegated to foreign mapping")
+
+        def __iter__(self) -> Any:
+            pytest.fail("read-only proxy iterated foreign mapping")
+
+    with pytest.raises(ValueError, match="plain"):
+        owner.validate_serialized(MappingProxyType(ForeignMapping(expected)), expected_obs_dim=1)
+
+
+@pytest.mark.parametrize("family", ("flat", "per", "sequence"))
+def test_device_inventory_releases_owner_before_next_preparation(family: str) -> None:
+    from test_replay_rng_custody import _flat, _per, _sequence_qualified
+
+    gc.collect()
+    automatic = gc.isenabled()
+    gc.disable()
+    try:
+        if family == "flat":
+            owner = _flat()
+        elif family == "per":
+            owner = _per(local=True)
+        else:
+            owner = _sequence_qualified(prioritized=False)
+        owner.serialize()
+        retired = weakref.ref(owner)
+        del owner
+        assert retired() is None, "device inventory held a retired participant until cyclic collection"
+        live = _flat()
+        handle = live.prepare_serialized(live.serialize(), expected_obs_dim=1, lineage=None)
+        gc.collect()
+        live.load_prepared(handle, lineage=None)
+    finally:
+        if automatic:
+            gc.enable()
+
+
+@pytest.mark.gpu
+@pytest.mark.parametrize("family", ("direct", "unconstrained", "uniform", "prioritized"))
+@pytest.mark.parametrize("source_index", (None, 0), ids=("cpu-source", "peer-source"))
+def test_recurrent_store_completes_exact_devices_and_owns_rows(family: str, source_index: int | None) -> None:
+    from unittest.mock import patch
+
+    from test_replay_rng_custody import _episode, _options
+
+    if not torch.cuda.is_available() or torch.cuda.device_count() < 2:
+        pytest.skip("requires two physical CUDA devices")
+    torch.cuda.init()
+    with torch.cuda.device(0):
+        target = torch.device("cuda:1")
+        source = torch.device("cpu") if source_index is None else torch.device("cuda", source_index)
+        if family == "direct":
+            owner = SequentialReplayBuffer(8, target)
+        elif family == "prioritized":
+            owner = SequentialReplayBuffer.for_prioritized_replay(
+                8,
+                target,
+                options=_options(),
+                action_dim=2,
+                legality_mode="captured",
+                alpha=0.6,
+                beta=0.4,
+                beta_annealing=False,
+                beta_vector_tick_horizon=100,
+                current_vector_tick=0,
+                rng=np.random.default_rng(911),
+                origin="authored",
+            )
+        else:
+            mode = "unconstrained" if family == "unconstrained" else "captured"
+            owner = SequentialReplayBuffer.for_replay(8, target, options=_options(), action_dim=2, legality_mode=mode)
+        rows = {key: value.to(source) for key, value in _episode().items()}
+        masks = torch.ones((3, 2), dtype=torch.bool, device=source)
+        recorded = torch.ones(3, dtype=torch.bool, device=source)
+        old_rng = (torch.get_rng_state(), *torch.cuda.get_rng_state_all())
+        with patch.object(torch.cuda, "synchronize", wraps=torch.cuda.synchronize) as completed:
+            if family in ("direct", "unconstrained"):
+                owner.store_episode(rows)
+            else:
+                owner.store_captured_episode(rows, next_action_masks=masks, legality_recorded=recorded)
+        assert [call.args[0] for call in completed.call_args_list] == ([1] if source_index is None else [0, 1])
+        assert all(torch.equal(a, b) for a, b in zip(old_rng, (torch.get_rng_state(), *torch.cuda.get_rng_state_all()), strict=True))
+        retained = owner.episodes[0]["observations"]
+        assert retained.device == target and torch.cuda.current_device() == 0 and owner.num_transitions == 3
+        rows["observations"].zero_()
+        assert torch.equal(retained.cpu(), _episode()["observations"])
+
+
+def test_recurrent_store_signature_and_metadata_failures_make_no_cuda_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    from test_replay_rng_custody import _episode, _options
+
+    owner = SequentialReplayBuffer.for_replay(8, torch.device("cpu"), options=_options(), action_dim=2, legality_mode="captured")
+    # A changed selector is an adversarial seam: a Python/metadata refusal must not consult it.
+    owner.device = torch.device("cuda")
+    monkeypatch.setattr(torch, "cuda", _NoCUDA())
+    rows = _episode()
+    with pytest.raises(TypeError, match="unexpected keyword"):
+        owner.store_captured_episode(
+            rows, next_action_masks=torch.ones(3, 2, dtype=torch.bool), legality_recorded=torch.ones(3, dtype=torch.bool), unknown=True
+        )
+    with pytest.raises(ValueError, match="observation"):
+        owner.store_captured_episode(
+            {**rows, "observations": torch.ones(3)},
+            next_action_masks=torch.ones(3, 2, dtype=torch.bool),
+            legality_recorded=torch.ones(3, dtype=torch.bool),
+        )
+    assert owner.num_transitions == 0
+
+
+@pytest.mark.parametrize("entry", ("plan", "public"))
+@pytest.mark.parametrize("layout", ("dense", "sparse"))
+def test_direct_store_nonmapping_never_dispatches_tensor_ops(entry: str, layout: str) -> None:
+    from torch.utils._python_dispatch import TorchDispatchMode
+
+    class NoTensorOps(TorchDispatchMode):
+        def __torch_dispatch__(self, func: Any, types: Any, args: Any = (), kwargs: Any = None) -> Any:
+            pytest.fail(f"non-mapping episode dispatched {func}")
+
+    owner = SequentialReplayBuffer(8, torch.device("cpu"))
+    bad = torch.eye(2)
+    if layout == "sparse":
+        bad = bad.to_sparse()
+    with NoTensorOps():
+        if entry == "plan":
+            assert owner._device_plan("store_episode", (bad,), {}, admitted=False) == (None, ())
+        else:
+            with pytest.raises(ValueError, match="mapping"):
+                owner.store_episode(bad)
+    assert owner.num_transitions == 0
+
+
+@pytest.mark.parametrize("family", ("direct", "unconstrained", "uniform", "prioritized"))
+def test_recurrent_store_plain_and_read_only_episode_mappings(family: str) -> None:
+    from test_replay_rng_custody import _episode, _options, _sequence_qualified
+
+    cpu = torch.device("cpu")
+    if family == "direct":
+        owner = SequentialReplayBuffer(8, cpu)
+    elif family == "unconstrained":
+        owner = SequentialReplayBuffer.for_replay(8, cpu, options=_options(), action_dim=2, legality_mode="unconstrained")
+    else:
+        owner = _sequence_qualified(prioritized=family == "prioritized")
+        owner.clear()
+    masks = torch.ones(3, 2, dtype=torch.bool)
+    flags = torch.ones(3, dtype=torch.bool)
+
+    def store(episode: Any) -> None:
+        if family in ("direct", "unconstrained"):
+            owner.store_episode(episode)
+        else:
+            owner.store_captured_episode(episode, next_action_masks=masks, legality_recorded=flags)
+
+    class ForeignMapping(dict):
+        def __iter__(self) -> Iterator[Any]:
+            pytest.fail("store iterated a foreign mapping")
+
+        def items(self) -> Any:
+            pytest.fail("store read a foreign mapping")
+
+    class NotMapping:
+        def __getattribute__(self, name: str) -> Any:
+            pytest.fail(f"store queried non-mapping attribute {name}")
+
+        def __iter__(self) -> Iterator[Any]:
+            pytest.fail("store iterated a non-mapping")
+
+    rows = _episode()
+    for invalid in (NotMapping(), ForeignMapping(rows), MappingProxyType(ForeignMapping(rows))):
+        with pytest.raises(ValueError, match="plain"):
+            store(invalid)
+    assert owner.num_transitions == 0
+    store(rows)
+    store(MappingProxyType(MappingProxyType(rows)))
+    expected = rows["observations"].clone()
+    rows["observations"].zero_()
+    copies = owner.serialize()["episodes"]
+    assert len(copies) == 2 and all(torch.equal(row["observations"], expected) for row in copies)
+
+
+def test_recurrent_archive_property_plans_only_its_owned_history() -> None:
+    from test_sequence_history import old_state
+
+    from townlet.training.historical_checkpoint import archive_standalone_replay
+
+    owner, state = old_state(True)
+    archive = archive_standalone_replay(state)
+    owner.load_from_serialized(state, lineage=None)
+    owner.device = torch.device("cuda")
+    selected, inputs = owner._replay_inventory("historical_archives", (), {})
+    assert selected is None and len(inputs) == 1 and inputs[0] is owner._historical_archives
+    version = owner._replay_revision
+    first, second = owner.historical_archives[0], owner.historical_archives[0]
+    assert first.source_digest == second.source_digest == archive.source_digest
+    original = object.__getattribute__(first, "original_state")
+    original["episodes"][0]["observations"].zero_()
+    assert bool(second.original_state["episodes"][0]["observations"].any())
+    assert owner._replay_revision == version

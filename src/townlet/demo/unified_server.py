@@ -1,11 +1,11 @@
 """
 Unified Server Orchestrator
 
-Coordinates training, inference, and frontend in a single process.
+Coordinates training and the live viewer.
 
 Architecture:
 - Training runs in background thread
-- Inference server runs in separate thread (FastAPI/uvicorn)
+- Inference server runs in a spawned process (FastAPI/uvicorn)
 - Frontend runs as subprocess (npm run dev)
 
 Author: Hamlet Project
@@ -13,11 +13,13 @@ Date: November 2, 2025
 """
 
 import logging
+import multiprocessing
 import re
 import shutil
 import threading
 import time
 from datetime import datetime
+from multiprocessing.process import BaseProcess
 from pathlib import Path
 from types import MappingProxyType
 
@@ -35,13 +37,43 @@ from townlet.universe.stages import CompilationStage
 logger = logging.getLogger(__name__)
 
 
+def serve_live_viewer(
+    checkpoint_dir: Path,
+    config_dir: Path,
+    level_name: str,
+    total_episodes: int,
+    port: int,
+    world_roster: WorldRosterDeclaration,
+) -> None:
+    """Run the viewer in its own interpreter, including policy construction and CUDA initialization."""
+    import asyncio
+
+    import uvicorn
+
+    from townlet.demo.live_inference import LiveInferenceServer
+
+    viewer = LiveInferenceServer(
+        checkpoint_dir=checkpoint_dir,
+        config_dir=config_dir,
+        level_name=level_name,
+        total_episodes=total_episodes,
+        port=port,
+        step_delay=0.2,
+        world_roster=world_roster,
+    )
+    server = uvicorn.Server(uvicorn.Config(viewer.app, host="0.0.0.0", port=port, log_level="warning"))
+    asyncio.run(server.serve())
+    if not server.started:
+        raise RuntimeError("Inference server failed to start (lifespan startup error)")
+
+
 class UnifiedServer:
     """
     Orchestrates training, inference, and frontend for unified demo experience.
 
     Components:
     1. Training Thread: Runs DemoRunner in background
-    2. Inference Thread: Runs LiveInferenceServer (FastAPI WebSocket)
+    2. Inference Process: Runs LiveInferenceServer (FastAPI WebSocket)
     3. Frontend Subprocess: Runs Vue dev server (npm run dev)
 
     All components coordinate for graceful shutdown on SIGINT/SIGTERM.
@@ -107,12 +139,14 @@ class UnifiedServer:
 
         # Component handles (initialized in start())
         self.training_thread: threading.Thread | None = None
-        self.inference_thread: threading.Thread | None = None
+        self.inference_process: BaseProcess | None = None
 
         # Shutdown coordination
         self.shutdown_requested = False
         self.training_completed_normally = False  # Track normal vs error completion
+        self._training_error: Exception | None = None
         self._shutdown_lock = threading.Lock()
+        self._cleanup_started = False
 
         logger.debug(
             f"UnifiedServer initialized with config_dir={self.config_dir}, "
@@ -208,6 +242,9 @@ class UnifiedServer:
             # Add file logging to run directory
             self._setup_file_logging(self.checkpoint_dir.parent)
 
+            if self.shutdown_requested:
+                return
+
             # Phase 2: Start training thread
             logger.info("[Training] Starting background training...")
             self.training_thread = threading.Thread(
@@ -220,18 +257,14 @@ class UnifiedServer:
 
             # Phase 3: Start inference server in background
             logger.info("[Inference] Starting WebSocket server...")
-            self.inference_thread = threading.Thread(
-                target=self._run_inference,
-                name="InferenceThread",
-                daemon=True,  # Daemon so it dies with main process
-            )
-            self.inference_thread.start()
+            if not self.shutdown_requested:
+                self._start_inference()
             logger.info(f"[Inference] Server starting on port {self.inference_port}")
 
             # Display helpful commands
             tensorboard_dir = self.checkpoint_dir.parent / "tensorboard"
             logger.info("=" * 60)
-            logger.info("✅ Training + Inference servers operational")
+            logger.info("Demo components launched")
             logger.info("=" * 60)
             logger.info("")
             logger.info("📊 To view live visualization (optional):")
@@ -260,18 +293,13 @@ class UnifiedServer:
                         logger.warning("[Training] Thread died unexpectedly!")
                         self.shutdown_requested = True
 
-                # Check if inference thread died unexpectedly
-                if self.inference_thread and not self.inference_thread.is_alive():
-                    logger.warning("[Inference] Thread died unexpectedly!")
-                    self.shutdown_requested = True
-
-        except KeyboardInterrupt:
-            # Shouldn't reach here (signal handler calls stop())
-            # But handle just in case
-            logger.info("KeyboardInterrupt received in start()")
+                if self.inference_process is not None and self.inference_process.exitcode is not None and not self.shutdown_requested:
+                    raise RuntimeError(f"Live inference process exited unexpectedly with status {self.inference_process.exitcode}")
+        finally:
             self.stop()
-            raise
 
+        if self._training_error is not None:
+            raise RuntimeError("Training failed during the demo") from self._training_error
         logger.info("UnifiedServer.start() exiting")
 
     def _load_training_config(self) -> TrainingV2Config:
@@ -361,27 +389,26 @@ class UnifiedServer:
         5. Wait for all to exit cleanly
         """
         with self._shutdown_lock:
-            if self.shutdown_requested:
+            if self._cleanup_started:
                 logger.debug("Shutdown already in progress")
                 return
 
+            self._cleanup_started = True
             self.shutdown_requested = True
 
         logger.info("Initiating graceful shutdown...")
 
         # Stop inference server
-        if self.inference_thread and self.inference_thread.is_alive():
-            logger.info("[Inference] Stopping WebSocket server...")
-
-            # Shut down uvicorn server gracefully
-            if hasattr(self, "_inference_uvicorn_server"):
-                self._inference_uvicorn_server.should_exit = True
-
-            self.inference_thread.join(timeout=10)
-            if self.inference_thread.is_alive():
-                logger.warning("[Inference] Thread did not stop within timeout!")
-            else:
-                logger.info("[Inference] Thread stopped successfully")
+        process = self.inference_process
+        if process is not None:
+            if process.is_alive():
+                process.terminate()
+                process.join(timeout=10)
+                if process.is_alive():
+                    logger.warning("[Inference] Viewer exceeded shutdown timeout")
+                    process.kill()
+            process.join()
+            logger.info("[Inference] Viewer process stopped (status %s)", process.exitcode)
 
         # Stop training thread last (may need to finish episode)
         if self.training_thread and self.training_thread.is_alive():
@@ -422,7 +449,7 @@ class UnifiedServer:
             # by training config or external orchestrator; default to first level name here
             # is handled inside DemoRunner or by caller).
             # Call DemoRunner directly with typed arguments
-            self.runner = DemoRunner(
+            with DemoRunner(
                 config_dir=str(self.config_dir),
                 level_name=self.level_name,
                 db_path=str(db_path),
@@ -430,10 +457,12 @@ class UnifiedServer:
                 max_episodes=self.total_episodes,
                 force_new_vfs=self.force_new_vfs,
                 world_roster=self.world_roster,
-            )
-
-            logger.info("[Training] Starting training loop...")
-            self.runner.run()
+            ) as runner:
+                self.runner = runner
+                if self.shutdown_requested:
+                    return
+                logger.info("[Training] Starting training loop...")
+                runner.run()
             logger.info("[Training] Training loop completed normally")
 
             # Mark as normal completion
@@ -441,81 +470,26 @@ class UnifiedServer:
             self.shutdown_requested = True  # Trigger shutdown
 
         except Exception as e:
+            self._training_error = e
             logger.error(f"[Training] Error in training thread: {e}")
             logger.exception("Full traceback:")
             # Set shutdown flag so main thread knows we died (with error)
             self.shutdown_requested = True
 
-    def _run_inference(self) -> None:
-        """
-        Inference server thread entry point.
-
-        Runs LiveInferenceServer with uvicorn.
-        """
-        import asyncio
-
-        import uvicorn
-
-        from townlet.demo.live_inference import LiveInferenceServer
-
-        try:
-            # Silence noisy inference logging so training output stays readable.
-            inference_logger = logging.getLogger("townlet.demo.live_inference")
-            inference_logger.setLevel(logging.WARNING)
-            inference_logger.propagate = False
-
-            logger.info("[Inference] Initializing LiveInferenceServer...")
-
-            # Type narrowing: checkpoint_dir is guaranteed to be set by start()
-            assert self.checkpoint_dir is not None, "checkpoint_dir must be set by start() before calling _run_inference()"
-
-            # Use the same checkpoint directory as training
-            self.inference_server = LiveInferenceServer(
-                world_roster=self.world_roster,
-                checkpoint_dir=self.checkpoint_dir,
-                level_name=self.level_name,
-                port=self.inference_port,
-                step_delay=0.2,  # 5 steps/sec
-                total_episodes=self.total_episodes,
-                config_dir=self.config_dir,
-            )
-
-            logger.info(f"[Inference] Starting uvicorn on 0.0.0.0:{self.inference_port}...")
-
-            # Create uvicorn server with proper async support
-            config = uvicorn.Config(
-                app=self.inference_server.app,
-                host="0.0.0.0",
-                port=self.inference_port,
-                log_level="warning",
-            )
-            server = uvicorn.Server(config)
-
-            # Run in asyncio event loop (allows clean shutdown)
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-
-            # Store server for shutdown signal
-            self._inference_uvicorn_server = server
-
-            try:
-                loop.run_until_complete(server.serve())
-            finally:
-                loop.close()
-
-            # WS-1 task 5: uvicorn (pinned 0.46.0, verified) returns NORMALLY from
-            # serve() when lifespan startup fails — e.g. the identity guard rejecting
-            # the checkpoint during startup(). Without this check, a dead inference
-            # server logs "stopped normally" and training continues for hours.
-            if not server.started:
-                raise RuntimeError("Inference server failed to start (lifespan startup error); see logs above for the cause.")
-
-            logger.info("[Inference] Server stopped normally")
-
-        except Exception as e:
-            logger.error(f"[Inference] Error in inference thread: {e}")
-            logger.exception("Full traceback:")
-            self.shutdown_requested = True
+    def _start_inference(self) -> None:
+        if self.checkpoint_dir is None:
+            raise RuntimeError("Inference requires an admitted checkpoint directory")
+        process = multiprocessing.get_context("spawn").Process(
+            target=serve_live_viewer,
+            args=(self.checkpoint_dir, self.config_dir, self.level_name, self.total_episodes, self.inference_port, self.world_roster),
+            name="LiveInference",
+        )
+        process.start()
+        self.inference_process = process
+        # A signal may have requested shutdown while spawn was starting.
+        if self.shutdown_requested and self._cleanup_started:
+            process.terminate()
+            process.join()
 
     def _start_frontend(self) -> None:
         """

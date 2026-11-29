@@ -1,164 +1,54 @@
-"""Integration tests for data flows through complete pipelines.
-
-This file tests data transformations through observation, reward, action,
-and training pipelines.
-
-Task 13c: Data Flow Integration Tests
-Focus: Trace data through complete pipelines to verify transformations
-"""
+"""Trace compiled observations, rewards and masked decisions through real learner steps."""
 
 import shutil
-from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import torch
 import yaml
 
-from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent
-from townlet.curriculum.static import StaticCurriculum
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
-from townlet.population.vectorized import VectorizedPopulation
+from tests.test_townlet.integration.test_recurrent_bptt_runtime import RECURRENT_ARCHITECTURE
+from tests.test_townlet.regressions.fixtures.episode_lanes import (
+    LEVEL_NAME,
+    build_authored_parent,
+    copy_authored_config,
+    step_named_actions,
+)
 from townlet.training.replay_contract import ReplayRequest
 
-TRAIN_KWARGS = dict(train_frequency=1, batch_size=16, sequence_length=1, max_grad_norm=1.0)
-LEVEL_NAME = "L0_test"
 
-# =============================================================================
-# TEST CLASS 1: Observation Pipeline
-# =============================================================================
+def _parent(tmp_path, *, partial=False):
+    pack = copy_authored_config(tmp_path / "lanes", lifespan=20, num_agents=2)
+    if partial:
+        path = pack / "levels" / LEVEL_NAME / "curriculum.yaml"
+        config = yaml.safe_load(path.read_text())
+        config["curriculum"].update(active_vision="partial", vision_range=0.5)
+        path.write_text(yaml.safe_dump(config))
+        brain = pack / "brain.yaml"
+        config = yaml.safe_load(brain.read_text())
+        config["architecture"] = RECURRENT_ARCHITECTURE
+        brain.write_text(yaml.safe_dump(config))
+    parent = build_authored_parent(pack, ("data-left", "data-right"))
+    parent.enter()
+    return parent
 
 
 class TestObservationPipeline:
-    """Test observation building pipeline.
+    def test_environment_builds_observation_correct_dims(self, tmp_path):
+        parent = _parent(tmp_path)
+        received = parent.population.current_obs
+        assert received.shape == (2, parent.env.observation_dim) and torch.isfinite(received).all()
+        assert torch.equal(received, parent.record.observation)
+        assert torch.equal(parent.env._get_observations(), received)
 
-    Verifies that observations are correctly constructed by ObservationBuilder
-    and flow to VectorizedPopulation with correct dimensions and structure.
-    """
-
-    def test_environment_builds_observation_correct_dims(self, cpu_device, test_config_pack_path, cpu_env_factory, minimal_brain_config):
-        """Verify environment builds observations with correct dimensions.
-
-        This test validates the critical observation pipeline:
-        - Environment reset produces observations
-        - Observation dimension matches ObservationBuilder calculation
-        - Full observability: grid + meters + affordance + temporal
-        - Dimensions vary by grid size but structure is consistent
-
-        Integration point: VectorizedHamletEnv → ObservationBuilder → Population
-
-        NOTE: After TASK-002A, grid_size is loaded from substrate.yaml (8×8),
-              not from the grid_size parameter (which is now ignored).
-
-        NOTE: After BUG-43, both grid_encoding and local_window are always present
-              (one active, one masked), so we use env.observation_dim as the source of truth.
-        """
-        # Create environment - grid_size parameter ignored, loaded from substrate.yaml (8×8)
-        env = cpu_env_factory(config_dir=test_config_pack_path, num_agents=1)
-
-        # Reset environment to build observations
-        obs = env.reset()
-
-        # Use env.observation_dim as the authoritative source (from compiled observation spec)
-        # BUG-43: observation dimension is now constant across curriculum levels
-        expected_dim = env.observation_dim
-        assert obs.shape == (1, expected_dim), f"Observation should be [1, {expected_dim}], got {obs.shape}"
-
-        # Verify observation matches environment's reported dimension
-        assert obs.shape[1] == env.observation_dim, f"Observation dim should match environment ({env.observation_dim}), got {obs.shape[1]}"
-
-        # Verify observations are finite (no NaN/Inf)
-        assert torch.isfinite(obs).all(), "Observations should not contain NaN/Inf"
-
-        # Verify population receives correct observations
-        curriculum = StaticCurriculum(difficulty_level=0.5)
-        exploration = EpsilonGreedyExploration(epsilon=0.1, epsilon_min=0.1, epsilon_decay=1.0)
-
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=["agent_0"],
-            device=cpu_device,
-            obs_dim=env.observation_dim,
-            brain_config=minimal_brain_config,
-            action_dim=env.action_dim,
-            **TRAIN_KWARGS,
-        )
-
-        population.reset()
-
-        # Verify population's current_obs matches environment's observation
-        assert population.current_obs.shape == (
-            1,
-            expected_dim,
-        ), f"Population obs should be [1, {expected_dim}], got {population.current_obs.shape}"
-
-    def test_partial_observability_5x5_window_correct(self, cpu_device, cpu_env_factory, recurrent_brain_config):
-        """Verify partial observability produces correct 5×5 local window.
-
-        This test validates the POMDP observation pipeline:
-        - Agent sees only 5×5 local window centered on position
-        - Window contains affordances visible in local region
-        - Out-of-bounds regions are not visible (encoded as 0)
-        - Observation dimension is FIXED (25 + 2 + 8 + 15 + 4 = 54)
-
-        Integration point: VectorizedHamletEnv (POMDP) → ObservationBuilder._build_partial_observations()
-        """
-        # Create POMDP environment with 5×5 vision
-        env = cpu_env_factory(
-            config_dir=Path("configs/default_curriculum"),
-            level_name="L2_partial_observability",
-            num_agents=1,
-        )
-
-        # Reset environment
-        obs = env.reset()
-
-        # Verify POMDP observation dimension matches environment
-        # Different config packs may include/exclude components (e.g., L2 excludes affordances)
-        # Trust env.observation_dim which is computed from actual VFS observation spec
-        assert obs.shape == (1, env.observation_dim), f"POMDP observation should be [1, {env.observation_dim}], got {obs.shape}"
-
-        # Verify observations are finite (no NaN/Inf)
-        assert torch.isfinite(obs).all(), "Observations should not contain NaN/Inf"
-
-        # Step agent and verify observation updates
-        curriculum = StaticCurriculum(difficulty_level=0.5)
-        exploration = EpsilonGreedyExploration(epsilon=1.0, epsilon_min=1.0, epsilon_decay=1.0)
-
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=["agent_0"],
-            device=cpu_device,
-            obs_dim=env.observation_dim,
-            brain_config=recurrent_brain_config,  # POMDP uses recurrent network
-            batch_size=8,
-            action_dim=env.action_dim,
-            sequence_length=1,
-            max_grad_norm=1.0,
-            train_frequency=10000,  # Disable training (test focuses on observation structure)
-        )
-
-        population.reset()
-        initial_obs = population.current_obs.clone()
-
-        # Take 5 steps (agent should move with random actions)
+    def test_partial_observability_5x5_window_correct(self, tmp_path):
+        parent = _parent(tmp_path, partial=True)
+        assert parent.population.is_recurrent and parent.env.vision_range == 0.5
         for _ in range(5):
-            agent_state = population.step_population(env)
-            if agent_state.dones[0]:
-                break
-
-        # Verify observations changed (local window updates as agent moves)
-        # Note: Might not change if agent doesn't move, so we just verify structure
-        final_obs = population.current_obs
-        assert final_obs.shape == initial_obs.shape, "Observation shape should remain consistent across steps"
-
-
-# =============================================================================
-# TEST CLASS 2: Reward Pipeline
-# =============================================================================
+            state = step_named_actions(parent, ("WAIT", "WAIT"))
+            assert state.observations.shape == (2, parent.env.observation_dim)
+            assert torch.isfinite(state.observations).all()
+            assert torch.equal(state.observations, parent.env._get_observations())
 
 
 @pytest.fixture
@@ -186,53 +76,14 @@ class TestRewardPipeline:
     are computed by RND, rewards are combined correctly, and stored in replay buffer.
     """
 
-    def test_environment_extrinsic_reward_to_population(self, cpu_device, test_config_pack_path, cpu_env_factory, minimal_brain_config):
-        """Verify extrinsic rewards flow from environment to population.
-
-        This test validates the extrinsic reward pipeline:
-        - Environment produces survival rewards (+1.0 per step for alive agents)
-        - Rewards flow through env.step() to population
-        - Rewards are positive for alive agents, 0 for dead agents
-
-        Integration point: VectorizedHamletEnv.step() → VectorizedPopulation
-        """
-        # Create small environment
-        env = cpu_env_factory(config_dir=test_config_pack_path, num_agents=2)
-
-        # Create population
-        curriculum = StaticCurriculum(difficulty_level=0.5)
-        exploration = EpsilonGreedyExploration(epsilon=0.1, epsilon_min=0.1, epsilon_decay=1.0)
-
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=["agent_0", "agent_1"],
-            device=cpu_device,
-            obs_dim=env.observation_dim,
-            brain_config=minimal_brain_config,
-            action_dim=env.action_dim,
-            **TRAIN_KWARGS,
-        )
-
-        # Reset and step
-        population.reset()
-        agent_state = population.step_population(env)
-
-        # Verify rewards exist
-        assert hasattr(agent_state, "rewards"), "Agent state should have rewards"
-        assert agent_state.rewards.shape == (2,), "Rewards should be [num_agents]"
-
-        # Verify rewards are finite
-        assert torch.isfinite(agent_state.rewards).all(), "Rewards should not contain NaN/Inf"
-
-        # Verify alive agents receive positive rewards (survival reward = +1.0 per step)
-        alive_agents = ~agent_state.dones
-        if alive_agents.any():
-            # Alive agents should have positive rewards (survival + any intrinsic)
-            # Note: With epsilon-greedy (no RND), intrinsic = 0, so rewards should be ~1.0
-            alive_rewards = agent_state.rewards[alive_agents]
-            assert (alive_rewards > 0).all(), f"Alive agents should have positive rewards, got {alive_rewards}"
+    def test_environment_extrinsic_reward_to_population(self, adaptive_reward_parent):
+        rig = adaptive_reward_parent
+        state = step_named_actions(rig, ("WAIT",))
+        components = state.info["reward_components"]
+        replay = rig.population.replay_buffer
+        batch = replay.sample_batch(ReplayRequest(1, 1, 1, "uniform_without_replacement", "feedforward", "transition"), lineage=None)
+        torch.testing.assert_close(batch.rewards_extrinsic, components["extrinsic"])
+        torch.testing.assert_close(batch.rewards, state.rewards)
 
     def test_exploration_intrinsic_reward_combined(self, adaptive_reward_parent):
         """RND novelty reaches the combined reward through the selected scale."""
@@ -267,197 +118,38 @@ class TestRewardPipeline:
         torch.testing.assert_close(batch.rewards, batch.rewards_extrinsic + batch.rewards_intrinsic + batch.rewards_shaping)
 
 
-# =============================================================================
-# TEST CLASS 3: Action Pipeline
-# =============================================================================
-
-
 class TestActionPipeline:
-    """Test action selection pipeline.
+    def test_qnetwork_qvalues_to_exploration(self, tmp_path):
+        parent = _parent(tmp_path)
+        with patch.object(parent.runtime, "select_actions", wraps=parent.runtime.select_actions) as select:
+            state = parent.population.step_population(parent.env)
+        values = select.call_args.kwargs["q_values"] if select.call_args.kwargs else select.call_args.args[0]
+        assert values.shape == (2, parent.env.action_dim) and torch.isfinite(values).all()
+        torch.testing.assert_close(values, parent.population.last_selected_q_values)
+        assert state.actions.shape == (2,)
 
-    Verifies that Q-values flow from network to exploration, epsilon-greedy
-    selection works with action masking, and actions execute in environment.
-    """
-
-    def test_qnetwork_qvalues_to_exploration(self, cpu_device, test_config_pack_path, cpu_env_factory, minimal_brain_config):
-        """Verify Q-values flow from Q-network to exploration strategy.
-
-        This test validates the Q-value pipeline:
-        - Q-network produces Q-values for all actions
-        - Q-values have correct shape [num_agents, num_actions]
-        - Q-values flow to exploration strategy for action selection
-        - Q-values are finite (no NaN/Inf from untrained network)
-
-        Integration point: Q-network → VectorizedPopulation → Exploration
-        """
-        # Create small environment
-        env = cpu_env_factory(config_dir=test_config_pack_path, num_agents=2)
-
-        # Create population
-        curriculum = StaticCurriculum(difficulty_level=0.5)
-        exploration = EpsilonGreedyExploration(epsilon=0.0, epsilon_min=0.0, epsilon_decay=1.0)  # Greedy for Q-value testing
-
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=["agent_0", "agent_1"],
-            device=cpu_device,
-            obs_dim=env.observation_dim,
-            brain_config=minimal_brain_config,
-            action_dim=env.action_dim,
-            **TRAIN_KWARGS,
-        )
-
-        # Reset environment
-        population.reset()
-
-        # Get Q-values from network directly
-        with torch.no_grad():
-            q_values = population.q_network(population.current_obs)
-
-        # Verify Q-values shape
-        assert q_values.shape == (2, env.action_dim), f"Q-values should be [2, {env.action_dim}], got {q_values.shape}"
-
-        # Verify Q-values are finite (untrained network should still produce valid outputs)
-        assert torch.isfinite(q_values).all(), "Q-values should not contain NaN/Inf from untrained network"
-
-        # Step population and verify actions are based on Q-values (epsilon=0, greedy)
-        agent_state = population.step_population(env)
-
-        # Verify actions exist
-        assert hasattr(agent_state, "actions"), "Agent state should have actions"
-        assert agent_state.actions.shape == (2,), "Actions should be [num_agents]"
-
-        # Verify actions are valid (in range [0, action_dim))
-        for action in agent_state.actions:
-            assert 0 <= action < env.action_dim, f"Action should be in [0, {env.action_dim}), got {action}"
-
-    def test_exploration_epsilon_greedy_with_masking(self, cpu_device, test_config_pack_path, cpu_env_factory, minimal_brain_config):
-        """Verify epsilon-greedy selects actions with masking correctly.
-
-        This test validates the action selection pipeline:
-        - Action masks prevent invalid actions (out of bounds, closed affordances)
-        - Masked actions have Q-values set to -inf before selection
-        - Epsilon-greedy never selects masked actions
-        - Random exploration respects action masks
-
-        Integration point: Environment.get_action_masks() → Exploration.select_actions()
-
-        NOTE: After TASK-002A, grid_size comes from substrate.yaml (8×8).
-        """
-        # Create environment - grid_size loaded from substrate.yaml (8×8)
-        env = cpu_env_factory(config_dir=test_config_pack_path, num_agents=1)
-
-        # Create population with full random exploration to test masking thoroughly
-        curriculum = StaticCurriculum(difficulty_level=0.5)
-        exploration = EpsilonGreedyExploration(epsilon=1.0, epsilon_min=1.0, epsilon_decay=1.0)
-
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=["agent_0"],
-            device=cpu_device,
-            obs_dim=env.observation_dim,
-            brain_config=minimal_brain_config,
-            action_dim=env.action_dim,
-            **TRAIN_KWARGS,
-        )
-
-        # Reset and run 100 steps to hit boundaries
-        population.reset()
-        actions_taken = []
-        positions = []
-
-        for step in range(100):
-            agent_state = population.step_population(env)
-            actions_taken.append(agent_state.actions[0].item())
-            positions.append(env.positions[0].cpu().clone())
-
-            if agent_state.dones[0]:
+    def test_exploration_epsilon_greedy_with_masking(self, tmp_path):
+        parent = _parent(tmp_path)
+        chosen = set()
+        for _ in range(10):
+            env, pop = parent.env, parent.population
+            active = ~env.dones.clone()
+            if not active.any():
                 break
+            masks = env.get_action_masks().clone()
+            state = pop.step_population(env)
+            assert masks[active].gather(1, state.actions[active, None]).all()
+            chosen.update(state.actions[active].tolist())
+        assert len(chosen) > 1
 
-        # Verify all actions are valid (should be in [0, action_dim))
-        for action in actions_taken:
-            assert 0 <= action < env.action_dim, f"Action should be in [0, {env.action_dim}), got {action}"
-
-        # Verify all positions stayed within bounds (8×8 grid from substrate.yaml)
-        for pos in positions:
-            x, y = pos[0].item(), pos[1].item()
-            assert 0 <= x < 8, f"X position should be in [0, 8), got {x}"
-            assert 0 <= y < 8, f"Y position should be in [0, 8), got {y}"
-
-        # Verify action variety (not all same action)
-        assert len(set(actions_taken)) > 1, "Should have variety of actions (not all same)"
-
-    def test_actions_to_environment_execution(self, cpu_device, test_config_pack_path, cpu_env_factory, minimal_brain_config):
-        """Verify actions execute in environment and cause state changes.
-
-        This test validates the action execution pipeline:
-        - Actions flow from exploration to environment
-        - Environment.step(actions) updates state (positions, meters)
-        - State changes are observable in next observation
-        - Info dict contains step counts and metadata
-
-        Integration point: Exploration → VectorizedPopulation → Environment.step()
-        """
-        # Create small environment
-        env = cpu_env_factory(config_dir=test_config_pack_path, num_agents=1)
-
-        # Create population
-        curriculum = StaticCurriculum(difficulty_level=0.5)
-        exploration = EpsilonGreedyExploration(epsilon=1.0, epsilon_min=1.0, epsilon_decay=1.0)  # Random to cause movement
-
-        population = VectorizedPopulation(
-            env=env,
-            curriculum=curriculum,
-            exploration=exploration,
-            agent_ids=["agent_0"],
-            device=cpu_device,
-            obs_dim=env.observation_dim,
-            brain_config=minimal_brain_config,
-            action_dim=env.action_dim,
-            **TRAIN_KWARGS,
-        )
-
-        # Reset and capture initial state
-        population.reset()
-        initial_obs = population.current_obs.clone()
-        initial_position = env.positions[0].clone()
-        initial_energy = env.meters[0, 0].item()  # Energy meter
-
-        # Take 10 steps
-        state_changes_detected = False
-        for step in range(10):
-            agent_state = population.step_population(env)
-
-            # Verify info dict exists
-            assert isinstance(agent_state.info, dict), "Agent state should have info dict"
-            assert "step_counts" in agent_state.info, "Info should contain step_counts"
-
-            # Check if state changed (position or energy)
-            current_position = env.positions[0]
-            current_energy = env.meters[0, 0].item()
-
-            position_changed = not torch.equal(initial_position, current_position)
-            energy_changed = abs(current_energy - initial_energy) > 1e-6
-
-            if position_changed or energy_changed:
-                state_changes_detected = True
-                break
-
-            if agent_state.dones[0]:
-                break
-
-        # Verify state changed over 10 steps (agent moved or energy depleted)
-        assert state_changes_detected, "State should change over 10 steps (position or energy)"
-
-        # Verify observations updated (should differ from initial)
-        final_obs = population.current_obs
-        assert final_obs.shape == initial_obs.shape, "Observation shape should remain consistent"
-
-        # Observations should differ (state changed)
-        # Note: Not asserting obs_changed because observations might be same if agent didn't move
-        # and meters didn't change significantly. Over 10 random movement steps, at least
-        # energy should deplete, but not guaranteed with random actions.
+    def test_actions_to_environment_execution(self, tmp_path):
+        parent = _parent(tmp_path)
+        env = parent.env
+        initial = env.positions.clone()
+        masks = env.get_action_masks()
+        moves = [next(a for a in env.action_space.actions if a.type == "movement" and masks[lane, a.id]) for lane in range(2)]
+        state = step_named_actions(parent, tuple(a.name for a in moves))
+        assert state.actions.tolist() == [a.id for a in moves]
+        torch.testing.assert_close(env.positions, initial + torch.tensor([a.delta for a in moves], dtype=initial.dtype))
+        assert state.info["step_counts"].tolist() == [1, 1]
+        torch.testing.assert_close(state.observations, env._get_observations())

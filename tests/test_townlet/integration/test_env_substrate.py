@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 import torch
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from townlet.substrate.grid2d import Grid2DSubstrate
 
 
@@ -34,7 +35,7 @@ def test_env_initializes_positions_via_substrate(cpu_env_factory):
     env = cpu_env_factory(num_agents=5)
 
     # Reset environment
-    env.reset()
+    start_manual_episode(env)
 
     # Positions should be initialized via substrate
     assert env.positions.shape == (5, 2)  # [num_agents, position_dim]
@@ -50,19 +51,18 @@ def test_env_applies_movement_via_substrate(cpu_env_factory):
     """Environment should use substrate.apply_movement() for boundary handling."""
     env = cpu_env_factory(num_agents=1)
 
-    env.reset()
+    _, step = start_manual_episode(env)
+    up = env.action_ids["UP"]
+    action = torch.tensor([up], dtype=torch.long, device=env.device)
+    x, y = env.positions[0].tolist()
+    for expected_y in range(y - 1, -1, -1):
+        step(action)
+        assert env.positions[0].tolist() == [x, expected_y]
 
-    # Place agent at top-left corner
-    env.positions = torch.tensor([[0, 0]], dtype=torch.long, device=torch.device("cpu"))
-
-    # Try to move up (action 0 = UP)
-    action = torch.tensor([0], dtype=torch.long, device=torch.device("cpu"))
-
-    env.step(action)
-
-    # Position should be clamped by substrate (boundary="clamp")
-    assert (env.positions[:, 0] >= 0).all()  # X within bounds
-    assert (env.positions[:, 1] >= 0).all()  # Y within bounds
+    assert not env.get_action_masks()[0, up]
+    with pytest.raises(ValueError, match="legal in the actual predecessor"):
+        step(action)
+    assert env.positions[0].tolist() == [x, 0]
 
 
 def test_env_randomizes_affordances_via_substrate(cpu_env_factory):
@@ -114,7 +114,7 @@ def test_env_observation_dim_unchanged(cpu_env_factory, config_name):
     assert env.observation_dim == env.universe.metadata.observation_dim
 
     # Observation shape should match obs_dim
-    obs = env.reset()
+    obs, _ = start_manual_episode(env)
     assert obs.shape[1] == env.observation_dim
 
     # Verify substrate loaded correctly
@@ -228,7 +228,7 @@ def test_action_masks_include_base_masking(cpu_env_factory):
 
     env = cpu_env_factory(num_agents=2)
 
-    env.reset()
+    start_manual_episode(env)
 
     # Mock the get_base_action_mask to verify it's being called
     with patch.object(env.action_space, "get_base_action_mask", wraps=env.action_space.get_base_action_mask) as mock_base_mask:

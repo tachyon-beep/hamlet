@@ -9,7 +9,7 @@ import msgpack  # type: ignore[import-untyped]
 import pytest
 import torch
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs.transition_schedule import serialize_vtc_transition_schedule
@@ -52,8 +52,7 @@ def _msgpack_round_trip(universe: CompiledUniverse) -> CompiledUniverse:
 
 
 def _items_after_reset(universe: CompiledUniverse) -> Counter[str]:
-    env = VectorizedHamletEnv.from_universe(universe, level_name=ITEMS_SMOKE_LEVEL, num_agents=2, device="cpu")
-    env.reset()
+    env, _ = start_vector_action_episode(universe, level=ITEMS_SMOKE_LEVEL, worlds=("item-a", "item-b"))
     assert env.item_manager is not None
     return Counter(item.item_type for item in env.item_manager.worlds[0].active.values())
 

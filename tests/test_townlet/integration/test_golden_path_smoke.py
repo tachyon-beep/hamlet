@@ -21,10 +21,9 @@ from pathlib import Path
 
 import torch
 
+from tests.test_townlet.helpers.manual_episode import reset_manual_episode
 from townlet.config.world_roster import WorldRosterDeclaration
-from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldReceiptIssuer
-from townlet.exploration.scoped_curiosity import CuriosityBank
-from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
+from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 
 CONFIG_DIR = Path("configs/default_curriculum")
@@ -54,30 +53,7 @@ def _reset_manual_environment():
         training_seed=seed,
         lane_world_ids=world_ids,
     )
-    policy = universe.effective_run.exploration
-    descriptor = WorldCuriosityDescriptor.from_policy(
-        policy, world_ids=world_ids, observation_dim=env.observation_dim, action_dim=env.action_dim, training_seed=seed
-    )
-    bank = CuriosityBank(
-        policy=policy,
-        descriptor=descriptor,
-        device=env.device,
-        validate_accepted_episode=env.validate_accepted_episode,
-        issuer_factory=lambda owner: WorldReceiptIssuer(owner=owner),
-        report_allocation=lambda estimate: None,
-    )
-    # A local controller owns the manual session. The bank owns its episode activation.
-    controller = object()
-    roles = dict.fromkeys(
-        ("population", "curriculum", "exploration", "network", "optimizer", "scheduler", "replay", "selection"), controller
-    )
-    roles["curiosity"] = bank
-    authority = env.bind_boundary_authority(owner=controller, role_owners=roles)
-    session = env.bind_manual_execution(population_owner=controller)
-    release = env.install_boundary_release(authority.bootstrap(first_batch_episode=0))
-    reservation = env.prepare_episode(batch_episode=0, release=release)
-    reset = env.reset(reservation=reservation)
-    return env, reset, session, WorldReceiptIssuer(owner=controller), bank
+    return env, *reset_manual_episode(env, training_seed=seed)
 
 
 def test_compile_l0_0_minimal_no_cache():

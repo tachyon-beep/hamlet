@@ -584,7 +584,7 @@ def test_install_inventories_issuer_material_without_selector_migration(family: 
         events = list(simulated_cuda.events)
     assert owner.observations is not None and owner.observations.device == torch.device("cuda:1")
     _assert_tree_equal(owner.serialize(), state)
-    assert _syncs(events) == (0, 1)
+    _assert_cloned_then_completed(events, (1,))
     assert not any(event[0] == "current" for event in events)
 
 
@@ -609,10 +609,7 @@ def test_released_preparation_refuses_late_membership_enrollment(family: str, si
     assert owner.observations is live_observations
     assert owner.observations is not None and owner.observations.device == torch.device("cuda:0")
     _assert_tree_equal(owner.serialize(), before)
-    assert _syncs(events) == (0, 1)
-    clones = [position for position, event in enumerate(events) if event[:3] == ("finished", "clone", (1,))]
-    assert clones and max(clones) < next(position for position, event in enumerate(events) if event[0] == "sync")
-    assert not any(event[0] == "current" for event in events)
+    assert events == []
 
 
 @pytest.mark.parametrize("family", ["flat", "per"])
@@ -1068,7 +1065,7 @@ def test_direct_extra_transport_key_refuses_without_touching_gpu_value(family: s
 
 @pytest.mark.parametrize("family", ["flat", "per"])
 @pytest.mark.parametrize("with_archive", [False, True])
-def test_stale_gpu_candidate_stages_sources_before_currentness_refusal(family: str, with_archive: bool, simulated_cuda: _SimCUDA) -> None:
+def test_stale_gpu_candidate_refuses_before_staging_sources(family: str, with_archive: bool, simulated_cuda: _SimCUDA) -> None:
     owner = _owner(family, torch.device("cuda:0"))
     _push(owner, _rows(), recorded=True)
     transport = owner.serialize()
@@ -1084,7 +1081,62 @@ def test_stale_gpu_candidate_stages_sources_before_currentness_refusal(family: s
         owner.load_prepared(candidate, lineage=None)
     events = list(simulated_cuda.events)
     _assert_tree_equal(owner.serialize(), before)
-    _assert_cloned_then_completed(events, (1, 3) if with_archive else (1,))
+    assert events == []
+
+
+@pytest.mark.parametrize("family", ["flat", "per"])
+def test_current_gpu_install_copies_prepared_rows_and_archive_before_completion(family: str, simulated_cuda: _SimCUDA) -> None:
+    owner = _owner(family, torch.device("cuda:0"))
+    _push(owner, _rows(), recorded=True)
+    transport = owner.serialize()
+    transport["historical_archives"] = [history._record(_family_archive(family, 3))]
+    owner.device = torch.device("cuda:1")
+    with owner.cuda_preflight(anticipated_devices=tuple(torch.device("cuda", index) for index in (0, 1, 3))):
+        handle = owner.prepare_serialized(transport, expected_obs_dim=2, lineage=None)
+        simulated_cuda.events.clear()
+        owner.load_prepared(handle, lineage=None)
+        events = list(simulated_cuda.events)
+    assert _syncs(events) == (1, 3)
+    first_completion = next(position for position, event in enumerate(events) if event[0] == "sync")
+    for index in (1, 3):
+        clones = [position for position, event in enumerate(events) if event[:2] == ("finished", "clone") and index in event[2]]
+        assert clones and max(clones) < first_completion
+    assert owner.observations is not None and owner.observations.device == torch.device("cuda:1")
+    assert handle not in owner._replay_prepared
+
+
+@pytest.mark.parametrize("family", ["flat", "per"])
+def test_current_nested_install_only_copies_selected_gpu_rows(family: str, simulated_cuda: _SimCUDA) -> None:
+    owner = _owner(family, torch.device("cuda:0"))
+    _push(owner, _rows(), recorded=True)
+    state = owner.serialize()
+    owner.device = torch.device("cuda:1")
+    handle = owner.prepare_serialized(state, expected_obs_dim=2, lineage=None)
+    domain = process_rng_domain()
+    token = owner._replay_prepared[handle][1]
+    with domain.device_operation(participant=owner.rng_participant, operation_kind="prepare", lineage=None, cuda_devices=()) as parent:
+        domain.validate_current(token=token, operation=parent)
+        simulated_cuda.events.clear()
+        owner.load_prepared(handle, lineage=parent)
+        _assert_cloned_then_completed(simulated_cuda.events, (1,))
+    assert handle not in owner._replay_prepared
+    assert owner.observations is not None and owner.observations.device == torch.device("cuda:1")
+
+
+@pytest.mark.parametrize("family", ["flat", "per"])
+def test_nested_prepare_refuses_reachable_undeclared_archive_before_copies(family: str, simulated_cuda: _SimCUDA) -> None:
+    owner = _owner(family, torch.device("cuda:1"))
+    _push(owner, _rows(), recorded=True)
+    state = owner.serialize()
+    state["historical_archives"] = [history._record(_family_archive(family, 3))]
+    with owner.cuda_preflight(anticipated_devices=(torch.device("cuda:1"),)):
+        domain = process_rng_domain()
+        with domain.device_operation(participant=owner.rng_participant, operation_kind="prepare", lineage=None, cuda_devices=()) as parent:
+            simulated_cuda.events.clear()
+            with pytest.raises(RuntimeError, match="idle preflight"):
+                owner.prepare_serialized(state, expected_obs_dim=2, lineage=parent)
+            assert not any(event[0] in {"work", "finished", "sync"} for event in simulated_cuda.events)
+    assert not owner._replay_prepared
 
 
 @pytest.mark.parametrize("family", ["flat", "per"])
@@ -2556,3 +2608,35 @@ def test_archive_clone_graph_classification(case: str, simulated_cuda: _SimCUDA)
     assert prefix.values[0] is record["source_formats"] and prefix.values[1] is record["original_state"]
     # Deliberately classifier-only: inventory may invoke Mapping protocols and
     # does not promise cycle traversal. No cyclic real constructor is executed.
+
+
+@pytest.mark.parametrize("family", ["flat", "per"])
+@pytest.mark.parametrize("typed", [False, True], ids=["public", "typed"])
+def test_storage_device_gathers_selected_rows(family: str, typed: bool, simulated_cuda: _SimCUDA) -> None:
+    rows = _rows()
+    owner = _owner(family, torch.device("cuda:0"))
+    _push(owner, rows, recorded=True)
+    owner.device = torch.device("cuda:1")
+
+    def enforce_native_index_device(name: str, devices: tuple[int, ...], result: Any) -> None:
+        if name == "__getitem__" and len(devices) > 1:
+            raise RuntimeError("CUDA tensor and advanced index must share a device")
+
+    simulated_cuda.after_tensor = enforce_native_index_device
+    if typed:
+        batch = owner.sample_batch(_request(family), lineage=None)
+        observations, actions, rewards = batch.observations, batch.actions, batch.rewards
+        assert batch.loss_mask.device == batch.weights.device == torch.device("cuda:1")
+    else:
+        raw = owner.sample(2, lineage=None)
+        observations, actions, rewards = raw["observations"], raw["actions"], raw["rewards"]
+        metadata = raw["mask"] if family == "flat" else raw["weights"]
+        assert metadata.device == torch.device("cuda:1")
+
+    output_device = torch.device("cuda:1") if typed else torch.device("cuda:0")
+    assert observations.device == actions.device == rewards.device == output_device
+    positions = ((observations.cpu()[:, 0] - 1) / 2).to(torch.int64)
+    assert positions.unique().numel() == 2
+    assert torch.equal(observations.cpu(), rows["observations"][positions])
+    assert torch.equal(actions.cpu(), rows["actions"][positions])
+    assert torch.equal(rewards.cpu(), rows["rewards"][positions])

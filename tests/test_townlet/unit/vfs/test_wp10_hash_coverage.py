@@ -26,10 +26,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import torch
 import yaml
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
     PACK_HASH_KEYS,
@@ -156,12 +155,6 @@ def test_r8_every_semantic_edit_moves_vfs_hash_and_variables_hash_and_refuses_re
         assert_checkpoint_identity(_stamped(base), mutated, force_new_vfs=False)
 
 
-def _step(env: VectorizedHamletEnv, action_name: str) -> torch.Tensor:
-    index = next(i for i, action in enumerate(env.action_space.actions) if action.name == action_name)
-    _, reward, _, _ = env.step(torch.full((env.num_agents,), index, dtype=torch.long))
-    return reward
-
-
 def test_r8_exposed_rewarded_expression_x1_to_x3_moves_hashes_and_changes_reward(tmp_path: Path) -> None:
     """The behavioural half of F5: the same checkpoint, a tripled reward, and (now) a refusal."""
     outcomes: dict[str, tuple[CompiledUniverse, list[float]]] = {}
@@ -178,10 +171,9 @@ def test_r8_exposed_rewarded_expression_x1_to_x3_moves_hashes_and_changes_reward
             lambda payload: payload["drive"]["extrinsic"]["variable_bonuses"].append({"variable": "bonus", "weight": 1.0}),
         )
         universe = _compile(pack)
-        env = VectorizedHamletEnv.from_universe(universe, level_name=LEVEL, num_agents=1, device="cpu")
-        env.reset()
-        _step(env, "ADVANCE")
-        reward = _step(env, "ADVANCE")
+        _, step = start_named_action_episode(universe, level=LEVEL, worlds=("reward-world",))
+        step("ADVANCE")
+        reward = step("ADVANCE").rewards
         outcomes[label] = (universe, reward.tolist())
 
     (x1, reward_x1), (x3, reward_x3) = outcomes["x1"], outcomes["x3"]

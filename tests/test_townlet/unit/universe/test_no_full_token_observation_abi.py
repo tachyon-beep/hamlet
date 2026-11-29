@@ -12,12 +12,9 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers.token_widths import fixed_width_for
+from tests.test_townlet.regressions.fixtures.episode_lanes import start_pack_parent, step_named_actions
 from townlet.agent.network_factory import NetworkFactory
 from townlet.config.brain_config import FeedforwardConfig, SetAggregatorConfig, TokenSetConfig
-from townlet.curriculum.static import StaticCurriculum
-from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
-from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.replay_buffer import ReplayBuffer
 from townlet.training.state import RewardTensor
 from townlet.universe.compiler import UniverseCompiler
@@ -87,6 +84,7 @@ def test_fixed_shape_names_are_limited_to_artifact_definitions_and_cli_reporting
 
 def test_vertical_runtime_has_no_whole_fixed_observation_surface_or_allocation(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     initial = UniverseCompiler().compile(PACK, primary_level=LEVEL, use_cache=False)
     spec = initial.get_level(LEVEL).token_spec
@@ -97,11 +95,13 @@ def test_vertical_runtime_has_no_whole_fixed_observation_surface_or_allocation(
         allocator = getattr(torch, name)
         monkeypatch.setattr(torch, name, _guard_allocator(name, allocator, fixed_width))
 
-    universe = UniverseCompiler().compile(PACK, primary_level=LEVEL, use_cache=False)
-    env = VectorizedHamletEnv(universe=universe, level_name=LEVEL, num_agents=4, device=CPU)
-    observations = env.reset()
-    wait = torch.full((4,), env.action_ids["WAIT"], dtype=torch.long, device=CPU)
-    next_observations, rewards, dones, _ = env.step(wait)
+    parent = start_pack_parent(PACK, tmp_path / "compact", LEVEL, ("a", "b", "c", "d"))
+    env, population = parent.env, parent.population
+    universe = env.universe
+    observations = population.current_obs.clone()
+    result = step_named_actions(parent, ("WAIT",) * 4)
+    wait = result.actions
+    next_observations, rewards, dones = result.observations, result.rewards, result.dones
 
     replay = ReplayBuffer(capacity=8, device=CPU)
     replay.push(
@@ -111,7 +111,7 @@ def test_vertical_runtime_has_no_whole_fixed_observation_surface_or_allocation(
         next_observations,
         dones,
     )
-    sampled = replay.sample(4)
+    sampled = replay.sample(4, lineage=None)
 
     flat_network = NetworkFactory.build_feedforward(
         FeedforwardConfig(hidden_layers=[16], activation="relu", dropout=0.0, layer_norm=False),
@@ -129,23 +129,6 @@ def test_vertical_runtime_has_no_whole_fixed_observation_surface_or_allocation(
     )
     assert flat_network(sampled["observations"]).shape == (4, env.action_dim)
     assert token_network(sampled["observations"]).shape == (4, env.action_dim)
-
-    curriculum = StaticCurriculum(difficulty_level=0.5)
-    curriculum.initialize_population(4)
-    population = VectorizedPopulation(
-        env=env,
-        curriculum=curriculum,
-        exploration=EpsilonGreedyExploration(epsilon=0.1, epsilon_min=0.1, epsilon_decay=1.0),
-        agent_ids=[f"agent_{index}" for index in range(4)],
-        device=CPU,
-        obs_dim=env.observation_dim,
-        brain_config=universe.brain,
-        action_dim=env.action_dim,
-        train_frequency=1,
-        batch_size=4,
-        sequence_length=1,
-        max_grad_norm=1.0,
-    )
 
     objects = {
         "compiled universe": universe,

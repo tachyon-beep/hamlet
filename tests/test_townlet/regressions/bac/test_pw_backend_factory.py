@@ -412,7 +412,7 @@ def test_owned_construction_uses_actual_candidate_rng(strategy: str) -> None:
     _equal(_ambient(), ambient_before)
     _equal(original_rng.snapshot(), original_before)
     _equal(observed[0][1].checkpoint_state(), expected.checkpoint_state())
-    envelope = owner.snapshot()
+    envelope = owner.snapshot(lineage=None)
     _equal(envelope["rng"], expected_rng.snapshot())
     _equal(envelope["backend"], expected.checkpoint_state())
     components_before = original_before["components"]

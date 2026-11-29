@@ -7,11 +7,13 @@ vectorisation candidates across realistic agent counts.
 
 from __future__ import annotations
 
+from functools import cache
 from pathlib import Path
 
 import pytest
 import torch
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.universe.compiler import UniverseCompiler
 
 # Scale axes recorded in pytest-benchmark metadata so each run captures
@@ -23,6 +25,7 @@ _AGENT_SCALE = (1, 4, 16, 64)
 def _compile_universe() -> callable:
     compiler = UniverseCompiler()
 
+    @cache
     def _compile(config_dir: Path | str, *, primary_level: str):
         return compiler.compile(Path(config_dir), primary_level=primary_level, use_cache=False)
 
@@ -31,19 +34,7 @@ def _compile_universe() -> callable:
 
 def _build_env(_compile_universe, config_dir: str, primary_level: str, num_agents: int):
     universe = _compile_universe(Path(config_dir), primary_level=primary_level)
-    env = universe.create_environment(level_name=primary_level, num_agents=num_agents, device=torch.device("cpu"))
-    env.reset()
-    return env
-
-
-@pytest.fixture(scope="session")
-def baseline_env(_compile_universe):
-    return _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=4)
-
-
-@pytest.fixture(scope="session")
-def vfs_env(_compile_universe):
-    return _build_env(_compile_universe, "configs/test/effects_smoke", "L0_effects", num_agents=4)
+    return start_vector_action_episode(universe, level=primary_level, worlds=tuple(f"benchmark-{i}" for i in range(num_agents)))
 
 
 def _record_scale_axes(benchmark, env, *, label: str) -> None:
@@ -66,44 +57,33 @@ class TestEnvironmentStepBenchmarks:
     """Benchmark env.step across scale and feature surface."""
 
     @pytest.mark.benchmark(group="env-step")
-    def test_baseline_step(self, benchmark, baseline_env):
-        wait_action = baseline_env.action_ids["WAIT"]
-        actions = torch.full((baseline_env.num_agents,), wait_action, device=baseline_env.device, dtype=torch.long)
-        _record_scale_axes(benchmark, baseline_env, label="baseline")
-
-        def _step():
-            baseline_env.step(actions)
-
-        benchmark(_step)
-
-    @pytest.mark.benchmark(group="env-step")
-    def test_vfs_enabled_step(self, benchmark, vfs_env):
-        wait_action = vfs_env.action_ids["WAIT"]
-        actions = torch.full((vfs_env.num_agents,), wait_action, device=vfs_env.device, dtype=torch.long)
-        _record_scale_axes(benchmark, vfs_env, label="vfs+effects+items")
-
-        def _step():
-            vfs_env.step(actions)
-
-        benchmark(_step)
+    @pytest.mark.parametrize(
+        ("pack", "level", "label"),
+        [
+            ("configs/default_curriculum", "L0_0_minimal", "baseline"),
+            ("configs/test/effects_smoke", "L0_effects", "vfs+effects+items"),
+        ],
+    )
+    def test_environment_step(self, benchmark, _compile_universe, pack, level, label):
+        self._measure_step(benchmark, _compile_universe, pack, level, 4, label)
 
     @pytest.mark.benchmark(group="env-step-scale")
     @pytest.mark.parametrize("num_agents", _AGENT_SCALE)
     def test_baseline_step_scales(self, benchmark, _compile_universe, num_agents):
-        """Track env.step cost vs num_agents to bound the per-agent overhead.
+        self._measure_step(
+            benchmark, _compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents, f"baseline_n{num_agents}"
+        )
 
-        A per-agent Python loop in the hot path would show super-linear
-        growth here; a fully-vectorised path would stay close to flat.
-        """
-        env = _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=num_agents)
-        wait_action = env.action_ids["WAIT"]
-        actions = torch.full((num_agents,), wait_action, device=env.device, dtype=torch.long)
-        _record_scale_axes(benchmark, env, label=f"baseline_n{num_agents}")
+    @staticmethod
+    def _measure_step(benchmark, compile_universe, pack, level, num_agents, label):
+        def setup():
+            env, step = _build_env(compile_universe, pack, level, num_agents)
+            _record_scale_axes(benchmark, env, label=label)
+            actions = torch.full((num_agents,), env.action_ids["WAIT"], device=env.device, dtype=torch.long)
+            return (step, actions), {}
 
-        def _step():
-            env.step(actions)
-
-        benchmark(_step)
+        # Each sample measures one admitted physical transition at the same episode age.
+        benchmark.pedantic(lambda step, actions: step(actions), setup=setup, rounds=10)
 
 
 class TestActionMaskBenchmarks:
@@ -112,7 +92,7 @@ class TestActionMaskBenchmarks:
     @pytest.mark.benchmark(group="action-mask")
     @pytest.mark.parametrize("num_agents", _AGENT_SCALE)
     def test_action_mask_build(self, benchmark, _compile_universe, num_agents):
-        env = _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=num_agents)
+        env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=num_agents)
         _record_scale_axes(benchmark, env, label=f"action_mask_n{num_agents}")
 
         def _build_mask():
@@ -134,7 +114,7 @@ class TestVTCTransitionRunnerBenchmarks:
     def test_vtc_passive_depletion(self, benchmark, _compile_universe, num_agents):
         """The passive-depletion phase is per-tick on every agent; it is one
         of the candidates the architecture report flags for vectorisation."""
-        env = _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=num_agents)
+        env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=num_agents)
         _record_scale_axes(benchmark, env, label=f"vtc_passive_depletion_n{num_agents}")
 
         def _depletion():
@@ -146,7 +126,7 @@ class TestVTCTransitionRunnerBenchmarks:
     @pytest.mark.parametrize("num_agents", _AGENT_SCALE)
     def test_vtc_threshold_cascades(self, benchmark, _compile_universe, num_agents):
         """Threshold cascades run on every tick and are a per-agent hot path."""
-        env = _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=num_agents)
+        env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=num_agents)
         _record_scale_axes(benchmark, env, label=f"vtc_threshold_cascades_n{num_agents}")
 
         def _cascades():
@@ -161,7 +141,7 @@ class TestVTCTransitionRunnerBenchmarks:
         was named in the architecture report as a vectorisation candidate.
         Measure it in isolation so the hot-path ranking is evidence-backed.
         """
-        env = _build_env(_compile_universe, "configs/default_curriculum", "L0_5_dual_resource", num_agents=num_agents)
+        env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L0_5_dual_resource", num_agents=num_agents)
         program = env.vtc_interaction_progress_program
         interaction_affordances: dict[int, str] = {}
         last_affordances: list[str | None] = [None] * num_agents
@@ -188,11 +168,11 @@ class TestRewardCalculatorBenchmarks:
 
     @pytest.mark.benchmark(group="reward")
     @pytest.mark.parametrize("num_agents", _AGENT_SCALE)
-    def test_calculate_shaped_rewards(self, benchmark, _compile_universe, num_agents):
-        env = _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=num_agents)
+    def test_calculate_manual_rewards(self, benchmark, _compile_universe, num_agents):
+        env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=num_agents)
         _record_scale_axes(benchmark, env, label=f"reward_n{num_agents}")
 
         def _rewards():
-            env._reward_calculator._calculate_shaped_rewards(active_on_entry=~env.dones)
+            env._reward_calculator._calculate_manual_rewards()
 
         benchmark(_rewards)

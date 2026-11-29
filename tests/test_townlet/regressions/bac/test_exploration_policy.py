@@ -295,7 +295,7 @@ def test_compiler_transport_preserves_authored_resolution(tmp_path):
     preset = api.resolve_exploration_policy(changed, training, options)
     assert preset.authored_identity != policy.authored_identity and preset.policy_identity == policy.policy_identity
     resolved_options = resolve_bac_options(options, training=training)
-    assert resolved_options.schema_version == "bac-options-v1"
+    assert resolved_options.schema_version == "bac-options-v2"
 
 
 def test_training_derivation_roles_are_truthful():

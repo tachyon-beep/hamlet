@@ -15,38 +15,19 @@ from pathlib import Path
 import pytest
 import torch
 
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent
 from townlet.agent.networks import TokenSetQNetwork
-from townlet.curriculum.static import StaticCurriculum
 from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
-from townlet.population.vectorized import VectorizedPopulation
-from townlet.universe.compiler import UniverseCompiler
 
 PACK = Path("configs/test/token_set_smoke")
 LEVEL = "L0_test"
-NUM_AGENTS = 2
+WORLDS = tuple(f"token-{i}" for i in range(8))
 
 
 def _build(level: str):
-    universe = UniverseCompiler().compile(PACK, primary_level=level, use_cache=False)
-    device = torch.device("cpu")
-    env = VectorizedHamletEnv(universe=universe, level_name=level, num_agents=NUM_AGENTS, device=device)
-    population = VectorizedPopulation(
-        env=env,
-        curriculum=StaticCurriculum(difficulty_level=0.5),
-        exploration=EpsilonGreedyExploration(epsilon=0.1, epsilon_min=0.1, epsilon_decay=1.0),
-        agent_ids=[f"agent_{i}" for i in range(NUM_AGENTS)],
-        device=device,
-        obs_dim=env.observation_dim,
-        brain_config=universe.brain,
-        action_dim=env.action_dim,
-        train_frequency=1,
-        batch_size=16,
-        sequence_length=1,
-        max_grad_norm=1.0,
-    )
-    population.reset()
-    return env, population
+    parent = build_authored_parent(PACK, WORLDS, level_name=level)
+    parent.enter()
+    return parent.env, parent.population
 
 
 @pytest.fixture
@@ -128,7 +109,7 @@ def test_tokens_reach_the_network_and_change_its_output(setup) -> None:
 
     # Write through the REGISTRY, the authored surface: the exposed agent-profile
     # variable's elements must reach the `variable_element` token block.
-    tokens = torch.rand(NUM_AGENTS, 4, 3) + 0.1
+    tokens = torch.rand(env.num_agents, 4, 3) + 0.1
     env.vfs_registry.set("need_tokens", tokens, writer="engine")
 
     obs_tokens = env._get_observations()
@@ -145,13 +126,13 @@ def test_token_rows_pool_as_a_set_not_a_sequence(setup) -> None:
     assert element_type is not None and element_layout is not None
     element_slice = _element_type_slice(env)
 
-    env.vfs_registry.set("need_tokens", torch.rand(NUM_AGENTS, 4, 3) + 0.1, writer="engine")
+    env.vfs_registry.set("need_tokens", torch.rand(env.num_agents, 4, 3) + 0.1, writer="engine")
     obs = env._get_observations()
 
     permuted = obs.clone()
-    rows = permuted[:, element_slice].reshape(NUM_AGENTS, element_type.capacity, element_layout.compact_row_width)
+    rows = permuted[:, element_slice].reshape(env.num_agents, element_type.capacity, element_layout.compact_row_width)
     order = torch.randperm(element_type.capacity, generator=torch.Generator().manual_seed(7))
-    permuted[:, element_slice] = rows[:, order, :].reshape(NUM_AGENTS, -1)
+    permuted[:, element_slice] = rows[:, order, :].reshape(env.num_agents, -1)
     permuted_net = _network_with_permuted_element_contexts(env, net, order)
 
     assert torch.allclose(net(obs), permuted_net(permuted), atol=1e-6), (
@@ -162,7 +143,7 @@ def test_token_rows_pool_as_a_set_not_a_sequence(setup) -> None:
 def test_gradients_flow_into_the_per_type_encoders(setup) -> None:
     env, population = setup
     net = population.q_network
-    env.vfs_registry.set("need_tokens", torch.rand(NUM_AGENTS, 4, 3) + 0.1, writer="engine")
+    env.vfs_registry.set("need_tokens", torch.rand(env.num_agents, 4, 3) + 0.1, writer="engine")
     obs = env._get_observations()
 
     net.zero_grad()
@@ -189,13 +170,13 @@ def test_attention_level_stays_permutation_invariant_end_to_end(attention_setup)
     assert element_type is not None and element_layout is not None
     element_slice = _element_type_slice(env)
 
-    env.vfs_registry.set("need_tokens", torch.rand(NUM_AGENTS, 4, 3) + 0.1, writer="engine")
+    env.vfs_registry.set("need_tokens", torch.rand(env.num_agents, 4, 3) + 0.1, writer="engine")
     obs = env._get_observations()
 
     permuted = obs.clone()
-    rows = permuted[:, element_slice].reshape(NUM_AGENTS, element_type.capacity, element_layout.compact_row_width)
+    rows = permuted[:, element_slice].reshape(env.num_agents, element_type.capacity, element_layout.compact_row_width)
     order = torch.randperm(element_type.capacity, generator=torch.Generator().manual_seed(11))
-    permuted[:, element_slice] = rows[:, order, :].reshape(NUM_AGENTS, -1)
+    permuted[:, element_slice] = rows[:, order, :].reshape(env.num_agents, -1)
     permuted_net = _network_with_permuted_element_contexts(env, net, order)
 
     assert torch.allclose(net(obs), permuted_net(permuted), atol=1e-5), (
@@ -207,7 +188,7 @@ def test_attention_level_stays_permutation_invariant_end_to_end(attention_setup)
 def test_attention_level_gradients_reach_the_attention_weights(attention_setup) -> None:
     env, population = attention_setup
     net = population.q_network
-    env.vfs_registry.set("need_tokens", torch.rand(NUM_AGENTS, 4, 3) + 0.1, writer="engine")
+    env.vfs_registry.set("need_tokens", torch.rand(env.num_agents, 4, 3) + 0.1, writer="engine")
     obs = env._get_observations()
 
     net.zero_grad()

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import torch
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.universe.compiler import UniverseCompiler
 
 CONFIG_DIR = Path(__file__).parent.parent.parent.parent / "configs" / "reference" / "model_pack"
@@ -39,8 +39,8 @@ def test_reference_model_pack_compiles() -> None:
 def test_reference_model_pack_constructs_and_steps() -> None:
     """The reference pack's whole claim: it compiles AND runs (hamlet-5a87550adb)."""
     compiled = UniverseCompiler().compile(CONFIG_DIR, primary_level=PRIMARY_LEVEL, use_cache=False)
-    env = VectorizedHamletEnv(universe=compiled, level_name=PRIMARY_LEVEL, num_agents=2, device=torch.device("cpu"))
-    obs = env.reset()
+    env = create_world_environment(compiled, level=PRIMARY_LEVEL, worlds=("reference-a", "reference-b"), device="cpu")
+    obs, step = start_manual_episode(env)
     assert obs.shape == (2, env.token_spec.total_dims)
-    obs, _rewards, _dones, _info = env.step(torch.full((2,), env.action_dim - 1, dtype=torch.long))
+    obs = step(torch.full((2,), env.action_ids["WAIT"], dtype=torch.long)).observations
     assert torch.isfinite(obs).all()

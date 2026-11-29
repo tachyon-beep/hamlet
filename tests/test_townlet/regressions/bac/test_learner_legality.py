@@ -21,20 +21,19 @@ import torch.nn.functional as F  # noqa: N812
 import yaml
 from torch import nn
 
+from tests.test_townlet.regressions.fixtures.episode_lanes import (
+    LEVEL_NAME,
+    build_authored_parent,
+    controlled_action_schedule,
+    copy_authored_config,
+)
+from tests.test_townlet.regressions.fixtures.training_parent import make_configured_parent
 from townlet.config.bac_options import ReplayOptions, resolve_bac_options
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
-from townlet.config.exploration_policy import resolve_exploration_policy
-from townlet.curriculum.static import StaticCurriculum
-from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.exploration.count_based import CountExploration
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
-from townlet.exploration.icm import ICMExploration
-from townlet.exploration.rnd import RNDExploration
+from townlet.config.brain_config import ReplayConfig, apply_training_overrides
+from townlet.exploration.action_selection import epsilon_greedy_action_selection
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.checkpoint_utils import safe_torch_load
-from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
-from townlet.training.replay_buffer import ReplayBuffer
+from townlet.training.historical_checkpoint import archive_standalone_replay
 from townlet.training.replay_contract import ReplayBatch, ReplayRequest, SamplingReceipt
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 from townlet.training.state import RewardTensor
@@ -85,9 +84,11 @@ def _make(
     options=None,
     template=None,
     global_illegal=True,
-    preserve_brain=False,
     initial_tick=0,
     limits=(20, 100),
+    lethal_first_tick=False,
+    enter_episode=True,
+    replay_override=None,
 ):
     """Author YAML data, then use the actual compiler/environment/population seam."""
     options = _options() if options is None else options
@@ -124,53 +125,47 @@ def _make(
         d["shaping"] = []
         d["composition"].update(normalize=False, clip=None)
 
-    if not preserve_brain:
-        _yaml_edit(pack / "brain.yaml", brain_edit)
+    _yaml_edit(pack / "brain.yaml", brain_edit)
     _yaml_edit(pack / "levels" / LEVEL / "training.yaml", training_edit)
     _yaml_edit(pack / "levels" / LEVEL / "drive.yaml", drive_edit)
+    if lethal_first_tick:
+
+        def deplete_health(data):
+            health = next(meter for meter in data["bars"]["meters"] if meter["name"] == "health")
+            health["initial"] = 0.001
+            health["depletion"]["passive"] = 1.0
+            health["recovery"]["natural"] = 0.0
+
+        _yaml_edit(pack / "levels" / LEVEL / "bars.yaml", deplete_health)
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    env = VectorizedHamletEnv.from_universe(universe, level_name=LEVEL, num_agents=n, device=CPU)
-
-    def corner(num_agents, device, *, generator):
-        return torch.zeros((num_agents, 2), dtype=torch.long, device=device)
-
-    # Labelled deterministic public-initializer fixture; real reset publishes observations.
-    env.substrate.initialize_positions = corner
-    curriculum = StaticCurriculum(difficulty_level=0.5, reward_mode="shaped", active_meters=None, depletion_multiplier=1.0)
-    curriculum.initialize_population(n)
-    exploration = EpsilonGreedyExploration(epsilon=0.0, epsilon_decay=1.0, epsilon_min=0.0)
-    kwargs = dict(
-        env=env,
-        curriculum=curriculum,
-        exploration=exploration,
-        agent_ids=[f"agent_{i}" for i in range(n)],
-        device=CPU,
-        brain_config=universe.brain,
-        obs_dim=env.observation_dim,
-        action_dim=env.action_dim,
+    parent = make_configured_parent(
+        universe,
+        tuple(f"agent_{i}" for i in range(n)),
+        universe.effective_run.exploration,
         train_frequency=frequency,
         batch_size=batch,
         sequence_length=length,
         max_grad_norm=10.0,
-        tb_logger=None,
         max_episodes=limits[0],
-        max_steps_per_episode=limits[1],
+        horizon=limits[1],
+        min_transitions=minimum,
+        explicit_replay=explicit,
+        current_vector_tick=initial_tick,
+        replay_override=replay_override,
     )
-    if explicit:
-        pop = VectorizedPopulation.for_training(
-            **kwargs,
-            replay_options=options,
-            min_transitions=minimum,
-            replay_rng=np.random.Generator(np.random.PCG64(42)),
-            replay_origin="authored",
-            beta_vector_tick_horizon=2000,
-            beta_horizon_origin="max_episodes(20,authored)*max_steps_per_episode(100,authored)",
-            current_vector_tick=initial_tick,
-        )
-    else:
-        pop = VectorizedPopulation(**kwargs)
-    assert pop.brain_config.model_dump() == universe.brain.model_dump()
-    pop.reset()
+
+    def corner(num_agents, device, *, generator):
+        return torch.zeros((num_agents, 2), dtype=torch.long, device=device)
+
+    parent.env.substrate.initialize_positions = corner
+    pop = parent.population
+    expected = apply_training_overrides(universe.brain, universe.get_level(LEVEL).training)
+    if replay_override is not None:
+        expected = expected.model_copy(update={"replay": replay_override})
+    assert pop.brain_config == expected
+    pop.test_parent = parent
+    if enter_episode:
+        parent.enter(planned_horizon=100)
     return pop
 
 
@@ -213,10 +208,10 @@ def _loss_spy(monkeypatch):
 
 
 def _finish(pop):
-    for i in range(pop.num_agents):
-        if not bool(pop.episode_completed[i]):
-            pop.flush_episode(i, reason="cap")
-    pop.reset()
+    parent = pop.test_parent
+    batch = parent.record.accepted.batch_episode
+    parent.complete()
+    parent.enter(batch + 1, planned_horizon=100)
 
 
 def _until_update(pop, count=1, limit=24):
@@ -339,20 +334,17 @@ def test_authored_target_matrix_and_direction(tmp_path, monkeypatch, family, dou
             else pop.q_network(pop.current_obs)
         )
     assert bool((out[:, _id(pop, "WAIT")] < 4.0).all())
-    sampled = pop.replay_buffer.sample_batch(_request(pop))
+    sampled = pop.replay_buffer.sample_batch(_request(pop), lineage=None)
     assert sampled.legality_recorded.all() and not sampled.next_action_masks[..., illegal].any()
 
 
 @pytest.mark.parametrize("family", ("feedforward", "recurrent"))
 @pytest.mark.parametrize("per", (False, True))
 def test_terminal_and_truncation_controls(tmp_path, monkeypatch, family, per):
-    pop = _make(tmp_path, family, per=per, explicit=family == "recurrent", length=1, reward=0.0)
+    pop = _make(tmp_path, family, per=per, explicit=family == "recurrent", length=1, reward=0.0, lethal_first_tick=True)
     _constant(pop, _id(pop, "REST"))
     calls = _loss_spy(monkeypatch)
-    health = pop.env.bars_config.meter_names.index("health")
     for _ in range(4):
-        # Actual lethal meter state; ENV computes the terminal and its all-false mask.
-        pop.env.meters[:, health] = 0.0
         state = pop.step_population(pop.env)
         assert bool(state.dones.all()) and bool((state.rewards == 0).all())
         assert not bool(state.info["successor_action_masks"].any())
@@ -469,7 +461,7 @@ def test_adaptive_capacity_one_uses_one_real_row(tmp_path, monkeypatch, per):
     _constant(pop, _id(pop, "REST"))
     calls = _loss_spy(monkeypatch)
     _until_update(pop)
-    batch = pop.replay_buffer.sample_batch(_request(pop, minimum=1))
+    batch = pop.replay_buffer.sample_batch(_request(pop, minimum=1), lineage=None)
     assert batch.lengths.tolist() == [1] and int(batch.loss_mask.sum()) == 1
     assert calls[0][0].numel() == 1 and calls[0][1].reshape(-1).item() == pytest.approx(3.0)
 
@@ -509,8 +501,8 @@ def test_recurrent_one_window_readiness_distinguishes_laws(tmp_path, monkeypatch
     draws = []
     sample = pop.replay_buffer.sample_batch
 
-    def sample_observed(request):
-        batch = sample(request)
+    def sample_observed(request, *, lineage):
+        batch = sample(request, lineage=lineage)
         draws.append(batch)
         return batch
 
@@ -590,9 +582,9 @@ def _numerical_batch(pop, objective, poison, weights=(2.0, 0.5), reward=1.0):
         )
     if pop.use_per:
         # Admit another L-domain first: real stable IDs then differ from sampler positions.
-        pop.replay_buffer.sample_batch(replace(_request(pop), sequence_length=1, batch_size=1))
+        pop.replay_buffer.sample_batch(replace(_request(pop), sequence_length=1, batch_size=1), lineage=None)
     request = replace(_request(pop), batch_size=4 if pop.use_per and request_mode(pop) == LAWS[0] else 64)
-    pool = pop.replay_buffer.sample_batch(request)
+    pool = pop.replay_buffer.sample_batch(request, lineage=None)
     first = torch.nonzero(pool.lengths == 3).flatten()[0].item()
     second = torch.nonzero((pool.lengths == 1) & (pool.observations[:, 0, 0] == 5)).flatten()[0].item()
     selected = torch.tensor([first, second])
@@ -657,14 +649,16 @@ def test_exact_prefix_bptt_objective_stable_feedback_and_unweighted_td(tmp_path,
         options = ReplayOptions.model_validate(
             {**options.model_dump(), "uniform_sequence_adapter": "legacy_episode_length_with_replacement"}
         )
+
+    def build_prefix(population, brain_config, obs_dim, action_dim, env):
+        return PrefixNetwork(action_dim, env.action_ids["WAIT"], env.action_ids["REST"], 1)
+
+    monkeypatch.setattr(VectorizedPopulation, "_build_network", build_prefix)
     pop = _make(tmp_path, "recurrent", per=per, explicit=True, global_illegal=False, double=True, options=options)
     batch = _numerical_batch(pop, objective, poison)
-    online = PrefixNetwork(pop.action_dim, _id(pop, "WAIT"), _id(pop, "REST"), 1)
-    target = PrefixNetwork(pop.action_dim, _id(pop, "WAIT"), _id(pop, "REST"), 2)
-    pop.q_network, pop.target_network = online, target
-    pop.optimizer = torch.optim.Adam(online.parameters(), lr=0.001)
-    pop.scheduler = None
-    pop.rollout_hidden = online.initial_hidden(pop.num_agents, CPU)
+    online, target = pop.q_network, pop.target_network
+    with torch.no_grad():
+        target.coefficient.fill_(2)
     online.eval()
     target.train()
     calls = _loss_spy(monkeypatch)
@@ -675,7 +669,7 @@ def test_exact_prefix_bptt_objective_stable_feedback_and_unweighted_td(tmp_path,
         feedback.append((ids.detach().clone(), errors.detach().clone(), loss_mask.detach().clone()))
         return update(ids, errors, loss_mask=loss_mask)
 
-    monkeypatch.setattr(pop.replay_buffer, "sample_batch", lambda request: batch)
+    monkeypatch.setattr(pop.replay_buffer, "sample_batch", lambda request, *, lineage: batch)
     monkeypatch.setattr(pop.replay_buffer, "update_priorities", update_observed)
     pop.step_population(pop.env)
     targets = torch.cat([t.reshape(-1) for _, t in calls])
@@ -729,7 +723,7 @@ def test_recurrent_large_finite_mean_excludes_padding_and_weights(tmp_path, monk
     if single:
         batch = _subset(batch, [0], [2.0])
     calls = _loss_spy(monkeypatch)
-    monkeypatch.setattr(pop.replay_buffer, "sample_batch", lambda request: batch)
+    monkeypatch.setattr(pop.replay_buffer, "sample_batch", lambda request, *, lineage: batch)
     pop.step_population(pop.env)
     real = torch.arange(batch.observations.shape[1])[None, :] < batch.lengths[:, None]
     # Every real residual differs from2e38 by only ordinary finite network Q.
@@ -758,7 +752,7 @@ def test_recurrent_repeated_ids_use_canonical_mask(tmp_path, monkeypatch):
         calls.append((ids.clone(), loss_mask.clone()))
         return update(ids, errors, loss_mask=loss_mask)
 
-    monkeypatch.setattr(pop.replay_buffer, "sample_batch", lambda request: batch)
+    monkeypatch.setattr(pop.replay_buffer, "sample_batch", lambda request, *, lineage: batch)
     monkeypatch.setattr(pop.replay_buffer, "update_priorities", feedback)
     pop.step_population(pop.env)
     assert pop.training_step_counter == 1 and len(calls) == 1
@@ -774,8 +768,8 @@ def test_flat_feedback_uses_owned_stable_ids_after_overwrite(tmp_path, monkeypat
     sample = pop.replay_buffer.sample_batch
     update = pop.replay_buffer.update_unit_priorities
 
-    def sampling(request):
-        batch = sample(request)
+    def sampling(request, *, lineage):
+        batch = sample(request, lineage=lineage)
         sampled.append(batch)
         return batch
 
@@ -794,29 +788,6 @@ def test_flat_feedback_uses_owned_stable_ids_after_overwrite(tmp_path, monkeypat
     assert feedback[0][1].shape == (pop.batch_size,) and torch.isfinite(feedback[0][1]).all()
 
 
-def _adaptive_snapshot_provider(pop, snapshot):
-    rnd = snapshot["rnd_state"]
-    return AdaptiveIntrinsicExploration(
-        obs_dim=rnd["obs_dim"],
-        embed_dim=rnd["embed_dim"],
-        rnd_learning_rate=rnd["optimizer"]["param_groups"][0]["lr"],
-        rnd_training_batch_size=pop.batch_size,
-        initial_intrinsic_weight=snapshot["current_intrinsic_weight"],
-        min_intrinsic_weight=snapshot["min_intrinsic_weight"],
-        variance_threshold=snapshot["variance_threshold"],
-        min_survival_fraction=snapshot["min_survival_fraction"],
-        max_episode_length=snapshot["max_episode_length"],
-        survival_window=snapshot["survival_window"],
-        decay_rate=snapshot["decay_rate"],
-        epsilon_start=rnd["epsilon"],
-        epsilon_min=rnd["epsilon_min"],
-        epsilon_decay=rnd["epsilon_decay"],
-        device=CPU,
-        rng=None,
-        service_clock_unit="vector_tick",
-    )
-
-
 @pytest.mark.parametrize("kind", ("uniform", "per", "sequence-trained"))
 def test_archived_rows_cannot_drive_learning(tmp_path, monkeypatch, kind):
     artifact = ROOT / "tests/test_townlet/fixtures/bac_historical" / f"{kind}.pt"
@@ -824,38 +795,23 @@ def test_archived_rows_cannot_drive_learning(tmp_path, monkeypatch, kind):
     payload = safe_torch_load(artifact, map_location="cpu", allow_unsafe_pickle=True)["population_state"]
     old = payload["replay_buffer"]
     family = "recurrent" if kind == "sequence-trained" else "feedforward"
-    pop = _make(
-        tmp_path,
-        family,
-        per=kind == "per",
-        minimum=6,
-        capacity=old["capacity"],
-        length=1,
-        alpha=old.get("alpha", 1.0),
-        beta=old.get("beta_initial", 1.0),
-        annealing=old.get("beta_annealing", False),
-        template=artifact.parent / f"{kind}-pack",
-        preserve_brain=True,
-    )
-    pop.exploration = _adaptive_snapshot_provider(pop, payload["exploration_state"])
-    pop.env.set_exploration_module(pop.exploration)
-    pop.load_checkpoint_state(payload)
-    # This is actual rawPOP6/old-storage admission, not complete native10/7 orchestration.
-    restored = _owned(pop)
-    for key in ("q_network", "target_network", "optimizer", "scheduler", "total_steps", "training_step_counter"):
-        _same(payload[key], restored[key])
+    pop = _make(tmp_path, family, per=kind == "per", explicit=True, minimum=6, length=1, enter_episode=False)
+    before = _owned(pop)
+    with pytest.raises(ValueError, match="Unsupported population checkpoint version"):
+        pop.load_checkpoint_state(payload)
+    _same(before, _owned(pop))
     assert pop.replay_buffer.retained_transitions == 0
-    archives = pop.replay_buffer.historical_archives
-    assert len(archives) == 1
-    _same(old, archives[0].original_state)
-    queried = archives[0].query_rows(offset=0, limit=100)
-    assert queried["rewards"].numel() == archives[0].archived_row_count
+
+    archive = archive_standalone_replay(old)
+    _same(old, archive.original_state)
+    queried = archive.query_rows(offset=0, limit=100)
+    assert queried["rewards"].numel() == archive.archived_row_count
     export = tmp_path / "archive.pt"
-    receipt = archives[0].export(export)
-    assert export.is_file() and receipt.source_digest == archives[0].source_digest
-    # After proving restored learned-state preservation, arrange an explicit known-Q control.
+    receipt = archive.export(export)
+    assert export.is_file() and receipt.source_digest == archive.source_digest
+
+    pop.test_parent.enter()
     _constant(pop, _id(pop, "REST"))
-    pop.gamma = 0.5  # Labelled numerical control after exact genuine-brain restoration.
     calls = _loss_spy(monkeypatch)
     initial_counter, initial_steps = pop.training_step_counter, pop.total_steps
     initial_optimizer = copy.deepcopy(pop.optimizer.state_dict())
@@ -868,8 +824,8 @@ def test_archived_rows_cannot_drive_learning(tmp_path, monkeypatch, kind):
     _until_update(pop)
     assert pop.training_step_counter == initial_counter + 1
     assert calls and all(torch.allclose(target, torch.full_like(target, 3.0)) for _, target in calls)
-    assert pop.replay_buffer.sample_batch(_request(pop, minimum=6)).legality_recorded.all()
-    _same(old, pop.replay_buffer.historical_archives[0].original_state)
+    assert pop.replay_buffer.sample_batch(_request(pop, minimum=6), lineage=None).legality_recorded.all()
+    _same(old, archive.original_state)
     assert hashlib.sha256(artifact.read_bytes()).hexdigest() == digest
 
 
@@ -878,14 +834,7 @@ def _archive(kind):
     state = safe_torch_load(
         ROOT / "tests/test_townlet/fixtures/bac_historical" / f"{name}.pt", map_location="cpu", allow_unsafe_pickle=True
     )["population_state"]["replay_buffer"]
-    if kind == "recurrent":
-        buffer = SequentialReplayBuffer(state["capacity"], CPU)
-    elif kind == "per":
-        buffer = PrioritizedReplayBuffer(state["capacity"], state["alpha"], state["beta_initial"], state["beta_annealing"], CPU)
-    else:
-        buffer = ReplayBuffer(state["capacity"], CPU)
-    buffer.load_from_serialized(state)
-    return buffer.historical_archives[0]
+    return archive_standalone_replay(state)
 
 
 @pytest.mark.parametrize("family,per", (("feedforward", False), ("feedforward", True), ("recurrent", False), ("recurrent", True)))
@@ -899,42 +848,41 @@ def test_load_before_first_step_adopts_current_replay_and_clocks(tmp_path, monke
     archive = _archive("recurrent" if family == "recurrent" else ("per" if per else "uniform"))
     if family == "recurrent":
         source.replay_buffer.load_prepared(
-            source.replay_buffer.prepare_archived_import((archive,), expected_obs_dim=source.env.observation_dim)
+            source.replay_buffer.prepare_archived_import((archive,), expected_obs_dim=source.env.observation_dim, lineage=None),
+            lineage=None,
         )
     else:
         source.replay_buffer.install_historical_archive(archive)
     _until_update(source, count=2)
-    _finish(source)
+    source.test_parent.complete()
     if empty:
         source.replay_buffer.clear()
-    saved = _owned(source)
+    transport = source.test_parent.completed_transport()
+    saved = transport["population_state"]
     saved_before = copy.deepcopy(saved)
     assert bool(source.replay_buffer.retained_transitions) != empty
-    targets = [_make(tmp_path / label, family, explicit=explicit, **settings) for label, explicit in (("lazy", False), ("eager", True))]
+    targets = [
+        _make(tmp_path / label, family, explicit=explicit, enter_episode=False, **settings)
+        for label, explicit in (("lazy", False), ("eager", True))
+    ]
     for target in targets:
-        before = _owned(target)
-        target.validate_checkpoint_state(saved)
-        _same(before, _owned(target))
+        target._bind_training()
         if install == "attach" and target is targets[0]:
-            # Explicit externally owned attachment control, separate from natural construction.
-            if family == "recurrent":
-                buffer = SequentialReplayBuffer(32, CPU)
-            elif per:
-                buffer = PrioritizedReplayBuffer(32, 1.0, 0.4, True, CPU)
-            else:
-                buffer = ReplayBuffer(32, CPU)
-            buffer.load_from_serialized(saved["replay_buffer"])
-            target.replay_buffer = buffer
-            target.q_network.load_state_dict(saved["q_network"])
-            target.target_network.load_state_dict(saved["target_network"])
-            target.optimizer.load_state_dict(copy.deepcopy(saved["optimizer"]))
-            target.total_steps = saved["total_steps"]
-            target.training_step_counter = saved["training_step_counter"]
-        else:
-            target.load_checkpoint_state(saved)
+            # Establish the independent storage owner before binding the nine live roles.
+            setup = target._compiled_replay_setup(source.total_steps)
+            external = target._new_replay(setup)
+            external.load_from_serialized(saved["replay_buffer"], lineage=None)
+            target.replay_buffer = external
+        before = _owned(target)
+        target.validate_native_checkpoint_data(saved, mode="completed_boundary")
+        _same(before, _owned(target))
+        receiving_replay = target.replay_buffer
+        target.test_parent.restore_completed(transport)
+        assert target.replay_buffer is receiving_replay
         _same(saved, _owned(target))
         _same(saved_before, saved)
         _assert_disjoint_optimizer_storage(target.optimizer.state_dict(), saved["optimizer"])
+        target.test_parent.enter(target.test_parent.release.next_batch_episode, planned_horizon=100)
     _assert_disjoint_optimizer_storage(targets[0].optimizer.state_dict(), targets[1].optimizer.state_dict())
     torch.testing.assert_close(targets[0].current_obs, targets[1].current_obs, rtol=0, atol=0)
     assert targets[0].q_network.training == targets[1].q_network.training
@@ -943,8 +891,8 @@ def test_load_before_first_step_adopts_current_replay_and_clocks(tmp_path, monke
     sampled = [[], []]
 
     def spy(index, original):
-        def sample(request):
-            batch = original(request)
+        def sample(request, *, lineage):
+            batch = original(request, lineage=lineage)
             sampled[index].append(asdict(batch))
             return batch
 
@@ -969,13 +917,16 @@ def test_load_before_first_step_adopts_current_replay_and_clocks(tmp_path, monke
     assert targets[0].total_steps == source.total_steps + 1
     assert targets[0].training_step_counter == source.training_step_counter + (0 if empty else 1)
     assert len(targets[0].replay_buffer.historical_archives) == 1
-    # A fallible restore must not move a live clock or discard the adopted sampler.
+    # Compare a malformed clock with the live receiver before issuing install authority.
     bad = copy.deepcopy(saved)
     bad["total_steps"] += 11
-    bad["replay_buffer"]["format_version"] = 999
     before = _owned(targets[0])
-    with pytest.raises(ValueError):
-        targets[0].load_checkpoint_state(bad)
+    with pytest.raises(ValueError, match="counters disagree with the complete clock ledger"):
+        targets[0].validate_native_checkpoint_data(bad, mode="completed_boundary")
+    bad = copy.deepcopy(saved)
+    bad["replay_buffer"]["format_version"] = 999
+    with pytest.raises(ValueError, match="version|format"):
+        targets[0].validate_native_checkpoint_data(bad, mode="completed_boundary")
     _same(before, _owned(targets[0]))
     if per and family == "recurrent":
         buffer = targets[0].replay_buffer
@@ -986,129 +937,57 @@ def test_load_before_first_step_adopts_current_replay_and_clocks(tmp_path, monke
             buffer.set_vector_tick(targets[0].total_steps - 1)
 
 
-def _provider(pop, kind):
-    if kind == "none":
-        return EpsilonGreedyExploration(epsilon=0.0, epsilon_decay=1.0, epsilon_min=0.0)
-    if kind == "rnd":
-        return RNDExploration(
-            obs_dim=pop.env.observation_dim,
-            embed_dim=8,
-            learning_rate=0.0001,
-            training_batch_size=2,
-            epsilon_start=0.0,
-            epsilon_min=0.0,
-            epsilon_decay=1.0,
-            device=CPU,
-            rng=None,
-            service_clock_unit="vector_tick",
-        )
-    if kind == "adaptive_rnd":
-        return AdaptiveIntrinsicExploration(
-            obs_dim=pop.env.observation_dim,
-            embed_dim=8,
-            rnd_learning_rate=0.0001,
-            rnd_training_batch_size=2,
-            initial_intrinsic_weight=1.0,
-            min_intrinsic_weight=0.0,
-            variance_threshold=100.0,
-            min_survival_fraction=0.4,
-            max_episode_length=100,
-            survival_window=100,
-            decay_rate=0.99,
-            epsilon_start=0.0,
-            epsilon_min=0.0,
-            epsilon_decay=1.0,
-            device=CPU,
-            rng=None,
-            service_clock_unit="vector_tick",
-        )
-    training = pop.env.level.training
-    drive = IntrinsicStrategyConfig.model_validate(dict(strategy=kind, base_weight=0.0, apply_modifiers=[]))
-    policy = resolve_exploration_policy(drive, training, training.bac_options)
-    if kind == "count_based":
-        return CountExploration(policy, **dict(policy.provider_parameters), device=CPU)
-    return ICMExploration(
-        policy,
-        obs_dim=pop.env.observation_dim,
-        action_dim=pop.action_dim,
-        **dict(policy.provider_parameters),
-        device=CPU,
-        rng=None,
-        service_clock_unit="vector_tick",
-    )
-
-
 @pytest.mark.parametrize("kind", ("none", "rnd", "adaptive_rnd", "count_based", "icm"))
 def test_all_providers_select_only_true_eligible_rows(tmp_path, monkeypatch, kind):
-    pop = _make(tmp_path, minimum=16, frequency=1000)
-    provider = _provider(pop, kind)
-    if kind != "icm":
-        pop.exploration = provider
-        pop.env.set_exploration_module(provider)
-        pop.sync_exploration_metrics()
-    pop.env.meters[0, pop.env.bars_config.meter_names.index("health")] = 0.0
-    first = pop.step_population(pop.env)
-    assert first.dones.tolist() == [True, False]
-    if kind == "icm":
-        # Establish lifecycle through epsilon, then test actual ICM selection only.
-        pop.exploration = provider
-        pop.env.set_exploration_module(provider)
-        pop.sync_exploration_metrics()
-    pop.current_epsilons = torch.tensor([0.91, 0.23])
-    expected_obs = pop.current_obs[1:].clone()
-    calls = []
-    selector_rng = []
-    after_attachment = torch.get_rng_state().clone()
-    original = provider.select_actions
+    pack = copy_authored_config(tmp_path / "pack", lifespan=10, num_agents=2)
+    drive_path = pack / "levels" / LEVEL_NAME / "drive.yaml"
 
-    def observe(q_values, state, masks=None):
-        assert q_values.shape == (1, pop.action_dim), "inactive provider slots must not draw random actions/coins"
-        assert state.dones.tolist() == [False] and state.epsilons.tolist() == pytest.approx([0.23])
+    def select_provider(data):
+        intrinsic = data["drive"]["intrinsic"]
+        if kind != "adaptive_rnd":
+            intrinsic.clear()
+            intrinsic.update(strategy=kind, base_weight=0.0, apply_modifiers=[])
+
+    _yaml_edit(drive_path, select_provider)
+    parent = build_authored_parent(pack, ("ending-world", "surviving-world"))
+    assert parent.bank.policy.strategy == kind
+    parent.enter()
+    pop = parent.population
+    with controlled_action_schedule(parent.runtime, parent.env, [("END_LANE", "WAIT")]):
+        first = pop.step_population(parent.env)
+    assert first.dones.tolist() == [True, False]
+    expected_obs = pop.current_obs[1:].clone()
+    expected_epsilon = pop.current_epsilons[1:].clone()
+    calls = []
+    select = parent.runtime.select_actions
+
+    def observe(q_values, state, masks):
+        assert q_values.shape == masks.shape == (1, pop.action_dim)
+        assert state.dones.tolist() == [False]
+        torch.testing.assert_close(state.epsilons, expected_epsilon)
         torch.testing.assert_close(state.observations, expected_obs)
         assert all(getattr(state, name).shape[0] == 1 for name in ("actions", "rewards", "intrinsic_rewards", "survival_times"))
-        before = torch.get_rng_state().clone()
-        if kind == "icm":
-            torch.testing.assert_close(before, after_attachment)
-        result = original(q_values, state, masks)
-        after = torch.get_rng_state().clone()
-        torch.set_rng_state(before)
-        torch.testing.assert_close(original(q_values, state, masks), result)
-        torch.testing.assert_close(torch.get_rng_state(), after)
-        calls.append(result.clone())
-        selector_rng.append(after)
-        return result
+        with torch.random.fork_rng(devices=[]):
+            expected = epsilon_greedy_action_selection(q_values=q_values, epsilons=expected_epsilon, action_masks=masks)
+            expected_rng = torch.get_rng_state()
+        before = torch.get_rng_state()
+        chosen = select(q_values, state, masks)
+        torch.testing.assert_close(chosen, expected)
+        torch.testing.assert_close(torch.get_rng_state(), expected_rng)
+        assert not torch.equal(before, expected_rng)
+        calls.append(chosen.clone())
+        return chosen
 
-    monkeypatch.setattr(provider, "select_actions", observe)
-    if kind == "icm":
-
-        class SelectionBoundaryError(Exception):
-            pass
-
-        scattered = []
-
-        def stop_before_reward(actions, depletion_multiplier):
-            scattered.append(actions.detach().clone())
-            raise SelectionBoundaryError
-
-        monkeypatch.setattr(pop.env, "step", stop_before_reward)
-        with pytest.raises(SelectionBoundaryError):
-            pop.step_population(pop.env)
-        assert len(calls) == len(scattered) == 1 and scattered[0].shape == (pop.num_agents,)
-        assert scattered[0][1].item() == calls[0][0].item()
-        assert scattered[0][0].item() == pop.last_selected_q_values[0].argmax().item()
-        torch.testing.assert_close(torch.get_rng_state(), selector_rng[0])
-        assert not torch.equal(after_attachment, selector_rng[0])
-        assert pop.replay_buffer.retained_transitions == 2  # Only the first physical step.
-        return  # Full ICM reward/learning remains required under T18e/T18f.
-    result = pop.step_population(pop.env)
-    assert len(calls) == 1 and result.actions[1].item() == calls[0][0].item()
+    monkeypatch.setattr(parent.runtime, "select_actions", observe)
+    result = pop.step_population(parent.env)
+    assert len(calls) == 1 and result.actions[1].item() == calls[0].item()
+    assert result.actions[0].item() == pop.last_selected_q_values[0].argmax().item()
     assert result.info["active_on_entry"].tolist() == [False, True]
     assert pop.replay_buffer.retained_transitions == 3
+    parent.complete()
     if kind == "adaptive_rnd":
-        assert provider.survival_history == [1]
-        pop.flush_episode(1, reason="cap")
-        pop.flush_episode(1, reason="cap")
-        assert provider.survival_history == [1, 2]
+        native = parent.bank.checkpoint_state()["shared_backend"]["native"]
+        assert native["survival_history"] == [1, 2]
 
 
 def test_eligible_empty_mask_refuses_before_provider_rng(tmp_path, monkeypatch):
@@ -1125,7 +1004,7 @@ def test_flat_unequal_td_mean_is_unweighted_and_loss_weights_apply_once(tmp_path
     pop = _make(tmp_path, per=True, explicit=True, frequency=2, options=_options(mode))
     _constant(pop, _id(pop, "REST"))
     pop.step_population(pop.env)
-    batch = pop.replay_buffer.sample_batch(_request(pop))
+    batch = pop.replay_buffer.sample_batch(_request(pop), lineage=None)
     # Deliberately unequal canonical totals/components distinguish recomposition and weighting.
     batch = replace(
         batch,
@@ -1133,7 +1012,7 @@ def test_flat_unequal_td_mean_is_unweighted_and_loss_weights_apply_once(tmp_path
         weights=torch.tensor([2.0, 0.5], dtype=torch.float64),
         sampling=replace(batch.sampling, weights=np.array([2.0, 0.5], dtype=np.float64)),
     )
-    monkeypatch.setattr(pop.replay_buffer, "sample_batch", lambda request: batch)
+    monkeypatch.setattr(pop.replay_buffer, "sample_batch", lambda request, *, lineage: batch)
     pop.step_population(pop.env)
     assert pop.training_step_counter == 1
     assert pop.last_td_error == pytest.approx(2.0)
@@ -1164,15 +1043,33 @@ def test_learning_never_queries_later_live_legality(tmp_path, monkeypatch, famil
 
 
 def test_captured_six_adapts_offside_at_restored_tick_for_selected_recurrent_per(tmp_path, monkeypatch):
-    source = _make(tmp_path / "uniform", "recurrent", explicit=True, length=1)
+    # Hold the authored universe fixed. Only the source learner's selected storage
+    # differs, so the completed world still belongs to the real receiving ENV.
+    settings = dict(per=True, explicit=True, length=1, beta=0.4, annealing=True)
+    source = _make(tmp_path / "uniform", "recurrent", replay_override=ReplayConfig(capacity=32, prioritized=False), **settings)
     _until_update(source, count=2)
-    _finish(source)
-    saved = _owned(source)
+    source.test_parent.complete()
+    transport = source.test_parent.completed_transport()
+    saved = copy.deepcopy(transport["population_state"])
     assert saved["replay_buffer"]["format_version"] == 6 and source.total_steps > 0
-    target = _make(
-        tmp_path / "per", "recurrent", per=True, explicit=True, length=1, beta=0.4, annealing=True, initial_tick=source.total_steps
-    )
-    target.load_checkpoint_state(saved)
+    target = _make(tmp_path / "per", "recurrent", initial_tick=source.total_steps, enter_episode=False, **settings)
+    assert target.env.semantic_execution_identity == source.env.semantic_execution_identity
+    with pytest.raises(RuntimeError, match="complete clock ledger"):
+        _ = target.clock_ledger
+    # The selected PER producer converts current captured-uniform storage before
+    # native installation. Its own current format is the only one the native gate admits.
+    converted = target._new_replay(target._compiled_replay_setup(source.total_steps))
+    converted.load_from_serialized(saved["replay_buffer"], lineage=None)
+    current = converted.serialize()
+    assert current["format_version"] == 7
+    assert current["priority_state"]["initialization"]["kind"] == "captured6_active_adapter"
+    assert current["priority_state"]["current_vector_tick"] == source.total_steps
+    for field in ("episodes", "historical_archives", "legality_mode", "num_transitions"):
+        _same(current[field], saved["replay_buffer"][field])
+    transport["population_state"]["replay_buffer"] = current
+    target.test_parent.restore_completed(transport)
+    assert target.clock_ledger == source.clock_ledger
+    target.test_parent.enter(target.test_parent.release.next_batch_episode, planned_horizon=100)
     assert target.replay_buffer.retained_transitions == source.replay_buffer.retained_transitions > 0
     assert not target.replay_buffer.historical_archives
     assert target.total_steps == source.total_steps and target.training_step_counter == source.training_step_counter
@@ -1188,11 +1085,13 @@ def test_flat_population_refuses_ordinary_beta_clock_rewind(tmp_path):
     pop = _make(tmp_path, per=True, explicit=True, minimum=20, frequency=1000, beta=0.4, annealing=True)
     for _ in range(3):
         pop.step_population(pop.env)
-    beta = pop.replay_buffer.beta
-    pop.total_steps = 0  # Labelled invalid caller clock, not an imported historical tick.
-    with pytest.raises(ValueError, match="tick|clock|rewind|monoton"):
+    replay = copy.deepcopy(pop.replay_buffer.serialize())
+    pop.total_steps = 0  # Invalid caller rewind after three genuine transitions.
+    with pytest.raises(RuntimeError, match="genuine sealed population reading"):
         pop.step_population(pop.env)
-    assert pop.replay_buffer.beta == beta and pop.training_step_counter == 0
+    assert pop.env.world_phase == "quarantined"
+    assert pop.training_step_counter == 0
+    _same(replay, pop.replay_buffer.serialize())
 
 
 def test_constructor_inspection_preserves_nullable_limits_and_global_per_role(tmp_path):
@@ -1204,7 +1103,7 @@ def test_constructor_inspection_preserves_nullable_limits_and_global_per_role(tm
     pop.replay_buffer.push(pop.current_obs, torch.full((2,), _id(pop, "WAIT")), rewards, pop.current_obs, torch.zeros(2, dtype=torch.bool))
     pop.replay_buffer.declare_unconstrained_action_dim(action_dim=pop.action_dim)
     before = copy.deepcopy(np.random.get_state())
-    batch = pop.replay_buffer.sample_batch(replace(_request(pop), batch_size=1))
+    batch = pop.replay_buffer.sample_batch(replace(_request(pop), batch_size=1), lineage=None)
     after = np.random.get_state()
     assert before[2] != after[2] or not np.array_equal(before[1], after[1]), "constructor inspection keeps the external-global sampler"
     assert batch.observations.shape[0] == 1 and pop.training_step_counter == pop.total_steps == 0

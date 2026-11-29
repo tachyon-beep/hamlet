@@ -880,7 +880,7 @@ def diagnostic_as_reference(state: dict[str, Any], runtime: bool) -> dict[str, A
         result["bank"] = diagnostic_as_reference(result["bank"], False)
     else:
         assert result["schema"] == "curiosity-bank-failure-diagnostic-v1"
-        result["schema"] = "curiosity-bank-state-v2"
+        result["schema"] = "curiosity-bank-state-v3"
     return result
 
 
@@ -1190,7 +1190,7 @@ def generic_reference(state: dict[str, Any], runtime: bool, reason: str | None) 
         result["bank"] = generic_reference(result["bank"], False, reason)
     else:
         assert result["schema"] == "curiosity-bank-diagnostic-v1"
-        result["schema"] = "curiosity-bank-state-v2"
+        result["schema"] = "curiosity-bank-state-v3"
     return result  # Comparison only; never supplied to a loader.
 
 

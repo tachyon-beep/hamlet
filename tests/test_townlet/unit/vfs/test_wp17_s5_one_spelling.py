@@ -29,6 +29,7 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.config.effects_config import CommandConfig
 from townlet.effects.context import ExecutionContext as EffectContext
 from townlet.effects.executor import CommandExecutor
@@ -152,15 +153,8 @@ def _compile(pack: Path, level: str = LEVEL) -> CompiledUniverse:
     return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
 
 
-def _env(universe: CompiledUniverse, level: str = LEVEL, num_agents: int = 2) -> VectorizedHamletEnv:
-    env = VectorizedHamletEnv.from_universe(universe, level_name=level, num_agents=num_agents, device="cpu")
-    env.reset()
-    return env
-
-
-def _advance(env: VectorizedHamletEnv) -> None:
-    index = next(i for i, action in enumerate(env.action_space.actions) if action.name == "ADVANCE")
-    env.step(torch.full((env.num_agents,), index, dtype=torch.long))
+def _episode(universe: CompiledUniverse, level: str = LEVEL):
+    return start_named_action_episode(universe, level=level, worlds=("world-a", "world-b"))
 
 
 def _read(env: VectorizedHamletEnv, name: str) -> list:
@@ -291,7 +285,7 @@ def test_schema_and_runtime_cannot_drift_every_spelling_the_schema_admits_the_ru
 
 def test_profile_expression_canonical_spelling_computes(tmp_path: Path) -> None:
     pack = _pack(tmp_path, declarations=[_decl("double_energy", expression="bar.energy * 2.0 + tick * 0.0")])
-    env = _env(_compile(pack))
+    env, _ = _episode(_compile(pack))
     assert _read(env, "double_energy") == [2.0 * value for value in _meter(env, "energy")]
 
 
@@ -317,11 +311,11 @@ def test_action_write_canonical_spellings_write_the_right_storage(tmp_path: Path
         declarations=[_decl("acc")],
         writes=[_write("acc", "bar.energy + hidden_score"), _write("bar.money", "-0.25")],
     )
-    env = _env(_compile(pack))
+    env, step = _episode(_compile(pack))
     energy = _meter(env, "energy")
     hidden = _read(env, "hidden_score")
     money = _meter(env, "money")
-    _advance(env)
+    step("ADVANCE")
     assert _read(env, "acc") == pytest.approx([e + h for e, h in zip(energy, hidden, strict=True)])
     assert _meter(env, "money") == pytest.approx([m - 0.25 for m in money])
 
@@ -346,9 +340,9 @@ def test_action_write_old_spelling_refuses_at_file_line(tmp_path: Path, target: 
 
 def test_transition_rule_canonical_and_old_spellings(tmp_path: Path) -> None:
     pack = _pack(tmp_path, declarations=[_decl("acc")], rules=[_rule("acc", "bar.energy")], name="ok")
-    env = _env(_compile(pack))
+    env, step = _episode(_compile(pack))
     energy = _meter(env, "energy")
-    _advance(env)
+    step("ADVANCE")
     assert _read(env, "acc") == pytest.approx(energy, abs=0.2)  # passive depletion may run before the rule phase
     pack = _pack(tmp_path, declarations=[_decl("acc")], rules=[_rule("acc", "target.bar.energy")], name="old")
     assert "transition_rules.yaml:" in _refused(pack, "write 'bar.energy'")
@@ -423,7 +417,7 @@ def test_item_hook_canonical_spellings_write_the_item_and_the_agent(tmp_path: Pa
         ],
     )
     universe = _compile(pack, ITEMS_LEVEL)
-    env = _env(universe, ITEMS_LEVEL)
+    env, _ = _episode(universe, ITEMS_LEVEL)
     compiled = next(item for item in env.item_manager.compiled_item_types if item.id == "medkit")
     registry = env.vfs_registry
     row = next(
@@ -463,7 +457,7 @@ def test_effect_old_spellings_refuse_and_canonical_compile() -> None:
 def test_effect_runtime_reads_and_writes_this_worlds_rows(tmp_path: Path) -> None:
     """A global-scoped effect bound to world 1 reads and writes world 1's agent and global rows only."""
     pack = _pack(tmp_path, declarations=[_decl("acc"), _decl("world_acc", scope="global")])
-    env = _env(_compile(pack))
+    env, _ = _episode(_compile(pack))
     compiler = CommandCompiler_for(env)
     commands = compiler.compile_commands(
         CommandParser().parse_commands(
@@ -503,7 +497,7 @@ def test_compiler_and_environment_build_one_command_namespace(tmp_path: Path) ->
     from townlet.universe.raw_configs_v21 import RawConfigsV21
 
     universe = _compile(ITEMS, ITEMS_LEVEL)
-    env = _env(universe, ITEMS_LEVEL)
+    env, _ = _episode(universe, ITEMS_LEVEL)
     raw = RawConfigsV21.from_declarations(DeclarationStore.discover(ITEMS))
     compiled = (
         EffectsCompiler()
@@ -529,7 +523,7 @@ def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_p
     """The F6 class for command pipelines: each spelling of an item-bound effect's schema reads through the real
     executor context over the environment's registry; an old spelling is served by neither side."""
     universe = _compile(ITEMS, ITEMS_LEVEL)
-    env = _env(universe, ITEMS_LEVEL)
+    env, _ = _episode(universe, ITEMS_LEVEL)
     registry = env.vfs_registry
     row = next(index for index, profile in registry.item_vfs_index_to_profile.items() if profile == "medical")
     bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
@@ -558,7 +552,7 @@ def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_p
 def test_spawn_predicate_canonical_spelling_compiles_and_old_refuses(tmp_path: Path) -> None:
     universe = _compile(_items_pack(tmp_path, [], spawn_when="tick >= 0.0 and bar.energy >= 0.0"), ITEMS_LEVEL)
     rule = universe.get_level(ITEMS_LEVEL).items_appearance.items[0]
-    env = _env(universe, ITEMS_LEVEL)
+    env, _ = _episode(universe, ITEMS_LEVEL)
     bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
     context = SpawnPredicateReads.context(bars=bars, registry=env.vfs_registry, device=torch.device("cpu"))
     assert Evaluator(context).evaluate(rule.when_ast).tolist() == [True, True]
@@ -601,7 +595,7 @@ def test_command_pipeline_inlines_pure_expressions_and_refuses_context_bound_tic
         declarations=[_decl("boost", lifetime="tick", expression="bar.energy * 0.5")],
     )
     universe = _compile(pack, ITEMS_LEVEL)
-    env = _env(universe, ITEMS_LEVEL)
+    env, _ = _episode(universe, ITEMS_LEVEL)
     compiled = next(item for item in env.item_manager.compiled_item_types if item.id == "medkit")
     assert read_paths(compiled.compiled_on_use[0].value_ast) == {"bar.energy"}  # inlined, not a reset literal
     shutil.rmtree(tmp_path / "items")
@@ -680,8 +674,8 @@ def test_a_reference_target_admits_a_same_typed_reference_read(tmp_path: Path, t
         ("write", {"writes": [_write(target, expression, composition="overwrite")]}),
         ("rule", {"rules": [_rule(target, expression, composition="overwrite")]}),
     ):
-        env = _env(_compile(_pack(tmp_path, declarations=REFS, name=f"{kind}", **payload)))
-        _advance(env)
+        env, step = _episode(_compile(_pack(tmp_path, declarations=REFS, name=f"{kind}", **payload)))
+        step("ADVANCE")
         assert len(_read(env, target)) == 2
 
 

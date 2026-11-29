@@ -17,24 +17,25 @@ import torch
 
 from townlet.config.exploration_policy import ExplorationRuntime, build_exploration
 from townlet.config.resolved_launch import resolve_launch
-from townlet.config.world_roster import WorldRosterDeclaration, canonical_bytes
+from townlet.config.world_roster import WorldRecord, WorldRosterDeclaration, canonical_bytes
 from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.factory import build_curriculum
 from townlet.demo.database import DemoDatabase
 from townlet.determinism import seed_all
-from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldReceiptIssuer
+from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldBoundaryAuthority, WorldReceiptIssuer
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
     assert_checkpoint_identity,
     attach_universe_metadata,
-    persist_checkpoint_digest,
-    safe_torch_load,
+    latest_demo_checkpoint,
+    load_verified_demo_checkpoint,
+    publish_demo_checkpoint,
     validate_demo_checkpoint_payload,
     validate_demo_checkpoint_runtime_fields,
+    validate_demo_continuation_fields,
     validate_demo_native_boundary,
-    verify_checkpoint_digest,
 )
 from townlet.training.episode import RunnerCompletionReason, freeze_lane_outcome
 from townlet.training.native_rng import NativeRNGState
@@ -83,6 +84,74 @@ def decide_live_agent_budget(*, completed: int, live_agents: int, budget: int) -
         raise ValueError("completed cannot exceed budget")
     remaining = budget - completed
     return (True, 0) if live_agents <= remaining else (False, remaining)
+
+
+def restore_native_training_boundary(
+    checkpoint: dict[str, Any],
+    *,
+    population: VectorizedPopulation,
+    boundary: WorldBoundaryAuthority,
+    boundary_owner: object,
+    world_roster: WorldRosterDeclaration,
+    native_rng: NativeRNGState,
+) -> WorldRecord:
+    """Restore the validated training checkpoint into its fresh bound component owners."""
+    env, curriculum = population.env, population.curriculum
+    native = checkpoint["native_boundary"]
+    if native["kind"] == "INITIAL":
+        mode = "initial"
+    else:
+        mode = "completed_boundary"
+    population.exploration.validate_restore_data(state=checkpoint["population_state"]["exploration_state"], mode=mode)
+    plan = population.prepare_native_checkpoint_data(checkpoint["population_state"], mode=mode)
+    replay_data = population.replay_buffer.stage_native_restore(
+        population.native_replay_restore_state(plan=plan), expected_obs_dim=env.observation_dim, parent_plan=plan, lineage=None
+    )
+    curriculum_data = curriculum.prepare_native_state(checkpoint["curriculum_state"], parent_plan=plan)
+    layout_data = env.prepare_native_layout(checkpoint["affordance_layout"], parent_plan=plan)
+    persistent_data = env.vfs_registry.prepare_native_persistent_state(checkpoint["vfs_persistent_state"], env=env, parent_plan=plan)
+    rng_data = native_rng.prepare(native["rng_state"], parent=population, parent_plan=plan)
+    world_prepared = env.prepare_world_restore(
+        kind=native["kind"],
+        state=native["world_state"],
+        world_roster=world_roster,
+        destination_world_ids=env.world_ids,
+        semantic_execution_identity=env.semantic_execution_identity,
+    )
+
+    def validate_parent_restore(*, prepared: Any, curiosity_state: Any) -> None:
+        if prepared is not world_prepared:
+            raise ValueError("Native parent comparator received another world preparation")
+        population.validate_native_parent_restore(plan=plan, prepared=prepared, curiosity_state=curiosity_state)
+
+    def finalize_component(*, restored: Any) -> None:
+        population.install_native_model_data(plan=plan, attempt=attempt, restored=restored)
+        population.replay_buffer.install_native_restore(replay_data, parent_plan=plan, attempt=attempt, restored=restored, lineage=None)
+        curriculum.install_native_state(prepared=curriculum_data, parent_plan=plan, attempt=attempt, restored=restored)
+        env.install_native_layout(prepared=layout_data, parent_plan=plan, attempt=attempt, restored=restored)
+        env.vfs_registry.install_native_persistent_state(
+            prepared=persistent_data, env=env, parent_plan=plan, attempt=attempt, restored=restored
+        )
+        native_rng.install(prepared=rng_data, parent_plan=plan, attempt=attempt, restored=restored)
+        population.finish_native_checkpoint_data(plan=plan, attempt=attempt, restored=restored)
+
+    with boundary.restore_runtime_attempt(
+        prepared=world_prepared,
+        runtime=population.exploration,
+        validate_parent_restore=validate_parent_restore,
+        finalize_component=finalize_component,
+    ) as attempt:
+        with population.native_restore_cadence(plan=plan, prepared=world_prepared):
+            attempt.prepare_child(state=checkpoint["population_state"]["exploration_state"], mode=mode)
+        receipt = WorldReceiptIssuer(owner=boundary_owner).issue(
+            kind="restored_boundary", payload={"kind": native["kind"], "state": native["world_state"], "prepared": world_prepared}
+        )
+        attempt.issue_release(boundary=receipt)
+        with population.native_restore_cadence(plan=plan, prepared=world_prepared):
+            attempt.install_child()
+        attempt.install_world()
+        release = attempt.finish()
+    return release
 
 
 class DemoRunner:
@@ -506,8 +575,7 @@ class DemoRunner:
         if checkpoint is None:
             raise RuntimeError("No genuine native boundary has been captured")
         checkpoint_path = self.checkpoint_dir / f"checkpoint_ep{checkpoint['episode']:05d}.pt"
-        torch.save(checkpoint, checkpoint_path)
-        persist_checkpoint_digest(checkpoint_path)
+        publish_demo_checkpoint(checkpoint, checkpoint_path)
         logger.info(f"Checkpoint saved: {checkpoint_path}")
 
         # Update system state
@@ -525,20 +593,17 @@ class DemoRunner:
 
         env = self.env
         population = self.population
-        curriculum = self.curriculum
 
         # Find latest checkpoint
-        checkpoints = sorted(self.checkpoint_dir.glob("checkpoint_ep*.pt"))
-        if not checkpoints:
+        latest = latest_demo_checkpoint(self.checkpoint_dir)
+        if latest is None:
             logger.info("No checkpoints found, starting from scratch")
             return None
 
-        latest_checkpoint = checkpoints[-1]
+        _, latest_checkpoint = latest
         logger.info(f"Loading checkpoint: {latest_checkpoint}")
 
-        verify_checkpoint_digest(latest_checkpoint, required=True)
-        # The verified digest pins the trusted Python payload we unpickle below.
-        checkpoint = safe_torch_load(latest_checkpoint, allow_unsafe_pickle=True)
+        checkpoint = load_verified_demo_checkpoint(latest_checkpoint)
         validate_demo_checkpoint_payload(checkpoint)
 
         # WS-1 task 5: the shared identity gate (format version, VFS ABI, dimensions,
@@ -560,68 +625,15 @@ class DemoRunner:
                 f"checkpoint={completed_live_agent_steps}, budget={self.max_environment_steps}."
             )
         validate_demo_native_boundary(checkpoint, cuda_devices=self.native_cuda_devices)
-        native = checkpoint["native_boundary"]
-        ledger = checkpoint["population_state"]["clock_ledger"]
-        if (
-            checkpoint["episode"] != ledger["completed_batch_episodes"]
-            or completed_live_agent_steps != ledger["eligible_transitions"]
-            or checkpoint["epsilon"] != checkpoint["population_state"]["exploration_state"]["selector"]["epsilon"]
-        ):
-            raise ValueError("Runner continuation fields disagree with the actual native population state")
-        if native["kind"] == "INITIAL":
-            mode = "initial"
-        else:
-            mode = "completed_boundary"
-        self.exploration.validate_restore_data(state=checkpoint["population_state"]["exploration_state"], mode=mode)
-        plan = population.prepare_native_checkpoint_data(checkpoint["population_state"], mode=mode)
-        replay_data = population.replay_buffer.stage_native_restore(
-            population.native_replay_restore_state(plan=plan), expected_obs_dim=env.observation_dim, parent_plan=plan, lineage=None
-        )
-        curriculum_data = curriculum.prepare_native_state(checkpoint["curriculum_state"], parent_plan=plan)
-        layout_data = env.prepare_native_layout(checkpoint["affordance_layout"], parent_plan=plan)
-        persistent_data = env.vfs_registry.prepare_native_persistent_state(checkpoint["vfs_persistent_state"], env=env, parent_plan=plan)
-        rng_data = self.native_rng.prepare(native["rng_state"], parent=population, parent_plan=plan)
-        world_prepared = env.prepare_world_restore(
-            kind=native["kind"],
-            state=native["world_state"],
+        validate_demo_continuation_fields(checkpoint)
+        self.boundary_release = restore_native_training_boundary(
+            checkpoint,
+            population=population,
+            boundary=self.boundary_authority,
+            boundary_owner=self,
             world_roster=self.world_roster,
-            destination_world_ids=env.world_ids,
-            semantic_execution_identity=env.semantic_execution_identity,
+            native_rng=self.native_rng,
         )
-
-        def validate_parent_restore(*, prepared: Any, curiosity_state: Any) -> None:
-            if prepared is not world_prepared:
-                raise ValueError("Native parent comparator received another world preparation")
-            population.validate_native_parent_restore(plan=plan, prepared=prepared, curiosity_state=curiosity_state)
-
-        def finalize_component(*, restored: Any) -> None:
-            population.install_native_model_data(plan=plan, attempt=attempt, restored=restored)
-            population.replay_buffer.install_native_restore(replay_data, parent_plan=plan, attempt=attempt, restored=restored, lineage=None)
-            curriculum.install_native_state(prepared=curriculum_data, parent_plan=plan, attempt=attempt, restored=restored)
-            env.install_native_layout(prepared=layout_data, parent_plan=plan, attempt=attempt, restored=restored)
-            env.vfs_registry.install_native_persistent_state(
-                prepared=persistent_data, env=env, parent_plan=plan, attempt=attempt, restored=restored
-            )
-            self.native_rng.install(prepared=rng_data, parent_plan=plan, attempt=attempt, restored=restored)
-            population.finish_native_checkpoint_data(plan=plan, attempt=attempt, restored=restored)
-
-        with self.boundary_authority.restore_runtime_attempt(
-            prepared=world_prepared,
-            runtime=self.exploration,
-            validate_parent_restore=validate_parent_restore,
-            finalize_component=finalize_component,
-        ) as attempt:
-            with population.native_restore_cadence(plan=plan, prepared=world_prepared):
-                attempt.prepare_child(state=checkpoint["population_state"]["exploration_state"], mode=mode)
-            boundary = WorldReceiptIssuer(owner=self).issue(
-                kind="restored_boundary", payload={"kind": native["kind"], "state": native["world_state"], "prepared": world_prepared}
-            )
-            attempt.issue_release(boundary=boundary)
-            with population.native_restore_cadence(plan=plan, prepared=world_prepared):
-                attempt.install_child()
-            attempt.install_world()
-            release = attempt.finish()
-        self.boundary_release = release
         self._last_native_checkpoint = checkpoint
         population.agent_ids = checkpoint["agent_ids"]
         self.current_episode = checkpoint["episode"]

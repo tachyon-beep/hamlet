@@ -46,8 +46,11 @@ from pathlib import Path
 
 import pytest
 import torch
+import yaml
 
 from tests.test_townlet.helpers.config_builder import copy_config_pack, mutate_affordances_yaml
+from tests.test_townlet.helpers.manual_episode import start_manual_episode, walk_to_affordances, walk_to_positions
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 
 # NOT `slow`-marked. The whole file runs in ~15s, and the marker (combined with
 # the `-m "not slow"` that pyproject's default addopts USED to carry) is precisely
@@ -169,6 +172,14 @@ def temporal_pack_dir(tmp_path) -> Path:
     """A copy of the shipped pack with multi-tick and wraparound parameters set."""
     pack = copy_config_pack(Path("configs/default_curriculum"), tmp_path, name="temporal_pack")
     mutate_affordances_yaml(pack, _apply_temporal_pack, level_name=TEMPORAL_LEVEL)
+    bars_path = pack / "levels" / TEMPORAL_LEVEL / "bars.yaml"
+    bars = yaml.safe_load(bars_path.read_text())
+    for bar in bars["bars"]["meters"]:
+        if bar["name"] == "money":
+            bar["initial"] = 50.0
+        elif bar["name"] == "health":
+            bar["initial"] = 0.5
+    bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
     return pack
 
 
@@ -193,23 +204,30 @@ def _free_cell(env) -> torch.Tensor:
     raise AssertionError("every grid cell carries an affordance; no free cell for an idle agent")
 
 
-def _park(env, affordance: str, *, hour: int | None = None, money: float = 500.0):
-    """Put agent 0 on an affordance, solvent, with the clock where we want it.
-
-    Money matters: `can_afford` gates the multi-tick path on EVERY declared cost,
-    so an agent parked on a priced affordance with the default balance silently
-    does nothing at all and the interaction never starts.
-    """
-    env.positions[0] = env.affordances[affordance]
-    env.meters[0, _meter(env, "money")] = money
+def _park(env, step, affordance, *, hour=None):
+    walk_to_affordances(env, step, (affordance,))
     if hour is not None:
-        env.time_of_day = hour
+        _wait_until(env, step, hour)
     return _interact_idx(env)
+
+
+def _leave_room_for_rest(env, step):
+    # Observe the real depletion schedule until a full rest fits below the energy cap.
+    wait = torch.tensor([env.action_ids["WAIT"]], device=env.device)
+    while env.meters[0, _meter(env, "energy")].item() > 0.25:
+        assert not step(wait).dones.any()
 
 
 # =============================================================================
 # TEST CLASS 1: TIME PROGRESSION
 # =============================================================================
+
+
+def _wait_until(env, step, hour):
+    wait = torch.full((env.num_agents,), env.action_ids["WAIT"], device=env.device)
+    for _ in range((hour - env.time_of_day) % env.day_length):
+        assert not step(wait).dones.any()
+    assert env.time_of_day == hour
 
 
 class TestTimeProgression:
@@ -222,13 +240,13 @@ class TestTimeProgression:
         """
         env = temporal_env
 
-        env.reset()
+        _, step = start_manual_episode(env)
         assert env.time_of_day == 0
 
         # Step through 24 hours
         for expected_time in range(24):
             assert env.time_of_day == expected_time
-            env.step(torch.tensor([0], device=env.device))  # UP action
+            step(torch.tensor([env.action_ids["WAIT"]], device=env.device))
 
         # Should wrap back to 0
         assert env.time_of_day == 0
@@ -240,12 +258,12 @@ class TestTimeProgression:
         """
         env = temporal_env
 
-        env.reset()
+        _, step = start_manual_episode(env)
 
         # Step 24 times
         for i in range(24):
             assert env.time_of_day == i
-            env.step(torch.tensor([0], device=env.device))  # any action advances the clock
+            step(torch.tensor([env.action_ids["WAIT"]], device=env.device))
 
         # Should wrap back to 0
         assert env.time_of_day == 0
@@ -268,7 +286,7 @@ class TestAuthoredDayPhase:
 
     def test_day_phase_is_bound_and_present(self, temporal_env):
         env = temporal_env
-        obs = env.reset()
+        obs, _ = start_manual_episode(env)
         row, v0 = self._lanes(env)
         assert obs[0, row].item() == 1.0  # presence
         assert obs[0, v0].item() == pytest.approx(0.0)  # sin(0)
@@ -276,11 +294,11 @@ class TestAuthoredDayPhase:
 
     def test_day_phase_follows_the_tick_as_sin_cos(self, temporal_env):
         env = temporal_env
-        env.reset()
-        wait = env.action_dim - 1
+        _, step = start_manual_episode(env)
+        wait = env.action_ids["WAIT"]
         obs = None
         for _ in range(6):
-            obs, *_ = env.step(torch.tensor([wait], device=env.device))
+            obs = step(torch.tensor([wait], device=env.device)).observations
         # the observation describes the instant the next action is taken in: after 6
         # steps day_phase, the registry tick and the gating hour are all 6
         assert float(env.vfs_registry.get(self.VARIABLE, reader="engine").reshape(-1)[0]) == 6.0
@@ -305,20 +323,19 @@ class TestOperatingHours:
         """
         env = temporal_env
 
-        env.reset()
+        _, step = start_manual_episode(env)
 
         # Use actual WORK position (randomized on reset)
         assert "WORK" in env.affordances, "WORK affordance not deployed in test config"
-        env.positions[0] = env.affordances["WORK"]
-        env.meters[0, 3] = 1.0
+        walk_to_affordances(env, step, ("WORK",))
 
         # 10am: WORK open (L3 declares opening_hours 9-17)
-        env.time_of_day = 10
+        _wait_until(env, step, 10)
         masks = env.get_action_masks()
         assert masks[0, _interact_idx(env)]  # INTERACT allowed
 
         # 7pm: WORK closed
-        env.time_of_day = 19
+        _wait_until(env, step, 19)
         masks = env.get_action_masks()
         assert not masks[0, _interact_idx(env)]  # INTERACT blocked
 
@@ -331,24 +348,25 @@ class TestOperatingHours:
         02:00 assertion is what distinguishes the two.
         """
         env = multitick_env
-        env.reset()
+        _, step = start_manual_episode(env)
 
-        interact = _park(env, WRAPAROUND_AFFORDANCE)
+        walk_to_affordances(env, step, (WRAPAROUND_AFFORDANCE,))
+        interact = _interact_idx(env)
 
         # Inside the window, before midnight.
-        env.time_of_day = 20
+        _wait_until(env, step, 20)
         assert env.get_action_masks()[0, interact], "20:00 is inside an 18->28 window"
 
         # Inside the window, AFTER midnight — only the wrapping branch allows this.
-        env.time_of_day = 2
+        _wait_until(env, step, 2)
         assert env.get_action_masks()[0, interact], "02:00 is inside an 18->28 window (wraps)"
 
         # Outside the window: past the 04:00 close.
-        env.time_of_day = 5
+        _wait_until(env, step, 5)
         assert not env.get_action_masks()[0, interact], "05:00 is past the 04:00 close"
 
         # Outside the window: the middle of the day.
-        env.time_of_day = 12
+        _wait_until(env, step, 12)
         assert not env.get_action_masks()[0, interact], "12:00 is outside an 18->28 window"
 
     def test_24_hour_affordances(self, temporal_env):
@@ -360,15 +378,15 @@ class TestOperatingHours:
         """
         env = temporal_env
 
-        env.reset()
+        _, step = start_manual_episode(env)
 
         # Use actual SLEEP position (randomized on reset)
         assert "SLEEP" in env.affordances, "SLEEP affordance not deployed in test config"
-        env.positions[0] = env.affordances["SLEEP"]
+        walk_to_affordances(env, step, ("SLEEP",))
 
         # Test at multiple times
         for time in [0, 6, 12, 18, 23]:
-            env.time_of_day = time
+            _wait_until(env, step, time)
             masks = env.get_action_masks()
             assert masks[0, _interact_idx(env)], f"SLEEP should be available at {time}:00"
 
@@ -384,17 +402,16 @@ class TestMultiTickInteractions:
     def test_progressive_benefit_accumulation(self, multitick_env):
         """`per_tick` effects accrue on every tick of a multi-tick interaction."""
         env = multitick_env
-        env.reset()
+        _, step = start_manual_episode(env)
 
         energy = _meter(env, "energy")
-        interact = _park(env, REST_AFFORDANCE)
-        env.meters[0, energy] = 0.3  # low, so the +per_tick does not clamp at 1.0
+        interact = _park(env, step, REST_AFFORDANCE)
+        _leave_room_for_rest(env, step)
 
         initial = env.meters[0, energy].item()
 
         for tick in range(1, 3):
-            env.step(torch.tensor([interact], device=env.device))
-            env.positions[0] = env.affordances[REST_AFFORDANCE]
+            step(torch.tensor([interact], device=env.device))
             gained = env.meters[0, energy].item() - initial
             net = REST_ENERGY_PER_TICK - _decay_per_interacting_tick(env, "energy")
             assert gained == pytest.approx(net * tick, abs=0.02), f"after {tick} tick(s)"
@@ -405,19 +422,17 @@ class TestMultiTickInteractions:
     def test_completion_bonus(self, multitick_env):
         """`on_completion` effects land once the full duration is served."""
         env = multitick_env
-        env.reset()
+        _, step = start_manual_episode(env)
 
         energy, health = _meter(env, "energy"), _meter(env, "health")
-        interact = _park(env, REST_AFFORDANCE)
-        env.meters[0, energy] = 0.1
-        env.meters[0, health] = 0.5
+        interact = _park(env, step, REST_AFFORDANCE)
+        _leave_room_for_rest(env, step)
 
         initial_energy = env.meters[0, energy].item()
         initial_health = env.meters[0, health].item()
 
         for _ in range(REST_DURATION):
-            env.step(torch.tensor([interact], device=env.device))
-            env.positions[0] = env.affordances[REST_AFFORDANCE]
+            step(torch.tensor([interact], device=env.device))
 
         net = REST_ENERGY_PER_TICK - _decay_per_interacting_tick(env, "energy")
         expected_energy = net * REST_DURATION + REST_COMPLETION_ENERGY
@@ -433,16 +448,14 @@ class TestMultiTickInteractions:
     def test_multi_tick_job_completion(self, multitick_env):
         """Progress advances 1..duration-1 then resets to 0 on completion."""
         env = multitick_env
-        env.reset()
+        _, step = start_manual_episode(env)
 
         money = _meter(env, "money")
-        interact = _park(env, JOB_AFFORDANCE, hour=JOB_OPEN_HOUR, money=50.0)
+        interact = _park(env, step, JOB_AFFORDANCE, hour=JOB_OPEN_HOUR)
         initial_money = env.meters[0, money].item()
 
         for tick in range(JOB_DURATION):
-            env.step(torch.tensor([interact], device=env.device))
-            env.positions[0] = env.affordances[JOB_AFFORDANCE]
-            env.time_of_day = JOB_OPEN_HOUR
+            step(torch.tensor([interact], device=env.device))
 
             if tick < JOB_DURATION - 1:
                 assert env.interaction_progress[0] == tick + 1, f"tick {tick}"
@@ -460,30 +473,27 @@ class TestMultiTickInteractions:
         completion instead, the balance here would still be the opening one.
         """
         env = multitick_env
-        env.reset()
+        _, step = start_manual_episode(env)
 
         money = _meter(env, "money")
-        interact = _park(env, REST_AFFORDANCE, money=50.0)
+        interact = _park(env, step, REST_AFFORDANCE)
 
         for tick in range(1, REST_DURATION):  # never reaches completion
-            env.step(torch.tensor([interact], device=env.device))
-            env.positions[0] = env.affordances[REST_AFFORDANCE]
+            step(torch.tensor([interact], device=env.device))
             expected = 50.0 - REST_MONEY_PER_TICK * tick
             assert env.meters[0, money].item() == pytest.approx(expected, abs=0.001), f"after {tick} tick(s)"
 
     def test_completion_bonus_timing(self, multitick_env):
         """The completion bonus lands on the final tick ONLY, not earlier."""
         env = multitick_env
-        env.reset()
+        _, step = start_manual_episode(env)
 
         money = _meter(env, "money")
-        interact = _park(env, JOB_AFFORDANCE, hour=JOB_OPEN_HOUR, money=50.0)
+        interact = _park(env, step, JOB_AFFORDANCE, hour=JOB_OPEN_HOUR)
 
         balances = [env.meters[0, money].item()]
         for _ in range(JOB_DURATION):
-            env.step(torch.tensor([interact], device=env.device))
-            env.positions[0] = env.affordances[JOB_AFFORDANCE]
-            env.time_of_day = JOB_OPEN_HOUR
+            step(torch.tensor([interact], device=env.device))
             balances.append(env.meters[0, money].item())
 
         # Every tick before the last pays exactly the per-tick rate.
@@ -508,19 +518,17 @@ class TestEarlyExitMechanics:
     def test_early_exit_keeps_linear_benefit_without_bonus(self, multitick_env):
         """Leaving before the duration keeps per-tick gains and forfeits the bonus."""
         env = multitick_env
-        env.reset()
+        _, step = start_manual_episode(env)
 
         energy, health = _meter(env, "energy"), _meter(env, "health")
-        interact = _park(env, REST_AFFORDANCE)
-        env.meters[0, energy] = 0.1
-        env.meters[0, health] = 0.5
+        interact = _park(env, step, REST_AFFORDANCE)
+        _leave_room_for_rest(env, step)
         initial_energy = env.meters[0, energy].item()
         initial_health = env.meters[0, health].item()
 
         served = 2
         for _ in range(served):  # REST_DURATION is 5, so this is an early exit
-            env.step(torch.tensor([interact], device=env.device))
-            env.positions[0] = env.affordances[REST_AFFORDANCE]
+            step(torch.tensor([interact], device=env.device))
         assert env.interaction_progress[0] == served
 
         gained = env.meters[0, energy].item() - initial_energy
@@ -533,31 +541,28 @@ class TestEarlyExitMechanics:
         assert env.meters[0, health].item() - initial_health == pytest.approx(-health_decay * served, abs=0.005)
 
         # Walking away does not retroactively grant the completion bonus.
-        env.step(torch.tensor([0], device=env.device))  # a movement action
+        move = next(action.id for action in env.action_space.actions if action.type == "movement" and env.get_action_masks()[0, action.id])
+        step(torch.tensor([move], device=env.device))
         assert env.meters[0, health].item() - initial_health < REST_COMPLETION_HEALTH
 
     def test_early_exit_progress_does_not_advance_off_affordance(self, multitick_env):
         """Progress accrues only while the agent is actually on the affordance."""
         env = multitick_env
-        env.reset()
+        _, step = start_manual_episode(env)
 
-        interact = _park(env, REST_AFFORDANCE)
+        interact = _park(env, step, REST_AFFORDANCE)
 
         served = 3
         for _ in range(served):
-            env.step(torch.tensor([interact], device=env.device))
-            env.positions[0] = env.affordances[REST_AFFORDANCE]
+            step(torch.tensor([interact], device=env.device))
         assert env.interaction_progress[0] == served
 
-        # Step away and keep pressing INTERACT on empty ground: no further progress.
-        env.positions[0] = (
-            torch.tensor([0, 0], device=env.device)
-            if not torch.equal(env.affordances[REST_AFFORDANCE], torch.tensor([0, 0], device=env.device))
-            else torch.tensor([1, 1], device=env.device)
-        )
+        walk_to_positions(env, step, _free_cell(env).reshape(1, 2))
+        assert not env.get_action_masks()[0, interact]
         before = int(env.interaction_progress[0])
-        env.step(torch.tensor([interact], device=env.device))
-        assert env.interaction_progress[0] <= before, "progress must not advance off the affordance"
+        with pytest.raises(ValueError, match="legal in the actual predecessor"):
+            step(torch.tensor([interact], device=env.device))
+        assert env.interaction_progress[0] == before
 
 
 # =============================================================================
@@ -571,31 +576,18 @@ class TestMultiAgentTemporal:
     def test_multi_agent_temporal_interactions(self, cpu_env_factory, temporal_pack_dir):
         """Three agents hold independent interaction progress in one vectorized step."""
         env = cpu_env_factory(config_dir=temporal_pack_dir, level_name=TEMPORAL_LEVEL, num_agents=3)
-        env.reset()
-
+        _, step = start_manual_episode(env)
+        targets = torch.stack([env.affordances[REST_AFFORDANCE], env.affordances[JOB_AFFORDANCE], _free_cell(env)])
+        walk_to_positions(env, step, targets)
+        _wait_until(env, step, JOB_OPEN_HOUR)
         interact = _interact_idx(env)
-        money = _meter(env, "money")
+        actions = torch.tensor([interact, interact, env.action_ids["WAIT"]], device=env.device)
+        steps = 3
+        for tick in range(steps):
+            step(actions)
 
-        rest_pos = env.affordances[REST_AFFORDANCE]
-        job_pos = env.affordances[JOB_AFFORDANCE]
-        idle_pos = _free_cell(env)  # NOT a hardcoded cell: deployment moves between resets
-
-        env.positions[0] = rest_pos  # multi-tick, duration REST_DURATION
-        env.positions[1] = job_pos  # multi-tick, duration JOB_DURATION
-        env.positions[2] = idle_pos  # nothing here
-        env.meters[:, money] = 500.0
-        env.time_of_day = JOB_OPEN_HOUR
-
-        steps = 3  # fewer than either duration, so nobody completes and resets
-        for step in range(steps):
-            env.step(torch.tensor([interact, interact, interact], device=env.device))
-            env.positions[0] = rest_pos
-            env.positions[1] = job_pos
-            env.positions[2] = idle_pos
-            env.time_of_day = JOB_OPEN_HOUR
-
-            assert env.interaction_progress[0] == step + 1, "agent 0 progresses on rest"
-            assert env.interaction_progress[1] == step + 1, "agent 1 progresses on job"
+            assert env.interaction_progress[0] == tick + 1, "agent 0 progresses on rest"
+            assert env.interaction_progress[1] == tick + 1, "agent 1 progresses on job"
             assert env.interaction_progress[2] == 0, "agent 2 stands on nothing"
 
         assert env.interaction_progress[0] == steps
@@ -611,55 +603,30 @@ class TestMultiAgentTemporal:
 class TestTemporalIntegrations:
     """Cross-system temporal mechanics integration."""
 
-    def test_temporal_mechanics_with_curriculum(self, cpu_device, cpu_env_factory):
-        """Verify temporal mechanics works with adversarial curriculum.
+    def test_temporal_mechanics_with_curriculum(self, tmp_path):
+        """Adversarial curriculum receives the survival fraction of a real temporal episode."""
+        pack = copy_config_pack(Path("configs/default_curriculum"), tmp_path, name="temporal-curriculum")
+        path = pack / "levels" / TEMPORAL_LEVEL / "training.yaml"
+        data = yaml.safe_load(path.read_text())
+        training = data["training"]
+        training["population"]["size"] = 1
+        training["curriculum"]["strategy"] = "adversarial"
+        training["training_loop"]["max_steps_per_episode"] = 100
+        path.write_text(yaml.safe_dump(data, sort_keys=False))
 
-        New test: Validates that curriculum receives correct survival signal.
-        """
-        from townlet.curriculum.adversarial import AdversarialCurriculum
-
-        env = cpu_env_factory(config_dir=Path("configs/default_curriculum"), level_name="L3_temporal_mechanics", num_agents=1)
-
-        curriculum = AdversarialCurriculum(
-            max_steps_per_episode=50,
-            survival_advance_threshold=0.7,
-            survival_retreat_threshold=0.3,
-            entropy_gate=0.5,
-            min_steps_at_stage=10,
-        )
-
-        env.reset()
-        # Set very high energy to ensure agent survives 100 steps
-        # (meters deplete over time even with just movement)
-        env.meters[0, 0] = 5.0  # High energy buffer
-
-        # Run 100 steps across day/night cycle
-        step_count = 0
-        for _ in range(100):
-            action = torch.tensor([0], device=env.device)  # UP action
-            obs, reward, done, info = env.step(action)
-
-            if not done[0]:
-                step_count += 1
-            else:
-                break
-
-        # This test's subject is that temporal mechanics does not BREAK the loop, so it
-        # asserts that the environment ran and time advanced. It deliberately does NOT
-        # assert a survival count: how long an agent walking UP survives is a property
-        # of the demo pack's balance, and pinning it here makes a content-tuning change
-        # look like a temporal-mechanics regression (CLAUDE.md: do not test for
-        # "correct" strategies).
-        assert step_count > 0, "environment did not run a single step"
-
-        # Time advances with stepping. Checked on a fresh episode so a mid-loop death
-        # (which resets the clock) cannot confuse the reading.
-        env.reset()
-        before = env.time_of_day
-        env.step(torch.tensor([0], device=env.device))
-        assert env.time_of_day != before, "time did not advance with steps"
-
-        # Key test: Temporal mechanics (time progression, operating hours) doesn't
-        # break basic environment operation - agent survived and curriculum can be used
-        assert hasattr(env, "time_of_day")  # Temporal state exists
-        assert curriculum is not None  # Curriculum instantiated successfully
+        parent = build_authored_parent(pack, ("temporal-world",), level_name=TEMPORAL_LEVEL)
+        parent.enter()
+        with controlled_action_schedule(parent.runtime, parent.env, (("WAIT",),) * 100):
+            for steps in range(1, 101):
+                parent.population.step_population(parent.env)
+                assert parent.env.time_of_day == steps % parent.env.day_length
+                if parent.population.episode_completed.all():
+                    break
+        (event,) = parent.complete()
+        assert event.world_id == "temporal-world"
+        assert parent.population.curriculum.get_stage_info(0)["survival_rate"] == pytest.approx(steps / 100)
+        parent.enter(batch=1)
+        assert parent.env.time_of_day == 0
+        with controlled_action_schedule(parent.runtime, parent.env, (("WAIT",),)):
+            parent.population.step_population(parent.env)
+        assert parent.env.time_of_day == 1

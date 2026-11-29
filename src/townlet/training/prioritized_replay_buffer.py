@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import torch
 
-from townlet.exploration.rng_custody import RNGOperation
+from townlet.exploration.rng_custody import RNGOperation, process_rng_domain
 from townlet.training import historical_checkpoint as history
 from townlet.training import per_sampling
 from townlet.training.replay_contract import (
@@ -36,6 +36,7 @@ from townlet.training.replay_contract import (
     replay_local,
     replay_mutation,
     replay_read,
+    replay_row_selector,
     validate_successor_masks,
 )
 
@@ -213,6 +214,8 @@ class PrioritizedReplayBuffer(ReplayCustody):
     def _replay_inventory(
         self, route: str, args: tuple[Any, ...], kwargs: Mapping[str, Any]
     ) -> tuple[torch.device | None, tuple[object, ...]]:
+        if route == "load_prepared":
+            return self._flat_install_inventory(self._replay_argument(args, kwargs, 0, "candidate"), self._historical_archives)
         retained = tuple(getattr(self, name) for name in _STORAGE_FIELDS)
         if route in ("push", "push_recorded"):
             return self._push_inventory(route, args, kwargs, retained, size=self.size_current)
@@ -443,7 +446,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
         return self.size_current
 
     @property
-    @replay_local(mutation=False)
+    @replay_local(mutation=False, ordinary_serialization=False)
     def historical_archives(self) -> tuple[history.HistoricalReplayArchive, ...]:
         return tuple(self._own_archive(archive) for archive in self._historical_archives)
 
@@ -475,7 +478,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 result.append(owned)
         return tuple(result)
 
-    @replay_local(mutation=True)
+    @replay_local(mutation=True, ordinary_serialization=False)
     def install_historical_archive(self, archive: history.HistoricalReplayArchive) -> None:
         archives = self._merge_archives((archive,))
         self._historical_archives = archives
@@ -527,7 +530,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
             prefix.require(lambda: bool(torch.isfinite(value).all()), f"{name} must contain only finite values", (value,))
         return batch_size
 
-    @replay_local(mutation=True)
+    @replay_local(mutation=True, ordinary_serialization=False)
     def push(
         self, observations: torch.Tensor, actions: torch.Tensor, rewards: RewardTensor, next_observations: torch.Tensor, dones: torch.Tensor
     ) -> None:
@@ -537,7 +540,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
             masks = torch.ones((*dones.shape, self.action_dim), dtype=torch.bool, device=dones.device)
         self._push(observations, actions, rewards, next_observations, dones, masks)
 
-    @replay_local(mutation=True)
+    @replay_local(mutation=True, ordinary_serialization=False)
     def push_recorded(
         self,
         observations: torch.Tensor,
@@ -552,7 +555,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
         validate_successor_masks(next_action_masks, dones, action_dim=next_action_masks.shape[1])
         self._push(observations, actions, rewards, next_observations, dones, next_action_masks)
 
-    @replay_local(mutation=True)
+    @replay_local(mutation=True, ordinary_serialization=False)
     def declare_unconstrained_action_dim(self, *, action_dim: int) -> None:
         """Explicitly declare all actions legal for existing unconstrained live rows."""
         self._require_int(action_dim, "action_dim", minimum=1, maximum=2**63 - 1)
@@ -680,12 +683,15 @@ class PrioritizedReplayBuffer(ReplayCustody):
             position = int(np.flatnonzero(~np.isfinite(weights) | (weights <= 0))[0])
             raise ValueError(f"PER legacy sample weight at physical index {indices[position]} is not positive finite representable float32")
         selected = torch.tensor(indices, dtype=torch.long, device=self._effective_replay_device)
-        result = {name: getattr(self, name)[selected] for name in ("observations", "actions", "rewards", "next_observations", "dones")}
+        select_rows = replay_row_selector(selected, transport=False)
+        result: dict[str, torch.Tensor | np.ndarray] = {
+            name: select_rows(getattr(self, name)) for name in ("observations", "actions", "rewards", "next_observations", "dones")
+        }
         result.update(weights=torch.tensor(weights, dtype=torch.float32, device=self._effective_replay_device), indices=indices)
         if self.next_action_masks is not None:
             assert self.legality_recorded is not None
-            result["next_action_masks"] = self.next_action_masks[selected]
-            result["legality_recorded"] = self.legality_recorded[selected]
+            result["next_action_masks"] = select_rows(self.next_action_masks)
+            result["legality_recorded"] = select_rows(self.legality_recorded)
         return result
 
     def _check_request(self, request: ReplayRequest) -> None:
@@ -698,7 +704,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
         if request.sampling_mode != self._sampler.mode:
             raise ValueError("PER request sampling_mode differs from configured mode; use configure_sampling explicitly")
 
-    @replay_local(mutation=False)
+    @replay_local(mutation=False, ordinary_serialization=False)
     def readiness(self, request: ReplayRequest) -> ReplayReadiness:
         return self._readiness(request)
 
@@ -738,17 +744,18 @@ class PrioritizedReplayBuffer(ReplayCustody):
             )
         indices, weights = receipt.indices, receipt.weights
         selected = torch.tensor(indices, dtype=torch.int64, device=self._effective_replay_device)
+        select_rows = replay_row_selector(selected, transport=True)
         components: dict[str, Any] = {}
         for name in _COMPONENTS:
-            present = getattr(self, f"{name}_present")[selected]
+            present = select_rows(getattr(self, f"{name}_present"))
             if bool(present.any()):
-                components[name] = getattr(self, name)[selected]
+                components[name] = select_rows(getattr(self, name))
             else:
                 components[name] = None
             components[f"{name}_present"] = present
         return PrioritizedReplayBatch(
             **{
-                name: getattr(self, name)[selected]
+                name: select_rows(getattr(self, name))
                 for name in ("observations", "actions", "rewards", "next_observations", "dones", "next_action_masks", "legality_recorded")
             },
             loss_mask=torch.ones(request.batch_size, dtype=torch.bool, device=self._effective_replay_device),
@@ -759,13 +766,13 @@ class PrioritizedReplayBuffer(ReplayCustody):
             **components,
         )
 
-    @replay_local(mutation=True)
+    @replay_local(mutation=True, ordinary_serialization=False)
     def update_priorities(self, indices: np.ndarray, td_errors: torch.Tensor) -> None:
         """Update immediate physical slots; durable callers use stable unit IDs."""
         priorities, maximum = self._prepare_priority_update(indices, td_errors, stable=False)
         self.priorities, self.max_priority = priorities, maximum
 
-    @replay_local(mutation=True)
+    @replay_local(mutation=True, ordinary_serialization=False)
     def update_unit_priorities(self, unit_ids: np.ndarray, td_errors: torch.Tensor) -> None:
         """Reject retired IDs rather than updating a new occupant of their slot."""
         priorities, maximum = self._prepare_priority_update(unit_ids, td_errors, stable=True)
@@ -860,7 +867,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
             "device": str(self.device),
         }
 
-    @replay_local(mutation=False)
+    @replay_local(mutation=False, ordinary_serialization=True)
     def serialize(self) -> dict:
         """Keep physical ring rows aligned with capacity-length priorities and position."""
         empty = self.size_current == 0
@@ -1262,7 +1269,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
     def _prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _PrioritizedRestoreCandidate:
         return self._materialize_serialized(self._validate_serialized(state, expected_obs_dim=expected_obs_dim))
 
-    @replay_local(mutation=False)
+    @replay_local(mutation=False, ordinary_serialization=False)
     def validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ValidatedPrioritizedState:
         """Pure strict current/old validation; never archives, materializes or installs."""
         return self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
@@ -1277,8 +1284,9 @@ class PrioritizedReplayBuffer(ReplayCustody):
 
     def load_prepared(self, candidate: object, *, lineage: RNGOperation | None) -> None:
         with self._device_operation("install", lineage, "load_prepared", (candidate,), {}, mutation=False) as lease:
-            if not isinstance(candidate, PreparedReplay):
+            if type(candidate) is not PreparedReplay:
                 raise ValueError("Prepared replay is foreign, fabricated or already consumed")
+            self._validate_replay(candidate, lease)
             material = self._prepared_payload(candidate)
             if not isinstance(material, _PrioritizedRestoreCandidate):
                 raise ValueError("PER installation requires a prepared restore candidate")
@@ -1364,7 +1372,8 @@ class PrioritizedReplayBuffer(ReplayCustody):
             raise HistoricalLegalityUnavailable("missing historical successor masks; use approved archived_history_fresh_episode")
         if validated.legacy_state is None and requested_mode == "archived_history_fresh_episode":
             raise ValueError("current PER cannot discard qualified active rows")
-        self.load_prepared(self.materialize_validated(validated, lineage=lineage), lineage=lineage)
+        with process_rng_domain().hold_restore_membership(lineage=lineage):
+            self.load_prepared(self.materialize_validated(validated, lineage=lineage), lineage=lineage)
 
     def load_from_serialized(self, state: Mapping[str, Any], *, lineage: RNGOperation | None) -> None:
         self.load_for_mode(state, requested_mode="auto", lineage=lineage)

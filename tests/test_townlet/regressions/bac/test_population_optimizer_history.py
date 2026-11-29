@@ -138,3 +138,38 @@ def test_scheduler_rewind_rejected_against_constructor_baseline():
     checkpoint["scheduler"]["_step_count"] -= 1
     with pytest.raises(ValueError, match="epoch disagrees"):
         _validate(host, checkpoint)
+
+
+@pytest.mark.parametrize("kind", ("adam", "adamw", "rmsprop"))
+@pytest.mark.parametrize("dtype", (torch.float32, torch.complex64))
+def test_real_optimizer_moments_preserve_signed_channels_and_refuse_negative_squares(kind, dtype):
+    parameter = torch.nn.Parameter(torch.ones(2, dtype=dtype))
+    if kind == "rmsprop":
+        optimizer = torch.optim.RMSprop([parameter], centered=True, momentum=0.5)
+        square_names = ("square_avg",)
+        signed_name = "grad_avg"
+    else:
+        optimizer_type = torch.optim.Adam if kind == "adam" else torch.optim.AdamW
+        optimizer = optimizer_type([parameter], amsgrad=True)
+        square_names = ("exp_avg_sq", "max_exp_avg_sq")
+        signed_name = "exp_avg"
+    parameter.grad = torch.full_like(parameter, -1 - 2j if dtype.is_complex else -1)
+    optimizer.step()
+    saved = deepcopy(optimizer.state_dict())
+    moments = saved["state"][0]
+    signed = moments[signed_name]
+    assert (torch.view_as_real(signed) if signed.is_complex() else signed).lt(0).all()
+    VectorizedPopulation._validate_optimizer_checkpoint_state("optimizer", saved, optimizer)
+    for key in square_names:
+        damaged = deepcopy(saved)
+        target = damaged["state"][0][key]
+        if target.is_complex():
+            target.imag[0] = -1
+        else:
+            target[0] = -1
+        with pytest.raises(ValueError, match=key):
+            VectorizedPopulation._validate_optimizer_checkpoint_state("optimizer", damaged, optimizer)
+    if kind != "rmsprop":
+        moments["max_exp_avg_sq"].zero_()
+        with pytest.raises(ValueError, match="max_exp_avg_sq"):
+            VectorizedPopulation._validate_optimizer_checkpoint_state("optimizer", saved, optimizer)

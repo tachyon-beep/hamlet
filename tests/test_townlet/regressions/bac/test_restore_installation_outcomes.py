@@ -169,7 +169,7 @@ def test_actual_install_result_survives_consumption_and_read_is_not_an_operation
     result_is(outcome, status="pending", call_entered=False, operation_entered=False, returned_normally=False)
     domain = process_rng_domain()
     with monkeypatch.context() as patch:
-        patch.setattr(domain, "admission", lambda **kwargs: pytest.fail("observation opened RNG admission"))
+        patch.setattr(type(domain), "admission", lambda self, **kwargs: pytest.fail("observation opened RNG admission"))
         assert owner.restore_installation_outcome(prepared=prepared) is outcome
         assert outcome.read().status == "pending"
     owner.install_restore(prepared=prepared)
@@ -189,7 +189,7 @@ def test_actual_install_result_survives_consumption_and_read_is_not_an_operation
     with pytest.raises((ValueError, RuntimeError)):
         owner.restore_installation_outcome(prepared=prepared)
     with monkeypatch.context() as patch:
-        patch.setattr(domain, "admission", lambda **kwargs: pytest.fail("sealed result opened RNG admission"))
+        patch.setattr(type(domain), "admission", lambda self, **kwargs: pytest.fail("sealed result opened RNG admission"))
         assert outcome.read() is final
     with pytest.raises((AttributeError, TypeError)):
         final.status = "pending"
@@ -674,7 +674,7 @@ def _bank_completion_failure(pack):
         returned_normally=False,
     )
     assert bank._completion_uncertain and bank._publications == 1
-    monkeypatch.setattr(domain, "admission", lambda **kwargs: pytest.fail("post-poison result opened admission"))
+    monkeypatch.setattr(type(domain), "admission", lambda self, **kwargs: pytest.fail("post-poison result opened admission"))
     assert outcome.read() is final
 
 

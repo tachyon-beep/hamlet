@@ -8,14 +8,16 @@ from typing import Any
 import numpy as np
 import torch
 
-from townlet.config.brain_config import apply_training_overrides
+from townlet.config.brain_config import ReplayConfig, apply_training_overrides
 from townlet.config.exploration_policy import build_exploration
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.curriculum.factory import build_curriculum
+from townlet.demo.runner import restore_native_training_boundary
 from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.episode import freeze_lane_outcome
+from townlet.training.native_rng import NativeRNGState
 
 
 @dataclass(eq=False)
@@ -50,7 +52,7 @@ class ParentFixture:
             },
         )
 
-    def enter(self, batch: int = 0) -> None:
+    def enter(self, batch: int = 0, *, planned_horizon: int | None = None) -> None:
         pop = self.population
         if self.boundary is None:
             self.bind()
@@ -60,7 +62,7 @@ class ParentFixture:
         self.reservation = reservation
         self.env.validate_episode_reservation(reservation)
         pop.bind_episode_worlds(world_ids=self.env.world_ids, world_episode_seqs=reservation.world_episode_seqs)
-        pop.begin_batch_episode(batch, planned_horizon=pop.max_steps_per_episode)
+        pop.begin_batch_episode(batch, planned_horizon=pop.max_steps_per_episode if planned_horizon is None else planned_horizon)
         self.record, activation = pop.reset(reservation=reservation, retired_world_ids=())
         assert activation.owner is pop
         curiosity = self.runtime.begin_episode(accepted=self.record.accepted)
@@ -115,6 +117,31 @@ class ParentFixture:
         self.env.install_boundary_release(self.release)
         return outcomes
 
+    def completed_transport(self):
+        source = self.population
+        world = source.env.checkpoint_world_state(
+            kind="COMPLETED", release=self.release, retained_binding_batches=source.env.accepted_binding_batches(), initial=None
+        )
+        return {
+            "population_state": source.capture_native_checkpoint_data(mode="completed_boundary"),
+            "native_boundary": {"kind": "COMPLETED", "world_state": world, "rng_state": NativeRNGState(cuda_devices=()).capture()},
+            "curriculum_state": source.curriculum.checkpoint_state(),
+            "affordance_layout": source.env.get_affordance_positions(),
+            "vfs_persistent_state": source.env.vfs_registry.persistent_state(),
+        }
+
+    def restore_completed(self, transport):
+        target = self.population
+        self.bind()
+        self.release = restore_native_training_boundary(
+            transport,
+            population=target,
+            boundary=self.boundary,
+            boundary_owner=self,
+            world_roster=WorldRosterDeclaration(target.env.world_ids),
+            native_rng=NativeRNGState(cuda_devices=()),
+        )
+
     def candidate(self) -> dict[str, Any]:
         masks = self.env.get_action_masks()
         return {
@@ -135,17 +162,22 @@ def make_configured_parent(
     batch_size: int,
     sequence_length: int,
     max_grad_norm: float,
-    max_episodes: int,
-    horizon: int,
+    max_episodes: int | None,
+    horizon: int | None,
     min_transitions: int,
+    explicit_replay: bool = True,
+    current_vector_tick: int = 0,
+    replay_override: ReplayConfig | None = None,
+    level_name: str | None = None,
 ) -> ParentFixture:
     device = torch.device("cpu")
-    selected = compiled.get_level(compiled.metadata.primary_level)
+    level_name = compiled.metadata.primary_level if level_name is None else level_name
+    selected = compiled.get_level(level_name)
     effective = compiled.effective_run
     assert effective.training.population.size == len(worlds)
     env = compiled.create_environment(
         num_agents=len(worlds),
-        level_name=compiled.metadata.primary_level,
+        level_name=level_name,
         device=device,
         world_roster=WorldRosterDeclaration.from_dict({"schema": "world-roster-v1", "world_ids": list(worlds)}),
         training_seed=selected.training.seed,
@@ -189,13 +221,16 @@ def make_configured_parent(
         validate_committed_batch=validate_committed_batch,
         validate_parent_cadence=validate_parent_cadence,
     )
-    pop = VectorizedPopulation.for_training(
+    brain = apply_training_overrides(compiled.brain, selected.training)
+    if replay_override is not None:
+        brain = brain.model_copy(update={"replay": replay_override})
+    kwargs = dict(
         env=env,
         curriculum=curriculum,
         exploration=runtime,
         agent_ids=list(worlds),
         device=device,
-        brain_config=apply_training_overrides(compiled.brain, selected.training),
+        brain_config=brain,
         obs_dim=selected.token_spec.total_dims,
         train_frequency=train_frequency,
         batch_size=batch_size,
@@ -205,13 +240,20 @@ def make_configured_parent(
         tb_logger=None,
         max_episodes=max_episodes,
         max_steps_per_episode=horizon,
-        replay_options=effective.options.replay,
-        min_transitions=min_transitions,
-        replay_rng=np.random.Generator(np.random.PCG64(selected.training.seed)),
-        replay_origin="authored",
-        beta_vector_tick_horizon=max_episodes * horizon,
-        beta_horizon_origin=f"explicit test episodes{max_episodes} * declared test horizon{horizon}; vector ticks",
-        current_vector_tick=0,
     )
+    if explicit_replay:
+        assert max_episodes is not None and horizon is not None
+        pop = VectorizedPopulation.for_training(
+            **kwargs,
+            replay_options=effective.options.replay,
+            min_transitions=min_transitions,
+            replay_rng=np.random.Generator(np.random.PCG64(selected.training.seed)),
+            replay_origin="authored",
+            beta_vector_tick_horizon=max_episodes * horizon,
+            beta_horizon_origin=f"explicit test episodes{max_episodes} * declared test horizon{horizon}; vector ticks",
+            current_vector_tick=current_vector_tick,
+        )
+    else:
+        pop = VectorizedPopulation(**kwargs)
     owner["population"] = pop
     return ParentFixture(env, pop, runtime, owner["bank"], reports)

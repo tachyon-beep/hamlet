@@ -7,8 +7,10 @@ No missing-mask inference is performed here. Explicitly unconstrained adapters
 must supply their declared all-legal mask; constrained old history is archival.
 """
 
+import sys
+from collections import OrderedDict
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import ExitStack, contextmanager
+from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, fields, replace
 from functools import wraps
 from os import getpid
@@ -22,7 +24,7 @@ import torch
 from torch import Tensor
 
 from townlet.exploration import rng_custody
-from townlet.exploration.rng_custody import RNGCurrentToken, RNGOperation, RNGParticipant, process_rng_domain
+from townlet.exploration.rng_custody import RNGAdmission, RNGCurrentToken, RNGOperation, RNGParticipant, process_rng_domain
 
 
 class HistoricalLegalityUnavailable(ValueError):  # noqa: N818 - approved public interface
@@ -208,6 +210,120 @@ class ReplayPrefix:
         if self.planning:
             self.complete = True
             raise _ReplayPrefixStopError
+
+
+def _cpu_archive_data(value: object, active: set[int]) -> bool:
+    """Inspect canonical CPU data without invoking payload-defined Python methods."""
+    if value is None or any(type(value) is kind for kind in (str, bytes, bytearray, bool, int, float)):
+        return True
+    if type(value) is Tensor:
+        return not vars(value) and value.device.type == "cpu" and value.layout == torch.strided and not value.is_quantized
+    if type(value) is np.ndarray:
+        return value.dtype.fields is None and value.dtype.metadata is None and not value.dtype.hasobject
+    if any(
+        type(value) is scalar
+        for scalar in (
+            np.int8,
+            np.int16,
+            np.int32,
+            np.int64,
+            np.uint8,
+            np.uint16,
+            np.uint32,
+            np.uint64,
+            np.bool_,
+            np.float16,
+            np.float32,
+            np.float64,
+        )
+    ):
+        return True
+    if not any(type(value) is kind for kind in (tuple, list, dict, OrderedDict)) or id(value) in active:
+        return False
+    if type(value) is OrderedDict and vars(value):
+        return False
+    active.add(id(value))
+    try:
+        if type(value) is dict or type(value) is OrderedDict:
+            # Builtin dict inspection does not dispatch through archive keys.
+            return all(
+                any(type(key) is kind for kind in (str, int, bool, bytes)) and _cpu_archive_data(item, active)
+                for key, item in dict.items(value)
+            )
+        return all(_cpu_archive_data(item, active) for item in cast("tuple[object, ...] | list[object]", value))
+    finally:
+        active.remove(id(value))
+
+
+def _ordinary_serializer_cpu_only(owner: "ReplayCustody") -> bool | None:
+    """Return the location profile of the audited ordinary serializer, or decline it."""
+    # An active Torch dispatch or function mode can intercept even exact native tensors.
+    if torch._C._len_torch_dispatch_stack() or torch._C._len_torch_function_stack():
+        return None
+    data = vars(owner)
+    flat = sys.modules.get("townlet.training.replay_buffer")
+    per = sys.modules.get("townlet.training.prioritized_replay_buffer")
+    if flat is not None and type(owner) is vars(flat).get("ReplayBuffer"):
+        storage = vars(flat)["_STORAGE_FIELDS"]
+        if type(data["size"]) is not int or type(data["has_wrapped"]) is not bool:
+            return None
+    elif per is not None and type(owner) is vars(per).get("PrioritizedReplayBuffer"):
+        storage = vars(per)["_STORAGE_FIELDS"]
+        if any(type(data[key]) is not int for key in ("size_current", "next_unit_id")):
+            return None
+        if any(
+            not any(type(data[key]) is t for t in (int, float, np.float32, np.float64))
+            for key in ("alpha", "beta", "beta_initial", "max_priority")
+        ):
+            return None
+        if type(data["beta_annealing"]) is not bool:
+            return None
+        if any(
+            type(data[key]) is not np.ndarray or data[key].dtype.metadata is not None or data[key].dtype != dtype
+            for key, dtype in (("priorities", np.float32), ("unit_ids", np.int64))
+        ):
+            return None
+        sampler = data["_sampler"]
+        if type(sampler) is not vars(per)["_SamplerConfiguration"]:
+            return None
+        if any(type(object.__getattribute__(sampler, key)) is not str for key in ("origin", "mode", "objective_unit", "weight_rule")):
+            return None
+        rng = object.__getattribute__(sampler, "rng")
+        if rng is not None and (
+            type(rng) is not np.random.Generator or not any(type(rng.bit_generator) is t for t in vars(per)["_BIT_GENERATORS"].values())
+        ):
+            return None
+    else:
+        return None
+    if any(type(data[key]) is not int for key in ("capacity", "position")) or type(data["legality_mode"]) is not str:
+        return None
+    if data["action_dim"] is not None and type(data["action_dim"]) is not int:
+        return None
+    cpu_only = True
+    for name in storage:
+        value = data[name]
+        if value is None:
+            continue
+        if type(value) is not Tensor or vars(value) or value.layout != torch.strided or value.is_quantized or value.requires_grad:
+            return None
+        if value.device.type == "cuda":
+            cpu_only = False
+        elif value.device.type != "cpu":
+            return None
+    archives = data["_historical_archives"]
+    if type(archives) is not tuple:
+        return None
+    if archives:
+        if not cpu_only:
+            return None
+        from townlet.training.historical_checkpoint import HistoricalReplayArchive
+
+        for archive in archives:
+            if type(archive) is not HistoricalReplayArchive:
+                return None
+            if not all(_cpu_archive_data(object.__getattribute__(archive, field.name), set()) for field in fields(HistoricalReplayArchive)):
+                return None
+    return cpu_only
 
 
 class ReplayCustody:
@@ -430,29 +546,36 @@ class ReplayCustody:
             return tuple(sorted({*sources, index}))
         return sources
 
+    def _collect_replay_cuda_devices(self, value: object, result: set[int]) -> None:
+        if isinstance(value, Tensor):
+            if value.device.type == "cuda":
+                index = value.device.index
+                if type(index) is not int or index < 0:
+                    raise ValueError("Retained replay CUDA tensors require concrete device metadata")
+                result.add(index)
+            return
+        for child in self._replay_children(value):
+            self._collect_replay_cuda_devices(child, result)
+
     def _replay_cuda_devices(self, values: tuple[object, ...]) -> tuple[int, ...]:
+        # A self-recursive closure also retains the registered owner until a
+        # later cyclic collection, which can invalidate an unrelated preparation.
         result: set[int] = set()
-
-        def visit(value: object) -> None:
-            if isinstance(value, Tensor):
-                if value.device.type == "cuda":
-                    index = value.device.index
-                    if type(index) is not int or index < 0:
-                        raise ValueError("Retained replay CUDA tensors require concrete device metadata")
-                    result.add(index)
-            else:
-                for child in self._replay_children(value):
-                    visit(child)
-
         for value in values:
-            visit(value)
+            self._collect_replay_cuda_devices(value, result)
         return tuple(sorted(result))
+
+    def _flat_install_inventory(self, candidate: object, archives: tuple[object, ...]) -> tuple[torch.device | None, tuple[object, ...]]:
+        if type(candidate) is not PreparedReplay or candidate not in self._replay_prepared:
+            return None, ()
+        # Installation reads the selected storage and merges retained archives before replacing live rows.
+        return None, (self._prepared_payload(candidate), archives)
 
     def _device_plan(
         self, route: str, args: tuple[object, ...], kwargs: Mapping[str, object], *, admitted: bool
     ) -> tuple[torch.device | None, tuple[int, ...]]:
         device, values = self._replay_inventory(route, args, kwargs)
-        if admitted:
+        if admitted and route != "load_prepared":
             values = (
                 *values,
                 *(record[2] for record in self._replay_prepared.values()),
@@ -463,6 +586,42 @@ class ReplayCustody:
     def _quarantine_replay(self) -> None:
         self._replay_healthy = False
         self._replay_revision += 1
+
+    @contextmanager
+    def _serialization_exclusion(self) -> Iterator[None]:
+        """Reject unclassified serializer inputs before inspecting device metadata after poison."""
+        domain = process_rng_domain()
+        flat = sys.modules.get("townlet.training.replay_buffer")
+        per = sys.modules.get("townlet.training.prioritized_replay_buffer")
+        ordinary_owner = False
+        if (flat is not None and type(self) is vars(flat).get("ReplayBuffer")) or (
+            per is not None and type(self) is vars(per).get("PrioritizedReplayBuffer")
+        ):
+            data = vars(self)
+            ordinary_owner = (
+                type(data) is dict and all(type(key) is str for key in data) and all(not callable(value) for value in data.values())
+            )
+        if not ordinary_owner:
+            with domain._serialization_health() as healthy:
+                if not healthy:
+                    raise RuntimeError("Post-poison serialization requires an exact ordinary replay owner")
+                yield
+            return
+        with self._owner_operation(mutation=False):
+            if _ordinary_serializer_cpu_only(self) is True:
+                # Holding owner exclusion keeps the inner inventory on its CPU-only branch.
+                yield
+                return
+        with domain._serialization_health() as healthy:
+            if not healthy:
+                # Hold the same owner from classification through the final copy. READY
+                # permission and device completion are still checked by the local CUDA gate.
+                with self._owner_operation(mutation=False):
+                    if _ordinary_serializer_cpu_only(self) is None:
+                        raise RuntimeError("Post-poison replay serialization requires ordinary owned data")
+                    yield
+            else:
+                yield
 
     @contextmanager
     def _local_operation(self, route: str, args: tuple[object, ...], kwargs: Mapping[str, object], *, mutation: bool) -> Iterator[None]:
@@ -506,6 +665,21 @@ class ReplayCustody:
                         self._replay_scope = None
                     return
 
+    def _admitted_device_plan(
+        self, gate: RNGAdmission, route: str, args: tuple[object, ...], kwargs: Mapping[str, object]
+    ) -> tuple[torch.device | None, tuple[int, ...], RNGCurrentToken | None]:
+        token = None
+        if route == "load_prepared":
+            candidate = self._replay_argument(args, kwargs, 0, "candidate")
+            if type(candidate) is PreparedReplay and candidate in self._replay_prepared:
+                revision, token, _ = self._replay_prepared[candidate]
+                if revision != self._replay_revision or process_rng_domain()._install_token_stale(
+                    gate=gate, participant=self._replay_participant, token=token
+                ):
+                    return None, (), None
+        device, sources = self._device_plan(route, args, kwargs, admitted=True)
+        return device, sources, token
+
     @contextmanager
     def _device_operation(
         self, kind: str, lineage: RNGOperation | None, route: str, args: tuple[object, ...], kwargs: Mapping[str, object], *, mutation: bool
@@ -517,7 +691,7 @@ class ReplayCustody:
         with domain.admission(lineage=lineage) as gate:
             while True:
                 with self._owner_operation(mutation=False):
-                    device, sources = self._device_plan(route, args, kwargs, admitted=True)
+                    device, sources, _ = self._admitted_device_plan(gate, route, args, kwargs)
                 if device is not None and device.type == "cuda":
                     effective = torch.device("cuda", gate.resolve_cuda(device=device))
                 else:
@@ -525,7 +699,7 @@ class ReplayCustody:
                 for index in sources:
                     gate.resolve_cuda(device=torch.device("cuda", index))
                 with self._owner_operation(mutation=False):
-                    selected, actual = self._device_plan(route, args, kwargs, admitted=True)
+                    selected, actual, install_token = self._admitted_device_plan(gate, route, args, kwargs)
                     if selected != device:
                         continue
                     devices = self._completion_devices(actual, effective)
@@ -534,6 +708,8 @@ class ReplayCustody:
                     invocation = domain.device_invocation(
                         participant=self._replay_participant, operation_kind=kind, lineage=lineage, cuda_devices=devices
                     )
+                    if lineage is None and devices and install_token is not None:
+                        domain._guard_released_install(invocation, install_token)
                     entered = False
                     try:
                         with ExitStack() as work:
@@ -649,6 +825,12 @@ def replay_cuda_preflight(*, owners: tuple[ReplayCustody, ...], anticipated_devi
     with process_rng_domain().admission(lineage=None) as gate:
         for owner in pinned:
             gate.enroll(participant=owner.rng_participant, cuda_devices=())
+        # Check all source inventories before a requested selector can initialize CUDA.
+        # Resolution runs outside owner locks; the locked pass below rechecks the
+        # actual material before publishing the union for the preflight body.
+        for owner in pinned:
+            with owner._owner_operation(mutation=False):
+                owner._device_plan("preflight", (), {}, admitted=True)
         resolved = {
             gate.resolve_cuda(device=device)
             for device in (*anticipated_devices, *(owner.device for owner in pinned))
@@ -664,12 +846,17 @@ def replay_cuda_preflight(*, owners: tuple[ReplayCustody, ...], anticipated_devi
 
 
 def replay_local[Owner: ReplayCustody, Result, **Arguments](
-    *, mutation: bool
+    *, mutation: bool, ordinary_serialization: bool
 ) -> Callable[[Callable[Concatenate[Owner, Arguments], Result]], Callable[Concatenate[Owner, Arguments], Result]]:
+    """Reserve post-poison ordinary-data classification for the audited serializers."""
+
     def decorate(method: Callable[Concatenate[Owner, Arguments], Result]) -> Callable[Concatenate[Owner, Arguments], Result]:
         @wraps(method)
         def guarded(self: Owner, /, *args: Arguments.args, **kwargs: Arguments.kwargs) -> Result:
-            with self._local_operation(method.__name__, args, kwargs, mutation=mutation):
+            exclusion: AbstractContextManager[None] = nullcontext()
+            if ordinary_serialization:
+                exclusion = ReplayCustody._serialization_exclusion(self)
+            with exclusion, self._local_operation(method.__name__, args, kwargs, mutation=mutation):
                 return method(self, *args, **kwargs)
 
         return guarded
@@ -763,6 +950,22 @@ def _successor_mask_metadata(masks: Tensor, dones: Tensor, *, action_dim: int) -
         raise ValueError("dones must be a bool tensor")
     if masks.shape != (*dones.shape, action_dim) or masks.device != dones.device:
         raise ValueError("successor masks shape/device must match dones and action_dim")
+
+
+def replay_row_selector(indices: Tensor, *, transport: bool) -> Callable[[Tensor], Tensor]:
+    """Gather retained columns with one copy of the draw per storage device."""
+    device_indices = {indices.device: indices}
+
+    def select(rows: Tensor) -> Tensor:
+        device = rows.device
+        if device not in device_indices:
+            device_indices[device] = indices.to(device)
+        selected = rows[device_indices[device]]
+        if transport and device != indices.device:
+            return selected.to(indices.device)
+        return selected
+
+    return select
 
 
 def validate_successor_masks(masks: Tensor, dones: Tensor, *, action_dim: int) -> None:

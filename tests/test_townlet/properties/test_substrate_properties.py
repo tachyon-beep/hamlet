@@ -19,6 +19,7 @@ import yaml
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 from townlet.substrate.aspatial import AspatialSubstrate
 from townlet.substrate.grid2d import Grid2DSubstrate
@@ -196,7 +197,7 @@ def test_property_obs_dim_matches_substrate_grid2d(grid_size, num_agents, test_c
             device=cpu_device,
         )
 
-    obs = env.reset()
+    obs, _ = start_manual_episode(env)
 
     assert env.vision_range == 1.0
     assert env.substrate.width == env.substrate.height == grid_size
@@ -210,7 +211,7 @@ def test_property_obs_dim_matches_substrate_grid2d(grid_size, num_agents, test_c
 
 def test_property_obs_dim_aspatial(aspatial_env):
     """Aspatial observation should have no grid dimension."""
-    obs = aspatial_env.reset()
+    obs, _ = start_manual_episode(aspatial_env)
 
     expected_dim = aspatial_env.metadata.observation_dim
     assert aspatial_env.observation_dim == expected_dim

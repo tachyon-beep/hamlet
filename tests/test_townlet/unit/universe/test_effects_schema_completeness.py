@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import create_world_environment
 from townlet.effects.compiler import CommandCompiler
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.compiler import UniverseCompiler
@@ -20,7 +21,7 @@ CONFIGS = Path(__file__).resolve().parents[4] / "configs"
 
 def _env(pack: str, level: str):
     universe = UniverseCompiler().compile(CONFIGS / pack, primary_level=level, use_cache=False)
-    return universe, universe.create_environment(num_agents=1, level_name=level, device="cpu")
+    return universe, create_world_environment(universe, level=level, worlds=("schema-world",), device="cpu")
 
 
 def test_item_state_is_item_dot_name_of_the_bound_profile():

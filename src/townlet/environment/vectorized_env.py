@@ -16,7 +16,7 @@ from numbers import Number, Real
 from pathlib import Path
 from threading import Thread, current_thread
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Self, cast
 from weakref import ReferenceType, WeakKeyDictionary, WeakSet, WeakValueDictionary, ref
 
 import torch
@@ -76,8 +76,11 @@ from townlet.vfs.vtc import (
 )
 
 if TYPE_CHECKING:
+    from townlet.environment.restore_attempt import WorldRestoreAttempt
     from townlet.exploration.world_curiosity_state import CuriosityStepStamp
     from townlet.population.runtime_registry import AgentRuntimeRegistry
+    from townlet.population.vectorized import VectorizedPopulation
+    from townlet.training.checkpoint_utils import TokenRosterReport
     from townlet.training.clock_ledger import PreparedVectorStep
     from townlet.universe.compiled import CompiledUniverse
     from townlet.vfs.schema import VariableDef
@@ -94,6 +97,41 @@ _EFFECT_ROLES = {
     "epsilon_install_receipt": "exploration",
     "selection_sync_receipt": "selection",
 }
+
+
+@dataclass(eq=False, slots=True)
+class TokenTransferBoundary:
+    """A single synchronous transfer under the destination environment's installed release."""
+
+    env: VectorizedHamletEnv
+    release: WorldRecord
+    call: object
+    population: VectorizedPopulation
+    receiving_owners: tuple[object, ...]
+    revision: int
+    publishing: bool = False
+
+    def validate(self, *, role: str, owner: object) -> None:
+        env = self.env
+        env._env_custody.check_process()
+        call = env._env_custody.active
+        if (
+            env._token_transfer is not self
+            or call is None
+            or call is not self.call
+            or call[1] is not current_thread()
+            or env._world_role_owners.get(role) is not owner
+        ):
+            raise ValueError("foreign or expired token transfer boundary")
+        owners = self.population._native_owner_identities()
+        if (
+            self.population._checkpoint_revision != self.revision
+            or len(owners) != len(self.receiving_owners)
+            or any(a is not b for a, b in zip(owners, self.receiving_owners, strict=True))
+        ):
+            raise ValueError("token transfer receiving owners changed")
+        env._require_phase("bootstrap-ready", "released-completed")
+        env._require_release(self.release)
 
 
 class PreparedNativeLayout:
@@ -279,7 +317,7 @@ class WorldBoundaryAuthority:
 
     def restore_bank_attempt(
         self, *, prepared: WorldRecord, bank: Any, validate_parent_restore: Callable[..., Any], finalize_component: Callable[..., Any]
-    ) -> AbstractContextManager[Any]:
+    ) -> AbstractContextManager[WorldRestoreAttempt]:
         from townlet.environment.restore_attempt import restore_attempt
 
         if self._env._world_restore_terminal:
@@ -295,7 +333,7 @@ class WorldBoundaryAuthority:
 
     def restore_runtime_attempt(
         self, *, prepared: WorldRecord, runtime: Any, validate_parent_restore: Callable[..., Any], finalize_component: Callable[..., Any]
-    ) -> AbstractContextManager[Any]:
+    ) -> AbstractContextManager[WorldRestoreAttempt]:
         from townlet.environment.restore_attempt import restore_attempt
 
         if self._env._world_restore_terminal:
@@ -369,6 +407,8 @@ class VectorizedHamletEnv:
         if device is None:
             raise ValueError("VectorizedHamletEnv requires an explicit device; cannot default to CPU/GPU.")
         torch_device = torch.device(device) if isinstance(device, str) else device
+        if torch_device.type == "cuda" and torch_device.index is None:
+            torch_device = torch.device("cuda", torch.cuda.current_device())
 
         level = universe.get_level(level_name)
         self.level_name = level_name
@@ -1174,7 +1214,7 @@ class VectorizedHamletEnv:
         world_roster: WorldRosterDeclaration,
         training_seed: int,
         lane_world_ids: tuple[str, ...],
-    ) -> VectorizedHamletEnv:
+    ) -> Self:
         """Instantiate environment using metadata from a compiled universe.
 
         Args:
@@ -1481,8 +1521,45 @@ class VectorizedHamletEnv:
             if self._manual_session is None:
                 raise ValueError("manual physical decision has no bound issuer")
             self._manual_session._claim(manual_decision, accepted, predecessor, actions, active_on_entry, vector_tick)
-        elif self._manual_session is not None:
+            return self._advance_physics(actions, active_on_entry, depletion_multiplier, self._physical_reward)
+        if self._manual_session is not None:
             raise ValueError("manual physical work requires its issued decision")
+
+        def training_reward() -> tuple[torch.Tensor, IntrinsicStepHandoff]:
+            intrinsic_context = IntrinsicTransitionContext(
+                predecessor=predecessor,
+                actions=actions,
+                successor=self._get_observations(),
+                active_on_entry=active_on_entry,
+                vector_tick=vector_tick,
+            )
+            intrinsic_stamp = self._exploration_runtime.prepare_step_stamp(
+                accepted=accepted,
+                world_ids=self.world_ids,
+                active_on_entry=active_on_entry,
+                vector_tick=vector_tick,
+            )
+            intrinsic_transition = IntrinsicStepHandoff(intrinsic_context, intrinsic_stamp, accepted)
+            rewards = self._reward_calculator._calculate_shaped_rewards(
+                active_on_entry=active_on_entry,
+                intrinsic_context=intrinsic_context,
+                intrinsic_stamp=intrinsic_stamp,
+                accepted=accepted,
+            )
+            return rewards, intrinsic_transition
+
+        return self._advance_physics(actions, active_on_entry, depletion_multiplier, training_reward)
+
+    def _physical_reward(self) -> tuple[torch.Tensor, None]:
+        return self._reward_calculator._calculate_manual_rewards(), None
+
+    def _advance_physics(
+        self,
+        actions: torch.Tensor,
+        active_on_entry: torch.Tensor,
+        depletion_multiplier: float,
+        calculate_reward: Callable[[], tuple[torch.Tensor, IntrinsicStepHandoff | None]],
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, dict]:
         self._world_revision += 1
         self.vfs_registry.reset_tick_scoped()
         refusals_before = 0
@@ -1561,30 +1638,7 @@ class VectorizedHamletEnv:
         newly_retired = active_on_entry & ~authored_terminal & (self.step_counts >= self.agent_lifespan)
 
         # 6. Calculate rewards (interoception-aware)
-        intrinsic_transition = None
-        if manual_decision is None:
-            intrinsic_context = IntrinsicTransitionContext(
-                predecessor=predecessor,
-                actions=actions,
-                successor=self._get_observations(),
-                active_on_entry=active_on_entry,
-                vector_tick=vector_tick,
-            )
-            intrinsic_stamp = self._exploration_runtime.prepare_step_stamp(
-                accepted=accepted,
-                world_ids=self.world_ids,
-                active_on_entry=active_on_entry,
-                vector_tick=vector_tick,
-            )
-            intrinsic_transition = IntrinsicStepHandoff(intrinsic_context, intrinsic_stamp, accepted)
-            rewards = self._reward_calculator._calculate_shaped_rewards(
-                active_on_entry=active_on_entry,
-                intrinsic_context=intrinsic_context,
-                intrinsic_stamp=intrinsic_stamp,
-                accepted=accepted,
-            )
-        else:
-            rewards = self._reward_calculator._calculate_manual_rewards()
+        rewards, intrinsic_transition = calculate_reward()
         bonus = newly_retired.to(dtype=rewards.dtype)
         components = self._last_reward_components
         components["extrinsic"] = components["extrinsic"] + bonus
@@ -1628,7 +1682,11 @@ class VectorizedHamletEnv:
             "reward_components": self._last_reward_components,  # DAC breakdown
             "intrinsic_weight": self.intrinsic_weights,  # Effective modifier weight
             # Effect spawns this step refused at `max_active_effects`, each naming its world.
-            "effect_spawn_refusals": () if self.effect_manager is None else tuple(self.effect_manager.spawn_refusals[refusals_before:]),
+            "effect_spawn_refusals": (
+                ()
+                if self.effect_manager is None
+                else tuple(refusal.to_dict() for refusal in self.effect_manager.spawn_refusals[refusals_before:])
+            ),
         }
         if intrinsic_transition is not None:
             info["intrinsic_transition"] = intrinsic_transition
@@ -2278,6 +2336,7 @@ class VectorizedHamletEnv:
         self._world_equal: dict[str, WorldRecord] = {}
         self._world_bindings: dict[int, dict[str, Any]] = {}
         self._world_authority: WorldBoundaryAuthority | None = None
+        self._token_transfer: TokenTransferBoundary | None = None
         self._world_bootstrap: WorldRecord | None = None
         self._world_release: WorldRecord | None = None
         self._world_accepted: WorldAcceptedEpisode | None = None
@@ -2356,6 +2415,28 @@ class VectorizedHamletEnv:
         self._valid_record(release, "release")
         if release is not self._world_release:
             raise ValueError("world operation requires the installed release")
+
+    @env_guard
+    def transfer_token_network(self, *, population: VectorizedPopulation, source_state: dict[str, torch.Tensor]) -> TokenRosterReport:
+        self._require_phase("bootstrap-ready", "released-completed")
+        self._check_committed_participation()
+        release = self._world_release
+        if release is None or self._world_role_owners["population"] is not population:
+            raise ValueError("token transfer requires the destination population's installed release")
+        self._require_release(release)
+        transfer = TokenTransferBoundary(
+            self, release, self._env_custody.active, population, population._native_owner_identities(), population._checkpoint_revision
+        )
+        self._token_transfer = transfer
+        try:
+            return population._transfer_at_boundary(transfer, source_state)
+        except BaseException:
+            if transfer.publishing:
+                self._world_phase = "quarantined"
+                population._failed_step = True
+            raise
+        finally:
+            self._token_transfer = None
 
     @env_guard
     def bind_boundary_authority(self, *, owner: object, role_owners: Mapping[str, object]) -> WorldBoundaryAuthority:

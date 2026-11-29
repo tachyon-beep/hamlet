@@ -19,6 +19,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import copy_config_pack, mutate_stratum_yaml
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.unit.environment.test_token_publishers import (
     _BOUNDED,
     _dynamic_type,
@@ -206,7 +207,7 @@ def test_r3_item_state_row_follows_item_token_under_partial_vision(tmp_path: Pat
     # 5x5 grid, vision_range 0.2 => radius max(1, ceil(0.2 * 5 / 2)) = 1 cell.
     env = make_vectorized_env_from_pack(_partial_items_pack(tmp_path), level_name=LEVEL, num_agents=2, device=DEVICE)
     assert env.partial_observability is True
-    env.reset()
+    start_manual_episode(env)
     # Each world gets its own medkit at the same cell (items are per world, S1), so the
     # only difference between the two observations is distance.
     slots = [_spawn_medkit(env, (4, 4), world) for world in range(2)]
@@ -239,7 +240,7 @@ def test_r3_full_observability_publishes_state_regardless_of_distance(tmp_path: 
     pack = copy_config_pack(ITEMS_SMOKE, tmp_path, name="items_global")
     env = make_vectorized_env_from_pack(pack, level_name=LEVEL, num_agents=2, device=DEVICE)
     assert env.partial_observability is False
-    env.reset()
+    start_manual_episode(env)
     slots = [_spawn_medkit(env, (4, 4), world) for world in range(2)]
     env.positions[0] = torch.tensor([4, 3], dtype=env.positions.dtype)
     env.positions[1] = torch.tensor([0, 0], dtype=env.positions.dtype)

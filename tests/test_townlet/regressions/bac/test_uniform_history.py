@@ -121,7 +121,7 @@ def _push_recorded(buffer, rows, selection):
 
 
 def _check_batch(buffer, rows):
-    batch = buffer.sample_batch(_request(4, 4))
+    batch = buffer.sample_batch(_request(4, 4), lineage=None)
     ids = batch.observations[:, 0].to(torch.int64)
     assert sorted(ids.tolist()) == [2, 3, 4, 5]
     for key in (
@@ -153,7 +153,7 @@ def test_uniform_mask_wrap_sample_restore_atomic(native_uniform):
     buffer = ReplayBuffer(old["capacity"], torch.device("cpu"))
     _validate_old(native_uniform)
     original = copy.deepcopy(old)
-    buffer.load_from_serialized(old)
+    buffer.load_from_serialized(old, lineage=None)
     assert len(buffer) == 0, "pre-capture rows must be archived, never installed as active replay"
     assert buffer.retained_transitions == 0 and type(buffer.historical_archives) is tuple
     assert len(buffer.historical_archives) == 1 and buffer.historical_archives[0].archived_row_count == 4
@@ -166,17 +166,17 @@ def test_uniform_mask_wrap_sample_restore_atomic(native_uniform):
     _equal(old, original)
     before = copy.deepcopy(buffer.serialize())
     with pytest.raises(HistoricalLegalityUnavailable):
-        buffer.load_for_mode(old, requested_mode="recorded_full_resume")
+        buffer.load_for_mode(old, requested_mode="recorded_full_resume", lineage=None)
     _equal(buffer.serialize(), before)
     archived_restore = ReplayBuffer(8, torch.device("cpu"))
-    archived_restore.load_from_serialized(buffer.serialize())
+    archived_restore.load_from_serialized(buffer.serialize(), lineage=None)
     archived_restore.clear()
     assert archived_restore.retained_transitions == 0 and len(archived_restore.historical_archives) == 1
     _equal(archived_restore.historical_archives[0].original_state, original)
     bad_old = copy.deepcopy(old)
     bad_old["rewards_shaping"][-1] = float("nan")
     with pytest.raises(ValueError):
-        buffer.load_from_serialized(bad_old)
+        buffer.load_from_serialized(bad_old, lineage=None)
     _equal(buffer.serialize(), before)
     rows = _rows()
     expected = copy.deepcopy(rows)
@@ -207,7 +207,8 @@ def test_uniform_mask_wrap_sample_restore_atomic(native_uniform):
         value.numel() * value.element_size() for value in state.values() if isinstance(value, torch.Tensor)
     )
     restored = ReplayBuffer(4, torch.device("cpu"))
-    restored.load_prepared(restored.prepare_serialized(state, expected_obs_dim=2))
+    prepared = restored.prepare_serialized(state, expected_obs_dim=2, lineage=None)
+    restored.load_prepared(prepared, lineage=None)
     frozen = copy.deepcopy(restored.serialize())
     for value in state.values():
         if isinstance(value, torch.Tensor):
@@ -222,7 +223,7 @@ def test_uniform_mask_wrap_sample_restore_atomic(native_uniform):
     assert restored.stats()["occupancy_ratio"] == 0.0
     assert restored.readiness(_request(1, 0)).reason == "batch_unavailable"
     with pytest.raises(ValueError):
-        restored.sample_batch(_request(1, 0))
+        restored.sample_batch(_request(1, 0), lineage=None)
 
 
 def test_uniform_current_bad_masks_and_deep_restore_refuse_atomically():
@@ -247,7 +248,7 @@ def test_uniform_current_bad_masks_and_deep_restore_refuse_atomically():
         else:
             bad["rewards_shaping"][-1] = float("nan")
         with pytest.raises(ValueError):
-            buffer.load_from_serialized(bad)
+            buffer.load_from_serialized(bad, lineage=None)
         _equal(buffer.serialize(), before)
     for masks in (torch.zeros((1, 4), dtype=torch.bool), torch.ones((1, 3), dtype=torch.bool)):
         bad_rows = _rows()
@@ -261,7 +262,7 @@ def test_uniform_unconstrained_public_push_sample_adapter():
     buffer, rows = ReplayBuffer(4, torch.device("cpu")), _rows()
     rewards = RewardTensor(total=rows["rewards"][:3], extrinsic=None, intrinsic=None, shaping=None)
     buffer.push(rows["observations"][:3], rows["actions"][:3], rewards, rows["next_observations"][:3], rows["dones"][:3])
-    sampled = buffer.sample(3)
+    sampled = buffer.sample(3, lineage=None)
     ids = sampled["observations"][:, 0].to(torch.int64)
     assert sorted(ids.tolist()) == [0, 1, 2] and sampled["mask"].all()
     _equal(sampled["rewards"], rows["rewards"][ids])
@@ -269,7 +270,7 @@ def test_uniform_unconstrained_public_push_sample_adapter():
     declared["next_action_masks"] = torch.ones((6, 4), dtype=torch.bool)
     qualified = ReplayBuffer(4, torch.device("cpu"))
     _push_recorded(qualified, declared, slice(0, 3))
-    assert qualified.sample_batch(_request(3, 0)).next_action_masks.all()
+    assert qualified.sample_batch(_request(3, 0), lineage=None).next_action_masks.all()
     optional = ReplayBuffer(4, torch.device("cpu"))
     optional.push_recorded(
         rows["observations"][:3],
@@ -279,11 +280,11 @@ def test_uniform_unconstrained_public_push_sample_adapter():
         rows["dones"][:3],
         rows["next_action_masks"][:3],
     )
-    sample = optional.sample_batch(_request(3, 0))
+    sample = optional.sample_batch(_request(3, 0), lineage=None)
     assert sample.rewards_extrinsic is sample.rewards_intrinsic is sample.rewards_shaping is None
     restored = ReplayBuffer(4, torch.device("cpu"))
-    restored.load_from_serialized(optional.serialize())
-    sample = restored.sample_batch(_request(3, 0))
+    restored.load_from_serialized(optional.serialize(), lineage=None)
+    sample = restored.sample_batch(_request(3, 0), lineage=None)
     assert sample.rewards_extrinsic is sample.rewards_intrinsic is sample.rewards_shaping is None
 
 
@@ -323,7 +324,7 @@ def test_uniform_history_approved_archive_codec_export(native_uniform, tmp_path)
     with pytest.raises(ValueError):
         installed.install_historical_archive(malformed)
     _equal(installed.serialize(), saved)
-    installed.load_from_serialized(saved)
+    installed.load_from_serialized(saved, lineage=None)
     installed.clear()
     assert installed.retained_transitions == 0 and len(installed.historical_archives) == 2
     for imported in installed.historical_archives:
@@ -332,7 +333,7 @@ def test_uniform_history_approved_archive_codec_export(native_uniform, tmp_path)
     readiness = fresh.readiness(_request(1, 1))
     assert not readiness.ready and readiness.retained_transitions == readiness.sampleable_units == 0
     with pytest.raises(ValueError):
-        fresh.sample_batch(_request(1, 0))
+        fresh.sample_batch(_request(1, 0), lineage=None)
     fresh.clear()
     assert fresh.stats()["size"] == fresh.stats()["memory_bytes"] == 0
     _equal(archive.original_state, old)
@@ -415,9 +416,9 @@ def test_uniform_mixed_component_presence_survives_overwrite_restore_and_aliasin
     rows["rewards_intrinsic"].fill_(777)
     snapshot = copy.deepcopy(buffer.serialize())
     restored = ReplayBuffer(4, torch.device("cpu"))
-    restored.load_from_serialized(snapshot)
+    restored.load_from_serialized(snapshot, lineage=None)
     for candidate in (buffer, restored):
-        batch = candidate.sample_batch(_request(4, 0))
+        batch = candidate.sample_batch(_request(4, 0), lineage=None)
         ids = batch.observations[:, 0]
         present = ids == 2
         _equal(batch.rewards_extrinsic_present, present)
@@ -440,7 +441,7 @@ def _native_current(native_uniform, case):
     payload["version"], payload["population_state"]["version"] = 10, 7
     buffer = ReplayBuffer(8, torch.device("cpu"))
     if case == "archived":
-        buffer.load_from_serialized(native_uniform["population_state"]["replay_buffer"])
+        buffer.load_from_serialized(native_uniform["population_state"]["replay_buffer"], lineage=None)
     elif case != "fresh":
         rows = _rows()
         for key in ("observations", "next_observations"):
@@ -535,4 +536,4 @@ def test_uniform_sample_insufficient_size_keeps_original_diagnostic():
     buffer, rows = ReplayBuffer(4, torch.device("cpu")), _rows()
     _push_recorded(buffer, rows, slice(0, 3))
     with pytest.raises(ValueError, match=r"Buffer size.*<.*batch_size"):
-        buffer.sample(4)
+        buffer.sample(4, lineage=None)

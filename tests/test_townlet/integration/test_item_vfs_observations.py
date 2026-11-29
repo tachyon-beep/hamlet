@@ -1,10 +1,13 @@
 """Integration tests for item VFS in agent observations."""
 
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import torch
 
+from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_compiled_parent, step_named_actions
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 
@@ -87,14 +90,9 @@ def test_spawn_and_pickup_helper_is_robust_to_colocated_items():
     compiler = UniverseCompiler()
     compiled = compiler.compile(config_dir, primary_level="L0_smoke", use_cache=False)
 
-    env = VectorizedHamletEnv(
-        universe=compiled,
-        level_name="L0_smoke",
-        num_agents=1,
-        device=torch.device("cpu"),
-    )
+    env = create_world_environment(compiled, level="L0_smoke", worlds=("item-world",), device="cpu")
 
-    env.reset()
+    start_manual_episode(env)
 
     # Force the collision: spawn a default apple at agent 0's exact cell BEFORE
     # the helper runs. Without the despawn-co-located fix, the helper's GET
@@ -133,8 +131,8 @@ def test_exposed_item_variable_publishes_through_the_item_arena():
     ground and held (hamlet-4b931faaf4, closed by the per-world items change).
     """
     universe = UniverseCompiler().compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
-    env = VectorizedHamletEnv(universe=universe, level_name="L0_smoke", num_agents=1, device=torch.device("cpu"))
-    env.reset()
+    env = create_world_environment(universe, level="L0_smoke", worlds=("item-world",), device="cpu")
+    start_manual_episode(env)
     layout = env.token_spec.compact_layout().get_type("variable_element")
     assert layout is not None and layout.capacity > 0
     v0 = layout.dynamic_features.index("value_0")
@@ -203,13 +201,18 @@ def test_qualified_item_policy_and_observation_cold_cache_two_resets(tmp_path, c
     food = next(v for v in declarations["variables"]["declarations"] if v.get("profile") == "food")
     food["readable_by"] = ["engine"]
     path.write_text(yaml.safe_dump(declarations, sort_keys=False))
+    training_path = pack / "levels/L0_smoke/training.yaml"
+    training = yaml.safe_load(training_path.read_text())
+    training["training"]["population"]["size"] = 2
+    training_path.write_text(yaml.safe_dump(training))
     universe = UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
     if cached:
         artifact = tmp_path / "items.msgpack"
         universe.save_to_cache(artifact)
         universe = CompiledUniverse.load_from_cache(artifact)
     assert universe.get_level("L0_smoke").items_appearance is None
-    env = universe.create_environment(num_agents=2, level_name="L0_smoke", device="cpu")
+    parent = build_compiled_parent(universe, ("item-world", "empty-world"))
+    env = parent.env
     layout = env.token_spec.compact_layout().get_type("variable_element")
     value_lane = layout.dynamic_features.index("value_0")
     bindings = env.token_spec.get_type("variable_element").slot_bindings
@@ -221,11 +224,30 @@ def test_qualified_item_policy_and_observation_cold_cache_two_resets(tmp_path, c
             2, layout.capacity, layout.compact_row_width
         )
 
+    def advance_with_item_event(event):
+        execute = env._action_executor._execute_actions
+
+        def execute_and_publish(actions):
+            interactions = execute(actions)
+            event()
+            return interactions
+
+        with patch.object(env._action_executor, "_execute_actions", execute_and_publish):
+            step_named_actions(parent, ("WAIT", "WAIT"))
+
     for episode in range(2):
-        env.reset()
+        parent.enter(batch=episode)
         assert not observations()[:, :, 0].any()
-        apple = env.item_manager.spawn_item(0, "apple", (0, 0), current_tick=0, initial_state={"freshness": 42.0})
-        medkit = env.item_manager.spawn_item(0, "medkit", (1, 1), current_tick=0, initial_state={"durability": 30.0})
+        spawned = []
+
+        def spawn():
+            spawned.append(env.item_manager.spawn_item(0, "apple", (0, 0), current_tick=env.global_tick, initial_state={"freshness": 42.0}))
+            spawned.append(
+                env.item_manager.spawn_item(0, "medkit", (1, 1), current_tick=env.global_tick, initial_state={"durability": 30.0})
+            )
+
+        advance_with_item_event(spawn)
+        apple, medkit = spawned
         assert apple is not None and medkit is not None
         with pytest.raises(PermissionError, match="food.*freshness"):
             env.vfs_registry.read_item("food", "freshness", apple.vfs_index, reader="agent")
@@ -240,5 +262,6 @@ def test_qualified_item_policy_and_observation_cold_cache_two_resets(tmp_path, c
         assert int(present.sum()) == 1
         assert torch.allclose(rows[0, present, value_lane], torch.full((1,), 0.3))
         assert not rows[1, :, 0].any()  # world 1 has no items of its own
-        env.item_manager.despawn_item(medkit.instance_id, current_tick=0)
+        advance_with_item_event(lambda: env.item_manager.despawn_item(medkit.instance_id, current_tick=env.global_tick))
         assert not observations()[:, :, 0].any()
+        parent.complete()

@@ -875,6 +875,7 @@ class _PreparedBackend:
     rng: WorldRNGState | None
     ambient: dict[str, Any] | None
     ambient_revision: int | None
+    retain_wrapper: bool
 
 
 class _BackendOwner:
@@ -924,8 +925,20 @@ class _BackendOwner:
             raise
 
     def _issue(
-        self, backend: Any, rng: WorldRNGState | None, ambient: dict[str, Any] | None, operation: RNGOperation, ambient_revision: int | None
+        self,
+        backend: Any,
+        rng: WorldRNGState | None,
+        ambient: dict[str, Any] | None,
+        operation: RNGOperation,
+        ambient_revision: int | None,
+        *,
+        learning_reset: bool,
     ) -> PreparedWorldBackend:
+        from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
+
+        retain_wrapper = learning_reset and type(self._backend) is AdaptiveIntrinsicExploration
+        if retain_wrapper and type(backend) is not AdaptiveIntrinsicExploration:
+            raise ValueError("Adaptive learning reset must retain the selected wrapper type")
         handle = object.__new__(PreparedWorldBackend)
         self._prepared[handle] = _PreparedBackend(
             self._revision,
@@ -934,8 +947,15 @@ class _BackendOwner:
             rng,
             ambient,
             ambient_revision,
+            retain_wrapper,
         )
         return handle
+
+    def _publish_backend(self, state: _PreparedBackend) -> None:
+        if state.retain_wrapper:
+            self._backend.__dict__ = state.backend.__dict__
+        else:
+            self._backend = state.backend
 
     def _validate_prepared(self, prepared: PreparedWorldBackend, operation: RNGOperation) -> _PreparedBackend:
         if type(prepared) is not PreparedWorldBackend or prepared not in self._prepared:
@@ -1089,7 +1109,7 @@ class OwnedWorldBackend(_BackendOwner):
                     if not _same(state["backend"], _owned(candidate.checkpoint_state())):
                         raise ValueError("Loaded backend does not exactly retain transported state")
                     candidate = self._clone_backend(candidate)
-            return self._issue(candidate, saved_rng, None, operation, None)
+            return self._issue(candidate, saved_rng, None, operation, None, learning_reset=False)
 
     def prepare_learning_reset(
         self,
@@ -1118,7 +1138,7 @@ class OwnedWorldBackend(_BackendOwner):
                         raise ValueError("Native reset adapter must install candidate work and return None")
                     self._backend_contract(candidate)
                     candidate = self._clone_backend(candidate)
-            return self._issue(candidate, candidate_rng, None, operation, None)
+            return self._issue(candidate, candidate_rng, None, operation, None, learning_reset=True)
 
     def install(self, prepared: PreparedWorldBackend, *, lineage: RNGOperation | None) -> None:
         with self._scope("install", lineage) as operation:
@@ -1126,7 +1146,8 @@ class OwnedWorldBackend(_BackendOwner):
             if state.rng is None:
                 raise ValueError("Prepared backend has no owned RNG state")
             try:
-                self._backend, self._rng = state.backend, state.rng
+                self._publish_backend(state)
+                self._rng = state.rng
                 self._failed = False
                 self._revision += 1
                 del self._prepared[prepared]
@@ -1306,7 +1327,7 @@ class SharedWorldBackend(_BackendOwner):
                     raise ValueError("Shared native restore did not retain exact transport")
                 candidate = self._clone_backend(candidate)
             # Ordinary restore has no saved process RNG field and never rewinds a peer.
-            return self._issue(candidate, None, None, operation, None)
+            return self._issue(candidate, None, None, operation, None, learning_reset=False)
 
     def prepare_learning_reset(
         self,
@@ -1333,7 +1354,7 @@ class SharedWorldBackend(_BackendOwner):
                     raise ValueError("Native reset adapter must install candidate work and return None")
                 self._backend_contract(candidate)
                 candidate = self._clone_backend(candidate)
-            return self._issue(candidate, None, continuation, operation, predecessor)
+            return self._issue(candidate, None, continuation, operation, predecessor, learning_reset=True)
 
     def install(self, prepared: PreparedWorldBackend, *, lineage: RNGOperation | None) -> None:
         with self._scope("install", lineage) as operation:
@@ -1349,7 +1370,7 @@ class SharedWorldBackend(_BackendOwner):
             # Fallible RNG staging precedes the first child assignment. Actual
             # later joint publication failures require the parent's quarantine.
             try:
-                self._backend = state.backend
+                self._publish_backend(state)
                 if self._bootstrap_state == "building":
                     self._bootstrap_state = "installed"
                 self._failed = False

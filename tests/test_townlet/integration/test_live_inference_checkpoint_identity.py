@@ -7,27 +7,33 @@ vfs-visible mutation while the serving path returned True with no exception — 
 is the tech-demo path, so the wrong-universe agent would have rendered completely
 normally.
 
-These tests drive the server headless (``_initialize_components`` +
-``_check_and_load_checkpoint``); no uvicorn is started. Every test chdirs into
+The tests cover headless checkpoint loading and the spawned viewer lifecycle. Every test chdirs into
 ``tmp_path`` FIRST because the server opens a q-value log in CWD.
 """
 
 from __future__ import annotations
 
+import multiprocessing
+import os
+import random
 import shutil
+import signal
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 import torch
 import yaml
 
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
+from townlet.demo.runner import DemoRunner
+from townlet.population.vectorized import POPULATION_CHECKPOINT_FORMAT_VERSION
 from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
-    attach_universe_metadata,
     persist_checkpoint_digest,
 )
 from townlet.universe.compiler import UniverseCompiler
@@ -45,6 +51,18 @@ def _copy_pack(tmp_path: Path, name: str) -> Path:
         shutil.rmtree(compiled_dir, ignore_errors=True)
     for artifact in dest.rglob("*.msgpack"):
         artifact.unlink()
+    training_path = dest / "levels" / LEVEL / "training.yaml"
+    document = yaml.safe_load(training_path.read_text())
+    training = document["training"]
+    training["training_loop"].update(max_episodes=7, max_steps_per_episode=2)
+    training["training_loop"]["checkpointing"]["interval"] = 7
+    training["exploration"].update(epsilon_start=0.73, epsilon_end=0.73)
+    training["replay_buffer"].update(capacity=256, min_size=32)
+    training_path.write_text(yaml.safe_dump(document, sort_keys=False))
+    brain_path = dest / "brain.yaml"
+    brain = yaml.safe_load(brain_path.read_text())
+    brain["replay"]["capacity"] = 256
+    brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
     return dest
 
 
@@ -84,46 +102,24 @@ def _write_checkpoint(
     episode: int = 7,
     filename_episode: int | None = None,
     version: int = CHECKPOINT_FORMAT_VERSION,
-    epsilon: float = 0.37,
 ) -> Path:
-    """A checkpoint stamped exactly as DemoRunner stamps one, from the server's universe.
-
-    One weight tensor is deliberately perturbed so a successful load provably CHANGES
-    the serving network — otherwise "weights applied" and "weights untouched" are
-    indistinguishable when saving from the same network that later loads.
-    """
+    """Produce a completed native checkpoint with the identities and weights of a real run."""
+    run = checkpoint_dir.parent / "producer"
+    with DemoRunner(
+        config_dir=server.config_dir,
+        max_episodes=episode,
+        checkpoint_dir=run / "checkpoints",
+        db_path=run / "training.db",
+        world_roster=server.world_roster,
+        level_name=LEVEL,
+    ) as runner:
+        runner.run()
+    source = run / "checkpoints" / f"checkpoint_ep{episode:05d}.pt"
+    checkpoint = torch.load(source, map_location="cpu", weights_only=False)
+    assert checkpoint["native_boundary"]["kind"] == "COMPLETED" and checkpoint["episode"] == episode
+    checkpoint["version"] = version
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
-    assert server.population is not None
-    q_state = {k: v.clone() for k, v in server.population.q_network.state_dict().items()}
-    first_key = next(iter(q_state))
-    q_state[first_key] = q_state[first_key] + 1.0
-
-    assert server.env is not None
-    assert server.curriculum is not None
-    population_state = server.population.get_checkpoint_state()
-    population_state["q_network"] = q_state
-    level = server.compiled_universe.get_level(server.compiled_universe.metadata.primary_level)
-    checkpoint: dict[str, Any] = {
-        "version": version,
-        "episode": episode,
-        "timestamp": 1.0,
-        "substrate_metadata": {
-            "position_dim": server.env.substrate.position_dim,
-            "substrate_type": type(server.env.substrate).__name__,
-        },
-        "population_state": population_state,
-        "curriculum_state": server.curriculum.checkpoint_state(),
-        "affordance_layout": server.env.get_affordance_positions(),
-        "vfs_persistent_state": server.env.vfs_registry.persistent_state(),
-        "vfs_random_state": server.env.vfs_random_state(),
-        "agent_ids": server.population.agent_ids,
-        "epsilon": epsilon,
-        "completed_live_agent_steps": 0,
-        "training_config": level.training.model_dump(),
-        "config_dir": str(server.config_dir),
-    }
-    attach_universe_metadata(checkpoint, server.compiled_universe)
-
+    shutil.copyfile(run / "run-world-roster.json", checkpoint_dir.parent / "run-world-roster.json")
     path = checkpoint_dir / f"checkpoint_ep{filename_episode if filename_episode is not None else episode:05d}.pt"
     torch.save(checkpoint, path)
     persist_checkpoint_digest(path)
@@ -143,14 +139,15 @@ async def test_serving_refuses_population_version_five_before_network_load(tmp_p
     server = _make_server(pack, checkpoint_dir)
     checkpoint_path = _write_checkpoint(checkpoint_dir, server)
     checkpoint = torch.load(checkpoint_path, weights_only=False)
-    assert checkpoint["version"] == CHECKPOINT_FORMAT_VERSION == 9
+    assert checkpoint["version"] == CHECKPOINT_FORMAT_VERSION
+    assert checkpoint["population_state"]["version"] == POPULATION_CHECKPOINT_FORMAT_VERSION
     checkpoint["population_state"]["version"] = 5
     torch.save(checkpoint, checkpoint_path)
     persist_checkpoint_digest(checkpoint_path)
     before = _q_state_snapshot(server)
     network = server.population.q_network
     with patch.object(network, "load_state_dict", wraps=network.load_state_dict) as load_network:
-        with pytest.raises(ValueError, match=r"population checkpoint version.*5.*expected=6"):
+        with pytest.raises(ValueError, match=rf"population checkpoint version.*5.*expected={POPULATION_CHECKPOINT_FORMAT_VERSION}"):
             await server._check_and_load_checkpoint()
         load_network.assert_not_called()
     assert all(torch.equal(before[key], after) for key, after in _q_state_snapshot(server).items())
@@ -159,8 +156,7 @@ async def test_serving_refuses_population_version_five_before_network_load(tmp_p
 
 @pytest.mark.asyncio
 async def test_serving_path_accepts_matching_checkpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """B1 — the honest A/A case. Guards must not be over-tight: a checkpoint built via
-    ``attach_universe_metadata`` from the same universe loads, weights and all."""
+    """A completed training run from the same universe supplies the serving weights."""
     monkeypatch.chdir(tmp_path)
     pack = _copy_pack(tmp_path, "base")
     checkpoint_dir = tmp_path / "ckpts"
@@ -169,14 +165,56 @@ async def test_serving_path_accepts_matching_checkpoint(tmp_path: Path, monkeypa
     checkpoint_path = _write_checkpoint(checkpoint_dir, server)
 
     before = _q_state_snapshot(server)
+    expected = torch.load(checkpoint_path, map_location="cpu", weights_only=False)["population_state"]["q_network"]
+    assert any(not torch.equal(before[key].cpu(), expected[key]) for key in before)
     loaded = await server._check_and_load_checkpoint()
 
     assert loaded is True
     assert server.current_checkpoint_path == checkpoint_path
     assert server.current_checkpoint_episode == 7
-    # The perturbed weights were actually applied.
     after = _q_state_snapshot(server)
-    assert any(not torch.equal(before[k], after[k]) for k in before), "load reported success but no weight changed"
+    assert all(torch.equal(after[key].cpu(), expected[key]) for key in after)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("architecture", ("feedforward", "dueling", "token_set", "recurrent"))
+async def test_completed_view_serves_successive_world_episodes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, architecture: str) -> None:
+    monkeypatch.chdir(tmp_path)
+    pack = _copy_pack(tmp_path, "world-view")
+    brain_path = pack / "brain.yaml"
+    brain = yaml.safe_load(brain_path.read_text())
+    family = SOURCE_PACK.parent / "bac_remediation" / architecture / "brain.yaml"
+    brain["architecture"] = yaml.safe_load(family.read_text())["architecture"]
+    brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
+    server = _make_server(pack, tmp_path / "checkpoints")
+    path = _write_checkpoint(server.checkpoint_dir, server)
+    checkpoint = torch.load(path, map_location="cpu", weights_only=False)
+    saved_sequences = checkpoint["native_boundary"]["world_state"]["accepted_episode_seqs"]
+    messages = []
+
+    async def collect(message):
+        messages.append(message)
+
+    monkeypatch.setattr(server, "_broadcast_to_clients", collect)
+    assert await server._check_and_load_checkpoint()
+    assert dict(server.env.accepted_episode_seqs) == saved_sequences
+    assert server.env.vfs_random_state() == checkpoint["vfs_random_state"]
+    with pytest.raises(ValueError, match="viewer world"):
+        server.env.bind_boundary_authority(owner=server, role_owners={})
+    before = _q_state_snapshot(server)
+    for episode in (1, 2):
+        messages.clear()
+        await server._run_single_episode()
+        assert [message["type"] for message in messages] == ["episode_start", "state_update", "state_update", "episode_end"]
+        assert messages[0]["episode"] == episode and messages[0]["checkpoint_episode"] == 7
+        assert messages[0]["episode_cap"] == 2 and messages[0]["policy_mode"] == "greedy_eval"
+        assert messages[0]["epsilon"] == messages[-1]["epsilon"] == 0.73
+        assert messages[-1]["steps"] == 2
+        assert dict(server.env.accepted_episode_seqs) == {name: value + episode for name, value in saved_sequences.items()}
+        assert server.env.world_phase == "viewer-ready"
+        assert server.population.training_step_counter == 0
+        assert not server.population.optimizer.state
+    assert all(torch.equal(before[key], value) for key, value in _q_state_snapshot(server).items())
 
 
 @pytest.mark.asyncio
@@ -185,7 +223,7 @@ async def test_serving_path_uses_canonical_top_level_epsilon(tmp_path: Path, mon
     pack = _copy_pack(tmp_path, "base")
     checkpoint_dir = tmp_path / "ckpts"
     server = _make_server(pack, checkpoint_dir)
-    _write_checkpoint(checkpoint_dir, server, epsilon=0.73)
+    _write_checkpoint(checkpoint_dir, server)
 
     assert await server._check_and_load_checkpoint() is True
     assert server.current_epsilon == 0.73
@@ -268,7 +306,7 @@ async def test_serving_path_refuses_malformed_curriculum_before_network_mutation
     persist_checkpoint_digest(path)
     before = _q_state_snapshot(server)
 
-    with pytest.raises(ValueError, match="curriculum checkpoint key set mismatch"):
+    with pytest.raises(ValueError, match="exact current curriculum schema"):
         await server._check_and_load_checkpoint()
 
     after = _q_state_snapshot(server)
@@ -349,6 +387,171 @@ def test_dimension_checks_provably_cannot_catch_a_universe_swap(tmp_path: Path) 
     assert base_level.vfs_hash != mutated_level.vfs_hash
 
 
+@pytest.fixture
+def preserve_training_process_state():
+    python_state = random.getstate()
+    numpy_state = np.random.get_state()
+    torch_state = torch.get_rng_state()
+    handlers = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        yield
+    finally:
+        random.setstate(python_state)
+        np.random.set_state(numpy_state)
+        torch.set_rng_state(torch_state)
+        for number, handler in handlers.items():
+            signal.signal(number, handler)
+
+
+def _serve_headless_policy(*args, connection):
+    """Replace only the HTTP listener in the spawned production viewer."""
+    import uvicorn
+
+    from townlet.demo.unified_server import serve_live_viewer
+
+    async def serve(server):
+        app = server.config.app
+        async with app.router.lifespan_context(app):
+            (route,) = [route for route in app.routes if getattr(route, "path", None) == "/ws"]
+            viewer = route.endpoint.__self__
+            connection.send(("ready", os.getpid()))
+            assert connection.recv() == "select"
+            assert viewer.current_checkpoint_episode == 7
+            before = torch.get_rng_state()
+            await viewer._run_single_episode()
+            assert viewer.current_step == 2
+            assert not torch.equal(before, torch.get_rng_state())
+            connection.send("selected")
+            assert connection.recv() == "stop"
+        server.started = True
+
+    with connection, patch.object(uvicorn.Server, "serve", serve):
+        serve_live_viewer(*args)
+
+
+@pytest.mark.usefixtures("preserve_training_process_state")
+def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_path, monkeypatch):
+    from tests.test_townlet.regressions.bac.test_pw_local_service import _equal
+    from townlet.demo import unified_server
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "")
+    pack = _copy_pack(tmp_path, "paired-pack")
+    roster = WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8)))
+    parent, child = multiprocessing.get_context("spawn").Pipe()
+    viewer = unified_server.UnifiedServer(
+        config_dir=str(pack),
+        level_name=LEVEL,
+        total_episodes=7,
+        checkpoint_dir=str(tmp_path / "viewer-checkpoints"),
+        inference_port=0,
+        world_roster=roster,
+    )
+    monkeypatch.setattr(unified_server, "serve_live_viewer", partial(_serve_headless_policy, connection=child))
+
+    def run(name, interleave):
+        directory = tmp_path / name
+        with DemoRunner(
+            config_dir=pack,
+            db_path=directory / "run.db",
+            checkpoint_dir=directory / "checkpoints",
+            world_roster=roster,
+            level_name=LEVEL,
+        ) as runner:
+            if interleave:
+                complete = runner._complete_training_episode
+
+                def complete_with_viewer_selection():
+                    complete()
+                    if runner.completed_live_agent_steps == 16:
+                        parent.send("select")
+                        assert parent.poll(30) and parent.recv() == "selected"
+                        selections.append(runner.completed_live_agent_steps)
+
+                monkeypatch.setattr(runner, "_complete_training_episode", complete_with_viewer_selection)
+            random.seed(817)
+            np.random.seed(383)
+            torch.default_generator.manual_seed(149)
+            runner.run()
+        return torch.load(directory / "checkpoints/checkpoint_ep00007.pt", weights_only=False)
+
+    selections = []
+    try:
+        expected = run("training-alone", False)
+        viewer.checkpoint_dir.mkdir()
+        checkpoint = tmp_path / "training-alone/checkpoints/checkpoint_ep00007.pt"
+        for artifact in (checkpoint, checkpoint.with_suffix(".pt.sha256")):
+            shutil.copy2(artifact, viewer.checkpoint_dir / artifact.name)
+        viewer._start_inference()
+        assert parent.poll(60)
+        assert parent.recv() == ("ready", viewer.inference_process.pid)
+        actual = run("training-with-viewer", True)
+        assert selections == [16]
+        assert actual["population_state"]["training_step_counter"] > 0
+        for field in (
+            "population_state",
+            "native_boundary",
+            "curriculum_state",
+            "vfs_random_state",
+            "vfs_persistent_state",
+            "affordance_layout",
+        ):
+            _equal(expected[field], actual[field])
+        parent.send("stop")
+        viewer.inference_process.join(timeout=30)
+        assert viewer.inference_process.exitcode == 0
+    finally:
+        viewer.stop()
+        parent.close()
+        child.close()
+
+
+@pytest.mark.usefixtures("preserve_training_process_state")
+def test_spawned_viewer_startup_preserves_training_rng(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd):
+    """Even failed startup builds real viewer networks, without drawing from the trainer."""
+    from townlet.demo.unified_server import UnifiedServer
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "")
+    pack = _copy_pack(tmp_path, "pack")
+    checkpoints = tmp_path / "checkpoints"
+    checkpoints.mkdir()
+    broken = checkpoints / "checkpoint_ep00001.pt"
+    broken.write_bytes(b"incomplete")
+    # A digest failure occurs after startup constructed the policy and before opening a socket.
+    server = UnifiedServer(
+        config_dir=str(pack),
+        level_name=LEVEL,
+        total_episodes=2,
+        checkpoint_dir=str(checkpoints),
+        inference_port=0,
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
+    )
+    python_rng = random.Random()
+    python_rng.setstate(random.getstate())
+    numpy_rng = np.random.RandomState()
+    numpy_rng.set_state(np.random.get_state())
+    torch_rng = torch.Generator().set_state(torch.get_rng_state())
+
+    def compare_draws():
+        assert random.random() == python_rng.random()
+        assert np.array_equal(np.random.random(16), numpy_rng.random_sample(16))
+        assert torch.equal(torch.rand(16), torch.rand(16, generator=torch_rng))
+
+    try:
+        server._start_inference()
+        process = server.inference_process
+        assert process is not None and process.pid != os.getpid()
+        compare_draws()
+        process.join(timeout=60)
+        assert process.exitcode is not None and process.exitcode > 0
+        assert "Missing checksum file" in capfd.readouterr().err
+        assert (tmp_path / "qvalues_inference.log").is_file()
+        compare_draws()
+    finally:
+        server.stop()
+
+
 def test_unified_server_raises_when_inference_server_never_starts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """B4 — startup propagation. uvicorn (pinned 0.46.0, verified) returns NORMALLY from
     ``serve()`` when lifespan startup fails — which is exactly what happens when the
@@ -357,7 +560,7 @@ def test_unified_server_raises_when_inference_server_never_starts(tmp_path: Path
     import uvicorn
 
     from townlet.demo import live_inference
-    from townlet.demo.unified_server import UnifiedServer
+    from townlet.demo.unified_server import serve_live_viewer
 
     monkeypatch.chdir(tmp_path)
 
@@ -370,33 +573,22 @@ def test_unified_server_raises_when_inference_server_never_starts(tmp_path: Path
 
     monkeypatch.setattr(live_inference, "LiveInferenceServer", _StubInferenceServer)
 
-    def _make_unified() -> UnifiedServer:
-        return UnifiedServer(
-            world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
-            config_dir=str(SOURCE_PACK),
-            total_episodes=1,
-            checkpoint_dir=str(tmp_path / "ckpts"),
-            level_name=LEVEL,
-        )
+    def serve():
+        serve_live_viewer(tmp_path / "ckpts", SOURCE_PACK, LEVEL, 1, 0, WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))))
 
     # Control leg: serve() completes normally WITH a successful startup — no shutdown.
     async def _serve_started(self: uvicorn.Server) -> None:
         self.started = True
 
     monkeypatch.setattr(uvicorn.Server, "serve", _serve_started)
-    healthy = _make_unified()
-    healthy._run_inference()
-    assert healthy.shutdown_requested is False
+    serve()
 
-    # Failure leg: serve() returns normally but startup never happened — the check must
-    # raise, and _run_inference's error handler must request shutdown.
     async def _serve_never_started(self: uvicorn.Server) -> None:
         return None
 
     monkeypatch.setattr(uvicorn.Server, "serve", _serve_never_started)
-    dead = _make_unified()
-    dead._run_inference()
-    assert dead.shutdown_requested is True
+    with pytest.raises(RuntimeError, match="lifespan startup"):
+        serve()
 
 
 @pytest.mark.asyncio
