@@ -9,17 +9,23 @@ import math
 import os
 import pickle
 import stat
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import torch
 
+from townlet.config.exploration_policy import ExplorationRuntime, PreparedExplorationRestore
 from townlet.universe.compiled import CompiledUniverse
 from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext
+
+if TYPE_CHECKING:
+    from townlet.config.world_roster import WorldAcceptedEpisode, WorldRecord
+    from townlet.exploration.scoped_curiosity import CuriosityBank
+    from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 
 _DIGEST_SUFFIX = ".sha256"
 _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
@@ -110,6 +116,69 @@ _NULLABLE_LEVEL_HASH_KEYS = frozenset({"items_appearance_hash"})
 SUBSTRATE_METADATA_KEYS = frozenset({"position_dim", "substrate_type"})
 
 logger = logging.getLogger(__name__)
+
+
+ScopedCuriosityLoadMode = Literal["initial", "live_episode", "completed_boundary", "private_initialized", "initialize_private"]
+CuriosityConversionPolicy = Literal["fresh_private", "clone_learned_archive_pending"]
+CuriosityRestoreCandidate = PreparedExplorationRestore
+
+
+@dataclass(frozen=True, slots=True)
+class ScopedCuriosityRestoreTarget:
+    """Declared destination geometry and the actual authorities for preparation."""
+
+    descriptor: WorldCuriosityDescriptor
+    runtime: ExplorationRuntime
+    curiosity_owner: CuriosityBank
+    accepted: WorldAcceptedEpisode | None
+    parent_restore: WorldRecord | None
+    validate_parent_restore: Callable[..., None] | None
+
+
+def prepare_scoped_curiosity_payload(
+    payload: Mapping[str, Any],
+    *,
+    target_descriptor: ScopedCuriosityRestoreTarget,
+    load_mode: ScopedCuriosityLoadMode,
+    conversion_policy: CuriosityConversionPolicy | None,
+) -> CuriosityRestoreCandidate:
+    """Prepare current runtime state in its receiver's native, single-use custody.
+
+    The returned capability is installed by the same runtime under its existing
+    authority rules. For explicit conversion the owned source determines whether
+    preparation establishes an initial or a private-initialized boundary.
+    """
+    if type(target_descriptor) is not ScopedCuriosityRestoreTarget or type(target_descriptor.runtime) is not ExplorationRuntime:
+        raise ValueError("scoped restore requires a declared target and an actual exploration runtime")
+    target = target_descriptor
+    target.runtime.validate_restore_receiver(curiosity_owner=target.curiosity_owner)
+    actual_descriptor = target.curiosity_owner.descriptor
+    if type(target.descriptor) is not type(actual_descriptor) or target.descriptor != actual_descriptor:
+        raise ValueError("scoped restore descriptor differs from the actual receiving BANK")
+    prepared: object
+    if load_mode == "initialize_private":
+        if conversion_policy not in ("fresh_private", "clone_learned_archive_pending") or target.accepted is not None:
+            raise ValueError("private initialization requires an explicit conversion policy and no active accepted episode")
+        prepared = target.runtime.prepare_private_initialization(
+            state=payload,
+            initialization=conversion_policy,
+            parent_restore=target.parent_restore,
+            validate_parent_restore=target.validate_parent_restore,
+        )
+    else:
+        if load_mode not in ("initial", "live_episode", "completed_boundary", "private_initialized") or conversion_policy is not None:
+            raise ValueError("ordinary scoped restore requires a current boundary mode and no conversion policy")
+        prepared = target.runtime.prepare_restore(
+            state=payload,
+            mode=load_mode,
+            accepted=target.accepted,
+            parent_restore=target.parent_restore,
+            validate_parent_restore=target.validate_parent_restore,
+        )
+    if type(prepared) is not PreparedExplorationRestore:
+        raise ValueError("scoped restore requires an actual prepared exploration candidate")
+    target.runtime.restore_installation_outcome(prepared=prepared)
+    return prepared
 
 
 def latest_demo_checkpoint(directory: Path) -> tuple[int, Path] | None:
