@@ -1,5 +1,9 @@
 # BAC evidence index
 
+## WIP42 on Nyx
+
+**T20 is qualified.** R191 passed 198 curriculum core cases. The independent reviewer qualified the v3 completion journal and its bounded native and ordinary runner paths. Three prior HOLDs retain their original trees. Default and standing CPU counts overlap. default-01 {'passed': 11611, 'skipped': 38}; standing-01 {'passed': 11611, 'skipped': 38}. Default coverage 89.37%. BAC has qualified 37 of 66 original packages. [WIP42 record](evidence/wave35-wip-42.json) · [Terminal receipt](evidence/wave35-wip-42/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-42/selection-plan.json)
+
 ## WIP41 on Nyx
 
 **PW08a is qualified.** The repaired candidate’s first standing attempt retained two recording-writer deadline failures despite eventual disk publication. The complete standing retry used disk-backed NVMe temporary storage with the same tests and five-second assertions. The held candidate passed the four original acceptance cases. Independent review reproduced false runtime admission and a nonnative return. Six receiver fault cases on that candidate failed as expected, with one passing control. The repaired candidate passed all four acceptance cases. Independent review verified real receiving-owner registration, foreign and stale capability refusal, late-world atomicity and ordinary shared-parent controls. BAC has qualified 36 of 66 original packages. [WIP41 record](evidence/wave35-wip-41.json) · [Terminal receipt](evidence/wave35-wip-41/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-41/selection-plan.json)

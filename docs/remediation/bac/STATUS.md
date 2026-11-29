@@ -2,7 +2,7 @@
 
 ## Current recovery status
 
-BAC recovery is active on Nyx. PW08a is qualified. Of the 66 original packages, 36 are qualified and 30 remain. The repaired candidate’s first standing attempt retained two recording-writer deadline failures despite eventual disk publication. The complete standing retry used disk-backed NVMe temporary storage with the same tests and five-second assertions. The held candidate passed the four original acceptance cases. Independent review reproduced false runtime admission and a nonnative return. Six receiver fault cases on that candidate failed as expected, with one passing control. The repaired candidate passed all four acceptance cases. Independent review verified real receiving-owner registration, foreign and stale capability refusal, late-world atomicity and ordinary shared-parent controls. [WIP41 checkpoint](evidence/wave35-wip-41.json) · [Evidence index](EVIDENCE-INDEX.md)
+BAC recovery is active on Nyx. T20 is qualified. Of the 66 original packages, 37 are qualified and 29 remain. R191 passed 198 curriculum core cases. The independent reviewer qualified the v3 completion journal and its bounded native and ordinary runner paths. Three prior HOLDs retain their original trees. Default and standing CPU counts overlap. default-01 {'passed': 11611, 'skipped': 38}; standing-01 {'passed': 11611, 'skipped': 38}. Default coverage 89.37%. [WIP42 checkpoint](evidence/wave35-wip-42.json) · [Evidence index](EVIDENCE-INDEX.md)
 
 ## Historical November handoff
 

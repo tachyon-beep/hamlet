@@ -1,0 +1,21 @@
+# T20 canonical completion journal v3
+
+Candidate commit `245527ac18e34078f22e51f1f9174804b6260be2`, tree `8f68022f678e19e4b812d8651a1d999514887258`, directly succeeds `94ec5c38a23a157f270e5e9b8330c60e06fa56d3`. This supersedes the v2 transport and reachability descriptions in the preceding T20 contract and addenda. The amended bounded producer scope and T19 dependency remain in effect. All three historical HOLD decisions retain their original candidate identities and bytes.
+
+## Current transport
+
+The exact checkpoint envelope remains `version, strategy, completion`, with version 3 required. The completion block remains `config, generation, lanes, events, metrics`. Each ordered event row now contains `identity, fingerprint, payload, generation`. The identity remains the exact `(batch_episode, agent_idx)` tuple. The payload is the immutable canonical `FrozenLaneOutcome.payload` byte string, and the fingerprint is its existing SHA-256 hex string. One effective commit gives every new row in that ordered group the same next generation. A fully equal retry leaves rows and generation unchanged. Older receipt-only versions refuse at the version check.
+
+Native restore inventories and owns supported data and validates v3 before preparation. Replay starts from each strategy's initial lanes, verifies each exact row shape, payload digest, canonical encoding, identity, lane/world cursor and contiguous generation groups, and applies the actual live effect once per row. Working state retains only the latest event and prior fraction per lane, while the untrusted row list is scanned once. Final saved generation, derived lanes and canonical latest metrics must exactly agree with replay. This replaces approximate dwell, stage and latest-rate bounds. Checkpoint export owns the row containers and derived tensors. Immutable payload bytes are shared by value without duplicating tensor objects for historical events. Prepared effects and native receiver ownership remain unchanged on refusal.
+
+## Live completion proof
+
+DemoRunner continues to use the canonical IDs, fingerprints and outcome bytes from actual POP. It now calls `validate_committed_episode_outcomes(*, prepared, identities, outcomes) -> None` on the completion owner immediately after applying the prepared effects. The owner checks receipt identity and generation, the exact ordered IDs/content, and the entire latest published group. Retained equal retry after publication can be acknowledged with that same preparation. Earlier groups, foreign owners, wrong order and incomplete group requests refuse. This operation avoids replaying the checkpoint during live batch acknowledgement. Full history replay remains on checkpoint validation, ordinary load and authentic native preparation.
+
+## Verification
+
+The latest-dwell contradiction is reproduced on the predecessor through the final ordinary regression and the independently authored genuine native supplier. Previous exact-dwell and stage corruption controls still run. The v3 fixtures also cover altered hashes, missing or changed payloads, recomputed cross-world substitutions, altered group/generation, derived metrics/lanes, source isolation, old-version refusal and differently ordered equal retries. Independent native tests alter the final journal payload or group and confirm the genuine parent can still inspect the valid retained preparation.
+
+A practical CPU sample used the real curriculum manager and 128 consecutive two-lane batches. Predecessor checkpoint-style acknowledgement took 0.374 seconds. Applying that style to v3 took 1.559 seconds; the latest-group proof took 0.094 seconds. One v3 restore of 256 events took approximately 0.021 seconds. Separately, 129 small event payloads occupied 58,475 bytes and restored in 0.0108 seconds; 1,025 occupied 466,205 bytes and restored in 0.0842 seconds. These include the fixture's small observation tensors and are measurements from one local run.
+
+The producer inspected five paths, namely adversarial.py, demo/runner.py, training/episode.py, test_curriculum_events.py and the compiled-roster schema assertion. The native auxiliary additions were provided by the coordinator as a separate bounded supplier. Full standing qualification and fresh independent adjudication remain separate.

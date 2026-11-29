@@ -1,0 +1,68 @@
+{
+  "candidate_tree": "d22ba2801102ec1e84ef670af2776948f1b55a81",
+  "external_originals": [
+    {
+      "producing_path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/exact-check-selection.json",
+      "retained": {
+        "bytes": 26067,
+        "path": "runs/t20-publication-intake-JeI3gOv7/exact-check-selection.json",
+        "root": "R",
+        "sha256": "aa50b0b1d7ed71d2d4e413d6bd552d9b2247391544c6a1d9c30e98d00064bef0"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/immutable-intake-inventory.json",
+      "retained": {
+        "bytes": 134206,
+        "path": "runs/t20-publication-intake-JeI3gOv7/immutable-intake-inventory.json",
+        "root": "R",
+        "sha256": "0f9092c53fcbc17c0b1452731d5bb6a06fe41a56ec3c61e53e9ef33011e4f3b1"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/seal-intake-final.py",
+      "retained": {
+        "bytes": 8738,
+        "path": "runs/t20-publication-intake-JeI3gOv7/seal-intake-final.py",
+        "root": "R",
+        "sha256": "f946c553f86ae0b1c1cd4fcb62943dc4d7752e21382cbcc236d55df34b1e7350"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/seal-intake.py",
+      "retained": {
+        "bytes": 8169,
+        "path": "runs/t20-publication-intake-JeI3gOv7/seal-intake.py",
+        "root": "R",
+        "sha256": "1d93dd9e3a1da8c6f292236d7b0ceb3e5e45bc4cec194f4c953c3fe4e58270d9"
+      }
+    }
+  ],
+  "named_inputs": [
+    {
+      "bytes": 26067,
+      "path": "runs/t20-publication-intake-JeI3gOv7/exact-check-selection.json",
+      "root": "R",
+      "sha256": "aa50b0b1d7ed71d2d4e413d6bd552d9b2247391544c6a1d9c30e98d00064bef0"
+    },
+    {
+      "bytes": 134206,
+      "path": "runs/t20-publication-intake-JeI3gOv7/immutable-intake-inventory.json",
+      "root": "R",
+      "sha256": "0f9092c53fcbc17c0b1452731d5bb6a06fe41a56ec3c61e53e9ef33011e4f3b1"
+    },
+    {
+      "bytes": 8738,
+      "path": "runs/t20-publication-intake-JeI3gOv7/seal-intake-final.py",
+      "root": "R",
+      "sha256": "f946c553f86ae0b1c1cd4fcb62943dc4d7752e21382cbcc236d55df34b1e7350"
+    },
+    {
+      "bytes": 8169,
+      "path": "runs/t20-publication-intake-JeI3gOv7/seal-intake.py",
+      "root": "R",
+      "sha256": "1d93dd9e3a1da8c6f292236d7b0ceb3e5e45bc4cec194f4c953c3fe4e58270d9"
+    }
+  ],
+  "scope": "T20 intake group intake-tool-and-superseded-draft; individual execution and source identities remain in the original receipts."
+}

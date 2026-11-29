@@ -1,0 +1,29 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/bin/python",
+    "-B",
+    "-c",
+    "import pathlib,sys,os,townlet; p=pathlib.Path(townlet.__file__).resolve(); print(\"townlet import:\",p,flush=True); assert p.is_relative_to(pathlib.Path(os.environ[\"T20_BASE_SOURCE\"])/\"src\"); import pytest; raise SystemExit(pytest.main(sys.argv[1:]))",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-q",
+    "tests/test_townlet/regressions/bac/test_curriculum_events.py::test_single_completion_after_stage_transition_requires_exact_dwell",
+    "tests/test_townlet/regressions/bac/test_native_aux_state.py::test_real_curriculum_plan_refuses_impossible_single_completion_dwell",
+    "--junitxml=/home/john/hamlet/runs/t20-repair-AB6q7GY9/red-02/result.xml"
+  ],
+  "cwd": "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source",
+  "environment": {
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src:/home/john/hamlet/runs/t20-repair-AB6q7GY9/source",
+    "T20_BASE_SOURCE": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "returncode": 1,
+  "tested_runtime_commit": "8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4",
+  "tested_runtime_tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+  "authored_test_commit": "29b1a3552d2b8124d8753a75befb98975d2e3e4d"
+}

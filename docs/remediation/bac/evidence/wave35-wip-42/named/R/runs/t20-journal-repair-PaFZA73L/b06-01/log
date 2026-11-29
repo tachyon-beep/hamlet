@@ -1,0 +1,282 @@
+townlet import: /home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/src/townlet/__init__.py
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 73 items
+
+tests/test_townlet/test_curriculum/test_stage_info.py ........           [ 10%]
+tests/test_townlet/integration/test_curriculum_signal_purity.py ........ [ 21%]
+.....                                                                    [ 28%]
+tests/test_townlet/unit/curriculum/test_curriculums.py ..F.............. [ 52%]
+..................F......FF........                                      [100%]
+
+=================================== FAILURES ===================================
+________ TestStaticCurriculum.test_checkpoint_state_returns_all_config _________
+
+self = <test_curriculums.TestStaticCurriculum object at 0x7dd1c6aced70>
+static_policy = {'active_meters': ['energy', 'hygiene'], 'commit_mode': 'completion', 'depletion_multiplier': 2.0, 'difficulty_level': 0.7, ...}
+
+    def test_checkpoint_state_returns_all_config(self, static_policy):
+        curriculum = fixed(static_policy, 1)
+        state = curriculum.checkpoint_state()
+        assert set(state) == {"version", "strategy", "completion"}
+>       assert state["version"] == 2
+E       assert 3 == 2
+
+tests/test_townlet/unit/curriculum/test_curriculums.py:129: AssertionError
+_ TestAdversarialCurriculumFullStateRoundtrip.test_checkpoint_state_includes_all_tracker_tensors _
+
+self = <test_curriculums.TestAdversarialCurriculumFullStateRoundtrip object at 0x7dd1c6abbd90>
+adversarial_policy = {'adaptation_rate': 0.1, 'commit_mode': 'completion', 'device': device(type='cpu'), 'difficulty_mode': 'stage_band', ...}
+
+    def test_checkpoint_state_includes_all_tracker_tensors(self, adversarial_policy):
+        """Current schema preserves all real completion scalar/tensor readings."""
+        curriculum = populated(adversarial_policy)
+        state = curriculum.checkpoint_state()
+>       assert state["version"] == 2
+E       assert 3 == 2
+
+tests/test_townlet/unit/curriculum/test_curriculums.py:579: AssertionError
+_ TestCurriculumCheckpointValidators.test_static_validator_requires_exact_typed_schema_without_mutation _
+
+self = <test_curriculums.TestCurriculumCheckpointValidators object at 0x7dd1c6990550>
+static_policy = {'active_meters': ['energy', 'hygiene'], 'commit_mode': 'completion', 'depletion_multiplier': 2.0, 'difficulty_level': 0.7, ...}
+
+    def test_static_validator_requires_exact_typed_schema_without_mutation(self, static_policy):
+        curriculum = fixed(static_policy, 1)
+        before = curriculum.checkpoint_state()
+        unknown = deepcopy(before)
+        unknown["removed_field"] = True
+        with pytest.raises(ValueError, match="exact current curriculum schema"):
+            curriculum.validate_checkpoint_state(unknown)
+        malformed = deepcopy(before)
+        malformed["completion"]["config"]["active_meters"] = ["energy", 1]
+        with pytest.raises(ValueError, match="configuration mismatch"):
+            curriculum.validate_checkpoint_state(malformed)
+        malformed = deepcopy(before)
+        malformed["completion"]["lanes"][0]["dwell"] = True
+        with pytest.raises(ValueError, match="dwell/completion count"):
+>           curriculum.validate_checkpoint_state(malformed)
+
+tests/test_townlet/unit/curriculum/test_curriculums.py:650: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.curriculum.static.StaticCurriculum object at 0x7dd1b6ab9010>
+state = {'completion': {'config': {'active_meters': ['energy', 'hygiene'], 'commit_mode': 'completion', 'depletion_multiplier'...s': [{'difficulty': 0.7, 'dwell': True, 'episodes_at_stage': 0, 'stage': 0}], ...}, 'strategy': 'static', 'version': 3}
+
+    def validate_checkpoint_state(self, state: dict[str, Any]) -> None:
+        """Reject obsolete, malformed or contradictory state before installation."""
+        self._body()
+        if not isinstance(state, dict) or set(state) != {"version", "strategy", "completion"}:
+            raise ValueError("Expected exact current curriculum schema")
+        if type(state["version"]) is not int or state["version"] != 3 or state["strategy"] != self._strategy:
+            raise ValueError("Current curriculum version/strategy mismatch")
+        body = state["completion"]
+        if not isinstance(body, dict) or set(body) != {"config", "generation", "lanes", "events", "metrics"}:
+            raise ValueError("Invalid current completion schema")
+        config = body["config"]
+        if (
+            not isinstance(config, dict)
+            or set(config) != set(self._config)
+            or any(type(config[key]) is not type(value) or config[key] != value for key, value in self._config.items())
+        ):
+            raise ValueError("Curriculum configuration mismatch")
+        if not nonnegative_integer(body["generation"]):
+            raise ValueError("Invalid completion generation")
+        lanes, metrics, events = body["lanes"], body["metrics"], body["events"]
+        if not isinstance(lanes, list) or len(lanes) != self.num_agents or not isinstance(metrics, list) or len(metrics) != self.num_agents:
+            raise ValueError("Checkpoint population mismatch")
+        if not isinstance(events, list):
+            raise ValueError("Invalid completion identity history")
+        replayed_lanes = [self._initial_lane() for _ in range(self.num_agents)]
+        latest: dict[int, LaneOutcome] = {}
+        lane_by_world: dict[str, int] = {}
+        latest_readings: dict[int, tuple[FrozenLaneOutcome, float]] = {}
+        generation = 0
+        for row in events:
+            if type(row) is not dict or set(row) != {"identity", "fingerprint", "payload", "generation"}:
+                raise ValueError("Invalid completion journal entry")
+            group = row["generation"]
+            if type(group) is not int or group < 1 or group not in (generation, generation + 1):
+                raise ValueError("Invalid completion journal generation order")
+            generation = group
+            if type(row["payload"]) is not bytes or type(row["fingerprint"]) is not str:
+                raise ValueError("Invalid completion journal payload")
+            reading = FrozenLaneOutcome(payload=row["payload"], fingerprint=row["fingerprint"])
+            event = reading.to_outcome()
+            index = event.outcome.agent_idx
+            identity = row["identity"]
+            if (
+                type(identity) is not tuple
+                or len(identity) != 2
+                or any(type(value) is not int for value in identity)
+                or identity != (event.batch_episode, index)
+                or freeze_lane_outcome(event) != reading
+            ):
+                raise ValueError("Completion journal entry contradicts canonical event content")
+            previous = self._advance_history_cursor(event, latest, lane_by_world)
+            self._advance_lane(replayed_lanes[index], event, previous)
+            latest_readings[index] = (reading, previous)
+        if body["generation"] != generation:
+            raise ValueError("Completion generation contradicts journal commit groups")
+        for index, (lane, metric) in enumerate(zip(lanes, metrics, strict=True)):
+            expected_lane = replayed_lanes[index]
+            if (
+                type(lane) is not dict
+                or set(lane) != set(expected_lane)
+                or any(type(lane[key]) is not type(value) or lane[key] != value for key, value in expected_lane.items())
+            ):
+>               raise ValueError("Curriculum lane contradicts replayed completion journal")
+E               ValueError: Curriculum lane contradicts replayed completion journal
+
+src/townlet/curriculum/adversarial.py:325: ValueError
+
+During handling of the above exception, another exception occurred:
+
+self = <test_curriculums.TestCurriculumCheckpointValidators object at 0x7dd1c6990550>
+static_policy = {'active_meters': ['energy', 'hygiene'], 'commit_mode': 'completion', 'depletion_multiplier': 2.0, 'difficulty_level': 0.7, ...}
+
+    def test_static_validator_requires_exact_typed_schema_without_mutation(self, static_policy):
+        curriculum = fixed(static_policy, 1)
+        before = curriculum.checkpoint_state()
+        unknown = deepcopy(before)
+        unknown["removed_field"] = True
+        with pytest.raises(ValueError, match="exact current curriculum schema"):
+            curriculum.validate_checkpoint_state(unknown)
+        malformed = deepcopy(before)
+        malformed["completion"]["config"]["active_meters"] = ["energy", 1]
+        with pytest.raises(ValueError, match="configuration mismatch"):
+            curriculum.validate_checkpoint_state(malformed)
+        malformed = deepcopy(before)
+        malformed["completion"]["lanes"][0]["dwell"] = True
+>       with pytest.raises(ValueError, match="dwell/completion count"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E        Regex: 'dwell/completion count'
+E        Input: 'Curriculum lane contradicts replayed completion journal'
+
+tests/test_townlet/unit/curriculum/test_curriculums.py:649: AssertionError
+_ TestCurriculumCheckpointValidators.test_adversarial_validator_requires_exact_tensor_contract_without_mutation _
+
+self = <test_curriculums.TestCurriculumCheckpointValidators object at 0x7dd1c6990690>
+adversarial_policy = {'adaptation_rate': 0.1, 'commit_mode': 'completion', 'device': device(type='cpu'), 'difficulty_mode': 'stage_band', ...}
+
+    def test_adversarial_validator_requires_exact_tensor_contract_without_mutation(self, adversarial_policy):
+        """Exact current typed schema replaces the obsolete seven-tensor schema."""
+        curriculum = populated(adversarial_policy)
+        before = curriculum.checkpoint_state()
+        unknown = deepcopy(before)
+        unknown["removed_field"] = torch.zeros(3)
+        with pytest.raises(ValueError, match="exact current curriculum schema"):
+            curriculum.validate_checkpoint_state(unknown)
+        malformed = deepcopy(before)
+        malformed["completion"]["lanes"][0]["stage"] = 3.0
+        with pytest.raises(ValueError, match="curriculum stage"):
+>           curriculum.validate_checkpoint_state(malformed)
+
+tests/test_townlet/unit/curriculum/test_curriculums.py:664: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.curriculum.adversarial.AdversarialCurriculum object at 0x7dd1b685d270>
+state = {'completion': {'config': {'adaptation_rate': 0.1, 'commit_mode': 'completion', 'difficulty_mode': 'stage_band', 'entr...{'difficulty': 0.75, 'dwell': 450, 'episodes_at_stage': 1, 'stage': 4}], ...}, 'strategy': 'adversarial', 'version': 3}
+
+    def validate_checkpoint_state(self, state: dict[str, Any]) -> None:
+        """Reject obsolete, malformed or contradictory state before installation."""
+        self._body()
+        if not isinstance(state, dict) or set(state) != {"version", "strategy", "completion"}:
+            raise ValueError("Expected exact current curriculum schema")
+        if type(state["version"]) is not int or state["version"] != 3 or state["strategy"] != self._strategy:
+            raise ValueError("Current curriculum version/strategy mismatch")
+        body = state["completion"]
+        if not isinstance(body, dict) or set(body) != {"config", "generation", "lanes", "events", "metrics"}:
+            raise ValueError("Invalid current completion schema")
+        config = body["config"]
+        if (
+            not isinstance(config, dict)
+            or set(config) != set(self._config)
+            or any(type(config[key]) is not type(value) or config[key] != value for key, value in self._config.items())
+        ):
+            raise ValueError("Curriculum configuration mismatch")
+        if not nonnegative_integer(body["generation"]):
+            raise ValueError("Invalid completion generation")
+        lanes, metrics, events = body["lanes"], body["metrics"], body["events"]
+        if not isinstance(lanes, list) or len(lanes) != self.num_agents or not isinstance(metrics, list) or len(metrics) != self.num_agents:
+            raise ValueError("Checkpoint population mismatch")
+        if not isinstance(events, list):
+            raise ValueError("Invalid completion identity history")
+        replayed_lanes = [self._initial_lane() for _ in range(self.num_agents)]
+        latest: dict[int, LaneOutcome] = {}
+        lane_by_world: dict[str, int] = {}
+        latest_readings: dict[int, tuple[FrozenLaneOutcome, float]] = {}
+        generation = 0
+        for row in events:
+            if type(row) is not dict or set(row) != {"identity", "fingerprint", "payload", "generation"}:
+                raise ValueError("Invalid completion journal entry")
+            group = row["generation"]
+            if type(group) is not int or group < 1 or group not in (generation, generation + 1):
+                raise ValueError("Invalid completion journal generation order")
+            generation = group
+            if type(row["payload"]) is not bytes or type(row["fingerprint"]) is not str:
+                raise ValueError("Invalid completion journal payload")
+            reading = FrozenLaneOutcome(payload=row["payload"], fingerprint=row["fingerprint"])
+            event = reading.to_outcome()
+            index = event.outcome.agent_idx
+            identity = row["identity"]
+            if (
+                type(identity) is not tuple
+                or len(identity) != 2
+                or any(type(value) is not int for value in identity)
+                or identity != (event.batch_episode, index)
+                or freeze_lane_outcome(event) != reading
+            ):
+                raise ValueError("Completion journal entry contradicts canonical event content")
+            previous = self._advance_history_cursor(event, latest, lane_by_world)
+            self._advance_lane(replayed_lanes[index], event, previous)
+            latest_readings[index] = (reading, previous)
+        if body["generation"] != generation:
+            raise ValueError("Completion generation contradicts journal commit groups")
+        for index, (lane, metric) in enumerate(zip(lanes, metrics, strict=True)):
+            expected_lane = replayed_lanes[index]
+            if (
+                type(lane) is not dict
+                or set(lane) != set(expected_lane)
+                or any(type(lane[key]) is not type(value) or lane[key] != value for key, value in expected_lane.items())
+            ):
+>               raise ValueError("Curriculum lane contradicts replayed completion journal")
+E               ValueError: Curriculum lane contradicts replayed completion journal
+
+src/townlet/curriculum/adversarial.py:325: ValueError
+
+During handling of the above exception, another exception occurred:
+
+self = <test_curriculums.TestCurriculumCheckpointValidators object at 0x7dd1c6990690>
+adversarial_policy = {'adaptation_rate': 0.1, 'commit_mode': 'completion', 'device': device(type='cpu'), 'difficulty_mode': 'stage_band', ...}
+
+    def test_adversarial_validator_requires_exact_tensor_contract_without_mutation(self, adversarial_policy):
+        """Exact current typed schema replaces the obsolete seven-tensor schema."""
+        curriculum = populated(adversarial_policy)
+        before = curriculum.checkpoint_state()
+        unknown = deepcopy(before)
+        unknown["removed_field"] = torch.zeros(3)
+        with pytest.raises(ValueError, match="exact current curriculum schema"):
+            curriculum.validate_checkpoint_state(unknown)
+        malformed = deepcopy(before)
+        malformed["completion"]["lanes"][0]["stage"] = 3.0
+>       with pytest.raises(ValueError, match="curriculum stage"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E        Regex: 'curriculum stage'
+E        Input: 'Curriculum lane contradicts replayed completion journal'
+
+tests/test_townlet/unit/curriculum/test_curriculums.py:663: AssertionError
+- generated xml file: /home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-01/result.xml -
+=========================== short test summary info ============================
+FAILED tests/test_townlet/unit/curriculum/test_curriculums.py::TestStaticCurriculum::test_checkpoint_state_returns_all_config
+FAILED tests/test_townlet/unit/curriculum/test_curriculums.py::TestAdversarialCurriculumFullStateRoundtrip::test_checkpoint_state_includes_all_tracker_tensors
+FAILED tests/test_townlet/unit/curriculum/test_curriculums.py::TestCurriculumCheckpointValidators::test_static_validator_requires_exact_typed_schema_without_mutation
+FAILED tests/test_townlet/unit/curriculum/test_curriculums.py::TestCurriculumCheckpointValidators::test_adversarial_validator_requires_exact_tensor_contract_without_mutation
+======================== 4 failed, 69 passed in 18.42s =========================

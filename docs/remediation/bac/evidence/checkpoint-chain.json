@@ -6,7 +6,7 @@
     "sha256": "778eb89176aced5619cb4978bca1585b79d574676967674be800c64770056129"
   },
   "chain_semantics": "Natural publication-label order; links authenticate exact checkpoint bytes, not inferred Git ancestry or current-source equivalence. Missing wave labels are not synthesized.",
-  "current_local_candidate": "bcf895642c870cc461c20a62296d61c5d4011c88",
+  "current_local_candidate": "d22ba2801102ec1e84ef670af2776948f1b55a81",
   "entries": [
     {
       "artifact_checks": {
@@ -2631,14 +2631,54 @@
         "sha256": "5453e5fb259a23ab23c5d53f0d42f11f0a60dab2d87d20e85fa99881929bc55f"
       },
       "publication": "Local evidence record. Remote status recorded separately."
+    },
+    {
+      "id": "wave35-wip-42",
+      "manifest": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-42.json",
+        "bytes": 323726,
+        "sha256": "69ad5609a540e477041f6d819028e241f1b89b8ca346cd798e6f0ee87e4295a7"
+      },
+      "previous_record": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-41.json",
+        "sha256": "36b90bd95e79ada83ab8f2c3e41305546a660363d69d3b99496792e9bb1fb881"
+      },
+      "previous_catalog_entry": "wave35-wip-41",
+      "identity": {
+        "evidence_base_commit": "3ba8558c13c0ea4ad7228ab12bd24bd4e37066b9",
+        "evidence_candidate_tree": "d22ba2801102ec1e84ef670af2776948f1b55a81",
+        "execution_subtrees": {
+          ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+          "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+          "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+          "src": "17f9cb23e80767868deeaa0fef44255af15b95b6",
+          "tests": "84aa7852a4bcded892156b09dd68a1d50e38a2cd"
+        }
+      },
+      "status": "T20 QUALIFY. WIP42 evidence publication.",
+      "packet": "R191 passed 198 curriculum core cases. The independent reviewer qualified the v3 completion journal and its bounded native and ordinary runner paths. Three prior HOLDs retain their original trees. Default and standing CPU counts overlap. default-01 {'passed': 11611, 'skipped': 38}; standing-01 {'passed': 11611, 'skipped': 38}. Default coverage 89.37%.",
+      "round": 191,
+      "receipt_pointer": "#/receipt",
+      "package_accounting": {
+        "qualified": 37,
+        "remaining": 29,
+        "total": 66
+      },
+      "qualified_progress": "37 qualified / 29 remaining / 66 original packages",
+      "selection_plan": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-42/selection-plan.json",
+        "bytes": 323650,
+        "sha256": "80a722a1a75f548946b76683e0d4927a2f4a817e63cabd4b01a2d469a0887456"
+      },
+      "publication": "Local evidence record. Remote status recorded separately."
     }
   ],
   "latest_verified_remote_publication_at_assembly": "wave35-wip-28",
   "current_checkpoint": {
-    "path": "docs/remediation/bac/evidence/wave35-wip-41.json",
-    "bytes": 319655,
-    "sha256": "36b90bd95e79ada83ab8f2c3e41305546a660363d69d3b99496792e9bb1fb881",
-    "candidate_tree": "bcf895642c870cc461c20a62296d61c5d4011c88",
+    "path": "docs/remediation/bac/evidence/wave35-wip-42.json",
+    "bytes": 323726,
+    "sha256": "69ad5609a540e477041f6d819028e241f1b89b8ca346cd798e6f0ee87e4295a7",
+    "candidate_tree": "d22ba2801102ec1e84ef670af2776948f1b55a81",
     "publication": "Local evidence record. Remote status recorded separately."
   },
   "latest_verified_remote_commit_at_assembly": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d"

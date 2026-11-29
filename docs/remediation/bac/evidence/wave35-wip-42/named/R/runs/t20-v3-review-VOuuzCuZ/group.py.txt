@@ -1,0 +1,21 @@
+from tests.test_townlet.regressions.bac import test_curriculum_events as t
+from copy import deepcopy
+m=t.curriculum(lanes=2,dwell=10,mode='rate_limited')
+e=(t.outcome(),t.outcome(lane=1),t.outcome(batch=2,steps=1))
+p=m.prepare_episode_outcomes(e);m.commit_prepared_episode_outcomes(p)
+f=tuple(map(t.freeze_lane_outcome,e)); ids=((1,0),(1,1),(2,0))
+for idx in ((0,), (0,1), (1,2), (2,0,1)):
+ try:m.validate_committed_episode_outcomes(prepared=p,identities=tuple(ids[i] for i in idx),outcomes=tuple(f[i] for i in idx))
+ except RuntimeError:pass
+ else:raise AssertionError(idx)
+m.validate_committed_episode_outcomes(prepared=p,identities=ids,outcomes=f)
+print("partial/reordered group refused, actual complete group accepted")
+s=m.checkpoint_state()
+for field,value in [('difficulty',0.12345),('dwell',9),('episodes_at_stage',3)]:
+ bad=deepcopy(s);bad['completion']['lanes'][0][field]=value
+ try:m.load_state(bad)
+ except ValueError:pass
+ else:raise AssertionError(field)
+ t.assert_same(s,m.checkpoint_state())
+m.commit_prepared_episode_outcomes(p);m.validate_committed_episode_outcomes(prepared=p,identities=ids,outcomes=f)
+print("derived difficulty/dwell/count refused; original prepared handle and group acknowledgement still usable")

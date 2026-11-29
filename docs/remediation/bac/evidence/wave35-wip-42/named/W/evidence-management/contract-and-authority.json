@@ -1,0 +1,68 @@
+{
+  "candidate_tree": "d22ba2801102ec1e84ef670af2776948f1b55a81",
+  "external_originals": [
+    {
+      "producing_path": "/home/john/hamlet/docs/remediation/bac/EVIDENCE-PROCESS.md",
+      "retained": {
+        "bytes": 14595,
+        "path": "docs/remediation/bac/EVIDENCE-PROCESS.md",
+        "root": "R",
+        "sha256": "35ab5807819956448f437e3d3ff8d29cbae489b31da6f84e67a7b330bcfcfe83"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/docs/remediation/bac/NO-COMPAT-EXECUTION-AMENDMENT.md",
+      "retained": {
+        "bytes": 33740,
+        "path": "docs/remediation/bac/NO-COMPAT-EXECUTION-AMENDMENT.md",
+        "root": "R",
+        "sha256": "2a33daacf77c0e8823917a6e27cf3b3a1eb2bbd5a05e071a06010ada9405410d"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-T20.md",
+      "retained": {
+        "bytes": 20337,
+        "path": "docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-T20.md",
+        "root": "R",
+        "sha256": "5561b6a28c87244be1ca88a3331420663a38b753d37faed3609705129c1006c3"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/docs/remediation/bac/package-reviews/T19-qualification.md",
+      "retained": {
+        "bytes": 1528,
+        "path": "docs/remediation/bac/package-reviews/T19-qualification.md",
+        "root": "R",
+        "sha256": "eb9bbc107c3f2c97a42754a226503a5526a7e8cc995383e9c1c141efed85097c"
+      }
+    }
+  ],
+  "named_inputs": [
+    {
+      "bytes": 14595,
+      "path": "docs/remediation/bac/EVIDENCE-PROCESS.md",
+      "root": "R",
+      "sha256": "35ab5807819956448f437e3d3ff8d29cbae489b31da6f84e67a7b330bcfcfe83"
+    },
+    {
+      "bytes": 33740,
+      "path": "docs/remediation/bac/NO-COMPAT-EXECUTION-AMENDMENT.md",
+      "root": "R",
+      "sha256": "2a33daacf77c0e8823917a6e27cf3b3a1eb2bbd5a05e071a06010ada9405410d"
+    },
+    {
+      "bytes": 20337,
+      "path": "docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-T20.md",
+      "root": "R",
+      "sha256": "5561b6a28c87244be1ca88a3331420663a38b753d37faed3609705129c1006c3"
+    },
+    {
+      "bytes": 1528,
+      "path": "docs/remediation/bac/package-reviews/T19-qualification.md",
+      "root": "R",
+      "sha256": "eb9bbc107c3f2c97a42754a226503a5526a7e8cc995383e9c1c141efed85097c"
+    }
+  ],
+  "scope": "T20 intake group contract-and-authority; individual execution and source identities remain in the original receipts."
+}

@@ -1,0 +1,32 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/bin/python",
+    "-B",
+    "-c",
+    "import pathlib,sys,townlet; p=pathlib.Path(townlet.__file__).resolve(); print('townlet import:',p,flush=True); assert p.is_relative_to(pathlib.Path.cwd()/'src'); import pytest; raise SystemExit(pytest.main(sys.argv[1:]))",
+    "-c",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/pyproject.toml",
+    "--rootdir",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-q",
+    "--basetemp=/tmp/t20-owner-control-1wyxv2_p/pytest",
+    "--junitxml=/home/john/hamlet/runs/t20-owner-41JVPOqD/fault-01/result.xml",
+    "/home/john/hamlet/runs/t20-owner-41JVPOqD/test_completion_publication.py"
+  ],
+  "environment": {
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src:/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "candidate_sha": "8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4",
+  "candidate_tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+  "manifest_sha256": "11b89a1298c22f72c1b3e83894f6165380c057104ef8b963c661f714129b89d7",
+  "files_verified_pre_post": 1680,
+  "returncode": 0
+}

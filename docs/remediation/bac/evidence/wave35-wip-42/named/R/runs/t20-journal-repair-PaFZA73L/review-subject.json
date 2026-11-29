@@ -1,0 +1,325 @@
+{
+  "actual_producer_inventory": [
+    {
+      "bytes": 30765,
+      "lines": 639,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/src/townlet/curriculum/adversarial.py",
+      "sha256": "f6ae9a578b8626b6db43110db72551d173fc2fec8e3b1d05142833ed8fc0e45a"
+    },
+    {
+      "bytes": 72724,
+      "lines": 1369,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/src/townlet/demo/runner.py",
+      "sha256": "e8a8c0e1adef2622fb9ca87151ab152f50374b060d7d1e805f147eb463194e18"
+    },
+    {
+      "bytes": 7739,
+      "lines": 176,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/src/townlet/training/episode.py",
+      "sha256": "1616ba8c526051a4f3b8593a5c86daf5d405d311aacf9f0c375bce1756ceae4f"
+    },
+    {
+      "bytes": 49557,
+      "lines": 1205,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/tests/test_townlet/regressions/bac/test_curriculum_events.py",
+      "sha256": "df3de0ab566060c817c0081adde2fd63fb677d9f2f63768aab48f7e6d704db15"
+    },
+    {
+      "bytes": 16483,
+      "lines": 365,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/tests/test_townlet/regressions/bac/test_curriculum_compiled_roster.py",
+      "sha256": "db3b7b0a3eeb7030c6436709b31386ac00d94f3397f0097157bab1aea7c90f91"
+    }
+  ],
+  "actual_producer_lines": 3754,
+  "candidate_checks": {
+    "b06-02": {
+      "counts": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 73
+      },
+      "evidence": [
+        {
+          "bytes": 1326,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/log",
+          "sha256": "e28568fcaf7cbb2060c3713b101218372fa89799afaaaf19f670b2c2c6dd77ad"
+        },
+        {
+          "bytes": 13012,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/result.xml",
+          "sha256": "90beab50ee980e189e42ad38db31cea880083fa400eb67f15b6f90addb857647"
+        },
+        {
+          "bytes": 1865,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/run.json",
+          "sha256": "737c867ace5a41831297cbac91229bd9a105a07e6b3b7aa093c314398e2adcb3"
+        }
+      ]
+    },
+    "compiled-02": {
+      "counts": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 31
+      },
+      "evidence": [
+        {
+          "bytes": 1091,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/log",
+          "sha256": "57a5f511c2e6c6f8f24d3237c54e7e07dcb42305df7cafcc3857bd7ce19df5d0"
+        },
+        {
+          "bytes": 5695,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/result.xml",
+          "sha256": "04cc578982f357d02c1cd79760e3d488801b5bd4e2db0a4cd1167977be109003"
+        },
+        {
+          "bytes": 1763,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/run.json",
+          "sha256": "4bf91f47a96412905dfb82a77157393bdb0ce85852e046ae6039d51a1383ce83"
+        }
+      ]
+    },
+    "consumer-02": {
+      "counts": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 26
+      },
+      "evidence": [
+        {
+          "bytes": 1251,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/log",
+          "sha256": "6a834de28decb89e5ad4d311f14e1c7ff13c999b86e1bcfb6474738639be62be"
+        },
+        {
+          "bytes": 4645,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/result.xml",
+          "sha256": "a34cafc7e3917784a709fcb1dcfdb1c5ced2426481b940f06691b83e7fb5782b"
+        },
+        {
+          "bytes": 1829,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/run.json",
+          "sha256": "f658f4192b4f6642716fe07096208c5bf0383773935d9b11b35b7f059c13197f"
+        }
+      ]
+    },
+    "core-02": {
+      "counts": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 198
+      },
+      "evidence": [
+        {
+          "bytes": 1491,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/log",
+          "sha256": "b0d8ffb852982324026773964f8ff32d808fb4015e036b67b44b9fe51351b2c9"
+        },
+        {
+          "bytes": 35860,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/result.xml",
+          "sha256": "3aadf563e5c94aac9841211f2fc6ce95b04378ba71b84e964974d1545ec20e43"
+        },
+        {
+          "bytes": 1752,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/run.json",
+          "sha256": "b204914f926d40edf5ac3955b4893a8d0168b52839998facdf14396abb3c104d"
+        }
+      ]
+    },
+    "fault-02": {
+      "counts": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 2
+      },
+      "evidence": [
+        {
+          "bytes": 1007,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/log",
+          "sha256": "9532f710b7bc5dfc999c62387ed654eccb142974ee26b0ea8502405aecbc9918"
+        },
+        {
+          "bytes": 472,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/result.xml",
+          "sha256": "504f1f6e28e991f28721d53c5f4cebff283b0134fedd5da1c5f74a819784436c"
+        },
+        {
+          "bytes": 1755,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/run.json",
+          "sha256": "affe15ad64d95dd1b08e08cd7d7b640a494a106bdfad6cfb38c23dbd9341dc0b"
+        }
+      ]
+    },
+    "ordinary-02": {
+      "counts": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 1
+      },
+      "evidence": [
+        {
+          "bytes": 1009,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/log",
+          "sha256": "141e5c760b87d781470c578ff1c1c32643c1c106a20b01b1d75b369e724d4810"
+        },
+        {
+          "bytes": 2346,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/ordinary-boundary.json",
+          "sha256": "8c97a5a015e983f53a261236e5a9f0f572525f94b73bd4ea9311f7d97b594bb3"
+        },
+        {
+          "bytes": 317,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/result.xml",
+          "sha256": "0d586563aafc6f964abbd4695e6b6217a44f1e4f3a96d6450b859eb72a798c13"
+        },
+        {
+          "bytes": 1788,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/run.json",
+          "sha256": "ada70fab34fef1f2824f1069500f41bf479ee234759ccc05962de4415e06c0b1"
+        }
+      ]
+    }
+  },
+  "candidate_sha": "3ba8558c13c0ea4ad7228ab12bd24bd4e37066b9",
+  "candidate_tree": "d22ba2801102ec1e84ef670af2776948f1b55a81",
+  "causal_red": [
+    {
+      "bytes": 2032,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/log",
+      "sha256": "7c37ad54cbf3a04276e6273e867cec11005b68553657adfb2dfdf5eef519bb88"
+    },
+    {
+      "bytes": 1149,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/result.xml",
+      "sha256": "b7a9782d6c78daba374e5d62cfefa1089ae3527944965f8e9a3647f0d2da5cef"
+    },
+    {
+      "bytes": 1381,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/run.json",
+      "sha256": "2c6e003e8d916ca5352e27873b97d7a843acc61ed5e8d28ee13cb4255a433612"
+    },
+    {
+      "bytes": 1081,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/native-supplier-red-01/result.json",
+      "sha256": "5c26556a73b454a66ee70a9266a15bb680f51a856d9c572efccaff60ba86b4a3"
+    }
+  ],
+  "diagnostic_previous_product_attempt": {
+    "bytes": 10799,
+    "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/diagnostic-subject.json",
+    "sha256": "4d8d592873fb4045d740b0453bfcda9a4b72078d2f6e13070c7e9e66719c7872"
+  },
+  "handoff": {
+    "bytes": 5063,
+    "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/T20-completion-journal-v3-final.md",
+    "sha256": "3e05731e88cacf82499a77319d43de14601f1af482f6c94c991bcd549e296753"
+  },
+  "manifest": {
+    "bytes": 223817,
+    "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/candidate-final.json",
+    "sha256": "2a2eeae26b0b9b3c9a9475ede1b673b6afca65e8003f6d2287b2eaf787429835"
+  },
+  "native_and_B06_independent_supplier_sources": [
+    {
+      "bytes": 12234,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/tests/test_townlet/regressions/bac/test_native_aux_state.py",
+      "sha256": "c12f3aff3803f0da43e737968288ad803c4c68f988a9346b2a38089eb5244fab"
+    },
+    {
+      "bytes": 39716,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/tests/test_townlet/unit/curriculum/test_curriculums.py",
+      "sha256": "1a57d407526443fa300b0bb813344e6b80843520b02944c8daff1067077acfbc"
+    }
+  ],
+  "owner_disposition": "Frozen candidate ready for independent review and required full gate.",
+  "performance_evidence": [
+    {
+      "bytes": 1084,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/baseline-growth-01/log",
+      "sha256": "a9a9d0562b763e4b2daf5e8a849eeee335547480b0affc7e1ef8ed77ecb949e5"
+    },
+    {
+      "bytes": 1491,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-01/log",
+      "sha256": "22004663653cc6c91ae5c5e01afe69d1a4e682478ce6ba2fb5678c7b82949972"
+    },
+    {
+      "bytes": 1491,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/log",
+      "sha256": "b0d8ffb852982324026773964f8ff32d808fb4015e036b67b44b9fe51351b2c9"
+    }
+  ],
+  "pre_post": {
+    "bytes": 193,
+    "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source-guard-final.json",
+    "sha256": "a3f9582737e21d668ac6483cfa34be22976049078e40ac62d4f997da77d46745"
+  },
+  "prior_holds": [
+    {
+      "bytes": 7565,
+      "path": "/home/john/hamlet/runs/t20-review-G2YjhvsO/decision.json",
+      "sha256": "4b2ec9e46d85c3ee9fb1523d11788f6a7be25564e89f634c7308fd5caa873710"
+    },
+    {
+      "bytes": 10054,
+      "path": "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/decision.json",
+      "sha256": "0d4079041e24a8eac06ceb3fb918e9bc9ffcfba838f49475796b5e9ceb0b966c"
+    },
+    {
+      "bytes": 10920,
+      "path": "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/decision.json",
+      "sha256": "a442879c122792af29431dded922ae2ae4068a80422afa731d79bb2c7eb5417b"
+    }
+  ],
+  "prior_owner_subject": {
+    "bytes": 9462,
+    "path": "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/review-subject.json",
+    "sha256": "70f77e0e2cd61830278462eb5cec71e319895d8a05f716023f63651baf16ed02"
+  },
+  "remaining": "Required exact-tree full/default guards and independent review. Preserve pending T23\u2013T26 atomic joint/boundary verification.",
+  "runner": {
+    "bytes": 4187,
+    "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/run-journal-final.py",
+    "sha256": "e0742734b2d75ee6cfe69805f3ae3e6fbd578e6c5c61abf0da6dced2a175970a"
+  },
+  "scope": "Current-only canonical v3 curriculum journal, ordered live and native replay effects, bounded DemoRunner acknowledgement, T20/T19 preparation and retries.",
+  "static_evidence": [
+    {
+      "bytes": 56,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/black.log",
+      "sha256": "7657c5ec367da2c8d4deead1b5f1f8eca9c1b89120ad13df7f855ca4005696b6"
+    },
+    {
+      "bytes": 0,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 676,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/mypy.log",
+      "sha256": "cbcff6eb02f8fc85fbc0781ef842f4a2b8dbcec9c5e51bfc7f01b52fe03d362c"
+    },
+    {
+      "bytes": 19,
+      "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/ruff.log",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    }
+  ],
+  "suggested_fresh_core_review_paths": [
+    "src/townlet/curriculum/adversarial.py",
+    "src/townlet/demo/runner.py",
+    "src/townlet/training/episode.py",
+    "tests/test_townlet/regressions/bac/test_curriculum_events.py",
+    "tests/test_townlet/regressions/bac/test_curriculum_compiled_roster.py"
+  ],
+  "task": "T20"
+}

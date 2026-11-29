@@ -1,0 +1,35 @@
+{
+  "base_commit": "3ba8558c13c0ea4ad7228ab12bd24bd4e37066b9",
+  "candidate_tree": "d22ba2801102ec1e84ef670af2776948f1b55a81",
+  "command": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/t20-r191-wvgvz02n/pytest-tmp",
+    "--junitxml=/home/john/hamlet/runs/t20-r191-wvgvz02n/qualification/wave35-r191-t20-acceptance-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_curriculum_events.py"
+  ],
+  "counts": {
+    "error": 0,
+    "failure": 0,
+    "passed": 198,
+    "skipped": 0
+  },
+  "ended_at": "2026-11-29T15:11:31.370046+00:00",
+  "exit_code": 0,
+  "junit_sha256": "3d01a6d23fba72597beb6ad03b77a42bd5ae46f1ccebc287e7e20e4ab2e72aec",
+  "log_sha256": "6b079bef67b6446fa741ba0195c989e8cc1db57fc9554253478c1c534314e816",
+  "manifest_sha256": "c4c87807d3c787284c3a94284ae744ed4f88d98ededb4b83ab0fec4f753e340e",
+  "seconds": 7.829198141815141,
+  "started_at": "2026-11-29T15:11:23.540827+00:00",
+  "status": "PASSED"
+}

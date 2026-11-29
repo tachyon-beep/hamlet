@@ -1,0 +1,18 @@
+{
+  "task": "T20",
+  "disposition": "Adopt independent technical qualification; formal release pending coherent-suite gates, prerequisite ledger and terminal publication.",
+  "scope": "Completion-only curriculum v3 producer, current native preparation with real parent and exact latest-group acknowledgement on the ordinary DemoRunner route. Bounded handoff qualification on this exact tree.",
+  "candidate_sha": "3ba8558c13c0ea4ad7228ab12bd24bd4e37066b9",
+  "candidate_tree": "d22ba2801102ec1e84ef670af2776948f1b55a81",
+  "owner": {
+    "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/review-subject.json",
+    "bytes": 12291,
+    "sha256": "93da9627260aeed9dfd96eb45bb0a242853111be3fa04642fdbd3ee95433d672"
+  },
+  "review": {
+    "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/decision.json",
+    "bytes": 18643,
+    "sha256": "b4fb4c54fba190d72b0fc1652ee0a7c787d22f2e6314836476099f9b387e0c10"
+  },
+  "unique_direct_artifact_paths_verified": 69
+}

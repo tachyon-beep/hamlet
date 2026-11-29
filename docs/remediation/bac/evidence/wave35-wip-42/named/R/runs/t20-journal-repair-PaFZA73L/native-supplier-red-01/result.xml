@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="8.876" timestamp="2026-11-30T01:36:12.025343+11:00" hostname="nyx"><testcase classname="" name="test_native_curriculum_rejects_damaged_history_and_preserves_preparation[early_retreat]" time="6.055"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+damage = 'early_retreat'
+
+    @pytest.mark.parametrize("damage", ("early_retreat", "final_payload", "final_group", "receipt_only_v2"))
+    def test_native_curriculum_rejects_damaged_history_and_preserves_preparation(compiled, damage):
+        source, target = make_parent(compiled), make_parent(compiled)
+        owner = adversarial_curriculum(lanes=len(IDS), dwell=10, mode="rate_limited", rate=0)
+        target.population.curriculum = owner
+        saved = source.population.get_checkpoint_state()
+        target.bind()
+        plan = target.population.prepare_native_checkpoint_data(saved, mode="initial")
+    
+        producer = adversarial_curriculum(lanes=len(IDS), dwell=10, mode="rate_limited", rate=0)
+        for batch, steps in ((1, 10), (2, 1)):
+            producer.commit_episode_outcomes((outcome(batch=batch, steps=steps),))
+        genuine = producer.checkpoint_state()
+        before = owner.checkpoint_state()
+        held = owner.prepare_native_state(genuine, parent_plan=plan)
+        damaged = deepcopy(genuine)
+        history = damaged["completion"]["events"]
+        if damage == "early_retreat":
+            assert damaged["completion"]["lanes"][0]["stage"] == 2
+            damaged["completion"]["lanes"][0].update(stage=1, dwell=0, episodes_at_stage=0)
+        elif damage == "final_payload":
+            history[-1]["payload"] = history[0]["payload"]
+        elif damage == "final_group":
+            history[-1]["generation"] += 1
+        else:
+            damaged["version"] = 2
+            damaged["completion"]["events"] = [{"identity": event["identity"], "fingerprint": event["fingerprint"]} for event in history]
+&gt;       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+../../t20-journal-repair-PaFZA73L/native-supplier-red-01/test_native_aux_state.py:154: Failed</failure></testcase><testcase classname="" name="test_native_curriculum_rejects_damaged_history_and_preserves_preparation[receipt_only_v2]" time="0.113"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+damage = 'receipt_only_v2'
+
+    @pytest.mark.parametrize("damage", ("early_retreat", "final_payload", "final_group", "receipt_only_v2"))
+    def test_native_curriculum_rejects_damaged_history_and_preserves_preparation(compiled, damage):
+        source, target = make_parent(compiled), make_parent(compiled)
+        owner = adversarial_curriculum(lanes=len(IDS), dwell=10, mode="rate_limited", rate=0)
+        target.population.curriculum = owner
+        saved = source.population.get_checkpoint_state()
+        target.bind()
+        plan = target.population.prepare_native_checkpoint_data(saved, mode="initial")
+    
+        producer = adversarial_curriculum(lanes=len(IDS), dwell=10, mode="rate_limited", rate=0)
+        for batch, steps in ((1, 10), (2, 1)):
+            producer.commit_episode_outcomes((outcome(batch=batch, steps=steps),))
+        genuine = producer.checkpoint_state()
+        before = owner.checkpoint_state()
+        held = owner.prepare_native_state(genuine, parent_plan=plan)
+        damaged = deepcopy(genuine)
+        history = damaged["completion"]["events"]
+        if damage == "early_retreat":
+            assert damaged["completion"]["lanes"][0]["stage"] == 2
+            damaged["completion"]["lanes"][0].update(stage=1, dwell=0, episodes_at_stage=0)
+        elif damage == "final_payload":
+            history[-1]["payload"] = history[0]["payload"]
+        elif damage == "final_group":
+            history[-1]["generation"] += 1
+        else:
+            damaged["version"] = 2
+            damaged["completion"]["events"] = [{"identity": event["identity"], "fingerprint": event["fingerprint"]} for event in history]
+&gt;       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+../../t20-journal-repair-PaFZA73L/native-supplier-red-01/test_native_aux_state.py:154: Failed</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/home/john/hamlet/runs/t20-review-G2YjhvsO/dwell_probe.py", line 13, in <module>
+    r.validate_checkpoint_state(bad)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/src/townlet/curriculum/adversarial.py", line 290, in validate_checkpoint_state
+    self._validate_effects(lane, event, previous, completion_count)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/src/townlet/curriculum/adversarial.py", line 308, in _validate_effects
+    raise ValueError("Single completion at a stage requires exact dwell")
+ValueError: Single completion at a stage requires exact dwell

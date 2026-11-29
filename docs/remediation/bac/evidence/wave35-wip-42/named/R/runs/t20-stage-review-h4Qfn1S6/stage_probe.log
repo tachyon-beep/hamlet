@@ -1,0 +1,11 @@
+genuine [{'stage': 2, 'dwell': 1, 'episodes_at_stage': 1, 'difficulty': 0.0}]
+Traceback (most recent call last):
+  File "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/../t20-rereview-9wvKat5Y/stage_probe.py", line 9, in <module>
+    r.validate_checkpoint_state(bad); r.load_state(bad)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/source/src/townlet/curriculum/adversarial.py", line 290, in validate_checkpoint_state
+    self._validate_effects(lane, event, previous, completion_count)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/source/src/townlet/curriculum/adversarial.py", line 338, in _validate_effects
+    raise ValueError("Committed stage is unreachable before the current stage residence")
+ValueError: Committed stage is unreachable before the current stage residence

@@ -1,0 +1,32 @@
+from copy import deepcopy
+from tests.test_townlet.regressions.bac import test_curriculum_events as t
+import json
+def refused(fn):
+ try: fn()
+ except ValueError as e: return str(e)
+ raise AssertionError("did not refuse")
+m=t.curriculum(dwell=10)
+for b,steps in enumerate((10,1,1),start=1):
+ m.commit_episode_outcomes((t.outcome(batch=b,steps=steps),))
+ s=m.checkpoint_state()
+ clone=t.curriculum(dwell=10); clone.load_state(s)
+ t.assert_same(s,clone.checkpoint_state())
+ if b==2:
+  broken=deepcopy(s); broken['completion']['lanes'][0]['dwell']=9
+  print("original dwell witness",refused(lambda:clone.load_state(broken)))
+ if b==3:
+  broken=deepcopy(s); broken['completion']['lanes'][0]['dwell']=1
+  print("multi-event bound",refused(lambda:clone.load_state(broken)))
+ print("reachable",b,s['completion']['lanes'][0])
+before=m.checkpoint_state()
+print("zero survival",refused(lambda:m.commit_episode_outcomes((t.outcome(batch=4,steps=0),))))
+t.assert_same(before,m.checkpoint_state())
+m=t.curriculum(dwell=1000)
+for b in (1,2): m.commit_episode_outcomes((t.outcome(batch=b,steps=8,horizon=10),))
+s=m.checkpoint_state()
+print("genuine",m.get_stage_info(0))
+bad=deepcopy(s); bad['completion']['metrics'][0]['previous_fraction']=0.0
+restored=t.curriculum(dwell=1000)
+restored.validate_checkpoint_state(bad); restored.load_state(bad)
+print("impossible zero previous",restored.get_stage_info(0))
+assert restored.get_stage_info(0)['learning_progress']==0.8

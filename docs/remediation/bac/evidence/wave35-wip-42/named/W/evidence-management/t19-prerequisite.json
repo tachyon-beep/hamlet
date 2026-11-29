@@ -1,0 +1,113 @@
+{
+  "candidate_tree": "4bf7dab98a9baa1140380e13d8230ddcb445076a",
+  "external_originals": [
+    {
+      "producing_path": "/home/john/hamlet/docs/remediation/bac/evidence/wave12-qualification.json",
+      "retained": {
+        "bytes": 93723,
+        "path": "docs/remediation/bac/evidence/wave12-qualification.json",
+        "root": "R",
+        "sha256": "26f5d85d6687ac1dc1996354a55af0cb10adeed2badfe70b5b0971fa74d2516f"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/docs/remediation/bac/package-reviews/T19-accounting-independent-review-r2.md",
+      "retained": {
+        "bytes": 5615,
+        "path": "docs/remediation/bac/package-reviews/T19-accounting-independent-review-r2.md",
+        "root": "R",
+        "sha256": "377abb22739246cf6fa0ee4ea5b36b67d72d519845451ca1bd508dca6aece00a"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/docs/remediation/bac/package-reviews/T19-accounting-independent-runtime-r2.md",
+      "retained": {
+        "bytes": 3508,
+        "path": "docs/remediation/bac/package-reviews/T19-accounting-independent-runtime-r2.md",
+        "root": "R",
+        "sha256": "4968aa410a69b2b10c1e461379c8be1828f0ecdcea7414e4551370b42fb7c2cf"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/docs/remediation/bac/package-reviews/T19-documentation-independent-review.md",
+      "retained": {
+        "bytes": 3950,
+        "path": "docs/remediation/bac/package-reviews/T19-documentation-independent-review.md",
+        "root": "R",
+        "sha256": "26a8c35a5603f9804e5e69d9741909a1c92703702c3217d1bf08f86aca816896"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/docs/remediation/bac/package-reviews/T19-independent-rereview-r4.md",
+      "retained": {
+        "bytes": 9520,
+        "path": "docs/remediation/bac/package-reviews/T19-independent-rereview-r4.md",
+        "root": "R",
+        "sha256": "3fc21c78055cf4ceebbf0f8f6a3bbde4ea1fbaf9506a9480bbd187d6da038789"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/docs/remediation/bac/package-reviews/T19-independent-runtime-r4.md",
+      "retained": {
+        "bytes": 5169,
+        "path": "docs/remediation/bac/package-reviews/T19-independent-runtime-r4.md",
+        "root": "R",
+        "sha256": "4674835efb082e1043d9658d34c99c4fe028b0812fefaa8ee222b327a8148749"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/docs/remediation/bac/package-reviews/T19-qualification.md",
+      "retained": {
+        "bytes": 1528,
+        "path": "docs/remediation/bac/package-reviews/T19-qualification.md",
+        "root": "R",
+        "sha256": "eb9bbc107c3f2c97a42754a226503a5526a7e8cc995383e9c1c141efed85097c"
+      }
+    }
+  ],
+  "named_inputs": [
+    {
+      "bytes": 93723,
+      "path": "docs/remediation/bac/evidence/wave12-qualification.json",
+      "root": "R",
+      "sha256": "26f5d85d6687ac1dc1996354a55af0cb10adeed2badfe70b5b0971fa74d2516f"
+    },
+    {
+      "bytes": 5615,
+      "path": "docs/remediation/bac/package-reviews/T19-accounting-independent-review-r2.md",
+      "root": "R",
+      "sha256": "377abb22739246cf6fa0ee4ea5b36b67d72d519845451ca1bd508dca6aece00a"
+    },
+    {
+      "bytes": 3508,
+      "path": "docs/remediation/bac/package-reviews/T19-accounting-independent-runtime-r2.md",
+      "root": "R",
+      "sha256": "4968aa410a69b2b10c1e461379c8be1828f0ecdcea7414e4551370b42fb7c2cf"
+    },
+    {
+      "bytes": 3950,
+      "path": "docs/remediation/bac/package-reviews/T19-documentation-independent-review.md",
+      "root": "R",
+      "sha256": "26a8c35a5603f9804e5e69d9741909a1c92703702c3217d1bf08f86aca816896"
+    },
+    {
+      "bytes": 9520,
+      "path": "docs/remediation/bac/package-reviews/T19-independent-rereview-r4.md",
+      "root": "R",
+      "sha256": "3fc21c78055cf4ceebbf0f8f6a3bbde4ea1fbaf9506a9480bbd187d6da038789"
+    },
+    {
+      "bytes": 5169,
+      "path": "docs/remediation/bac/package-reviews/T19-independent-runtime-r4.md",
+      "root": "R",
+      "sha256": "4674835efb082e1043d9658d34c99c4fe028b0812fefaa8ee222b327a8148749"
+    },
+    {
+      "bytes": 1528,
+      "path": "docs/remediation/bac/package-reviews/T19-qualification.md",
+      "root": "R",
+      "sha256": "eb9bbc107c3f2c97a42754a226503a5526a7e8cc995383e9c1c141efed85097c"
+    }
+  ],
+  "scope": "Published T19 scope and independent qualification on its original sum tree."
+}

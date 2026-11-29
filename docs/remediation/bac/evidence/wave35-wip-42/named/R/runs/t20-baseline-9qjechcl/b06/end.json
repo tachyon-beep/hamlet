@@ -1,0 +1,17 @@
+{
+  "at": "2026-11-29T14:11:33.678995+00:00",
+  "returncode": 0,
+  "counts": {
+    "tests": "73",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0"
+  },
+  "artifacts": {
+    "result.xml": "537bf2aa7060a8b6084d798c24fbb897cd2844ca7d1cbfa7e8517106933c05ac",
+    "start.json": "2abd77ce4b7a3516622126cc3a1d249be0082aae7bdb2069d7cf95a76771d3d4",
+    "pytest.log": "c5748d449b0f2c2b63c7aa26a17cfc8c00dac9318ca5016a40ac8d9939764fc8",
+    "controller-start.json": "75b29a4f9eeaa225ffc4bcbe40aaed6bda9791734a10fb0269bc6cb8a6b60581",
+    "controller-end.json": "b651c3d38873b073d6270ee817db032e1eec0727d889c94182ae9bbfa768efd4"
+  }
+}

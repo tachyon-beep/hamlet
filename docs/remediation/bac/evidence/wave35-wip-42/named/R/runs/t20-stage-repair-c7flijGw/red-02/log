@@ -1,0 +1,95 @@
+townlet import: /home/john/hamlet/runs/t20-repair-AB6q7GY9/source/src/townlet/__init__.py
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /home/john/hamlet/runs/t20-stage-repair-c7flijGw/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 4 items
+
+tests/test_townlet/regressions/bac/test_curriculum_events.py FF          [ 50%]
+tests/test_townlet/regressions/bac/test_native_aux_state.py FF           [100%]
+
+=================================== FAILURES ===================================
+_ test_reachable_stage_history_rejects_impossible_stage_before_install[prefix_stage] _
+
+kind = 'prefix_stage'
+
+    @pytest.mark.parametrize("kind", ("prefix_stage", "latest_retreat"))
+    def test_reachable_stage_history_rejects_impossible_stage_before_install(kind):
+        manager, damaged = impossible_stage_fixture(kind, lanes=2)
+        before = current_state(manager)
+        future = outcome(batch=3, steps=1)
+        pending = prepare(manager, future)
+>       with pytest.raises(ValueError, match="unreachable"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'ValueError'>
+
+tests/test_townlet/regressions/bac/test_curriculum_events.py:873: Failed
+_ test_reachable_stage_history_rejects_impossible_stage_before_install[latest_retreat] _
+
+kind = 'latest_retreat'
+
+    @pytest.mark.parametrize("kind", ("prefix_stage", "latest_retreat"))
+    def test_reachable_stage_history_rejects_impossible_stage_before_install(kind):
+        manager, damaged = impossible_stage_fixture(kind, lanes=2)
+        before = current_state(manager)
+        future = outcome(batch=3, steps=1)
+        pending = prepare(manager, future)
+>       with pytest.raises(ValueError, match="unreachable"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'ValueError'>
+
+tests/test_townlet/regressions/bac/test_curriculum_events.py:873: Failed
+______ test_real_curriculum_plan_refuses_unreachable_stage[prefix_stage] _______
+
+compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+kind = 'prefix_stage'
+
+    @pytest.mark.parametrize("kind", ("prefix_stage", "latest_retreat"))
+    def test_real_curriculum_plan_refuses_unreachable_stage(compiled, kind):
+        source, target = make_parent(compiled), make_parent(compiled)
+        owner = adversarial_curriculum(lanes=len(IDS), dwell=10)
+        target.population.curriculum = owner
+        saved = source.population.get_checkpoint_state()
+        target.bind()
+        plan = target.population.prepare_native_checkpoint_data(saved, mode="initial")
+        before = owner.checkpoint_state()
+        producer, damaged = impossible_stage_fixture(kind, lanes=len(IDS))
+        genuine = producer.checkpoint_state()
+        prepared = owner.prepare_native_state(genuine, parent_plan=plan)
+>       with pytest.raises(ValueError, match="unreachable"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'ValueError'>
+
+tests/test_townlet/regressions/bac/test_native_aux_state.py:121: Failed
+_____ test_real_curriculum_plan_refuses_unreachable_stage[latest_retreat] ______
+
+compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+kind = 'latest_retreat'
+
+    @pytest.mark.parametrize("kind", ("prefix_stage", "latest_retreat"))
+    def test_real_curriculum_plan_refuses_unreachable_stage(compiled, kind):
+        source, target = make_parent(compiled), make_parent(compiled)
+        owner = adversarial_curriculum(lanes=len(IDS), dwell=10)
+        target.population.curriculum = owner
+        saved = source.population.get_checkpoint_state()
+        target.bind()
+        plan = target.population.prepare_native_checkpoint_data(saved, mode="initial")
+        before = owner.checkpoint_state()
+        producer, damaged = impossible_stage_fixture(kind, lanes=len(IDS))
+        genuine = producer.checkpoint_state()
+        prepared = owner.prepare_native_state(genuine, parent_plan=plan)
+>       with pytest.raises(ValueError, match="unreachable"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'ValueError'>
+
+tests/test_townlet/regressions/bac/test_native_aux_state.py:121: Failed
+- generated xml file: /home/john/hamlet/runs/t20-stage-repair-c7flijGw/red-02/result.xml -
+=========================== short test summary info ============================
+FAILED tests/test_townlet/regressions/bac/test_curriculum_events.py::test_reachable_stage_history_rejects_impossible_stage_before_install[prefix_stage]
+FAILED tests/test_townlet/regressions/bac/test_curriculum_events.py::test_reachable_stage_history_rejects_impossible_stage_before_install[latest_retreat]
+FAILED tests/test_townlet/regressions/bac/test_native_aux_state.py::test_real_curriculum_plan_refuses_unreachable_stage[prefix_stage]
+FAILED tests/test_townlet/regressions/bac/test_native_aux_state.py::test_real_curriculum_plan_refuses_unreachable_stage[latest_retreat]
+============================== 4 failed in 3.60s ===============================

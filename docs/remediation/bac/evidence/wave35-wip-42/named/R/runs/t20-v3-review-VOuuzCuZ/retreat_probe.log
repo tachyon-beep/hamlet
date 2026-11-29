@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/../t20-rereview-9wvKat5Y/retreat_probe.py", line 9, in <module>
+    r.load_state(bad)
+    ~~~~~~~~~~~~^^^^^
+  File "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/curriculum/adversarial.py", line 353, in load_state
+    self.validate_checkpoint_state(owned)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/curriculum/adversarial.py", line 325, in validate_checkpoint_state
+    raise ValueError("Curriculum lane contradicts replayed completion journal")
+ValueError: Curriculum lane contradicts replayed completion journal

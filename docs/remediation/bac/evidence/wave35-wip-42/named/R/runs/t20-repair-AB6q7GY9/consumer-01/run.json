@@ -1,0 +1,43 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/bin/python",
+    "-B",
+    "-c",
+    "import pathlib,sys,townlet; p=pathlib.Path(townlet.__file__).resolve(); print('townlet import:',p,flush=True); assert p.is_relative_to(pathlib.Path.cwd()/'src'); import pytest; raise SystemExit(pytest.main(sys.argv[1:]))",
+    "-c",
+    "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/pyproject.toml",
+    "--rootdir",
+    "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-q",
+    "--junitxml=/home/john/hamlet/runs/t20-repair-AB6q7GY9/consumer-01/result.xml",
+    "--basetemp=/tmp/t20-consumer-01-8fw5pwwh/pytest",
+    "tests/test_townlet/regressions/bac/test_native_aux_state.py",
+    "tests/test_townlet/regressions/bac/test_native_checkpoint_boundary.py"
+  ],
+  "cwd": "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source",
+  "environment": {
+    "PYTHONPATH": "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/src:/home/john/hamlet/runs/t20-repair-AB6q7GY9/source",
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "returncode": 0,
+  "candidate_sha": "4ecfad5266281136107024cdeeb142200784bc7c",
+  "candidate_tree": "709c455b3405c9fb75f65d4a1fa26dda672f0779",
+  "manifest_sha256": "1140c81b3220e6f85137b6edcb21511bb79deeb46501532207917f7e8f2fe567",
+  "results": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "20",
+    "time": "6.496",
+    "timestamp": "2026-11-30T01:22:31.888924+11:00",
+    "hostname": "nyx"
+  }
+}

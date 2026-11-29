@@ -1,0 +1,60 @@
+"""Exercise real lane outcomes, exact retry, and current curriculum installation."""
+
+from copy import deepcopy
+from dataclasses import replace
+
+import pytest
+
+from tests.test_townlet.regressions.bac import test_curriculum_events as owned
+
+
+@pytest.mark.parametrize("refused_assignment", ("_state", "transition_events"))
+def test_lane_effect_and_receipt_stay_aligned_on_interruption(monkeypatch, refused_assignment):
+    class CompletionInterruptedError(RuntimeError):
+        pass
+
+    manager = owned.curriculum(lanes=2, dwell=10, mode="rate_limited")
+    control = owned.curriculum(lanes=2, dwell=10, mode="rate_limited")
+    left = owned.outcome(lane=0)
+    right = owned.outcome(lane=1, steps=8, horizon=10)
+    batch = (left, right)
+    before = owned.snapshot(manager, 2)
+    receipt = manager.prepare_episode_outcomes(batch)
+    owned.assert_same(owned.snapshot(manager, 2), before)
+    original = type(manager).__setattr__
+
+    def interrupt(owner, name, value):
+        if owner is manager and name == refused_assignment:
+            raise CompletionInterruptedError
+        original(owner, name, value)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(type(manager), "__setattr__", interrupt)
+        with pytest.raises(CompletionInterruptedError):
+            manager.commit_prepared_episode_outcomes(receipt)
+
+    committed = manager.checkpoint_state()["completion"]["generation"]
+    assert committed == int(refused_assignment == "transition_events")
+    manager.commit_prepared_episode_outcomes(receipt)
+    manager.commit_prepared_episode_outcomes(receipt)
+    control.commit_episode_outcomes(batch)
+    state = manager.checkpoint_state()
+    owned.assert_same(state, control.checkpoint_state())
+    assert state["completion"]["generation"] == 1
+    assert owned.lane_values(manager, "current_stage") == [2, 1]
+    assert owned.lane_values(manager, "survival_rate") == pytest.approx([1.0, 0.8])
+    assert owned.lane_values(manager, "steps_at_stage") == [0, 8]
+    assert [d.difficulty_level for d in owned.decisions(manager, 2)] == pytest.approx([0.1, 0.0])
+
+    restored = owned.curriculum(lanes=2, dwell=10, mode="rate_limited")
+    restored.load_state(state)
+    restored.commit_episode_outcomes(tuple(reversed(deepcopy(batch))))
+    owned.assert_same(restored.checkpoint_state(), state)
+    valid_next = owned.outcome(lane=0, batch=2, steps=10, horizon=20)
+    changed_right = replace(right, policy_entropy=0.25)
+    with pytest.raises(ValueError, match="identity reused with changed content"):
+        restored.prepare_episode_outcomes((valid_next, changed_right))
+    owned.assert_same(restored.checkpoint_state(), state)
+    restored.commit_episode_outcomes((valid_next,))
+    control.commit_episode_outcomes((valid_next,))
+    owned.assert_same(restored.checkpoint_state(), control.checkpoint_state())

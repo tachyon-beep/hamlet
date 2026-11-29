@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="3.574" timestamp="2026-11-30T01:23:13.644016+11:00" hostname="nyx"><testcase classname="tests.test_townlet.regressions.bac.test_curriculum_events" name="test_single_completion_after_stage_transition_requires_exact_dwell" time="0.004"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">def test_single_completion_after_stage_transition_requires_exact_dwell():
+        manager, control = (curriculum(lanes=2, dwell=10) for _ in range(2))
+        events = (outcome(steps=10), outcome(batch=2, steps=1, horizon=10))
+        for owner in (manager, control):
+            commit(owner, *events)
+        future = outcome(batch=3, steps=1, horizon=10)
+        pending = prepare(manager, future)
+        genuine = current_state(manager)
+        assert genuine["completion"]["lanes"][0]["dwell"] == 1
+        assert genuine["completion"]["lanes"][0]["episodes_at_stage"] == 1
+        assert genuine["completion"]["lanes"][1]["dwell"] == 0
+        assert genuine["completion"]["metrics"][1] is None
+        restored = curriculum(lanes=2, dwell=10)
+        restored.load_state(genuine)
+        damaged = deepcopy(genuine)
+        damaged["completion"]["lanes"][0]["dwell"] = 9
+        before = snapshot(manager, 2)
+&gt;       with pytest.raises(ValueError, match="Single completion"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+tests/test_townlet/regressions/bac/test_curriculum_events.py:840: Failed</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_native_aux_state" name="test_real_curriculum_plan_refuses_impossible_single_completion_dwell" time="3.287"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+
+    def test_real_curriculum_plan_refuses_impossible_single_completion_dwell(compiled):
+        source, target = make_parent(compiled), make_parent(compiled)
+        owner = adversarial_curriculum(lanes=len(IDS), dwell=10)
+        target.population.curriculum = owner
+        saved = source.population.get_checkpoint_state()
+        target.bind()
+        plan = target.population.prepare_native_checkpoint_data(saved, mode="initial")
+        before = owner.checkpoint_state()
+        producer = adversarial_curriculum(lanes=len(IDS), dwell=10)
+        producer.commit_episode_outcomes((outcome(), outcome(batch=2, steps=1)))
+        genuine = producer.checkpoint_state()
+        prepared = owner.prepare_native_state(genuine, parent_plan=plan)
+        damaged = deepcopy(genuine)
+        damaged["completion"]["lanes"][0]["dwell"] = 9
+&gt;       with pytest.raises(ValueError, match="Single completion"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+tests/test_townlet/regressions/bac/test_native_aux_state.py:103: Failed</failure></testcase></testsuite></testsuites>

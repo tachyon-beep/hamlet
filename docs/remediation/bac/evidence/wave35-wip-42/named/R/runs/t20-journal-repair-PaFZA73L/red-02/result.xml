@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.128" timestamp="2026-11-30T01:40:54.107763+11:00" hostname="nyx"><testcase classname="tests.test_townlet.regressions.bac.test_curriculum_events" name="test_latest_retreat_with_insufficient_dwell_refuses_before_installation" time="0.003"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">def test_latest_retreat_with_insufficient_dwell_refuses_before_installation():
+        manager = curriculum(dwell=10)
+        commit(manager, outcome(), outcome(batch=2, steps=1))
+        before = manager.checkpoint_state()
+        pending = prepare(manager, outcome(batch=3, steps=9, horizon=18))
+        damaged = deepcopy(before)
+        damaged["completion"]["lanes"][0].update(stage=1, difficulty=0.0, dwell=0, episodes_at_stage=0)
+&gt;       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+tests/test_townlet/regressions/bac/test_curriculum_events.py:916: Failed</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,145 @@
+import hashlib
+import json
+from pathlib import Path
+
+root=Path(__file__).resolve().parent
+runs=root.parent
+repo=runs.parent
+owner=runs/"t20-journal-repair-PaFZA73L"
+review=runs/"t20-v3-review-VOuuzCuZ"
+adoption=runs/"t20-coherent-ygWqqUfV/root-application-adoption.json"
+queue=runs/"bac-cpu-queue-cGbPDVUx"
+sha="3ba8558c13c0ea4ad7228ab12bd24bd4e37066b9"
+tree="d22ba2801102ec1e84ef670af2776948f1b55a81"
+def read(path):
+    return json.loads(path.read_text())
+def ref(path):
+    content=path.read_bytes()
+    return {"path":str(path.absolute()),"bytes":len(content),"sha256":hashlib.sha256(content).hexdigest()}
+def write(path,obj):
+    with path.open("x") as output:
+        json.dump(obj,output,indent=2,sort_keys=True)
+        output.write("\n")
+
+review_path=review/"decision.json"
+owner_path=owner/"review-subject.json"
+review_decision=read(review_path)
+owner_subject=read(owner_path)
+assert ref(review_path)["sha256"]=="b4fb4c54fba190d72b0fc1652ee0a7c787d22f2e6314836476099f9b387e0c10"
+assert ref(owner_path)["sha256"]=="93da9627260aeed9dfd96eb45bb0a242853111be3fa04642fdbd3ee95433d672"
+assert ref(adoption)["sha256"]=="f367557b12089d771cbf0b4d642edba43ed9b94a7759dfdc61e962c0be95ed5c"
+for data in (review_decision,owner_subject,read(adoption)):
+    assert (data["candidate_sha"],data["candidate_tree"])==(sha,tree)
+assert review_decision["disposition"]=="QUALIFY"
+
+collection=read(root/"collection-result.json")
+assert (collection["candidate_sha"],collection["candidate_tree"],collection["verified_files_pre_post"])==(sha,tree,1680)
+collection_names={item["check"]:item for item in collection["checks"]}
+collection_names["ack"]=read(root/"collection/ack/run.json")
+
+check_map={"core":"core","compiled":"compiled","consumer":"consumers","ordinary":"ordinary","b06":"B06","fault":"fault","ack":"ack-run"}
+checks={}
+for kind,review_name in check_map.items():
+    d=root/"collection"/kind
+    source_info=collection_names[kind]
+    files=[ref(d/name) for name in ("run.json","log","nodes.txt")]
+    review_count=int(review_decision["tests"][review_name][0]["tests"])
+    assert source_info["collected"]==review_count
+    independent=[ref(review/f"verified/{review_name}{suffix}") for suffix in (".log",".xml")]
+    attempts=[]
+    if kind=="ack":
+        independent += [ref(review/"verified/ack.json"),ref(review/"review_ack.py")]
+        attempts.append({"role":"independent-instrumented","facts":review_decision["tests"][review_name][0],"evidence":independent})
+    else:
+        independent += [ref(review/f"verified/{review_name}.json")]
+        o=owner_subject["candidate_checks"][f"{kind}-02"]
+        assert o["counts"]["tests"]==review_count
+        attempts += [
+            {"role":"owner","counts":o["counts"],"evidence":o["evidence"]},
+            {"role":"independent","facts":review_decision["tests"][review_name][0],"evidence":independent},
+        ]
+    checks[kind]={"scope":"bounded package selection","selection":source_info["execution_node_selection"],"collection":files,"attempts":attempts}
+checks["causal-red"]={
+    "scope":"Historical predecessor direct load and native preparation controls",
+    "attempts":owner_subject["causal_red"],
+    "selection_notes":"Current fix controls and source-bound predecessor failures are paired through the immutable owner and supplier receipts.",
+}
+checks["scoped-static"]={"scope":"Only changed owner/supplier paths","attempts":owner_subject["static_evidence"]}
+checks["performance"]={"scope":"Measured fixture growth and live acknowledgement. Scope and timings attributed to the source receipts.","attempts":owner_subject["performance_evidence"]}
+for name in ("full-default","full-standing","full-static-guards","terminal-independent-review"):
+    checks[name]={"scope":"Exact-source coordinator gate","status":"PENDING","terminal_attempt":None,"result":None}
+checks["full-default"]["selection_receipts"]=[ref(queue/"admission.json"),ref(runs/"t20-coherent-ygWqqUfV/gates.py")]
+checks["full-standing"]["selection_receipts"]=checks["full-default"]["selection_receipts"]
+checks["full-static-guards"]["planned_checks"]=["ruff","black-package","compiler","defaults","expression-doc","mypy"]
+checks["full-static-guards"]["selection_receipts"]=[ref(runs/"t20-coherent-ygWqqUfV/gates.py")]
+checkpath=root/"exact-check-selection.json"
+write(checkpath,{
+ "schema":"t20-future-publication-check-intake-v1","candidate_sha":sha,"candidate_tree":tree,"checks":checks,
+ "accounting":"Do not add repeated owner/reviewer checks, collected tests, instrumented/shared-runner cases, controls or historical attempts. No numerical publication identity or terminal attempt assigned.",
+})
+
+def references(obj):
+    if isinstance(obj,dict):
+        if {"path","bytes","sha256"}<=obj.keys():
+            yield {k:obj[k] for k in ("path","bytes","sha256")}
+        else:
+            for value in obj.values():
+                yield from references(value)
+    elif isinstance(obj,list):
+        for value in obj:
+            yield from references(value)
+
+historical_specs=[
+ ("t20-review-G2YjhvsO","t20-owner-41JVPOqD"),
+ ("t20-rereview-9wvKat5Y","t20-repair-AB6q7GY9"),
+ ("t20-stage-review-h4Qfn1S6","t20-stage-repair-c7flijGw"),
+]
+historical=[]
+groups={"accepted-package":[ref(review_path),ref(owner_path),ref(adoption),*references(review_decision),*references(owner_subject)],
+        "collection-and-planning":[ref(checkpath),ref(root/"collect.py"),ref(root/"collection-result.json"),*references(checks)],
+        "queue-pending":[ref(queue/"admission.json"),ref(queue/"run.py"),ref(runs/"t20-coherent-ygWqqUfV/gates.py")]}
+for index,(review_dir,producer) in enumerate(historical_specs,1):
+    hold_path=runs/review_dir/"decision.json"
+    subject_path=runs/producer/"review-subject.json"
+    hold=read(hold_path)
+    prior=read(subject_path)
+    assert hold["disposition"]=="HOLD"
+    assert ref(hold_path)==review_decision["prior_decisions"][index-1]
+    assert (hold["candidate_sha"],hold["candidate_tree"])==(prior["candidate_sha"],prior["candidate_tree"])
+    primary=hold.get("manifest")
+    historical.append({"candidate_sha":hold["candidate_sha"],"candidate_tree":hold["candidate_tree"],"disposition":"HOLD","decision":ref(hold_path),"owner_subject":ref(subject_path),"candidate_manifest":primary,"inventory_group":f"hold-{index}"})
+    groups[f"hold-{index}"]=[ref(hold_path),ref(subject_path),*references(hold),*references(prior)]
+diag=Path(owner_subject["diagnostic_previous_product_attempt"]["path"])
+groups["v3-diagnostic-attempts"]=[ref(diag),*references(read(diag))]
+groups["contract-and-authority"]=[
+ ref(repo/"docs/remediation/bac/EVIDENCE-PROCESS.md"),
+ ref(repo/"docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-T20.md"),
+ ref(repo/"docs/remediation/bac/NO-COMPAT-EXECUTION-AMENDMENT.md"),
+ ref(repo/"docs/remediation/bac/package-reviews/T19-qualification.md"),
+]
+
+objects={}
+paths={}
+group_paths={}
+for tag,group in groups.items():
+    group_paths[tag]=sorted({item["path"] for item in group})
+    for item in group:
+        fname=item["path"]
+        assert Path(fname).is_absolute()
+        if fname in paths:
+            assert paths[fname]==item
+            continue
+        assert ref(Path(fname))==item,item
+        paths[fname]=item
+        key=f'{item["sha256"]}:{item["bytes"]}'
+        objects.setdefault(key,{"sha256":item["sha256"],"bytes":item["bytes"],"aliases":[]})["aliases"].append(fname)
+for item in objects.values():
+    item["aliases"].sort()
+write(root/"immutable-intake-inventory.json",{
+ "schema":"t20-future-publication-intake-v1","status":"STAGED; ROOT ROUND AND TERMINAL GATES PENDING",
+ "candidate_sha":sha,"candidate_tree":tree,"application_review":ref(review_path),"root_application_adoption":ref(adoption),
+ "owner_manifest":review_decision["owner_manifest"],"checker_manifest":review_decision["checker_manifest"],
+ "candidate_handoff":owner_subject["handoff"],"selection":ref(checkpath),"historical_holds":historical,
+ "publication_predecessor":None,"numerical_interval":None,"terminal_review":None,"terminal_receipt":None,
+ "inventory_groups":group_paths,"objects":objects,"logical_paths_verified":len(paths),"unique_digest_size_objects":len(objects),
+})

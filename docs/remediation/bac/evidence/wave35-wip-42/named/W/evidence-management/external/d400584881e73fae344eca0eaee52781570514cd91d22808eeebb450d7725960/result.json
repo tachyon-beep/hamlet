@@ -1,0 +1,92 @@
+{
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source",
+  "end": "2026-11-29T14:50:47.424088+00:00",
+  "manifest_sha256": "c4c87807d3c787284c3a94284ae744ed4f88d98ededb4b83ab0fec4f753e340e",
+  "passed": true,
+  "rows": [
+    {
+      "args": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/.venv/bin/ruff",
+        "check",
+        "."
+      ],
+      "end": "2026-11-29T14:44:21.362871+00:00",
+      "log_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "pid": 3564272,
+      "prior_recipe_sha256": "f9ec6ca402d005428152db25a3c44c89dbc6dae5779cdfef263e27f85166468e",
+      "returncode": 0,
+      "start": "2026-11-29T14:44:10.443043+00:00"
+    },
+    {
+      "args": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/.venv/bin/black",
+        "--check",
+        "src",
+        "tests",
+        "scripts"
+      ],
+      "end": "2026-11-29T14:45:21.238888+00:00",
+      "log_sha256": "6bb2960c7e9d95cfaab42bb9a8b7adda55423792b20219a52ef22a799438d82f",
+      "pid": 3564420,
+      "prior_recipe_sha256": "86e7fe072bb32099d9e7f3c391a379e7b8f0a57e18505cfd3a9e983a560c7f53",
+      "returncode": 0,
+      "start": "2026-11-29T14:44:21.435887+00:00"
+    },
+    {
+      "args": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/.venv/bin/python",
+        "scripts/validate_compiler_cli.py"
+      ],
+      "end": "2026-11-29T14:49:52.573887+00:00",
+      "log_sha256": "c9dff8a4ad64b699616a1addca050655a0803f967b17554207e4822063ccaaae",
+      "pid": 3565652,
+      "prior_recipe_sha256": "d804dbd0da657b54f474f630341339c0f02a726f8daa15c9205f8c069156cdce",
+      "returncode": 0,
+      "start": "2026-11-29T14:45:21.239815+00:00"
+    },
+    {
+      "args": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/.venv/bin/python",
+        "scripts/no_defaults_lint.py",
+        "src/townlet/",
+        "--whitelist",
+        ".defaults-whitelist.txt",
+        "--ratchet",
+        ".defaults-ratchet"
+      ],
+      "end": "2026-11-29T14:49:54.317612+00:00",
+      "log_sha256": "79a5d1f96645c3eb206ef709397216496ac013abdf5b09ff32d84814ab18f5f6",
+      "pid": 3573958,
+      "prior_recipe_sha256": "25ba345ce151c08753fde4c18a7a9024b6d45f4344fb5e45aa0b9eeeeea0de55",
+      "returncode": 0,
+      "start": "2026-11-29T14:49:52.578899+00:00"
+    },
+    {
+      "args": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/.venv/bin/python",
+        "scripts/gen_expression_functions_doc.py",
+        "--check"
+      ],
+      "end": "2026-11-29T14:49:59.327885+00:00",
+      "log_sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf",
+      "pid": 3573988,
+      "prior_recipe_sha256": "7989556f1d5ae397e356cb0ecf773669cf5b73fe92bc8ad2bfb37b5baad46e38",
+      "returncode": 0,
+      "start": "2026-11-29T14:49:54.318334+00:00"
+    },
+    {
+      "args": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/.venv/bin/mypy",
+        "src/townlet",
+        "--show-error-codes"
+      ],
+      "end": "2026-11-29T14:50:46.052888+00:00",
+      "log_sha256": "8bf7eb3d0b10b2d569cfb116a0decae42e2ca2ee3924cd868363075747a9ad86",
+      "pid": 3574083,
+      "prior_recipe_sha256": "97f32d6eb97ce883cfca2c82ba71eaf353de532cdabb96fec00ff5118cd98219",
+      "returncode": 0,
+      "start": "2026-11-29T14:49:59.328969+00:00"
+    }
+  ],
+  "start": "2026-11-29T14:44:10.429097+00:00"
+}

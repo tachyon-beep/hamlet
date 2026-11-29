@@ -1,0 +1,4 @@
+(10, 9, 1) [{'stage': 1, 'dwell': 0, 'episodes_at_stage': 0, 'difficulty': 0.0}]
+(10, 10, 1) [{'stage': 1, 'dwell': 0, 'episodes_at_stage': 0, 'difficulty': 0.0}]
+(10, 1, 9) [{'stage': 3, 'dwell': 0, 'episodes_at_stage': 0, 'difficulty': 0.0}]
+(10, 1, 8, 1) [{'stage': 1, 'dwell': 0, 'episodes_at_stage': 0, 'difficulty': 0.0}]

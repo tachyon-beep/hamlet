@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="4" time="3.598" timestamp="2026-11-30T01:31:33.571879+11:00" hostname="nyx"><testcase classname="tests.test_townlet.regressions.bac.test_curriculum_events" name="test_reachable_stage_history_rejects_impossible_stage_before_install[prefix_stage]" time="0.003"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">kind = 'prefix_stage'
+
+    @pytest.mark.parametrize("kind", ("prefix_stage", "latest_retreat"))
+    def test_reachable_stage_history_rejects_impossible_stage_before_install(kind):
+        manager, damaged = impossible_stage_fixture(kind, lanes=2)
+        before = current_state(manager)
+        future = outcome(batch=3, steps=1)
+        pending = prepare(manager, future)
+&gt;       with pytest.raises(ValueError, match="unreachable"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+tests/test_townlet/regressions/bac/test_curriculum_events.py:873: Failed</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_curriculum_events" name="test_reachable_stage_history_rejects_impossible_stage_before_install[latest_retreat]" time="0.002"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">kind = 'latest_retreat'
+
+    @pytest.mark.parametrize("kind", ("prefix_stage", "latest_retreat"))
+    def test_reachable_stage_history_rejects_impossible_stage_before_install(kind):
+        manager, damaged = impossible_stage_fixture(kind, lanes=2)
+        before = current_state(manager)
+        future = outcome(batch=3, steps=1)
+        pending = prepare(manager, future)
+&gt;       with pytest.raises(ValueError, match="unreachable"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+tests/test_townlet/regressions/bac/test_curriculum_events.py:873: Failed</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_native_aux_state" name="test_real_curriculum_plan_refuses_unreachable_stage[prefix_stage]" time="3.243"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+kind = 'prefix_stage'
+
+    @pytest.mark.parametrize("kind", ("prefix_stage", "latest_retreat"))
+    def test_real_curriculum_plan_refuses_unreachable_stage(compiled, kind):
+        source, target = make_parent(compiled), make_parent(compiled)
+        owner = adversarial_curriculum(lanes=len(IDS), dwell=10)
+        target.population.curriculum = owner
+        saved = source.population.get_checkpoint_state()
+        target.bind()
+        plan = target.population.prepare_native_checkpoint_data(saved, mode="initial")
+        before = owner.checkpoint_state()
+        producer, damaged = impossible_stage_fixture(kind, lanes=len(IDS))
+        genuine = producer.checkpoint_state()
+        prepared = owner.prepare_native_state(genuine, parent_plan=plan)
+&gt;       with pytest.raises(ValueError, match="unreachable"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+tests/test_townlet/regressions/bac/test_native_aux_state.py:121: Failed</failure></testcase><testcase classname="tests.test_townlet.regressions.bac.test_native_aux_state" name="test_real_curriculum_plan_refuses_unreachable_stage[latest_retreat]" time="0.056"><failure message="Failed: DID NOT RAISE &lt;class 'ValueError'&gt;">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+kind = 'latest_retreat'
+
+    @pytest.mark.parametrize("kind", ("prefix_stage", "latest_retreat"))
+    def test_real_curriculum_plan_refuses_unreachable_stage(compiled, kind):
+        source, target = make_parent(compiled), make_parent(compiled)
+        owner = adversarial_curriculum(lanes=len(IDS), dwell=10)
+        target.population.curriculum = owner
+        saved = source.population.get_checkpoint_state()
+        target.bind()
+        plan = target.population.prepare_native_checkpoint_data(saved, mode="initial")
+        before = owner.checkpoint_state()
+        producer, damaged = impossible_stage_fixture(kind, lanes=len(IDS))
+        genuine = producer.checkpoint_state()
+        prepared = owner.prepare_native_state(genuine, parent_plan=plan)
+&gt;       with pytest.raises(ValueError, match="unreachable"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+tests/test_townlet/regressions/bac/test_native_aux_state.py:121: Failed</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,10 @@
+from copy import deepcopy
+from tests.test_townlet.regressions.bac import test_curriculum_events as t
+m=t.curriculum(dwell=1,mode='rate_limited',rate=0.0)
+for b,k in [(1,10),(2,1)]:m.commit_episode_outcomes((t.outcome(batch=b,steps=k),))
+s=m.checkpoint_state()
+assert s['completion']['lanes'][0]['stage']==1
+bad=deepcopy(s);bad['completion']['lanes'][0]['stage']=2
+r=t.curriculum(dwell=1,mode='rate_limited',rate=0.0)
+r.load_state(bad)
+print('accepted impossible latest retreat from stage 3 at event two',r.get_stage_info(0)['current_stage'],t.decisions(r)[0])

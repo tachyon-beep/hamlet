@@ -1,0 +1,278 @@
+{
+  "candidate_tree": "d22ba2801102ec1e84ef670af2776948f1b55a81",
+  "external_originals": [
+    {
+      "producing_path": "/home/john/hamlet/runs/bac-cpu-queue-cGbPDVUx/T20-standing-01.json",
+      "retained": {
+        "bytes": 348,
+        "path": "runs/bac-cpu-queue-cGbPDVUx/T20-standing-01.json",
+        "root": "R",
+        "sha256": "5b55ce9f29cd0fc3580cac118c49d04291705dc9f27fe4d4d474c46540102540"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/bac-cpu-queue-cGbPDVUx/T20-standing-01.log",
+      "retained": {
+        "bytes": 0,
+        "path": "runs/bac-cpu-queue-cGbPDVUx/T20-standing-01.log",
+        "root": "R",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/controller-end.json",
+      "retained": {
+        "bytes": 20471,
+        "path": "evidence-management/external/dcae2041c467418000303d00ce6bb9b1282c9aa6440312fd70cbfb6afc1d9bbf/controller-end.json",
+        "root": "W",
+        "sha256": "dcae2041c467418000303d00ce6bb9b1282c9aa6440312fd70cbfb6afc1d9bbf"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/controller-start.json",
+      "retained": {
+        "bytes": 20471,
+        "path": "evidence-management/external/12009f0d07ec3a2ab8c6d624cf17c122114c14b356c726bddd756e64f037767e/controller-start.json",
+        "root": "W",
+        "sha256": "12009f0d07ec3a2ab8c6d624cf17c122114c14b356c726bddd756e64f037767e"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/end.json",
+      "retained": {
+        "bytes": 1419,
+        "path": "evidence-management/external/1dca213435a162514ecaa98e32a45ba813a3b911c529f8a50655d36dc488dd10/end.json",
+        "root": "W",
+        "sha256": "1dca213435a162514ecaa98e32a45ba813a3b911c529f8a50655d36dc488dd10"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/gw0-end.json",
+      "retained": {
+        "bytes": 22797,
+        "path": "evidence-management/external/a8510024087ccaac15fb941dc7c8887c60740b8e022a9ed4df9698e633f58055/gw0-end.json",
+        "root": "W",
+        "sha256": "a8510024087ccaac15fb941dc7c8887c60740b8e022a9ed4df9698e633f58055"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/gw0-start.json",
+      "retained": {
+        "bytes": 20464,
+        "path": "evidence-management/external/c28ac6a916ed2843c870ae5e1d3a21b96df3d52a7d6eb27496e222f987d57a12/gw0-start.json",
+        "root": "W",
+        "sha256": "c28ac6a916ed2843c870ae5e1d3a21b96df3d52a7d6eb27496e222f987d57a12"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/gw1-end.json",
+      "retained": {
+        "bytes": 23025,
+        "path": "evidence-management/external/6d51216d694d9055818215669216f7d8b7cf06aeb204ba961c665b8cc514c051/gw1-end.json",
+        "root": "W",
+        "sha256": "6d51216d694d9055818215669216f7d8b7cf06aeb204ba961c665b8cc514c051"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/gw1-start.json",
+      "retained": {
+        "bytes": 20464,
+        "path": "evidence-management/external/e0792a4ece3b3b1565577e683335aa044c2b127126dcfcdd555a72c913ef0e76/gw1-start.json",
+        "root": "W",
+        "sha256": "e0792a4ece3b3b1565577e683335aa044c2b127126dcfcdd555a72c913ef0e76"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/gw2-end.json",
+      "retained": {
+        "bytes": 22797,
+        "path": "evidence-management/external/cad6c69fe8a49c8aa778e003e9d3b013c858b5baba8373ce36ab02dcc31d819a/gw2-end.json",
+        "root": "W",
+        "sha256": "cad6c69fe8a49c8aa778e003e9d3b013c858b5baba8373ce36ab02dcc31d819a"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/gw2-start.json",
+      "retained": {
+        "bytes": 20464,
+        "path": "evidence-management/external/efc791b250d26f9a6e5c386dc87a22fdbff77f2f7804cad5317bf812c3cb7508/gw2-start.json",
+        "root": "W",
+        "sha256": "efc791b250d26f9a6e5c386dc87a22fdbff77f2f7804cad5317bf812c3cb7508"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/gw3-end.json",
+      "retained": {
+        "bytes": 23134,
+        "path": "evidence-management/external/8bd048b1fffa6d124ede60e1ead862bf7ebf240de2f034b67c1da74bf78e7de3/gw3-end.json",
+        "root": "W",
+        "sha256": "8bd048b1fffa6d124ede60e1ead862bf7ebf240de2f034b67c1da74bf78e7de3"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/gw3-start.json",
+      "retained": {
+        "bytes": 20464,
+        "path": "evidence-management/external/51106124bcb047e838a2358c0813f1503fc4074a761ccc4245cb71b848cbc85c/gw3-start.json",
+        "root": "W",
+        "sha256": "51106124bcb047e838a2358c0813f1503fc4074a761ccc4245cb71b848cbc85c"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/pytest.log",
+      "retained": {
+        "bytes": 20354,
+        "path": "evidence-management/external/885e0c4b4bbc279957b5c85e199435ad119949ef42639c697c4582ed8729cd48/pytest.log",
+        "root": "W",
+        "sha256": "885e0c4b4bbc279957b5c85e199435ad119949ef42639c697c4582ed8729cd48"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/reconciliation.json",
+      "retained": {
+        "bytes": 15898,
+        "path": "evidence-management/external/c73a5dab6cae5210bb473dfe4b8031d10e7436014e304460db78d39d7c330001/reconciliation.json",
+        "root": "W",
+        "sha256": "c73a5dab6cae5210bb473dfe4b8031d10e7436014e304460db78d39d7c330001"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/result.xml",
+      "retained": {
+        "bytes": 2014468,
+        "path": "evidence-management/external/99a6a327f5707cceebeced63a4181e93bd095653586e27b213eca5afcdd6c209/result.xml",
+        "root": "W",
+        "sha256": "99a6a327f5707cceebeced63a4181e93bd095653586e27b213eca5afcdd6c209"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/start.json",
+      "retained": {
+        "bytes": 1428,
+        "path": "evidence-management/external/e5b4df311a7306f123b4d454b2d0585d7b7c6269b9ce89f5e61cb10f1a918709/start.json",
+        "root": "W",
+        "sha256": "e5b4df311a7306f123b4d454b2d0585d7b7c6269b9ce89f5e61cb10f1a918709"
+      }
+    },
+    {
+      "producing_path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/standing-01/t20_probe.py",
+      "retained": {
+        "bytes": 1313,
+        "path": "evidence-management/external/4b6f47ac42aea0a14a1b9df245da9f59374326a65592ffde1c95acd17f5d4a3a/t20_probe.py",
+        "root": "W",
+        "sha256": "4b6f47ac42aea0a14a1b9df245da9f59374326a65592ffde1c95acd17f5d4a3a"
+      }
+    }
+  ],
+  "named_inputs": [
+    {
+      "bytes": 348,
+      "path": "runs/bac-cpu-queue-cGbPDVUx/T20-standing-01.json",
+      "root": "R",
+      "sha256": "5b55ce9f29cd0fc3580cac118c49d04291705dc9f27fe4d4d474c46540102540"
+    },
+    {
+      "bytes": 0,
+      "path": "runs/bac-cpu-queue-cGbPDVUx/T20-standing-01.log",
+      "root": "R",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 20471,
+      "path": "evidence-management/external/12009f0d07ec3a2ab8c6d624cf17c122114c14b356c726bddd756e64f037767e/controller-start.json",
+      "root": "W",
+      "sha256": "12009f0d07ec3a2ab8c6d624cf17c122114c14b356c726bddd756e64f037767e"
+    },
+    {
+      "bytes": 1419,
+      "path": "evidence-management/external/1dca213435a162514ecaa98e32a45ba813a3b911c529f8a50655d36dc488dd10/end.json",
+      "root": "W",
+      "sha256": "1dca213435a162514ecaa98e32a45ba813a3b911c529f8a50655d36dc488dd10"
+    },
+    {
+      "bytes": 1313,
+      "path": "evidence-management/external/4b6f47ac42aea0a14a1b9df245da9f59374326a65592ffde1c95acd17f5d4a3a/t20_probe.py",
+      "root": "W",
+      "sha256": "4b6f47ac42aea0a14a1b9df245da9f59374326a65592ffde1c95acd17f5d4a3a"
+    },
+    {
+      "bytes": 20464,
+      "path": "evidence-management/external/51106124bcb047e838a2358c0813f1503fc4074a761ccc4245cb71b848cbc85c/gw3-start.json",
+      "root": "W",
+      "sha256": "51106124bcb047e838a2358c0813f1503fc4074a761ccc4245cb71b848cbc85c"
+    },
+    {
+      "bytes": 23025,
+      "path": "evidence-management/external/6d51216d694d9055818215669216f7d8b7cf06aeb204ba961c665b8cc514c051/gw1-end.json",
+      "root": "W",
+      "sha256": "6d51216d694d9055818215669216f7d8b7cf06aeb204ba961c665b8cc514c051"
+    },
+    {
+      "bytes": 20354,
+      "path": "evidence-management/external/885e0c4b4bbc279957b5c85e199435ad119949ef42639c697c4582ed8729cd48/pytest.log",
+      "root": "W",
+      "sha256": "885e0c4b4bbc279957b5c85e199435ad119949ef42639c697c4582ed8729cd48"
+    },
+    {
+      "bytes": 23134,
+      "path": "evidence-management/external/8bd048b1fffa6d124ede60e1ead862bf7ebf240de2f034b67c1da74bf78e7de3/gw3-end.json",
+      "root": "W",
+      "sha256": "8bd048b1fffa6d124ede60e1ead862bf7ebf240de2f034b67c1da74bf78e7de3"
+    },
+    {
+      "bytes": 2014468,
+      "path": "evidence-management/external/99a6a327f5707cceebeced63a4181e93bd095653586e27b213eca5afcdd6c209/result.xml",
+      "root": "W",
+      "sha256": "99a6a327f5707cceebeced63a4181e93bd095653586e27b213eca5afcdd6c209"
+    },
+    {
+      "bytes": 22797,
+      "path": "evidence-management/external/a8510024087ccaac15fb941dc7c8887c60740b8e022a9ed4df9698e633f58055/gw0-end.json",
+      "root": "W",
+      "sha256": "a8510024087ccaac15fb941dc7c8887c60740b8e022a9ed4df9698e633f58055"
+    },
+    {
+      "bytes": 20464,
+      "path": "evidence-management/external/c28ac6a916ed2843c870ae5e1d3a21b96df3d52a7d6eb27496e222f987d57a12/gw0-start.json",
+      "root": "W",
+      "sha256": "c28ac6a916ed2843c870ae5e1d3a21b96df3d52a7d6eb27496e222f987d57a12"
+    },
+    {
+      "bytes": 15898,
+      "path": "evidence-management/external/c73a5dab6cae5210bb473dfe4b8031d10e7436014e304460db78d39d7c330001/reconciliation.json",
+      "root": "W",
+      "sha256": "c73a5dab6cae5210bb473dfe4b8031d10e7436014e304460db78d39d7c330001"
+    },
+    {
+      "bytes": 22797,
+      "path": "evidence-management/external/cad6c69fe8a49c8aa778e003e9d3b013c858b5baba8373ce36ab02dcc31d819a/gw2-end.json",
+      "root": "W",
+      "sha256": "cad6c69fe8a49c8aa778e003e9d3b013c858b5baba8373ce36ab02dcc31d819a"
+    },
+    {
+      "bytes": 20471,
+      "path": "evidence-management/external/dcae2041c467418000303d00ce6bb9b1282c9aa6440312fd70cbfb6afc1d9bbf/controller-end.json",
+      "root": "W",
+      "sha256": "dcae2041c467418000303d00ce6bb9b1282c9aa6440312fd70cbfb6afc1d9bbf"
+    },
+    {
+      "bytes": 20464,
+      "path": "evidence-management/external/e0792a4ece3b3b1565577e683335aa044c2b127126dcfcdd555a72c913ef0e76/gw1-start.json",
+      "root": "W",
+      "sha256": "e0792a4ece3b3b1565577e683335aa044c2b127126dcfcdd555a72c913ef0e76"
+    },
+    {
+      "bytes": 1428,
+      "path": "evidence-management/external/e5b4df311a7306f123b4d454b2d0585d7b7c6269b9ce89f5e61cb10f1a918709/start.json",
+      "root": "W",
+      "sha256": "e5b4df311a7306f123b4d454b2d0585d7b7c6269b9ce89f5e61cb10f1a918709"
+    },
+    {
+      "bytes": 20464,
+      "path": "evidence-management/external/efc791b250d26f9a6e5c386dc87a22fdbff77f2f7804cad5317bf812c3cb7508/gw2-start.json",
+      "root": "W",
+      "sha256": "efc791b250d26f9a6e5c386dc87a22fdbff77f2f7804cad5317bf812c3cb7508"
+    }
+  ],
+  "scope": "Exact source four-worker standing-01 CPU suite; counts overlap."
+}

@@ -1,0 +1,11 @@
+from tests.test_townlet.regressions.bac import test_curriculum_events as t
+for steps in [(10,9,1),(10,10,1),(10,1,9),(10,1,8,1)]:
+ m=t.curriculum(dwell=10,mode='rate_limited',rate=0)
+ events=tuple(t.outcome(batch=b,steps=k) for b,k in enumerate(steps,1))
+ p=m.prepare_episode_outcomes(events);m.commit_prepared_episode_outcomes(p)
+ s=m.checkpoint_state()
+ r=t.curriculum(dwell=10,mode='rate_limited',rate=0)
+ r.load_state(s)
+ r.commit_episode_outcomes(tuple(reversed(events)))
+ t.assert_same(s,r.checkpoint_state())
+ print(steps,s['completion']['lanes'])

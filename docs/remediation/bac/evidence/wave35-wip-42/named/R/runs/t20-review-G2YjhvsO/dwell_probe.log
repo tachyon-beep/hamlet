@@ -1,0 +1,26 @@
+{
+  "authentic": {
+    "stage": 2,
+    "dwell": 1,
+    "episodes_at_stage": 1,
+    "difficulty": 0.25
+  },
+  "accepted": {
+    "stage": 2,
+    "dwell": 9,
+    "episodes_at_stage": 1,
+    "difficulty": 0.25
+  },
+  "next_authentic": {
+    "stage": 2,
+    "dwell": 2,
+    "episodes_at_stage": 2,
+    "difficulty": 0.25
+  },
+  "next_corrupt": {
+    "stage": 1,
+    "dwell": 0,
+    "episodes_at_stage": 0,
+    "difficulty": 0.0
+  }
+}

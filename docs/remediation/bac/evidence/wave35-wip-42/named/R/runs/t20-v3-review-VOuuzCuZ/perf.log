@@ -1,0 +1,4 @@
+journal events=129 payload_bytes=58475 restore_seconds=0.013279
+.journal events=1025 payload_bytes=466205 restore_seconds=0.148200
+.
+2 passed, 196 deselected in 1.32s

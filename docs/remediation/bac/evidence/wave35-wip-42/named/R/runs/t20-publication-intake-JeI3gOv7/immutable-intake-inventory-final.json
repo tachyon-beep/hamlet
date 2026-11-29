@@ -1,0 +1,2814 @@
+{
+  "application_review": {
+    "bytes": 18643,
+    "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/decision.json",
+    "sha256": "b4fb4c54fba190d72b0fc1652ee0a7c787d22f2e6314836476099f9b387e0c10"
+  },
+  "candidate_handoff": {
+    "bytes": 5063,
+    "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/T20-completion-journal-v3-final.md",
+    "sha256": "3e05731e88cacf82499a77319d43de14601f1af482f6c94c991bcd549e296753"
+  },
+  "candidate_sha": "3ba8558c13c0ea4ad7228ab12bd24bd4e37066b9",
+  "candidate_tree": "d22ba2801102ec1e84ef670af2776948f1b55a81",
+  "checker_manifest": {
+    "bytes": 333008,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/candidate.json",
+    "sha256": "c4c87807d3c787284c3a94284ae744ed4f88d98ededb4b83ab0fec4f753e340e"
+  },
+  "historical_holds": [
+    {
+      "candidate_manifest": {
+        "bytes": 333011,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/candidate.json",
+        "sha256": "11b89a1298c22f72c1b3e83894f6165380c057104ef8b963c661f714129b89d7"
+      },
+      "candidate_sha": "8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4",
+      "candidate_tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+      "decision": {
+        "bytes": 7565,
+        "path": "/home/john/hamlet/runs/t20-review-G2YjhvsO/decision.json",
+        "sha256": "4b2ec9e46d85c3ee9fb1523d11788f6a7be25564e89f634c7308fd5caa873710"
+      },
+      "disposition": "HOLD",
+      "inventory_group": "hold-1",
+      "owner_subject": {
+        "bytes": 12822,
+        "path": "/home/john/hamlet/runs/t20-owner-41JVPOqD/review-subject.json",
+        "sha256": "3e6d48ccabdd33a80cb088d662a83d4814fe88c734dc9cec9b89f59cdb1ee1c1"
+      }
+    },
+    {
+      "candidate_manifest": {
+        "bytes": 223937,
+        "path": "/home/john/hamlet/runs/t20-repair-AB6q7GY9/candidate-final.json",
+        "sha256": "5042f2bf83d05d61c457fd23ef2750476fa8cb6afd776028d77494105b758107"
+      },
+      "candidate_sha": "29b1a3552d2b8124d8753a75befb98975d2e3e4d",
+      "candidate_tree": "50cd569ca87cf5f72554f46da5e2273a1ca0bd32",
+      "decision": {
+        "bytes": 10054,
+        "path": "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/decision.json",
+        "sha256": "0d4079041e24a8eac06ceb3fb918e9bc9ffcfba838f49475796b5e9ceb0b966c"
+      },
+      "disposition": "HOLD",
+      "inventory_group": "hold-2",
+      "owner_subject": {
+        "bytes": 10816,
+        "path": "/home/john/hamlet/runs/t20-repair-AB6q7GY9/review-subject.json",
+        "sha256": "ad7a8a58700574a5fc2c033e843fb8d78878da6b3182bb38017e0b0f8d2b913e"
+      }
+    },
+    {
+      "candidate_manifest": {
+        "bytes": 223931,
+        "path": "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/candidate.json",
+        "sha256": "c39454292f63b6984c467888fcf2d644896a084d00a7f79b66be55dcbb8714be"
+      },
+      "candidate_sha": "94ec5c38a23a157f270e5e9b8330c60e06fa56d3",
+      "candidate_tree": "dc9da5ce23c0681c560aff9b08544717bfa99aeb",
+      "decision": {
+        "bytes": 10920,
+        "path": "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/decision.json",
+        "sha256": "a442879c122792af29431dded922ae2ae4068a80422afa731d79bb2c7eb5417b"
+      },
+      "disposition": "HOLD",
+      "inventory_group": "hold-3",
+      "owner_subject": {
+        "bytes": 9462,
+        "path": "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/review-subject.json",
+        "sha256": "70f77e0e2cd61830278462eb5cec71e319895d8a05f716023f63651baf16ed02"
+      }
+    }
+  ],
+  "inventory_groups": {
+    "accepted-package": [
+      "/home/john/hamlet/runs/t20-coherent-ygWqqUfV/root-application-adoption.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/T20-completion-journal-v3-final.md",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/baseline-growth-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/candidate-final.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/diagnostic-subject.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/native-supplier-red-01/result.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/ordinary-boundary.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/review-subject.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/run-journal-final.py",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source-guard-final.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/src/townlet/curriculum/adversarial.py",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/src/townlet/demo/runner.py",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/src/townlet/training/episode.py",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/tests/test_townlet/regressions/bac/test_curriculum_compiled_roster.py",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/tests/test_townlet/regressions/bac/test_curriculum_events.py",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/tests/test_townlet/regressions/bac/test_native_aux_state.py",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/tests/test_townlet/unit/curriculum/test_curriculums.py",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/black.log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/diff-check.log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/mypy.log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/ruff.log",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/decision.json",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/retreat_probe.py",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/stage_probe.py",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/decision.json",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/dwell_probe.py",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/review-subject.json",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/decision.json",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/positive.py",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/threshold.py",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/B06.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/B06.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/ack-run.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/ackordinary/ordinary-boundary.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/check.py",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/compiled.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/compiled.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/consumers.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/consumers.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/core.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/core.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/decision.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/dwell_probe.exit",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/dwell_probe.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/fault.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/fault.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/group.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/group.py",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/ordinary.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/ordinary.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/perf.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/positive.exit",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/positive.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/retreat_probe.exit",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/retreat_probe.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/review_ack.py",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/stage_probe.exit",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/stage_probe.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/threshold.exit",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/threshold.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/B06.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/B06.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/B06.xml",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ack-run.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ack-run.xml",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ack.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/check.py",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/compiled.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/compiled.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/compiled.xml",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/consumers.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/consumers.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/consumers.xml",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/core.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/core.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/core.xml",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/fault.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/fault.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/fault.xml",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary-boundary.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary.xml",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/candidate.json",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/curriculum/adversarial.py",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/demo/runner.py",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/training/episode.py",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/tests/test_townlet/regressions/bac/test_curriculum_events.py",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/tests/test_townlet/regressions/bac/test_native_aux_state.py"
+    ],
+    "collection-and-planning": [
+      "/home/john/hamlet/runs/bac-cpu-queue-cGbPDVUx/admission.json",
+      "/home/john/hamlet/runs/t20-coherent-ygWqqUfV/gates.py",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/baseline-growth-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/native-supplier-red-01/result.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/ordinary-boundary.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/black.log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/diff-check.log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/mypy.log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/ruff.log",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collect.py",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection-result.json",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ack/log",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ack/nodes.txt",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ack/run.json",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/b06/log",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/b06/nodes.txt",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/b06/run.json",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/compiled/log",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/compiled/nodes.txt",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/compiled/run.json",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/consumer/log",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/consumer/nodes.txt",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/consumer/run.json",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/core/log",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/core/nodes.txt",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/core/run.json",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/fault/log",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/fault/nodes.txt",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/fault/run.json",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ordinary/log",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ordinary/nodes.txt",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ordinary/run.json",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/exact-check-selection-final.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/review_ack.py",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/B06.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/B06.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/B06.xml",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ack-run.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ack-run.xml",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ack.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/compiled.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/compiled.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/compiled.xml",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/consumers.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/consumers.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/consumers.xml",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/core.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/core.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/core.xml",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/fault.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/fault.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/fault.xml",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary.json",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary.log",
+      "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary.xml"
+    ],
+    "contract-and-authority": [
+      "/home/john/hamlet/docs/remediation/bac/EVIDENCE-PROCESS.md",
+      "/home/john/hamlet/docs/remediation/bac/NO-COMPAT-EXECUTION-AMENDMENT.md",
+      "/home/john/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-T20.md",
+      "/home/john/hamlet/docs/remediation/bac/package-reviews/T19-qualification.md"
+    ],
+    "hold-1": [
+      "/home/john/hamlet/docs/remediation/bac/CURRENT-CURRICULUM-POLICY.md",
+      "/home/john/hamlet/docs/remediation/bac/NO-COMPAT-EXECUTION-AMENDMENT.md",
+      "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-01.json",
+      "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02.json",
+      "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02/qualification/wave13-r10-owned/owned-result.json",
+      "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02/qualification/wave13-r11-astra-independent/astra-independent-result.json",
+      "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02/qualification/wave13-r11-owned/owned-result.json",
+      "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02/wave13-preparation/T20-current-only-implementation.md",
+      "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02/wave13-preparation/T20-current-only-independent-review-r11.md",
+      "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02/wave13-preparation/T20-independent-review-r1.md",
+      "/home/john/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/B06.md",
+      "/home/john/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-T20.md",
+      "/home/john/hamlet/docs/remediation/bac/package-reviews/T19-qualification.md",
+      "/home/john/hamlet/docs/remediation/bac/plan-reviews/no-compat-round-02.md",
+      "/home/john/hamlet/runs/t20-baseline-9qjechcl/b06/controller-end.json",
+      "/home/john/hamlet/runs/t20-baseline-9qjechcl/b06/controller-start.json",
+      "/home/john/hamlet/runs/t20-baseline-9qjechcl/b06/end.json",
+      "/home/john/hamlet/runs/t20-baseline-9qjechcl/b06/pytest.log",
+      "/home/john/hamlet/runs/t20-baseline-9qjechcl/b06/result.xml",
+      "/home/john/hamlet/runs/t20-baseline-9qjechcl/b06/start.json",
+      "/home/john/hamlet/runs/t20-baseline-9qjechcl/core/controller-end.json",
+      "/home/john/hamlet/runs/t20-baseline-9qjechcl/core/controller-start.json",
+      "/home/john/hamlet/runs/t20-baseline-9qjechcl/core/end.json",
+      "/home/john/hamlet/runs/t20-baseline-9qjechcl/core/pytest.log",
+      "/home/john/hamlet/runs/t20-baseline-9qjechcl/core/result.xml",
+      "/home/john/hamlet/runs/t20-baseline-9qjechcl/core/start.json",
+      "/home/john/hamlet/runs/t20-owner-41JVPOqD/T20-completion-contract.md",
+      "/home/john/hamlet/runs/t20-owner-41JVPOqD/current-consumer-01/log",
+      "/home/john/hamlet/runs/t20-owner-41JVPOqD/current-consumer-01/result.xml",
+      "/home/john/hamlet/runs/t20-owner-41JVPOqD/current-consumer-02/log",
+      "/home/john/hamlet/runs/t20-owner-41JVPOqD/current-consumer-02/result.xml",
+      "/home/john/hamlet/runs/t20-owner-41JVPOqD/current-consumer-02/run.json",
+      "/home/john/hamlet/runs/t20-owner-41JVPOqD/fault-01/log",
+      "/home/john/hamlet/runs/t20-owner-41JVPOqD/fault-01/result.xml",
+      "/home/john/hamlet/runs/t20-owner-41JVPOqD/fault-01/run.json",
+      "/home/john/hamlet/runs/t20-owner-41JVPOqD/review-subject.json",
+      "/home/john/hamlet/runs/t20-owner-41JVPOqD/test_completion_publication.py",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/B06.json",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/B06.log",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/B06.xml",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/check.py",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/consumers.json",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/consumers.log",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/consumers.xml",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/core.json",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/core.log",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/core.xml",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/decision.json",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/dwell_probe.log",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/dwell_probe.py",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/fault.json",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/fault.log",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/fault.xml",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/candidate.json",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/curriculum/adversarial.py",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/curriculum/base.py",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/curriculum/static.py",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/training/episode.py",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/tests/test_townlet/regressions/bac/test_curriculum_events.py"
+    ],
+    "hold-2": [
+      "/home/john/hamlet/runs/t20-owner-41JVPOqD/review-subject.json",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/T20-dwell-repair.md",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/b06-02/log",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/b06-02/result.xml",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/b06-02/run.json",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/candidate-final.json",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/consumer-01/log",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/consumer-01/result.xml",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/consumer-01/run.json",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/consumer-02/log",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/consumer-02/result.xml",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/consumer-02/run.json",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/core-01/log",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/core-01/result.xml",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/core-01/run.json",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/core-02/log",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/core-02/result.xml",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/core-02/run.json",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/fault-02/log",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/fault-02/result.xml",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/fault-02/run.json",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/red-01/log",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/red-01/result.xml",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/red-02/log",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/red-02/result.xml",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/red-02/run.json",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/review-subject.json",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/run-repair-final.py",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source-final-guard.json",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/src/townlet/curriculum/adversarial.py",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/src/townlet/training/episode.py",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/tests/test_townlet/regressions/bac/test_curriculum_events.py",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/tests/test_townlet/regressions/bac/test_native_aux_state.py",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/tests/test_townlet/regressions/bac/test_parent_intrinsic_handoff.py",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/static-02/black.log",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/static-02/diff-check.log",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/static-02/ruff.log",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/B06.json",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/B06.log",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/B06.xml",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/check.py",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/consumers.json",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/consumers.log",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/consumers.xml",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/core.json",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/core.log",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/core.xml",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/count.log",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/count_probe.py",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/decision.json",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/fault.json",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/fault.log",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/fault.xml",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/original-witness.exit",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/original-witness.log",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/retreat.log",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/retreat_probe.py",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/semantic.log",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/semantic_probe.py",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/stage.log",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/stage_probe.py",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/underflow-control.log",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/decision.json",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/dwell_probe.py"
+    ],
+    "hold-3": [
+      "/home/john/hamlet/runs/t20-owner-41JVPOqD/review-subject.json",
+      "/home/john/hamlet/runs/t20-repair-AB6q7GY9/review-subject.json",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/count_probe.py",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/decision.json",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/retreat_probe.py",
+      "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/stage_probe.py",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/decision.json",
+      "/home/john/hamlet/runs/t20-review-G2YjhvsO/dwell_probe.py",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/T20-stage-reachability.md",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/b06-01/log",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/b06-01/result.xml",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/b06-01/run.json",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/candidate.json",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/checkout-green-01/log",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/checkout-green-01/result.xml",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/consumer-01/log",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/consumer-01/result.xml",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/consumer-01/run.json",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/core-01/log",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/core-01/result.xml",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/core-01/run.json",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/fault-01/log",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/fault-01/result.xml",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/fault-01/run.json",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/red-01/log",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/red-01/result.xml",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/red-02/log",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/red-02/result.xml",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/red-02/run.json",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/review-subject.json",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/run-stage-repair.py",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/source-guard.json",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/source/src/townlet/curriculum/adversarial.py",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/source/src/townlet/training/episode.py",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/source/tests/test_townlet/regressions/bac/test_curriculum_events.py",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/source/tests/test_townlet/regressions/bac/test_native_aux_state.py",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/static-01/black.log",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/static-01/diff-check.log",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/static-01/mypy.log",
+      "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/static-01/ruff.log",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/B06.json",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/B06.log",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/B06.xml",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/check.py",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/consumers.json",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/consumers.log",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/consumers.xml",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/core.json",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/core.log",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/core.xml",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/count_probe.exit",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/count_probe.log",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/decision.json",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/dwell_probe.exit",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/dwell_probe.log",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/fault.json",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/fault.log",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/fault.xml",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/positive.log",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/positive.py",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/retreat_probe.exit",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/retreat_probe.log",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/stage_probe.exit",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/stage_probe.log",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/threshold.log",
+      "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/threshold.py"
+    ],
+    "intake-tool-and-superseded-draft": [
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/exact-check-selection.json",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/immutable-intake-inventory.json",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/seal-intake-final.py",
+      "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/seal-intake.py"
+    ],
+    "queue-pending": [
+      "/home/john/hamlet/runs/bac-cpu-queue-cGbPDVUx/admission.json",
+      "/home/john/hamlet/runs/bac-cpu-queue-cGbPDVUx/run.py",
+      "/home/john/hamlet/runs/t20-coherent-ygWqqUfV/gates.py"
+    ],
+    "v3-diagnostic-attempts": [
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/T20-completion-journal-v3.md",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-01/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-01/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/baseline-growth-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/baseline-growth-01/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/baseline-growth-01/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/candidate.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/checkout-core-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/checkout-core-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/checkout-green-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/checkout-green-01/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/checkout.log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-01/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-01/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-01/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-01/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-01/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-01/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/diagnostic-subject.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-01/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-01/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/native-supplier-red-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/native-supplier-red-01/result.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/native-supplier-red-01/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/native-supplier-red-01/test_native_aux_state.py",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-01/ordinary-boundary.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-01/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-01/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-01/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-01/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/result.xml",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/run.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/run-journal-repair.py",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source-guard.json",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-01/black.log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-01/diff-check.log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-01/mypy.log",
+      "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-01/ruff.log"
+    ]
+  },
+  "logical_paths_verified": 350,
+  "numerical_interval": null,
+  "objects": {
+    "002d786c54da21ae0ad34bc310c8248bdc7cd03ebe23cb4d14140d825be14b0f:35860": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-01/result.xml"
+      ],
+      "bytes": 35860,
+      "sha256": "002d786c54da21ae0ad34bc310c8248bdc7cd03ebe23cb4d14140d825be14b0f"
+    },
+    "0069acae171c2469b7c51e81cd733b304a4d59133e2ca72c8c2885d8f7fbb5fc:777": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/dwell_probe.log"
+      ],
+      "bytes": 777,
+      "sha256": "0069acae171c2469b7c51e81cd733b304a4d59133e2ca72c8c2885d8f7fbb5fc"
+    },
+    "008e8dd40d3907cee32e653c3e35fee08cb7eece2e82cdd733309a287d7cde0e:3288": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/red-01/result.xml"
+      ],
+      "bytes": 3288,
+      "sha256": "008e8dd40d3907cee32e653c3e35fee08cb7eece2e82cdd733309a287d7cde0e"
+    },
+    "00b5d96971b2fb5c099f039264e9932343f9371ab91416eaff7d6eee61b305a6:193": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/source-guard.json"
+      ],
+      "bytes": 193,
+      "sha256": "00b5d96971b2fb5c099f039264e9932343f9371ab91416eaff7d6eee61b305a6"
+    },
+    "00e03d0f4ea5658b2b6774dd45dc1cd4fc500eb648a52b879468b28d92a61a2b:1596": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/consumer/run.json"
+      ],
+      "bytes": 1596,
+      "sha256": "00e03d0f4ea5658b2b6774dd45dc1cd4fc500eb648a52b879468b28d92a61a2b"
+    },
+    "02b5d5c6860e2cc5ca180d63d92f343d0b7f8fd690cf8afcf938f7b46af64dfb:1451": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ordinary/run.json"
+      ],
+      "bytes": 1451,
+      "sha256": "02b5d5c6860e2cc5ca180d63d92f343d0b7f8fd690cf8afcf938f7b46af64dfb"
+    },
+    "037f4fa353998909fe965db968bc95dd7e280de8b249a291c207c8b7f87db8eb:856": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/fault.json"
+      ],
+      "bytes": 856,
+      "sha256": "037f4fa353998909fe965db968bc95dd7e280de8b249a291c207c8b7f87db8eb"
+    },
+    "04cc578982f357d02c1cd79760e3d488801b5bd4e2db0a4cd1167977be109003:5695": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/result.xml"
+      ],
+      "bytes": 5695,
+      "sha256": "04cc578982f357d02c1cd79760e3d488801b5bd4e2db0a4cd1167977be109003"
+    },
+    "0588f2055277765bc55e41e2c200b46a94ae3d86b38cfbe7c046825755831ffa:1664": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/check.py"
+      ],
+      "bytes": 1664,
+      "sha256": "0588f2055277765bc55e41e2c200b46a94ae3d86b38cfbe7c046825755831ffa"
+    },
+    "062bca1e791666967403e8c5cb682674d6d3647f770fc9f7e1661a0f90738ba8:1251": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-01/log"
+      ],
+      "bytes": 1251,
+      "sha256": "062bca1e791666967403e8c5cb682674d6d3647f770fc9f7e1661a0f90738ba8"
+    },
+    "07104e330cf20597cf42cd8866ba4e721ad9c178fe033ae10f5482e0713ded32:1441": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/core/run.json"
+      ],
+      "bytes": 1441,
+      "sha256": "07104e330cf20597cf42cd8866ba4e721ad9c178fe033ae10f5482e0713ded32"
+    },
+    "07e75d8a342c82b807f114b315981517a5e466a2e341cc82892072beeff24300:976": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/B06.json"
+      ],
+      "bytes": 976,
+      "sha256": "07e75d8a342c82b807f114b315981517a5e466a2e341cc82892072beeff24300"
+    },
+    "09473592a91502b43b796e9c77286a25a897fb43ffe5a064f9fd09d033e12f24:574": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/fault.xml"
+      ],
+      "bytes": 574,
+      "sha256": "09473592a91502b43b796e9c77286a25a897fb43ffe5a064f9fd09d033e12f24"
+    },
+    "0ac812a2c246a1a3ebe7d53c1c7c5d6a7c506b6b2fbee5b379b5b5a5c5b7c498:369": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/fault.log"
+      ],
+      "bytes": 369,
+      "sha256": "0ac812a2c246a1a3ebe7d53c1c7c5d6a7c506b6b2fbee5b379b5b5a5c5b7c498"
+    },
+    "0b4f31c3e33f683ecc280ef926dd9cadaf124c185cc085cfeac65949c63349d5:1677": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/consumer-02/run.json"
+      ],
+      "bytes": 1677,
+      "sha256": "0b4f31c3e33f683ecc280ef926dd9cadaf124c185cc085cfeac65949c63349d5"
+    },
+    "0c1d5afa72ea9c9e428aa553667773432df45f9327d5719ff71031cdfa678b48:1091": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-01/log"
+      ],
+      "bytes": 1091,
+      "sha256": "0c1d5afa72ea9c9e428aa553667773432df45f9327d5719ff71031cdfa678b48"
+    },
+    "0d4079041e24a8eac06ceb3fb918e9bc9ffcfba838f49475796b5e9ceb0b966c:10054": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/decision.json"
+      ],
+      "bytes": 10054,
+      "sha256": "0d4079041e24a8eac06ceb3fb918e9bc9ffcfba838f49475796b5e9ceb0b966c"
+    },
+    "0d586563aafc6f964abbd4695e6b6217a44f1e4f3a96d6450b859eb72a798c13:317": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/result.xml"
+      ],
+      "bytes": 317,
+      "sha256": "0d586563aafc6f964abbd4695e6b6217a44f1e4f3a96d6450b859eb72a798c13"
+    },
+    "0dba9f0516e8418a8c382071cf712f3c65131c9e967be7acbf91d524776eb5a0:960": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/B06.json"
+      ],
+      "bytes": 960,
+      "sha256": "0dba9f0516e8418a8c382071cf712f3c65131c9e967be7acbf91d524776eb5a0"
+    },
+    "0f9092c53fcbc17c0b1452731d5bb6a06fe41a56ec3c61e53e9ef33011e4f3b1:134206": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/immutable-intake-inventory.json"
+      ],
+      "bytes": 134206,
+      "sha256": "0f9092c53fcbc17c0b1452731d5bb6a06fe41a56ec3c61e53e9ef33011e4f3b1"
+    },
+    "0fa8f08c9115729d3553b01c6653a598e73fd519f48e2da5d7f1971bca4ca709:866": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/fault.json"
+      ],
+      "bytes": 866,
+      "sha256": "0fa8f08c9115729d3553b01c6653a598e73fd519f48e2da5d7f1971bca4ca709"
+    },
+    "1190c135f0e37b5ca32132ba1663bc5d6888b726224b5dcc2e5c0322f569a875:168": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/group.log"
+      ],
+      "bytes": 168,
+      "sha256": "1190c135f0e37b5ca32132ba1663bc5d6888b726224b5dcc2e5c0322f569a875"
+    },
+    "11b89a1298c22f72c1b3e83894f6165380c057104ef8b963c661f714129b89d7:333011": {
+      "aliases": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/candidate.json"
+      ],
+      "bytes": 333011,
+      "sha256": "11b89a1298c22f72c1b3e83894f6165380c057104ef8b963c661f714129b89d7"
+    },
+    "120d885cb82065f677f8894844ac905d0435572d31e44ac9be85123e58bb7459:32122": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/core-02/result.xml"
+      ],
+      "bytes": 32122,
+      "sha256": "120d885cb82065f677f8894844ac905d0435572d31e44ac9be85123e58bb7459"
+    },
+    "1226ceb2d0614ec8e0234fabb87659498116739303f078089036bc3b0709fefd:34837": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/source/src/townlet/curriculum/adversarial.py"
+      ],
+      "bytes": 34837,
+      "sha256": "1226ceb2d0614ec8e0234fabb87659498116739303f078089036bc3b0709fefd"
+    },
+    "125e86fd3b14b505ef3b20d7b637110c1016809c3d17a0ec7ab55bae104ad518:873": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/fault.json"
+      ],
+      "bytes": 873,
+      "sha256": "125e86fd3b14b505ef3b20d7b637110c1016809c3d17a0ec7ab55bae104ad518"
+    },
+    "12f318fe39507b539441acb535b7633f5c4d2b9035f47c4554bceef25d9a2acf:1713": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/consumer-01/run.json"
+      ],
+      "bytes": 1713,
+      "sha256": "12f318fe39507b539441acb535b7633f5c4d2b9035f47c4554bceef25d9a2acf"
+    },
+    "12f3f2317d3fe9c23b71a3d5a8f08d6185841fade972f6c4a7f693017234215d:43136": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/source/tests/test_townlet/regressions/bac/test_curriculum_events.py"
+      ],
+      "bytes": 43136,
+      "sha256": "12f3f2317d3fe9c23b71a3d5a8f08d6185841fade972f6c4a7f693017234215d"
+    },
+    "1333eaf4d7f62cc590fdcab18dfb92d7192d44737e67b6a7ac7ab4b582defbcb:449": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/B06.log"
+      ],
+      "bytes": 449,
+      "sha256": "1333eaf4d7f62cc590fdcab18dfb92d7192d44737e67b6a7ac7ab4b582defbcb"
+    },
+    "141e5c760b87d781470c578ff1c1c32643c1c106a20b01b1d75b369e724d4810:1009": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/log"
+      ],
+      "bytes": 1009,
+      "sha256": "141e5c760b87d781470c578ff1c1c32643c1c106a20b01b1d75b369e724d4810"
+    },
+    "14ebf6f3c90b549dea23fc1ba82d70618243395b74f6199395e2694cfdf81e5a:872": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/fault.json"
+      ],
+      "bytes": 872,
+      "sha256": "14ebf6f3c90b549dea23fc1ba82d70618243395b74f6199395e2694cfdf81e5a"
+    },
+    "15add47bad471e83f6010b64b625565163cf0022ec6386a7d9a3dacf176c5720:4111": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/run-stage-repair.py"
+      ],
+      "bytes": 4111,
+      "sha256": "15add47bad471e83f6010b64b625565163cf0022ec6386a7d9a3dacf176c5720"
+    },
+    "1616ba8c526051a4f3b8593a5c86daf5d405d311aacf9f0c375bce1756ceae4f:7739": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/src/townlet/training/episode.py",
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/src/townlet/training/episode.py",
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/source/src/townlet/training/episode.py",
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/training/episode.py",
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/training/episode.py"
+      ],
+      "bytes": 7739,
+      "sha256": "1616ba8c526051a4f3b8593a5c86daf5d405d311aacf9f0c375bce1756ceae4f"
+    },
+    "18cbd440f0ff87ce4912c1da907c8c457dc0d570058f6a6aee26c3ad61bed29d:392": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/consumers.log"
+      ],
+      "bytes": 392,
+      "sha256": "18cbd440f0ff87ce4912c1da907c8c457dc0d570058f6a6aee26c3ad61bed29d"
+    },
+    "1a57d407526443fa300b0bb813344e6b80843520b02944c8daff1067077acfbc:39716": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/tests/test_townlet/unit/curriculum/test_curriculums.py"
+      ],
+      "bytes": 39716,
+      "sha256": "1a57d407526443fa300b0bb813344e6b80843520b02944c8daff1067077acfbc"
+    },
+    "1b48639a02146823ab499dcfe7c20c6fe6b6d66b0821c8dff6b6812c3121408c:1509": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-owner-41JVPOqD/current-consumer-02/run.json"
+      ],
+      "bytes": 1509,
+      "sha256": "1b48639a02146823ab499dcfe7c20c6fe6b6d66b0821c8dff6b6812c3121408c"
+    },
+    "1c16388a517d72ae4feeabd0283912616e24c3b3ede3a0ca2487fe0ea45dcc1b:429": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/dwell_probe.log"
+      ],
+      "bytes": 429,
+      "sha256": "1c16388a517d72ae4feeabd0283912616e24c3b3ede3a0ca2487fe0ea45dcc1b"
+    },
+    "1cc8f11998ca5150f4a5b1d6191b5e657cddc3beba45be82ea5ab0118e287f00:1449": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/semantic_probe.py"
+      ],
+      "bytes": 1449,
+      "sha256": "1cc8f11998ca5150f4a5b1d6191b5e657cddc3beba45be82ea5ab0118e287f00"
+    },
+    "1d8dcb762def1fcd111bc71ac6fa46cceac40c7d949e65e8bd724267774dddea:5695": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-01/result.xml"
+      ],
+      "bytes": 5695,
+      "sha256": "1d8dcb762def1fcd111bc71ac6fa46cceac40c7d949e65e8bd724267774dddea"
+    },
+    "1d93dd9e3a1da8c6f292236d7b0ceb3e5e45bc4cec194f4c953c3fe4e58270d9:8169": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/seal-intake.py"
+      ],
+      "bytes": 8169,
+      "sha256": "1d93dd9e3a1da8c6f292236d7b0ceb3e5e45bc4cec194f4c953c3fe4e58270d9"
+    },
+    "1e0e6941d3efa8902cec1462e53378716ad05a5f0415a657b9b53a261a9161b1:4283": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/T20-completion-journal-v3.md"
+      ],
+      "bytes": 4283,
+      "sha256": "1e0e6941d3efa8902cec1462e53378716ad05a5f0415a657b9b53a261a9161b1"
+    },
+    "1e5ba117159852dbcc4097ac13b5470d3f42712372d2aad5079597fc26d95b04:574": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/fault.xml"
+      ],
+      "bytes": 574,
+      "sha256": "1e5ba117159852dbcc4097ac13b5470d3f42712372d2aad5079597fc26d95b04"
+    },
+    "1e6a32283411eca8d5f634df75eb2ab2b8c0ef117d91876a7cc7b0949fe406b8:397": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/fault.log"
+      ],
+      "bytes": 397,
+      "sha256": "1e6a32283411eca8d5f634df75eb2ab2b8c0ef117d91876a7cc7b0949fe406b8"
+    },
+    "1e71da1853b10825bd85705cd0fbdbec010f79336e54c32f2095fad4c6347b2f:1009": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-01/log"
+      ],
+      "bytes": 1009,
+      "sha256": "1e71da1853b10825bd85705cd0fbdbec010f79336e54c32f2095fad4c6347b2f"
+    },
+    "1f7bb66d9d6ec2c3e8975f4c114a376d64093f41f2a2f987a74f803490f0a7ae:736": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/original-witness.log"
+      ],
+      "bytes": 736,
+      "sha256": "1f7bb66d9d6ec2c3e8975f4c114a376d64093f41f2a2f987a74f803490f0a7ae"
+    },
+    "201f550e1adc1dd37e9b1e513f6a14a984404e0c3b2138f31cb0e8e8a9104a5d:665": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/stage_probe.py"
+      ],
+      "bytes": 665,
+      "sha256": "201f550e1adc1dd37e9b1e513f6a14a984404e0c3b2138f31cb0e8e8a9104a5d"
+    },
+    "214239a19cbb008e016b7c4602ddf4404a159433c9a8505d5a7001ba8b9f3174:931": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02/qualification/wave13-r11-owned/owned-result.json"
+      ],
+      "bytes": 931,
+      "sha256": "214239a19cbb008e016b7c4602ddf4404a159433c9a8505d5a7001ba8b9f3174"
+    },
+    "22004663653cc6c91ae5c5e01afe69d1a4e682478ce6ba2fb5678c7b82949972:1491": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-01/log"
+      ],
+      "bytes": 1491,
+      "sha256": "22004663653cc6c91ae5c5e01afe69d1a4e682478ce6ba2fb5678c7b82949972"
+    },
+    "22768c4fc7450b230bfc0763dfa8c9fe35419851a60000bae7a04e1d22076dba:33692": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/core.xml"
+      ],
+      "bytes": 33692,
+      "sha256": "22768c4fc7450b230bfc0763dfa8c9fe35419851a60000bae7a04e1d22076dba"
+    },
+    "22cf0e1dfd1bc1463c015b7a4cf908173a07d16a028c94d3f784158a49d970b3:695": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-baseline-9qjechcl/core/start.json"
+      ],
+      "bytes": 695,
+      "sha256": "22cf0e1dfd1bc1463c015b7a4cf908173a07d16a028c94d3f784158a49d970b3"
+    },
+    "22ff977b07fa494a1f6b403b312af2c5f6e22780af472e6c132832213782cc59:3201": {
+      "aliases": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/curriculum/static.py"
+      ],
+      "bytes": 3201,
+      "sha256": "22ff977b07fa494a1f6b403b312af2c5f6e22780af472e6c132832213782cc59"
+    },
+    "246757207e7a9c572dee1eb2f30ed5545b9bcbce1f323806276875c25e1f64ab:876": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/core.json"
+      ],
+      "bytes": 876,
+      "sha256": "246757207e7a9c572dee1eb2f30ed5545b9bcbce1f323806276875c25e1f64ab"
+    },
+    "24f0b63e2c6d3d0f2c553eb1ca763400ca7f2b55a8bfa09ae7f7c1106fc7aa13:3288": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/red-02/result.xml"
+      ],
+      "bytes": 3288,
+      "sha256": "24f0b63e2c6d3d0f2c553eb1ca763400ca7f2b55a8bfa09ae7f7c1106fc7aa13"
+    },
+    "25369eabb8c122f861d58ddb255f81f4b9ee797f42f3882975bef953218258ed:56": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-01/black.log"
+      ],
+      "bytes": 56,
+      "sha256": "25369eabb8c122f861d58ddb255f81f4b9ee797f42f3882975bef953218258ed"
+    },
+    "25a3af4515f3dfcd58fd1efb29670654517d2b6f49383dcb7a00dea2e1b1383a:4097": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/run-repair-final.py"
+      ],
+      "bytes": 4097,
+      "sha256": "25a3af4515f3dfcd58fd1efb29670654517d2b6f49383dcb7a00dea2e1b1383a"
+    },
+    "26c2e644f0ae5d0608441a23fd611d3d588b8ba3edf8503002083d9a569f9697:2034": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-01/log"
+      ],
+      "bytes": 2034,
+      "sha256": "26c2e644f0ae5d0608441a23fd611d3d588b8ba3edf8503002083d9a569f9697"
+    },
+    "272c1b8fad7abfca14faa0f5a06350a4c214dc935357275e45824fb08401eecc:1649": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/check.py"
+      ],
+      "bytes": 1649,
+      "sha256": "272c1b8fad7abfca14faa0f5a06350a4c214dc935357275e45824fb08401eecc"
+    },
+    "276412c632dc0d9659311758c61b3f5a4ca403960d91268a1b430b0a79bc7e1e:555": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/positive.py"
+      ],
+      "bytes": 555,
+      "sha256": "276412c632dc0d9659311758c61b3f5a4ca403960d91268a1b430b0a79bc7e1e"
+    },
+    "28f76eada642ddc02e7187f5829adb3b01eb681fb221cad78b36f26fe1dd90d8:136": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ack/log"
+      ],
+      "bytes": 136,
+      "sha256": "28f76eada642ddc02e7187f5829adb3b01eb681fb221cad78b36f26fe1dd90d8"
+    },
+    "29a83eeec72ba73e4d7466d570d437958ec8eea1b46861152aed495fdd975a11:5899": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/red-02/log"
+      ],
+      "bytes": 5899,
+      "sha256": "29a83eeec72ba73e4d7466d570d437958ec8eea1b46861152aed495fdd975a11"
+    },
+    "2a2eeae26b0b9b3c9a9475ede1b673b6afca65e8003f6d2287b2eaf787429835:223817": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/candidate-final.json"
+      ],
+      "bytes": 223817,
+      "sha256": "2a2eeae26b0b9b3c9a9475ede1b673b6afca65e8003f6d2287b2eaf787429835"
+    },
+    "2a33daacf77c0e8823917a6e27cf3b3a1eb2bbd5a05e071a06010ada9405410d:33740": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/NO-COMPAT-EXECUTION-AMENDMENT.md"
+      ],
+      "bytes": 33740,
+      "sha256": "2a33daacf77c0e8823917a6e27cf3b3a1eb2bbd5a05e071a06010ada9405410d"
+    },
+    "2aac738cb9172738bfd184ab156c101119ad93d0ee3462cc03eb17f805eba458:4218": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/core-01/log"
+      ],
+      "bytes": 4218,
+      "sha256": "2aac738cb9172738bfd184ab156c101119ad93d0ee3462cc03eb17f805eba458"
+    },
+    "2abd77ce4b7a3516622126cc3a1d249be0082aae7bdb2069d7cf95a76771d3d4:820": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-baseline-9qjechcl/b06/start.json"
+      ],
+      "bytes": 820,
+      "sha256": "2abd77ce4b7a3516622126cc3a1d249be0082aae7bdb2069d7cf95a76771d3d4"
+    },
+    "2b4398192257b76a8db43061c6c3fa68b141b759ad2ad5d6c4a491a2c7f4698e:3553": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/consumer-02/result.xml"
+      ],
+      "bytes": 3553,
+      "sha256": "2b4398192257b76a8db43061c6c3fa68b141b759ad2ad5d6c4a491a2c7f4698e"
+    },
+    "2c6e003e8d916ca5352e27873b97d7a843acc61ed5e8d28ee13cb4255a433612:1381": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/run.json"
+      ],
+      "bytes": 1381,
+      "sha256": "2c6e003e8d916ca5352e27873b97d7a843acc61ed5e8d28ee13cb4255a433612"
+    },
+    "2c77e84e073328fb2661f3af60f2b3fea1910761ab77fe61866e75f9ca5523cd:696": {
+      "aliases": [
+        "/home/john/hamlet/runs/bac-cpu-queue-cGbPDVUx/admission.json"
+      ],
+      "bytes": 696,
+      "sha256": "2c77e84e073328fb2661f3af60f2b3fea1910761ab77fe61866e75f9ca5523cd"
+    },
+    "2e4fc6a9758ddff595c6b17598ea4c80de02b90a51cf0f1ca37330498f5b698f:953": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/consumers.json"
+      ],
+      "bytes": 953,
+      "sha256": "2e4fc6a9758ddff595c6b17598ea4c80de02b90a51cf0f1ca37330498f5b698f"
+    },
+    "30dd419e52c8935b1d057de6f0ed353ce5be499e10f6cf74be7a427932d919ae:558": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/core.log"
+      ],
+      "bytes": 558,
+      "sha256": "30dd419e52c8935b1d057de6f0ed353ce5be499e10f6cf74be7a427932d919ae"
+    },
+    "337583d35365c66a6f65ea98c542b85a19bc3f0d621473283b1a7b4f523c4d73:297": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/count.log",
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/count_probe.log"
+      ],
+      "bytes": 297,
+      "sha256": "337583d35365c66a6f65ea98c542b85a19bc3f0d621473283b1a7b4f523c4d73"
+    },
+    "3395dd3be3ff96def27162f4371eda2c06d04653e645c9345477a5983b8142d7:1606": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/fault-02/run.json"
+      ],
+      "bytes": 1606,
+      "sha256": "3395dd3be3ff96def27162f4371eda2c06d04653e645c9345477a5983b8142d7"
+    },
+    "351c93c883e5b3bbaacee3ae749af1f195d5091321df7e8e108a26017b7ec644:9923": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/b06/nodes.txt"
+      ],
+      "bytes": 9923,
+      "sha256": "351c93c883e5b3bbaacee3ae749af1f195d5091321df7e8e108a26017b7ec644"
+    },
+    "35ab5807819956448f437e3d3ff8d29cbae489b31da6f84e67a7b330bcfcfe83:14595": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/EVIDENCE-PROCESS.md"
+      ],
+      "bytes": 14595,
+      "sha256": "35ab5807819956448f437e3d3ff8d29cbae489b31da6f84e67a7b330bcfcfe83"
+    },
+    "39d0411045239b6e1affa7924619324dbaa37876bbb974d2488b3004c084bd06:977": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/B06.json"
+      ],
+      "bytes": 977,
+      "sha256": "39d0411045239b6e1affa7924619324dbaa37876bbb974d2488b3004c084bd06"
+    },
+    "3aadf563e5c94aac9841211f2fc6ce95b04378ba71b84e964974d1545ec20e43:35860": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/result.xml"
+      ],
+      "bytes": 35860,
+      "sha256": "3aadf563e5c94aac9841211f2fc6ce95b04378ba71b84e964974d1545ec20e43"
+    },
+    "3bbcd25a0260c0fd03c38da425686f07e28e3da9288d0a27e4d5fc42bd0bab0b:1018": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-owner-41JVPOqD/fault-01/log"
+      ],
+      "bytes": 1018,
+      "sha256": "3bbcd25a0260c0fd03c38da425686f07e28e3da9288d0a27e4d5fc42bd0bab0b"
+    },
+    "3bcce249a31c77f498e4400c61eaeb0093c570488e3d5c284db6b068a33e6b2a:3619": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/checkout.log"
+      ],
+      "bytes": 3619,
+      "sha256": "3bcce249a31c77f498e4400c61eaeb0093c570488e3d5c284db6b068a33e6b2a"
+    },
+    "3d8840c4c154bda4de62c9a6d8343a3722158241678bb88d6de00c0ea28f1c03:9584": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/tests/test_townlet/regressions/bac/test_native_aux_state.py"
+      ],
+      "bytes": 9584,
+      "sha256": "3d8840c4c154bda4de62c9a6d8343a3722158241678bb88d6de00c0ea28f1c03"
+    },
+    "3e05731e88cacf82499a77319d43de14601f1af482f6c94c991bcd549e296753:5063": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/T20-completion-journal-v3-final.md"
+      ],
+      "bytes": 5063,
+      "sha256": "3e05731e88cacf82499a77319d43de14601f1af482f6c94c991bcd549e296753"
+    },
+    "3e327290977718dfbc5159fe5d263a0c39c7758c3234458fd404069c8e9268d2:361": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary.xml"
+      ],
+      "bytes": 361,
+      "sha256": "3e327290977718dfbc5159fe5d263a0c39c7758c3234458fd404069c8e9268d2"
+    },
+    "3e5c8b16a07ab90f64492aef88b41cbb605bc199f1f325a59c24451837eefcdc:4350": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/compiled/log"
+      ],
+      "bytes": 4350,
+      "sha256": "3e5c8b16a07ab90f64492aef88b41cbb605bc199f1f325a59c24451837eefcdc"
+    },
+    "3e6d48ccabdd33a80cb088d662a83d4814fe88c734dc9cec9b89f59cdb1ee1c1:12822": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-owner-41JVPOqD/review-subject.json"
+      ],
+      "bytes": 12822,
+      "sha256": "3e6d48ccabdd33a80cb088d662a83d4814fe88c734dc9cec9b89f59cdb1ee1c1"
+    },
+    "3f86ddc511f91b50dc78dc30dd44efcd99cf871da80760e25ea1e8049a26c535:547": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/threshold.log"
+      ],
+      "bytes": 547,
+      "sha256": "3f86ddc511f91b50dc78dc30dd44efcd99cf871da80760e25ea1e8049a26c535"
+    },
+    "4108683f86f43969a3647f189ba09a7d115e908cd1eccf969c9a529e8c3a0f35:1439": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-owner-41JVPOqD/fault-01/run.json"
+      ],
+      "bytes": 1439,
+      "sha256": "4108683f86f43969a3647f189ba09a7d115e908cd1eccf969c9a529e8c3a0f35"
+    },
+    "41341cb20fa2dbb3279bdcf1943f93582ee914b44808b1b5a7c1d19d123bea90:1224": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/core-02/log"
+      ],
+      "bytes": 1224,
+      "sha256": "41341cb20fa2dbb3279bdcf1943f93582ee914b44808b1b5a7c1d19d123bea90"
+    },
+    "41c308e5e4c9a09166fa3a6a6b23f44aceb7c3ad0545537afc5a7128eaaaad93:1677": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/consumer-01/run.json"
+      ],
+      "bytes": 1677,
+      "sha256": "41c308e5e4c9a09166fa3a6a6b23f44aceb7c3ad0545537afc5a7128eaaaad93"
+    },
+    "428e4faf1864ef5108de6a20e0cdb7bcd5c25da5d78152a7b380cc3497741e47:1480": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/red-02/run.json"
+      ],
+      "bytes": 1480,
+      "sha256": "428e4faf1864ef5108de6a20e0cdb7bcd5c25da5d78152a7b380cc3497741e47"
+    },
+    "428e63d77a6e13cb68d9bf887f2c57ef81c028dc3e9d878ed36a3b54aab5d32f:1465": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/fault/run.json"
+      ],
+      "bytes": 1465,
+      "sha256": "428e63d77a6e13cb68d9bf887f2c57ef81c028dc3e9d878ed36a3b54aab5d32f"
+    },
+    "43156a467298b5764c70cb35b00fb23d819c1d570b439df79b6d68e9f88c4b67:4184": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/red-01/log"
+      ],
+      "bytes": 4184,
+      "sha256": "43156a467298b5764c70cb35b00fb23d819c1d570b439df79b6d68e9f88c4b67"
+    },
+    "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865:2": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/original-witness.exit",
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/dwell_probe.exit",
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/retreat_probe.exit",
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/stage_probe.exit",
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/dwell_probe.exit",
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/retreat_probe.exit",
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/stage_probe.exit",
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/threshold.exit"
+      ],
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "435f50804b021b5c4831a9a96ca793a00bbb17b630d398e8f0b1e4a4ff7da4bd:1302": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/b06-02/log"
+      ],
+      "bytes": 1302,
+      "sha256": "435f50804b021b5c4831a9a96ca793a00bbb17b630d398e8f0b1e4a4ff7da4bd"
+    },
+    "43bb267af3392a31af4e818445fd9bafad16cdba72c467e085e12ea27934779e:1007": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-01/log"
+      ],
+      "bytes": 1007,
+      "sha256": "43bb267af3392a31af4e818445fd9bafad16cdba72c467e085e12ea27934779e"
+    },
+    "459d456ca6c760385ef37c77e3117a3d3f57bcbdcf20f4b33d925411670980c2:1763": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-01/run.json"
+      ],
+      "bytes": 1763,
+      "sha256": "459d456ca6c760385ef37c77e3117a3d3f57bcbdcf20f4b33d925411670980c2"
+    },
+    "45a468fa6205768496f23f1716ebb7575e9b723449d2099b88bf2afef60b721f:56": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/static-02/black.log",
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/static-01/black.log"
+      ],
+      "bytes": 56,
+      "sha256": "45a468fa6205768496f23f1716ebb7575e9b723449d2099b88bf2afef60b721f"
+    },
+    "4777ee7f03241b7bb607945b0d67355ed7c4339b43efa333383e591d6046ecce:1320": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/b06-01/log"
+      ],
+      "bytes": 1320,
+      "sha256": "4777ee7f03241b7bb607945b0d67355ed7c4339b43efa333383e591d6046ecce"
+    },
+    "4aa9a2c4dbb2995b3726457fe87976d0e9a3a3cca27fe9de531ec933f3c0d33e:35404": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/checkout-core-02/result.xml"
+      ],
+      "bytes": 35404,
+      "sha256": "4aa9a2c4dbb2995b3726457fe87976d0e9a3a3cca27fe9de531ec933f3c0d33e"
+    },
+    "4b2ec9e46d85c3ee9fb1523d11788f6a7be25564e89f634c7308fd5caa873710:7565": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/decision.json"
+      ],
+      "bytes": 7565,
+      "sha256": "4b2ec9e46d85c3ee9fb1523d11788f6a7be25564e89f634c7308fd5caa873710"
+    },
+    "4b799619b84e08ebebacabfd408262d88804883cd059008a8c6afc88e7b137a3:27699": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/core/nodes.txt"
+      ],
+      "bytes": 27699,
+      "sha256": "4b799619b84e08ebebacabfd408262d88804883cd059008a8c6afc88e7b137a3"
+    },
+    "4bd44f9317c81dd108fcfa2734037ec9256ac7fb856ebf76c6815fcc8932fe82:889": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/compiled.json"
+      ],
+      "bytes": 889,
+      "sha256": "4bd44f9317c81dd108fcfa2734037ec9256ac7fb856ebf76c6815fcc8932fe82"
+    },
+    "4bd660d00d2d968e7d11d97a339673ea50af3fe193b20fea096ce119ef7e4f3b:530": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/core.log"
+      ],
+      "bytes": 530,
+      "sha256": "4bd660d00d2d968e7d11d97a339673ea50af3fe193b20fea096ce119ef7e4f3b"
+    },
+    "4bf91f47a96412905dfb82a77157393bdb0ce85852e046ae6039d51a1383ce83:1763": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/run.json"
+      ],
+      "bytes": 1763,
+      "sha256": "4bf91f47a96412905dfb82a77157393bdb0ce85852e046ae6039d51a1383ce83"
+    },
+    "4d3ebac525fd14a2c222eafc662b1eb7c62b8af620e3da98169afc2237070a61:3383": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-owner-41JVPOqD/current-consumer-02/result.xml"
+      ],
+      "bytes": 3383,
+      "sha256": "4d3ebac525fd14a2c222eafc662b1eb7c62b8af620e3da98169afc2237070a61"
+    },
+    "4d7b717ddd2e28c49308e607db37074aa685a0e78549c41e3c80592445abfd30:1754": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/b06-01/run.json"
+      ],
+      "bytes": 1754,
+      "sha256": "4d7b717ddd2e28c49308e607db37074aa685a0e78549c41e3c80592445abfd30"
+    },
+    "4d8bf54ec402a58106c9c283390f7a585cb0cce3644fea6fcac1b3458bc7561e:40486": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/tests/test_townlet/regressions/bac/test_curriculum_events.py"
+      ],
+      "bytes": 40486,
+      "sha256": "4d8bf54ec402a58106c9c283390f7a585cb0cce3644fea6fcac1b3458bc7561e"
+    },
+    "4d8d592873fb4045d740b0453bfcda9a4b72078d2f6e13070c7e9e66719c7872:10799": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/diagnostic-subject.json"
+      ],
+      "bytes": 10799,
+      "sha256": "4d8d592873fb4045d740b0453bfcda9a4b72078d2f6e13070c7e9e66719c7872"
+    },
+    "4da8b9c94f4af7e25bd55dda0304d6396f05ffdb87a404e9cc60651646abfaa1:3501": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/consumer/log"
+      ],
+      "bytes": 3501,
+      "sha256": "4da8b9c94f4af7e25bd55dda0304d6396f05ffdb87a404e9cc60651646abfaa1"
+    },
+    "4e19675280da7c63cfbe5927d2c0c0f478943426d6d8d79f76cfb3e7c9793770:34931": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/core-01/result.xml"
+      ],
+      "bytes": 34931,
+      "sha256": "4e19675280da7c63cfbe5927d2c0c0f478943426d6d8d79f76cfb3e7c9793770"
+    },
+    "4e1f6630bf314adac4888a06b8fbb796d8009ac97df8957409227503081d6035:472": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-01/result.xml"
+      ],
+      "bytes": 472,
+      "sha256": "4e1f6630bf314adac4888a06b8fbb796d8009ac97df8957409227503081d6035"
+    },
+    "4ed46ee879e3cbb182821b09eff4f3762975e1e559f98f82c2f5909b01fd24a5:7669": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-owner-41JVPOqD/T20-completion-contract.md"
+      ],
+      "bytes": 7669,
+      "sha256": "4ed46ee879e3cbb182821b09eff4f3762975e1e559f98f82c2f5909b01fd24a5"
+    },
+    "5011972500848d360e1376fce1c156d5ef59584d1fd458682e7c7d98c4912e98:2391": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary-boundary.json"
+      ],
+      "bytes": 2391,
+      "sha256": "5011972500848d360e1376fce1c156d5ef59584d1fd458682e7c7d98c4912e98"
+    },
+    "5033ff7f1599fd4896770a3a3182ef085f81001590a2ac4f9ebba909d2d2c0f5:7262": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/plan-reviews/no-compat-round-02.md"
+      ],
+      "bytes": 7262,
+      "sha256": "5033ff7f1599fd4896770a3a3182ef085f81001590a2ac4f9ebba909d2d2c0f5"
+    },
+    "5042f2bf83d05d61c457fd23ef2750476fa8cb6afd776028d77494105b758107:223937": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/candidate-final.json"
+      ],
+      "bytes": 223937,
+      "sha256": "5042f2bf83d05d61c457fd23ef2750476fa8cb6afd776028d77494105b758107"
+    },
+    "504f1f6e28e991f28721d53c5f4cebff283b0134fedd5da1c5f74a819784436c:472": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/result.xml"
+      ],
+      "bytes": 472,
+      "sha256": "504f1f6e28e991f28721d53c5f4cebff283b0134fedd5da1c5f74a819784436c"
+    },
+    "5189038b699f5ef697eebb30f32a9cf1f0c0682448de72d19cc28a7189e76015:32950": {
+      "aliases": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/curriculum/adversarial.py"
+      ],
+      "bytes": 32950,
+      "sha256": "5189038b699f5ef697eebb30f32a9cf1f0c0682448de72d19cc28a7189e76015"
+    },
+    "51923152f843200e7ed215c51a968ee52d89f7d5376e4fdff5645008b2af4d6b:560": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/retreat_probe.py"
+      ],
+      "bytes": 560,
+      "sha256": "51923152f843200e7ed215c51a968ee52d89f7d5376e4fdff5645008b2af4d6b"
+    },
+    "51ff0d2f0d3a5d61edec31785532ea0d570f8c348d58b15b94ff9c2ca6e926a4:4": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/underflow-control.log"
+      ],
+      "bytes": 4,
+      "sha256": "51ff0d2f0d3a5d61edec31785532ea0d570f8c348d58b15b94ff9c2ca6e926a4"
+    },
+    "537bf2aa7060a8b6084d798c24fbb897cd2844ca7d1cbfa7e8517106933c05ac:13011": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-baseline-9qjechcl/b06/result.xml"
+      ],
+      "bytes": 13011,
+      "sha256": "537bf2aa7060a8b6084d798c24fbb897cd2844ca7d1cbfa7e8517106933c05ac"
+    },
+    "5458a52247e65fda913bc51117ee2132404a00128652ffad290d10623605e552:20442": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-baseline-9qjechcl/core/controller-end.json"
+      ],
+      "bytes": 20442,
+      "sha256": "5458a52247e65fda913bc51117ee2132404a00128652ffad290d10623605e552"
+    },
+    "54ffacd4b20702a13b9579eb1664d9e5542a38a07c4a15d8d9f3444f37746300:993": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/B06.json"
+      ],
+      "bytes": 993,
+      "sha256": "54ffacd4b20702a13b9579eb1664d9e5542a38a07c4a15d8d9f3444f37746300"
+    },
+    "5501d5152b26d6135cc92351863dc73641f555bb1f381ebe3e72a81f7da749a4:472": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/fault-01/result.xml"
+      ],
+      "bytes": 472,
+      "sha256": "5501d5152b26d6135cc92351863dc73641f555bb1f381ebe3e72a81f7da749a4"
+    },
+    "5561b6a28c87244be1ca88a3331420663a38b753d37faed3609705129c1006c3:20337": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-T20.md"
+      ],
+      "bytes": 20337,
+      "sha256": "5561b6a28c87244be1ca88a3331420663a38b753d37faed3609705129c1006c3"
+    },
+    "57690367901520fffa55e14f6f9c040f655e76c6625267ef26852f821cdd460f:4443": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/run-journal-repair.py"
+      ],
+      "bytes": 4443,
+      "sha256": "57690367901520fffa55e14f6f9c040f655e76c6625267ef26852f821cdd460f"
+    },
+    "57750efea277a256969851ba8413eb17aa5d8810f02b673d6f02639838807ffd:39204": {
+      "aliases": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/tests/test_townlet/regressions/bac/test_curriculum_events.py"
+      ],
+      "bytes": 39204,
+      "sha256": "57750efea277a256969851ba8413eb17aa5d8810f02b673d6f02639838807ffd"
+    },
+    "578ffd6a3d766c38a9ac94bb2b202d76399f42b951a2220b8d2b7b2b78745000:402": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/compiled.log"
+      ],
+      "bytes": 402,
+      "sha256": "578ffd6a3d766c38a9ac94bb2b202d76399f42b951a2220b8d2b7b2b78745000"
+    },
+    "57a5f511c2e6c6f8f24d3237c54e7e07dcb42305df7cafcc3857bd7ce19df5d0:1091": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/log"
+      ],
+      "bytes": 1091,
+      "sha256": "57a5f511c2e6c6f8f24d3237c54e7e07dcb42305df7cafcc3857bd7ce19df5d0"
+    },
+    "58692a47a612b66525fb9da789185d6dc2293f5db32e77130077e18b9db87781:5007": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/native-supplier-red-01/log"
+      ],
+      "bytes": 5007,
+      "sha256": "58692a47a612b66525fb9da789185d6dc2293f5db32e77130077e18b9db87781"
+    },
+    "593706a9d70676674662faf40872c04fccdc6678036681283c91bd22b84b5768:391": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/fault.log"
+      ],
+      "bytes": 391,
+      "sha256": "593706a9d70676674662faf40872c04fccdc6678036681283c91bd22b84b5768"
+    },
+    "598d67264b0a04f45b7940fa5a9bacacc07796ede53a756fe96d3f49036c7012:18211": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/checkout-green-01/log"
+      ],
+      "bytes": 18211,
+      "sha256": "598d67264b0a04f45b7940fa5a9bacacc07796ede53a756fe96d3f49036c7012"
+    },
+    "5b8472628801b54e10e074112412c45b8410fbc235c122b2c9782f87abc84f29:33096": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/src/townlet/curriculum/adversarial.py"
+      ],
+      "bytes": 33096,
+      "sha256": "5b8472628801b54e10e074112412c45b8410fbc235c122b2c9782f87abc84f29"
+    },
+    "5b97950d3b2a182f3086bbd6e4de35d1b612097569ea7acbf90aaef83934574b:255": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/fault/nodes.txt"
+      ],
+      "bytes": 255,
+      "sha256": "5b97950d3b2a182f3086bbd6e4de35d1b612097569ea7acbf90aaef83934574b"
+    },
+    "5c18b851a01cfb6ded80f6b4109cb5b67f0068bbd8fdcffbe54140e06e951fd6:1755": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-01/run.json"
+      ],
+      "bytes": 1755,
+      "sha256": "5c18b851a01cfb6ded80f6b4109cb5b67f0068bbd8fdcffbe54140e06e951fd6"
+    },
+    "5c26556a73b454a66ee70a9266a15bb680f51a856d9c572efccaff60ba86b4a3:1081": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/native-supplier-red-01/result.json"
+      ],
+      "bytes": 1081,
+      "sha256": "5c26556a73b454a66ee70a9266a15bb680f51a856d9c572efccaff60ba86b4a3"
+    },
+    "5d070725069c507c9fe758ff772dc316bb8e85e4b26e56fee548b481895b291f:1732": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/semantic.log"
+      ],
+      "bytes": 1732,
+      "sha256": "5d070725069c507c9fe758ff772dc316bb8e85e4b26e56fee548b481895b291f"
+    },
+    "5d4b6d285b77932e3d08212c3b4974d0a803f98ec60408ac6ccf6a063fa6c19e:42": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/static-01/mypy.log"
+      ],
+      "bytes": 42,
+      "sha256": "5d4b6d285b77932e3d08212c3b4974d0a803f98ec60408ac6ccf6a063fa6c19e"
+    },
+    "5d70b615fe066ce1a36b346e0c57760bb2c7226e499bf694699aca4731caaf6b:1829": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-01/run.json"
+      ],
+      "bytes": 1829,
+      "sha256": "5d70b615fe066ce1a36b346e0c57760bb2c7226e499bf694699aca4731caaf6b"
+    },
+    "5e45894c1dd782bb059df3279ea2a9b609c565b31102e38b87fc7dc00f280e3e:32327": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02/wave13-preparation/T20-current-only-implementation.md"
+      ],
+      "bytes": 32327,
+      "sha256": "5e45894c1dd782bb059df3279ea2a9b609c565b31102e38b87fc7dc00f280e3e"
+    },
+    "60e691b199806537cf7939a6554f6476384755aaf324e2dd31ed5148c0b1a924:2391": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/ackordinary/ordinary-boundary.json"
+      ],
+      "bytes": 2391,
+      "sha256": "60e691b199806537cf7939a6554f6476384755aaf324e2dd31ed5148c0b1a924"
+    },
+    "617f1803861913bd1e35bbd562b9058e74ec1dd054f7d12737e386c9f75037a6:5073": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/red-01/result.xml"
+      ],
+      "bytes": 5073,
+      "sha256": "617f1803861913bd1e35bbd562b9058e74ec1dd054f7d12737e386c9f75037a6"
+    },
+    "620c141a59666872cfae07d6497361ba637d0e006ff5bf2188d626f9f9ff7c27:13011": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/b06-02/result.xml"
+      ],
+      "bytes": 13011,
+      "sha256": "620c141a59666872cfae07d6497361ba637d0e006ff5bf2188d626f9f9ff7c27"
+    },
+    "623f4572659be20dbb8ea48947c2d5b42e63cc8c25bd3276f614e921830dfdb6:1190": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-owner-41JVPOqD/current-consumer-02/log"
+      ],
+      "bytes": 1190,
+      "sha256": "623f4572659be20dbb8ea48947c2d5b42e63cc8c25bd3276f614e921830dfdb6"
+    },
+    "6283baaf67c5d6acb9dac87f5d470b0aab158d0ec7665ed72f4ea1d7652a4c7c:1752": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-01/run.json"
+      ],
+      "bytes": 1752,
+      "sha256": "6283baaf67c5d6acb9dac87f5d470b0aab158d0ec7665ed72f4ea1d7652a4c7c"
+    },
+    "63bfd06c3793be053f452919da341207ef506584bd9806fa205a5e1f5cf1e544:1691": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/b06/run.json"
+      ],
+      "bytes": 1691,
+      "sha256": "63bfd06c3793be053f452919da341207ef506584bd9806fa205a5e1f5cf1e544"
+    },
+    "63dae83ec2c2fc6934655bb0ece4b05f1aa24886b8092714b20df6b793b9df4e:132996": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02.json"
+      ],
+      "bytes": 132996,
+      "sha256": "63dae83ec2c2fc6934655bb0ece4b05f1aa24886b8092714b20df6b793b9df4e"
+    },
+    "643ca460c76caade3d60a25b6076bbd8d3394061a2729186cf9e113524a3d9d5:295": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ack-run.log"
+      ],
+      "bytes": 295,
+      "sha256": "643ca460c76caade3d60a25b6076bbd8d3394061a2729186cf9e113524a3d9d5"
+    },
+    "67c6b598e92fd267abcd1fc36001d69c00e1c0d77b099ca7e459b4960a14f5e3:907": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/stage_probe.log"
+      ],
+      "bytes": 907,
+      "sha256": "67c6b598e92fd267abcd1fc36001d69c00e1c0d77b099ca7e459b4960a14f5e3"
+    },
+    "69802cf747de8c95fc8f2a6f99e8dd5db5e44aaa356d78dbe691283eb04cd9f1:1104": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/B06.log",
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/compiled.log",
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/consumers.log",
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/core.log",
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/fault.log",
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/ordinary.log"
+      ],
+      "bytes": 1104,
+      "sha256": "69802cf747de8c95fc8f2a6f99e8dd5db5e44aaa356d78dbe691283eb04cd9f1"
+    },
+    "6a569734a347a4b7f107b409e178ce0dd294a2dfb0ca90ad6e2dda5b28291ef3:3758": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collect.py"
+      ],
+      "bytes": 3758,
+      "sha256": "6a569734a347a4b7f107b409e178ce0dd294a2dfb0ca90ad6e2dda5b28291ef3"
+    },
+    "6a70cae57393e33ae2251d772813d155b77da2b159ecbd0670f4fae058aefb7c:526": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/dwell_probe.log"
+      ],
+      "bytes": 526,
+      "sha256": "6a70cae57393e33ae2251d772813d155b77da2b159ecbd0670f4fae058aefb7c"
+    },
+    "6a8219dbbe41e5c5b21ad63cd7a16584fefc5aa5ed02241f5cfa1d7736ee9ba2:472": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-owner-41JVPOqD/fault-01/result.xml"
+      ],
+      "bytes": 472,
+      "sha256": "6a8219dbbe41e5c5b21ad63cd7a16584fefc5aa5ed02241f5cfa1d7736ee9ba2"
+    },
+    "6a834de28decb89e5ad4d311f14e1c7ff13c999b86e1bcfb6474738639be62be:1251": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/log"
+      ],
+      "bytes": 1251,
+      "sha256": "6a834de28decb89e5ad4d311f14e1c7ff13c999b86e1bcfb6474738639be62be"
+    },
+    "6aef928d8435f1422474e3c943b5694af2e7366f09dcdd854f9c15ffbff994fe:3553": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/consumer-01/result.xml"
+      ],
+      "bytes": 3553,
+      "sha256": "6aef928d8435f1422474e3c943b5694af2e7366f09dcdd854f9c15ffbff994fe"
+    },
+    "6ce855f42645310877f0038c21d2f52536737bce95860935093479bd12b31ed2:2572": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/T20-stage-reachability.md"
+      ],
+      "bytes": 2572,
+      "sha256": "6ce855f42645310877f0038c21d2f52536737bce95860935093479bd12b31ed2"
+    },
+    "6d23d5f5a0b903c4d61a42f67df66fd2ddf2551789832f72212f4b6b4a4df26f:853": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/core.json"
+      ],
+      "bytes": 853,
+      "sha256": "6d23d5f5a0b903c4d61a42f67df66fd2ddf2551789832f72212f4b6b4a4df26f"
+    },
+    "6dd371604b6483e014191bdb6286291b4939f069a991dabd14b07d10e78e606a:574": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/fault.xml"
+      ],
+      "bytes": 574,
+      "sha256": "6dd371604b6483e014191bdb6286291b4939f069a991dabd14b07d10e78e606a"
+    },
+    "70f77e0e2cd61830278462eb5cec71e319895d8a05f716023f63651baf16ed02:9462": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/review-subject.json"
+      ],
+      "bytes": 9462,
+      "sha256": "70f77e0e2cd61830278462eb5cec71e319895d8a05f716023f63651baf16ed02"
+    },
+    "71799b9d0d1d5a09ae5b75279ac0b108fc78357466ec8036435e1d2977250dbd:33692": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/core-01/result.xml"
+      ],
+      "bytes": 33692,
+      "sha256": "71799b9d0d1d5a09ae5b75279ac0b108fc78357466ec8036435e1d2977250dbd"
+    },
+    "737c867ace5a41831297cbac91229bd9a105a07e6b3b7aa093c314398e2adcb3:1865": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/run.json"
+      ],
+      "bytes": 1865,
+      "sha256": "737c867ace5a41831297cbac91229bd9a105a07e6b3b7aa093c314398e2adcb3"
+    },
+    "73db4b5ffb3303ae90eb93d774822efb42a0700a1f0e4c1f669f65ab7388ccc5:9964": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/CURRENT-CURRICULUM-POLICY.md"
+      ],
+      "bytes": 9964,
+      "sha256": "73db4b5ffb3303ae90eb93d774822efb42a0700a1f0e4c1f669f65ab7388ccc5"
+    },
+    "75b29a4f9eeaa225ffc4bcbe40aaed6bda9791734a10fb0269bc6cb8a6b60581:20442": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-baseline-9qjechcl/b06/controller-start.json"
+      ],
+      "bytes": 20442,
+      "sha256": "75b29a4f9eeaa225ffc4bcbe40aaed6bda9791734a10fb0269bc6cb8a6b60581"
+    },
+    "7657c5ec367da2c8d4deead1b5f1f8eca9c1b89120ad13df7f855ca4005696b6:56": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/black.log"
+      ],
+      "bytes": 56,
+      "sha256": "7657c5ec367da2c8d4deead1b5f1f8eca9c1b89120ad13df7f855ca4005696b6"
+    },
+    "76937bb38c4f884d33511426324f91effa91ec756d69de21e06ea10314a9eaf8:889": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/fault.json"
+      ],
+      "bytes": 889,
+      "sha256": "76937bb38c4f884d33511426324f91effa91ec756d69de21e06ea10314a9eaf8"
+    },
+    "76be366c32c4ab264532be3b0782d1987d52c40acc4cd531759767e7dc34dd7e:1245": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/consumer-01/log"
+      ],
+      "bytes": 1245,
+      "sha256": "76be366c32c4ab264532be3b0782d1987d52c40acc4cd531759767e7dc34dd7e"
+    },
+    "7794964a07e1474de88aed0984424cde9b0e852b32ca73ba47253370a4a78df3:224044": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/candidate.json"
+      ],
+      "bytes": 224044,
+      "sha256": "7794964a07e1474de88aed0984424cde9b0e852b32ca73ba47253370a4a78df3"
+    },
+    "77c76ff80875846bbbe92c1393030260593d44bc630b8ad658fd46bf8e95d9b6:873": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/compiled.json"
+      ],
+      "bytes": 873,
+      "sha256": "77c76ff80875846bbbe92c1393030260593d44bc630b8ad658fd46bf8e95d9b6"
+    },
+    "7906c22e9229102e3db4f033acd88a6d9dc59cb86a1af7f04e6c6c7150d856dd:32122": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/core.xml"
+      ],
+      "bytes": 32122,
+      "sha256": "7906c22e9229102e3db4f033acd88a6d9dc59cb86a1af7f04e6c6c7150d856dd"
+    },
+    "792f98c2644012ad5d2f8347ed4aeebfa10fa226c9529ed5d3a38feac56eafae:553": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/core.log"
+      ],
+      "bytes": 553,
+      "sha256": "792f98c2644012ad5d2f8347ed4aeebfa10fa226c9529ed5d3a38feac56eafae"
+    },
+    "7a335c183f2a35ddb52e2bf859ac8c7a4b3ee6e151397e8ea27d8ee8101f95af:5905": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/red-01/log"
+      ],
+      "bytes": 5905,
+      "sha256": "7a335c183f2a35ddb52e2bf859ac8c7a4b3ee6e151397e8ea27d8ee8101f95af"
+    },
+    "7a4ff7add48a2501db4340715c56de0cc7cd126728bc555386d3882a81e7b1f4:477": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/B06.log"
+      ],
+      "bytes": 477,
+      "sha256": "7a4ff7add48a2501db4340715c56de0cc7cd126728bc555386d3882a81e7b1f4"
+    },
+    "7a966902f18a0189fa25fb20d98f7c2f13e2fa2527e6219cbca400610ec701ba:102784": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-01.json"
+      ],
+      "bytes": 102784,
+      "sha256": "7a966902f18a0189fa25fb20d98f7c2f13e2fa2527e6219cbca400610ec701ba"
+    },
+    "7b7c4d643551f25aae6a02553f4995ead4e918cf1f6f3f562a5c59f954e2c662:634": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-baseline-9qjechcl/core/end.json"
+      ],
+      "bytes": 634,
+      "sha256": "7b7c4d643551f25aae6a02553f4995ead4e918cf1f6f3f562a5c59f954e2c662"
+    },
+    "7bdd6d4b07a7e4464f23086bcad0c0368d4ae6697cea5bfff9419b29b10663dc:709": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ack.json"
+      ],
+      "bytes": 709,
+      "sha256": "7bdd6d4b07a7e4464f23086bcad0c0368d4ae6697cea5bfff9419b29b10663dc"
+    },
+    "7c0ba1114953050a29421a13e61cdc2dafa6781cac2d1f6fe93a824547cf1c04:17527": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-01/log"
+      ],
+      "bytes": 17527,
+      "sha256": "7c0ba1114953050a29421a13e61cdc2dafa6781cac2d1f6fe93a824547cf1c04"
+    },
+    "7c37ad54cbf3a04276e6273e867cec11005b68553657adfb2dfdf5eef519bb88:2032": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/log"
+      ],
+      "bytes": 2032,
+      "sha256": "7c37ad54cbf3a04276e6273e867cec11005b68553657adfb2dfdf5eef519bb88"
+    },
+    "7da63d80b1f77b90cfb421a57e3d711a1447f93918720003d492d40c4ba556e2:355": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/fault.log"
+      ],
+      "bytes": 355,
+      "sha256": "7da63d80b1f77b90cfb421a57e3d711a1447f93918720003d492d40c4ba556e2"
+    },
+    "7e0629b50f08b54b2052807b3f8cd440c12efcfa455efd8604aed3caefaf5448:1159": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/checkout-core-02/log"
+      ],
+      "bytes": 1159,
+      "sha256": "7e0629b50f08b54b2052807b3f8cd440c12efcfa455efd8604aed3caefaf5448"
+    },
+    "7e2069fb7150b997da41a091bf4055c492fdbf0e28cb581b5761da57b75281e6:31953": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-baseline-9qjechcl/core/result.xml"
+      ],
+      "bytes": 31953,
+      "sha256": "7e2069fb7150b997da41a091bf4055c492fdbf0e28cb581b5761da57b75281e6"
+    },
+    "80c68dc092d5ee5ebdc237245238a44514b351597dfae5c9c3dd039924de9fd2:13011": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/B06.xml"
+      ],
+      "bytes": 13011,
+      "sha256": "80c68dc092d5ee5ebdc237245238a44514b351597dfae5c9c3dd039924de9fd2"
+    },
+    "80e49c0a3faa2cfae492066e8a0f7f27b59cc5f1f81c72ff1fcc50a6584cebf4:5073": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/red-02/result.xml"
+      ],
+      "bytes": 5073,
+      "sha256": "80e49c0a3faa2cfae492066e8a0f7f27b59cc5f1f81c72ff1fcc50a6584cebf4"
+    },
+    "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18:19": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-01/ruff.log",
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/ruff.log",
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/static-02/ruff.log",
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/static-01/ruff.log"
+      ],
+      "bytes": 19,
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    "856e0b4421340611abd5ed0f220308c1ac78a92e59362737136fe9bd9f1da8dc:1513": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/red-02/run.json"
+      ],
+      "bytes": 1513,
+      "sha256": "856e0b4421340611abd5ed0f220308c1ac78a92e59362737136fe9bd9f1da8dc"
+    },
+    "869762d2715806417bb4e368d6c045ac544a8ed60938e680c5ac04f0c500a521:214": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ordinary/log"
+      ],
+      "bytes": 214,
+      "sha256": "869762d2715806417bb4e368d6c045ac544a8ed60938e680c5ac04f0c500a521"
+    },
+    "8866afb4cbcade45234d0c71f19ff94e3b26a3928ea51ad13ec1f73843718d93:1372": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/baseline-growth-01/run.json"
+      ],
+      "bytes": 1372,
+      "sha256": "8866afb4cbcade45234d0c71f19ff94e3b26a3928ea51ad13ec1f73843718d93"
+    },
+    "889e231662e9711101084ae451e3a37347c789bb86615976167d651852cefdbc:27836": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/core/log"
+      ],
+      "bytes": 27836,
+      "sha256": "889e231662e9711101084ae451e3a37347c789bb86615976167d651852cefdbc"
+    },
+    "8a9d5104b816f7a72271744d7d41460c1ccb6cce40fc35e1d763270ee9d259c5:4951": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/native-supplier-red-01/result.xml"
+      ],
+      "bytes": 4951,
+      "sha256": "8a9d5104b816f7a72271744d7d41460c1ccb6cce40fc35e1d763270ee9d259c5"
+    },
+    "8bd73a4614e7a17567d089aaff05437ff5ee5fa777a93c8bfd3f1be0c0db4c32:361": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ack-run.xml"
+      ],
+      "bytes": 361,
+      "sha256": "8bd73a4614e7a17567d089aaff05437ff5ee5fa777a93c8bfd3f1be0c0db4c32"
+    },
+    "8c97a5a015e983f53a261236e5a9f0f572525f94b73bd4ea9311f7d97b594bb3:2346": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/ordinary-boundary.json"
+      ],
+      "bytes": 2346,
+      "sha256": "8c97a5a015e983f53a261236e5a9f0f572525f94b73bd4ea9311f7d97b594bb3"
+    },
+    "8cfc8e113ad733c2b41a99ee17155b9b72241cd0b50dbe771270e7f876e862a9:574": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/fault.xml"
+      ],
+      "bytes": 574,
+      "sha256": "8cfc8e113ad733c2b41a99ee17155b9b72241cd0b50dbe771270e7f876e862a9"
+    },
+    "8e6dc2aa91ae8380c77301516b93241f9832638302c41eb5db308a0d58bdf336:328": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/positive.log",
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/positive.log"
+      ],
+      "bytes": 328,
+      "sha256": "8e6dc2aa91ae8380c77301516b93241f9832638302c41eb5db308a0d58bdf336"
+    },
+    "90beab50ee980e189e42ad38db31cea880083fa400eb67f15b6f90addb857647:13012": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/result.xml"
+      ],
+      "bytes": 13012,
+      "sha256": "90beab50ee980e189e42ad38db31cea880083fa400eb67f15b6f90addb857647"
+    },
+    "90c93329eb3f67de8434afa964d13c2ddf4aec0335854c04da79ec78ac7e49a6:1865": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-01/run.json"
+      ],
+      "bytes": 1865,
+      "sha256": "90c93329eb3f67de8434afa964d13c2ddf4aec0335854c04da79ec78ac7e49a6"
+    },
+    "923b54f6600f816b1ca2da0592d6f298eaf796c6be5bf6c6bb58a1f54ae59352:1147": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/consumer-02/log"
+      ],
+      "bytes": 1147,
+      "sha256": "923b54f6600f816b1ca2da0592d6f298eaf796c6be5bf6c6bb58a1f54ae59352"
+    },
+    "93da9627260aeed9dfd96eb45bb0a242853111be3fa04642fdbd3ee95433d672:12291": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/review-subject.json"
+      ],
+      "bytes": 12291,
+      "sha256": "93da9627260aeed9dfd96eb45bb0a242853111be3fa04642fdbd3ee95433d672"
+    },
+    "9414d0eb671a6b127d7c3fa99d5fe05196c3319e698d53bd220c071396e3d02b:241": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/retreat.log"
+      ],
+      "bytes": 241,
+      "sha256": "9414d0eb671a6b127d7c3fa99d5fe05196c3319e698d53bd220c071396e3d02b"
+    },
+    "9532f710b7bc5dfc999c62387ed654eccb142974ee26b0ea8502405aecbc9918:1007": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/log"
+      ],
+      "bytes": 1007,
+      "sha256": "9532f710b7bc5dfc999c62387ed654eccb142974ee26b0ea8502405aecbc9918"
+    },
+    "95727ace732ae488357b8c15e7228b039eba670f50fa3284d72f973b2d2dc028:345": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-baseline-9qjechcl/core/pytest.log"
+      ],
+      "bytes": 345,
+      "sha256": "95727ace732ae488357b8c15e7228b039eba670f50fa3284d72f973b2d2dc028"
+    },
+    "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa:2": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/count_probe.exit",
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/positive.exit"
+      ],
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "9a9243a988aaaae0edda49bf31c9ba190a573a1b988c7b63367843bff0db6451:868": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/ordinary.json"
+      ],
+      "bytes": 868,
+      "sha256": "9a9243a988aaaae0edda49bf31c9ba190a573a1b988c7b63367843bff0db6451"
+    },
+    "9af1b1a3d71f63ec869454e375b99762e73a444c78294181cae29fb3dac56ac3:843": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/count_probe.py"
+      ],
+      "bytes": 843,
+      "sha256": "9af1b1a3d71f63ec869454e375b99762e73a444c78294181cae29fb3dac56ac3"
+    },
+    "9ce6e5798041b539ce0b54a9110aa08aa05b6420439afe36291c35a5d3f0f8eb:4645": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-01/result.xml"
+      ],
+      "bytes": 4645,
+      "sha256": "9ce6e5798041b539ce0b54a9110aa08aa05b6420439afe36291c35a5d3f0f8eb"
+    },
+    "9d8aab69451d76c85005145be56a17e4f24eab7572b2859316d183e7600536dc:1059": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-owner-41JVPOqD/current-consumer-01/log"
+      ],
+      "bytes": 1059,
+      "sha256": "9d8aab69451d76c85005145be56a17e4f24eab7572b2859316d183e7600536dc"
+    },
+    "9ee45cbcc73a5a33ed399860f1f31bbd20ee9ec0a67ef37324bf18a546c0618b:402": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/consumers.log"
+      ],
+      "bytes": 402,
+      "sha256": "9ee45cbcc73a5a33ed399860f1f31bbd20ee9ec0a67ef37324bf18a546c0618b"
+    },
+    "a1484a1e4a910a55a25e644ab155c68624d1b318dea4864d786b06e65e3aae3d:996": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/retreat_probe.log"
+      ],
+      "bytes": 996,
+      "sha256": "a1484a1e4a910a55a25e644ab155c68624d1b318dea4864d786b06e65e3aae3d"
+    },
+    "a154381d762eaa6bd74f0070a29ee8dc4dd6451f74eb7d22cb5f709043f12b29:1594": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/core-02/run.json"
+      ],
+      "bytes": 1594,
+      "sha256": "a154381d762eaa6bd74f0070a29ee8dc4dd6451f74eb7d22cb5f709043f12b29"
+    },
+    "a1a50483e6f9bf669d604fd02e7e8965f68b4a92c004ba9d9de99dff6ca2154e:722": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/retreat_probe.log"
+      ],
+      "bytes": 722,
+      "sha256": "a1a50483e6f9bf669d604fd02e7e8965f68b4a92c004ba9d9de99dff6ca2154e"
+    },
+    "a34cafc7e3917784a709fcb1dcfdb1c5ced2426481b940f06691b83e7fb5782b:4645": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/result.xml"
+      ],
+      "bytes": 4645,
+      "sha256": "a34cafc7e3917784a709fcb1dcfdb1c5ced2426481b940f06691b83e7fb5782b"
+    },
+    "a3736c9b598aa15b33feb5b9a184b3e00c64e74cdf8951af4c984bfcff744c97:4510": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-coherent-ygWqqUfV/gates.py"
+      ],
+      "bytes": 4510,
+      "sha256": "a3736c9b598aa15b33feb5b9a184b3e00c64e74cdf8951af4c984bfcff744c97"
+    },
+    "a3a081ac4c99b10fad086380f75b21580a101bdccd88219178ff50427e8716fd:10059": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/b06/log"
+      ],
+      "bytes": 10059,
+      "sha256": "a3a081ac4c99b10fad086380f75b21580a101bdccd88219178ff50427e8716fd"
+    },
+    "a3f9582737e21d668ac6483cfa34be22976049078e40ac62d4f997da77d46745:193": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source-guard-final.json"
+      ],
+      "bytes": 193,
+      "sha256": "a3f9582737e21d668ac6483cfa34be22976049078e40ac62d4f997da77d46745"
+    },
+    "a442879c122792af29431dded922ae2ae4068a80422afa731d79bb2c7eb5417b:10920": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/decision.json"
+      ],
+      "bytes": 10920,
+      "sha256": "a442879c122792af29431dded922ae2ae4068a80422afa731d79bb2c7eb5417b"
+    },
+    "a4e7f1282de33bafb5fad4091e041fb37041f406982fd243f0a1c1f081a83bfa:2490": {
+      "aliases": [
+        "/home/john/hamlet/runs/bac-cpu-queue-cGbPDVUx/run.py"
+      ],
+      "bytes": 2490,
+      "sha256": "a4e7f1282de33bafb5fad4091e041fb37041f406982fd243f0a1c1f081a83bfa"
+    },
+    "a5a53fe46fa08fa7d000f785162ae45e86cb1a9aa1db9cb4cb749fb0464c9c75:5695": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/compiled.xml"
+      ],
+      "bytes": 5695,
+      "sha256": "a5a53fe46fa08fa7d000f785162ae45e86cb1a9aa1db9cb4cb749fb0464c9c75"
+    },
+    "a7059283df9a8fe56ca2b51e339e0ecd6e3a166895df71118a8e50bf02e54ab1:517": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/core.log"
+      ],
+      "bytes": 517,
+      "sha256": "a7059283df9a8fe56ca2b51e339e0ecd6e3a166895df71118a8e50bf02e54ab1"
+    },
+    "a7ea15af2ed6448c7f629432a003db2b2c83a53261a2c7ae0e4e2cc0377ce0dd:2346": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-01/ordinary-boundary.json"
+      ],
+      "bytes": 2346,
+      "sha256": "a7ea15af2ed6448c7f629432a003db2b2c83a53261a2c7ae0e4e2cc0377ce0dd"
+    },
+    "a85a4ff42da5325960692a7c338c2a04dfeaa1ce4d761a9b8509c3bba8061cda:1670": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/check.py"
+      ],
+      "bytes": 1670,
+      "sha256": "a85a4ff42da5325960692a7c338c2a04dfeaa1ce4d761a9b8509c3bba8061cda"
+    },
+    "a91025c1f4b735e03b522ebec8702ce93ebf72d255d72ab427e00dd72eeb46d8:1235": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/group.py"
+      ],
+      "bytes": 1235,
+      "sha256": "a91025c1f4b735e03b522ebec8702ce93ebf72d255d72ab427e00dd72eeb46d8"
+    },
+    "a93c5c675624e166f3b124147878d8ce7c6430833ea2b36ebaef7f1c2d4c6a81:193": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source-guard.json"
+      ],
+      "bytes": 193,
+      "sha256": "a93c5c675624e166f3b124147878d8ce7c6430833ea2b36ebaef7f1c2d4c6a81"
+    },
+    "a9a9d0562b763e4b2daf5e8a849eeee335547480b0affc7e1ef8ed77ecb949e5:1084": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/baseline-growth-01/log"
+      ],
+      "bytes": 1084,
+      "sha256": "a9a9d0562b763e4b2daf5e8a849eeee335547480b0affc7e1ef8ed77ecb949e5"
+    },
+    "aa50b0b1d7ed71d2d4e413d6bd552d9b2247391544c6a1d9c30e98d00064bef0:26067": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/exact-check-selection.json"
+      ],
+      "bytes": 26067,
+      "sha256": "aa50b0b1d7ed71d2d4e413d6bd552d9b2247391544c6a1d9c30e98d00064bef0"
+    },
+    "aa5b050aaa78db842724381bcdd222dc0c81a2f7dd8e9b67167fdd25d6a2e30c:9424": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02/wave13-preparation/T20-current-only-independent-review-r11.md"
+      ],
+      "bytes": 9424,
+      "sha256": "aa5b050aaa78db842724381bcdd222dc0c81a2f7dd8e9b67167fdd25d6a2e30c"
+    },
+    "ace1d1aa5604818ce443136f268950155e4f35a00c0129a4cabe0a81af2eb4a6:28579": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-01/result.xml"
+      ],
+      "bytes": 28579,
+      "sha256": "ace1d1aa5604818ce443136f268950155e4f35a00c0129a4cabe0a81af2eb4a6"
+    },
+    "ad7a8a58700574a5fc2c033e843fb8d78878da6b3182bb38017e0b0f8d2b913e:10816": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/review-subject.json"
+      ],
+      "bytes": 10816,
+      "sha256": "ad7a8a58700574a5fc2c033e843fb8d78878da6b3182bb38017e0b0f8d2b913e"
+    },
+    "ada70fab34fef1f2824f1069500f41bf479ee234759ccc05962de4415e06c0b1:1788": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/run.json"
+      ],
+      "bytes": 1788,
+      "sha256": "ada70fab34fef1f2824f1069500f41bf479ee234759ccc05962de4415e06c0b1"
+    },
+    "adbb2b13aed846babe9c88d70d4dddb196dab4384db19388718c97f6c9e353d5:937": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/consumers.json"
+      ],
+      "bytes": 937,
+      "sha256": "adbb2b13aed846babe9c88d70d4dddb196dab4384db19388718c97f6c9e353d5"
+    },
+    "adcf46123cd69eec3dabcaf1d6674d1c27f8908468d1c999f2de76d22c7afd91:3383": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/consumers.xml"
+      ],
+      "bytes": 3383,
+      "sha256": "adcf46123cd69eec3dabcaf1d6674d1c27f8908468d1c999f2de76d22c7afd91"
+    },
+    "ae9c4e93b919e95677034765cba3ce53244b06d98631d4406a8af4bfa1f0b8f1:930": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/consumers.json"
+      ],
+      "bytes": 930,
+      "sha256": "ae9c4e93b919e95677034765cba3ce53244b06d98631d4406a8af4bfa1f0b8f1"
+    },
+    "afe8d60dd1cc08efd099abd31e3bd4e4d7b669140c9a9c6b56cb36dd18ec8d3c:35645": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/checkout-green-01/result.xml"
+      ],
+      "bytes": 35645,
+      "sha256": "afe8d60dd1cc08efd099abd31e3bd4e4d7b669140c9a9c6b56cb36dd18ec8d3c"
+    },
+    "affe15ad64d95dd1b08e08cd7d7b640a494a106bdfad6cfb38c23dbd9341dc0b:1755": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/run.json"
+      ],
+      "bytes": 1755,
+      "sha256": "affe15ad64d95dd1b08e08cd7d7b640a494a106bdfad6cfb38c23dbd9341dc0b"
+    },
+    "b0d8ffb852982324026773964f8ff32d808fb4015e036b67b44b9fe51351b2c9:1491": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/log"
+      ],
+      "bytes": 1491,
+      "sha256": "b0d8ffb852982324026773964f8ff32d808fb4015e036b67b44b9fe51351b2c9"
+    },
+    "b17fcaf4f11a9f6de985df5afd100bbfb2fb5f6deb5ea1d66c3f9cdeb85ba25b:1815": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/check.py"
+      ],
+      "bytes": 1815,
+      "sha256": "b17fcaf4f11a9f6de985df5afd100bbfb2fb5f6deb5ea1d66c3f9cdeb85ba25b"
+    },
+    "b1d1c3462334b9859285596a964c34fa9724ef9223d19fb4fda2d6e4147c2a1c:859": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/core.json"
+      ],
+      "bytes": 859,
+      "sha256": "b1d1c3462334b9859285596a964c34fa9724ef9223d19fb4fda2d6e4147c2a1c"
+    },
+    "b204914f926d40edf5ac3955b4893a8d0168b52839998facdf14396abb3c104d:1752": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/run.json"
+      ],
+      "bytes": 1752,
+      "sha256": "b204914f926d40edf5ac3955b4893a8d0168b52839998facdf14396abb3c104d"
+    },
+    "b2a6db6ad45baf41bd4ce98fddd7dcca797e2607cc6bb426d8c11bb04ebd5792:1412": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/checkout-green-01/log"
+      ],
+      "bytes": 1412,
+      "sha256": "b2a6db6ad45baf41bd4ce98fddd7dcca797e2607cc6bb426d8c11bb04ebd5792"
+    },
+    "b2ed4af6e234de418dae7267101149a73049d8ed0fca518a550ffef92c93cfed:865": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/dwell_probe.py"
+      ],
+      "bytes": 865,
+      "sha256": "b2ed4af6e234de418dae7267101149a73049d8ed0fca518a550ffef92c93cfed"
+    },
+    "b386b3ca33a1b95d1c565910593aa2d0674a3ab1a360c2c58fd4eff010744a99:581": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/stage.log"
+      ],
+      "bytes": 581,
+      "sha256": "b386b3ca33a1b95d1c565910593aa2d0674a3ab1a360c2c58fd4eff010744a99"
+    },
+    "b4fb4c54fba190d72b0fc1652ee0a7c787d22f2e6314836476099f9b387e0c10:18643": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/decision.json"
+      ],
+      "bytes": 18643,
+      "sha256": "b4fb4c54fba190d72b0fc1652ee0a7c787d22f2e6314836476099f9b387e0c10"
+    },
+    "b651c3d38873b073d6270ee817db032e1eec0727d889c94182ae9bbfa768efd4:20797": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-baseline-9qjechcl/b06/controller-end.json"
+      ],
+      "bytes": 20797,
+      "sha256": "b651c3d38873b073d6270ee817db032e1eec0727d889c94182ae9bbfa768efd4"
+    },
+    "b69a78553b4284f9d044b8c33a44a20d12014fae22af2933ab3886652b022c69:1642": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/fault-01/run.json"
+      ],
+      "bytes": 1642,
+      "sha256": "b69a78553b4284f9d044b8c33a44a20d12014fae22af2933ab3886652b022c69"
+    },
+    "b6ff02d23ceefad3c1119443c933b133e26d75c068af8f151076e1894cf0042b:879": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-owner-41JVPOqD/current-consumer-01/result.xml"
+      ],
+      "bytes": 879,
+      "sha256": "b6ff02d23ceefad3c1119443c933b133e26d75c068af8f151076e1894cf0042b"
+    },
+    "b7037a6738074b857acc98fcd7a20659ea130c92eda5639b4b519246301a5a92:1594": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/core-01/run.json"
+      ],
+      "bytes": 1594,
+      "sha256": "b7037a6738074b857acc98fcd7a20659ea130c92eda5639b4b519246301a5a92"
+    },
+    "b7a9782d6c78daba374e5d62cfefa1089ae3527944965f8e9a3647f0d2da5cef:1149": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/result.xml"
+      ],
+      "bytes": 1149,
+      "sha256": "b7a9782d6c78daba374e5d62cfefa1089ae3527944965f8e9a3647f0d2da5cef"
+    },
+    "b7e0d4e15b9ae700a715b41dfde2342c009542fd0463bc5f0808b1a857b0d383:35860": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/core.xml"
+      ],
+      "bytes": 35860,
+      "sha256": "b7e0d4e15b9ae700a715b41dfde2342c009542fd0463bc5f0808b1a857b0d383"
+    },
+    "b8769ecbf9041ccbb0adec68c16a6fc82b8e42a40e9b9a137a461505955c2005:358": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/consumers.log"
+      ],
+      "bytes": 358,
+      "sha256": "b8769ecbf9041ccbb0adec68c16a6fc82b8e42a40e9b9a137a461505955c2005"
+    },
+    "b8b00a56930f2e99fdf89e01b63ea57e5d3049ff0c1d4f6e2ba37ef001e1ea1e:11441": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02/wave13-preparation/T20-independent-review-r1.md"
+      ],
+      "bytes": 11441,
+      "sha256": "b8b00a56930f2e99fdf89e01b63ea57e5d3049ff0c1d4f6e2ba37ef001e1ea1e"
+    },
+    "b8cb79d9d0ba55473ecdee34132bd3ba9326c7273931bb116ab28b378a20bc80:1149": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-01/result.xml"
+      ],
+      "bytes": 1149,
+      "sha256": "b8cb79d9d0ba55473ecdee34132bd3ba9326c7273931bb116ab28b378a20bc80"
+    },
+    "bb41f0384b8cb2760926fea8fe8a87b3d30d133dd31785b6e943b8b6708b83c0:1754": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ack/run.json"
+      ],
+      "bytes": 1754,
+      "sha256": "bb41f0384b8cb2760926fea8fe8a87b3d30d133dd31785b6e943b8b6708b83c0"
+    },
+    "bb831b9c591dd25cc1e2de515d9d656db790994e7051734bd70465d75cf32878:18926": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/B06.md"
+      ],
+      "bytes": 18926,
+      "sha256": "bb831b9c591dd25cc1e2de515d9d656db790994e7051734bd70465d75cf32878"
+    },
+    "bbfc0d60ecccc07bc654126ade0b37b70072de375c7f45e5b24ca4cae84ad939:382": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/baseline-growth-01/result.xml"
+      ],
+      "bytes": 382,
+      "sha256": "bbfc0d60ecccc07bc654126ade0b37b70072de375c7f45e5b24ca4cae84ad939"
+    },
+    "be67836874d9a4801d7819bf3d7a7254cc2d390a79d36ed08c34cea832473976:13011": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/b06-01/result.xml"
+      ],
+      "bytes": 13011,
+      "sha256": "be67836874d9a4801d7819bf3d7a7254cc2d390a79d36ed08c34cea832473976"
+    },
+    "bf7233f93947e9337bca9b4c51184bf83cae9c28a17e1786de9afa894f9f7ceb:3482": {
+      "aliases": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/curriculum/base.py"
+      ],
+      "bytes": 3482,
+      "sha256": "bf7233f93947e9337bca9b4c51184bf83cae9c28a17e1786de9afa894f9f7ceb"
+    },
+    "bfec7441692ebb6232e3eb3321fba2cc16bbb09881a61b8ff42b306fe3915a93:60840": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/checkout-green-01/result.xml"
+      ],
+      "bytes": 60840,
+      "sha256": "bfec7441692ebb6232e3eb3321fba2cc16bbb09881a61b8ff42b306fe3915a93"
+    },
+    "bfefa48cda9733ce27d197f01db43fdbf473d6dcbaf1931628f91926e882d5bd:2842": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-owner-41JVPOqD/test_completion_publication.py"
+      ],
+      "bytes": 2842,
+      "sha256": "bfefa48cda9733ce27d197f01db43fdbf473d6dcbaf1931628f91926e882d5bd"
+    },
+    "c12f3aff3803f0da43e737968288ad803c4c68f988a9346b2a38089eb5244fab:12234": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/native-supplier-red-01/test_native_aux_state.py",
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/tests/test_townlet/regressions/bac/test_native_aux_state.py",
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/tests/test_townlet/regressions/bac/test_native_aux_state.py"
+      ],
+      "bytes": 12234,
+      "sha256": "c12f3aff3803f0da43e737968288ad803c4c68f988a9346b2a38089eb5244fab"
+    },
+    "c1bd83acc1ec16935ea8375740c620388446a2c8629ced1faceb2e3128efaa1c:4703": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/ack-run.log"
+      ],
+      "bytes": 4703,
+      "sha256": "c1bd83acc1ec16935ea8375740c620388446a2c8629ced1faceb2e3128efaa1c"
+    },
+    "c2e79c5b9742ade394bb2079e07c2b4136f797f1d60e0df3787b99ace82c87b2:936": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/consumers.json"
+      ],
+      "bytes": 936,
+      "sha256": "c2e79c5b9742ade394bb2079e07c2b4136f797f1d60e0df3787b99ace82c87b2"
+    },
+    "c39454292f63b6984c467888fcf2d644896a084d00a7f79b66be55dcbb8714be:223931": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/candidate.json"
+      ],
+      "bytes": 223931,
+      "sha256": "c39454292f63b6984c467888fcf2d644896a084d00a7f79b66be55dcbb8714be"
+    },
+    "c3bba2caeaa98cebf4f2649dfc3a5d2263445107472ea98b8156a76e62b73df8:588": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/threshold.log"
+      ],
+      "bytes": 588,
+      "sha256": "c3bba2caeaa98cebf4f2649dfc3a5d2263445107472ea98b8156a76e62b73df8"
+    },
+    "c4565a94dfb29bc3a2b3a73218313cbd59889b9eb81f97390a54c9fbbb1a6a7f:1187": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02/qualification/wave13-r11-astra-independent/astra-independent-result.json"
+      ],
+      "bytes": 1187,
+      "sha256": "c4565a94dfb29bc3a2b3a73218313cbd59889b9eb81f97390a54c9fbbb1a6a7f"
+    },
+    "c469e658052f2f0516f669277030db32cd982e7ad7b812fb7c33f1f4c5f64a5c:13011": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/B06.xml"
+      ],
+      "bytes": 13011,
+      "sha256": "c469e658052f2f0516f669277030db32cd982e7ad7b812fb7c33f1f4c5f64a5c"
+    },
+    "c4c87807d3c787284c3a94284ae744ed4f88d98ededb4b83ab0fec4f753e340e:333008": {
+      "aliases": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/candidate.json"
+      ],
+      "bytes": 333008,
+      "sha256": "c4c87807d3c787284c3a94284ae744ed4f88d98ededb4b83ab0fec4f753e340e"
+    },
+    "c550d346ff6261355d28083eee3de971ca437f90d9a52707e2a6b2a1bac5553d:1788": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-01/run.json"
+      ],
+      "bytes": 1788,
+      "sha256": "c550d346ff6261355d28083eee3de971ca437f90d9a52707e2a6b2a1bac5553d"
+    },
+    "c5748d449b0f2c2b63c7aa26a17cfc8c00dac9318ca5016a40ac8d9939764fc8:264": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-baseline-9qjechcl/b06/pytest.log"
+      ],
+      "bytes": 264,
+      "sha256": "c5748d449b0f2c2b63c7aa26a17cfc8c00dac9318ca5016a40ac8d9939764fc8"
+    },
+    "c5913084f00ea8e0cc8b19f176a78a4ddb51ce14587428e4421bac64c669558e:1836": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/check.py"
+      ],
+      "bytes": 1836,
+      "sha256": "c5913084f00ea8e0cc8b19f176a78a4ddb51ce14587428e4421bac64c669558e"
+    },
+    "c62acd509e5b45c2cdc4cdce4508176c40f16578f70009ddafad3840f21f88a1:1147": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/consumer-01/log"
+      ],
+      "bytes": 1147,
+      "sha256": "c62acd509e5b45c2cdc4cdce4508176c40f16578f70009ddafad3840f21f88a1"
+    },
+    "ca80798837a3e0315eb39d5cbe87e6811880665e0b034f2d7beb819ba3ee70e0:2358": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/T20-dwell-repair.md"
+      ],
+      "bytes": 2358,
+      "sha256": "ca80798837a3e0315eb39d5cbe87e6811880665e0b034f2d7beb819ba3ee70e0"
+    },
+    "cb0ed3a8abc6624f08c97a0d17d41f8549ee6399f16437acef876ef359782146:633": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-baseline-9qjechcl/b06/end.json"
+      ],
+      "bytes": 633,
+      "sha256": "cb0ed3a8abc6624f08c97a0d17d41f8549ee6399f16437acef876ef359782146"
+    },
+    "cbcff6eb02f8fc85fbc0781ef842f4a2b8dbcec9c5e51bfc7f01b52fe03d362c:676": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-01/mypy.log",
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/mypy.log"
+      ],
+      "bytes": 676,
+      "sha256": "cbcff6eb02f8fc85fbc0781ef842f4a2b8dbcec9c5e51bfc7f01b52fe03d362c"
+    },
+    "cdc97055fe1b5f8eb478c92df42f0d415a586a914818357d687a34f34290b9d4:473": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/B06.log"
+      ],
+      "bytes": 473,
+      "sha256": "cdc97055fe1b5f8eb478c92df42f0d415a586a914818357d687a34f34290b9d4"
+    },
+    "cfd184eb629602f1255a22e88209991ed4c096d12c5c9ed1f277d0f0f0dcc158:317": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-01/result.xml"
+      ],
+      "bytes": 317,
+      "sha256": "cfd184eb629602f1255a22e88209991ed4c096d12c5c9ed1f277d0f0f0dcc158"
+    },
+    "d1d9115a5b3aa89542d718ee4e0a842f7da56ed5a2550cf01fb2c59cf4c74d8b:983": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/fault-02/log"
+      ],
+      "bytes": 983,
+      "sha256": "d1d9115a5b3aa89542d718ee4e0a842f7da56ed5a2550cf01fb2c59cf4c74d8b"
+    },
+    "d235653f0a55221d49aa03897cc28544f3737f34e47e616c67acca4d2b5885e0:860": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/core.json"
+      ],
+      "bytes": 860,
+      "sha256": "d235653f0a55221d49aa03897cc28544f3737f34e47e616c67acca4d2b5885e0"
+    },
+    "d259c2d0f6fe650cb717463764c99c81eed1c9b0266e67db52f65d0fad3451d5:37825": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source/tests/test_townlet/regressions/bac/test_parent_intrinsic_handoff.py"
+      ],
+      "bytes": 37825,
+      "sha256": "d259c2d0f6fe650cb717463764c99c81eed1c9b0266e67db52f65d0fad3451d5"
+    },
+    "d5814817f94bf5f18530dc447f4ef8116367c98a3ac82c96bdacce72d1a6842f:10543": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/source/tests/test_townlet/regressions/bac/test_native_aux_state.py"
+      ],
+      "bytes": 10543,
+      "sha256": "d5814817f94bf5f18530dc447f4ef8116367c98a3ac82c96bdacce72d1a6842f"
+    },
+    "d64c0681e15b7d5744ae25438c53ce2f679b0879a44654f6b91ecd1d8cadc873:4214": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/compiled/nodes.txt"
+      ],
+      "bytes": 4214,
+      "sha256": "d64c0681e15b7d5744ae25438c53ce2f679b0879a44654f6b91ecd1d8cadc873"
+    },
+    "d69dd05725e465bbe2640ee7c7c579533812a590f8d094d0422cde01662b1c9e:437": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/B06.log"
+      ],
+      "bytes": 437,
+      "sha256": "d69dd05725e465bbe2640ee7c7c579533812a590f8d094d0422cde01662b1c9e"
+    },
+    "d7dd9082f6b63c5635fd6358c1af84bc42de6f8e8593abe60b8b37868664b666:401": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary.log"
+      ],
+      "bytes": 401,
+      "sha256": "d7dd9082f6b63c5635fd6358c1af84bc42de6f8e8593abe60b8b37868664b666"
+    },
+    "d889543d6d1fecf1d946fe897615726f4b6a0f7c80b2ad98ddfa4b20ea04c234:31953": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/core.xml"
+      ],
+      "bytes": 31953,
+      "sha256": "d889543d6d1fecf1d946fe897615726f4b6a0f7c80b2ad98ddfa4b20ea04c234"
+    },
+    "db3b7b0a3eeb7030c6436709b31386ac00d94f3397f0097157bab1aea7c90f91:16483": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/tests/test_townlet/regressions/bac/test_curriculum_compiled_roster.py"
+      ],
+      "bytes": 16483,
+      "sha256": "db3b7b0a3eeb7030c6436709b31386ac00d94f3397f0097157bab1aea7c90f91"
+    },
+    "dbc8159b1cdb6e852c10f6bcd7c0e7eb54b0e399b7b9e81bec9bfbdf31312870:4202": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/red-02/log"
+      ],
+      "bytes": 4202,
+      "sha256": "dbc8159b1cdb6e852c10f6bcd7c0e7eb54b0e399b7b9e81bec9bfbdf31312870"
+    },
+    "dbd3ac1f5d9ba9b4857ad2a433ad79badb2222e326b10164c1bb01164d951403:3553": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/consumers.xml"
+      ],
+      "bytes": 3553,
+      "sha256": "dbd3ac1f5d9ba9b4857ad2a433ad79badb2222e326b10164c1bb01164d951403"
+    },
+    "df3de0ab566060c817c0081adde2fd63fb677d9f2f63768aab48f7e6d704db15:49557": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/tests/test_townlet/regressions/bac/test_curriculum_events.py",
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/tests/test_townlet/regressions/bac/test_curriculum_events.py"
+      ],
+      "bytes": 49557,
+      "sha256": "df3de0ab566060c817c0081adde2fd63fb677d9f2f63768aab48f7e6d704db15"
+    },
+    "e0742734b2d75ee6cfe69805f3ae3e6fbd578e6c5c61abf0da6dced2a175970a:4187": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/run-journal-final.py"
+      ],
+      "bytes": 4187,
+      "sha256": "e0742734b2d75ee6cfe69805f3ae3e6fbd578e6c5c61abf0da6dced2a175970a"
+    },
+    "e28568fcaf7cbb2060c3713b101218372fa89799afaaaf19f670b2c2c6dd77ad:1326": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/log"
+      ],
+      "bytes": 1326,
+      "sha256": "e28568fcaf7cbb2060c3713b101218372fa89799afaaaf19f670b2c2c6dd77ad"
+    },
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855:0": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-01/diff-check.log",
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/diff-check.log",
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ack/nodes.txt",
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/static-02/diff-check.log",
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/static-01/diff-check.log"
+      ],
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "e5157c744bc65663b3ba4a8e942e1c66f31826596190bbcb736aabb7f6058eb6:167": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/perf.log"
+      ],
+      "bytes": 167,
+      "sha256": "e5157c744bc65663b3ba4a8e942e1c66f31826596190bbcb736aabb7f6058eb6"
+    },
+    "e5d92a4a731d8d235d0b75cc2b1188af036594c0cf7d47585523fe209387aacc:20442": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-baseline-9qjechcl/core/controller-start.json"
+      ],
+      "bytes": 20442,
+      "sha256": "e5d92a4a731d8d235d0b75cc2b1188af036594c0cf7d47585523fe209387aacc"
+    },
+    "e8a8c0e1adef2622fb9ca87151ab152f50374b060d7d1e805f147eb463194e18:72724": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/src/townlet/demo/runner.py",
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/demo/runner.py"
+      ],
+      "bytes": 72724,
+      "sha256": "e8a8c0e1adef2622fb9ca87151ab152f50374b060d7d1e805f147eb463194e18"
+    },
+    "ead7c37f124919022caff86205f935f7ce0e561874511d8d6b56b2ed93a2b283:1386": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/review_ack.py"
+      ],
+      "bytes": 1386,
+      "sha256": "ead7c37f124919022caff86205f935f7ce0e561874511d8d6b56b2ed93a2b283"
+    },
+    "eb3207b15bbac0e6f0d736fe9cb943d7ea3787d1bbadabbad802d3e243999130:1001": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/fault-01/log"
+      ],
+      "bytes": 1001,
+      "sha256": "eb3207b15bbac0e6f0d736fe9cb943d7ea3787d1bbadabbad802d3e243999130"
+    },
+    "eb77ebbca37d059da5fd5590f915654ba15f0b415202adb3f053eebfa77c163a:472": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/fault-02/result.xml"
+      ],
+      "bytes": 472,
+      "sha256": "eb77ebbca37d059da5fd5590f915654ba15f0b415202adb3f053eebfa77c163a"
+    },
+    "eb9bbc107c3f2c97a42754a226503a5526a7e8cc995383e9c1c141efed85097c:1528": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/package-reviews/T19-qualification.md"
+      ],
+      "bytes": 1528,
+      "sha256": "eb9bbc107c3f2c97a42754a226503a5526a7e8cc995383e9c1c141efed85097c"
+    },
+    "ec53632bcbb19270f25be3d3a0c2abbb45d7e0fa36a272c2183b50c5223105d8:193": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/source-final-guard.json"
+      ],
+      "bytes": 193,
+      "sha256": "ec53632bcbb19270f25be3d3a0c2abbb45d7e0fa36a272c2183b50c5223105d8"
+    },
+    "ec83337fb7821926db33978e4fc53a1d78e73742812893512fa9be74adf149c2:80": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ordinary/nodes.txt"
+      ],
+      "bytes": 80,
+      "sha256": "ec83337fb7821926db33978e4fc53a1d78e73742812893512fa9be74adf149c2"
+    },
+    "ed34afa4f9e72231ae107b1998b28fda514e63f9603dc91fcae192b4bc5e830f:3365": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/consumer/nodes.txt"
+      ],
+      "bytes": 3365,
+      "sha256": "ed34afa4f9e72231ae107b1998b28fda514e63f9603dc91fcae192b4bc5e830f"
+    },
+    "ee1d2bcee3c5e12909281ab56bc0bf049f6ec72ecbad92ad99d6c57415ef2ca5:3889": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/consumers.xml"
+      ],
+      "bytes": 3889,
+      "sha256": "ee1d2bcee3c5e12909281ab56bc0bf049f6ec72ecbad92ad99d6c57415ef2ca5"
+    },
+    "ee31f8d25b1db61b38bcf9fb748d7cfa8c2b467f48633c779840b4e7b1b92797:13011": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/B06.xml"
+      ],
+      "bytes": 13011,
+      "sha256": "ee31f8d25b1db61b38bcf9fb748d7cfa8c2b467f48633c779840b4e7b1b92797"
+    },
+    "ee4698f2a53ce48661b92e66eb52728f1d3f6f2dccd1c56fc8678b9b4ee65aaf:1630": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/core-01/run.json"
+      ],
+      "bytes": 1630,
+      "sha256": "ee4698f2a53ce48661b92e66eb52728f1d3f6f2dccd1c56fc8678b9b4ee65aaf"
+    },
+    "ef163f490e0dfaa7578a2f396dee6e02688ef7f5c659bb7836fc059820c05aa6:1242": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/core-01/log"
+      ],
+      "bytes": 1242,
+      "sha256": "ef163f490e0dfaa7578a2f396dee6e02688ef7f5c659bb7836fc059820c05aa6"
+    },
+    "ef78d3d10423aae81d3403ea48f8c586215d5afecaae8350dd41829ea9a4dc21:1718": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-repair-AB6q7GY9/b06-02/run.json"
+      ],
+      "bytes": 1718,
+      "sha256": "ef78d3d10423aae81d3403ea48f8c586215d5afecaae8350dd41829ea9a4dc21"
+    },
+    "ef7a8fedad874f59d70bbc928ee8d7c527befee58a92fc50259f47f7c5b8c6dd:1462": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/compiled/run.json"
+      ],
+      "bytes": 1462,
+      "sha256": "ef7a8fedad874f59d70bbc928ee8d7c527befee58a92fc50259f47f7c5b8c6dd"
+    },
+    "f0238380779516e9c6adfec904ad119dfb2786b9b9091f6dd85dbb9ad761a0cd:624": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/stage_probe.log"
+      ],
+      "bytes": 624,
+      "sha256": "f0238380779516e9c6adfec904ad119dfb2786b9b9091f6dd85dbb9ad761a0cd"
+    },
+    "f07e135457a26c5c5d3bf1ae61ab5cc5c2ac12caad2dba80e8c77f02e0d1291b:884": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary.json"
+      ],
+      "bytes": 884,
+      "sha256": "f07e135457a26c5c5d3bf1ae61ab5cc5c2ac12caad2dba80e8c77f02e0d1291b"
+    },
+    "f12149a6a7d247f6a4d6e9b8e4ae8a28a15e97925a00ba22dcc7a22e52a099a7:970": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/B06.json"
+      ],
+      "bytes": 970,
+      "sha256": "f12149a6a7d247f6a4d6e9b8e4ae8a28a15e97925a00ba22dcc7a22e52a099a7"
+    },
+    "f12a20976f96e8eaa215220f6486d2c12be842f43d2c72e9523c0028aa2b5053:13011": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-review-G2YjhvsO/B06.xml"
+      ],
+      "bytes": 13011,
+      "sha256": "f12a20976f96e8eaa215220f6486d2c12be842f43d2c72e9523c0028aa2b5053"
+    },
+    "f367557b12089d771cbf0b4d642edba43ed9b94a7759dfdc61e962c0be95ed5c:969": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-coherent-ygWqqUfV/root-application-adoption.json"
+      ],
+      "bytes": 969,
+      "sha256": "f367557b12089d771cbf0b4d642edba43ed9b94a7759dfdc61e962c0be95ed5c"
+    },
+    "f3be287dd144a24bcf990f7b47c07749a33289097a39ea7c1bb89f97f5a3b990:10235": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection-result.json"
+      ],
+      "bytes": 10235,
+      "sha256": "f3be287dd144a24bcf990f7b47c07749a33289097a39ea7c1bb89f97f5a3b990"
+    },
+    "f40421a65c6d36ca179fa68d374841f393e79559ebd9d97ac83b9faeb4b58686:390": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/fault/log"
+      ],
+      "bytes": 390,
+      "sha256": "f40421a65c6d36ca179fa68d374841f393e79559ebd9d97ac83b9faeb4b58686"
+    },
+    "f44fca4bcc3007dfd00e35ee6c91cf187c01ea2e7b92db9c6fd1b48234fc99bb:374": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/consumers.log"
+      ],
+      "bytes": 374,
+      "sha256": "f44fca4bcc3007dfd00e35ee6c91cf187c01ea2e7b92db9c6fd1b48234fc99bb"
+    },
+    "f59723f0244c250f7472e1f5dad172e8a198f186614ac406f07217c6233f275a:843": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/core.json"
+      ],
+      "bytes": 843,
+      "sha256": "f59723f0244c250f7472e1f5dad172e8a198f186614ac406f07217c6233f275a"
+    },
+    "f600611c601a7c4e47216f190cbc10f44042bd408a2b394255e1e79433e4de01:27027": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/exact-check-selection-final.json"
+      ],
+      "bytes": 27027,
+      "sha256": "f600611c601a7c4e47216f190cbc10f44042bd408a2b394255e1e79433e4de01"
+    },
+    "f658f4192b4f6642716fe07096208c5bf0383773935d9b11b35b7f059c13197f:1829": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/run.json"
+      ],
+      "bytes": 1829,
+      "sha256": "f658f4192b4f6642716fe07096208c5bf0383773935d9b11b35b7f059c13197f"
+    },
+    "f6ae9a578b8626b6db43110db72551d173fc2fec8e3b1d05142833ed8fc0e45a:30765": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/source/src/townlet/curriculum/adversarial.py",
+        "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/curriculum/adversarial.py"
+      ],
+      "bytes": 30765,
+      "sha256": "f6ae9a578b8626b6db43110db72551d173fc2fec8e3b1d05142833ed8fc0e45a"
+    },
+    "f7618463f3c29d8e7be426751c0229acb56cbf17ec2e5a76d9a596db6a4bc39b:699": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-review-h4Qfn1S6/threshold.py"
+      ],
+      "bytes": 699,
+      "sha256": "f7618463f3c29d8e7be426751c0229acb56cbf17ec2e5a76d9a596db6a4bc39b"
+    },
+    "f85a3cfcb2160fffd78d509c68c134838b884c55770603c292efdc4fc5a53035:922": {
+      "aliases": [
+        "/home/john/hamlet/docs/remediation/bac/evidence/wave13-wip-02/qualification/wave13-r10-owned/owned-result.json"
+      ],
+      "bytes": 922,
+      "sha256": "f85a3cfcb2160fffd78d509c68c134838b884c55770603c292efdc4fc5a53035"
+    },
+    "f946c553f86ae0b1c1cd4fcb62943dc4d7752e21382cbcc236d55df34b1e7350:8738": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/seal-intake-final.py"
+      ],
+      "bytes": 8738,
+      "sha256": "f946c553f86ae0b1c1cd4fcb62943dc4d7752e21382cbcc236d55df34b1e7350"
+    },
+    "f967caeeac334940b96633a8034889bf29aa39f28bbca905c542d17930870c80:3889": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-stage-repair-c7flijGw/consumer-01/result.xml"
+      ],
+      "bytes": 3889,
+      "sha256": "f967caeeac334940b96633a8034889bf29aa39f28bbca905c542d17930870c80"
+    },
+    "fbbae283acb9fa1035833be24cb0aa271fa11f90f5c30d55e7997687a40164e4:920": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-rereview-9wvKat5Y/consumers.json"
+      ],
+      "bytes": 920,
+      "sha256": "fbbae283acb9fa1035833be24cb0aa271fa11f90f5c30d55e7997687a40164e4"
+    },
+    "fc4a36fae8c742ab8a1c66fce8856e8c83c40d8bf71d652f07afa207018114a7:4645": {
+      "aliases": [
+        "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/consumers.xml"
+      ],
+      "bytes": 4645,
+      "sha256": "fc4a36fae8c742ab8a1c66fce8856e8c83c40d8bf71d652f07afa207018114a7"
+    }
+  },
+  "owner_manifest": {
+    "bytes": 223817,
+    "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/candidate-final.json",
+    "sha256": "2a2eeae26b0b9b3c9a9475ede1b673b6afca65e8003f6d2287b2eaf787429835"
+  },
+  "publication_predecessor": null,
+  "root_application_adoption": {
+    "bytes": 969,
+    "path": "/home/john/hamlet/runs/t20-coherent-ygWqqUfV/root-application-adoption.json",
+    "sha256": "f367557b12089d771cbf0b4d642edba43ed9b94a7759dfdc61e962c0be95ed5c"
+  },
+  "schema": "t20-future-publication-intake-v1",
+  "selection": {
+    "bytes": 27027,
+    "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/exact-check-selection-final.json",
+    "sha256": "f600611c601a7c4e47216f190cbc10f44042bd408a2b394255e1e79433e4de01"
+  },
+  "status": "STAGED; ROOT ROUND AND TERMINAL GATES PENDING",
+  "terminal_receipt": null,
+  "terminal_review": null,
+  "unique_digest_size_objects": 317
+}

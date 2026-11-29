@@ -1,0 +1,2 @@
+runs/t20-owner-41JVPOqD/test_completion_publication.py::test_lane_effect_and_receipt_stay_aligned_on_interruption[_state]
+runs/t20-owner-41JVPOqD/test_completion_publication.py::test_lane_effect_and_receipt_stay_aligned_on_interruption[transition_events]

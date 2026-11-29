@@ -1,0 +1,40 @@
+from run import *
+from settings import *
+import importlib.util
+tool_src=r/"tools/bac_evidence/bac_checkpoint_contract.py"
+spec=importlib.util.spec_from_file_location("maintained_selector",tool_src)
+tool=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(tool)
+roots={"Q":q,"W":w,"R":r}
+chain=r/"docs/remediation/bac/evidence/checkpoint-chain.json"
+prior_dir=chain.parent/"wave35-wip-41"
+mp=w/"wave35/r191-candidate.json"
+assert product=="d22ba2801102ec1e84ef670af2776948f1b55a81"
+def ref(f):
+    f=f.absolute()
+    for root,folder in roots.items():
+        if f.is_relative_to(folder):
+            result=dict(root=root,path=f.relative_to(folder).as_posix(),bytes=f.stat().st_size,sha256=digest(f))
+            assert tool.rooted(roots,result)==f
+            return result
+    raise ValueError(f)
+def path(rr):return tool.rooted(roots,rr)
+def write_once(f,obj):
+    if f.is_file():
+        assert not f.is_symlink() and read(f)==obj,f
+    else:write(f,obj)
+def component(slug,scope,files,tree=product,**details):
+    target=w/"evidence-management"/(slug+".json")
+    write_once(target,dict(candidate_tree=tree,scope=scope,named_inputs=[ref(f) for f in sorted(set(files))],**details))
+    return dict(ref(target),candidate_tree=tree,scope=scope)
+def checked(rr):
+    f=Path(rr["path"])
+    assert f.stat().st_size==rr["bytes"] and digest(f)==rr["sha256"],f
+    return f
+def links(value):
+    if isinstance(value,dict):
+        if {"path","sha256","bytes"}<=value.keys() and Path(value["path"]).is_absolute(): yield value
+        else:
+            for v in value.values():yield from links(v)
+    elif isinstance(value,list):
+        for v in value:yield from links(v)

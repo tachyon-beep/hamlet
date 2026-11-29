@@ -1,0 +1,132 @@
+{
+  "candidate": {
+    "bytes": 333008,
+    "path": "wave35/r191-candidate.json",
+    "root": "W",
+    "sha256": "c4c87807d3c787284c3a94284ae744ed4f88d98ededb4b83ab0fec4f753e340e"
+  },
+  "contract": {
+    "bytes": 23362,
+    "path": "wave35/WIP42-CHECKPOINT-CONTRACT-v1.json",
+    "root": "W",
+    "sha256": "4d1fa9c3c9f5998cbe40bd4035196cdf8feed60e84abbd2b629e1c048c20de3d"
+  },
+  "decision": {
+    "bytes": 1453,
+    "path": "runs/t20-wip42-9b5VDpHa/package-decision.json",
+    "root": "R",
+    "sha256": "5f164aa11f2d0b280b2a6f0a625384db34bc746f88e0fdbc96ef0e6f0ff2f4b4"
+  },
+  "draft_plan": {
+    "bytes": 321995,
+    "path": "runs/t20-wip42-9b5VDpHa/WIP42-DRAFT-SELECTION-PLAN-v1.json",
+    "root": "R",
+    "sha256": "79e8d9794cffd8c5d16ba4a31459333a170a0b2f8fb9076d17aaeeb5dcaffff5"
+  },
+  "guarded_at": "2026-11-29T16:45:10.361025+00:00",
+  "navigation": {
+    "EVIDENCE-INDEX.md": "fd8ccfa71949988ebae578fd74533e10fe5d0797f0ab87c886af1d5eedd73534",
+    "STATUS.md": "888d32df61de0973ff763f5d20e1a1be8d4b04dce2df045219e89b3cc0a4772a",
+    "acceptance-ledger.json": "1200743b43f1d9491775635573c778d85282e430b476590ac337aedaf83284ff",
+    "checkpoint-chain.json": "b73e25b427e9d05076160a8e73063669ce73e008b597a343360d72319e9a6322"
+  },
+  "primary_counts": {
+    "error": 0,
+    "failure": 0,
+    "passed": 198,
+    "skipped": 0
+  },
+  "review_subject": {
+    "bytes": 145716,
+    "path": "wave35/WIP42-QUALIFICATION-SUBJECT-v1.json",
+    "root": "W",
+    "sha256": "4aeeb5ab0c18dda53aa7ce66361cf5f8b51c8a31f73148ca7bd84e2902615d8f"
+  },
+  "scope": "R191 frozen product, raw component byte custody, exact primary case inventory and current navigation.",
+  "selected_cpu_suites": {
+    "scope": "Fresh six static guards and two exact-source four-worker suites on d22ba.",
+    "verified_components": [
+      {
+        "inputs": 111,
+        "path": "evidence-management/accepted-package.json",
+        "tree": "d22ba2801102ec1e84ef670af2776948f1b55a81"
+      },
+      {
+        "inputs": 77,
+        "path": "evidence-management/collection-and-planning.json",
+        "tree": "d22ba2801102ec1e84ef670af2776948f1b55a81"
+      },
+      {
+        "inputs": 4,
+        "path": "evidence-management/contract-and-authority.json",
+        "tree": "d22ba2801102ec1e84ef670af2776948f1b55a81"
+      },
+      {
+        "inputs": 59,
+        "path": "evidence-management/hold-1.json",
+        "tree": "7d73e046096926a8b992040b49c94aedaf52f194"
+      },
+      {
+        "inputs": 64,
+        "path": "evidence-management/hold-2.json",
+        "tree": "50cd569ca87cf5f72554f46da5e2273a1ca0bd32"
+      },
+      {
+        "inputs": 66,
+        "path": "evidence-management/hold-3.json",
+        "tree": "dc9da5ce23c0681c560aff9b08544717bfa99aeb"
+      },
+      {
+        "inputs": 4,
+        "path": "evidence-management/intake-tool-and-superseded-draft.json",
+        "tree": "d22ba2801102ec1e84ef670af2776948f1b55a81"
+      },
+      {
+        "inputs": 3,
+        "path": "evidence-management/queue-pending.json",
+        "tree": "d22ba2801102ec1e84ef670af2776948f1b55a81"
+      },
+      {
+        "inputs": 45,
+        "path": "evidence-management/v3-diagnostic-attempts.json",
+        "tree": "8f68022f678e19e4b812d8651a1d999514887258"
+      },
+      {
+        "inputs": 19,
+        "path": "evidence-management/intake-and-r191.json",
+        "tree": "d22ba2801102ec1e84ef670af2776948f1b55a81"
+      },
+      {
+        "inputs": 19,
+        "path": "evidence-management/static-six.json",
+        "tree": "d22ba2801102ec1e84ef670af2776948f1b55a81"
+      },
+      {
+        "inputs": 7,
+        "path": "evidence-management/t19-prerequisite.json",
+        "tree": "4bf7dab98a9baa1140380e13d8230ddcb445076a"
+      },
+      {
+        "inputs": 2,
+        "path": "evidence-management/wip41-predecessor.json",
+        "tree": "bcf895642c870cc461c20a62296d61c5d4011c88"
+      },
+      {
+        "inputs": 19,
+        "path": "evidence-management/default-01.json",
+        "tree": "d22ba2801102ec1e84ef670af2776948f1b55a81"
+      },
+      {
+        "inputs": 18,
+        "path": "evidence-management/standing-01.json",
+        "tree": "d22ba2801102ec1e84ef670af2776948f1b55a81"
+      },
+      {
+        "inputs": 1,
+        "path": "evidence-management/application-decision.json",
+        "tree": "d22ba2801102ec1e84ef670af2776948f1b55a81"
+      }
+    ]
+  },
+  "verified_inputs": 483
+}

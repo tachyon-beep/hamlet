@@ -1,0 +1,21 @@
+"""Finite R191 checkpoint configuration, shared by the capture and publication tools."""
+from pathlib import Path
+stage=Path(__file__).resolve().parent
+repo=stage.parents[1]
+task='T20'
+round_number=191
+checkpoint_number=42
+series="wave35"
+short=f"WIP{checkpoint_number}"
+checkpoint=f"{series}-wip-{checkpoint_number}"
+predecessor=f"{series}-wip-{checkpoint_number-1}"
+import json
+admission=json.loads((stage/"r191-admission.json").read_bytes())
+source_dir=Path(admission["source"]).parent
+product=admission["candidate_tree"]
+candidate_commit=admission["candidate_sha"]
+candidate_input=Path(admission["manifest"]["path"])
+manifest_digest=admission["manifest"]["sha256"]
+python_path=Path(admission["python"])
+selectors=['tests/test_townlet/regressions/bac/test_curriculum_events.py']
+expected=json.loads((stage/"expected.json").read_bytes())

@@ -1,0 +1,21 @@
+{
+  "artifacts": {
+    "controller-end.json": "dcae2041c467418000303d00ce6bb9b1282c9aa6440312fd70cbfb6afc1d9bbf",
+    "controller-start.json": "12009f0d07ec3a2ab8c6d624cf17c122114c14b356c726bddd756e64f037767e",
+    "gw0-end.json": "a8510024087ccaac15fb941dc7c8887c60740b8e022a9ed4df9698e633f58055",
+    "gw0-start.json": "c28ac6a916ed2843c870ae5e1d3a21b96df3d52a7d6eb27496e222f987d57a12",
+    "gw1-end.json": "6d51216d694d9055818215669216f7d8b7cf06aeb204ba961c665b8cc514c051",
+    "gw1-start.json": "e0792a4ece3b3b1565577e683335aa044c2b127126dcfcdd555a72c913ef0e76",
+    "gw2-end.json": "cad6c69fe8a49c8aa778e003e9d3b013c858b5baba8373ce36ab02dcc31d819a",
+    "gw2-start.json": "efc791b250d26f9a6e5c386dc87a22fdbff77f2f7804cad5317bf812c3cb7508",
+    "gw3-end.json": "8bd048b1fffa6d124ede60e1ead862bf7ebf240de2f034b67c1da74bf78e7de3",
+    "gw3-start.json": "51106124bcb047e838a2358c0813f1503fc4074a761ccc4245cb71b848cbc85c",
+    "pytest.log": "885e0c4b4bbc279957b5c85e199435ad119949ef42639c697c4582ed8729cd48",
+    "result.xml": "99a6a327f5707cceebeced63a4181e93bd095653586e27b213eca5afcdd6c209",
+    "start.json": "e5b4df311a7306f123b4d454b2d0585d7b7c6269b9ce89f5e61cb10f1a918709",
+    "t20_probe.py": "4b6f47ac42aea0a14a1b9df245da9f59374326a65592ffde1c95acd17f5d4a3a"
+  },
+  "end": "2026-11-29T16:44:51.659076+00:00",
+  "manifest_sha256": "c4c87807d3c787284c3a94284ae744ed4f88d98ededb4b83ab0fec4f753e340e",
+  "rc": 0
+}

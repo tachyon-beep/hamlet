@@ -1,0 +1,91 @@
+import concurrent.futures
+import hashlib
+import json
+import os
+import pathlib
+import subprocess
+import tempfile
+import xml.etree.ElementTree as etree
+
+owner=pathlib.Path(__file__).resolve().parent
+source=owner/"source"
+parent=pathlib.Path("/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB")
+python=parent/"source/.venv/bin/python"
+base_manifest=owner.parent/"t20-stage-repair-c7flijGw/candidate.json"
+commit="245527ac18e34078f22e51f1f9174804b6260be2"
+tree="8f68022f678e19e4b812d8651a1d999514887258"
+base="94ec5c38a23a157f270e5e9b8330c60e06fa56d3"
+def git(*args):
+    return subprocess.check_output(["git",*args],cwd=source,text=True).strip()
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+manifest=json.loads(base_manifest.read_text())
+assert git("rev-parse","HEAD","HEAD^{tree}","HEAD^").splitlines()==[commit,tree,base]
+changed=git("diff","--name-only",base,commit).splitlines()
+assert set(changed)=={
+    "src/townlet/curriculum/adversarial.py",
+    "src/townlet/demo/runner.py",
+    "tests/test_townlet/regressions/bac/test_curriculum_compiled_roster.py",
+    "tests/test_townlet/regressions/bac/test_curriculum_events.py",
+    "tests/test_townlet/regressions/bac/test_native_aux_state.py",
+}
+source_files=manifest["source_files"].copy()
+for path in changed:
+    data=subprocess.check_output(["git","show",f"{commit}:{path}"],cwd=source)
+    source_files[path]=sha(data)
+checks=source_files|manifest["configs"]|manifest["artifacts"]
+def verify():
+    for path,expected in checks.items():
+        assert sha((source/path).read_bytes())==expected,path
+
+verify()
+candidate={
+    "candidate_sha":commit,"candidate_tree":tree,"base_commit":base,"source":str(source),
+    "interpreter":str(python),"parent_manifest":{"path":str(base_manifest),"sha256":sha(base_manifest.read_bytes())},
+    "source_files":source_files,"configs":manifest["configs"],"artifacts":manifest["artifacts"],"product_delta":changed,
+}
+(owner/"candidate.json").write_text(json.dumps(candidate,indent=2,sort_keys=True)+"\n")
+
+def run(selection):
+    label,*nodes=selection
+    dest=owner/label
+    dest.mkdir()
+    temp=tempfile.mkdtemp(prefix=f"t20-{label}-")
+    env={
+        "PYTHONPATH":f"{source}/src:{source}","CUDA_VISIBLE_DEVICES":"","OMP_NUM_THREADS":"1",
+        "RECEIPT":str(dest/"ordinary-boundary.json"),"MKL_NUM_THREADS":"1","OPENBLAS_NUM_THREADS":"1","PYTHONDONTWRITEBYTECODE":"1",
+    }
+    argv=[
+        str(python),"-B","-c",
+        "import pathlib,sys,townlet; p=pathlib.Path(townlet.__file__).resolve(); print('townlet import:',p,flush=True); assert p.is_relative_to(pathlib.Path.cwd()/'src'); import pytest; raise SystemExit(pytest.main(sys.argv[1:]))",
+        "-c",str(source/"pyproject.toml"),"--rootdir",str(source),"--no-cov","-p","no:cacheprovider","-q",
+        f"--junitxml={dest/'result.xml'}",f"--basetemp={temp}/pytest",*nodes,
+    ]
+    with (dest/"log").open("w") as log:
+        child=subprocess.run(argv,cwd=source,env=dict(os.environ,**env),stdout=log,stderr=subprocess.STDOUT)
+    suite=etree.parse(dest/"result.xml").find("testsuite")
+    receipt={
+        "argv":argv,"cwd":str(source),"environment":env,"returncode":child.returncode,
+        "candidate_sha":commit,"candidate_tree":tree,"manifest_sha256":sha((owner/"candidate.json").read_bytes()),
+        "results":suite.attrib,
+    }
+    (dest/"run.json").write_text(json.dumps(receipt,indent=2)+"\n")
+    return child.returncode
+
+bac="tests/test_townlet/regressions/bac/"
+cases=[
+    ("core-01","-s",bac+"test_curriculum_events.py"),
+    ("compiled-01",bac+"test_curriculum_compiled_roster.py"),
+    ("ordinary-01","--import-mode=importlib",str(owner.parent/"pw07-parent-EsOpWsb3/test_parent_route.py")),
+    ("consumer-01",bac+"test_native_aux_state.py",bac+"test_native_checkpoint_boundary.py"),
+    ("b06-01","tests/test_townlet/test_curriculum/test_stage_info.py","tests/test_townlet/integration/test_curriculum_signal_purity.py","tests/test_townlet/unit/curriculum/test_curriculums.py"),
+    ("fault-01",str(owner.parent/"t20-owner-41JVPOqD/test_completion_publication.py")),
+]
+with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+    results=list(pool.map(run,cases))
+verify()
+assert not git("status","--porcelain")
+(owner/"source-guard.json").write_text(json.dumps({"files_verified_pre_post":len(checks),"candidate_sha":commit,"candidate_tree":tree,"git_status_clean":True},indent=2)+"\n")
+raise SystemExit(bool(any(results)))

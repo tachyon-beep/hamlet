@@ -1,0 +1,12 @@
+{
+  "helper_rc": 0,
+  "argv": [
+    "/usr/bin/python3",
+    "-B",
+    "/home/john/hamlet/runs/t20-coherent-ygWqqUfV/gates.py",
+    "standing-01"
+  ],
+  "candidate": "3ba8558c13c0ea4ad7228ab12bd24bd4e37066b9",
+  "finished": "2026-11-29T16:44:53.647726+00:00",
+  "reconciliation": "c73a5dab6cae5210bb473dfe4b8031d10e7436014e304460db78d39d7c330001"
+}

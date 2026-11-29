@@ -1,0 +1,696 @@
+{
+  "accounting": "Do not add repeated owner/reviewer checks, collected tests, instrumented/shared-runner cases, controls or historical attempts. No numerical publication identity or terminal attempt assigned.",
+  "candidate_sha": "3ba8558c13c0ea4ad7228ab12bd24bd4e37066b9",
+  "candidate_tree": "d22ba2801102ec1e84ef670af2776948f1b55a81",
+  "checks": {
+    "ack": {
+      "attempts": [
+        {
+          "evidence": [
+            {
+              "bytes": 295,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ack-run.log",
+              "sha256": "643ca460c76caade3d60a25b6076bbd8d3394061a2729186cf9e113524a3d9d5"
+            },
+            {
+              "bytes": 361,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ack-run.xml",
+              "sha256": "8bd73a4614e7a17567d089aaff05437ff5ee5fa777a93c8bfd3f1be0c0db4c32"
+            },
+            {
+              "bytes": 709,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ack.json",
+              "sha256": "7bdd6d4b07a7e4464f23086bcad0c0368d4ae6697cea5bfff9419b29b10663dc"
+            },
+            {
+              "bytes": 1386,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/review_ack.py",
+              "sha256": "ead7c37f124919022caff86205f935f7ce0e561874511d8d6b56b2ed93a2b283"
+            }
+          ],
+          "facts": {
+            "errors": "0",
+            "failures": "0",
+            "hostname": "nyx",
+            "name": "pytest",
+            "skipped": "0",
+            "tests": "1",
+            "time": "15.310",
+            "timestamp": "2026-11-30T01:45:22.259693+11:00"
+          },
+          "role": "independent-instrumented"
+        }
+      ],
+      "collection": [
+        {
+          "bytes": 1754,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ack/run.json",
+          "sha256": "bb41f0384b8cb2760926fea8fe8a87b3d30d133dd31785b6e943b8b6708b83c0"
+        },
+        {
+          "bytes": 136,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ack/log",
+          "sha256": "28f76eada642ddc02e7187f5829adb3b01eb681fb221cad78b36f26fe1dd90d8"
+        },
+        {
+          "bytes": 0,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ack/nodes.txt",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "scope": "bounded package selection",
+      "selection": [
+        "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/test_parent_route.py"
+      ]
+    },
+    "b06": {
+      "attempts": [
+        {
+          "counts": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 73
+          },
+          "evidence": [
+            {
+              "bytes": 1326,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/log",
+              "sha256": "e28568fcaf7cbb2060c3713b101218372fa89799afaaaf19f670b2c2c6dd77ad"
+            },
+            {
+              "bytes": 13012,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/result.xml",
+              "sha256": "90beab50ee980e189e42ad38db31cea880083fa400eb67f15b6f90addb857647"
+            },
+            {
+              "bytes": 1865,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/b06-02/run.json",
+              "sha256": "737c867ace5a41831297cbac91229bd9a105a07e6b3b7aa093c314398e2adcb3"
+            }
+          ],
+          "role": "owner"
+        },
+        {
+          "evidence": [
+            {
+              "bytes": 477,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/B06.log",
+              "sha256": "7a4ff7add48a2501db4340715c56de0cc7cd126728bc555386d3882a81e7b1f4"
+            },
+            {
+              "bytes": 13011,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/B06.xml",
+              "sha256": "80c68dc092d5ee5ebdc237245238a44514b351597dfae5c9c3dd039924de9fd2"
+            },
+            {
+              "bytes": 993,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/B06.json",
+              "sha256": "54ffacd4b20702a13b9579eb1664d9e5542a38a07c4a15d8d9f3444f37746300"
+            }
+          ],
+          "facts": {
+            "errors": "0",
+            "failures": "0",
+            "hostname": "nyx",
+            "name": "pytest",
+            "skipped": "0",
+            "tests": "73",
+            "time": "20.314",
+            "timestamp": "2026-11-30T01:45:38.380357+11:00"
+          },
+          "role": "independent"
+        }
+      ],
+      "collection": [
+        {
+          "bytes": 1691,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/b06/run.json",
+          "sha256": "63bfd06c3793be053f452919da341207ef506584bd9806fa205a5e1f5cf1e544"
+        },
+        {
+          "bytes": 10059,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/b06/log",
+          "sha256": "a3a081ac4c99b10fad086380f75b21580a101bdccd88219178ff50427e8716fd"
+        },
+        {
+          "bytes": 9923,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/b06/nodes.txt",
+          "sha256": "351c93c883e5b3bbaacee3ae749af1f195d5091321df7e8e108a26017b7ec644"
+        }
+      ],
+      "scope": "bounded package selection",
+      "selection": [
+        "tests/test_townlet/test_curriculum/test_stage_info.py",
+        "tests/test_townlet/integration/test_curriculum_signal_purity.py",
+        "tests/test_townlet/unit/curriculum/test_curriculums.py"
+      ]
+    },
+    "causal-red": {
+      "attempts": [
+        {
+          "bytes": 2032,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/log",
+          "sha256": "7c37ad54cbf3a04276e6273e867cec11005b68553657adfb2dfdf5eef519bb88"
+        },
+        {
+          "bytes": 1149,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/result.xml",
+          "sha256": "b7a9782d6c78daba374e5d62cfefa1089ae3527944965f8e9a3647f0d2da5cef"
+        },
+        {
+          "bytes": 1381,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/red-02/run.json",
+          "sha256": "2c6e003e8d916ca5352e27873b97d7a843acc61ed5e8d28ee13cb4255a433612"
+        },
+        {
+          "bytes": 1081,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/native-supplier-red-01/result.json",
+          "sha256": "5c26556a73b454a66ee70a9266a15bb680f51a856d9c572efccaff60ba86b4a3"
+        }
+      ],
+      "scope": "Historical predecessor direct load and native preparation controls",
+      "selection_notes": "Current fix controls and source-bound predecessor failures are paired through the immutable owner and supplier receipts."
+    },
+    "compiled": {
+      "attempts": [
+        {
+          "counts": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 31
+          },
+          "evidence": [
+            {
+              "bytes": 1091,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/log",
+              "sha256": "57a5f511c2e6c6f8f24d3237c54e7e07dcb42305df7cafcc3857bd7ce19df5d0"
+            },
+            {
+              "bytes": 5695,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/result.xml",
+              "sha256": "04cc578982f357d02c1cd79760e3d488801b5bd4e2db0a4cd1167977be109003"
+            },
+            {
+              "bytes": 1763,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/compiled-02/run.json",
+              "sha256": "4bf91f47a96412905dfb82a77157393bdb0ce85852e046ae6039d51a1383ce83"
+            }
+          ],
+          "role": "owner"
+        },
+        {
+          "evidence": [
+            {
+              "bytes": 402,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/compiled.log",
+              "sha256": "578ffd6a3d766c38a9ac94bb2b202d76399f42b951a2220b8d2b7b2b78745000"
+            },
+            {
+              "bytes": 5695,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/compiled.xml",
+              "sha256": "a5a53fe46fa08fa7d000f785162ae45e86cb1a9aa1db9cb4cb749fb0464c9c75"
+            },
+            {
+              "bytes": 889,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/compiled.json",
+              "sha256": "4bd44f9317c81dd108fcfa2734037ec9256ac7fb856ebf76c6815fcc8932fe82"
+            }
+          ],
+          "facts": {
+            "errors": "0",
+            "failures": "0",
+            "hostname": "nyx",
+            "name": "pytest",
+            "skipped": "0",
+            "tests": "31",
+            "time": "54.446",
+            "timestamp": "2026-11-30T01:45:15.741213+11:00"
+          },
+          "role": "independent"
+        }
+      ],
+      "collection": [
+        {
+          "bytes": 1462,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/compiled/run.json",
+          "sha256": "ef7a8fedad874f59d70bbc928ee8d7c527befee58a92fc50259f47f7c5b8c6dd"
+        },
+        {
+          "bytes": 4350,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/compiled/log",
+          "sha256": "3e5c8b16a07ab90f64492aef88b41cbb605bc199f1f325a59c24451837eefcdc"
+        },
+        {
+          "bytes": 4214,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/compiled/nodes.txt",
+          "sha256": "d64c0681e15b7d5744ae25438c53ce2f679b0879a44654f6b91ecd1d8cadc873"
+        }
+      ],
+      "scope": "bounded package selection",
+      "selection": [
+        "tests/test_townlet/regressions/bac/test_curriculum_compiled_roster.py"
+      ]
+    },
+    "consumer": {
+      "attempts": [
+        {
+          "counts": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 26
+          },
+          "evidence": [
+            {
+              "bytes": 1251,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/log",
+              "sha256": "6a834de28decb89e5ad4d311f14e1c7ff13c999b86e1bcfb6474738639be62be"
+            },
+            {
+              "bytes": 4645,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/result.xml",
+              "sha256": "a34cafc7e3917784a709fcb1dcfdb1c5ced2426481b940f06691b83e7fb5782b"
+            },
+            {
+              "bytes": 1829,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/consumer-02/run.json",
+              "sha256": "f658f4192b4f6642716fe07096208c5bf0383773935d9b11b35b7f059c13197f"
+            }
+          ],
+          "role": "owner"
+        },
+        {
+          "evidence": [
+            {
+              "bytes": 402,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/consumers.log",
+              "sha256": "9ee45cbcc73a5a33ed399860f1f31bbd20ee9ec0a67ef37324bf18a546c0618b"
+            },
+            {
+              "bytes": 4645,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/consumers.xml",
+              "sha256": "fc4a36fae8c742ab8a1c66fce8856e8c83c40d8bf71d652f07afa207018114a7"
+            },
+            {
+              "bytes": 953,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/consumers.json",
+              "sha256": "2e4fc6a9758ddff595c6b17598ea4c80de02b90a51cf0f1ca37330498f5b698f"
+            }
+          ],
+          "facts": {
+            "errors": "0",
+            "failures": "0",
+            "hostname": "nyx",
+            "name": "pytest",
+            "skipped": "0",
+            "tests": "26",
+            "time": "7.177",
+            "timestamp": "2026-11-30T01:45:29.101846+11:00"
+          },
+          "role": "independent"
+        }
+      ],
+      "collection": [
+        {
+          "bytes": 1596,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/consumer/run.json",
+          "sha256": "00e03d0f4ea5658b2b6774dd45dc1cd4fc500eb648a52b879468b28d92a61a2b"
+        },
+        {
+          "bytes": 3501,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/consumer/log",
+          "sha256": "4da8b9c94f4af7e25bd55dda0304d6396f05ffdb87a404e9cc60651646abfaa1"
+        },
+        {
+          "bytes": 3365,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/consumer/nodes.txt",
+          "sha256": "ed34afa4f9e72231ae107b1998b28fda514e63f9603dc91fcae192b4bc5e830f"
+        }
+      ],
+      "scope": "bounded package selection",
+      "selection": [
+        "tests/test_townlet/regressions/bac/test_native_aux_state.py",
+        "tests/test_townlet/regressions/bac/test_native_checkpoint_boundary.py"
+      ]
+    },
+    "core": {
+      "attempts": [
+        {
+          "counts": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 198
+          },
+          "evidence": [
+            {
+              "bytes": 1491,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/log",
+              "sha256": "b0d8ffb852982324026773964f8ff32d808fb4015e036b67b44b9fe51351b2c9"
+            },
+            {
+              "bytes": 35860,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/result.xml",
+              "sha256": "3aadf563e5c94aac9841211f2fc6ce95b04378ba71b84e964974d1545ec20e43"
+            },
+            {
+              "bytes": 1752,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/run.json",
+              "sha256": "b204914f926d40edf5ac3955b4893a8d0168b52839998facdf14396abb3c104d"
+            }
+          ],
+          "role": "owner"
+        },
+        {
+          "evidence": [
+            {
+              "bytes": 558,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/core.log",
+              "sha256": "30dd419e52c8935b1d057de6f0ed353ce5be499e10f6cf74be7a427932d919ae"
+            },
+            {
+              "bytes": 35860,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/core.xml",
+              "sha256": "b7e0d4e15b9ae700a715b41dfde2342c009542fd0463bc5f0808b1a857b0d383"
+            },
+            {
+              "bytes": 876,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/core.json",
+              "sha256": "246757207e7a9c572dee1eb2f30ed5545b9bcbce1f323806276875c25e1f64ab"
+            }
+          ],
+          "facts": {
+            "errors": "0",
+            "failures": "0",
+            "hostname": "nyx",
+            "name": "pytest",
+            "skipped": "0",
+            "tests": "198",
+            "time": "4.843",
+            "timestamp": "2026-11-30T01:45:15.227496+11:00"
+          },
+          "role": "independent"
+        }
+      ],
+      "collection": [
+        {
+          "bytes": 1441,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/core/run.json",
+          "sha256": "07104e330cf20597cf42cd8866ba4e721ad9c178fe033ae10f5482e0713ded32"
+        },
+        {
+          "bytes": 27836,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/core/log",
+          "sha256": "889e231662e9711101084ae451e3a37347c789bb86615976167d651852cefdbc"
+        },
+        {
+          "bytes": 27699,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/core/nodes.txt",
+          "sha256": "4b799619b84e08ebebacabfd408262d88804883cd059008a8c6afc88e7b137a3"
+        }
+      ],
+      "scope": "bounded package selection",
+      "selection": [
+        "tests/test_townlet/regressions/bac/test_curriculum_events.py"
+      ]
+    },
+    "fault": {
+      "attempts": [
+        {
+          "counts": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 2
+          },
+          "evidence": [
+            {
+              "bytes": 1007,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/log",
+              "sha256": "9532f710b7bc5dfc999c62387ed654eccb142974ee26b0ea8502405aecbc9918"
+            },
+            {
+              "bytes": 472,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/result.xml",
+              "sha256": "504f1f6e28e991f28721d53c5f4cebff283b0134fedd5da1c5f74a819784436c"
+            },
+            {
+              "bytes": 1755,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/fault-02/run.json",
+              "sha256": "affe15ad64d95dd1b08e08cd7d7b640a494a106bdfad6cfb38c23dbd9341dc0b"
+            }
+          ],
+          "role": "owner"
+        },
+        {
+          "evidence": [
+            {
+              "bytes": 397,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/fault.log",
+              "sha256": "1e6a32283411eca8d5f634df75eb2ab2b8c0ef117d91876a7cc7b0949fe406b8"
+            },
+            {
+              "bytes": 574,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/fault.xml",
+              "sha256": "1e5ba117159852dbcc4097ac13b5470d3f42712372d2aad5079597fc26d95b04"
+            },
+            {
+              "bytes": 889,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/fault.json",
+              "sha256": "76937bb38c4f884d33511426324f91effa91ec756d69de21e06ea10314a9eaf8"
+            }
+          ],
+          "facts": {
+            "errors": "0",
+            "failures": "0",
+            "hostname": "nyx",
+            "name": "pytest",
+            "skipped": "0",
+            "tests": "2",
+            "time": "0.082",
+            "timestamp": "2026-11-30T01:45:23.742720+11:00"
+          },
+          "role": "independent"
+        }
+      ],
+      "collection": [
+        {
+          "bytes": 1465,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/fault/run.json",
+          "sha256": "428e63d77a6e13cb68d9bf887f2c57ef81c028dc3e9d878ed36a3b54aab5d32f"
+        },
+        {
+          "bytes": 390,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/fault/log",
+          "sha256": "f40421a65c6d36ca179fa68d374841f393e79559ebd9d97ac83b9faeb4b58686"
+        },
+        {
+          "bytes": 255,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/fault/nodes.txt",
+          "sha256": "5b97950d3b2a182f3086bbd6e4de35d1b612097569ea7acbf90aaef83934574b"
+        }
+      ],
+      "scope": "bounded package selection",
+      "selection": [
+        "/home/john/hamlet/runs/t20-owner-41JVPOqD/test_completion_publication.py"
+      ]
+    },
+    "full-default": {
+      "result": null,
+      "scope": "Exact-source coordinator gate",
+      "selection_receipts": [
+        {
+          "bytes": 696,
+          "path": "/home/john/hamlet/runs/bac-cpu-queue-cGbPDVUx/admission.json",
+          "sha256": "2c77e84e073328fb2661f3af60f2b3fea1910761ab77fe61866e75f9ca5523cd"
+        },
+        {
+          "bytes": 4510,
+          "path": "/home/john/hamlet/runs/t20-coherent-ygWqqUfV/gates.py",
+          "sha256": "a3736c9b598aa15b33feb5b9a184b3e00c64e74cdf8951af4c984bfcff744c97"
+        }
+      ],
+      "status": "PENDING",
+      "terminal_attempt": null
+    },
+    "full-standing": {
+      "result": null,
+      "scope": "Exact-source coordinator gate",
+      "selection_receipts": [
+        {
+          "bytes": 696,
+          "path": "/home/john/hamlet/runs/bac-cpu-queue-cGbPDVUx/admission.json",
+          "sha256": "2c77e84e073328fb2661f3af60f2b3fea1910761ab77fe61866e75f9ca5523cd"
+        },
+        {
+          "bytes": 4510,
+          "path": "/home/john/hamlet/runs/t20-coherent-ygWqqUfV/gates.py",
+          "sha256": "a3736c9b598aa15b33feb5b9a184b3e00c64e74cdf8951af4c984bfcff744c97"
+        }
+      ],
+      "status": "PENDING",
+      "terminal_attempt": null
+    },
+    "full-static-guards": {
+      "planned_checks": [
+        "ruff",
+        "black-package",
+        "compiler",
+        "defaults",
+        "expression-doc",
+        "mypy"
+      ],
+      "result": null,
+      "scope": "Exact-source coordinator gate",
+      "selection_receipts": [
+        {
+          "bytes": 4510,
+          "path": "/home/john/hamlet/runs/t20-coherent-ygWqqUfV/gates.py",
+          "sha256": "a3736c9b598aa15b33feb5b9a184b3e00c64e74cdf8951af4c984bfcff744c97"
+        }
+      ],
+      "status": "PENDING",
+      "terminal_attempt": null
+    },
+    "ordinary": {
+      "attempts": [
+        {
+          "counts": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 1
+          },
+          "evidence": [
+            {
+              "bytes": 1009,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/log",
+              "sha256": "141e5c760b87d781470c578ff1c1c32643c1c106a20b01b1d75b369e724d4810"
+            },
+            {
+              "bytes": 2346,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/ordinary-boundary.json",
+              "sha256": "8c97a5a015e983f53a261236e5a9f0f572525f94b73bd4ea9311f7d97b594bb3"
+            },
+            {
+              "bytes": 317,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/result.xml",
+              "sha256": "0d586563aafc6f964abbd4695e6b6217a44f1e4f3a96d6450b859eb72a798c13"
+            },
+            {
+              "bytes": 1788,
+              "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/ordinary-02/run.json",
+              "sha256": "ada70fab34fef1f2824f1069500f41bf479ee234759ccc05962de4415e06c0b1"
+            }
+          ],
+          "role": "owner"
+        },
+        {
+          "evidence": [
+            {
+              "bytes": 401,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary.log",
+              "sha256": "d7dd9082f6b63c5635fd6358c1af84bc42de6f8e8593abe60b8b37868664b666"
+            },
+            {
+              "bytes": 361,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary.xml",
+              "sha256": "3e327290977718dfbc5159fe5d263a0c39c7758c3234458fd404069c8e9268d2"
+            },
+            {
+              "bytes": 884,
+              "path": "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/verified/ordinary.json",
+              "sha256": "f07e135457a26c5c5d3bf1ae61ab5cc5c2ac12caad2dba80e8c77f02e0d1291b"
+            }
+          ],
+          "facts": {
+            "errors": "0",
+            "failures": "0",
+            "hostname": "nyx",
+            "name": "pytest",
+            "skipped": "0",
+            "tests": "1",
+            "time": "18.760",
+            "timestamp": "2026-11-30T01:45:13.680809+11:00"
+          },
+          "role": "independent"
+        }
+      ],
+      "collection": [
+        {
+          "bytes": 1451,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ordinary/run.json",
+          "sha256": "02b5d5c6860e2cc5ca180d63d92f343d0b7f8fd690cf8afcf938f7b46af64dfb"
+        },
+        {
+          "bytes": 214,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ordinary/log",
+          "sha256": "869762d2715806417bb4e368d6c045ac544a8ed60938e680c5ac04f0c500a521"
+        },
+        {
+          "bytes": 80,
+          "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/collection/ordinary/nodes.txt",
+          "sha256": "ec83337fb7821926db33978e4fc53a1d78e73742812893512fa9be74adf149c2"
+        }
+      ],
+      "scope": "bounded package selection",
+      "selection": [
+        "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/test_parent_route.py"
+      ]
+    },
+    "performance": {
+      "attempts": [
+        {
+          "bytes": 1084,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/baseline-growth-01/log",
+          "sha256": "a9a9d0562b763e4b2daf5e8a849eeee335547480b0affc7e1ef8ed77ecb949e5"
+        },
+        {
+          "bytes": 1491,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-01/log",
+          "sha256": "22004663653cc6c91ae5c5e01afe69d1a4e682478ce6ba2fb5678c7b82949972"
+        },
+        {
+          "bytes": 1491,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/core-02/log",
+          "sha256": "b0d8ffb852982324026773964f8ff32d808fb4015e036b67b44b9fe51351b2c9"
+        }
+      ],
+      "scope": "Measured fixture growth and live acknowledgement. Scope and timings attributed to the source receipts."
+    },
+    "scoped-static": {
+      "attempts": [
+        {
+          "bytes": 56,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/black.log",
+          "sha256": "7657c5ec367da2c8d4deead1b5f1f8eca9c1b89120ad13df7f855ca4005696b6"
+        },
+        {
+          "bytes": 0,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/diff-check.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "bytes": 676,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/mypy.log",
+          "sha256": "cbcff6eb02f8fc85fbc0781ef842f4a2b8dbcec9c5e51bfc7f01b52fe03d362c"
+        },
+        {
+          "bytes": 19,
+          "path": "/home/john/hamlet/runs/t20-journal-repair-PaFZA73L/static-02/ruff.log",
+          "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+        }
+      ],
+      "scope": "Only changed owner/supplier paths"
+    },
+    "terminal-independent-review": {
+      "result": null,
+      "scope": "Exact-source coordinator gate",
+      "status": "PENDING",
+      "terminal_attempt": null
+    }
+  },
+  "schema": "t20-future-publication-check-intake-v1"
+}

@@ -1,0 +1,28 @@
+{
+  "DemoRunner": [
+    "config_dir",
+    "db_path",
+    "checkpoint_dir",
+    "max_episodes",
+    "world_roster",
+    "level_name",
+    "force_new_vfs",
+    "max_environment_steps"
+  ],
+  "DemoRunner.load_checkpoint": [
+    "self"
+  ],
+  "restore_native_training_boundary": [
+    "checkpoint",
+    "population",
+    "boundary",
+    "boundary_owner",
+    "world_roster",
+    "native_rng"
+  ],
+  "private_ordinary_rejection": "Traceback (most recent call last):\n  File \"/home/john/hamlet/runs/pw07-parent-EsOpWsb3/test_parent_route.py\", line 87, in test_ordinary_runner_boundaries\n    runner.run()\n    ~~~~~~~~~~^^\n  File \"/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/demo/runner.py\", line 836, in run\n    loaded_episode = self.load_checkpoint()\n  File \"/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/demo/runner.py\", line 612, in load_checkpoint\n    if not assert_checkpoint_identity(checkpoint, self.compiled, force_new_vfs=self.force_new_vfs):\n           ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/training/checkpoint_utils.py\", line 598, in assert_checkpoint_identity\n    assert_checkpoint_dimensions(checkpoint, universe, architecture_type=universe.brain.architecture.type)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/training/checkpoint_utils.py\", line 470, in assert_checkpoint_dimensions\n    _require_hash_match(checkpoint, key, current, f\"The {description} configuration\")\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/training/checkpoint_utils.py\", line 337, in _require_hash_match\n    raise ValueError(\n    ...<2 lines>...\n    )\nValueError: Checkpoint training_hash mismatch: checkpoint=61a0e5d6d8b7c5d8..., current=ed33d75332e13a22.... The training configuration has changed since the checkpoint was created.\n",
+  "source_sha256": "31412fc0904ab78547ad998de8618183f88d0f25b02133b1a6354e0c160f6f7f",
+  "q_step_before": 4,
+  "q_step_after": 7,
+  "shared_pending_rows": 2
+}

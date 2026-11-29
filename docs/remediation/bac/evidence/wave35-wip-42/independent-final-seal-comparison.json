@@ -1,0 +1,14 @@
+{
+  "reviewer": "/root/astra_b6",
+  "review_sha256": "372794dbc7a9648a48309f87f149aeb595c5abeecaf7bed73de92b2ab43e2896",
+  "plan_sha256": "80a722a1a75f548946b76683e0d4927a2f4a817e63cabd4b01a2d469a0887456",
+  "receipt_sha256": "10776d417aa0a77957ed15f3bb37daabfad0742b0424fd286fb78ae7f49a9fad",
+  "subject_sha256": "4aeeb5ab0c18dda53aa7ce66361cf5f8b51c8a31f73148ca7bd84e2902615d8f",
+  "metrics": {
+    "input_paths": 486,
+    "new_objects": 388,
+    "reused_objects": 38,
+    "unique_objects": 426
+  },
+  "scope": "Verified all selected aliases, reused destination files, new selection sources, predecessor chain and final receipt. Recomputed sealed plan on immutable inputs. Coordinator owns materialization and primary publication."
+}

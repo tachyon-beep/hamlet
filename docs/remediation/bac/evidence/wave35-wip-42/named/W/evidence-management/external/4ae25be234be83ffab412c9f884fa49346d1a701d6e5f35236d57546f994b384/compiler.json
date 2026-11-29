@@ -1,0 +1,12 @@
+{
+  "args": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/.venv/bin/python",
+    "scripts/validate_compiler_cli.py"
+  ],
+  "end": "2026-11-29T14:49:52.573887+00:00",
+  "log_sha256": "c9dff8a4ad64b699616a1addca050655a0803f967b17554207e4822063ccaaae",
+  "pid": 3565652,
+  "prior_recipe_sha256": "d804dbd0da657b54f474f630341339c0f02a726f8daa15c9205f8c069156cdce",
+  "returncode": 0,
+  "start": "2026-11-29T14:45:21.239815+00:00"
+}

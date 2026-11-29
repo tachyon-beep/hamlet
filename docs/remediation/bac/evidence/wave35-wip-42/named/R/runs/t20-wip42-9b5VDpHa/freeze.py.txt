@@ -1,0 +1,42 @@
+"""Seal the actual [191,191] subject only on the committed WIP41 chain and supplied suite pins."""
+import argparse
+from prepare import *
+from gates import require
+
+def committed(p):
+    payload=subprocess.check_output(["git","-C",str(r),"show","HEAD:"+p.relative_to(r).as_posix()])
+    require(hashlib.sha256(payload).hexdigest()==digest(p),"uncommitted predecessor "+str(p))
+
+def freeze(prior_pin, default_pin, standing_pin):
+    require(digest(mp)==manifest_digest=="c4c87807d3c787284c3a94284ae744ed4f88d98ededb4b83ab0fec4f753e340e","d22ba candidate")
+    require(digest(source_dir/"static-01/result.json")=="d400584881e73fae344eca0eaee52781570514cd91d22808eeebb450d7725960","static pin")
+    entries=read(chain)["entries"];tip=entries[-1]
+    require(tip["id"]=="wave35-wip-41" and tip["round"]==190,"Await published WIP41/R190")
+    require(entries[-2]["id"]=="wave35-wip-40" and entries[-2]["manifest"]["sha256"]=="5182e6bc18536eea7913c892b684c7932de708d2de65a6268c492cb55bade8ae","preceding WIP40")
+    require(tip["manifest"]["sha256"]==prior_pin,"WIP41 pin mismatch")
+    for p in (chain,r/tip["manifest"]["path"],r/tip["selection_plan"]["path"],chain.parent.parent/"acceptance-ledger.json"):
+        committed(p)
+    for name,pin in (("default-01",default_pin),("standing-01",standing_pin)):
+        require(digest(source_dir/name/"reconciliation.json")==pin,name+" pin mismatch")
+    source_check()
+    final_inputs()
+    from finish import build
+    build()
+    ready=read(stage/"readiness.json")
+    pins=[ready[k]["sha256"] for k in ("subject","candidate","contract")]
+    guard=stage/"root-source-guard.json"
+    if not guard.exists():subprocess.run([sys.executable,"-B",str(stage/"root-source-check.py"),*pins],check=True)
+    require(pins==[read(guard)[k]["sha256"] for k in ("review_subject","candidate","contract")],"guard binding")
+    print(json.dumps(dict(subject=pins[0],candidate=pins[1],contract=pins[2],guard=digest(guard),decision=digest(stage/"package-decision.json"))))
+def source_check():
+    require(git("rev-parse","HEAD")==candidate_commit and git("rev-parse","HEAD^{tree}")==product,"source Git identity")
+    for cmd in (["diff-index","--cached","--quiet",product,"--"],["diff-files","--quiet"]):
+        subprocess.run(["git","-C",str(source),*cmd],check=True)
+    manifest=read(mp)
+    for group in ("source_files","configs","artifacts"):
+        for name,h in manifest[group].items():require(digest(source/name)==h,name)
+if __name__=="__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    for name in ("wip41_sha256","default_sha256","standing_sha256"): parser.add_argument(name)
+    args=parser.parse_args()
+    freeze(args.wip41_sha256,args.default_sha256,args.standing_sha256)

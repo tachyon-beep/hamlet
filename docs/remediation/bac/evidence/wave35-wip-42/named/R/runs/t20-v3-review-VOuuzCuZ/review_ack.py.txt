@@ -1,0 +1,27 @@
+import copy, inspect, json, os
+from pathlib import Path
+from time import perf_counter
+from townlet.curriculum.adversarial import CompletionCurriculum
+orig=CompletionCurriculum.validate_committed_episode_outcomes
+rows=[]
+def audit(self, *, prepared, identities, outcomes):
+    caller=inspect.currentframe().f_back
+    assert Path(caller.f_code.co_filename).resolve()==Path.cwd()/'src/townlet/demo/runner.py'
+    assert caller.f_code.co_name=='_complete_training_episode'
+    before=self.checkpoint_state()
+    params=dict(prepared=prepared,identities=identities,outcomes=outcomes)
+    start=perf_counter()
+    orig(self,**params)
+    elapsed=perf_counter()-start
+    self.commit_prepared_episode_outcomes(prepared)
+    orig(self,**params)
+    after=self.checkpoint_state()
+    assert before['completion']['events']==after['completion']['events']
+    assert before['completion']['lanes']==after['completion']['lanes']
+    assert before['completion']['generation']==after['completion']['generation']
+    rows.append(dict(generation=after['completion']['generation'],ids=identities,elapsed=elapsed,rows=len(after['completion']['events'])))
+def pytest_configure(config):
+    CompletionCurriculum.validate_committed_episode_outcomes=audit
+def pytest_sessionfinish(session,exitstatus):
+    Path(os.environ['ACK_LOG']).write_text(json.dumps(rows,indent=2))
+    if not rows:session.exitstatus=1

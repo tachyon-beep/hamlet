@@ -1,0 +1,74 @@
+townlet import: /home/john/hamlet/runs/t20-repair-AB6q7GY9/source/src/townlet/__init__.py
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /home/john/hamlet/runs/t20-repair-AB6q7GY9/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 176 items
+
+tests/test_townlet/regressions/bac/test_curriculum_events.py ........... [  6%]
+........................................................................ [ 47%]
+.............................................................F.......... [ 88%]
+.....................                                                    [100%]
+
+=================================== FAILURES ===================================
+______ test_single_completion_after_stage_transition_requires_exact_dwell ______
+
+    def test_single_completion_after_stage_transition_requires_exact_dwell():
+        manager, control = (curriculum(lanes=2, dwell=10) for _ in range(2))
+        events = (outcome(steps=10), outcome(batch=2, steps=1, horizon=10))
+        for owner in (manager, control):
+            commit(owner, *events)
+        future = outcome(batch=3, steps=1, horizon=10)
+        pending = prepare(manager, future)
+        genuine = current_state(manager)
+        assert genuine["completion"]["lanes"][0]["dwell"] == 1
+        assert genuine["completion"]["lanes"][0]["episodes_at_stage"] == 1
+        assert genuine["completion"]["lanes"][1]["dwell"] == 0
+        assert genuine["completion"]["metrics"][1] is None
+        restored = curriculum(lanes=2, dwell=10)
+        restored.load_state(genuine)
+        damaged = deepcopy(genuine)
+        damaged["completion"]["lanes"][0]["dwell"] = 9
+        before = snapshot(manager, 2)
+        with pytest.raises(ValueError, match="Single completion"):
+            manager.load_state(damaged)
+        assert_same(snapshot(manager, 2), before)
+        accept(manager, pending)
+        for owner in (restored, control):
+            commit(owner, future)
+>           assert_same(snapshot(manager, 2), snapshot(owner, 2))
+
+tests/test_townlet/regressions/bac/test_curriculum_events.py:846: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_townlet/regressions/bac/test_curriculum_events.py:286: in assert_same
+    assert_same(actual[key], expected[key])
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+actual = [{'agent_idx': 0, 'batch_episode': 1, 'entropy': 0.1, 'from_stage': 1, ...}]
+expected = []
+
+    def assert_same(actual, expected):
+        """Compare owned complete snapshots, including tensor dtype and contents."""
+        assert type(actual) is type(expected)
+        if isinstance(actual, torch.Tensor):
+            assert actual.dtype == expected.dtype
+            assert actual.shape == expected.shape
+            assert torch.equal(actual, expected)
+        elif isinstance(actual, dict):
+            assert actual.keys() == expected.keys()
+            for key in actual:
+                assert_same(actual[key], expected[key])
+        elif isinstance(actual, (list, tuple)):
+>           assert len(actual) == len(expected)
+E           AssertionError: assert 1 == 0
+E            +  where 1 = len([{'agent_idx': 0, 'batch_episode': 1, 'entropy': 0.1, 'from_stage': 1, ...}])
+E            +  and   0 = len([])
+
+tests/test_townlet/regressions/bac/test_curriculum_events.py:288: AssertionError
+- generated xml file: /home/john/hamlet/runs/t20-repair-AB6q7GY9/core-01/result.xml -
+=========================== short test summary info ============================
+FAILED tests/test_townlet/regressions/bac/test_curriculum_events.py::test_single_completion_after_stage_transition_requires_exact_dwell
+======================== 1 failed, 175 passed in 0.41s =========================

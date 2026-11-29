@@ -1,0 +1,11 @@
+# T20 single-completion dwell repair
+
+Final isolated commit `29b1a3552d2b8124d8753a75befb98975d2e3e4d`, tree `50cd569ca87cf5f72554f46da5e2273a1ca0bd32`, on `8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4`. This addendum to the T20 completion contract addresses the independent HOLD finding.
+
+The latest retained event is sufficient to prove exact dwell when the current stage contains exactly one completion. Both direct state loading and native auxiliary data preparation now reject any other dwell for that case. An untouched lane or a just-reset stage retains zero dwell and zero count. Stage histories with more than one completion retain the original lower-bound validation, since the saved identity receipts lack older survival counts. The canonical event codec continues to refuse a submitted completion with zero survival transitions. Transport fields and API signatures are unchanged.
+
+The pre-fix candidate accepted a genuine two-event history whose saved dwell was changed from 1 to 9. Both new regression selections reached the intended missing refusal, once via ordinary load and once via an actual POP native plan and registered receiving curriculum. The repaired direct-load control proves unchanged live state, a still-valid held completion receipt, valid restored future behavior and an unaffected untouched lane. The native preflight control proves the receiver stays unchanged and a previously staged genuine native preparation remains valid in its owner registry.
+
+The first repaired source attempt passed the native control. Its direct-load test compared transition telemetry across reload even though transport carries committed curriculum state independently of that telemetry. The corrected test compares the canonical checkpoint and explicitly checks stage and dwell. Prior results remain in their original evidence paths.
+
+On the final frozen candidate, core 176, B06 73, native auxiliary/boundary 20, and interruption controls 2 passed. Targeted Ruff, Black and diff checks passed. The 1,680 mapped source, config and protected artifact files passed pre/post verification. The candidate uses the independently pinned predecessor virtual environment as a dependency interpreter and asserts that the runtime import resolves under this isolated checkout. Fresh independent decision and coordinator standing/integrated gates remain pending.

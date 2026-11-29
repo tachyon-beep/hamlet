@@ -1,0 +1,26 @@
+{
+  "candidate_sha": "3ba8558c13c0ea4ad7228ab12bd24bd4e37066b9",
+  "candidate_tree": "d22ba2801102ec1e84ef670af2776948f1b55a81",
+  "pins": {
+    "T20-publication-handoff.md": {
+      "bytes": 3127,
+      "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/T20-publication-handoff.md",
+      "sha256": "5712c6ab82ba87349691a9ce291aa8c85a34378db36459e251031573fc3a8942"
+    },
+    "exact-check-selection-final.json": {
+      "bytes": 27027,
+      "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/exact-check-selection-final.json",
+      "sha256": "f600611c601a7c4e47216f190cbc10f44042bd408a2b394255e1e79433e4de01"
+    },
+    "immutable-intake-inventory-final.json": {
+      "bytes": 135856,
+      "path": "/home/john/hamlet/runs/t20-publication-intake-JeI3gOv7/immutable-intake-inventory-final.json",
+      "sha256": "769cbe0ef4099a7bd4850f3e0425e37355086d4616e0458e9a521e9c395ddeea"
+    }
+  },
+  "publication_predecessor": null,
+  "round": null,
+  "status": "INTAKE STAGED",
+  "task": "T20",
+  "terminal_result": null
+}

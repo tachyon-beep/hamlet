@@ -1,0 +1,34 @@
+{
+  "check": "core",
+  "candidate_sha": "3ba8558c13c0ea4ad7228ab12bd24bd4e37066b9",
+  "candidate_tree": "d22ba2801102ec1e84ef670af2776948f1b55a81",
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/.venv/bin/python",
+    "-B",
+    "-c",
+    "import pathlib,sys,townlet,townlet.curriculum.adversarial; root=pathlib.Path.cwd()/'src'; assert pathlib.Path(townlet.__file__).resolve().is_relative_to(root); assert pathlib.Path(townlet.curriculum.adversarial.__file__).resolve().is_relative_to(root); print('townlet import:',townlet.__file__,flush=True); import pytest; raise SystemExit(pytest.main(sys.argv[1:]))",
+    "--collect-only",
+    "--import-mode=importlib",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-q",
+    "tests/test_townlet/regressions/bac/test_curriculum_events.py"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source",
+  "environment": {
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src:/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source",
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "elapsed_seconds": 4.596617258852348,
+  "returncode": 0,
+  "collected": 198,
+  "execution_node_selection": [
+    "tests/test_townlet/regressions/bac/test_curriculum_events.py"
+  ]
+}

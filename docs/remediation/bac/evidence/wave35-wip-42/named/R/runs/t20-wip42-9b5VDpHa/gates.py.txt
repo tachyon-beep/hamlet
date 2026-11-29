@@ -1,0 +1,68 @@
+"""Verify exact-source T20 CPU receipts and select their evidence without launching jobs."""
+from collections import Counter
+from xml.etree import ElementTree
+from packet import candidate_commit, digest, manifest_digest, product, read, source, source_dir, r
+
+queue = r / "runs/bac-cpu-queue-cGbPDVUx"
+names = ("ruff", "black-package", "compiler", "defaults", "expression-doc", "mypy")
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+def static_files():
+    directory = source_dir / "static-01"
+    result = read(directory / "result.json")
+    require(result["manifest_sha256"] == manifest_digest and result["cwd"] == str(source)
+            and result["passed"] is True and len(result["rows"]) == len(names), "static custody")
+    files = [directory / "result.json", source_dir/"runtime.json", source_dir/"sync.json", source_dir/"sync.log"]
+    for name, row in zip(names, result["rows"], strict=True):
+        command, log = directory / (name + ".json"), directory / (name + ".log")
+        require(read(command) == row and row["returncode"] == 0 and digest(log) == row["log_sha256"], name)
+        files.extend((command, log))
+    return files
+
+def summary_ok(record, manifest, role_names, default):
+    require(record["manifest_sha256"] == manifest and record["rc"] == 0 and not record["failures"]
+            and record["tracked_source_match"] is True, "suite source, status or failures")
+    require(record["roles"] == role_names and len(set(record["pids"])) == 5, "four worker custody")
+    require(record["counts"].get("passed", 0) > 0 and not (set(record["counts"]) - {"passed", "skipped"}), "suite counts")
+    if default:
+        require(70 <= record["coverage"]["percent_covered"] <= 100, "default coverage")
+    else:
+        require(record["coverage"] is None, "standing must retain native no-coverage scope")
+
+def full_files(name):
+    require(name in ("standing-01", "default-01"), "unknown suite")
+    folder = source_dir / name
+    reconciliation, queue_receipt = folder/"reconciliation.json", queue/("T20-"+name+".json")
+    result, queued = read(reconciliation), read(queue_receipt)
+    require(queued["candidate"]==candidate_commit and queued["helper_rc"]==0 and queued["reconciliation"]==digest(reconciliation)
+            and queued["argv"][-2:]==[str(r/"runs"/source_dir.name/"gates.py"),name], "queue and reconciliation binding")
+    roles = ["controller", *(f"gw{i}" for i in range(4))]
+    summary_ok(result, manifest_digest, roles, name=="default-01")
+    end, start = read(folder/"end.json"), read(folder/"start.json")
+    require(end["rc"]==0 and start["manifest_sha256"]==end["manifest_sha256"]==manifest_digest
+            and result["receipt_sha256"]==digest(folder/"end.json") and start["pid"]==result["pids"][0]
+            and start["cwd"]==str(source) and start["env"]["PYTEST_XDIST_AUTO_NUM_WORKERS"]=="4", "suite process binding")
+    required=["start.json","pytest.log","t20_probe.py","result.xml",*(f"{role}-{side}.json" for role in roles for side in ("start","end"))]
+    if name=="default-01":
+        required.append("coverage.json")
+        require(read(folder/"coverage.json")["totals"]==result["coverage"],"coverage report")
+    for n in required:
+        require(end["artifacts"][n]==digest(folder/n), n)
+    require(start["plugin_sha256"]==digest(folder/"t20_probe.py") and start["runtime_sha256"]==digest(source_dir/"runtime.json"),"plugin/runtime")
+    manifest=read(source_dir/"candidate.json")
+    for role,pid in zip(roles,result["pids"],strict=True):
+        a,b=[read(folder/f"{role}-{phase}.json") for phase in ("start","end")]
+        require(a["pid"]==b["pid"]==pid and a["birth_ticks"]==b["birth_ticks"] and a["boot"]==b["boot"]
+                and a["cwd"]==b["cwd"]==str(source) and a["torch_threads"]==b["torch_threads"]==1, role)
+        for witness in (a,b):
+            require(all(manifest["source_files"][p]==h for p,h in witness["modules"].items()),role+" imports")
+    cases={}
+    for x in ElementTree.parse(folder/"result.xml").iter("testcase"):
+        key=(x.get("classname"),x.get("name"))
+        require(key not in cases,"duplicate JUnit case")
+        cases[key]=next((tag for tag in ("error","failure","skipped") if x.find(tag) is not None),"passed")
+    require(dict(Counter(cases.values()))==result["counts"],"JUnit reconciliation")
+    return [folder/n for n in required]+[queue_receipt,queue/("T20-"+name+".log"),reconciliation,folder/"end.json"], result
