@@ -126,7 +126,7 @@ class TestStaticCurriculum:
         curriculum = fixed(static_policy, 1)
         state = curriculum.checkpoint_state()
         assert set(state) == {"version", "strategy", "completion"}
-        assert state["version"] == 2
+        assert state["version"] == 3
         assert state["strategy"] == "static"
         assert state["completion"]["config"] == static_policy
         assert state["completion"]["lanes"] == [{"stage": 0, "dwell": 0, "episodes_at_stage": 0, "difficulty": 0.7}]
@@ -576,7 +576,7 @@ class TestAdversarialCurriculumFullStateRoundtrip:
         """Current schema preserves all real completion scalar/tensor readings."""
         curriculum = populated(adversarial_policy)
         state = curriculum.checkpoint_state()
-        assert state["version"] == 2
+        assert state["version"] == 3
         assert state["strategy"] == "adversarial"
         assert set(state["completion"]["lanes"][0]) == {"stage", "dwell", "episodes_at_stage", "difficulty"}
         assert set(state["completion"]["metrics"][0]) == {"event", "previous_fraction"}
@@ -646,7 +646,7 @@ class TestCurriculumCheckpointValidators:
             curriculum.validate_checkpoint_state(malformed)
         malformed = deepcopy(before)
         malformed["completion"]["lanes"][0]["dwell"] = True
-        with pytest.raises(ValueError, match="dwell/completion count"):
+        with pytest.raises(ValueError, match="lane contradicts replayed completion journal"):
             curriculum.validate_checkpoint_state(malformed)
         assert_owned_equal(curriculum.checkpoint_state(), before)
 
@@ -660,11 +660,11 @@ class TestCurriculumCheckpointValidators:
             curriculum.validate_checkpoint_state(unknown)
         malformed = deepcopy(before)
         malformed["completion"]["lanes"][0]["stage"] = 3.0
-        with pytest.raises(ValueError, match="curriculum stage"):
+        with pytest.raises(ValueError, match="lane contradicts replayed completion journal"):
             curriculum.validate_checkpoint_state(malformed)
         malformed = deepcopy(before)
         malformed["completion"]["metrics"][0]["previous_fraction"] = 2.0
-        with pytest.raises(ValueError, match="Previous fraction"):
+        with pytest.raises(ValueError, match="metrics contradict replayed completion journal"):
             curriculum.validate_checkpoint_state(malformed)
         assert_owned_equal(curriculum.checkpoint_state(), before)
 

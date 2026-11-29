@@ -1,14 +1,17 @@
 """Native auxiliary state is staged data, never self-issued restore authority."""
 
 import shutil
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
 import torch
 import yaml
 
+from tests.test_townlet.regressions.bac.test_curriculum_events import assert_same, impossible_stage_fixture, outcome
+from tests.test_townlet.regressions.bac.test_curriculum_events import curriculum as adversarial_curriculum
+from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import IDS, make_parent
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import compiled as compiled
-from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import make_parent
 from townlet.curriculum.static import StaticCurriculum
 from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs.registry import VariableRegistry
@@ -81,6 +84,77 @@ def test_real_curriculum_plan_refuses_invalid_state_before_publication(compiled)
     with pytest.raises(ValueError):
         owner.prepare_native_state(malformed, parent_plan=plan)
     assert owner.checkpoint_state() == before
+
+
+def test_real_curriculum_plan_refuses_impossible_single_completion_dwell(compiled):
+    source, target = make_parent(compiled), make_parent(compiled)
+    owner = adversarial_curriculum(lanes=len(IDS), dwell=10)
+    target.population.curriculum = owner
+    saved = source.population.get_checkpoint_state()
+    target.bind()
+    plan = target.population.prepare_native_checkpoint_data(saved, mode="initial")
+    before = owner.checkpoint_state()
+    producer = adversarial_curriculum(lanes=len(IDS), dwell=10)
+    producer.commit_episode_outcomes((outcome(), outcome(batch=2, steps=1)))
+    genuine = producer.checkpoint_state()
+    prepared = owner.prepare_native_state(genuine, parent_plan=plan)
+    damaged = deepcopy(genuine)
+    damaged["completion"]["lanes"][0]["dwell"] = 9
+    with pytest.raises(ValueError):
+        owner.prepare_native_state(damaged, parent_plan=plan)
+    assert_same(owner.checkpoint_state(), before)
+    assert_same(owner._native_state_record(prepared, plan)["state"], genuine)
+
+
+@pytest.mark.parametrize("kind", ("prefix_stage", "latest_retreat"))
+def test_real_curriculum_plan_refuses_unreachable_stage(compiled, kind):
+    source, target = make_parent(compiled), make_parent(compiled)
+    owner = adversarial_curriculum(lanes=len(IDS), dwell=10)
+    target.population.curriculum = owner
+    saved = source.population.get_checkpoint_state()
+    target.bind()
+    plan = target.population.prepare_native_checkpoint_data(saved, mode="initial")
+    before = owner.checkpoint_state()
+    producer, damaged = impossible_stage_fixture(kind, lanes=len(IDS))
+    genuine = producer.checkpoint_state()
+    prepared = owner.prepare_native_state(genuine, parent_plan=plan)
+    with pytest.raises(ValueError):
+        owner.prepare_native_state(damaged, parent_plan=plan)
+    assert_same(owner.checkpoint_state(), before)
+    assert_same(owner._native_state_record(prepared, plan)["state"], genuine)
+
+
+@pytest.mark.parametrize("damage", ("early_retreat", "final_payload", "final_group", "receipt_only_v2"))
+def test_native_curriculum_rejects_damaged_history_and_preserves_preparation(compiled, damage):
+    source, target = make_parent(compiled), make_parent(compiled)
+    owner = adversarial_curriculum(lanes=len(IDS), dwell=10, mode="rate_limited", rate=0)
+    target.population.curriculum = owner
+    saved = source.population.get_checkpoint_state()
+    target.bind()
+    plan = target.population.prepare_native_checkpoint_data(saved, mode="initial")
+
+    producer = adversarial_curriculum(lanes=len(IDS), dwell=10, mode="rate_limited", rate=0)
+    for batch, steps in ((1, 10), (2, 1)):
+        producer.commit_episode_outcomes((outcome(batch=batch, steps=steps),))
+    genuine = producer.checkpoint_state()
+    before = owner.checkpoint_state()
+    held = owner.prepare_native_state(genuine, parent_plan=plan)
+    damaged = deepcopy(genuine)
+    history = damaged["completion"]["events"]
+    if damage == "early_retreat":
+        assert damaged["completion"]["lanes"][0]["stage"] == 2
+        damaged["completion"]["lanes"][0].update(stage=1, dwell=0, episodes_at_stage=0)
+    elif damage == "final_payload":
+        history[-1]["payload"] = history[0]["payload"]
+    elif damage == "final_group":
+        history[-1]["generation"] += 1
+    else:
+        damaged["version"] = 2
+        damaged["completion"]["events"] = [{"identity": event["identity"], "fingerprint": event["fingerprint"]} for event in history]
+    with pytest.raises(ValueError):
+        owner.prepare_native_state(damaged, parent_plan=plan)
+    assert_same(owner.checkpoint_state(), before)
+    assert_same(owner._native_state_record(held, plan)["state"], genuine)
 
 
 def test_real_registry_plan_stages_without_publication(compiled):

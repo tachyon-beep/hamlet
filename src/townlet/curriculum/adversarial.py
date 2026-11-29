@@ -2,7 +2,6 @@
 
 import math
 import os
-import re
 import threading
 import weakref
 from abc import abstractmethod
@@ -15,6 +14,7 @@ from pydantic import BaseModel
 
 from townlet.curriculum.base import CurriculumManager, PreparedCurriculumOutcomes, PreparedNativeCurriculum
 from townlet.training.episode import (
+    FrozenLaneOutcome,
     LaneOutcome,
     freeze_lane_outcome,
     lane_outcome_from_state,
@@ -114,7 +114,7 @@ class CompletionCurriculum(CurriculumManager):
             raise ValueError("num_agents must be a positive integer")
         self.num_agents = num_agents
         self._state = {
-            "version": 2,
+            "version": 3,
             "strategy": self._strategy,
             "completion": {
                 "config": deepcopy(self._config),
@@ -133,6 +133,25 @@ class CompletionCurriculum(CurriculumManager):
         body: dict[str, Any] = self._state["completion"]
         return body
 
+    def _advance_history_cursor(self, event: LaneOutcome, latest: dict[int, LaneOutcome], lane_by_world: dict[str, int]) -> float:
+        index = event.outcome.agent_idx
+        if not 0 <= index < self.num_agents:
+            raise ValueError("Completion lane outside initialized population")
+        previous = latest.get(index)
+        if (
+            lane_by_world.get(event.world_id, index) != index
+            or previous is not None
+            and (
+                event.world_id != previous.world_id
+                or event.world_episode_seq <= previous.world_episode_seq
+                or event.batch_episode <= previous.batch_episode
+            )
+        ):
+            raise ValueError("New completion does not follow this lane's world cursor")
+        latest[index] = event
+        lane_by_world[event.world_id] = index
+        return 0.0 if previous is None else previous.outcome.survival_time / previous.planned_horizon
+
     def prepare_episode_outcomes(self, outcomes: Sequence[LaneOutcome]) -> PreparedCurriculumOutcomes:
         """Freeze the complete batch and refuse conflicting retries without effects."""
         body = self._body()
@@ -141,22 +160,15 @@ class CompletionCurriculum(CurriculumManager):
         frozen = tuple(freeze_lane_outcome(event) for event in outcomes)
         known = {row["identity"]: row["fingerprint"] for row in body["events"]}
         latest = {index: lane_outcome_from_state(metric["event"]) for index, metric in enumerate(body["metrics"]) if metric is not None}
+        lane_by_world = {event.world_id: index for index, event in latest.items()}
         for reading in frozen:
             event = reading.to_outcome()
             identity = (event.batch_episode, event.outcome.agent_idx)
-            if not 0 <= event.outcome.agent_idx < self.num_agents:
-                raise ValueError("Completion lane outside initialized population")
-            if identity in known and known[identity] != reading.fingerprint:
-                raise ValueError("Completion identity reused with changed content")
-            if identity not in known:
-                previous = latest.get(event.outcome.agent_idx)
-                if previous is not None and (
-                    event.world_id != previous.world_id
-                    or event.world_episode_seq <= previous.world_episode_seq
-                    or event.batch_episode <= previous.batch_episode
-                ):
-                    raise ValueError("New completion does not follow this lane's world cursor")
-                latest[event.outcome.agent_idx] = event
+            if identity in known:
+                if known[identity] != reading.fingerprint:
+                    raise ValueError("Completion identity reused with changed content")
+                continue
+            self._advance_history_cursor(event, latest, lane_by_world)
             known[identity] = reading.fingerprint
         return PreparedCurriculumOutcomes(owner_token=self._owner_token, generation=body["generation"], outcomes=frozen)
 
@@ -185,33 +197,63 @@ class CompletionCurriculum(CurriculumManager):
             return
         if prepared.generation != body["generation"]:
             raise ValueError("Prepared outcomes have a stale generation")
-        candidate = deepcopy(self._state)
-        next_body = candidate["completion"]
+        generation = body["generation"] + 1
+        next_body = {
+            **body,
+            "generation": generation,
+            "lanes": deepcopy(body["lanes"]),
+            "events": body["events"].copy(),
+            "metrics": body["metrics"].copy(),
+        }
+        candidate = {**self._state, "completion": next_body}
         transitions = deepcopy(self.transition_events)
+        latest = {index: lane_outcome_from_state(metric["event"]) for index, metric in enumerate(body["metrics"]) if metric is not None}
+        lane_by_world = {event.world_id: index for index, event in latest.items()}
         for event, reading in zip(events, prepared.outcomes, strict=True):
             identity = (event.batch_episode, event.outcome.agent_idx)
             if identity in known:
                 continue
             index = event.outcome.agent_idx
-            prior = next_body["metrics"][index]
-            previous_fraction = 0.0
-            if prior is not None:
-                last = lane_outcome_from_state(prior["event"])
-                if (
-                    event.world_id != last.world_id
-                    or event.world_episode_seq <= last.world_episode_seq
-                    or event.batch_episode <= last.batch_episode
-                ):
-                    raise ValueError("New completion does not follow this lane's world cursor")
-                previous_fraction = last.outcome.survival_time / last.planned_horizon
+            previous_fraction = self._advance_history_cursor(event, latest, lane_by_world)
             transition = self._advance_lane(next_body["lanes"][index], event, previous_fraction)
             if transition is not None:
                 transitions.append(transition)
             next_body["metrics"][index] = {"event": lane_outcome_state(event), "previous_fraction": previous_fraction}
-            next_body["events"].append({"identity": identity, "fingerprint": reading.fingerprint})
+            next_body["events"].append(
+                {"identity": identity, "fingerprint": reading.fingerprint, "payload": reading.payload, "generation": generation}
+            )
             known[identity] = reading.fingerprint
-        next_body["generation"] += 1
         self._state, self.transition_events = candidate, transitions
+
+    def validate_committed_episode_outcomes(
+        self,
+        *,
+        prepared: PreparedCurriculumOutcomes,
+        identities: tuple[tuple[int, int], ...],
+        outcomes: tuple[FrozenLaneOutcome, ...],
+    ) -> None:
+        """Confirm the actual parent batch against the latest owned publication."""
+        body = self._body()
+        journal, generation = body["events"], body["generation"]
+        start = len(journal) - len(outcomes)
+        if (
+            prepared.owner_token is not self._owner_token
+            or prepared.generation not in (generation - 1, generation)
+            or prepared.outcomes != outcomes
+            or not outcomes
+            or len(identities) != len(outcomes)
+            or start < 0
+            or (start > 0 and journal[start - 1]["generation"] == generation)
+        ):
+            raise RuntimeError("Curriculum did not retain the actual population completions")
+        if any(
+            row["generation"] != generation
+            or row["identity"] != identity
+            or row["fingerprint"] != reading.fingerprint
+            or row["payload"] != reading.payload
+            for row, identity, reading in zip(journal[start:], identities, outcomes, strict=True)
+        ):
+            raise RuntimeError("Curriculum did not retain the actual population completions")
 
     def checkpoint_state(self) -> dict[str, Any]:
         """Read a fully independent current-native snapshot."""
@@ -223,7 +265,7 @@ class CompletionCurriculum(CurriculumManager):
         self._body()
         if not isinstance(state, dict) or set(state) != {"version", "strategy", "completion"}:
             raise ValueError("Expected exact current curriculum schema")
-        if type(state["version"]) is not int or state["version"] != 2 or state["strategy"] != self._strategy:
+        if type(state["version"]) is not int or state["version"] != 3 or state["strategy"] != self._strategy:
             raise ValueError("Current curriculum version/strategy mismatch")
         body = state["completion"]
         if not isinstance(body, dict) or set(body) != {"config", "generation", "lanes", "events", "metrics"}:
@@ -242,118 +284,68 @@ class CompletionCurriculum(CurriculumManager):
             raise ValueError("Checkpoint population mismatch")
         if not isinstance(events, list):
             raise ValueError("Invalid completion identity history")
-        known: dict[tuple[int, int], str] = {}
-        latest: dict[int, tuple[int, int]] = {}
+        replayed_lanes = [self._initial_lane() for _ in range(self.num_agents)]
+        latest: dict[int, LaneOutcome] = {}
+        lane_by_world: dict[str, int] = {}
+        latest_readings: dict[int, tuple[FrozenLaneOutcome, float]] = {}
+        generation = 0
         for row in events:
-            if not isinstance(row, dict) or set(row) != {"identity", "fingerprint"}:
-                raise ValueError("Invalid completion receipt schema")
-            identity, fingerprint = row["identity"], row["fingerprint"]
+            if type(row) is not dict or set(row) != {"identity", "fingerprint", "payload", "generation"}:
+                raise ValueError("Invalid completion journal entry")
+            group = row["generation"]
+            if type(group) is not int or group < 1 or group not in (generation, generation + 1):
+                raise ValueError("Invalid completion journal generation order")
+            generation = group
+            if type(row["payload"]) is not bytes or type(row["fingerprint"]) is not str:
+                raise ValueError("Invalid completion journal payload")
+            reading = FrozenLaneOutcome(payload=row["payload"], fingerprint=row["fingerprint"])
+            event = reading.to_outcome()
+            index = event.outcome.agent_idx
+            identity = row["identity"]
             if (
-                not isinstance(identity, tuple)
+                type(identity) is not tuple
                 or len(identity) != 2
-                or not nonnegative_integer(identity[0])
-                or type(identity[1]) is not int
-                or not 0 <= identity[1] < self.num_agents
-                or identity in known
+                or any(type(value) is not int for value in identity)
+                or identity != (event.batch_episode, index)
+                or freeze_lane_outcome(event) != reading
             ):
-                raise ValueError("Invalid/duplicate completion identity")
-            if not isinstance(fingerprint, str) or re.fullmatch(r"[0-9a-f]{64}", fingerprint) is None:
-                raise ValueError("Invalid completion fingerprint")
-            if identity[1] in latest and identity[0] <= latest[identity[1]][0]:
-                raise ValueError("Nonmonotonic lane completion history")
-            owned_identity: tuple[int, int] = (identity[0], identity[1])
-            known[owned_identity], latest[owned_identity[1]] = fingerprint, owned_identity
-        if (not events and body["generation"] != 0) or (events and not 1 <= body["generation"] <= len(events)):
-            raise ValueError("Completion generation contradicts event history")
+                raise ValueError("Completion journal entry contradicts canonical event content")
+            previous = self._advance_history_cursor(event, latest, lane_by_world)
+            self._advance_lane(replayed_lanes[index], event, previous)
+            latest_readings[index] = (reading, previous)
+        if body["generation"] != generation:
+            raise ValueError("Completion generation contradicts journal commit groups")
         for index, (lane, metric) in enumerate(zip(lanes, metrics, strict=True)):
-            self._validate_lane(lane)
-            if metric is None:
-                if index in latest:
-                    raise ValueError("Missing completed metrics")
-                if lane != self._initial_lane():
-                    raise ValueError("An untouched lane cannot invent stage/counter history")
+            expected_lane = replayed_lanes[index]
+            if (
+                type(lane) is not dict
+                or set(lane) != set(expected_lane)
+                or any(type(lane[key]) is not type(value) or lane[key] != value for key, value in expected_lane.items())
+            ):
+                raise ValueError("Curriculum lane contradicts replayed completion journal")
+            expected_metric = latest_readings.get(index)
+            if expected_metric is None:
+                if metric is not None:
+                    raise ValueError("Untouched lane cannot invent completed metrics")
                 continue
-            if not isinstance(metric, dict) or set(metric) != {"event", "previous_fraction"}:
-                raise ValueError("Invalid canonical completion metric fields")
-            previous = metric["previous_fraction"]
-            if not finite_number(previous) or not 0 <= previous <= 1:
-                raise ValueError("Previous fraction must be within [0, 1]")
-            event = lane_outcome_from_state(metric["event"])
-            identity = (event.batch_episode, event.outcome.agent_idx)
-            if latest.get(index) != identity or known[identity] != freeze_lane_outcome(event).fingerprint:
-                raise ValueError("Completed metrics contradict identity/content receipt")
-            completion_count = sum(pair[1] == index for pair in known)
-            if completion_count == 1 and previous != 0:
-                raise ValueError("First completion cannot invent an earlier baseline")
-            if lane["episodes_at_stage"] > completion_count or lane["dwell"] < lane["episodes_at_stage"]:
-                raise ValueError("Lane counters contradict completion history")
-            self._validate_effects(lane, event, previous, completion_count)
+            reading, previous = expected_metric
+            if (
+                type(metric) is not dict
+                or set(metric) != {"event", "previous_fraction"}
+                or type(metric["previous_fraction"]) is not float
+                or metric["previous_fraction"] != previous
+                or freeze_lane_outcome(lane_outcome_from_state(metric["event"])) != reading
+            ):
+                raise ValueError("Curriculum metrics contradict replayed completion journal")
 
-    def _validate_effects(self, lane: dict[str, Any], event: LaneOutcome, previous: float, completion_count: int) -> None:
-        """Reconcile only effects derivable from retained current completion data."""
-        if completion_count == 1:
-            expected = self._initial_lane()
-            self._advance_lane(expected, event, 0.0)
-            if lane != expected:
-                raise ValueError("First completion effects contradict the authored initial state")
-        count, dwell, stage = lane["episodes_at_stage"], lane["dwell"], lane["stage"]
-        if self._strategy == "static":
-            if count != completion_count:
-                raise ValueError("Static completion counters cannot reset")
-        elif stage > min(5, 1 + completion_count - count):
-            raise ValueError("Committed stage is unreachable from recorded completion count")
-        if (count == 0) != (dwell == 0):
-            raise ValueError("Stage dwell and completion count must reset together")
-        if count > 0 and dwell < event.outcome.survival_time + count - 1:
-            raise ValueError("Stage dwell cannot omit the latest eligible transitions")
-        if self._strategy == "static":
-            return
-        if self._config["difficulty_mode"] == "rate_limited":
-            low, high = self._config["min_difficulty"], self._config["max_difficulty"]
-            rate = self._config["adaptation_rate"]
-            if rate == 0:
-                if lane["difficulty"] != low:
-                    raise ValueError("Zero-rate difficulty must remain at its authored initial bound")
-            else:
-                target = low + (stage - 1) / 4 * (high - low)
-                budget = rate * event.outcome.survival_time
-                # The predecessor is within the band; no older payload is needed.
-                # Permit one representable boundary step for arithmetic rounding.
-                reachable_low = math.nextafter(min(target, low + budget), -math.inf)
-                reachable_high = math.nextafter(max(target, high - budget), math.inf)
-                if lane["difficulty"] < reachable_low or lane["difficulty"] > reachable_high:
-                    raise ValueError("Difficulty is unreachable under the latest completion rate budget")
-        fraction = event.outcome.survival_time / event.planned_horizon
-        retreat = any((fraction < self._config["survival_retreat_threshold"], fraction - previous < 0))
-        advance = (
-            fraction > self._config["survival_advance_threshold"]
-            and fraction - previous > 0
-            and event.policy_entropy < self._config["entropy_gate"]
-        )
-        if count == 0:
-            if not ((stage < 5 and retreat) or (stage > 1 and advance)):
-                raise ValueError("Reset counters require a possible latest stage transition")
-        elif dwell >= self._config["min_steps_at_stage"] and ((stage > 1 and retreat) or (stage < 5 and advance)):
-            raise ValueError("Retained stage counters contradict the latest commitment rule")
-
-    def _validate_lane(self, lane: Any) -> None:
-        if not isinstance(lane, dict) or set(lane) != {"stage", "dwell", "episodes_at_stage", "difficulty"}:
-            raise ValueError("Invalid curriculum lane fields")
-        stage = lane["stage"]
-        if type(stage) is not int or (not 1 <= stage <= 5 if self._strategy == "adversarial" else stage != 0):
-            raise ValueError("Invalid curriculum stage")
-        if not nonnegative_integer(lane["dwell"]) or not nonnegative_integer(lane["episodes_at_stage"]):
-            raise ValueError("Invalid curriculum dwell/completion count")
-        low, high = (
-            (self._config["min_difficulty"], self._config["max_difficulty"])
-            if self._strategy == "adversarial"
-            else (self._config["difficulty_level"], self._config["difficulty_level"])
-        )
-        if not finite_number(lane["difficulty"]) or not low <= lane["difficulty"] <= high:
-            raise ValueError("Invalid curriculum difficulty state")
-        if self._strategy == "adversarial" and self._config["difficulty_mode"] == "stage_band":
-            if not math.isclose(lane["difficulty"], low + (stage - 1) / 4 * (high - low), rel_tol=0, abs_tol=1e-12):
-                raise ValueError("Stage-band difficulty contradicts committed stage")
+    def _stage_after_dwell(self, stage: int, *, fraction: float, previous: float, entropy: float) -> int:
+        """Apply the ordered stage rule once the dwell gate is satisfied."""
+        progress = fraction - previous
+        if stage > 1 and (fraction < self._config["survival_retreat_threshold"] or progress < 0):
+            return stage - 1
+        if stage < 5 and fraction > self._config["survival_advance_threshold"] and progress > 0 and entropy < self._config["entropy_gate"]:
+            return stage + 1
+        return stage
 
     def load_state(self, state: dict[str, Any]) -> None:
         """Own and validate the entire current snapshot before replacing live state."""
@@ -385,7 +377,7 @@ class CompletionCurriculum(CurriculumManager):
                 for item in value:
                     inventory(item)
                 return
-            if value is None or type(value) in (str, bool, int, float):
+            if value is None or type(value) in (str, bytes, bool, int, float):
                 return
             raise ValueError("Native curriculum requires ordinary portable state")
 
@@ -405,7 +397,7 @@ class CompletionCurriculum(CurriculumManager):
                 return [own(item) for item in value]
             if type(value) is tuple:
                 return tuple(own(item) for item in value)
-            if value is None or type(value) in (str, bool, int, float):
+            if value is None or type(value) in (str, bytes, bool, int, float):
                 return value
             raise ValueError("Native curriculum requires ordinary portable state")
 
@@ -572,20 +564,12 @@ class AdversarialCurriculum(CompletionCurriculum):
         lane["dwell"] += event.outcome.survival_time
         lane["episodes_at_stage"] += 1
         dwell = lane["dwell"]
-        reason = None
+        next_stage = stage
         if dwell >= self._config["min_steps_at_stage"]:
-            if stage > 1 and (fraction < self._config["survival_retreat_threshold"] or progress < 0):
-                reason = "retreat"
-            elif (
-                stage < 5
-                and fraction > self._config["survival_advance_threshold"]
-                and progress > 0
-                and event.policy_entropy < self._config["entropy_gate"]
-            ):
-                reason = "advance"
+            next_stage = self._stage_after_dwell(stage, fraction=fraction, previous=previous_fraction, entropy=event.policy_entropy)
         transition = None
-        if reason is not None:
-            lane["stage"] += 1 if reason == "advance" else -1
+        if next_stage != stage:
+            lane["stage"] = next_stage
             lane["dwell"], lane["episodes_at_stage"] = 0, 0
             transition = {
                 "agent_idx": event.outcome.agent_idx,
@@ -593,8 +577,8 @@ class AdversarialCurriculum(CompletionCurriculum):
                 "world_episode_seq": event.world_episode_seq,
                 "batch_episode": event.batch_episode,
                 "from_stage": stage,
-                "to_stage": lane["stage"],
-                "reason": reason,
+                "to_stage": next_stage,
+                "reason": "advance" if next_stage > stage else "retreat",
                 "survival_rate": fraction,
                 "learning_progress": progress,
                 "entropy": event.policy_entropy,

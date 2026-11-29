@@ -4,6 +4,8 @@ import hashlib
 import json
 from copy import deepcopy
 from dataclasses import replace
+from itertools import product
+from time import perf_counter
 
 import pytest
 import torch
@@ -13,7 +15,7 @@ from townlet.curriculum.static import StaticCurriculum
 from townlet.training.episode import EpisodeCompletion, LaneOutcome, freeze_lane_outcome, lane_outcome_fingerprint, lane_outcome_state
 
 
-def curriculum(*, lanes=1, dwell=1000, mode="stage_band", rate=0.01, low=0.0, high=1.0, commitment="completion"):
+def curriculum(*, lanes=1, dwell=1000, mode="stage_band", rate=0.01, low=0.0, high=1.0, commitment="completion", entropy_gate=0.5):
     manager = AdversarialCurriculum(
         commit_mode=commitment,
         difficulty_mode=mode,
@@ -23,7 +25,7 @@ def curriculum(*, lanes=1, dwell=1000, mode="stage_band", rate=0.01, low=0.0, hi
         min_steps_at_stage=dwell,
         survival_advance_threshold=0.7,
         survival_retreat_threshold=0.3,
-        entropy_gate=0.5,
+        entropy_gate=entropy_gate,
         device=torch.device("cpu"),
     )
     manager.initialize_population(lanes)
@@ -489,7 +491,7 @@ def test_current_schema_has_one_canonical_completed_state_and_no_tracker_protoco
     commit(manager, outcome())
     state = manager.checkpoint_state()
     assert set(state) == {"version", "strategy", "completion"}
-    assert state["version"] == 2
+    assert state["version"] == 3
     assert state["strategy"] == "adversarial"
     assert set(state["completion"]) == {"config", "generation", "lanes", "events", "metrics"}
     assert not hasattr(manager, "tracker"), "Remove obsolete reward-as-step tracker protocol"
@@ -566,7 +568,7 @@ def test_completion_transition_uses_canonical_identity_without_legacy_alias():
 def current_state(manager):
     state = deepcopy(manager.checkpoint_state())
     assert set(state) == {"version", "strategy", "completion"}, "Current native state is required"
-    assert state["version"] == 2
+    assert state["version"] == 3
     return state
 
 
@@ -818,6 +820,224 @@ def test_genuine_first_event_native_effects_restore_exactly(kind, stage, dwell, 
     assert lane_values(restored, "steps_at_stage") == [dwell]
     assert lane_values(restored, "episodes_at_stage") == [count]
     assert decisions(restored)[0].difficulty_level == pytest.approx(difficulty)
+
+
+def test_single_completion_after_stage_transition_requires_exact_dwell():
+    manager, control = (curriculum(lanes=2, dwell=10) for _ in range(2))
+    events = (outcome(steps=10), outcome(batch=2, steps=1, horizon=10))
+    for owner in (manager, control):
+        commit(owner, *events)
+    future = outcome(batch=3, steps=1, horizon=10)
+    pending = prepare(manager, future)
+    genuine = current_state(manager)
+    assert genuine["completion"]["lanes"][0]["dwell"] == 1
+    assert genuine["completion"]["lanes"][0]["episodes_at_stage"] == 1
+    assert genuine["completion"]["lanes"][1]["dwell"] == 0
+    assert genuine["completion"]["metrics"][1] is None
+    restored = curriculum(lanes=2, dwell=10)
+    restored.load_state(genuine)
+    damaged = deepcopy(genuine)
+    damaged["completion"]["lanes"][0]["dwell"] = 9
+    before = snapshot(manager, 2)
+    with pytest.raises(ValueError, match="contradicts replayed completion journal"):
+        manager.load_state(damaged)
+    assert_same(snapshot(manager, 2), before)
+    accept(manager, pending)
+    for owner in (restored, control):
+        commit(owner, future)
+        assert_same(current_state(manager), current_state(owner))
+    assert lane_values(manager, "current_stage") == [2, 1]
+    assert lane_values(manager, "steps_at_stage") == [2, 0]
+
+
+def impossible_stage_fixture(kind, *, lanes):
+    manager = curriculum(lanes=lanes, dwell=10)
+    if kind == "latest_retreat":
+        commit(manager, outcome(), outcome(batch=2, horizon=20))
+        assert lane_values(manager, "current_stage")[0] == 1
+        damaged_stage = 2
+    else:
+        commit(manager, outcome(), outcome(batch=2, steps=1))
+        assert lane_values(manager, "current_stage")[0] == 2
+        damaged_stage = 1
+    damaged = current_state(manager)
+    damaged["completion"]["lanes"][0].update(stage=damaged_stage, difficulty=(damaged_stage - 1) / 4)
+    return manager, damaged
+
+
+@pytest.mark.parametrize("kind", ("prefix_stage", "latest_retreat"))
+def test_reachable_stage_history_rejects_impossible_stage_before_install(kind):
+    manager, damaged = impossible_stage_fixture(kind, lanes=2)
+    before = current_state(manager)
+    future = outcome(batch=3, steps=1)
+    pending = prepare(manager, future)
+    with pytest.raises(ValueError, match="contradicts replayed completion journal"):
+        manager.load_state(damaged)
+    assert_same(current_state(manager), before)
+    restored = curriculum(lanes=2, dwell=10)
+    restored.load_state(before)
+    accept(manager, pending)
+    commit(restored, future)
+    assert_same(current_state(manager), current_state(restored))
+
+
+@pytest.mark.parametrize("mode,dwell", product(("stage_band", "rate_limited"), (0, 10, 30)))
+def test_genuine_short_stage_histories_restore_and_retry(mode, dwell):
+    readings = ((1, 0.1), (16, 0.1), (18, 0.9), (20, 0.1))
+    histories = list(product(readings, repeat=3))
+    histories.append(((15, 0.1), (16, 0.1), (18, 0.1), (20, 0.1), (20, 0.1), (1, 0.1)))
+    for history in histories:
+        manager = curriculum(lanes=2, mode=mode, dwell=dwell)
+        restored = curriculum(lanes=2, mode=mode, dwell=dwell)
+        events = tuple(outcome(batch=batch, steps=steps, horizon=20, entropy=entropy) for batch, (steps, entropy) in enumerate(history, 1))
+        commit(manager, *events, outcome(lane=1, steps=5))
+        saved = current_state(manager)
+        restored.load_state(saved)
+        commit(restored, *reversed(events))
+        assert_same(current_state(restored), saved)
+
+
+def test_genuine_stage_history_with_negative_entropy_and_zero_gate_restores():
+    manager = curriculum(dwell=1, entropy_gate=0.0)
+    commit(manager, outcome(entropy=-0.1), outcome(batch=2, entropy=-0.1))
+    assert lane_values(manager, "current_stage") == [2]
+    restored = curriculum(dwell=1, entropy_gate=0.0)
+    restored.load_state(current_state(manager))
+    assert_same(current_state(restored), current_state(manager))
+
+
+def test_latest_retreat_with_insufficient_dwell_refuses_before_installation():
+    manager = curriculum(dwell=10)
+    commit(manager, outcome(), outcome(batch=2, steps=1))
+    before = manager.checkpoint_state()
+    pending = prepare(manager, outcome(batch=3, steps=9, horizon=18))
+    damaged = deepcopy(before)
+    damaged["completion"]["lanes"][0].update(stage=1, difficulty=0.0, dwell=0, episodes_at_stage=0)
+    with pytest.raises(ValueError):
+        manager.load_state(damaged)
+    assert_same(manager.checkpoint_state(), before)
+    accept(manager, pending)
+    assert lane_values(manager, "current_stage") == [2]
+    assert lane_values(manager, "steps_at_stage") == [10]
+
+
+@pytest.mark.parametrize("change", ("fingerprint", "payload", "rewrite_world", "reuse_world", "generation", "group", "v2"))
+def test_completion_journal_tampering_refuses_before_installation(change):
+    manager = curriculum(lanes=2, dwell=10)
+    first, second = outcome(), outcome(batch=2, steps=1)
+    other = outcome(lane=1)
+    commit(manager, first, second)
+    commit(manager, other, first)
+    before = current_state(manager)
+    damaged = deepcopy(before)
+    body = damaged["completion"]
+    rows = body["events"]
+    assert [row["generation"] for row in rows] == [1, 1, 2]
+    if change == "fingerprint":
+        rows[-1]["fingerprint"] = "0" * 64
+    elif change == "payload":
+        rows[-1]["payload"] += b" "
+    elif change in ("rewrite_world", "reuse_world"):
+        row, event, world_id = (rows[1], second, "other-world") if change == "rewrite_world" else (rows[-1], other, first.world_id)
+        reading = freeze_lane_outcome(replace(event, world_id=world_id))
+        row.update(payload=reading.payload, fingerprint=reading.fingerprint)
+    elif change == "generation":
+        body["generation"] += 1
+    elif change == "group":
+        rows[-1]["generation"] = 3
+    else:
+        damaged["version"] = 2
+        for row in rows:
+            row.pop("generation")
+            row.pop("payload")
+    future = prepare(manager, outcome(batch=3, steps=9, horizon=18))
+    with pytest.raises(ValueError):
+        manager.load_state(damaged)
+    assert_same(current_state(manager), before)
+    accept(manager, future)
+    assert lane_values(manager, "steps_at_stage") == [10, 0]
+
+
+@pytest.mark.parametrize("size", (128, 1024))
+def test_completion_journal_growth_and_owned_roundtrip(size):
+    manager = curriculum(lanes=2, dwell=10)
+    events = tuple(outcome(batch=batch) for batch in range(1, size + 1))
+    commit(manager, *events)
+    commit(manager, outcome(lane=1), *reversed(events))
+    saved = current_state(manager)
+    journal = saved["completion"]["events"]
+    assert len(journal) == size + 1
+    assert saved["completion"]["generation"] == 2
+    for row, event in zip(journal, (*events, outcome(lane=1)), strict=True):
+        reading = freeze_lane_outcome(event)
+        assert row["payload"] == reading.payload
+        assert row["fingerprint"] == reading.fingerprint
+    restored = curriculum(lanes=2, dwell=10)
+    start = perf_counter()
+    restored.load_state(saved)
+    payload_bytes = sum(len(row["payload"]) for row in journal)
+    print(f"journal events={len(journal)} payload_bytes={payload_bytes} restore_seconds={perf_counter() - start:.6f}")
+    journal[-1]["payload"] += b" "
+    saved["completion"]["metrics"][0]["event"]["outcome"]["final_observation"].zero_()
+    assert_same(current_state(restored), current_state(manager))
+    commit(restored, *reversed(events))
+    assert_same(current_state(restored), current_state(manager))
+
+
+def test_latest_completion_acknowledges_owner_and_exact_published_group():
+    manager = curriculum(lanes=2)
+    events = (outcome(), outcome(lane=1))
+    readings = tuple(map(freeze_lane_outcome, events))
+    receipt = prepare(manager, *events)
+    identity = ((1, 0), (1, 1))
+    with pytest.raises(RuntimeError):
+        manager.validate_committed_episode_outcomes(prepared=receipt, identities=identity, outcomes=readings)
+    accept(manager, receipt)
+    accept(manager, receipt)
+    manager.validate_committed_episode_outcomes(prepared=receipt, identities=identity, outcomes=readings)
+    with pytest.raises(RuntimeError):
+        manager.validate_committed_episode_outcomes(prepared=receipt, identities=tuple(reversed(identity)), outcomes=readings)
+    with pytest.raises(RuntimeError):
+        manager.validate_committed_episode_outcomes(prepared=receipt, identities=identity, outcomes=tuple(reversed(readings)))
+    with pytest.raises(RuntimeError):
+        curriculum(lanes=2).validate_committed_episode_outcomes(prepared=receipt, identities=identity, outcomes=readings)
+    commit(manager, outcome(batch=2), outcome(lane=1, batch=2))
+    with pytest.raises(RuntimeError):
+        manager.validate_committed_episode_outcomes(prepared=receipt, identities=identity, outcomes=readings)
+
+
+def measure_completion_acknowledgement(use_latest_ack):
+    manager = curriculum(lanes=2)
+    start = perf_counter()
+    for batch in range(1, 129):
+        events = (outcome(batch=batch), outcome(batch=batch, lane=1))
+        prepared = prepare(manager, *events)
+        accept(manager, prepared)
+        if use_latest_ack:
+            manager.validate_committed_episode_outcomes(
+                prepared=prepared, identities=((batch, 0), (batch, 1)), outcomes=tuple(map(freeze_lane_outcome, events))
+            )
+        else:
+            saved = manager.checkpoint_state()
+            manager.validate_checkpoint_state(saved)
+            committed = {row["identity"]: row["fingerprint"] for row in saved["completion"]["events"]}
+            assert all(committed[(batch, lane)] == lane_outcome_fingerprint(event) for lane, event in enumerate(events))
+    live_seconds = perf_counter() - start
+    saved = manager.checkpoint_state()
+    restored = curriculum(lanes=2)
+    start = perf_counter()
+    restored.load_state(saved)
+    restore_seconds = perf_counter() - start
+    assert_same(restored.checkpoint_state(), saved)
+    print(f"batches=128 events=256 latest_ack={use_latest_ack} live_seconds={live_seconds:.6f} restore_seconds={restore_seconds:.6f}")
+
+
+def test_completion_validation_growth_sample():
+    measure_completion_acknowledgement(use_latest_ack=False)
+
+
+def test_latest_completion_ack_growth_sample():
+    measure_completion_acknowledgement(use_latest_ack=True)
 
 
 def test_static_multi_event_resume_keeps_exact_clocks_and_old_equal_retry():

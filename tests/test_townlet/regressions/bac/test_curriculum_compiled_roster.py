@@ -348,7 +348,7 @@ def test_authored_compiled_modes_rates_and_owned_native_future(pack, mode, rate,
     assert manager.get_batch_decisions(None, ids)[0].difficulty_level == pytest.approx(expected)
     state = manager.checkpoint_state()
     assert set(state) == {"version", "strategy", "completion"}
-    assert state["version"] == 2
+    assert state["version"] == 3
     manager.commit_episode_outcomes([outcome])
     assert_exact_tree(manager.checkpoint_state(), state)
     restored = manager_for(CompiledUniverse.from_dict(compiled.to_dict()))
