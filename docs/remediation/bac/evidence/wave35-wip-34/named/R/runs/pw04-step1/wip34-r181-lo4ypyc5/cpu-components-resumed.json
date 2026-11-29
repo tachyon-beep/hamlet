@@ -1,0 +1,26 @@
+[
+  {
+    "bytes": 15972,
+    "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+    "path": "evidence-management/wip34-preparation/broad-cpu.json",
+    "root": "W",
+    "scope": "Four-worker coverage run. Terminal JUnit reconciled separately from the standing selection. Process witnesses and coverage report included.",
+    "sha256": "13ef26a8799efa3a73c6fb05cb431670f716f81f09c5afd041611ffaf270092c"
+  },
+  {
+    "bytes": 9556,
+    "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+    "path": "evidence-management/wip34-preparation/standing-cpu-interrupted-01.json",
+    "root": "W",
+    "scope": "Standing CPU attempt 01 interrupted by the November 28 pause. Its partial log and process witnesses are retained. No terminal JUnit or counts.",
+    "sha256": "4d951fa707212772b58ad2e81a73437bad1dcf592fc4a6b84e61e57d614bb2c2"
+  },
+  {
+    "bytes": 13796,
+    "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+    "path": "evidence-management/wip34-preparation/standing-cpu-terminal-02.json",
+    "root": "W",
+    "scope": "Standing CPU attempt 02. Terminal JUnit, process witnesses and case-by-case overlap with broad attempt 01.",
+    "sha256": "1d012a4bd6700f4cc7f5b0b24bcc5e697eef60e4cba78c83bf5d22dee77761cc"
+  }
+]

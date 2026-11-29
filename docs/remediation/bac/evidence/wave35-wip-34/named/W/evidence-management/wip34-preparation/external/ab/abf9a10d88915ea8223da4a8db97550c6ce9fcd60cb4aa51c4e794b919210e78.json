@@ -1,0 +1,34 @@
+{
+  "attempt_id": "fresh-flat-cpu-03",
+  "command": {
+    "bytes": 3228,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/command.json",
+    "sha256": "5724a641e5ed88641b5f8c66ffe9c3e6fdf639b2b7bbdc5583bd5940f95f580d"
+  },
+  "end": "2026-11-27T20:46:14.097910Z",
+  "end_monotonic_ns": 1249362429073439,
+  "exit_code": 0,
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1584259,
+    "ppid": 1584135,
+    "start_identity": "124933796"
+  },
+  "interruption_reason": "",
+  "job_id": "flat-cpu",
+  "launch": {
+    "bytes": 2005,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/launch.json",
+    "sha256": "461ee310072bf703635e082216f4e2538a543ede21863d5063ff9671b4b8a145"
+  },
+  "schema": "bac-hardware-runner-wait-v1",
+  "signal": 0,
+  "spec": {
+    "bytes": 14481,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-flat-cpu-03/spec.json",
+    "sha256": "b67c296badb75cf7daf5b6fee0370b0f31b44de4faf227b0aa2bb098d97c1a45"
+  },
+  "start": "2026-11-27T20:45:49.631144Z",
+  "start_monotonic_ns": 1249337962318439
+}

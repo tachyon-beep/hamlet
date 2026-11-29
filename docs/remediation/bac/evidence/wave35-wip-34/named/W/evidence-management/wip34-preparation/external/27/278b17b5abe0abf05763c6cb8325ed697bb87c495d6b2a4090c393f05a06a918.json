@@ -1,0 +1,161 @@
+{
+  "child_start": {
+    "bytes": 54666,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-body-01/fault-h10-local-body/process-p-f8406e27d24b05e5a7034c748232b5ed64ecf91b27822caf09a985157fbffec7-start.json",
+    "sha256": "f8614bb534c3c54fa47badbaa8c3ba47c4fbddd9213d427b36b35d2e30638fa5"
+  },
+  "details": {
+    "birth": "125120288",
+    "body_id": 138203793880928,
+    "end_ns": 1251207399347703,
+    "events": [
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251207398392784,
+        "op": "aten.slice.Tensor",
+        "thread": 1675535
+      },
+      {
+        "event": "body-failure",
+        "ns": 1251207398401210,
+        "thread": 1675535
+      },
+      {
+        "event": "competitor-enter",
+        "ns": 1251207398847967,
+        "thread": 1675583
+      },
+      {
+        "device": 0,
+        "event": "native-sync",
+        "locked": true,
+        "ns": 1251207398893322,
+        "thread": 1675535
+      },
+      {
+        "device": 0,
+        "event": "sync",
+        "locked": true,
+        "marker": true,
+        "ns": 1251207398901196,
+        "thread": 1675535
+      },
+      {
+        "device": 1,
+        "event": "native-sync",
+        "locked": true,
+        "ns": 1251207398923999,
+        "thread": 1675535
+      },
+      {
+        "device": 1,
+        "event": "sync",
+        "locked": true,
+        "marker": false,
+        "ns": 1251207398927215,
+        "thread": 1675535
+      },
+      {
+        "event": "completion-marker",
+        "failed": true,
+        "locked": true,
+        "ns": 1251207398966779,
+        "thread": 1675535
+      },
+      {
+        "event": "quarantined",
+        "healthy": false,
+        "ns": 1251207398971308,
+        "thread": 1675535
+      },
+      {
+        "event": "competitor-acquired",
+        "healthy": false,
+        "ns": 1251207399072968,
+        "thread": 1675583
+      }
+    ],
+    "exception_ids": [
+      138203793880928,
+      138203793878624,
+      138203794573376
+    ],
+    "exceptions": [
+      "body after actual tensor operation",
+      "first cleanup following physical completion",
+      "second cleanup following physical completion"
+    ],
+    "family": "flat",
+    "first_id": 138203793878624,
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1675440,
+    "poison": "first cleanup following physical completion",
+    "poison_id": 138203793878624,
+    "refusal": "Replay owner is quarantined after uncertain publication",
+    "result_count": 0,
+    "retained": [
+      [
+        1.0,
+        2.0
+      ],
+      [
+        3.0,
+        4.0
+      ],
+      [
+        5.0,
+        6.0
+      ],
+      [
+        7.0,
+        8.0
+      ]
+    ],
+    "revision": [
+      1,
+      2
+    ],
+    "route": "local",
+    "scenario": "body",
+    "second_id": 138203794573376,
+    "start_ns": 1251206593445306
+  },
+  "end_ns": 1251207399361949,
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1675440,
+    "ppid": 1675362,
+    "start_identity": "125120288"
+  },
+  "launch": {
+    "bytes": 6527,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-body-01/fault-h10-local-body/owner-launch-h10-flat-local-body.json",
+    "sha256": "7e7a6b2d85753d1a5925cf1e082b5bfd4a1b5e6107f104758af3bae0bc05af1b"
+  },
+  "physical": [
+    "GPU-6198007d-505f-920d-088c-957818fc0988",
+    "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "schema": "bac-hardware-cuda-fault-observation-v1",
+  "seed": {
+    "cuda": [
+      0,
+      0
+    ],
+    "numpy": 0,
+    "policy": "explicit",
+    "python": 0,
+    "torch": 0
+  },
+  "start_ns": 1251206194935368,
+  "tag": "h10-flat-local-body",
+  "torch_version": "2.11.0+cu130",
+  "visible": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+}

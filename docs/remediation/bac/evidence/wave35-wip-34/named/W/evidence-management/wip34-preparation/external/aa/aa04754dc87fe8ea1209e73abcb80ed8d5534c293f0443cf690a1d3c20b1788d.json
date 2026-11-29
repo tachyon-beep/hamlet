@@ -1,0 +1,327 @@
+{
+  "admission": {
+    "bytes": 61659,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-invalid-01/admission.json",
+    "sha256": "1bc7da94387ddfda655d57e482e951582c3810db13116649722d3dccdc74ec3c"
+  },
+  "attempt_id": "fault-fault-h9-sequence-invalid-01",
+  "authorized_root": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source",
+  "budget": {
+    "cpu_slots": 13,
+    "ram_bytes": 8589934592,
+    "scratch_bytes": 2684354560,
+    "scratch_inodes": 17856
+  },
+  "candidate": {
+    "bytes": 770119,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-invalid-01/candidate.json",
+    "sha256": "c6fb70df1340773f642f753a40f3848c94cd9e10c7d706a0cde54af0eeee46f6"
+  },
+  "dependencies": {
+    "bytes": 3906,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-invalid-01/environment.json",
+    "sha256": "4f4e70f4950609f7bb3bb601c3805ed4cbc18ed75430b22ce229d7dccb95608e"
+  },
+  "job_concurrency": 1,
+  "jobs": [
+    {
+      "argv": [
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+        "-B",
+        "-c",
+        "import os; os.sched_setaffinity(0,{0, 1, 2, 3}); assert os.sched_getaffinity(0)=={0, 1, 2, 3}; print((\"BAC_JOB_AFFINITY\",os.getpid(),sorted(os.sched_getaffinity(0))),flush=True); import random,sys,numpy,torch,pytest; random.seed(0); numpy.random.seed(0); torch.random.default_generator.manual_seed(0); torch.cuda.manual_seed_all(0); torch.set_num_interop_threads(1); raise SystemExit(pytest.main(sys.argv[1:]))",
+        "-c",
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/pyproject.toml",
+        "--rootdir",
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source",
+        "-o",
+        "addopts=",
+        "-p",
+        "no:cacheprovider",
+        "-p",
+        "bac_hardware_identity_v1",
+        "-q",
+        "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-invalid-fresh]",
+        "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-invalid-ready]",
+        "--bac-identity-policy",
+        "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-invalid-01/policy.json",
+        "--bac-identity-policy-sha256",
+        "0f756ddcc59da19eba84756113e1c35840dfb7752fc3fe718c5bb33d8aa72795"
+      ],
+      "budget": {
+        "cpu_slots": 12,
+        "ram_bytes": 6442450944,
+        "scratch_bytes": 536870912,
+        "scratch_inodes": 4096
+      },
+      "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source",
+      "devices": [
+        {
+          "gpu_uuid": "GPU-6198007d-505f-920d-088c-957818fc0988",
+          "isolation": "physical-exclusive",
+          "logical_index": 0,
+          "mapping_provenance": {
+            "bytes": 110822,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-invalid-01/discovery.json",
+            "sha256": "428cedb15cc6b61b67df0c762a6db1fe44e5884dde5029f07c24ef093ced8eec"
+          },
+          "mig_uuid": null,
+          "model": "NVIDIA GeForce RTX 4060 Ti",
+          "physical_parent_uuid": "GPU-6198007d-505f-920d-088c-957818fc0988",
+          "vram_bytes": 16724393984
+        },
+        {
+          "gpu_uuid": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+          "isolation": "physical-exclusive",
+          "logical_index": 1,
+          "mapping_provenance": {
+            "bytes": 110822,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-invalid-01/discovery.json",
+            "sha256": "428cedb15cc6b61b67df0c762a6db1fe44e5884dde5029f07c24ef093ced8eec"
+          },
+          "mig_uuid": null,
+          "model": "NVIDIA GeForce RTX 4060 Ti",
+          "physical_parent_uuid": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+          "vram_bytes": 16724393984
+        }
+      ],
+      "environment": {
+        "CUDA_VISIBLE_DEVICES": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+        "GIT_CONFIG_COUNT": "2",
+        "GIT_CONFIG_KEY_0": "index.threads",
+        "GIT_CONFIG_KEY_1": "core.preloadIndex",
+        "GIT_CONFIG_VALUE_0": "1",
+        "GIT_CONFIG_VALUE_1": "false",
+        "LC_ALL": "C",
+        "MKL_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "OMP_THREAD_LIMIT": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "PATH": "/usr/bin:/bin",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "PYTHONHASHSEED": "0",
+        "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/src",
+        "PYTORCH_NVML_BASED_CUDA_CHECK": "1",
+        "TMPDIR": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/scratch/fault-fault-h9-sequence-invalid-01/fault-h9-sequence-invalid",
+        "TORCHINDUCTOR_CACHE_DIR": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/scratch/fault-fault-h9-sequence-invalid-01/fault-h9-sequence-invalid/torchinductor_john"
+      },
+      "id": "fault-h9-sequence-invalid",
+      "interpreter": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+      "obligations": [
+        {
+          "contract": {
+            "bytes": 2280,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-invalid-01/process-custody.json",
+            "sha256": "178f08c98fb029af6ac58afe57c0dbe696def4b8bcd72ba1bbf543555ee57949"
+          },
+          "evidence_class": "cpu",
+          "id": "process-custody",
+          "kind": "process-custody",
+          "minimum_devices": 0,
+          "required_cases": [
+            "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-invalid-fresh]",
+            "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-invalid-ready]"
+          ],
+          "validator": {
+            "bytes": 239207,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+            "sha256": "f7a98640c026e09c3308f7231ef4a25deea79504140aa09c2319ca9065129059"
+          }
+        },
+        {
+          "contract": {
+            "bytes": 2279,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-invalid-01/required-cases.json",
+            "sha256": "c9a29561475ec34c303c985b0993bd7e4048dfac86fc4b3abf63740a894e80ee"
+          },
+          "evidence_class": "cpu",
+          "id": "required-cases",
+          "kind": "required-cases",
+          "minimum_devices": 0,
+          "required_cases": [
+            "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-invalid-fresh]",
+            "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-invalid-ready]"
+          ],
+          "validator": {
+            "bytes": 239207,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+            "sha256": "f7a98640c026e09c3308f7231ef4a25deea79504140aa09c2319ca9065129059"
+          }
+        },
+        {
+          "contract": {
+            "bytes": 2278,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-invalid-01/source-freeze.json",
+            "sha256": "7fd93044663dee559f45e69dec1606d80f9ba3cbd181d9af05209f2a963aeee4"
+          },
+          "evidence_class": "cpu",
+          "id": "source-freeze",
+          "kind": "source-freeze",
+          "minimum_devices": 0,
+          "required_cases": [
+            "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-invalid-fresh]",
+            "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-invalid-ready]"
+          ],
+          "validator": {
+            "bytes": 239207,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+            "sha256": "f7a98640c026e09c3308f7231ef4a25deea79504140aa09c2319ca9065129059"
+          }
+        },
+        {
+          "contract": {
+            "bytes": 2301,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-invalid-01/switch/case-contract.json",
+            "sha256": "1762db04033fcd0baf5d2755def9f81bceb149438efd8895bab6722a5a0cc8f7"
+          },
+          "evidence_class": "real-cuda",
+          "id": "cuda-injected-failures",
+          "kind": "cuda-injected-failures",
+          "minimum_devices": 2,
+          "required_cases": [
+            "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-invalid-fresh]",
+            "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-invalid-ready]"
+          ],
+          "validator": {
+            "bytes": 239207,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+            "sha256": "f7a98640c026e09c3308f7231ef4a25deea79504140aa09c2319ca9065129059"
+          }
+        }
+      ],
+      "output": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-invalid-01/fault-h9-sequence-invalid",
+      "prerequisites": [
+        {
+          "bytes": 3755,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-invalid-01/validators.json",
+          "sha256": "0786b06b37cac320d1d223a55273993b3af1ff38483d82e6e086af169d52cf32"
+        }
+      ],
+      "profile": "cuda",
+      "required_collected_ids": [
+        "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-invalid-fresh]",
+        "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-invalid-ready]"
+      ],
+      "roles": [
+        {
+          "count": 1,
+          "cpu_reservation_basis": "accepted-case-contract",
+          "cpu_reservation_evidence": {
+            "bytes": 442436,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-invalid-01/controller-cpu-bound.json",
+            "sha256": "03eb94611fb0d2895e52d9cc27451bfe12ae2f95044cd41f004ec7b7281e2e3b"
+          },
+          "cuda_policy": "real-work",
+          "debug": true,
+          "id": "controller",
+          "inter_op": 1,
+          "intra_op": 1,
+          "observer": "work",
+          "peak_cpu_slots": 4,
+          "replacement_limit": 0,
+          "role": "controller",
+          "torch_policy": "work"
+        },
+        {
+          "count": 2,
+          "cpu_reservation_basis": "accepted-case-contract",
+          "cpu_reservation_evidence": {
+            "bytes": 442437,
+            "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-invalid-01/fault-child-cpu-bound.json",
+            "sha256": "104560fd2c1e92a7d03af730738700241968236a2a5a1032e714acd8c78ad153"
+          },
+          "cuda_policy": "real-work",
+          "debug": true,
+          "id": "fault-child",
+          "inter_op": 1,
+          "intra_op": 1,
+          "observer": "work",
+          "peak_cpu_slots": 4,
+          "replacement_limit": 0,
+          "role": "work-child",
+          "torch_policy": "work"
+        }
+      ],
+      "scratch": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/scratch/fault-fault-h9-sequence-invalid-01/fault-h9-sequence-invalid",
+      "seed": {
+        "cuda": [
+          0,
+          0
+        ],
+        "numpy": 0,
+        "policy": "explicit",
+        "python": 0,
+        "torch": 0
+      },
+      "serialization_domains": [
+        "nyx-bac-dual-physical"
+      ],
+      "termination_grace_seconds": 5,
+      "timeout_seconds": 300,
+      "timing": "ordinary",
+      "timing_contract": [],
+      "xdist_workers": 0
+    }
+  ],
+  "kind": "spec",
+  "lease_root": "/home/john/hamlet/runs/nyx-bac-hardware-leases",
+  "output_root": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output",
+  "profile": "cuda",
+  "schema": "bac-hardware-v1",
+  "scratch_root": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/scratch",
+  "source_freeze": {
+    "bytes": 853,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-invalid-01/freeze.json",
+    "sha256": "82536db8f7c1176d60e0400456737e7501aaf090cb18849349a51fe825c925d3"
+  },
+  "tools": [
+    {
+      "name": "protocol",
+      "reference": {
+        "bytes": 40872,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/bac_hardware_protocol_v1.py",
+        "sha256": "d347ed2c724e8fbf051de700973508d946eda7688ae304744af0c9fc2c13ded1"
+      }
+    },
+    {
+      "name": "capture",
+      "reference": {
+        "bytes": 75065,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/capture_bac_hardware_v1.py",
+        "sha256": "ae841fb335f506f2016a96d3565ee1970baeacc9ecba63f54df0392bdebf212a"
+      }
+    },
+    {
+      "name": "runner",
+      "reference": {
+        "bytes": 161022,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/run_bac_hardware_v1.py",
+        "sha256": "57107dd02c667ab2bda93dac18d2e99464cca8b5eb558d84b2515fa6373b24a9"
+      }
+    },
+    {
+      "name": "identity",
+      "reference": {
+        "bytes": 76248,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/bac_hardware_identity_v1.py",
+        "sha256": "390136de43aac967899ca2822454dc54de533ad2a5171d012d331741d5c96347"
+      }
+    },
+    {
+      "name": "verifier",
+      "reference": {
+        "bytes": 239207,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+        "sha256": "f7a98640c026e09c3308f7231ef4a25deea79504140aa09c2319ca9065129059"
+      }
+    },
+    {
+      "name": "children-verifier",
+      "reference": {
+        "bytes": 79319,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_children_v1.py",
+        "sha256": "ecc7b3c32716adfb19bf8e115f835dffb12468549d877561079db57a8a37e83c"
+      }
+    }
+  ]
+}

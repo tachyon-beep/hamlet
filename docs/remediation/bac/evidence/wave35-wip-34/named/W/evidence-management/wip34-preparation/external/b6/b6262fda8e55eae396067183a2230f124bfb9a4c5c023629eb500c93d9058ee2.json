@@ -1,0 +1,15 @@
+{
+  "admission": {
+    "bytes": 61277,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/capture-indexed-rng-dual-flat-01/admission.json",
+    "sha256": "fa40c1d42bf4040256218eb4ae1b10bd24de4a0a3363faf1caf7b89d54e2807c"
+  },
+  "disposition": "admitted",
+  "reasons": [],
+  "schema": "bac-hardware-capture-result-v1",
+  "spec": {
+    "bytes": 14605,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/capture-indexed-rng-dual-flat-01/spec.json",
+    "sha256": "d9a092dfe5ec2b02749c0fe04ad9dd571a90a6e039edfee2efa025e7db2bc150"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "case_id": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-single]",
+  "kind": "source-freeze",
+  "processes": [
+    {
+      "bytes": 31494,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/process-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-end.json",
+      "sha256": "ebd7d315fb754c8d5dad476f9e999a6b21fb449d623a27f17110d3b5c53c2984"
+    },
+    {
+      "bytes": 12842,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/process-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-start.json",
+      "sha256": "861ac4f1d0ba87472ca3654873daebfd2cd1711cf790377e31cf6908cf38f8ca"
+    }
+  ],
+  "reports": [
+    {
+      "bytes": 586,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-06d41c9bde8209b6bb8e372d3604eefbc2608a12a0b799d350c36bb0131b3346.json",
+      "sha256": "4123aa6045d5f5eeba294b094449f23dc38db0112360b0d5ed306500002ee492"
+    },
+    {
+      "bytes": 585,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-8a8284138be38546f087a8fbbfb59e0d0194b10398bd310c4fefd6e8cfc642e8.json",
+      "sha256": "98d33b2af05c8415999fc42768d545c729705ffa05527a052d40e6a0346f417a"
+    },
+    {
+      "bytes": 589,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-1cfcac55551490cdb92b1d25a022077b2cb05f3e1ed6f2482cd5ee93097eb9f3.json",
+      "sha256": "cc1783e3df4d1ca10f566a2895fcbedd6ee4c300cda7c8e0a61e22f07b07da9d"
+    }
+  ],
+  "schema": "bac-hardware-common-observation-v1",
+  "source_witnesses": [
+    {
+      "bytes": 441400,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/source-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-end.json",
+      "sha256": "eb7d93c63c9e45aa6eb2d7a7ca40e419719644da76ebe6b666a641c8fe5b22e0"
+    },
+    {
+      "bytes": 441400,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/source-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-start.json",
+      "sha256": "4d5185af6a4a9fff73f17a83207d6aa133e0f316be738d474bca111411f64498"
+    }
+  ]
+}

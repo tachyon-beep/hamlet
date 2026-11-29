@@ -1,0 +1,849 @@
+{
+  "child_start": {
+    "bytes": 54672,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-flat-poison-01/fault-h9-flat-poison/process-p-b65c1f7468431afb252cfcb41abcc09da3107152df6f3ea2ff6f94b132ebdf77-start.json",
+    "sha256": "b60141f52ba1cc403d47a70a2bb12d205160ad6a1da85f9fc35e6069966c8aaa"
+  },
+  "details": {
+    "after": {
+      "currency": 1,
+      "member_devices": [],
+      "native_initialized": true,
+      "owner_revision": 1,
+      "ready": false,
+      "retained": {
+        "device": "cpu",
+        "fields": {
+          "actions": {
+            "device": "cpu",
+            "dtype": "torch.int64",
+            "shape": [
+              4
+            ],
+            "values": [
+              0,
+              1,
+              0,
+              1
+            ]
+          },
+          "dones": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              false,
+              false,
+              false,
+              true
+            ]
+          },
+          "legality_recorded": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          "next_action_masks": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4,
+              2
+            ],
+            "values": [
+              [
+                true,
+                false
+              ],
+              [
+                false,
+                true
+              ],
+              [
+                true,
+                true
+              ],
+              [
+                false,
+                false
+              ]
+            ]
+          },
+          "next_observations": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4,
+              2
+            ],
+            "values": [
+              [
+                1.5,
+                2.5
+              ],
+              [
+                3.5,
+                4.5
+              ],
+              [
+                5.5,
+                6.5
+              ],
+              [
+                7.5,
+                8.5
+              ]
+            ]
+          },
+          "observations": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4,
+              2
+            ],
+            "values": [
+              [
+                1.0,
+                2.0
+              ],
+              [
+                3.0,
+                4.0
+              ],
+              [
+                5.0,
+                6.0
+              ],
+              [
+                7.0,
+                8.0
+              ]
+            ]
+          },
+          "rewards": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4
+            ],
+            "values": [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ]
+          },
+          "rewards_extrinsic": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4
+            ],
+            "values": [
+              1.0,
+              2.0,
+              3.0,
+              4.0
+            ]
+          },
+          "rewards_extrinsic_present": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          "rewards_intrinsic": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4
+            ],
+            "values": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "rewards_intrinsic_present": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "rewards_shaping": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4
+            ],
+            "values": [
+              0.5,
+              0.5,
+              0.5,
+              0.5
+            ]
+          },
+          "rewards_shaping_present": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              true,
+              true,
+              true,
+              true
+            ]
+          }
+        },
+        "rows": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            3.0,
+            4.0
+          ],
+          [
+            5.0,
+            6.0
+          ],
+          [
+            7.0,
+            8.0
+          ]
+        ]
+      },
+      "status": [
+        1,
+        2,
+        true
+      ]
+    },
+    "after_public_checks": {
+      "currency": 1,
+      "member_devices": [],
+      "native_initialized": true,
+      "owner_revision": 1,
+      "ready": false,
+      "retained": {
+        "device": "cpu",
+        "fields": {
+          "actions": {
+            "device": "cpu",
+            "dtype": "torch.int64",
+            "shape": [
+              4
+            ],
+            "values": [
+              0,
+              1,
+              0,
+              1
+            ]
+          },
+          "dones": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              false,
+              false,
+              false,
+              true
+            ]
+          },
+          "legality_recorded": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          "next_action_masks": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4,
+              2
+            ],
+            "values": [
+              [
+                true,
+                false
+              ],
+              [
+                false,
+                true
+              ],
+              [
+                true,
+                true
+              ],
+              [
+                false,
+                false
+              ]
+            ]
+          },
+          "next_observations": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4,
+              2
+            ],
+            "values": [
+              [
+                1.5,
+                2.5
+              ],
+              [
+                3.5,
+                4.5
+              ],
+              [
+                5.5,
+                6.5
+              ],
+              [
+                7.5,
+                8.5
+              ]
+            ]
+          },
+          "observations": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4,
+              2
+            ],
+            "values": [
+              [
+                1.0,
+                2.0
+              ],
+              [
+                3.0,
+                4.0
+              ],
+              [
+                5.0,
+                6.0
+              ],
+              [
+                7.0,
+                8.0
+              ]
+            ]
+          },
+          "rewards": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4
+            ],
+            "values": [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ]
+          },
+          "rewards_extrinsic": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4
+            ],
+            "values": [
+              1.0,
+              2.0,
+              3.0,
+              4.0
+            ]
+          },
+          "rewards_extrinsic_present": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          "rewards_intrinsic": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4
+            ],
+            "values": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "rewards_intrinsic_present": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "rewards_shaping": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4
+            ],
+            "values": [
+              0.5,
+              0.5,
+              0.5,
+              0.5
+            ]
+          },
+          "rewards_shaping_present": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              true,
+              true,
+              true,
+              true
+            ]
+          }
+        },
+        "rows": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            3.0,
+            4.0
+          ],
+          [
+            5.0,
+            6.0
+          ],
+          [
+            7.0,
+            8.0
+          ]
+        ]
+      },
+      "status": [
+        1,
+        2,
+        true
+      ]
+    },
+    "before": {
+      "currency": 0,
+      "member_devices": [],
+      "native_initialized": false,
+      "owner_revision": 1,
+      "ready": false,
+      "retained": {
+        "device": "cpu",
+        "fields": {
+          "actions": {
+            "device": "cpu",
+            "dtype": "torch.int64",
+            "shape": [
+              4
+            ],
+            "values": [
+              0,
+              1,
+              0,
+              1
+            ]
+          },
+          "dones": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              false,
+              false,
+              false,
+              true
+            ]
+          },
+          "legality_recorded": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          "next_action_masks": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4,
+              2
+            ],
+            "values": [
+              [
+                true,
+                false
+              ],
+              [
+                false,
+                true
+              ],
+              [
+                true,
+                true
+              ],
+              [
+                false,
+                false
+              ]
+            ]
+          },
+          "next_observations": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4,
+              2
+            ],
+            "values": [
+              [
+                1.5,
+                2.5
+              ],
+              [
+                3.5,
+                4.5
+              ],
+              [
+                5.5,
+                6.5
+              ],
+              [
+                7.5,
+                8.5
+              ]
+            ]
+          },
+          "observations": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4,
+              2
+            ],
+            "values": [
+              [
+                1.0,
+                2.0
+              ],
+              [
+                3.0,
+                4.0
+              ],
+              [
+                5.0,
+                6.0
+              ],
+              [
+                7.0,
+                8.0
+              ]
+            ]
+          },
+          "rewards": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4
+            ],
+            "values": [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ]
+          },
+          "rewards_extrinsic": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4
+            ],
+            "values": [
+              1.0,
+              2.0,
+              3.0,
+              4.0
+            ]
+          },
+          "rewards_extrinsic_present": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          "rewards_intrinsic": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4
+            ],
+            "values": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "rewards_intrinsic_present": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "rewards_shaping": {
+            "device": "cpu",
+            "dtype": "torch.float32",
+            "shape": [
+              4
+            ],
+            "values": [
+              0.5,
+              0.5,
+              0.5,
+              0.5
+            ]
+          },
+          "rewards_shaping_present": {
+            "device": "cpu",
+            "dtype": "torch.bool",
+            "shape": [
+              4
+            ],
+            "values": [
+              true,
+              true,
+              true,
+              true
+            ]
+          }
+        },
+        "rows": [
+          [
+            1.0,
+            2.0
+          ],
+          [
+            3.0,
+            4.0
+          ],
+          [
+            5.0,
+            6.0
+          ],
+          [
+            7.0,
+            8.0
+          ]
+        ]
+      },
+      "status": [
+        1,
+        2,
+        false
+      ]
+    },
+    "delegations": [
+      {
+        "initialized": true,
+        "ns": 1250834359135618,
+        "source": "init",
+        "value": null
+      }
+    ],
+    "end_ns": 1250834359176945,
+    "exception": {
+      "identity": 131834946740832,
+      "message": "injected after delegated CUDA init-after-real",
+      "ns": 1250834359170894,
+      "type": "RuntimeError"
+    },
+    "family": "flat",
+    "first_poison": 131834946740832,
+    "injected_identity": 131834946740832,
+    "native_returns": [
+      {
+        "ns": 1250834338866871,
+        "source": "native._cuda_init"
+      }
+    ],
+    "next_after": {
+      "cpu": [
+        0.49625658988952637,
+        0.7682217955589294,
+        0.08847743272781372,
+        0.13203048706054688,
+        0.30742281675338745,
+        0.6340786814689636
+      ],
+      "numpy": 0.5488135039273248,
+      "python": 0.8444218515250481
+    },
+    "next_before": {
+      "cpu": [
+        0.49625658988952637,
+        0.7682217955589294,
+        0.08847743272781372,
+        0.13203048706054688,
+        0.30742281675338745,
+        0.6340786814689636
+      ],
+      "numpy": 0.5488135039273248,
+      "python": 0.8444218515250481
+    },
+    "public_checks": {
+      "new_prepare": {
+        "cause": 131834946740832,
+        "message": "Ambient RNG domain is poisoned after failed restoration"
+      },
+      "old_install": {
+        "cause": 131834946740832,
+        "message": "Ambient RNG domain is poisoned after failed restoration"
+      },
+      "sample": {
+        "cause": 131834946740832,
+        "message": "Ambient RNG domain is poisoned after failed restoration"
+      },
+      "token": {
+        "cause": 131834946740832,
+        "message": "Ambient RNG domain is poisoned after failed restoration"
+      }
+    },
+    "rng_after": {
+      "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+      "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+      "python": "46f264538534643a886ab78f16bc37e702ec6d58f1c40cc2c2c5607abc7b3900"
+    },
+    "rng_before": {
+      "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+      "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+      "python": "46f264538534643a886ab78f16bc37e702ec6d58f1c40cc2c2c5607abc7b3900"
+    },
+    "route": "init-after-real",
+    "selector": "cuda",
+    "start_ns": 1250834208749008
+  },
+  "end_ns": 1250834359777310,
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1646083,
+    "ppid": 1646048,
+    "start_identity": "125083131"
+  },
+  "launch": {
+    "bytes": 6555,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-flat-poison-01/fault-h9-flat-poison/owner-launch-h9-flat-init-after-real.json",
+    "sha256": "b980864315f707b6d044d1dc71d36800ce301760dc7ecd72a4673518e7858594"
+  },
+  "physical": [
+    "GPU-6198007d-505f-920d-088c-957818fc0988",
+    "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "schema": "bac-hardware-cuda-fault-observation-v1",
+  "seed": {
+    "cuda": [
+      0,
+      0
+    ],
+    "numpy": 0,
+    "policy": "explicit",
+    "python": 0,
+    "torch": 0
+  },
+  "start_ns": 1250834205351313,
+  "tag": "h9-flat-init-after-real",
+  "torch_version": "2.11.0+cu130",
+  "visible": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+}

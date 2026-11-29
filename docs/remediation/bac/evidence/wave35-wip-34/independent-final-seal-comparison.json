@@ -1,0 +1,13 @@
+{
+  "receipt_sha256": "8aa5453f823db84ec61055fdff2bc73049eccc34deab4f6808914aab880b2488",
+  "plan_sha256": "5dcdfd52d0d5e4ea11a0bc8eb182f06d7aef17c15b94d317dc0323c9a30c7c55",
+  "metrics": {
+    "input_paths": 7001,
+    "new_objects": 5799,
+    "reused_objects": 948,
+    "unique_objects": 6747
+  },
+  "reviewer": "/root/checkpoint34",
+  "review_sha256": "5a64d933f1cb16f839b21017a125e6ce3e84435f076867b6416df4ed00ecddfd",
+  "scope": "Final receipt matched frozen subject and terminal review. Compared final selection against the reviewed draft and verified selected input bytes."
+}

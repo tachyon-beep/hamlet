@@ -1,0 +1,18 @@
+{
+  "at": "2026-11-27T21:17:56.502480Z",
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1677350,
+    "ppid": 1677115,
+    "start_identity": "125126221"
+  },
+  "launch": {
+    "bytes": 6523,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/owner-launch-h10-per-local-same.json",
+    "sha256": "d0f3cc2cafbb5d334643d64db69f4df762789fb857ff67d78000e79442d7b1e5"
+  },
+  "monotonic_ns": 1251264833657758,
+  "role_id": "fault-child",
+  "schema": "bac-hardware-owner-claim-v1"
+}

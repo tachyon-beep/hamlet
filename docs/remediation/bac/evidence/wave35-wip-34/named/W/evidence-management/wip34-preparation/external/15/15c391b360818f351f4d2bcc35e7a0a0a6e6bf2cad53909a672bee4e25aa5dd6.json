@@ -1,0 +1,41 @@
+{
+  "schema": "bac-hardware-validator-inventory-v1",
+  "authority": "John grants the two Nyx physical GPUs to BAC under scheduled exclusive access. /root/astra_b6 issues this single declared producer job under the root coordinator schedule 1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02",
+  "validators": [
+    {
+      "id": "p4-cuda-fresh-v1",
+      "kinds": [
+        "cuda-fresh-initialization"
+      ],
+      "validator": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+        "bytes": 210863,
+        "sha256": "01c6d6fb7d208e745a06f194b8b567c70a229a34ffc1e7f0c20a9d570e6449c4"
+      },
+      "dependencies": [
+        {
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware/bac_hardware_protocol_v1.py",
+          "bytes": 37897,
+          "sha256": "6ddac4c9d223560b20e7cee117c4fc4b0c4fe3efdff11114330fdad10d153418"
+        }
+      ],
+      "contracts": [
+        {
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-flat-cuda1-03/switch/case-contract.json",
+          "bytes": 2215,
+          "sha256": "2a62bfe64a9d699f15b09fe373d3aadc28342bcc93d11a9f66b8efe2e3edf004"
+        }
+      ],
+      "witness_schemas": [
+        {
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-flat-cuda1-03/switch/witness-schema.json",
+          "bytes": 53,
+          "sha256": "26917ac3d51b8ad5d57bcb52e8dc6cf46d647cc32a58b1cc7aabdfaf1ada1aae"
+        }
+      ],
+      "evidence_classes": [
+        "real-cuda"
+      ]
+    }
+  ]
+}

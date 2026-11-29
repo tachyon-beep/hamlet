@@ -1,0 +1,96 @@
+{
+  "subject_inputs": 51,
+  "nested_retained_refs": 5951,
+  "manifest_snapshot_counts": {
+    "source_files": 1052,
+    "configs": 573,
+    "artifacts": 13
+  },
+  "checked_gpu_intervals": 42,
+  "tool_trees": [
+    "159144c79eb6666753154701da8e94a58a57a467",
+    "fd9d99fee26ebe1ffe66a259d42f8d58ec5fc095",
+    "d89e2bf29ab00a320557769582b43a6187718ff7",
+    "1c79f11eba3fad94abd13b62d81596ec31e9ecbd",
+    "8d9d4bfd41169e60bc787aa4b05dd452669f3ea2",
+    "cf88548782abd93ad28b7340d97fc49005ddc6f7",
+    "9ef1d47d303b1b324f09c3dd30e3d9f0c0d8cf82"
+  ],
+  "coverage": 89.34888059701493,
+  "broad": {
+    "passed": 11573,
+    "skipped": 28
+  },
+  "standing": {
+    "passed": 11579,
+    "skipped": 38
+  },
+  "own_selector_cases": 19,
+  "shared_runner_families": 8,
+  "shared_runner_faults": 24,
+  "duties": [
+    {
+      "duty": "cuda-injected-failures",
+      "decision": {
+        "bytes": 1308,
+        "path": "/home/john/hamlet/runs/pw04-step1/independent-injected-resume-FTfQFh4c/decision.json",
+        "sha256": "591ed5b7fe7578f7775ca8876f03b32f01d73c3666ad51ec73cbca523145b010"
+      },
+      "status": "satisfied"
+    },
+    {
+      "duty": "cuda-fresh-initialization",
+      "decision": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-independent-fresh-Gam3pRda/decision.json",
+        "bytes": 1138,
+        "sha256": "7307f9e8acd7c0fe80092ba67485e7622c7eee48b6a06d8b4cd7f0b62576d96c"
+      },
+      "status": "satisfied"
+    },
+    {
+      "duty": "cuda-async-completion",
+      "decision": {
+        "path": "/home/john/hamlet/runs/pw04-step1/independent-b6-async-etSna9q4/async-repair-02/classification.json",
+        "bytes": 566,
+        "sha256": "ba6659f83795d1ab108e02785c73d373028059c7c79cc8eacaae0816f9204c51"
+      },
+      "status": "satisfied"
+    },
+    {
+      "duty": "cuda-nondefault-rng",
+      "decision": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-independent-indexed-ejul_jl8/decision.json",
+        "sha256": "8d3255c46c0ec324e0da5958ca5bd1d1beb62ea9e1ef22e7678f3ba5816aaa64",
+        "bytes": 1141
+      },
+      "status": "satisfied"
+    },
+    {
+      "duty": "post-poison-b6",
+      "decision": {
+        "path": "/home/john/hamlet/runs/pw04-step1/independent-b6-async-etSna9q4/b6-01/classification.json",
+        "sha256": "60e3345289368adbf49259875f0dec608cce49e2843a78a93b71a3d6b6888d44",
+        "bytes": 559
+      },
+      "status": "satisfied"
+    },
+    {
+      "duty": "cuda-unindexed-switch",
+      "decision": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-independent-gpu-jobs-hPWJlHHn/switch-01/classification.json",
+        "bytes": 662,
+        "sha256": "16592993c1c7514350fa1664361f35acb5698c422a2b08db165a1824d2d4fbf5"
+      },
+      "status": "satisfied"
+    },
+    {
+      "duty": "cuda-cross-device",
+      "decision": {
+        "path": "/home/john/hamlet/runs/pw04-step1/nyx-independent-gpu-jobs-hPWJlHHn/cross-02/classification.json",
+        "bytes": 658,
+        "sha256": "a0697bb27d160f88db14c1b7f37de8eba9f61100d594083edcdda9c783de0b14"
+      },
+      "status": "satisfied"
+    }
+  ]
+}

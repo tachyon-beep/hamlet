@@ -1,0 +1,54 @@
+from pathlib import Path
+import os,sys,time,subprocess,json,hashlib,socket
+from datetime import datetime,timedelta,timezone
+from xml.etree import ElementTree as E
+stage=Path(__file__).resolve().parent;vol=Path('/mnt/recovery/hamlet-bac-nyx-20261128');w=vol/stage.name;b=vol/'nyx-mixed-row-final-1fq377nb';root=b/'source';py=root/'.venv/bin/python';standing=b/'standing-cpu-02'
+def ref(p):
+ with p.open('rb') as f:return dict(path=str(p),bytes=p.stat().st_size,sha256=hashlib.file_digest(f,'sha256').hexdigest())
+def write(p,v):
+ with p.open('x') as f:json.dump(v,f,indent=2);f.write('\n')
+def utc():return datetime.now(timezone.utc)
+def gpu():
+ return subprocess.check_output(['nvidia-smi','--query-gpu=uuid,name','--format=csv,noheader'],text=True).splitlines()
+def procs():return subprocess.check_output(['nvidia-smi','--query-compute-apps=gpu_uuid,pid,process_name','--format=csv,noheader'],text=True).splitlines()
+def git(*a):return subprocess.check_output(['git','-C',root,*a],text=True).strip()
+qfile=stage.parent/'nyx-dedicated-schedule-6cb0hl59/schedule.json';assert ref(qfile)['sha256']=='1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02';q=json.loads(qfile.read_bytes())
+u=q['physical_uuids'];boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+lock=q['schedule_mutex'];st=os.stat(lock['path']);ppid=os.getppid()
+def lockobs():
+ rows=[l for l in Path('/proc/locks').read_text().splitlines() if 'FLOCK' in l and f'WRITE {ppid} ' in l and f':{st.st_ino} ' in l]
+ assert rows and (st.st_dev,st.st_ino)==(lock['device'],lock['inode']);return rows
+assert socket.gethostname()==q['host'] and boot==q['boot']
+w.mkdir();tmp=w/'tmp';tmp.mkdir();m=json.loads((b/'candidate.json').read_bytes());tree=m['candidate_tree'];assert tree=='ef600b62238ce006a53889f62e45d8cb1a45b955'
+def guard():
+ assert git('write-tree')==tree and not git('diff-files','--name-only');inputs={n:h for g in ['source_files','configs','artifacts'] for n,h in m[g].items()};assert all(ref(root/n)['sha256']==h for n,h in inputs.items());return len(inputs)
+count=guard();xml=standing/'result.xml';assert ref(xml)['sha256']==json.loads((standing/'end.json').read_bytes())['outputs']['result.xml']
+nodes=[]
+for item in E.parse(xml).iter('testcase'):
+ skipped=item.find('skipped')
+ if skipped is None or 'cuda' not in skipped.get('message','').lower():continue
+ parts=item.get('classname').split('.')
+ for i in range(len(parts),0,-1):
+  rel='/'.join(parts[:i])+'.py'
+  if (root/rel).is_file():break
+ else:raise ValueError(parts)
+ nodes.append(dict(node='::'.join([rel,*parts[i:],item.get('name')]),original_reason=skipped.get('message'),source=ref(root/rel)))
+assert len(nodes)==len({n['node'] for n in nodes})==24
+start=utc();deadline=start+timedelta(hours=1);devices=gpu();initial=procs();assert [v.split(',')[0] for v in devices]==u and not initial
+write(w/'schedule.json',dict(label='Supplemental standing CUDA skip diagnostic only',authority=ref(qfile),window_start=start.isoformat(),window_end=deadline.isoformat(),host=q['host'],boot=boot,devices=devices,initial_compute=initial,lock=lockobs(),cpus=sorted(os.sched_getaffinity(0)),candidate=ref(b/'candidate.json'),tree=tree,input_count=count,standing=ref(xml),nodes=nodes,python=ref(py.resolve()),probe=ref(stage/'observe_ef600.py'),controller=ref(Path(__file__))))
+results=[];suite=E.Element('testsuites')
+for i,n in enumerate(nodes,1):
+ node=n['node'];f=w/f'node-{i:02d}';f.mkdir();iso=f/'origins.json';out=f/'result.xml'
+ env=dict(os.environ,PYTHONDONTWRITEBYTECODE='1',PYTHONPATH=os.pathsep.join((str(stage),str(root/'src'))),CUDA_VISIBLE_DEVICES=','.join(u),OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1',BAC_DIAG_NODE=node,BAC_DIAG_ORIGINS=str(iso),TMPDIR=str(tmp))
+ args=[str(py),'-B','-m','pytest','-q','-o','addopts=','-p','no:cacheprovider','-p','observe_ef600',node,'--tb=short','--junitxml='+str(out)]
+ t=utc();assert t<deadline
+ with (f/'log').open('xb') as log:
+  p=subprocess.Popen(args,cwd=root,env=env,stdout=log,stderr=subprocess.STDOUT);pid=p.pid;rc=p.wait()
+ rows=list(E.parse(out).iter('testcase')) if out.exists() else [];status='pass' if rc==0 and len(rows)==1 and not any(rows[0].find(k) is not None for k in ('failure','error','skipped')) else 'nonpass'
+ if rows:
+  tests=E.parse(out).getroot();suite.extend(list(tests) if tests.tag=='testsuites' else [tests])
+ r=dict(node=node,status=status,code=rc,pid=pid,start=t.isoformat(),end=utc().isoformat(),argv=args,junit=ref(out) if out.exists() else None,imports=ref(iso) if iso.exists() else None,log=ref(f/'log'))
+ write(f/'receipt.json',r);results.append(r);print(i,status,node,flush=True)
+final=procs();assert gpu()==devices and not final and guard()==count and utc()<deadline
+E.ElementTree(suite).write(w/'combined-junit.xml',encoding='utf-8',xml_declaration=True)
+write(w/'terminal.json',dict(scope='Supplemental standing CUDA skip diagnostic only',schedule=ref(w/'schedule.json'),tree=tree,results=results,final_compute=final,lock=lockobs(),finished=utc().isoformat(),combined=ref(w/'combined-junit.xml')))

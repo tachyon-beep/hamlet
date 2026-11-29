@@ -1,0 +1,60 @@
+{
+  "kernel": {
+    "parent_pid": 1610194,
+    "parent_argv": [
+      "flock",
+      "-x",
+      "/tmp/hamlet-bac-nyx-gpu-schedule.lock",
+      "taskset",
+      "-c",
+      "0-7",
+      "python3",
+      "runs/pw04-step1/nyx-formal-async-repair-aW8Kz8nS/execute.py",
+      "async-repair-02",
+      "cuda-async-completion"
+    ],
+    "kernel_lock_lines": [
+      "9: FLOCK  ADVISORY  WRITE 1610194 00:2b:16266090 0 EOF",
+      "9: -> FLOCK  ADVISORY  WRITE 1610887 00:2b:16266090 0 EOF",
+      "9:  -> FLOCK  ADVISORY  WRITE 1611929 00:2b:16266090 0 EOF",
+      "9:   -> FLOCK  ADVISORY  WRITE 1612210 00:2b:16266090 0 EOF"
+    ]
+  },
+  "schedule": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-dedicated-schedule-6cb0hl59/schedule.json",
+    "bytes": 2853,
+    "sha256": "1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02"
+  },
+  "at": "2026-11-27T20:59:23.055015+00:00",
+  "cpu_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "dispatcher_pid": 1612721,
+  "outer_lock": {
+    "path": "/tmp/hamlet-bac-nyx-gpu-schedule.lock",
+    "device": 43,
+    "inode": 16266090
+  },
+  "source": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/identity.json",
+    "bytes": 4777,
+    "sha256": "6eada749b961e5d5e5085d51e680ba861922bed620a86d98cc002071cb20e167"
+  },
+  "tool": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-formal-async-repair-aW8Kz8nS/execute.py",
+    "bytes": 3382,
+    "sha256": "bd4b6f0cb0aa4e9e19441104d3946e3be4111ed05cd21f71b96571ed3f03b8f6"
+  },
+  "preparer": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-formal-async-repair-aW8Kz8nS/prepare.py",
+    "bytes": 13249,
+    "sha256": "a7e14ee8d2c1d22c1650d66f17aec70d098998e9e258586fd8480ae409de118b"
+  }
+}

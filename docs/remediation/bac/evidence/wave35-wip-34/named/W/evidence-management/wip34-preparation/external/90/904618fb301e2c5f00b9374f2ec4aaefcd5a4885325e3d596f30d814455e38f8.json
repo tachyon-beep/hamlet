@@ -1,0 +1,18 @@
+{
+  "at": "2026-11-27T21:02:14.709622Z",
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1618059,
+    "ppid": 1617938,
+    "start_identity": "125032065"
+  },
+  "launch": {
+    "bytes": 6324,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-core-cuda1-03/core-cuda1/owner-launch-core-cuda1-fresh.json",
+    "sha256": "a7b724ea5a515bf23e7c17ce771bac8f2f45d8c85877ee67d71e26917229360d"
+  },
+  "monotonic_ns": 1250323040801863,
+  "role_id": "fresh-child",
+  "schema": "bac-hardware-owner-claim-v1"
+}

@@ -1,0 +1,96 @@
+{
+  "case_id": "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[single-sequence]",
+  "kind": "process-custody",
+  "processes": [
+    {
+      "bytes": 53804,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/process-p-897fabfcffc2377ed172af7dbf956ddefc8e080528d6145c4f36d1e66fe3c4f6-end.json",
+      "sha256": "2d597f3e7cb95c2aa0cd294aec9035fa36c8884cd4277f5d40b49e22f78dcda4"
+    },
+    {
+      "bytes": 53850,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/process-p-897fabfcffc2377ed172af7dbf956ddefc8e080528d6145c4f36d1e66fe3c4f6-start.json",
+      "sha256": "57254173c21761be45851c7ebb9c41c0c385721715c1639b579339b335b89c74"
+    },
+    {
+      "bytes": 53812,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/process-p-b314bdba33fa1457f5cd41acd7d7a26063d95b016054a2a8d4a9e929d91976c2-end.json",
+      "sha256": "de4c829cdb5b8aba1df7aae18788b9d7c2fff526ec3542720c8e4a0711e0c389"
+    },
+    {
+      "bytes": 53858,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/process-p-b314bdba33fa1457f5cd41acd7d7a26063d95b016054a2a8d4a9e929d91976c2-start.json",
+      "sha256": "a3de5be2666c38ede21809301a0df7faf6290efa41db4d2c9ed231c47aeae2ee"
+    },
+    {
+      "bytes": 7746,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/process-p-b65378e8ab1f749a93c5e8c458f47c20b3f7118f89964a386c2e3e558a8c33da-end.json",
+      "sha256": "4bf7a983f4ce3e4628d196282446520a09e9354931d62125b2269587908b4cf9"
+    },
+    {
+      "bytes": 7456,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/process-p-b65378e8ab1f749a93c5e8c458f47c20b3f7118f89964a386c2e3e558a8c33da-start.json",
+      "sha256": "e232d0f29a0ae479fc2267db6d9e64e0c0a8be167e3ddca2bec92014c3a9ec63"
+    }
+  ],
+  "reports": [
+    {
+      "bytes": 602,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/report-p-b65378e8ab1f749a93c5e8c458f47c20b3f7118f89964a386c2e3e558a8c33da-0ca71ddebf726f304c0618fe996a4b24563b6409729322097d4aa3d7de888b91.json",
+      "sha256": "7ce26f5e37f6f08c3ba23730451c630a5bc777e83c7520700fbc69ac27504b2c"
+    },
+    {
+      "bytes": 601,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/report-p-b65378e8ab1f749a93c5e8c458f47c20b3f7118f89964a386c2e3e558a8c33da-3598ea22203085743ee0488249975b31bb66445e4205d8cd1fa5f8d20a837b02.json",
+      "sha256": "3e55844ccaa87729f04a137cbea077e99cf2d4d5ef34e5962345e3b92eda651a"
+    },
+    {
+      "bytes": 605,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/report-p-b65378e8ab1f749a93c5e8c458f47c20b3f7118f89964a386c2e3e558a8c33da-17ce670abf2db51deb3b66ca5a290bdaf0acf0b722f4334ef76c8be6789f0814.json",
+      "sha256": "580ec8e570e3fd7b1cf1dbdbe9ce71693d27c0d97c893a0bfd304bfe01fc2cd7"
+    }
+  ],
+  "schema": "bac-hardware-common-observation-v1",
+  "source_witnesses": [
+    {
+      "bytes": 436332,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/source-launch-single-sequence-per.json",
+      "sha256": "ba67438a56066046a2fbc26f2ac9b97496b930d28821e92cf1e8e599044013ae"
+    },
+    {
+      "bytes": 436332,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/source-launch-single-sequence.json",
+      "sha256": "9a83cc314964580d017ca54f4e8e75b2ca22c458e74efe0bd72de5a9ce2b08d1"
+    },
+    {
+      "bytes": 436332,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/source-p-897fabfcffc2377ed172af7dbf956ddefc8e080528d6145c4f36d1e66fe3c4f6-end.json",
+      "sha256": "1792bb5d27852fe7bf68dead9b35987a4e6fb5a7eca5bcab86322e355cce01ad"
+    },
+    {
+      "bytes": 436332,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/source-p-897fabfcffc2377ed172af7dbf956ddefc8e080528d6145c4f36d1e66fe3c4f6-start.json",
+      "sha256": "d9f3927e14d37e7e1dbd546e3497aa31035d2761ed0bd5ba337de5dfcf7056f5"
+    },
+    {
+      "bytes": 436332,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/source-p-b314bdba33fa1457f5cd41acd7d7a26063d95b016054a2a8d4a9e929d91976c2-end.json",
+      "sha256": "57c3aea6da22087028f6541c11ddceda6130f4a37e7d73d67ec338df442a88c5"
+    },
+    {
+      "bytes": 436332,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/source-p-b314bdba33fa1457f5cd41acd7d7a26063d95b016054a2a8d4a9e929d91976c2-start.json",
+      "sha256": "9c02bb7516cbd195d88ef24cf098eb1f324d064592871adeb5c21d8008c962a2"
+    },
+    {
+      "bytes": 436332,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/source-p-b65378e8ab1f749a93c5e8c458f47c20b3f7118f89964a386c2e3e558a8c33da-end.json",
+      "sha256": "25ac9033f5a5cd3ad67bf7dd31f2ec363ea66c9687cf51af5984c14657a53351"
+    },
+    {
+      "bytes": 436332,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/source-p-b65378e8ab1f749a93c5e8c458f47c20b3f7118f89964a386c2e3e558a8c33da-start.json",
+      "sha256": "899f4e4996003c721b3c957eac1b5164758fa66b375163a4108bae98eba4d477"
+    }
+  ]
+}

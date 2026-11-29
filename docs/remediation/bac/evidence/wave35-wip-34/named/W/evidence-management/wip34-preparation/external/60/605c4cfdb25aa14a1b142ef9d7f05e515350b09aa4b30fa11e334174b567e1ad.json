@@ -1,0 +1,61 @@
+{
+  "schema": "bac-hardware-v1",
+  "kind": "case-contract",
+  "obligation_kind": "cuda-nondefault-rng",
+  "witness_schema": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-flat-01/switch/witness-schema.json",
+    "bytes": 59,
+    "sha256": "ef0f484c72fa6f5d06fbbdaea7f9fbe50934335dbd4621cabd291cac1f35507c"
+  },
+  "roles": [
+    {
+      "count": 1,
+      "cpu_reservation_basis": "accepted-case-contract",
+      "cuda_policy": "real-work",
+      "debug": true,
+      "id": "controller",
+      "inter_op": 1,
+      "intra_op": 1,
+      "observer": "work",
+      "peak_cpu_slots": 4,
+      "replacement_limit": 0,
+      "role": "controller",
+      "torch_policy": "work",
+      "cpu_reservation_evidence": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-flat-01/controller-cpu-bound.json",
+        "bytes": 439067,
+        "sha256": "45f17d7dfc0552a754c1d6c7bbad86dc26f0e28e789eef785419f619d8d01f5f"
+      }
+    },
+    {
+      "count": 2,
+      "cpu_reservation_basis": "accepted-case-contract",
+      "cuda_policy": "real-work",
+      "debug": true,
+      "id": "rng-child",
+      "inter_op": 1,
+      "intra_op": 1,
+      "observer": "work",
+      "peak_cpu_slots": 4,
+      "replacement_limit": 0,
+      "role": "work-child",
+      "torch_policy": "work",
+      "cpu_reservation_evidence": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-flat-01/rng-child-cpu-bound.json",
+        "bytes": 439066,
+        "sha256": "7dd53f80e3f79a84a186437547046eb05d4599d4f501740c8c1765d3d13d9cef"
+      }
+    }
+  ],
+  "required_cases": [
+    "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-flat]",
+    "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-per]"
+  ],
+  "validator": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "bytes": 222783,
+    "sha256": "e462b042c0d056c67a033f752dc39a74221768c3faa296ec85ab95aa3e5b2c1a"
+  },
+  "evidence_class": "real-cuda",
+  "minimum_devices": 2
+}

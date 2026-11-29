@@ -1,0 +1,15 @@
+{
+  "admission": {
+    "bytes": 61597,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/admission.json",
+    "sha256": "4607a381e745476f5888988fe43bb4c6bf865dda2d8b04b7f82adf87bf9b39a1"
+  },
+  "disposition": "admitted",
+  "reasons": [],
+  "schema": "bac-hardware-capture-result-v1",
+  "spec": {
+    "bytes": 15117,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/spec.json",
+    "sha256": "8ec11c1d13455163d7a19cab8fbcadcba8e5e09df330e852f6152cefbdbf1d43"
+  }
+}

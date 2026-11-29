@@ -1,0 +1,36 @@
+{
+  "attempt_id": "fault-fault-h10-local-clean-01",
+  "case_id": "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h10-per-local-clean]",
+  "contract": {
+    "bytes": 2256,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-local-clean-01/required-cases.json",
+    "sha256": "2e0da1f2664ab53f8e5ac125918e8ffc36e792efba8b8139e569d30baa80924d"
+  },
+  "evidence_class": "cpu",
+  "job_id": "fault-h10-local-clean",
+  "kind": "obligation-evidence",
+  "obligation_id": "required-cases",
+  "obligation_kind": "required-cases",
+  "payload": {
+    "bytes": 6245,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/common-9a13ffdeee88506f276adf7589919255fbc268e096c8cf2c0c256a1439f99762-payload.json",
+    "sha256": "85bd8c7aebd179969224b01fa79913039448a1baf1115970c3edd1b4d2dab705"
+  },
+  "producer_process": {
+    "bytes": 8134,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/process-p-ef2935caad6b7aa5d5f97bfdee7c1a65ade14f07424feff84a789fc11d005904-start.json",
+    "sha256": "35730c600a689c3fd5e28a9b05127a59360cd49ad746d07feec22c6a610fbfcd"
+  },
+  "related_attempts": [],
+  "schema": "bac-hardware-v1",
+  "spec": {
+    "bytes": 15011,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-local-clean-01/spec.json",
+    "sha256": "69a744bc5c3eee3c247be6a36111ce8acf7b4f931086ca3c04089afb0e8f9ba3"
+  },
+  "validator": {
+    "bytes": 239207,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "sha256": "f7a98640c026e09c3308f7231ef4a25deea79504140aa09c2319ca9065129059"
+  }
+}

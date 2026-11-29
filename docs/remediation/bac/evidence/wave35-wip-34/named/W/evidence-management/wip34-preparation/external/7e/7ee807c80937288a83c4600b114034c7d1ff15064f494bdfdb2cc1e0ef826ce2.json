@@ -1,0 +1,140 @@
+{
+  "admission": {
+    "bytes": 61659,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-clean-01/admission.json",
+    "sha256": "fe490f27fda43e18df23298f3fc843da269409019f4aef82d4263cab107bd3fb"
+  },
+  "authority": "root",
+  "candidate": {
+    "bytes": 770119,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-clean-01/candidate.json",
+    "sha256": "8e667c6ee7132f09d38971da376ac106e17e682c19e79c246eb847391ec65eac"
+  },
+  "capture_directory": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-clean-01",
+  "capture_identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1677781,
+    "ppid": 1677779,
+    "start_identity": "125129310"
+  },
+  "dependencies": {
+    "bytes": 3906,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-clean-01/environment.json",
+    "sha256": "5ce88005b25cd10220d2cc90068adabb3ad1d3535cd6f6d7069490199a29bbfc"
+  },
+  "git": {
+    "bytes": 4547768,
+    "path": "/usr/bin/git",
+    "sha256": "ed8b2df973b28c0fb773b9c0dc0816d3ee2b3835bb932d9153c21417bb51b362"
+  },
+  "namespace": {
+    "end": "2026-11-27T22:03:23.693463Z",
+    "evidence": {
+      "bytes": 1951,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/controller-fault-fault-h10-operation-clean-01/namespace.json",
+      "sha256": "8798f730b712a3039cd677366ba5fe1db6fa05a6ce9e4dd39805e9148f7af633"
+    },
+    "mechanism": "root-orchestration-sole-writer",
+    "start": "2026-11-27T21:18:24.090304Z"
+  },
+  "publication": {
+    "bytes": 4484,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/controller-fault-fault-h10-operation-clean-01/publication.json",
+    "sha256": "4d75c9bebc0b0e1de1a1a70b5770e3068784b97a532347788dfb99df3bab0234"
+  },
+  "request": {
+    "bytes": 15278,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-clean-01/request.json",
+    "sha256": "0b1430921b4ec21f1562197c31cc8d8e0a489fb6caf2e396bfa63253ec3085ae"
+  },
+  "schema": "bac-root-p1-capture-custody-v1",
+  "sealed_at": "2026-11-27T21:18:28.278581Z",
+  "siblings": [
+    {
+      "bytes": 2764,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-clean-01/start.json",
+      "sha256": "c5b211900a8ce61c2181057e8dd5e23975c4b8e5a01cde88fe647daa52a70b1a"
+    },
+    {
+      "bytes": 439100,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-clean-01/source-before.json",
+      "sha256": "e88cf4d78e05cbbb8286d5d5fa8d8f590706104154279033064c9ef78250db94"
+    },
+    {
+      "bytes": 439100,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-clean-01/source-after.json",
+      "sha256": "0d68d026aac4692b349693450295e6de1edd727470ed0916b4550f1acebba073"
+    },
+    {
+      "bytes": 4285,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-clean-01/source-before-git.json",
+      "sha256": "fa7defcd7659258282e267879422b341ea4bc4fd5c39cf9c9571b425df3f0cf3"
+    },
+    {
+      "bytes": 4285,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-clean-01/source-after-git.json",
+      "sha256": "ca70eb769718b34a752fcf48563e67f199d7116300f121f23af0345e2b901c20"
+    }
+  ],
+  "spec": {
+    "bytes": 15155,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-clean-01/spec.json",
+    "sha256": "6226fe537e69ccd20c02e1ecfdd8bda7c95cd856f79afccdfafba3e469f7434b"
+  },
+  "terminal": {
+    "bytes": 611,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-clean-01/result.json",
+    "sha256": "186685345e99dbcb899784e3371167e446dda487bf7c698a227ba45935cb4865"
+  },
+  "tools": [
+    {
+      "name": "protocol",
+      "reference": {
+        "bytes": 40872,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/bac_hardware_protocol_v1.py",
+        "sha256": "d347ed2c724e8fbf051de700973508d946eda7688ae304744af0c9fc2c13ded1"
+      }
+    },
+    {
+      "name": "capture",
+      "reference": {
+        "bytes": 75065,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/capture_bac_hardware_v1.py",
+        "sha256": "ae841fb335f506f2016a96d3565ee1970baeacc9ecba63f54df0392bdebf212a"
+      }
+    },
+    {
+      "name": "runner",
+      "reference": {
+        "bytes": 161022,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/run_bac_hardware_v1.py",
+        "sha256": "57107dd02c667ab2bda93dac18d2e99464cca8b5eb558d84b2515fa6373b24a9"
+      }
+    },
+    {
+      "name": "identity",
+      "reference": {
+        "bytes": 76248,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/bac_hardware_identity_v1.py",
+        "sha256": "390136de43aac967899ca2822454dc54de533ad2a5171d012d331741d5c96347"
+      }
+    },
+    {
+      "name": "verifier",
+      "reference": {
+        "bytes": 239207,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+        "sha256": "f7a98640c026e09c3308f7231ef4a25deea79504140aa09c2319ca9065129059"
+      }
+    },
+    {
+      "name": "children-verifier",
+      "reference": {
+        "bytes": 79319,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_children_v1.py",
+        "sha256": "ecc7b3c32716adfb19bf8e115f835dffb12468549d877561079db57a8a37e83c"
+      }
+    }
+  ]
+}

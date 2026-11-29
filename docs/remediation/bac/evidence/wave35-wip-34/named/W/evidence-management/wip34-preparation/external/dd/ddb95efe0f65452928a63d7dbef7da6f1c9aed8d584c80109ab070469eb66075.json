@@ -1,0 +1,9 @@
+{
+  "schema": "bac-hardware-availability-v1",
+  "worktrees": [
+    {
+      "directory_exists": true,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/source"
+    }
+  ]
+}

@@ -1,0 +1,478 @@
+{
+  "child_start": {
+    "bytes": 53832,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-sequence-cpu-03/sequence-cpu/process-p-32bc78fe65a0f4b2ec8e62f9163e13077fa28710489bf7f52bf1796c3e8e1e2a-start.json",
+    "sha256": "55a59e750a7e0ca1b5ee04fc271537041281e9d8cd8ed20d9a42eddeef4cdb6f"
+  },
+  "details": {
+    "installed": {
+      "device": "cpu",
+      "fields": {
+        "actions": {
+          "device": "cpu",
+          "dtype": "torch.int64",
+          "shape": [
+            3
+          ],
+          "values": [
+            0,
+            1,
+            0
+          ]
+        },
+        "dones": {
+          "device": "cpu",
+          "dtype": "torch.bool",
+          "shape": [
+            3
+          ],
+          "values": [
+            false,
+            false,
+            true
+          ]
+        },
+        "legality_recorded": {
+          "device": "cpu",
+          "dtype": "torch.bool",
+          "shape": [
+            3
+          ],
+          "values": [
+            true,
+            true,
+            true
+          ]
+        },
+        "next_action_masks": {
+          "device": "cpu",
+          "dtype": "torch.bool",
+          "shape": [
+            3,
+            2
+          ],
+          "values": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ]
+        },
+        "next_observations": {
+          "device": "cpu",
+          "dtype": "torch.float32",
+          "shape": [
+            3,
+            1
+          ],
+          "values": [
+            [
+              2.0
+            ],
+            [
+              3.0
+            ],
+            [
+              4.0
+            ]
+          ]
+        },
+        "observations": {
+          "device": "cpu",
+          "dtype": "torch.float32",
+          "shape": [
+            3,
+            1
+          ],
+          "values": [
+            [
+              1.0
+            ],
+            [
+              2.0
+            ],
+            [
+              3.0
+            ]
+          ]
+        },
+        "rewards": {
+          "device": "cpu",
+          "dtype": "torch.float32",
+          "shape": [
+            3
+          ],
+          "values": [
+            1.0,
+            2.0,
+            3.0
+          ]
+        },
+        "rewards_extrinsic": null,
+        "rewards_intrinsic": null,
+        "rewards_shaping": null,
+        "transition_ids": {
+          "device": "cpu",
+          "dtype": "torch.int64",
+          "shape": [
+            3
+          ],
+          "values": [
+            0,
+            1,
+            2
+          ]
+        }
+      },
+      "rows": [
+        [
+          1.0
+        ],
+        [
+          2.0
+        ],
+        [
+          3.0
+        ]
+      ]
+    },
+    "phases": {
+      "cpu-source": {
+        "completed": [],
+        "cuda_calls": {},
+        "end_ns": 1249913159946442,
+        "initialized_after": false,
+        "initialized_before": false,
+        "resolutions": [],
+        "start_ns": 1249913157537019
+      },
+      "empty-owner": {
+        "completed": [],
+        "cuda_calls": {},
+        "end_ns": 1249913160067529,
+        "initialized_after": false,
+        "initialized_before": false,
+        "resolutions": [],
+        "start_ns": 1249913159951221
+      },
+      "install": {
+        "completed": [],
+        "cuda_calls": {},
+        "end_ns": 1249913162265386,
+        "initialized_after": false,
+        "initialized_before": false,
+        "resolutions": [],
+        "start_ns": 1249913161637379
+      },
+      "prepare": {
+        "completed": [],
+        "cuda_calls": {},
+        "end_ns": 1249913161633232,
+        "initialized_after": false,
+        "initialized_before": false,
+        "resolutions": [],
+        "start_ns": 1249913160071246
+      },
+      "sample": {
+        "completed": [],
+        "cuda_calls": {},
+        "end_ns": 1249913163849353,
+        "initialized_after": false,
+        "initialized_before": false,
+        "resolutions": [],
+        "start_ns": 1249913162401130
+      }
+    },
+    "sample": {
+      "device": "cpu",
+      "fields": {
+        "actions": {
+          "device": "cpu",
+          "dtype": "torch.int64",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              1,
+              0
+            ]
+          ]
+        },
+        "dones": {
+          "device": "cpu",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              false,
+              true
+            ]
+          ]
+        },
+        "legality_recorded": {
+          "device": "cpu",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              true,
+              true
+            ]
+          ]
+        },
+        "lengths": {
+          "device": "cpu",
+          "dtype": "torch.int64",
+          "shape": [
+            1
+          ],
+          "values": [
+            2
+          ]
+        },
+        "loss_mask": {
+          "device": "cpu",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              true,
+              true
+            ]
+          ]
+        },
+        "next_action_masks": {
+          "device": "cpu",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2,
+            2
+          ],
+          "values": [
+            [
+              [
+                true,
+                true
+              ],
+              [
+                true,
+                true
+              ]
+            ]
+          ]
+        },
+        "next_observations": {
+          "device": "cpu",
+          "dtype": "torch.float32",
+          "shape": [
+            1,
+            2,
+            1
+          ],
+          "values": [
+            [
+              [
+                3.0
+              ],
+              [
+                4.0
+              ]
+            ]
+          ]
+        },
+        "observations": {
+          "device": "cpu",
+          "dtype": "torch.float32",
+          "shape": [
+            1,
+            2,
+            1
+          ],
+          "values": [
+            [
+              [
+                2.0
+              ],
+              [
+                3.0
+              ]
+            ]
+          ]
+        },
+        "rewards": {
+          "device": "cpu",
+          "dtype": "torch.float32",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              2.0,
+              3.0
+            ]
+          ]
+        },
+        "rewards_extrinsic": null,
+        "rewards_extrinsic_present": {
+          "device": "cpu",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              false,
+              false
+            ]
+          ]
+        },
+        "rewards_intrinsic": null,
+        "rewards_intrinsic_present": {
+          "device": "cpu",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              false,
+              false
+            ]
+          ]
+        },
+        "rewards_shaping": null,
+        "rewards_shaping_present": {
+          "device": "cpu",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              false,
+              false
+            ]
+          ]
+        },
+        "unit_ids": {
+          "device": "cpu",
+          "dtype": "torch.int64",
+          "shape": [
+            1
+          ],
+          "values": [
+            2
+          ]
+        },
+        "weights": {
+          "device": "cpu",
+          "dtype": "torch.float64",
+          "shape": [
+            1
+          ],
+          "values": [
+            1.0
+          ]
+        }
+      },
+      "masks": [
+        [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ]
+        ]
+      ],
+      "receipt": {
+        "conditional_draw_probabilities": [
+          0.5
+        ],
+        "indices": [
+          2
+        ],
+        "mode": "legacy_episode_length_with_replacement",
+        "objective_unit": "window",
+        "population_size": 2,
+        "weight_rule": "uniform",
+        "weights": [
+          1.0
+        ]
+      },
+      "rewards": [
+        [
+          2.0,
+          3.0
+        ]
+      ],
+      "values": [
+        [
+          [
+            2.0
+          ],
+          [
+            3.0
+          ]
+        ]
+      ]
+    }
+  },
+  "direction": "prepare",
+  "end_ns": 1249913164089823,
+  "family": "sequence",
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1605331,
+    "ppid": 1605124,
+    "start_identity": "124991024"
+  },
+  "launch": {
+    "bytes": 6358,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-sequence-cpu-03/sequence-cpu/owner-launch-sequence-cpu-prepare.json",
+    "sha256": "e4076d7405da1a9887e931c27c4b3df8f77b06c20750be6a76edaac69de5c26a"
+  },
+  "schema": "bac-hardware-cuda-fresh-observation-v1",
+  "seed": {
+    "cuda": [
+      0,
+      0
+    ],
+    "numpy": 0,
+    "policy": "explicit",
+    "python": 0,
+    "torch": 0
+  },
+  "selector": "cpu",
+  "start_ns": 1249913157519386,
+  "tag": "sequence-cpu-prepare",
+  "torch_version": "2.11.0+cu130",
+  "visible": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+}

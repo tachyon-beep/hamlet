@@ -1,0 +1,37 @@
+{
+  "common_custody": "satisfied",
+  "hardware": "satisfied",
+  "job_id": "fault-h9-flat-invalid",
+  "overall": "satisfied",
+  "reasons": [],
+  "schema": "bac-hardware-component-classification-v1",
+  "spec": {
+    "bytes": 15027,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-flat-invalid-01/spec.json",
+    "sha256": "b4304f03598c55fb38fc7977b4ede73a6085cb7b579b919aae4e649da3ff68a9"
+  },
+  "strict_custody": "not-required",
+  "test_outcome": "successful",
+  "validator_receipts": [
+    {
+      "bytes": 3871,
+      "path": "/home/john/hamlet/runs/pw04-step1/independent-injected-YevXv2Cj/receipts/fault-fault-h9-flat-invalid-01.json.components/process-custody.json",
+      "sha256": "097cf80e1b70cc6d2a06c9a689a2ecc95be7d8d868418856d3336e18fe80dadc"
+    },
+    {
+      "bytes": 3869,
+      "path": "/home/john/hamlet/runs/pw04-step1/independent-injected-YevXv2Cj/receipts/fault-fault-h9-flat-invalid-01.json.components/required-cases.json",
+      "sha256": "ead07f9e05d7a57615151cf9773ef141a4e46b41bf8078b6fbe3063ef289118a"
+    },
+    {
+      "bytes": 3867,
+      "path": "/home/john/hamlet/runs/pw04-step1/independent-injected-YevXv2Cj/receipts/fault-fault-h9-flat-invalid-01.json.components/source-freeze.json",
+      "sha256": "2d04a2116960bd626839c725efc684b511a786db68333e17f1237b062ca10d8a"
+    },
+    {
+      "bytes": 4433,
+      "path": "/home/john/hamlet/runs/pw04-step1/independent-injected-YevXv2Cj/receipts/fault-fault-h9-flat-invalid-01.json.components/cuda-injected-failures.json",
+      "sha256": "1b096cbc59221e7813e7f5efd2590948213a9b5a3114c7fc136f5099600dcbfb"
+    }
+  ]
+}

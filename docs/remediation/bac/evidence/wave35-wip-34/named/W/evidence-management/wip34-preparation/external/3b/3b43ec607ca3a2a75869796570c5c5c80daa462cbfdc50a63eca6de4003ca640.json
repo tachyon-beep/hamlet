@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-27T20:59:40.250987Z",
+  "case_id": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-dual]",
+  "longrepr": "",
+  "outcome": "passed",
+  "phase": "teardown",
+  "process": {
+    "bytes": 12842,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/process-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-start.json",
+    "sha256": "861ac4f1d0ba87472ca3654873daebfd2cd1711cf790377e31cf6908cf38f8ca"
+  },
+  "schema": "bac-hardware-pytest-report-v1"
+}

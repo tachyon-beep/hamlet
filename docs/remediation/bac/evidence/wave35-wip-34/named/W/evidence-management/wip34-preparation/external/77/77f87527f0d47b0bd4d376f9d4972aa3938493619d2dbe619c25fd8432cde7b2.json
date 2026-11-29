@@ -1,0 +1,34 @@
+{
+  "case_id": "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-per]",
+  "child_birth": "124966735",
+  "child_end": {
+    "bytes": 54317,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-dual-flat-01/rng-dual-flat/process-p-fb7c9841bd71a5099eb94803898654772d6ea1f008df6a2ccf065a0a54df7341-end.json",
+    "sha256": "4abf9eb84ddeb12990a1ae20ff79db7619446f95d951c84710790281c386a2ff"
+  },
+  "child_exit": 0,
+  "child_pid": 1598112,
+  "child_start": {
+    "bytes": 54363,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-dual-flat-01/rng-dual-flat/process-p-fb7c9841bd71a5099eb94803898654772d6ea1f008df6a2ccf065a0a54df7341-start.json",
+    "sha256": "a66c0dc4e8f9ad7425ec9da2dc57b7f88eb11e5d1fd7053f47204b325cdff73b"
+  },
+  "launch": {
+    "bytes": 6341,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-dual-flat-01/rng-dual-flat/owner-launch-dual-per.json",
+    "sha256": "fc0a66b49471eab79a1547f4901e0c2706921082d7241b48116d5a84810bec21"
+  },
+  "observation": {
+    "bytes": 78473,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-dual-flat-01/rng-dual-flat/indexed-dual-per-observation.json",
+    "sha256": "eebee4b979c9b85103a17a043dc91f8b1d7eea1caa55687ba52fc93a39821865"
+  },
+  "parent_start": {
+    "bytes": 7959,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-dual-flat-01/rng-dual-flat/process-p-15c2f1be7979f42fc4a9c76e315451a86896df3af54aa6588e43bd93d0407082-start.json",
+    "sha256": "8ced60fd5b7b39fd8a162547011b132d55f8d0446fc0b2eb9ec1d59fd62deafd"
+  },
+  "schema": "bac-hardware-cuda-indexed-rng-payload-v1",
+  "tag": "dual-per",
+  "wait_end_ns": 1249674117342017
+}

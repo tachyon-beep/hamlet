@@ -1,0 +1,18 @@
+{
+  "at": "2026-11-27T20:49:37.178388Z",
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1593473,
+    "ppid": 1592126,
+    "start_identity": "124956313"
+  },
+  "launch": {
+    "bytes": 6263,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-per-cpu-03/per-cpu/owner-launch-per-cpu-prepare.json",
+    "sha256": "f2bda3deefdbea6530bd7408796fed47026673aa2f7ddf85a6926594c4316986"
+  },
+  "monotonic_ns": 1249565509566613,
+  "role_id": "fresh-child",
+  "schema": "bac-hardware-owner-claim-v1"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "post-poison-b6",
+  "kind": "post-poison-b6",
+  "contract": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/admission/b6-01/switch/case-contract.json",
+    "bytes": 1415,
+    "sha256": "8d681c7f162fe33e4b9081f8960bb4a774576725b7b86db9b856865f1506faad"
+  },
+  "required_cases": [
+    "tools/bac_hardware/owner_post_poison_b6.py::test_post_poison_ready_suppliers"
+  ],
+  "validator": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "bytes": 188427,
+    "sha256": "88d564a88631ffb7dc571f735d0123a85a98d8dc710794cea6151d03f4dd0ba4"
+  },
+  "evidence_class": "real-cuda",
+  "minimum_devices": 2
+}

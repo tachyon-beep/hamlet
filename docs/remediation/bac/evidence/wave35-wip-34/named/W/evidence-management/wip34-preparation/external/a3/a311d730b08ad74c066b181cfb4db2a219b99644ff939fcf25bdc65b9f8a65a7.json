@@ -1,0 +1,35 @@
+{
+  "command": {
+    "bytes": 3399,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-01/fault-h10-operation-same/command.json",
+    "sha256": "9a94ef9e85e069361c6817d14f2b859dce28e7f1a1a63fc59396cf5c3c5ef88f"
+  },
+  "policy": {
+    "bytes": 1850,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-same-01/policy.json",
+    "sha256": "48306ea8910eaf004b2e02893350dcd63d351dd4fac0edacf3911ec3f6562766"
+  },
+  "runner_identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1681581,
+    "ppid": 1681453,
+    "start_identity": "125141099"
+  },
+  "runner_source_start": {
+    "bytes": 439545,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-01/source-0002.json",
+    "sha256": "bb7a9c1dfcfaeaa93b851d4e8dee07d6db7ca955b6793d276391c5a552637d0a"
+  },
+  "schema": "bac-hardware-identity-runtime-v1",
+  "spec": {
+    "bytes": 15117,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-01/spec.json",
+    "sha256": "a9c975f7ba8fe1ca77bd0be3eb8f7c775bcfa707bd27ff8b0b67d545ac90bf9f"
+  },
+  "trusted_grant": {
+    "bytes": 440437,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-same-01/grant.json",
+    "sha256": "0697e41542deae08bc8627a3613bb58487700b233153ce967aeffd8d7b615e7e"
+  }
+}

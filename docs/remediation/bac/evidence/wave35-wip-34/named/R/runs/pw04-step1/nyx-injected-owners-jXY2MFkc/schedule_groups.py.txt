@@ -1,0 +1,17 @@
+from pathlib import Path
+import subprocess,json,sys
+s=Path(__file__).resolve().parent
+w=Path('/mnt/recovery/hamlet-bac-nyx-20261128')/s.name
+sys.path.insert(0,str(w/"source/tools/bac_hardware"))
+import verify_bac_hardware_v1 as verifier
+groups=list(verifier.FAULT_GROUPS)
+def run(args):subprocess.run(list(map(str,args)),check=True)
+for g in groups:
+ a='fault-'+g+'-'+sys.argv[1];d=w/('dispatch-'+a)
+ if not (d/'p4-inputs.json').exists():
+  run(['flock','-x','/tmp/hamlet-bac-nyx-gpu-schedule.lock','taskset','-c','0-15','python3',s/'execute.py',a,'cuda-injected-failures',g])
+ if not (d/'aggregate-row.json').exists():
+  run(['taskset','-c','0-15','python3','-B',s/'verify-job.py',a])
+rows=[json.loads((w/('dispatch-fault-'+g+'-'+sys.argv[1])/'aggregate-row.json').read_bytes()) for g in groups]
+with (w/('aggregate-inputs-'+sys.argv[1]+'.json')).open('x') as f:json.dump(rows,f,indent=2)
+run(['python3','-B',w/'source/tools/bac_hardware/verify_cuda_injected_failures_groups.py',w/('aggregate-inputs-'+sys.argv[1]+'.json'),w/('aggregate-primary-'+sys.argv[1])])

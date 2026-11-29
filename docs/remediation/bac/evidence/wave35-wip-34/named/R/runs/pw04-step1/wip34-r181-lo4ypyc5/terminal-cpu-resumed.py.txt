@@ -1,0 +1,82 @@
+"""Reconcile standing CPU attempt 02 with broad attempt 01 and retain the paused attempt."""
+from collections import Counter
+from pathlib import Path
+from xml.etree import ElementTree
+
+from decision_input import PRODUCT, write_once
+from packet import component, digest, exact, path, read, source_dir, stage
+
+
+def reports(folder):
+    return [f for f in folder.iterdir() if f.is_file() and not f.is_symlink()]
+
+
+def cases(xml):
+    outcomes = {}
+    for item in ElementTree.parse(xml).iter("testcase"):
+        key = item.attrib["classname"], item.attrib["name"]
+        problems = [(n.tag, n.get("message")) for n in item if n.tag in ("error", "failure", "skipped")]
+        assert key not in outcomes and len(problems) <= 1, key
+        outcomes[key] = problems[0] if problems else ("passed", None)
+    assert outcomes
+    return outcomes
+
+
+def counts(rows):
+    return dict(Counter(outcome for outcome, _ in rows.values()))
+
+
+def main():
+    broad = source_dir / "broad-attempt-01"
+    first = source_dir / "standing-cpu"
+    second = source_dir / "standing-cpu-02"
+    assert not any((first / f).exists() for f in ("end.json", "result.xml", "reconciliation.json"))
+    assert read(first / "start.json")["pid"] != read(second / "start.json")["pid"]
+    assert read(first/"queued.json")["tree"] == read(second/"queued.json")["tree"] == PRODUCT
+    b = cases(broad / "broad.xml")
+    s = cases(second / "result.xml")
+    br, sr = read(broad / "broad-reconciliation.json"), read(second / "reconciliation.json")
+    assert sr["tree"] == br["tree"] == PRODUCT
+    assert br["counts"] == counts(b) and sr["counts"] == counts(s)
+    for reference in sr["artifacts"]:
+        f = Path(reference["path"])
+        assert f.stat().st_size == reference["bytes"] and digest(f) == reference["sha256"]
+    matched = read(second/"matched-controls.json")
+    postflight = read(second/"source-postflight.json")
+    assert matched["tree"] == postflight["tree"] == PRODUCT and postflight["mismatches"] == []
+    assert postflight["end_sha256"] == matched["terminal"]["sha256"] == digest(second/"end.json")
+    assert matched["suite"]["sha256"] == digest(second/"result.xml")
+    selection_sources = []
+    for group in matched["groups"].values():
+        reference = group["selection_reference"]
+        f = Path(reference["path"])
+        assert f.stat().st_size == reference["bytes"] and digest(f) == reference["sha256"]
+        selection_sources.append(f)
+        selection = cases(f)
+        observed = {(v["classname"],v["name"]):v["status"] for v in group["cases"]}
+        assert len(observed) == len(group["cases"]) and set(selection) == set(observed)
+        assert observed == {k:s[k][0] for k in selection} and group["counts"] == Counter(observed.values())
+    shared = s.keys() & b.keys()
+    changed = [dict(classname=k[0],case=k[1],outcome=s[k][0],message=s[k][1]) for k in sorted(shared) if b[k] != s[k]]
+    assert shared and len(shared) == sr["shared_cases"] and changed == sr["changed_outcomes"]
+    assert len(s.keys() - b.keys()) == len(sr["standing_only"]) and len(b.keys() - s.keys()) == len(sr["broad_only"])
+    summary = stage / "cpu-set-intersection-resumed.json"
+    write_once(summary, dict(candidate_tree=PRODUCT, broad_attempt=broad.name, standing_attempt=second.name,
+        broad=br["counts"],standing=sr["counts"],common_cases=len(shared),common_disagreements=len(changed),changed=changed,
+        broad_only=len(b.keys()-s.keys()),standing_only=len(s.keys()-b.keys()),broad_sha256=digest(broad/"broad.xml"),
+        standing_sha256=digest(second/"result.xml"),superseded_attempt=first.name,superseded_status="interrupted"))
+    components = read(stage/"broad-component.json")
+    for entry in components:
+        exact(path(entry), entry)
+    components += [
+        component("standing-cpu-interrupted-01",PRODUCT,
+                  "Standing CPU attempt 01 interrupted by the November 28 pause. Its partial log and process witnesses are retained. No terminal JUnit or counts.",
+                  reports(first)+[stage/"PAUSE.md"]),
+        component("standing-cpu-terminal-02",PRODUCT,
+                  "Standing CPU attempt 02. Terminal JUnit, process witnesses and case-by-case overlap with broad attempt 01.",
+                  reports(second)+selection_sources+[summary,Path(__file__).resolve()])]
+    write_once(stage/"cpu-components-resumed.json",components)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,68 @@
+{
+  "at": "2026-11-27T20:59:26.059364Z",
+  "candidate": {
+    "bytes": 775044,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/candidate.json",
+    "sha256": "a30e1806083df46685ed435d091d728afd1cf5decfaa3f9fef292fa56f64b41e"
+  },
+  "dependencies": {
+    "bytes": 6165,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/environment.json",
+    "sha256": "353294ce10dae2a69123b5f894a8bb59fb058ca889941620298e2403ab9b6d28"
+  },
+  "request": {
+    "bytes": 31789,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/request.json",
+    "sha256": "09d9d8c05f6837a430c8e4067e2b3c37267fb1b203a6eddfd1db57fe41a5ba88"
+  },
+  "tools": [
+    {
+      "name": "protocol",
+      "reference": {
+        "bytes": 36271,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/source/tools/bac_hardware/bac_hardware_protocol_v1.py",
+        "sha256": "3d92638cd7fde0af2852d508b9ed7952d38430d4d9c013b7c102f0b8225f5ad7"
+      }
+    },
+    {
+      "name": "capture",
+      "reference": {
+        "bytes": 75065,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/source/tools/bac_hardware/capture_bac_hardware_v1.py",
+        "sha256": "1be0ef94b0dd24d97729d3066d1772bdd4c45c0d2dbc3168878eb3435959e9e6"
+      }
+    },
+    {
+      "name": "runner",
+      "reference": {
+        "bytes": 160837,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/source/tools/bac_hardware/run_bac_hardware_v1.py",
+        "sha256": "35f11f23b0ec3b273372b6eb3313e5712f666574efde75e9aafe1a05259bdd05"
+      }
+    },
+    {
+      "name": "identity",
+      "reference": {
+        "bytes": 74043,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/source/tools/bac_hardware/bac_hardware_identity_v1.py",
+        "sha256": "348dd5b35a179729d8da4be25985d4e9ac8c35edc41568eb7936130978ecfc55"
+      }
+    },
+    {
+      "name": "verifier",
+      "reference": {
+        "bytes": 195288,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+        "sha256": "228057aafbfc0c4e0f523fa964e80e41556840c887eb2af1ed1f04b5873d9fdb"
+      }
+    },
+    {
+      "name": "children-verifier",
+      "reference": {
+        "bytes": 79319,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/source/tools/bac_hardware/verify_bac_hardware_children_v1.py",
+        "sha256": "ecc7b3c32716adfb19bf8e115f835dffb12468549d877561079db57a8a37e83c"
+      }
+    }
+  ]
+}

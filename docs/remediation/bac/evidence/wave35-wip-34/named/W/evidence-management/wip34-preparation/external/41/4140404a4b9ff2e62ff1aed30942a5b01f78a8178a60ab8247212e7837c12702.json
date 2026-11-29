@@ -1,0 +1,61 @@
+{
+  "schema": "bac-hardware-v1",
+  "kind": "case-contract",
+  "obligation_kind": "cuda-injected-failures",
+  "witness_schema": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-same-02/switch/witness-schema.json",
+    "bytes": 53,
+    "sha256": "64e5c9e817d1ddd2e38f68e24c2c678a98acda30b5bb65967326af3dff7b19dd"
+  },
+  "roles": [
+    {
+      "count": 1,
+      "cpu_reservation_basis": "accepted-case-contract",
+      "cuda_policy": "real-work",
+      "debug": true,
+      "id": "controller",
+      "inter_op": 1,
+      "intra_op": 1,
+      "observer": "work",
+      "peak_cpu_slots": 4,
+      "replacement_limit": 0,
+      "role": "controller",
+      "torch_policy": "work",
+      "cpu_reservation_evidence": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-same-02/controller-cpu-bound.json",
+        "bytes": 442408,
+        "sha256": "4b9753ad86d66636a95c532a9dfed46d71ac6a8e11ebc14c60ca28f44a1978e6"
+      }
+    },
+    {
+      "count": 2,
+      "cpu_reservation_basis": "accepted-case-contract",
+      "cuda_policy": "real-work",
+      "debug": true,
+      "id": "fault-child",
+      "inter_op": 1,
+      "intra_op": 1,
+      "observer": "work",
+      "peak_cpu_slots": 4,
+      "replacement_limit": 0,
+      "role": "work-child",
+      "torch_policy": "work",
+      "cpu_reservation_evidence": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-same-02/fault-child-cpu-bound.json",
+        "bytes": 442409,
+        "sha256": "c2f284d2d467958af3a18866c62f90618b6acfdb842f6df02c8008cdbcac936c"
+      }
+    }
+  ],
+  "required_cases": [
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h10-flat-operation-same]",
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h10-per-operation-same]"
+  ],
+  "validator": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "bytes": 239207,
+    "sha256": "f7a98640c026e09c3308f7231ef4a25deea79504140aa09c2319ca9065129059"
+  },
+  "evidence_class": "real-cuda",
+  "minimum_devices": 2
+}

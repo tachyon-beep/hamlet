@@ -1,0 +1,293 @@
+{
+  "subject": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "base": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+    "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470",
+    "bytes": 236221
+  },
+  "decision": "HOLD PRELIMINARY; no package ledger change",
+  "historical_dependencies": [
+    {
+      "task": "T18",
+      "qualified_tree": "3d1d21cff5abdf60b630f97da0cdb09bf8ccd036",
+      "ledger_status": "implemented; fresh other-model scoped spec/quality PASS; owner+sixinvariants+fullsumtreegatepassed",
+      "qualification": {
+        "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave02-qualification.json",
+        "sha256": "99c3dc848068745c224a6a187a0c458ecc5c72d4d8c6f63163f769ca9cec5cfc",
+        "bytes": 15117
+      },
+      "independent_review": {
+        "path": "/home/john/hamlet/docs/remediation/bac/package-reviews/T18-independent-review.md",
+        "sha256": "185b513b6d8c0f24c22d469ff45b5cbd701ec7788271cdda7a9d495676ccddab",
+        "bytes": 3356
+      }
+    },
+    {
+      "task": "T18c",
+      "qualified_tree": "eada2071e845a03f1bf4e34c7e9b3cfc21c505d6",
+      "ledger_status": "scoped package qualified/released, complete requirement/final acceptance still owed",
+      "qualification": {
+        "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave04-qualification.json",
+        "sha256": "f9b9f86fadfe72159d02681b64b89633e67cf746977746f849b8ab69853f682f",
+        "bytes": 66382
+      },
+      "independent_review": {
+        "path": "/home/john/hamlet/docs/remediation/bac/package-reviews/T18c-independent-review.md",
+        "sha256": "efa9021b249ea8782ecfbbd03ba710241e92659814f19348b4e459ac711790eb",
+        "bytes": 4940
+      }
+    },
+    {
+      "task": "T18b",
+      "qualified_tree": "eada2071e845a03f1bf4e34c7e9b3cfc21c505d6",
+      "ledger_status": "scoped package qualified/released, complete requirement/final acceptance still owed",
+      "qualification": {
+        "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave04-qualification.json",
+        "sha256": "f9b9f86fadfe72159d02681b64b89633e67cf746977746f849b8ab69853f682f",
+        "bytes": 66382
+      },
+      "independent_review": {
+        "path": "/home/john/hamlet/docs/remediation/bac/package-reviews/T18b-independent-review.md",
+        "sha256": "2010bd5135204d8792bce30613abee5ce749c9f539e9ad4b1949c945bef10985",
+        "bytes": 5021
+      }
+    },
+    {
+      "task": "PW02",
+      "qualified_tree": "1a1ca88cab7cc5bfe97e0922534d23e733d17e2d",
+      "ledger_status": "scoped package qualified/released; complete requirement and final acceptance still owed",
+      "qualification": {
+        "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave05-qualification.json",
+        "sha256": "33b6fb7c10007587ef9e4bbb629238f50833a4d47cc7c15f06cbffb9650ed3d5",
+        "bytes": 54358
+      },
+      "independent_review": {
+        "path": "/home/john/hamlet/docs/remediation/bac/package-reviews/PW02-independent-review.md",
+        "sha256": "03299c0fdaeace1a51ef23fdadc7947bf5685d02957db4975b2d159ed08b3c7a",
+        "bytes": 11763
+      }
+    },
+    {
+      "task": "T19",
+      "qualified_tree": "4bf7dab98a9baa1140380e13d8230ddcb445076a",
+      "ledger_status": "Scoped owned outcomes/global clocks plus pure predictor accounting qualified; current-user halt requested after publication",
+      "qualification": {
+        "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave12-qualification.json",
+        "sha256": "26f5d85d6687ac1dc1996354a55af0cb10adeed2badfe70b5b0971fa74d2516f",
+        "bytes": 93723
+      },
+      "independent_review": {
+        "path": "/home/john/hamlet/docs/remediation/bac/package-reviews/T19-independent-rereview-r4.md",
+        "sha256": "3fc21c78055cf4ceebbf0f8f6a3bbde4ea1fbaf9506a9480bbd187d6da038789",
+        "bytes": 9520
+      }
+    }
+  ],
+  "red_history": [
+    {
+      "attempt": "r0",
+      "tree": "0afbccc7148ee33ad50d65a9a2e6d4d533302618",
+      "record": {
+        "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave20-wip-01/qualification/wave20-r0-red/red-result.json",
+        "sha256": "1e4ad6999a97fcb0507a44315817563e7818d3b819a3ce6ff7c71791651957c5",
+        "bytes": 918
+      },
+      "raw": {
+        "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave20-wip-01/qualification/wave20-r0-red/red.log",
+        "sha256": "b7b24787d4dffb46092e9ec1f4bf90cafc2743dd70e1d8a60a25fe02910303c0",
+        "bytes": 362352
+      },
+      "summary": "======================= 195 failed, 19 passed in 20.28s ========================"
+    },
+    {
+      "attempt": "r2",
+      "tree": "d9f0705c8ebe4823f3a0314628720f5e174ad7e1",
+      "record": {
+        "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave20-wip-01/qualification/wave20-r2-red/red-result.json",
+        "sha256": "dfa0c5a45332a1655bdc0f54067b3f9b26ab61eeb843878534952848233a0cb3",
+        "bytes": 983
+      },
+      "raw": {
+        "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave20-wip-01/qualification/wave20-r2-red/red.log",
+        "sha256": "f8f74c3e58bb0c346ac73850707ef152b1510cf3a4f2db856ae86043561f0506",
+        "bytes": 151795
+      },
+      "summary": "============================= 48 failed in 33.81s =============================="
+    },
+    {
+      "tree": "72dd33a5abb56616986732b85f7678123b072ff3",
+      "node": "tests/test_townlet/regressions/bac/test_pw_local_service.py::test_shared_runner_checkpoint_still_roundtrips[recurrent-uniform]",
+      "record": {
+        "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave35-wip-28/qualification/wave35-r172-replay-green-attempt-1/runner-conversion/failure-controller-2ff669ee122ae4c3.json",
+        "sha256": "4e371527ad3ed00f771d2f70a77a57dfcaf69a9a199fee18d627edb403d1f95c",
+        "bytes": 12079
+      }
+    },
+    {
+      "tree": "72dd33a5abb56616986732b85f7678123b072ff3",
+      "node": "tests/test_townlet/regressions/bac/test_pw_local_service.py::test_shared_runner_checkpoint_still_roundtrips[flat-per]",
+      "record": {
+        "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave35-wip-28/qualification/wave35-r172-replay-green-attempt-1/runner-conversion/failure-controller-77c4361069931477.json",
+        "sha256": "23758203bf027081629fbfbd1c3b33e8bcc2f8e9dd3629a35f80b2fdc4a6a24b",
+        "bytes": 21801
+      }
+    }
+  ],
+  "independent_cpu_components": {
+    "ef600-service-review-*": {
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/ef600-service-review-ILREOmJv/component-decision.json",
+        "sha256": "795995dc80dc7bae89516c8c6f81c53dc8f0ccedea80a48be871739a8dd99570",
+        "bytes": 9841
+      },
+      "linked_artifacts_checked": 17,
+      "status": "PASS \u2014 bounded private CPU service implementation and checks"
+    },
+    "ef600-pop-native-*": {
+      "receipt": {
+        "path": "/home/john/hamlet/runs/pw04-step1/ef600-pop-native-cpu-1s68axNj/receipt.json",
+        "sha256": "8b76e9da9629d4f0c623fcef5bfbd3d9f43a3049849938c556ee54523861a08f",
+        "bytes": 7125
+      },
+      "linked_artifacts_checked": 11,
+      "status": "PASS \u2014 CPU native population validator component"
+    }
+  },
+  "static_pass": {
+    "black-package": {
+      "receipt": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/black-package.json",
+        "sha256": "86e7fe072bb32099d9e7f3c391a379e7b8f0a57e18505cfd3a9e983a560c7f53",
+        "bytes": 699
+      },
+      "output": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/black-package.log",
+        "sha256": "6bb2960c7e9d95cfaab42bb9a8b7adda55423792b20219a52ef22a799438d82f",
+        "bytes": 58
+      }
+    },
+    "compiler": {
+      "receipt": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/compiler.json",
+        "sha256": "d804dbd0da657b54f474f630341339c0f02a726f8daa15c9205f8c069156cdce",
+        "bytes": 686
+      },
+      "output": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/compiler.log",
+        "sha256": "d3158db879a6963fea264e9065c018d899b24c4aabe7ae91d8d569308bcecfac",
+        "bytes": 5299
+      }
+    },
+    "defaults": {
+      "receipt": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/defaults.json",
+        "sha256": "25ba345ce151c08753fde4c18a7a9024b6d45f4344fb5e45aa0b9eeeeea0de55",
+        "bytes": 793
+      },
+      "output": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/defaults.log",
+        "sha256": "79a5d1f96645c3eb206ef709397216496ac013abdf5b09ff32d84814ab18f5f6",
+        "bytes": 958
+      }
+    },
+    "expression-doc": {
+      "receipt": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/expression-doc.json",
+        "sha256": "7989556f1d5ae397e356cb0ecf773669cf5b73fe92bc8ad2bfb37b5baad46e38",
+        "bytes": 708
+      },
+      "output": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/expression-doc.log",
+        "sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf",
+        "bytes": 61
+      }
+    },
+    "mypy": {
+      "receipt": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/mypy.json",
+        "sha256": "97f32d6eb97ce883cfca2c82ba71eaf353de532cdabb96fec00ff5118cd98219",
+        "bytes": 689
+      },
+      "output": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/mypy.log",
+        "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605",
+        "bytes": 843
+      }
+    },
+    "ruff": {
+      "receipt": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/ruff.json",
+        "sha256": "f9ec6ca402d005428152db25a3c44c89dbc6dae5779cdfef263e27f85166468e",
+        "bytes": 666
+      },
+      "output": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/ci-static/ruff.log",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+        "bytes": 19
+      }
+    }
+  },
+  "cold_rechecks": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/cold-summary.json",
+    "sha256": "34d9cc452ba597c6dc13764e381993f9ff38aad4211e1d0bfd42e9460e39ed3f",
+    "bytes": 4638
+  },
+  "runner_component_for_other_model_only": {
+    "path": "/tmp/pw04-runner-final-CHEh6Yrm/receipt.json",
+    "sha256": "ea656ef03a16f0f8831132f0424484570305837efca1025ea776fe8741a18a3b",
+    "bytes": 17117
+  },
+  "scope_sources": [
+    {
+      "path": "/home/john/hamlet/AGENTS.md",
+      "sha256": "7cf711206c00682b317064a2ff0f49eb78ca03d899642af8be82951c12970c93",
+      "bytes": 6242
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW04.md",
+      "sha256": "ff490a070d39d47f688be9c624fac4543d7d9359a87513f5ddbe0bb5ffaa8a70",
+      "bytes": 28911
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave19-wip-01/wave19-preparation/PW04-BOUNDED-EXECUTION-RULING.md",
+      "sha256": "54e5ee7258907d8abddde0460eaa39e49c46d3ae233924632626a174bca9baff",
+      "bytes": 3486
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/EXECUTION-ADDENDUM.md",
+      "sha256": "2b73403fcd9d139e46009c2f49add6dbe6f99310ce37018ffcf839230845d370",
+      "bytes": 18085
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/CADENCE-DECISION.md",
+      "sha256": "2e0ec5c8189affa33e26e798eff4d0b1b44141b8dcfd51220c8407a05a0fbb64",
+      "bytes": 1530
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/EVIDENCE-PROCESS.md",
+      "sha256": "409d31fd8fecc91237d90f3424447cb812258f3b42699faca0d121008461ef75",
+      "bytes": 14570
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/EVIDENCE-INDEX.md",
+      "sha256": "dd6409f9acd537d72f6943ef26cc1d613a65ddf6aff61b90dada83c30cb3fe51",
+      "bytes": 51106
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave35-wip-33.json",
+      "sha256": "7d4fc596252d4e5a9394bd17d8ba1be7c3b6b011976cff5441448ed1361fa63c",
+      "bytes": 1659668
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-dedicated-schedule-6cb0hl59/schedule.json",
+      "sha256": "1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02",
+      "bytes": 2853
+    }
+  ],
+  "breadth_start": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/broad-attempt-01/broad-start.json",
+    "sha256": "c52c08a5f8e58f49c42dee8bb335c390f215375b4fdfd3a6389e045584f7eb93",
+    "bytes": 874
+  }
+}

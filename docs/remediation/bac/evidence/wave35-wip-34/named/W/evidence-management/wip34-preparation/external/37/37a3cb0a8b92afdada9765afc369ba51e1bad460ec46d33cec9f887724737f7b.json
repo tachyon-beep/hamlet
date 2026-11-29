@@ -1,0 +1,15 @@
+{
+  "at": "2026-11-27T20:50:44.284106Z",
+  "exit_code": 0,
+  "pid": 1596825,
+  "stderr": {
+    "bytes": 0,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/controller-b6-01/producer.stderr",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "stdout": {
+    "bytes": 0,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/controller-b6-01/producer.stdout",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

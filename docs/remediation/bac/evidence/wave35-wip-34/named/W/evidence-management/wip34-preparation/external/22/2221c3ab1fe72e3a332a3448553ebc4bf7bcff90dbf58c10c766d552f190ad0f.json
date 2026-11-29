@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-27T20:41:38.086101Z",
+  "case_id": "tools/bac_hardware/owner_cuda_fresh_init.py::test_cuda_fresh_init[flat-cpu-prepare]",
+  "longrepr": "",
+  "outcome": "passed",
+  "phase": "call",
+  "process": {
+    "bytes": 7810,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/output/fresh-flat-cpu-02/flat-cpu/process-p-ea560878d9afb1e80f797b106aafb7321c68c07577454106d6acc03166198141-start.json",
+    "sha256": "4fd663b7e12574462896b2339e8ac44c390ac89af3ea455fb67da2e34f374e39"
+  },
+  "schema": "bac-hardware-pytest-report-v1"
+}

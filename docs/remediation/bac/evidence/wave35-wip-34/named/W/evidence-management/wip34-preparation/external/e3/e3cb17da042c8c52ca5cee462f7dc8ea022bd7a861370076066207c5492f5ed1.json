@@ -1,0 +1,20 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-B",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/run_bac_hardware_v1.py",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/spec.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/controller-fault-fault-h10-operation-same-02/capture-custody.json",
+    "b3e076d4dccfe4fd296906a2d70306b06f185c512415d156bad4fe26e3eed8da",
+    "6098"
+  ],
+  "start": "2026-11-29T13:05:06.218105+00:00",
+  "end": "2026-11-29T13:05:44.736728+00:00",
+  "pid": 3254136,
+  "code": 0,
+  "log": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/dispatch-fault-fault-h10-operation-same-02/runner.log",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

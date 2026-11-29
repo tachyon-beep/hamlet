@@ -1,0 +1,203 @@
+{
+  "subject": "8412195f035223d0aff0e3a63db43c6d20f2e4a667e93b231b469329951aa5c5",
+  "reviewer": "/root/independent_indexed02",
+  "disposition": "Reject combined H7/H8 terminal witness. Withhold formal P4 on this subject.",
+  "genuine_cases": 29,
+  "accepted_uncovered_operations": [
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-single]",
+      "op": "aten.clone.default",
+      "target": 0,
+      "original_ns": 1249461614759346,
+      "uncovered_ns": 1249461692378762,
+      "last_sync_after": 1249461692062589
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-single]",
+      "op": "aten.copy_.default",
+      "target": 0,
+      "original_ns": 1249461700621041,
+      "uncovered_ns": 1249461770246282,
+      "last_sync_after": 1249461769946560
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-serialize-single]",
+      "op": "aten._to_copy.default",
+      "target": 0,
+      "original_ns": 1249461774210657,
+      "uncovered_ns": 1249461842228077,
+      "last_sync_after": 1249461842127137
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-single]",
+      "op": "aten.clone.default",
+      "target": 0,
+      "original_ns": 1249461847385126,
+      "uncovered_ns": 1249461980557412,
+      "last_sync_after": 1249461980465830
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-single]",
+      "op": "aten.clone.default",
+      "target": 0,
+      "original_ns": 1249461985959130,
+      "uncovered_ns": 1249462052668930,
+      "last_sync_after": 1249462052563161
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-single]",
+      "op": "aten.copy_.default",
+      "target": 0,
+      "original_ns": 1249462061542671,
+      "uncovered_ns": 1249462128293127,
+      "last_sync_after": 1249462128175606
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-serialize-single]",
+      "op": "aten._to_copy.default",
+      "target": 0,
+      "original_ns": 1249462131570646,
+      "uncovered_ns": 1249462198313949,
+      "last_sync_after": 1249462198221385
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-single]",
+      "op": "aten.clone.default",
+      "target": 0,
+      "original_ns": 1249462203427256,
+      "uncovered_ns": 1249462336712965,
+      "last_sync_after": 1249462336572671
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-sample-single]",
+      "op": "aten.clone.default",
+      "target": 0,
+      "original_ns": 1249462343088837,
+      "uncovered_ns": 1249462409970569,
+      "last_sync_after": 1249462409759333
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-prepare-single]",
+      "op": "aten.clone.default",
+      "target": 0,
+      "original_ns": 1249462414302854,
+      "uncovered_ns": 1249462481167274,
+      "last_sync_after": 1249462480988197
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-serialize-single]",
+      "op": "aten._to_copy.default",
+      "target": 0,
+      "original_ns": 1249462483687203,
+      "uncovered_ns": 1249462550548076,
+      "last_sync_after": 1249462550336870
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-nested-sample-single]",
+      "op": "aten.clone.default",
+      "target": 0,
+      "original_ns": 1249462556525242,
+      "uncovered_ns": 1249462690214697,
+      "last_sync_after": 1249462690004231
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-sample-single]",
+      "op": "aten.clone.default",
+      "target": 0,
+      "original_ns": 1249462697104361,
+      "uncovered_ns": 1249462764038091,
+      "last_sync_after": 1249462763805975
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-prepare-single]",
+      "op": "aten.clone.default",
+      "target": 0,
+      "original_ns": 1249462769123967,
+      "uncovered_ns": 1249462836087944,
+      "last_sync_after": 1249462835872098
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-serialize-single]",
+      "op": "aten._to_copy.default",
+      "target": 0,
+      "original_ns": 1249462839096989,
+      "uncovered_ns": 1249462905947412,
+      "last_sync_after": 1249462905766643
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-nested-sample-single]",
+      "op": "aten.clone.default",
+      "target": 0,
+      "original_ns": 1249462912386463,
+      "uncovered_ns": 1249463046066010,
+      "last_sync_after": 1249463045860454
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-dual]",
+      "op": "aten.copy_.default",
+      "target": 1,
+      "original_ns": 1249463055726564,
+      "uncovered_ns": 1249463128536482,
+      "last_sync_after": 1249463128239534
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-dual]",
+      "op": "aten.clone.default",
+      "target": 1,
+      "original_ns": 1249463149214945,
+      "uncovered_ns": 1249463285629465,
+      "last_sync_after": 1249463285435961
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-prepare-dual]",
+      "op": "aten.copy_.default",
+      "target": 1,
+      "original_ns": 1249463291083420,
+      "uncovered_ns": 1249463492438475,
+      "last_sync_after": 1249463492219003
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-dual]",
+      "op": "aten.clone.default",
+      "target": 1,
+      "original_ns": 1249463499388442,
+      "uncovered_ns": 1249463762812273,
+      "last_sync_after": 1249463762604132
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-dual]",
+      "op": "aten.copy_.default",
+      "target": 1,
+      "original_ns": 1249463768574055,
+      "uncovered_ns": 1249463833661607,
+      "last_sync_after": 1249463833471570
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-dual]",
+      "op": "aten.clone.default",
+      "target": 1,
+      "original_ns": 1249463839877028,
+      "uncovered_ns": 1249463971922644,
+      "last_sync_after": 1249463971685789
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-prepare-dual]",
+      "op": "aten.copy_.default",
+      "target": 1,
+      "original_ns": 1249463977563069,
+      "uncovered_ns": 1249464174473838,
+      "last_sync_after": 1249464174220673
+    },
+    {
+      "case": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-dual]",
+      "op": "aten.clone.default",
+      "target": 1,
+      "original_ns": 1249464181670138,
+      "uncovered_ns": 1249464444895096,
+      "last_sync_after": 1249464444728923
+    }
+  ],
+  "finding": "Exact operator/device fingerprint omits event time. Per-call coverage uses any preceding operation on the device. An unchanged final operation can be placed after all native synchronizations and even after clear-body entry while preserving every checked field and being accepted.",
+  "requirements": "Bind last observed target dispatch to covering synchronization, within each required operation boundary, and reject source or target work after its final completion. Retain physical early-completion/trailing-work controls.",
+  "limits": "Independent offline record mutations; no claim genuine captured cases actually executed late. Union target sequence and serialized canonical CPU postconditions pass their bounded checks."
+}

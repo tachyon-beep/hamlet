@@ -1,0 +1,29 @@
+import hashlib,inspect,json,sys
+from pathlib import Path
+from unittest.mock import patch
+import torch
+import h10_v2
+family,route,scenario,out=sys.argv[1:];target=Path(out)
+actual=torch.cuda.synchronize
+def redirect(index):
+    frame=sys._getframe(1)
+    if frame.f_code.co_name=='sync' and frame.f_globals is h10_v2.__dict__ and index==1:
+        return actual(0)
+    return actual(index)
+observed={}
+def trace(frame,event,arg):
+    if frame.f_code is h10_v2.exercise.__code__ and event=='return' and arg is None:
+        local=frame.f_locals
+        observed.update(events=local.get('events'),exceptions=[str(e) for e in local.get('recorded',[])],full_expected=local.get('essential'),revision=local['owner']._replay_revision,scope=[family,route,scenario])
+    return trace
+with patch.object(torch.cuda,'synchronize',redirect):
+    sys.settrace(trace)
+    try:h10_v2.exercise(family,route,scenario)
+    except AssertionError as e:
+        observed['assertion']=str(e)
+    else:raise AssertionError('wrong-device physical completion accepted')
+    finally:sys.settrace(None)
+assert observed['events'] and [e['device'] for e in observed['events'] if e['event']=='native-sync']==[0,0],observed
+assert [e['device'] for e in observed['events'] if e['event']=='sync']==[0,1]
+observed['owner_sha256']=hashlib.sha256(Path(h10_v2.__file__).read_bytes()).hexdigest()
+with target.open('x') as f:json.dump(observed,f,indent=2)

@@ -1,0 +1,23 @@
+import hashlib,json,sys
+from pathlib import Path
+stage=Path(__file__).resolve().parent
+volume=Path('/mnt/recovery/hamlet-bac-nyx-20261128')
+origin=volume/'nyx-formal-indexed-Ew1Pk5kk'
+dst=volume/stage.name
+sys.path.insert(0,str(origin/'source/tools/bac_hardware'))
+import verify_cuda_nondefault_rng_groups as g
+import verify_cuda_fresh_groups as shared
+import verify_bac_hardware_v1 as verifier
+def sha(f):return hashlib.sha256(f.read_bytes()).hexdigest()
+pins=json.loads((origin/'identity.json').read_bytes())['additional_inputs']
+for m in (g,shared,verifier):
+    f=Path(m.__file__);assert sha(f)==pins[str(f.relative_to(origin/'source'))]
+r=dst/'pinned-groups.json'; assert sha(r)=='1812e743c908b49bf4996c8d6ce5c4c2c311953b10bdddcf6f55d6f3c17120d2'
+groups=json.loads(r.read_bytes());assert type(groups) is list
+g.aggregate(groups,str(dst/'aggregate-api-01'))
+report=dst/'aggregate-api-01/indexed-rng-group-verification.json'
+out=json.loads(report.read_bytes())
+assert out['verdict']=='satisfied' and out['case_count']==12 and len(out['groups'])==6
+with (stage/'decision.json').open('x') as f:
+    json.dump(dict(report=verifier.ref(report),selection=verifier.ref(r),judge=verifier.ref(stage/'judge.py'),aggregate_invocation=verifier.ref(Path(__file__).resolve()),tree='fd9d99fee26ebe1ffe66a259d42f8d58ec5fc095',counts={'groups':6,'cases':12},verdict=out['verdict'],cli_failure='object-only decoder refused the list before entering aggregate'),f,indent=2)
+print(sha(stage/'decision.json'))

@@ -1,0 +1,153 @@
+[
+  {
+    "argv": [
+      "/usr/bin/git",
+      "--no-optional-locks",
+      "-c",
+      "core.fsmonitor=false",
+      "-c",
+      "core.pager=cat",
+      "-c",
+      "index.threads=1",
+      "-c",
+      "core.preloadIndex=false",
+      "-C",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source",
+      "rev-parse",
+      "HEAD"
+    ],
+    "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source",
+    "end": "2026-11-27T20:53:09.132289Z",
+    "environment": {
+      "GIT_CONFIG_GLOBAL": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "LC_ALL": "C",
+      "PATH": "/usr/bin:/bin"
+    },
+    "errors": [],
+    "executable": {
+      "bytes": 4547768,
+      "path": "/usr/bin/git",
+      "sha256": "ed8b2df973b28c0fb773b9c0dc0816d3ee2b3835bb932d9153c21417bb51b362"
+    },
+    "executable_after": {
+      "bytes": 4547768,
+      "path": "/usr/bin/git",
+      "sha256": "ed8b2df973b28c0fb773b9c0dc0816d3ee2b3835bb932d9153c21417bb51b362"
+    },
+    "exit_code": 0,
+    "identity": {
+      "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+      "host": "nyx",
+      "pid": 1601660,
+      "ppid": 1601653,
+      "start_identity": "124977745"
+    },
+    "schema": "bac-hardware-git-command-v1",
+    "start": "2026-11-27T20:53:09.127496Z",
+    "stderr": "",
+    "stdout": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d\n"
+  },
+  {
+    "argv": [
+      "/usr/bin/git",
+      "--no-optional-locks",
+      "-c",
+      "core.fsmonitor=false",
+      "-c",
+      "core.pager=cat",
+      "-c",
+      "index.threads=1",
+      "-c",
+      "core.preloadIndex=false",
+      "-C",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source",
+      "diff-index",
+      "--cached",
+      "--quiet",
+      "1c79f11eba3fad94abd13b62d81596ec31e9ecbd",
+      "--"
+    ],
+    "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source",
+    "end": "2026-11-27T20:53:09.168583Z",
+    "environment": {
+      "GIT_CONFIG_GLOBAL": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "LC_ALL": "C",
+      "PATH": "/usr/bin:/bin"
+    },
+    "errors": [],
+    "executable": {
+      "bytes": 4547768,
+      "path": "/usr/bin/git",
+      "sha256": "ed8b2df973b28c0fb773b9c0dc0816d3ee2b3835bb932d9153c21417bb51b362"
+    },
+    "executable_after": {
+      "bytes": 4547768,
+      "path": "/usr/bin/git",
+      "sha256": "ed8b2df973b28c0fb773b9c0dc0816d3ee2b3835bb932d9153c21417bb51b362"
+    },
+    "exit_code": 0,
+    "identity": {
+      "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+      "host": "nyx",
+      "pid": 1601661,
+      "ppid": 1601653,
+      "start_identity": "124977746"
+    },
+    "schema": "bac-hardware-git-command-v1",
+    "start": "2026-11-27T20:53:09.135219Z",
+    "stderr": "",
+    "stdout": ""
+  },
+  {
+    "argv": [
+      "/usr/bin/git",
+      "--no-optional-locks",
+      "-c",
+      "core.fsmonitor=false",
+      "-c",
+      "core.pager=cat",
+      "-c",
+      "index.threads=1",
+      "-c",
+      "core.preloadIndex=false",
+      "-C",
+      "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source",
+      "worktree",
+      "list",
+      "--porcelain"
+    ],
+    "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source",
+    "end": "2026-11-27T20:53:09.175150Z",
+    "environment": {
+      "GIT_CONFIG_GLOBAL": "/dev/null",
+      "GIT_CONFIG_NOSYSTEM": "1",
+      "LC_ALL": "C",
+      "PATH": "/usr/bin:/bin"
+    },
+    "errors": [],
+    "executable": {
+      "bytes": 4547768,
+      "path": "/usr/bin/git",
+      "sha256": "ed8b2df973b28c0fb773b9c0dc0816d3ee2b3835bb932d9153c21417bb51b362"
+    },
+    "executable_after": {
+      "bytes": 4547768,
+      "path": "/usr/bin/git",
+      "sha256": "ed8b2df973b28c0fb773b9c0dc0816d3ee2b3835bb932d9153c21417bb51b362"
+    },
+    "exit_code": 0,
+    "identity": {
+      "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+      "host": "nyx",
+      "pid": 1601662,
+      "ppid": 1601653,
+      "start_identity": "124977750"
+    },
+    "schema": "bac-hardware-git-command-v1",
+    "start": "2026-11-27T20:53:09.171301Z",
+    "stderr": "",
+    "stdout": "worktree /mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source\nHEAD e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d\ndetached\n\n"
+  }
+]

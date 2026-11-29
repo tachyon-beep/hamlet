@@ -1,0 +1,39 @@
+{
+  "allocation": {
+    "bytes": 1260,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-flat-01/allocation.json",
+    "sha256": "936d6c09d2a288cf8c519031b3803760d6df3fb375517248a09cdc4510a7280b"
+  },
+  "authorized_writers": [
+    "p1-producer-until-wait"
+  ],
+  "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "candidate": {
+    "bytes": 764063,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-flat-01/candidate.json",
+    "sha256": "b7f786a5bffde00ed9f30a26ee504918e78eafc3dab6c483c9cb4c8a11e75bce"
+  },
+  "capture_directory": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/capture-indexed-rng-dual-flat-01",
+  "controller": {
+    "bytes": 14206,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware/control_bac_capture.py",
+    "sha256": "2447443550a3d07f16b8812de2744b9bdf58a2f2075eefe4eb4c985d7995efe8"
+  },
+  "end": "2026-11-27T21:36:01.226664Z",
+  "evidence_directory": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/controller-indexed-rng-dual-flat-01",
+  "host": "nyx",
+  "mechanism": "root-orchestration-sole-writer",
+  "owner": "root",
+  "request": {
+    "bytes": 14752,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-flat-01/request.json",
+    "sha256": "84da05f03a3f23e8d75a6ad24c31120d3c1b42e00d7f7e347c1fa01cb0e792da"
+  },
+  "schema": "bac-root-p1-controller-authorization-v1",
+  "source_authorization": {
+    "bytes": 437194,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-flat-01/grant.json",
+    "sha256": "419fff38e7630e01fba282707df929320942c486644c667c6f2dde1788b9a11d"
+  },
+  "start": "2026-11-27T20:51:01.592344Z"
+}

@@ -1,0 +1,96 @@
+{
+  "case_id": "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h10-per-local-same]",
+  "kind": "process-custody",
+  "processes": [
+    {
+      "bytes": 54946,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/process-p-23e74f0a9cd85cd63ec99bfedac29be8043b32ade5c609543d12e896a6c7c4af-end.json",
+      "sha256": "29e773612f8715d0d1ef6ef695f14387e5ec0f710bcf3f151a6a3d3b3e0bb7a4"
+    },
+    {
+      "bytes": 54666,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/process-p-23e74f0a9cd85cd63ec99bfedac29be8043b32ade5c609543d12e896a6c7c4af-start.json",
+      "sha256": "b0ce62d8821f41ebc0ac2c021b506818c7adcd49f5b1c1def3fb8670506a44ad"
+    },
+    {
+      "bytes": 8411,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/process-p-87495536bdae192e600a3d0c9aa9e8f69e22417d7bab98335de5dd5978090119-end.json",
+      "sha256": "30a8bcfda3e5e166bf8fb2b909e731866d9f71d4452122aaa879605a422438f3"
+    },
+    {
+      "bytes": 8114,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/process-p-87495536bdae192e600a3d0c9aa9e8f69e22417d7bab98335de5dd5978090119-start.json",
+      "sha256": "04c8e4653dd63cd6c85a1cf7ee1fcbca7df4ef74a3311e4a282c691cc8877b4e"
+    },
+    {
+      "bytes": 54944,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/process-p-9e161d59f50fdbc99b5cc6ce34d51c4921d61836655d04489d6788729c7428d2-end.json",
+      "sha256": "1bddfc5319f687d7e8c45ef006c1b675677550e894a7accbe35df0353494b4b0"
+    },
+    {
+      "bytes": 54664,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/process-p-9e161d59f50fdbc99b5cc6ce34d51c4921d61836655d04489d6788729c7428d2-start.json",
+      "sha256": "6545aac1f39fc14fb2e0362943587dc102fcd418dcf26dde6e9d5b91e0f5239f"
+    }
+  ],
+  "reports": [
+    {
+      "bytes": 610,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/report-p-87495536bdae192e600a3d0c9aa9e8f69e22417d7bab98335de5dd5978090119-83be61a4dc154c9d70daeca0e834388686f3d3edf6f3d29de9911f4f9bbcaf21.json",
+      "sha256": "a360b3422093b7801529fb01c1babb1e2030fdf17b863decaa547391a7228bb7"
+    },
+    {
+      "bytes": 609,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/report-p-87495536bdae192e600a3d0c9aa9e8f69e22417d7bab98335de5dd5978090119-898ddc248688a50b14f104cdd2d02114bbadb550ae6ced0f30d001fdf050c0f3.json",
+      "sha256": "b3558ccb7ab4f4f5f6fb4c684ee75108cefe46a3769018d4c5ab1e88699f7d55"
+    },
+    {
+      "bytes": 613,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/report-p-87495536bdae192e600a3d0c9aa9e8f69e22417d7bab98335de5dd5978090119-3c619b4a68e0a0f11fb2085ddeb04fc00b1bac282a9601fb1ae8a7205085578e.json",
+      "sha256": "baa0f2a6c71e5a3422246b368d595903e67e238c1f845afff62285d57af44023"
+    }
+  ],
+  "schema": "bac-hardware-common-observation-v1",
+  "source_witnesses": [
+    {
+      "bytes": 439537,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/source-launch-h10-flat-local-same.json",
+      "sha256": "4e907bd18dca32fee4cce0799495588f41d6cc1e0352ce23e3aae3d160b3210c"
+    },
+    {
+      "bytes": 439537,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/source-launch-h10-per-local-same.json",
+      "sha256": "685d5db87f4626bb7f09b0f0161f8619574db825b22a06daa3233d6b1eff84ec"
+    },
+    {
+      "bytes": 439537,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/source-p-23e74f0a9cd85cd63ec99bfedac29be8043b32ade5c609543d12e896a6c7c4af-end.json",
+      "sha256": "9d16cde739efc33e82adf6cdf1e2d63932e387b50a67435e59b9445299f26fb3"
+    },
+    {
+      "bytes": 439537,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/source-p-23e74f0a9cd85cd63ec99bfedac29be8043b32ade5c609543d12e896a6c7c4af-start.json",
+      "sha256": "f4b03efca9737b31db9b29ebf78b550dc9498ce788aaada73106755bf4b35a96"
+    },
+    {
+      "bytes": 439537,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/source-p-87495536bdae192e600a3d0c9aa9e8f69e22417d7bab98335de5dd5978090119-end.json",
+      "sha256": "588d662598994802e888de72028d2f1cf3ae932a1dcc22eff963dba065f939fc"
+    },
+    {
+      "bytes": 439537,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/source-p-87495536bdae192e600a3d0c9aa9e8f69e22417d7bab98335de5dd5978090119-start.json",
+      "sha256": "bcfc055dfca517e8e22699c0f4672d0334b5e780e0c8fd02439287501b36aa4d"
+    },
+    {
+      "bytes": 439537,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/source-p-9e161d59f50fdbc99b5cc6ce34d51c4921d61836655d04489d6788729c7428d2-end.json",
+      "sha256": "bc90f84d5684d59d4d3407b0d718ab1a28be692cceb86ad746eeae21e243c610"
+    },
+    {
+      "bytes": 439537,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-same-01/fault-h10-local-same/source-p-9e161d59f50fdbc99b5cc6ce34d51c4921d61836655d04489d6788729c7428d2-start.json",
+      "sha256": "c513be5263d172ea3d9cfa49551f86323d78fc00cbd7a1382115a7e99190a614"
+    }
+  ]
+}

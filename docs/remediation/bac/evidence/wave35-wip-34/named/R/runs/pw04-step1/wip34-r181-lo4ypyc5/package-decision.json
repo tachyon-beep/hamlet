@@ -1,0 +1,25 @@
+{
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "disposition": "QUALIFY",
+  "evidence": [
+    {
+      "bytes": 23120,
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "path": "evidence-management/wip34-preparation/independent-pw04-package.json",
+      "root": "W",
+      "scope": "Independent Astra package adjudication on the immutable product. Review scope, exceptions, source identities, selected tests and material limitations are recorded in the ruling. Standing, broad and physical duties retain separate counts and tool identities.",
+      "sha256": "08e6abcb440eac02dfa177d1496e9de5408bfb14ed592cb329777265e75dbc88"
+    }
+  ],
+  "package_accounting": {
+    "qualified": 29,
+    "remaining": 37,
+    "total": 66
+  },
+  "required_next": [
+    "Release PW03 in dependency order after its own fresh package review.",
+    "Verify the maintained primary checkout, then continue through the remaining packages and programme-wide slow, hardware, learning, synthesis and exact-source CI gates. Historical comparison failures retain their original scope."
+  ],
+  "scope": "PW04 backend-local clocks, native population validation and shared ordinary-runner save/load on ef600b62, including the scheduled seven hardware duties on matching product bytes.",
+  "summary": "Astra qualified product ef600b62 after rerunning all 19 named PW04 cases. Eight ordinary-runner continuations passed, and 24 malformed checkpoints were refused before observed live state changed. Broad CPU recorded 11,573 passes and 28 skips at 89.35% coverage. The separate standing suite recorded 11,579 passes and 38 skips. All seven scheduled GPU duties passed independent verification on matching product bytes."
+}

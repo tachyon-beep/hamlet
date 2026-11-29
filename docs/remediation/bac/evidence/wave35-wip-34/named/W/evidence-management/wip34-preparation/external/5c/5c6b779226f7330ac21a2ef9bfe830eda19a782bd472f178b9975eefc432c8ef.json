@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-27T21:01:33.819235Z",
+  "case_id": "tools/bac_hardware/owner_cuda_fresh_init.py::test_cuda_fresh_init[sequence-per-cuda1-store]",
+  "longrepr": "",
+  "outcome": "passed",
+  "phase": "call",
+  "process": {
+    "bytes": 8063,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-sequence-per-cuda1-03/sequence-per-cuda1/process-p-f868e596a6a361ad0a0db46a1e30ddc6829db7fc85fbe87eaf8de471551a5be0-start.json",
+    "sha256": "390e428fede7d061a46132c09175f2b5ef17b8ca6f30f66b5f10043c76844846"
+  },
+  "schema": "bac-hardware-pytest-report-v1"
+}

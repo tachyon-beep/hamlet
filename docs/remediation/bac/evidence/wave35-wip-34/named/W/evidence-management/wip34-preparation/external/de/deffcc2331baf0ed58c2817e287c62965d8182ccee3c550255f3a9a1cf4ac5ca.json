@@ -1,0 +1,34 @@
+{
+  "case_id": "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h10-per-operation-same]",
+  "child_birth": "139451157",
+  "child_end": {
+    "bytes": 55018,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-02/fault-h10-operation-same/process-p-8020e6aa73639b1b63e1797a4be730ae82c7e6011820ecbfb2c217f65f1aed6c-end.json",
+    "sha256": "bac98d7cee5fd50442f51cf4e301c7320215bba6df189a942909152e08673ae6"
+  },
+  "child_exit": 0,
+  "child_pid": 3254882,
+  "child_start": {
+    "bytes": 54738,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-02/fault-h10-operation-same/process-p-8020e6aa73639b1b63e1797a4be730ae82c7e6011820ecbfb2c217f65f1aed6c-start.json",
+    "sha256": "00c49ba6d5597c45730e898ab42eacc0da77fb9edc514cc56915fff34e905fb2"
+  },
+  "launch": {
+    "bytes": 6599,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-02/fault-h10-operation-same/owner-launch-h10-per-operation-same.json",
+    "sha256": "9a457ce3e57428cbe9dd64b6f13da5251c324fec5bfeb627c5885ad95612fd12"
+  },
+  "observation": {
+    "bytes": 4100,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-02/fault-h10-operation-same/fault-h10-per-operation-same-observation.json",
+    "sha256": "8d8d1c8a1f2db061fe1bde5c2b54036d9bf837f2d29e0c8e63858684c4b87eee"
+  },
+  "parent_start": {
+    "bytes": 8192,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-02/fault-h10-operation-same/process-p-6ead85385a1ebfbde817337a39bf1d851f89d4bbdc771844a6f192083f4df739-start.json",
+    "sha256": "f43f7049119d5da2d60c70aa9a2426fc83497d47201415b737c6042ec3b573a2"
+  },
+  "schema": "bac-hardware-cuda-fault-payload-v1",
+  "tag": "h10-per-operation-same",
+  "wait_end_ns": 1394518682347273
+}

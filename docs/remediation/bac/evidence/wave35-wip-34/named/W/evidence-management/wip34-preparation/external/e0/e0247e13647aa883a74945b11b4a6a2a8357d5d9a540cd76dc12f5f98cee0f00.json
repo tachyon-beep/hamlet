@@ -1,0 +1,60 @@
+{
+  "outer_lock_at_runner_return": {
+    "parent_pid": 1649964,
+    "parent_argv": [
+      "flock",
+      "-x",
+      "/tmp/hamlet-bac-nyx-gpu-schedule.lock",
+      "taskset",
+      "-c",
+      "0-15",
+      "python3",
+      "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/execute.py",
+      "fault-fault-h9-per-poison-01",
+      "cuda-injected-failures",
+      "fault-h9-per-poison"
+    ],
+    "kernel_lock_lines": [
+      "47: FLOCK  ADVISORY  WRITE 1649964 00:2b:16266090 0 EOF"
+    ]
+  },
+  "duty": "cuda-injected-failures",
+  "status": "producer complete; independent P4 required",
+  "candidate": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-per-poison-01/candidate.json",
+    "bytes": 770101,
+    "sha256": "6afb59a010ec9d1aa9bb469b3b70d68a6b737e66825909b707895a512515af2e"
+  },
+  "grant": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-per-poison-01/grant.json",
+    "bytes": 440422,
+    "sha256": "6782143ff5ca05ed50a17118c45c8bbee33923b1652cb4de5a40ad324571981b"
+  },
+  "allocation": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-per-poison-01/allocation.json",
+    "bytes": 1264,
+    "sha256": "00e0a48e4b6a6501763353929e7b7190f3e23b1fb68ba288680ef4ae17f227b1"
+  },
+  "spec": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-per-poison-01/spec.json",
+    "bytes": 15009,
+    "sha256": "547b85992076f85e0dcc5614e243316c062eff214f4027f3a4b4640564484fc4"
+  },
+  "custody": {
+    "bytes": 6028,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/controller-fault-fault-h9-per-poison-01/capture-custody.json",
+    "sha256": "4f44fafb117be56c569e7ba06bdcef1ad5e9213f1267fdd5fc3c4f16f654b7ea"
+  },
+  "job_id": "fault-h9-per-poison",
+  "tree": "9ef1d47d303b1b324f09c3dd30e3d9f0c0d8cf82",
+  "result": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-per-poison-01/fault-h9-per-poison/result.json",
+    "bytes": 30325,
+    "sha256": "db552abe6f5ae689d793f7926459b8c9d38251de49ea9909efe96f81bfa1808f"
+  },
+  "seal": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-per-poison-01/seal.json",
+    "bytes": 467403,
+    "sha256": "87fbefc339c49a8972b774cb9ce8d6be2af2b692a37943590f1ff0740378d0f9"
+  }
+}

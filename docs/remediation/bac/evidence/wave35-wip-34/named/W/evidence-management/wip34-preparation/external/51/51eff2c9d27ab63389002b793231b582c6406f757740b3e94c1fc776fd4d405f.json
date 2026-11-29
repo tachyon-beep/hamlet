@@ -1,0 +1,20 @@
+{
+  "id": "cuda-fresh-initialization",
+  "kind": "cuda-fresh-initialization",
+  "contract": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-sequence-per-cuda1-03/switch/case-contract.json",
+    "bytes": 2255,
+    "sha256": "39f68e5f988da3fa99a613928e890cdce2008a8cc6705df50b91e75f32e939f4"
+  },
+  "required_cases": [
+    "tools/bac_hardware/owner_cuda_fresh_init.py::test_cuda_fresh_init[sequence-per-cuda1-store]",
+    "tools/bac_hardware/owner_cuda_fresh_init.py::test_cuda_fresh_init[sequence-per-cuda1-prepare]"
+  ],
+  "validator": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "bytes": 210863,
+    "sha256": "01c6d6fb7d208e745a06f194b8b567c70a229a34ffc1e7f0c20a9d570e6449c4"
+  },
+  "evidence_class": "real-cuda",
+  "minimum_devices": 2
+}

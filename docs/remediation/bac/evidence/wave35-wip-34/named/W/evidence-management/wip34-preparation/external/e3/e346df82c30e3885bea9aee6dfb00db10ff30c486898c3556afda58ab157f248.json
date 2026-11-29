@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-27T21:20:27.758307Z",
+  "case_id": "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h10-flat-operation-same]",
+  "longrepr": "",
+  "outcome": "passed",
+  "phase": "setup",
+  "process": {
+    "bytes": 8192,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-01/fault-h10-operation-same/process-p-fa696d7e19eea68e1f8d8ea44298ac6e280ab6bb44bcfeca306f3495d711d112-start.json",
+    "sha256": "6a0f43e72948a5f7c79c7e59e44f7d3fc727b8364f31ec24de0718bdf7292991"
+  },
+  "schema": "bac-hardware-pytest-report-v1"
+}

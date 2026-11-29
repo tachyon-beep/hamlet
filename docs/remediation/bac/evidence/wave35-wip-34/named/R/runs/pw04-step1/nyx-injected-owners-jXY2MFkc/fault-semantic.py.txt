@@ -1,0 +1,139 @@
+def fault_h9(details, family, route, physical, lo, hi):
+    exact(details, "family route before after after_public_checks rng_before rng_after next_before next_after start_ns end_ns selector native_returns delegations exception injected_identity first_poison public_checks", "H9 child data")
+    warm = route in ("invalid-ready", "current-after-real")
+    fault = route in ("init-after-real", "current-after-real")
+    require(details["family"]==family and details["route"]==route and details["selector"]==("cuda" if fault else "cuda:9"),"H9 case identity")
+    start, end = uint(details["start_ns"], "H9 phase start"), uint(details["end_ns"], "H9 phase end")
+    require(lo < start < end < hi, "H9 admission scope")
+    for name in ("before","after"):
+        state = details[name]
+        exact(state,"native_initialized status currency ready owner_revision member_devices retained","H9 public owner state")
+        require(fresh_equal(state["retained"],replay_fixture_storage(family,"cpu")) and state["member_devices"]==[], "H9 unpublished owner state")
+        for counter in ("owner_revision","currency"):
+            uint(state[counter], "H9 counter")
+    before, after = details["before"], details["after"]
+    require(fresh_equal(before["status"],[1,2,False]) and fresh_equal(after["status"],[1,2,fault]) and before["native_initialized"] is warm and after["native_initialized"] is True and before["ready"] is False and after["ready"] is (not fault) and
+            before["currency"]==0 and after["currency"]==int(not warm) and before["owner_revision"]==after["owner_revision"]==1 and
+            fresh_equal(dict(after, status=[1, 2 + int(not fault), fault], currency=after["currency"] + int(not warm and not fault)),details["after_public_checks"]), "H9 currency, owner and poison accounting")
+    streams=rng_streams(physical,warm)
+    check_rng_values(details["rng_before"],streams,True)
+    check_rng_values(details["next_before"],streams,False)
+    require(fresh_equal(details["rng_before"],details["rng_after"]) and fresh_equal(details["next_before"],details["next_after"]), "H9 draw-free refusal")
+    error=details["exception"]
+    exact(error,"type message identity ns","H9 primary exception")
+    require(uint(error["identity"],"H9 exception identity")>0 and start<uint(error["ns"],"H9 exception timestamp")<end,"H9 exception lifetime")
+    native,delegations=details["native_returns"],details["delegations"]
+    require(type(native) is list and type(delegations) is list and len(native)==len(delegations)==int(route!="invalid-ready"),"H9 real delegation count")
+    if native:
+        native,delegation=native[0],delegations[0]
+        exact(native,"source ns","H9 native return")
+        exact(delegation,"source value initialized ns","H9 delegated return")
+        current=route=="current-after-real"
+        require(native["source"]==("native._cuda_getDevice" if current else "native._cuda_init") and delegation["source"]==("current_device" if current else "init")
+                and delegation["initialized"] is True and fresh_equal(delegation["value"],0 if current else None)
+                and start<uint(native["ns"],"H9 native return")<uint(delegation["ns"],"H9 delegated return")<error["ns"],"H9 native action before fault")
+    checks=details["public_checks"]
+    if fault:
+        require(error["type"]=="RuntimeError" and error["message"]=="injected after delegated CUDA "+route
+                and fresh_equal(error["identity"],details["injected_identity"]) and fresh_equal(error["identity"],details["first_poison"]),"H9 exact injected primary/poison identity")
+        require(fresh_equal(checks,{name:dict(cause=error["identity"],message="Ambient RNG domain is poisoned after failed restoration")
+                            for name in ("sample","new_prepare","old_install","token")}),"H9 public poison refusal identity")
+    else:
+        require(error["type"]=="ValueError" and error["message"]=="CUDA device index is outside initialized runtime inventory" and
+                details["injected_identity"] is details["first_poison"] is None and checks=={"token":"current" if warm else "RNG preparation is stale after intervening nested work"},"H9 clean index refusal and token status")
+
+
+def fault_h10_dispatches(family, route, scenario):
+    """Expected PyTorch 2.11.0+cu130 dispatches on the declared two-device fixture."""
+    def ops(device, *names):
+        return [("aten." + name, device) for name in names]
+
+    if route == "local":
+        if scenario != "clean":
+            return ops([0], "slice.Tensor")
+        columns = ([0],) * 9 + ([1],) + ([0],) * 3
+        methods = ("slice.Tensor","slice.Tensor","cat.default","detach.default","_to_copy.default") if family == "flat" else ("slice.Tensor","detach.default","_to_copy.default")
+        return [pair for device in columns for pair in ops(device,*methods)]
+    if family == "flat":
+        prefix = ops([0], "randperm.default","slice.Tensor")
+        if scenario != "clean":
+            return prefix
+        take = ("index.Tensor","clone.default")
+        return prefix + ops([0],*(take*5), "ones.default", *take) + ops([0,1],"_to_copy.default") + ops([1],*take)
+    if scenario != "clean":
+        return ops([0],"_to_copy.default","index.Tensor")
+    return ops([0],"_to_copy.default",*(("index.Tensor",)*5),"_to_copy.default","index.Tensor") + ops([0,1],"_to_copy.default") + ops([1],"index.Tensor")
+
+
+def fault_h10(details, family, route, scenario, physical, child, lo, hi):
+    exact(details,"exception_ids body_id first_id second_id poison_id result_count family route scenario events exceptions retained revision poison refusal physical pid birth start_ns end_ns","H10 public result")
+    require(details["family"]==family and details["route"]==route and details["scenario"]==scenario and details["physical"]==physical
+            and details["pid"]==child["identity"]["pid"] and details["birth"]==child["identity"]["start_identity"],"H10 physical child binding")
+    start,end=uint(details["start_ns"],"H10 start"),uint(details["end_ns"],"H10 end")
+    require(lo<start<end<hi,"H10 operation scope")
+    body,first,second=details["body_id"],details["first_id"],details["second_id"]
+    require(uint(first,"H10 first exception")>0 and uint(second,"H10 second exception")>0 and first!=second and fresh_equal(first,details["poison_id"]),"H10 retained first poison")
+    require((body is None if scenario=="clean" else uint(body,"H10 body exception")>0) and
+            (scenario!="same" or body==first) and (scenario!="body" or (body!=first and body!=second)),"H10 distinct body/cleanup identities")
+    expected_ids=([body] if scenario=="body" else [])+[first,second]
+    expected_messages=(["body after actual tensor operation"] if scenario=="body" else [])+[
+        "body after actual tensor operation" if scenario=="same" else "first cleanup following physical completion",
+        "second cleanup following physical completion"]
+    require(fresh_equal(details["exception_ids"],expected_ids) and details["exceptions"]==expected_messages and details["poison"]==expected_messages[-2],"H10 ordered exception inventory")
+    require(fresh_equal(details["result_count"],0) and fresh_equal(details["retained"],[[1.,2.],[3.,4.],[5.,6.],[7.,8.]])
+            and type(details["revision"]) is list and len(details["revision"])==2 and uint(details["revision"][0],"H10 original owner revision")==1 and
+            uint(details["revision"][1],"H10 terminal owner revision")==details["revision"][0]+1+int(route=="operation")
+            and details["refusal"]=="Replay owner is quarantined after uncertain publication","H10 owner exclusion and no publication")
+    events=details["events"]
+    require(type(events) is list and 1<=len(events)<=512,"H10 bounded event inventory")
+    planned = fault_h10_dispatches(family, route, scenario)
+    require(len(events) > len(planned) and fresh_equal([(event.get("op"),event.get("devices")) for event in events[:len(planned)]],planned)
+            and all(event.get("event")=="dispatch" for event in events[:len(planned)]) and all(event.get("event")!="dispatch" for event in events[len(planned):]), "H10 exact public operation dispatches and completion boundary")
+    previous=start;worker=set();peer=set();essential=[];dispatched=set();synced=set();native=[];wrapped=[]
+    for event in events:
+        name=event["event"]
+        extra={"dispatch":"op devices","body-failure":"","competitor-enter":"","native-sync":"device locked","sync":"device marker locked",
+               "completion-marker":"failed locked","quarantined":"healthy","competitor-acquired":"healthy"}
+        require(name in extra,"H10 known event")
+        exact(event,("event ns thread "+extra[name]).strip(),"H10 exact event fields")
+        require(previous<uint(event["ns"],"H10 event time")<end,"H10 actual ordered event")
+        previous=event["ns"];tid=uint(event["thread"],"H10 native thread");require(tid>0,"H10 positive thread")
+        (peer if name in ("competitor-enter","competitor-acquired") else worker).add(tid)
+        if name=="dispatch":
+            devices=event["devices"]
+            require(type(event["op"]) is str and len(event["op"])<=128 and event["op"].startswith("aten.") and any(fresh_equal(devices,k) for k in ([0],[1],[0,1]))
+                    and not set(devices)&synced,"H10 concrete dispatch before completion")
+            dispatched.update(devices)
+            continue
+        essential.append(name)
+        if name=="native-sync":
+            idx=uint(event["device"],"H10 native synchronization");require(event["locked"] is True,"H10 owner lock during native completion");native.append(idx);synced.add(idx)
+        elif name=="sync":
+            idx=uint(event["device"],"H10 completed device");require(event["locked"] is True and event["marker"] is (idx in dispatched),"H10 physical stream marker and lock");wrapped.append(idx)
+        elif name=="completion-marker":
+            require(event["failed"] is True and event["locked"] is True,"H10 live gate failure marker")
+        elif name in ("competitor-acquired","quarantined"):
+            require(event["healthy"] is False,"H10 quarantine before release")
+    expected=(["body-failure"] if scenario!="clean" else [])+["competitor-enter","native-sync","sync","native-sync","sync","completion-marker","quarantined","competitor-acquired"]
+    require(essential==expected and native==wrapped==[0,1] and dispatched and len(worker)==len(peer)==1 and worker.isdisjoint(peer),"H10 two-device completion under authentic owner exclusion")
+
+
+def validate_fault_observation(observed,tag,child,end,physical,root,environment,job_seed):
+    exact(observed,"schema launch child_start identity torch_version visible tag physical seed start_ns end_ns details","injected child observation")
+    require(observed["schema"]=="bac-hardware-cuda-fault-observation-v1" and observed["identity"]==child["identity"]
+            and observed["tag"]==tag and fresh_equal(observed["seed"],job_seed) and len(job_seed["cuda"])==2 and observed["physical"]==physical
+            and len(physical)==2 and observed["visible"]==",".join(physical) and end["cuda_observation"]=="initialized","injected CUDA binding")
+    check_child_origins(observed,end,root,environment)
+    modules=[("child_cuda_fresh_init",FRESH_CHILD_SHA256),("owner_cuda_fresh_init",FRESH_OWNER_SHA256),("owner_cuda_injected_failures",FAULT_OWNER_SHA256)]
+    case=FAULT_TAGS[tag]
+    if case[0]=="h10":
+        modules.append(("cuda_fault_quarantine",FAULT_QUARANTINE_SHA256))
+    for name,checksum in modules:
+        origin=ref(root/"tools/bac_hardware"/(name+".py"))
+        require(origin["sha256"]==checksum and {"name":name,"reference":origin} in end["imports"],"injected child frozen import binding")
+    lo,hi=uint(observed["start_ns"],"injected start"),uint(observed["end_ns"],"injected end")
+    require(child["monotonic_ns"]<lo<hi<end["monotonic_ns"],"injected child lifetime")
+    if case[0]=="h9":fault_h9(observed["details"],case[1],case[2],physical,lo,hi)
+    else:fault_h10(observed["details"],*case[1:],physical,child,lo,hi)
+
+

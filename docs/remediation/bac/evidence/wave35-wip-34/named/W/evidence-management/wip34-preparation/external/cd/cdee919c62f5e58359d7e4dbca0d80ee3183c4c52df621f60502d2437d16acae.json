@@ -1,0 +1,69 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-I",
+    "-B",
+    "-c",
+    "import hashlib, importlib.util, sys\nfrom pathlib import Path\nif len(sys.argv) != 6:\n    raise ValueError(\"exact capture invocation arguments required\")\ncandidate, request, destination, capture_path, protocol_path = map(Path, sys.argv[1:])\nfor path, digest in ((protocol_path, \"d347ed2c724e8fbf051de700973508d946eda7688ae304744af0c9fc2c13ded1\"), (capture_path, \"ae841fb335f506f2016a96d3565ee1970baeacc9ecba63f54df0392bdebf212a\")):\n    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:\n        raise ValueError(\"capture invocation source mismatch\")\nfor name, path in ((\"bac_hardware_protocol_v1\", protocol_path), (\"bac_hardware_capture_invocation\", capture_path)):\n    spec = importlib.util.spec_from_file_location(name, path)\n    if spec is None or spec.loader is None:\n        raise ValueError(\"capture invocation module unavailable\")\n    module = importlib.util.module_from_spec(spec)\n    sys.modules[name] = module\n    spec.loader.exec_module(module)\nresult = sys.modules[\"bac_hardware_capture_invocation\"].capture(candidate, request, destination)\nif type(result) is not dict or result.get(\"disposition\") != \"admitted\":\n    raise SystemExit(1)\n",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-local-same-01/candidate.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-local-same-01/request.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-local-same-01",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/capture_bac_hardware_v1.py",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/bac_hardware_protocol_v1.py"
+  ],
+  "capture_directory": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-local-same-01",
+  "capture_identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1676889,
+    "ppid": 1676836,
+    "start_identity": "125124392"
+  },
+  "capture_tool": {
+    "bytes": 75065,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/capture_bac_hardware_v1.py",
+    "sha256": "ae841fb335f506f2016a96d3565ee1970baeacc9ecba63f54df0392bdebf212a"
+  },
+  "controller_identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1676836,
+    "ppid": 1676744,
+    "start_identity": "125124358"
+  },
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware",
+  "evidence": [
+    {
+      "bytes": 2634,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/controller-fault-fault-h10-local-same-01/launch.json",
+      "sha256": "f07c47cd616d0b4a066f41d34d7351c4b65a6d5403938f9158a6e355790b4bec"
+    },
+    {
+      "bytes": 588,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/controller-fault-fault-h10-local-same-01/wait.json",
+      "sha256": "90b86b65f70bbd18668bb3416a4f585a3675cd8e9df46c4f38f9a4c002911156"
+    },
+    {
+      "bytes": 294,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/controller-fault-fault-h10-local-same-01/terminal.json",
+      "sha256": "602ca16ab9248b9f311649571d259e04d6d0b7cf1abf27e265345165821a1f70"
+    }
+  ],
+  "exit_code": 0,
+  "identity_observed_at": "2026-11-27T21:17:35.590098Z",
+  "launched_at": "2026-11-27T21:17:35.589570Z",
+  "request": {
+    "bytes": 15108,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-local-same-01/request.json",
+    "sha256": "e15338403fed3981f7a79c68da9d9731edcfc8f331b4ba5dc8c622d3860f7595"
+  },
+  "schema": "bac-root-p1-producer-wait-v1",
+  "terminal": {
+    "bytes": 601,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-local-same-01/result.json",
+    "sha256": "d9d105acc863b385f1e57bbc9465d238edf9263a2af780808e6ef2404dbc0796"
+  },
+  "terminal_observed_at": "2026-11-27T21:17:38.738458Z",
+  "wait_method": "direct-child-wait",
+  "wait_observed_at": "2026-11-27T21:17:38.647181Z"
+}

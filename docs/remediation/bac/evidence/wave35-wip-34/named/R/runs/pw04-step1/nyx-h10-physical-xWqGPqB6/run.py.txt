@@ -1,0 +1,16 @@
+import os,itertools,json,subprocess,sys,time
+from pathlib import Path
+s=Path(__file__).resolve().parent;d=s/sys.argv[1];d.mkdir()
+prod=Path('/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source')
+queue=json.loads((s.parent/'nyx-dedicated-schedule-6cb0hl59/schedule.json').read_bytes())
+env=dict(os.environ,PYTHONPATH=str(prod/'src')+':'+str(prod/'tests/test_townlet/regressions/bac'),CUDA_VISIBLE_DEVICES=','.join(queue['physical_uuids']),PYTHONDONTWRITEBYTECODE='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
+rows=[]
+for case in itertools.product(('flat','per'),('local','operation'),('clean','body','same')):
+    n='-'.join(case);argv=[str(prod/'.venv/bin/python'),'-B',str(s/'h10.py'),*case,str(d/(n+'.json'))]
+    start=time.time_ns()
+    with (d/(n+'.log')).open('xb') as log:
+        proc=subprocess.Popen(argv,env=env,cwd=prod,stdout=log,stderr=subprocess.STDOUT)
+        rc=proc.wait()
+    rows.append(dict(case=n,argv=argv,start=start,end=time.time_ns(),pid=proc.pid,code=rc))
+with (d/'result.json').open('x') as f:json.dump(rows,f,indent=2)
+assert all(r['code']==0 for r in rows)

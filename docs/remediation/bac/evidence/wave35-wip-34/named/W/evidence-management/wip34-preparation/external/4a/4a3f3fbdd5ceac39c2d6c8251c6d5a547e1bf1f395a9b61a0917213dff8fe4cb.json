@@ -1,0 +1,18 @@
+{
+  "group": "sequence-per-cpu",
+  "spec": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-sequence-per-cpu-03/spec.json",
+    "bytes": 14771,
+    "sha256": "400b5e438fc8b70e4943c54ddd0e46e88d40f4386d3786736fef08bb96e08781"
+  },
+  "receipt": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/p4-primary/fresh-sequence-per-cpu-03.json",
+    "bytes": 14931,
+    "sha256": "1192f31ac9429c08bc47fabac272092efc093d8d82cf2c41d0bff70aa2aa2528"
+  },
+  "capture_custody": {
+    "bytes": 5986,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/controller-fresh-sequence-per-cpu-03/capture-custody.json",
+    "sha256": "5ba08639dd4fddd3069eb89da186aec833be2bc0fcf84216771f233c4fd08a73"
+  }
+}

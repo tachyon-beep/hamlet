@@ -1,0 +1,361 @@
+{
+  "allocation": {
+    "bytes": 1257,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-same-02/allocation.json",
+    "sha256": "31dd43aaffd1d67fff39282cbe5d86443464cd7678984e6f483dfbff941fd107"
+  },
+  "end": "2026-11-29T13:06:02.242230Z",
+  "final": {
+    "allocated_bytes": 1204224,
+    "directory": {
+      "allocated_bytes": 4096,
+      "ctime_ns": 1795957505957167174,
+      "device": 2065,
+      "inode": 91166888,
+      "links": 2,
+      "mode": 16832,
+      "mtime_ns": 1795957505957167174,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02",
+      "size": 4096
+    },
+    "files": [
+      {
+        "allocated_bytes": 65536,
+        "ctime_ns": 1795957505881374861,
+        "device": 2065,
+        "inode": 91167956,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505881374861,
+        "reference": {
+          "bytes": 61597,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/admission.json",
+          "sha256": "4607a381e745476f5888988fe43bb4c6bf865dda2d8b04b7f82adf87bf9b39a1"
+        },
+        "size": 61597
+      },
+      {
+        "allocated_bytes": 106496,
+        "ctime_ns": 1795957505438340936,
+        "device": 2065,
+        "inode": 91167909,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505438340936,
+        "reference": {
+          "bytes": 102848,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/discovery-command.json",
+          "sha256": "a2ea72b3c7514103674280278e056dc065ca5add828f56a04bcc3f4d1d7fbbc8"
+        },
+        "size": 102848
+      },
+      {
+        "allocated_bytes": 102400,
+        "ctime_ns": 1795957505463765305,
+        "device": 2065,
+        "inode": 91167910,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505463765305,
+        "reference": {
+          "bytes": 99114,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/discovery.json",
+          "sha256": "44e15ab4f18a6da6e0716a1dd1bb12df53bc7b582f6427e496b074aa2a2f42b3"
+        },
+        "size": 99114
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795957505957944713,
+        "device": 2065,
+        "inode": 91167958,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505957944713,
+        "reference": {
+          "bytes": 609,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/result.json",
+          "sha256": "f4f1a2148e1146ce3c6eb6b572802e803ebd35df4ffd8c27943f6752afef9b0c"
+        },
+        "size": 609
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795957505739292677,
+        "device": 2065,
+        "inode": 91167913,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505739292677,
+        "reference": {
+          "bytes": 4285,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/source-after-git.json",
+          "sha256": "64eedad799d4edf8b282220bf0ea8066a7d4303a53e585630cbd88831b6752a5"
+        },
+        "size": 4285
+      },
+      {
+        "allocated_bytes": 442368,
+        "ctime_ns": 1795957505788166942,
+        "device": 2065,
+        "inode": 91167955,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505788166942,
+        "reference": {
+          "bytes": 439100,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/source-after.json",
+          "sha256": "e0c067e942d015d357c4e6ba84fc6e5c99e0de84f8d99be8360374da26b3c78b"
+        },
+        "size": 439100
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795957481728154869,
+        "device": 2065,
+        "inode": 91166925,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957481728154869,
+        "reference": {
+          "bytes": 4285,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/source-before-git.json",
+          "sha256": "85f8a81a33158495d30c86766fae8c5a522d8876efb96cfa8260b0f5346b84d1"
+        },
+        "size": 4285
+      },
+      {
+        "allocated_bytes": 442368,
+        "ctime_ns": 1795957482416134887,
+        "device": 2065,
+        "inode": 91166943,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957482416134887,
+        "reference": {
+          "bytes": 439100,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/source-before.json",
+          "sha256": "90c663f81d1a94b7de0c16c7be31f0f4508b81a26cdd334a7c96e00b7bb77eca"
+        },
+        "size": 439100
+      },
+      {
+        "allocated_bytes": 16384,
+        "ctime_ns": 1795957505921424713,
+        "device": 2065,
+        "inode": 91167957,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505921424713,
+        "reference": {
+          "bytes": 15117,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/spec.json",
+          "sha256": "8ec11c1d13455163d7a19cab8fbcadcba8e5e09df330e852f6152cefbdbf1d43"
+        },
+        "size": 15117
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795957481138414560,
+        "device": 2065,
+        "inode": 91166889,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957481138414560,
+        "reference": {
+          "bytes": 2761,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/start.json",
+          "sha256": "b4bdaaba128a78ad745c6b5e85fc2bd9f9e0ca673b2eb5da083e305f04787eb4"
+        },
+        "size": 2761
+      }
+    ],
+    "inodes": 11
+  },
+  "initial": {
+    "allocated_bytes": 1204224,
+    "directory": {
+      "allocated_bytes": 4096,
+      "ctime_ns": 1795957505957167174,
+      "device": 2065,
+      "inode": 91166888,
+      "links": 2,
+      "mode": 16832,
+      "mtime_ns": 1795957505957167174,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02",
+      "size": 4096
+    },
+    "files": [
+      {
+        "allocated_bytes": 65536,
+        "ctime_ns": 1795957505881374861,
+        "device": 2065,
+        "inode": 91167956,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505881374861,
+        "reference": {
+          "bytes": 61597,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/admission.json",
+          "sha256": "4607a381e745476f5888988fe43bb4c6bf865dda2d8b04b7f82adf87bf9b39a1"
+        },
+        "size": 61597
+      },
+      {
+        "allocated_bytes": 106496,
+        "ctime_ns": 1795957505438340936,
+        "device": 2065,
+        "inode": 91167909,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505438340936,
+        "reference": {
+          "bytes": 102848,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/discovery-command.json",
+          "sha256": "a2ea72b3c7514103674280278e056dc065ca5add828f56a04bcc3f4d1d7fbbc8"
+        },
+        "size": 102848
+      },
+      {
+        "allocated_bytes": 102400,
+        "ctime_ns": 1795957505463765305,
+        "device": 2065,
+        "inode": 91167910,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505463765305,
+        "reference": {
+          "bytes": 99114,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/discovery.json",
+          "sha256": "44e15ab4f18a6da6e0716a1dd1bb12df53bc7b582f6427e496b074aa2a2f42b3"
+        },
+        "size": 99114
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795957505957944713,
+        "device": 2065,
+        "inode": 91167958,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505957944713,
+        "reference": {
+          "bytes": 609,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/result.json",
+          "sha256": "f4f1a2148e1146ce3c6eb6b572802e803ebd35df4ffd8c27943f6752afef9b0c"
+        },
+        "size": 609
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795957505739292677,
+        "device": 2065,
+        "inode": 91167913,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505739292677,
+        "reference": {
+          "bytes": 4285,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/source-after-git.json",
+          "sha256": "64eedad799d4edf8b282220bf0ea8066a7d4303a53e585630cbd88831b6752a5"
+        },
+        "size": 4285
+      },
+      {
+        "allocated_bytes": 442368,
+        "ctime_ns": 1795957505788166942,
+        "device": 2065,
+        "inode": 91167955,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505788166942,
+        "reference": {
+          "bytes": 439100,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/source-after.json",
+          "sha256": "e0c067e942d015d357c4e6ba84fc6e5c99e0de84f8d99be8360374da26b3c78b"
+        },
+        "size": 439100
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795957481728154869,
+        "device": 2065,
+        "inode": 91166925,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957481728154869,
+        "reference": {
+          "bytes": 4285,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/source-before-git.json",
+          "sha256": "85f8a81a33158495d30c86766fae8c5a522d8876efb96cfa8260b0f5346b84d1"
+        },
+        "size": 4285
+      },
+      {
+        "allocated_bytes": 442368,
+        "ctime_ns": 1795957482416134887,
+        "device": 2065,
+        "inode": 91166943,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957482416134887,
+        "reference": {
+          "bytes": 439100,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/source-before.json",
+          "sha256": "90c663f81d1a94b7de0c16c7be31f0f4508b81a26cdd334a7c96e00b7bb77eca"
+        },
+        "size": 439100
+      },
+      {
+        "allocated_bytes": 16384,
+        "ctime_ns": 1795957505921424713,
+        "device": 2065,
+        "inode": 91167957,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957505921424713,
+        "reference": {
+          "bytes": 15117,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/spec.json",
+          "sha256": "8ec11c1d13455163d7a19cab8fbcadcba8e5e09df330e852f6152cefbdbf1d43"
+        },
+        "size": 15117
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795957481138414560,
+        "device": 2065,
+        "inode": 91166889,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795957481138414560,
+        "reference": {
+          "bytes": 2761,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/start.json",
+          "sha256": "b4bdaaba128a78ad745c6b5e85fc2bd9f9e0ca673b2eb5da083e305f04787eb4"
+        },
+        "size": 2761
+      }
+    ],
+    "inodes": 11
+  },
+  "producer_prepublication": {
+    "reason": "P1 does not record its prepublication allocation/projection; these are retained verification cuts only",
+    "state": "unavailable",
+    "value": null
+  },
+  "schema": "bac-hardware-capture-footprint-v1",
+  "spec": {
+    "bytes": 15117,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/spec.json",
+    "sha256": "8ec11c1d13455163d7a19cab8fbcadcba8e5e09df330e852f6152cefbdbf1d43"
+  },
+  "start": "2026-11-29T13:05:56.651386Z",
+  "validation_process": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 3255809,
+    "ppid": 3255805,
+    "start_identity": "139454420"
+  }
+}

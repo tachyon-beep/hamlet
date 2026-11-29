@@ -1,0 +1,54 @@
+"""Verify all retained executed formal CUDA launch intervals against one product and one physical schedule."""
+from packet import *
+from datetime import datetime
+from itertools import pairwise
+pool=p/'nyx-dedicated-schedule-6cb0hl59/schedule.json'
+new_pool=p/'nyx-fault-window-8ICm9NMe/schedule.json'
+assert read(new_pool)['predecessor']['sha256']==digest(pool)
+expected=tree(source_dir)
+base=source_dir.parent
+def git_entry(root,t,n):
+    return subprocess.check_output(['git','rev-parse',f'{t}:{n}'],cwd=root,text=True).strip()
+def ref_abs(f):return {'path':str(f),'bytes':f.stat().st_size,'sha256':digest(f)}
+def utc(t):return datetime.fromisoformat(t)
+jobs=[];sources=[]
+for name in ('nyx-formal-switch-cross-8DTvn8UR','nyx-formal-indexed-Ew1Pk5kk','nyx-formal-fresh-f2nxj0vt','nyx-formal-fresh-v2-wWrwmTS2','nyx-b6-formal-owner-iOC0mTW0','nyx-formal-async-repair-aW8Kz8nS','nyx-injected-owners-jXY2MFkc'):
+    folder=base/name
+    h=read(folder/'identity.json')['tree']
+    found={}
+    for n in ('src','tests','configs','scripts','.defaults-ratchet','.defaults-whitelist.txt','pyproject.toml'):
+        a=git_entry(source,expected,n); b=git_entry(folder/'source',h,n)
+        assert a==b,(name,n)
+        found[n]=a
+    sources.append(dict(hardware_tree=h,identity=ref_abs(folder/'identity.json'),product_objects=found))
+    for dispatch in folder.glob('dispatch-*'):
+        if not (dispatch/'start.json').is_file():continue
+        st=read(dispatch/'start.json')
+        attempt=dispatch.name.removeprefix('dispatch-')
+        records=[read(dispatch/(k+'.json')) for k in ('prepare','capture','runner') if (dispatch/(k+'.json')).is_file()]
+        assert records,(name,attempt)
+        start=utc(st['at']); last=utc(records[-1]['end'])
+        assert start<=utc(records[0]['start'])<=last
+        selected_pool=new_pool if name=='nyx-injected-owners-jXY2MFkc' and attempt=='fault-fault-h10-operation-same-02' else pool
+        allocation=read(selected_pool)
+        if 'schedule' in st:
+            assert st['schedule']==ref_abs(selected_pool)
+            assert utc(allocation['window_start'])<=start<=utc(allocation['window_end'])
+        if selected_pool==new_pool: assert st['outer_lock']==allocation['schedule_mutex']
+        interrupted=name=='nyx-injected-owners-jXY2MFkc' and attempt=='fault-fault-h10-operation-same-01'
+        if interrupted:assert not (dispatch/'runner.json').exists() and not (dispatch/'p4-inputs.json').exists()
+        admission=folder/'admission'/attempt
+        hardware=[]
+        if (admission/'allocation.json').exists():
+            al=read(admission/'allocation.json')
+            assert al['boot_id']==allocation['boot'] and al['host']==allocation['host']
+            hardware=al['authorized_devices']
+            assert hardware and set(hardware)<=set(allocation['physical_uuids'])
+            for name_ in ('capture','runner'):
+                if (dispatch/(name_+'.json')).exists():
+                    tm=read(dispatch/(name_+'.json'))
+                    assert utc(al['start'])<=utc(tm['start'])<=utc(tm['end'])<=utc(al['end'])
+        jobs.append(dict(schedule=ref_abs(selected_pool),interrupted=interrupted,last_observed_phase=next(k for k in ('runner','capture','prepare') if (dispatch/(k+'.json')).is_file()),work=name,attempt=attempt,start=start.isoformat(),end=last.isoformat(),authorized=hardware,start_record=ref_abs(dispatch/'start.json'),last_exit=records[-1]['code'],p4_inputs_present=(dispatch/'p4-inputs.json').is_file()))
+jobs.sort(key=lambda v:utc(v['start']))
+for a,b in pairwise(jobs):assert utc(a['end'])<=utc(b['start']),(a,b)
+write(stage/'cross-job-audit-resumed.json',dict(product_tree=expected,schedules=[ref_abs(pool),ref_abs(new_pool)],source_checks=sources,intervals=jobs,scope='Launch intervals for the seven formal duties, including retained failed and superseded attempts with start records. For the interrupted group, end records the last observed phase boundary. The resumed dispatch acquired the same lock afresh. Per-job independent receipts adjudicate lock, admission, custody and semantics.'))

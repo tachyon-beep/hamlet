@@ -1,0 +1,308 @@
+{
+  "child_start": {
+    "bytes": 54761,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-clean-01/fault-h10-operation-clean/process-p-785fa7be8a976d5a4e450a8bb588afc6dc66d0bfc080cab8dc906c7766d57130-start.json",
+    "sha256": "412f11a01762396dded78472d883053311ea36623b2b82f493e292215c619546"
+  },
+  "details": {
+    "birth": "125130552",
+    "body_id": null,
+    "end_ns": 1251313318570848,
+    "events": [
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313311067974,
+        "op": "aten.randperm.default",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313311286804,
+        "op": "aten.slice.Tensor",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313311642340,
+        "op": "aten.index.Tensor",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313311754259,
+        "op": "aten.clone.default",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313311895013,
+        "op": "aten.index.Tensor",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313311954304,
+        "op": "aten.clone.default",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313312024996,
+        "op": "aten.index.Tensor",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313312075060,
+        "op": "aten.clone.default",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313312137828,
+        "op": "aten.index.Tensor",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313312186409,
+        "op": "aten.clone.default",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313312302997,
+        "op": "aten.index.Tensor",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313312357610,
+        "op": "aten.clone.default",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313312512921,
+        "op": "aten.ones.default",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313312579625,
+        "op": "aten.index.Tensor",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0
+        ],
+        "event": "dispatch",
+        "ns": 1251313312634759,
+        "op": "aten.clone.default",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          0,
+          1
+        ],
+        "event": "dispatch",
+        "ns": 1251313312791282,
+        "op": "aten._to_copy.default",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          1
+        ],
+        "event": "dispatch",
+        "ns": 1251313317799834,
+        "op": "aten.index.Tensor",
+        "thread": 1678353
+      },
+      {
+        "devices": [
+          1
+        ],
+        "event": "dispatch",
+        "ns": 1251313317876978,
+        "op": "aten.clone.default",
+        "thread": 1678353
+      },
+      {
+        "event": "competitor-enter",
+        "ns": 1251313318066453,
+        "thread": 1678411
+      },
+      {
+        "device": 0,
+        "event": "native-sync",
+        "locked": true,
+        "ns": 1251313318111828,
+        "thread": 1678353
+      },
+      {
+        "device": 0,
+        "event": "sync",
+        "locked": true,
+        "marker": true,
+        "ns": 1251313318118541,
+        "thread": 1678353
+      },
+      {
+        "device": 1,
+        "event": "native-sync",
+        "locked": true,
+        "ns": 1251313318129631,
+        "thread": 1678353
+      },
+      {
+        "device": 1,
+        "event": "sync",
+        "locked": true,
+        "marker": true,
+        "ns": 1251313318133539,
+        "thread": 1678353
+      },
+      {
+        "event": "completion-marker",
+        "failed": true,
+        "locked": true,
+        "ns": 1251313318181148,
+        "thread": 1678353
+      },
+      {
+        "event": "quarantined",
+        "healthy": false,
+        "ns": 1251313318185516,
+        "thread": 1678353
+      },
+      {
+        "event": "competitor-acquired",
+        "healthy": false,
+        "ns": 1251313318215853,
+        "thread": 1678411
+      }
+    ],
+    "exception_ids": [
+      137762181901920,
+      137762182596672
+    ],
+    "exceptions": [
+      "first cleanup following physical completion",
+      "second cleanup following physical completion"
+    ],
+    "family": "flat",
+    "first_id": 137762181901920,
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1678266,
+    "poison": "first cleanup following physical completion",
+    "poison_id": 137762181901920,
+    "refusal": "Replay owner is quarantined after uncertain publication",
+    "result_count": 0,
+    "retained": [
+      [
+        1.0,
+        2.0
+      ],
+      [
+        3.0,
+        4.0
+      ],
+      [
+        5.0,
+        6.0
+      ],
+      [
+        7.0,
+        8.0
+      ]
+    ],
+    "revision": [
+      1,
+      3
+    ],
+    "route": "operation",
+    "scenario": "clean",
+    "second_id": 137762182596672,
+    "start_ns": 1251311451497553
+  },
+  "end_ns": 1251313318586527,
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1678266,
+    "ppid": 1677946,
+    "start_identity": "125130552"
+  },
+  "launch": {
+    "bytes": 6622,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-clean-01/fault-h10-operation-clean/owner-launch-h10-flat-operation-clean.json",
+    "sha256": "dc6a2cb7615be832aa470e0c5d7d726746481b2a42a1808c83ef35c062582d36"
+  },
+  "physical": [
+    "GPU-6198007d-505f-920d-088c-957818fc0988",
+    "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "schema": "bac-hardware-cuda-fault-observation-v1",
+  "seed": {
+    "cuda": [
+      0,
+      0
+    ],
+    "numpy": 0,
+    "policy": "explicit",
+    "python": 0,
+    "torch": 0
+  },
+  "start_ns": 1251311046131562,
+  "tag": "h10-flat-operation-clean",
+  "torch_version": "2.11.0+cu130",
+  "visible": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+}

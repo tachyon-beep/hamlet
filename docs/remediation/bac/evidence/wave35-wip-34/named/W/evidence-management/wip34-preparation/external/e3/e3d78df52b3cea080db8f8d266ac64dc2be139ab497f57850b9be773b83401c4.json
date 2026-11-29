@@ -1,0 +1,58 @@
+{
+  "outer_lock_at_runner_return": {
+    "parent_pid": 3252140,
+    "parent_argv": [
+      "flock",
+      "-x",
+      "/tmp/hamlet-bac-nyx-gpu-schedule.lock",
+      "taskset",
+      "-c",
+      "0-15",
+      "python3",
+      "-B",
+      "runs/pw04-step1/nyx-fault-window-8ICm9NMe/launch.py"
+    ],
+    "kernel_lock_lines": [
+      "88: FLOCK  ADVISORY  WRITE 3252140 00:2b:16266090 0 EOF"
+    ]
+  },
+  "duty": "cuda-injected-failures",
+  "status": "producer complete; independent P4 required",
+  "candidate": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-same-02/candidate.json",
+    "bytes": 770116,
+    "sha256": "fa5683be7dbffb25c07abdb11c385cfc9773d3516ee0a8bc2b0a1a9929e7cac3"
+  },
+  "grant": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-same-02/grant.json",
+    "bytes": 440425,
+    "sha256": "98661cfbab45e4d7d7aabeac47cc3f57b8251f5322a5c470d6cfaff2e56229fd"
+  },
+  "allocation": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-same-02/allocation.json",
+    "bytes": 1257,
+    "sha256": "31dd43aaffd1d67fff39282cbe5d86443464cd7678984e6f483dfbff941fd107"
+  },
+  "spec": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/spec.json",
+    "bytes": 15117,
+    "sha256": "8ec11c1d13455163d7a19cab8fbcadcba8e5e09df330e852f6152cefbdbf1d43"
+  },
+  "custody": {
+    "bytes": 6098,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/controller-fault-fault-h10-operation-same-02/capture-custody.json",
+    "sha256": "b3e076d4dccfe4fd296906a2d70306b06f185c512415d156bad4fe26e3eed8da"
+  },
+  "job_id": "fault-h10-operation-same",
+  "tree": "9ef1d47d303b1b324f09c3dd30e3d9f0c0d8cf82",
+  "result": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-02/fault-h10-operation-same/result.json",
+    "bytes": 31168,
+    "sha256": "4ac0b12a49c6fbda4b07f6ea3e6ffce903015a5c355d6ac514bb9bdd19f8d629"
+  },
+  "seal": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-02/seal.json",
+    "bytes": 468129,
+    "sha256": "fbf3b5b3a8e845de53e6006dc05a83c86651fad875cffa7fedef86ac08a50ecf"
+  }
+}

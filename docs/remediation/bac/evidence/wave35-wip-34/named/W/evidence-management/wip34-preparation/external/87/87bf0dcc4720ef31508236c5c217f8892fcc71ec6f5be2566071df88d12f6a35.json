@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-27T20:50:01.566539Z",
+  "attempt_id": "indexed-rng-single-core-01",
+  "kind": "attempt-start",
+  "retention": "Preserve all observed and refused attempts.",
+  "schema": "bac-hardware-v1",
+  "source_freeze": {
+    "bytes": 842,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-single-core-01/freeze.json",
+    "sha256": "70a0ec1f61561ccf941236d4165db597ff03992467e6fdcde615b831ac1a4bb4"
+  },
+  "source_witness": {
+    "bytes": 436322,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-core-01/source-0001.json",
+    "sha256": "3ea2627c79021aaca0003aa9bf255f3b7dd7f26719a70a6fe94dc39984b579ef"
+  },
+  "spec": {
+    "bytes": 14069,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/capture-indexed-rng-single-core-01/spec.json",
+    "sha256": "e07b196b36dc9ac7ff46e81d2d3d256bc48be3e69fb45d2a4166a617456c3303"
+  }
+}

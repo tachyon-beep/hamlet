@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-27T20:49:24.603448Z",
+  "attempt_id": "fresh-per-cpu-03",
+  "kind": "attempt-start",
+  "retention": "Preserve all observed and refused attempts.",
+  "schema": "bac-hardware-v1",
+  "source_freeze": {
+    "bytes": 835,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-per-cpu-03/freeze.json",
+    "sha256": "433037e08c7cdecd0b1c47f7b632f328ddc16c9a54a713a720145cfb24bd5d8b"
+  },
+  "source_witness": {
+    "bytes": 436393,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-per-cpu-03/source-0001.json",
+    "sha256": "46847f369cc974ab07a590167a9de975f347322cac1cf2b8eb101178c7c24eb6"
+  },
+  "spec": {
+    "bytes": 14445,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-per-cpu-03/spec.json",
+    "sha256": "cfa2d2b525e0bdca0fca8e4c2750de1f9cd0cab044fc482f7d84ff207c210187"
+  }
+}

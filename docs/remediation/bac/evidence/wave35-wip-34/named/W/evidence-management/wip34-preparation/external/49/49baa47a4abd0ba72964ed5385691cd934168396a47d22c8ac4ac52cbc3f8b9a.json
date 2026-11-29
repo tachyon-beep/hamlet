@@ -1,0 +1,63 @@
+{
+  "outer_lock_at_runner_return": {
+    "parent_pid": 1602826,
+    "parent_argv": [
+      "flock",
+      "-x",
+      "/tmp/hamlet-bac-nyx-gpu-schedule.lock",
+      "taskset",
+      "-c",
+      "0-15",
+      "python3",
+      "/home/john/hamlet/runs/pw04-step1/nyx-formal-fresh-v2-wWrwmTS2/execute.py",
+      "fresh-sequence-cpu-03",
+      "cuda-fresh-initialization",
+      "sequence-cpu"
+    ],
+    "kernel_lock_lines": [
+      "19: FLOCK  ADVISORY  WRITE 1602826 00:2b:16266090 0 EOF",
+      "19: -> FLOCK  ADVISORY  WRITE 1603955 00:2b:16266090 0 EOF",
+      "19:  -> FLOCK  ADVISORY  WRITE 1604779 00:2b:16266090 0 EOF",
+      "19:   -> FLOCK  ADVISORY  WRITE 1605207 00:2b:16266090 0 EOF"
+    ]
+  },
+  "duty": "cuda-fresh-initialization",
+  "status": "producer complete; independent P4 required",
+  "candidate": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-sequence-cpu-03/candidate.json",
+    "bytes": 764635,
+    "sha256": "f9e5fb8495f1ae795d9545f3febc948d32104a75dcaf2d154244fbe7312779fe"
+  },
+  "grant": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-sequence-cpu-03/grant.json",
+    "bytes": 437271,
+    "sha256": "5fc19867c76cbfe332b0cd5a9243769db1bc85bdcee446b3e54696ffe184dd55"
+  },
+  "allocation": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-sequence-cpu-03/allocation.json",
+    "bytes": 1245,
+    "sha256": "b31d6cb908b20a52b0f19bdea968ce22ec804b8a1d466689be844fd38f880017"
+  },
+  "spec": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-sequence-cpu-03/spec.json",
+    "bytes": 14627,
+    "sha256": "11569dec9619625fc20342900d56415265b4905e5fef61e2771f35a15265197b"
+  },
+  "custody": {
+    "bytes": 5930,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/controller-fresh-sequence-cpu-03/capture-custody.json",
+    "sha256": "4ab567e6931af6b470dbbbe54f4c927b687d317d255127563d1c9718d94dac67"
+  },
+  "job_id": "sequence-cpu",
+  "tree": "1c79f11eba3fad94abd13b62d81596ec31e9ecbd",
+  "result": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-sequence-cpu-03/sequence-cpu/result.json",
+    "bytes": 28967,
+    "sha256": "929500db3020ade1edbe6ec8cce6c2832ab9f78c00953994d1b99a1c0a38ad72"
+  },
+  "seal": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-sequence-cpu-03/seal.json",
+    "bytes": 463195,
+    "sha256": "691f97a0605941ea5ab02013783ca93bb8b5b698300cdb670112440aa9bb6c09"
+  }
+}

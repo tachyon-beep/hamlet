@@ -1,0 +1,2716 @@
+{
+  "child_start": {
+    "bytes": 53850,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/process-p-897fabfcffc2377ed172af7dbf956ddefc8e080528d6145c4f36d1e66fe3c4f6-start.json",
+    "sha256": "57254173c21761be45851c7ebb9c41c0c385721715c1639b579339b335b89c74"
+  },
+  "current": 0,
+  "details": {
+    "actual_next": {
+      "cpu": [
+        0.49625658988952637,
+        0.7682217955589294,
+        0.08847743272781372,
+        0.13203048706054688,
+        0.30742281675338745,
+        0.6340786814689636
+      ],
+      "cuda:0": [
+        0.972241222858429,
+        0.7909693121910095,
+        0.46904081106185913,
+        0.3299998342990875,
+        0.3344794809818268,
+        0.3782743811607361
+      ],
+      "numpy": 0.5488135039273248,
+      "python": 0.04048437818077755
+    },
+    "installed": {
+      "device": "cuda:0",
+      "fields": {
+        "actions": {
+          "device": "cuda:0",
+          "dtype": "torch.int64",
+          "shape": [
+            3
+          ],
+          "values": [
+            0,
+            1,
+            0
+          ]
+        },
+        "dones": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            3
+          ],
+          "values": [
+            false,
+            false,
+            true
+          ]
+        },
+        "legality_recorded": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            3
+          ],
+          "values": [
+            true,
+            true,
+            true
+          ]
+        },
+        "next_action_masks": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            3,
+            2
+          ],
+          "values": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ]
+        },
+        "next_observations": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            3,
+            1
+          ],
+          "values": [
+            [
+              2.0
+            ],
+            [
+              3.0
+            ],
+            [
+              4.0
+            ]
+          ]
+        },
+        "observations": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            3,
+            1
+          ],
+          "values": [
+            [
+              1.0
+            ],
+            [
+              2.0
+            ],
+            [
+              3.0
+            ]
+          ]
+        },
+        "rewards": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            3
+          ],
+          "values": [
+            1.0,
+            2.0,
+            3.0
+          ]
+        },
+        "rewards_extrinsic": null,
+        "rewards_intrinsic": null,
+        "rewards_shaping": null,
+        "transition_ids": {
+          "device": "cuda:0",
+          "dtype": "torch.int64",
+          "shape": [
+            3
+          ],
+          "values": [
+            0,
+            1,
+            2
+          ]
+        }
+      },
+      "rows": [
+        [
+          1.0
+        ],
+        [
+          2.0
+        ],
+        [
+          3.0
+        ]
+      ]
+    },
+    "member_after": [
+      0
+    ],
+    "member_before": [],
+    "owned_next": null,
+    "phases": {
+      "empty-owner": {
+        "completed": [],
+        "cuda_calls": {},
+        "end_ns": 1249519645074650,
+        "initialized_after": false,
+        "initialized_before": false,
+        "resolutions": [],
+        "start_ns": 1249519644745543
+      },
+      "warm-setup": {
+        "completed": [],
+        "cuda_calls": {
+          "native._cuda_getArchFlags": 2,
+          "native._cuda_init": 1,
+          "native._cuda_isInBadFork": 2,
+          "native._cuda_setDevice": 1,
+          "torch.cuda.<genexpr>": 7,
+          "torch.cuda.__contains__": 2,
+          "torch.cuda.__init__": 2,
+          "torch.cuda._check_capability": 1,
+          "torch.cuda._check_cubins": 1,
+          "torch.cuda._code_compatible_with_device": 2,
+          "torch.cuda._device_count_nvml": 7,
+          "torch.cuda._extract_arch_version": 12,
+          "torch.cuda._is_compiled": 9,
+          "torch.cuda._lazy_init": 4,
+          "torch.cuda._nvml_based_avail": 2,
+          "torch.cuda._parse_visible_devices": 7,
+          "torch.cuda._raw_device_uuid_nvml": 7,
+          "torch.cuda._register_triton_kernels": 1,
+          "torch.cuda._transform_uuid_to_ordinals": 7,
+          "torch.cuda._utils._get_device_index": 3,
+          "torch.cuda.device_count": 7,
+          "torch.cuda.get_arch_list": 2,
+          "torch.cuda.get_device_capability": 2,
+          "torch.cuda.get_device_properties": 2,
+          "torch.cuda.init": 1,
+          "torch.cuda.is_available": 2,
+          "torch.cuda.is_initialized": 5,
+          "torch.cuda.parse_list_with_prefix": 7,
+          "torch.cuda.set_device": 1,
+          "torch.cuda.uuid_to_ordinal": 7
+        },
+        "end_ns": 1249519849270945,
+        "initialized_after": true,
+        "initialized_before": false,
+        "resolutions": [],
+        "start_ns": 1249519645081573
+      }
+    },
+    "sample": {
+      "device": "cuda:0",
+      "fields": {
+        "actions": {
+          "device": "cuda:0",
+          "dtype": "torch.int64",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              1,
+              0
+            ]
+          ]
+        },
+        "dones": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              false,
+              true
+            ]
+          ]
+        },
+        "legality_recorded": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              true,
+              true
+            ]
+          ]
+        },
+        "lengths": {
+          "device": "cuda:0",
+          "dtype": "torch.int64",
+          "shape": [
+            1
+          ],
+          "values": [
+            2
+          ]
+        },
+        "loss_mask": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              true,
+              true
+            ]
+          ]
+        },
+        "next_action_masks": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2,
+            2
+          ],
+          "values": [
+            [
+              [
+                true,
+                true
+              ],
+              [
+                true,
+                true
+              ]
+            ]
+          ]
+        },
+        "next_observations": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            1,
+            2,
+            1
+          ],
+          "values": [
+            [
+              [
+                3.0
+              ],
+              [
+                4.0
+              ]
+            ]
+          ]
+        },
+        "observations": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            1,
+            2,
+            1
+          ],
+          "values": [
+            [
+              [
+                2.0
+              ],
+              [
+                3.0
+              ]
+            ]
+          ]
+        },
+        "rewards": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              2.0,
+              3.0
+            ]
+          ]
+        },
+        "rewards_extrinsic": null,
+        "rewards_extrinsic_present": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              false,
+              false
+            ]
+          ]
+        },
+        "rewards_intrinsic": null,
+        "rewards_intrinsic_present": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              false,
+              false
+            ]
+          ]
+        },
+        "rewards_shaping": null,
+        "rewards_shaping_present": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            1,
+            2
+          ],
+          "values": [
+            [
+              false,
+              false
+            ]
+          ]
+        },
+        "unit_ids": {
+          "device": "cuda:0",
+          "dtype": "torch.int64",
+          "shape": [
+            1
+          ],
+          "values": [
+            2
+          ]
+        },
+        "weights": {
+          "device": "cuda:0",
+          "dtype": "torch.float64",
+          "shape": [
+            1
+          ],
+          "values": [
+            1.0
+          ]
+        }
+      },
+      "masks": [
+        [
+          [
+            true,
+            true
+          ],
+          [
+            true,
+            true
+          ]
+        ]
+      ],
+      "receipt": {
+        "conditional_draw_probabilities": [
+          0.5
+        ],
+        "indices": [
+          2
+        ],
+        "mode": "legacy_episode_length_with_replacement",
+        "objective_unit": "window",
+        "population_size": 2,
+        "weight_rule": "uniform",
+        "weights": [
+          1.0
+        ]
+      },
+      "rewards": [
+        [
+          2.0,
+          3.0
+        ]
+      ],
+      "values": [
+        [
+          [
+            2.0
+          ],
+          [
+            3.0
+          ]
+        ]
+      ]
+    },
+    "selector": "cuda:0",
+    "stored": {
+      "device": "cuda:0",
+      "fields": {
+        "actions": {
+          "device": "cuda:0",
+          "dtype": "torch.int64",
+          "shape": [
+            3
+          ],
+          "values": [
+            0,
+            1,
+            0
+          ]
+        },
+        "dones": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            3
+          ],
+          "values": [
+            false,
+            false,
+            true
+          ]
+        },
+        "legality_recorded": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            3
+          ],
+          "values": [
+            true,
+            true,
+            true
+          ]
+        },
+        "next_action_masks": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            3,
+            2
+          ],
+          "values": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ]
+        },
+        "next_observations": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            3,
+            1
+          ],
+          "values": [
+            [
+              2.0
+            ],
+            [
+              3.0
+            ],
+            [
+              4.0
+            ]
+          ]
+        },
+        "observations": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            3,
+            1
+          ],
+          "values": [
+            [
+              1.0
+            ],
+            [
+              2.0
+            ],
+            [
+              3.0
+            ]
+          ]
+        },
+        "rewards": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            3
+          ],
+          "values": [
+            1.0,
+            2.0,
+            3.0
+          ]
+        },
+        "rewards_extrinsic": null,
+        "rewards_intrinsic": null,
+        "rewards_shaping": null,
+        "transition_ids": {
+          "device": "cuda:0",
+          "dtype": "torch.int64",
+          "shape": [
+            3
+          ],
+          "values": [
+            0,
+            1,
+            2
+          ]
+        }
+      },
+      "rows": [
+        [
+          1.0
+        ],
+        [
+          2.0
+        ],
+        [
+          3.0
+        ]
+      ]
+    },
+    "work": {
+      "install": {
+        "after": {
+          "next": {
+            "cpu": [
+              0.49625658988952637,
+              0.7682217955589294,
+              0.08847743272781372,
+              0.13203048706054688,
+              0.30742281675338745,
+              0.6340786814689636
+            ],
+            "cuda:0": [
+              0.972241222858429,
+              0.7909693121910095,
+              0.46904081106185913,
+              0.3299998342990875,
+              0.3344794809818268,
+              0.3782743811607361
+            ],
+            "numpy": 0.5488135039273248,
+            "python": 0.8444218515250481
+          },
+          "owned": null,
+          "states": {
+            "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+            "cuda:0": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+            "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+            "python": "46f264538534643a886ab78f16bc37e702ec6d58f1c40cc2c2c5607abc7b3900"
+          }
+        },
+        "before": {
+          "next": {
+            "cpu": [
+              0.49625658988952637,
+              0.7682217955589294,
+              0.08847743272781372,
+              0.13203048706054688,
+              0.30742281675338745,
+              0.6340786814689636
+            ],
+            "cuda:0": [
+              0.972241222858429,
+              0.7909693121910095,
+              0.46904081106185913,
+              0.3299998342990875,
+              0.3344794809818268,
+              0.3782743811607361
+            ],
+            "numpy": 0.5488135039273248,
+            "python": 0.8444218515250481
+          },
+          "owned": null,
+          "states": {
+            "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+            "cuda:0": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+            "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+            "python": "46f264538534643a886ab78f16bc37e702ec6d58f1c40cc2c2c5607abc7b3900"
+          }
+        },
+        "end_ns": 1249521181827376,
+        "events": [
+          [
+            1249521180966353,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181037136,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181080397,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181135360,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181174042,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181224247,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181273539,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181322891,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181363618,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181412689,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181449178,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181494603,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181531181,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181574152,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181626600,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181677085,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521181775930,
+            "torch._C._cuda_synchronize",
+            [
+              0
+            ]
+          ]
+        ],
+        "resolutions": [
+          {
+            "count": 1,
+            "initialized": true,
+            "result": 0,
+            "selector": "cuda:0"
+          }
+        ],
+        "selected_after": 0,
+        "selected_before": 0,
+        "start_ns": 1249521180253849
+      },
+      "prepare": {
+        "after": {
+          "next": {
+            "cpu": [
+              0.49625658988952637,
+              0.7682217955589294,
+              0.08847743272781372,
+              0.13203048706054688,
+              0.30742281675338745,
+              0.6340786814689636
+            ],
+            "cuda:0": [
+              0.972241222858429,
+              0.7909693121910095,
+              0.46904081106185913,
+              0.3299998342990875,
+              0.3344794809818268,
+              0.3782743811607361
+            ],
+            "numpy": 0.5488135039273248,
+            "python": 0.8444218515250481
+          },
+          "owned": null,
+          "states": {
+            "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+            "cuda:0": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+            "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+            "python": "46f264538534643a886ab78f16bc37e702ec6d58f1c40cc2c2c5607abc7b3900"
+          }
+        },
+        "before": {
+          "next": {
+            "cpu": [
+              0.49625658988952637,
+              0.7682217955589294,
+              0.08847743272781372,
+              0.13203048706054688,
+              0.30742281675338745,
+              0.6340786814689636
+            ],
+            "cuda:0": [
+              0.972241222858429,
+              0.7909693121910095,
+              0.46904081106185913,
+              0.3299998342990875,
+              0.3344794809818268,
+              0.3782743811607361
+            ],
+            "numpy": 0.5488135039273248,
+            "python": 0.8444218515250481
+          },
+          "owned": null,
+          "states": {
+            "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+            "cuda:0": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+            "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+            "python": "46f264538534643a886ab78f16bc37e702ec6d58f1c40cc2c2c5607abc7b3900"
+          }
+        },
+        "end_ns": 1249521179561202,
+        "events": [
+          [
+            1249521178193379,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521178249865,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521178357747,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521178408542,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521178512918,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521178562892,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521178684339,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521178734703,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521178837566,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521178887760,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521178994059,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521179050595,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521179156153,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521179205575,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521179326201,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521179376045,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521179504435,
+            "torch._C._cuda_synchronize",
+            [
+              0
+            ]
+          ]
+        ],
+        "resolutions": [
+          {
+            "count": 1,
+            "initialized": true,
+            "result": 0,
+            "selector": "cuda:0"
+          }
+        ],
+        "selected_after": 0,
+        "selected_before": 0,
+        "start_ns": 1249521171048495
+      },
+      "sample": {
+        "after": {
+          "next": {
+            "cpu": [
+              0.49625658988952637,
+              0.7682217955589294,
+              0.08847743272781372,
+              0.13203048706054688,
+              0.30742281675338745,
+              0.6340786814689636
+            ],
+            "cuda:0": [
+              0.972241222858429,
+              0.7909693121910095,
+              0.46904081106185913,
+              0.3299998342990875,
+              0.3344794809818268,
+              0.3782743811607361
+            ],
+            "numpy": 0.5488135039273248,
+            "python": 0.04048437818077755
+          },
+          "owned": null,
+          "states": {
+            "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+            "cuda:0": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+            "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+            "python": "d50110ddf8a6bab5ebb930c424d733ede9f71b0ae48f250d677a7c933c4fdfae"
+          }
+        },
+        "before": {
+          "next": {
+            "cpu": [
+              0.49625658988952637,
+              0.7682217955589294,
+              0.08847743272781372,
+              0.13203048706054688,
+              0.30742281675338745,
+              0.6340786814689636
+            ],
+            "cuda:0": [
+              0.972241222858429,
+              0.7909693121910095,
+              0.46904081106185913,
+              0.3299998342990875,
+              0.3344794809818268,
+              0.3782743811607361
+            ],
+            "numpy": 0.5488135039273248,
+            "python": 0.8444218515250481
+          },
+          "owned": null,
+          "states": {
+            "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+            "cuda:0": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+            "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+            "python": "46f264538534643a886ab78f16bc37e702ec6d58f1c40cc2c2c5607abc7b3900"
+          }
+        },
+        "end_ns": 1249521285235828,
+        "events": [
+          [
+            1249521183436320,
+            "aten.select.int",
+            [
+              0
+            ]
+          ],
+          [
+            1249521184818880,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521193039980,
+            "aten.zeros.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521193205349,
+            "aten.zeros.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521193338208,
+            "aten.zeros.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521193486416,
+            "aten.zeros.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521193613895,
+            "aten.zeros.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521193738107,
+            "aten.zeros.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521193854726,
+            "aten.zeros.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521193972106,
+            "aten.zeros.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521194095507,
+            "aten.zeros.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521194216564,
+            "aten.zeros.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521194340005,
+            "aten.zeros.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521194524541,
+            "aten.empty.memory_format",
+            [
+              0
+            ]
+          ],
+          [
+            1249521194659223,
+            "aten.select.int",
+            [
+              0
+            ]
+          ],
+          [
+            1249521194804214,
+            "aten.copy_.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521194887400,
+            "aten.select.int",
+            [
+              0
+            ]
+          ],
+          [
+            1249521194973782,
+            "aten.slice.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521195070974,
+            "aten.copy_.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521195153879,
+            "aten.select.int",
+            [
+              0
+            ]
+          ],
+          [
+            1249521195237756,
+            "aten.slice.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521195325471,
+            "aten.copy_.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521195403397,
+            "aten.select.int",
+            [
+              0
+            ]
+          ],
+          [
+            1249521195483907,
+            "aten.slice.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521195570049,
+            "aten.copy_.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521195649888,
+            "aten.select.int",
+            [
+              0
+            ]
+          ],
+          [
+            1249521195731110,
+            "aten.slice.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521195811190,
+            "aten.copy_.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521195897091,
+            "aten.select.int",
+            [
+              0
+            ]
+          ],
+          [
+            1249521195980468,
+            "aten.slice.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521196066950,
+            "aten.copy_.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521196144224,
+            "aten.select.int",
+            [
+              0
+            ]
+          ],
+          [
+            1249521196222090,
+            "aten.slice.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521196305316,
+            "aten.copy_.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521196381338,
+            "aten.select.int",
+            [
+              0
+            ]
+          ],
+          [
+            1249521196460046,
+            "aten.slice.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521196543162,
+            "aten.copy_.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521196616930,
+            "aten.select.int",
+            [
+              0
+            ]
+          ],
+          [
+            1249521196775296,
+            "aten.fill_.Scalar",
+            [
+              0
+            ]
+          ],
+          [
+            1249521196968658,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521197148836,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521204359754,
+            "aten.lt.Scalar",
+            [
+              0
+            ]
+          ],
+          [
+            1249521204461254,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521204553376,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521204635179,
+            "aten.lt.Scalar",
+            [
+              0
+            ]
+          ],
+          [
+            1249521204699961,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521204769010,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521207531745,
+            "aten.abs.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521223341379,
+            "aten.ne.Scalar",
+            [
+              0
+            ]
+          ],
+          [
+            1249521223457467,
+            "aten.eq.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521230864562,
+            "aten.mul.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521230967625,
+            "aten.all.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521231058745,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521231254532,
+            "aten.le.Scalar",
+            [
+              0
+            ]
+          ],
+          [
+            1249521231336436,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521231413700,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521231544676,
+            "aten.gt.Scalar",
+            [
+              0
+            ]
+          ],
+          [
+            1249521231620528,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521231699686,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521231856299,
+            "aten.arange.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521231972677,
+            "aten.unsqueeze.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521232046906,
+            "aten.unsqueeze.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521232204882,
+            "aten.lt.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521250567108,
+            "aten.index.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521250686993,
+            "aten.abs.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521250786319,
+            "aten.ne.Scalar",
+            [
+              0
+            ]
+          ],
+          [
+            1249521250882118,
+            "aten.eq.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521250955185,
+            "aten.mul.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521259734099,
+            "aten.all.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521259805934,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521259948962,
+            "aten.index.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521259994607,
+            "aten.abs.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260041205,
+            "aten.ne.Scalar",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260078575,
+            "aten.eq.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260114993,
+            "aten.mul.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260157953,
+            "aten.all.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260204851,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260287135,
+            "aten.index.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260332090,
+            "aten.abs.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260370361,
+            "aten.ne.Scalar",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260403954,
+            "aten.eq.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260437828,
+            "aten.mul.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260474627,
+            "aten.all.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260525752,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260669802,
+            "aten.index.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260718303,
+            "aten.all.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521260764540,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521273502500,
+            "aten.bitwise_not.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281008189,
+            "aten.bitwise_and.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281140477,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281203315,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281354318,
+            "aten.view.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281420171,
+            "aten.any.dim",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281472599,
+            "aten.all.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281518966,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281574029,
+            "aten.slice.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281613653,
+            "aten.slice.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281676832,
+            "aten.bitwise_and.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281723499,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281763885,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281913676,
+            "aten.index.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521281973548,
+            "aten.lt.Scalar",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282055832,
+            "aten.index.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282110314,
+            "aten.ge.Scalar",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282181106,
+            "aten.bitwise_or.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282221492,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282267418,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282361003,
+            "aten.index.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282435563,
+            "aten.index.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282497329,
+            "aten.bitwise_not.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282539588,
+            "aten.any.dim",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282572420,
+            "aten.bitwise_not.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282608397,
+            "aten.bitwise_and.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282648352,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282698937,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282739713,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521282815886,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283027732,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283079550,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283110808,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283146194,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283176050,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283217949,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283248155,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283281668,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283313858,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283345197,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283373350,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283406211,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283435977,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283476223,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283504035,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283542937,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283572403,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283609242,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283637555,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283673582,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283703508,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283739786,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283769442,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283805028,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283833071,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283870982,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283899555,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521283937376,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284014300,
+            "aten.arange.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284056139,
+            "aten.unsqueeze.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284089631,
+            "aten.unsqueeze.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284139054,
+            "aten.lt.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284183678,
+            "aten.bitwise_not.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284220086,
+            "aten.bitwise_and.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284261764,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284317138,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284358395,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284401025,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284430600,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284472148,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284519206,
+            "aten.bitwise_not.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284560533,
+            "aten.bitwise_and.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284601500,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284645362,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284684065,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284725032,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284753545,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284792608,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284836320,
+            "aten.bitwise_not.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284870464,
+            "aten.bitwise_and.Tensor",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284908305,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284950895,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521284988716,
+            "aten.any.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521285034321,
+            "aten._local_scalar_dense.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521285063886,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521285104923,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521285168432,
+            "torch._C._cuda_synchronize",
+            [
+              0
+            ]
+          ]
+        ],
+        "resolutions": [
+          {
+            "count": 1,
+            "initialized": true,
+            "result": 0,
+            "selector": "cuda:0"
+          },
+          {
+            "count": 1,
+            "initialized": true,
+            "result": 0,
+            "selector": "cuda:0"
+          }
+        ],
+        "selected_after": 0,
+        "selected_before": 0,
+        "start_ns": 1249521182705211
+      },
+      "serialize": {
+        "after": {
+          "next": {
+            "cpu": [
+              0.49625658988952637,
+              0.7682217955589294,
+              0.08847743272781372,
+              0.13203048706054688,
+              0.30742281675338745,
+              0.6340786814689636
+            ],
+            "cuda:0": [
+              0.972241222858429,
+              0.7909693121910095,
+              0.46904081106185913,
+              0.3299998342990875,
+              0.3344794809818268,
+              0.3782743811607361
+            ],
+            "numpy": 0.5488135039273248,
+            "python": 0.8444218515250481
+          },
+          "owned": null,
+          "states": {
+            "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+            "cuda:0": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+            "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+            "python": "46f264538534643a886ab78f16bc37e702ec6d58f1c40cc2c2c5607abc7b3900"
+          }
+        },
+        "before": {
+          "next": {
+            "cpu": [
+              0.49625658988952637,
+              0.7682217955589294,
+              0.08847743272781372,
+              0.13203048706054688,
+              0.30742281675338745,
+              0.6340786814689636
+            ],
+            "cuda:0": [
+              0.972241222858429,
+              0.7909693121910095,
+              0.46904081106185913,
+              0.3299998342990875,
+              0.3344794809818268,
+              0.3782743811607361
+            ],
+            "numpy": 0.5488135039273248,
+            "python": 0.8444218515250481
+          },
+          "owned": null,
+          "states": {
+            "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+            "cuda:0": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+            "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+            "python": "46f264538534643a886ab78f16bc37e702ec6d58f1c40cc2c2c5607abc7b3900"
+          }
+        },
+        "end_ns": 1249521170355157,
+        "events": [
+          [
+            1249521169113992,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521169203139,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521169283670,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521169357147,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521169433721,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521169505155,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521169589573,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521169659824,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521169732481,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521169799246,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521169871401,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521169940360,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521170022484,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521170089479,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521170176051,
+            "aten.detach.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521170244740,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521170310443,
+            "torch._C._cuda_synchronize",
+            [
+              0
+            ]
+          ]
+        ],
+        "resolutions": [
+          {
+            "count": 1,
+            "initialized": true,
+            "result": 0,
+            "selector": "cuda:0"
+          }
+        ],
+        "selected_after": 0,
+        "selected_before": 0,
+        "start_ns": 1249521168390848
+      },
+      "store": {
+        "after": {
+          "next": {
+            "cpu": [
+              0.49625658988952637,
+              0.7682217955589294,
+              0.08847743272781372,
+              0.13203048706054688,
+              0.30742281675338745,
+              0.6340786814689636
+            ],
+            "cuda:0": [
+              0.972241222858429,
+              0.7909693121910095,
+              0.46904081106185913,
+              0.3299998342990875,
+              0.3344794809818268,
+              0.3782743811607361
+            ],
+            "numpy": 0.5488135039273248,
+            "python": 0.8444218515250481
+          },
+          "owned": null,
+          "states": {
+            "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+            "cuda:0": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+            "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+            "python": "46f264538534643a886ab78f16bc37e702ec6d58f1c40cc2c2c5607abc7b3900"
+          }
+        },
+        "before": {
+          "next": {
+            "cpu": [
+              0.49625658988952637,
+              0.7682217955589294,
+              0.08847743272781372,
+              0.13203048706054688,
+              0.30742281675338745,
+              0.6340786814689636
+            ],
+            "cuda:0": [
+              0.972241222858429,
+              0.7909693121910095,
+              0.46904081106185913,
+              0.3299998342990875,
+              0.3344794809818268,
+              0.3782743811607361
+            ],
+            "numpy": 0.5488135039273248,
+            "python": 0.8444218515250481
+          },
+          "owned": null,
+          "states": {
+            "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+            "cuda:0": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+            "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+            "python": "46f264538534643a886ab78f16bc37e702ec6d58f1c40cc2c2c5607abc7b3900"
+          }
+        },
+        "end_ns": 1249521167224423,
+        "events": [
+          [
+            1249521164472578,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521164593304,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521164709652,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521164763132,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521164869461,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521164920156,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521165045751,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521165100203,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521165205641,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521165255214,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521165359439,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521165411186,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521165514359,
+            "aten._to_copy.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521165563571,
+            "aten.clone.default",
+            [
+              0
+            ]
+          ],
+          [
+            1249521167094259,
+            "aten.arange.start",
+            [
+              0
+            ]
+          ],
+          [
+            1249521167161495,
+            "torch._C._cuda_synchronize",
+            [
+              0
+            ]
+          ]
+        ],
+        "resolutions": [
+          {
+            "count": 1,
+            "initialized": true,
+            "result": 0,
+            "selector": "cuda:0"
+          }
+        ],
+        "selected_after": 0,
+        "selected_before": 0,
+        "start_ns": 1249519850754755
+      }
+    }
+  },
+  "end_ns": 1249521286235661,
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1590254,
+    "ppid": 1590232,
+    "start_identity": "124951650"
+  },
+  "launch": {
+    "bytes": 6436,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/owner-launch-single-sequence.json",
+    "sha256": "63711b5582fabff44e3982066ba9092b247b17b60344d03005a44151fbad0bae"
+  },
+  "layout": "single",
+  "physical": [
+    "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "schema": "bac-hardware-cuda-indexed-rng-observation-v1",
+  "seed": {
+    "cuda": [
+      0
+    ],
+    "numpy": 0,
+    "policy": "explicit",
+    "python": 0,
+    "torch": 0
+  },
+  "start_ns": 1249519644725225,
+  "tag": "single-sequence",
+  "target": 0,
+  "target_uuid": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+  "torch_version": "2.11.0+cu130",
+  "visible": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+  "workload": "sequence"
+}

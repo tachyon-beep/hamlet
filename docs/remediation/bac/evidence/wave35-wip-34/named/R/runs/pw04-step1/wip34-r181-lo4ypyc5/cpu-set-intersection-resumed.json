@@ -1,0 +1,22 @@
+{
+  "broad": {
+    "passed": 11573,
+    "skipped": 28
+  },
+  "broad_attempt": "broad-attempt-01",
+  "broad_only": 0,
+  "broad_sha256": "10270ed2d7f0bab55fe2d9147acad1f43c82f769b1db5e623f9a70de48db365c",
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "changed": [],
+  "common_cases": 11601,
+  "common_disagreements": 0,
+  "standing": {
+    "passed": 11579,
+    "skipped": 38
+  },
+  "standing_attempt": "standing-cpu-02",
+  "standing_only": 16,
+  "standing_sha256": "0ba3d7c2999a5e58e99afc3b68c8342186e7ffa14e8fae3eb3f6c7115b4576d3",
+  "superseded_attempt": "standing-cpu",
+  "superseded_status": "interrupted"
+}

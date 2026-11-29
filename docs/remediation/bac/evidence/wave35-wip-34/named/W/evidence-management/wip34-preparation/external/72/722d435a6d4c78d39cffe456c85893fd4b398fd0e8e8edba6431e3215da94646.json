@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-27T21:19:30.560750Z",
+  "attempt_id": "fault-fault-h10-operation-body-01",
+  "kind": "attempt-start",
+  "retention": "Preserve all observed and refused attempts.",
+  "schema": "bac-hardware-v1",
+  "source_freeze": {
+    "bytes": 852,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-body-01/freeze.json",
+    "sha256": "9fbfa2259fb53b58c43e2f5639d000f149b83f6167fb7be355ffb74a8e96c304"
+  },
+  "source_witness": {
+    "bytes": 439545,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-body-01/source-0001.json",
+    "sha256": "780c24bd286e486fb5ec7a4a417a245158d1b0e6a4124b1c0dd9f1e1f02e0b3b"
+  },
+  "spec": {
+    "bytes": 15117,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-body-01/spec.json",
+    "sha256": "b3e27f4048d19c6b60d9b9196b017037cc4df7afe5759f006245162334509c17"
+  }
+}

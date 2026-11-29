@@ -1,0 +1,37 @@
+{
+  "actual_pool_affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "affinity": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "calibration": {
+    "bytes": 549,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/fresh-owner-02/calibration-02/sequence-per-cpu/result.json",
+    "sha256": "51881410880af58b7b9ad7c884dc1084f2c3fcd47052e8811f9ad99349b1bf93"
+  },
+  "kernel_bound": "Bootstrap sets this process affinity before imports; its Git children inherit the same set. P1/P2 discovery/orchestration have the sixteen-CPU allocation, with reserve and overhead.",
+  "schedule": {
+    "bytes": 2853,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-dedicated-schedule-6cb0hl59/schedule.json",
+    "sha256": "1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02"
+  }
+}

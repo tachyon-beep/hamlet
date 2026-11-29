@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-27T20:50:18.810320Z",
+  "case_id": "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[single-already-initialized]",
+  "longrepr": "",
+  "outcome": "passed",
+  "phase": "teardown",
+  "process": {
+    "bytes": 7375,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-core-01/rng-single-core/process-p-b8c67e21c3b355800ba67ea1bfe005e5f67a183cd613a392d8f5df8bcc2d2e24-start.json",
+    "sha256": "cdc9af4997ffe9933ba0ab30cdf38ab5143f4e63ec12c995520bbe36e2a489ed"
+  },
+  "schema": "bac-hardware-pytest-report-v1"
+}

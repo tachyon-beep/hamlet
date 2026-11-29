@@ -1,0 +1,12 @@
+{
+  "ids": [
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h10-flat-operation-clean]",
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h10-per-operation-clean]"
+  ],
+  "process": {
+    "bytes": 8214,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-clean-01/fault-h10-operation-clean/process-p-6f964f02bc3f8fbb3ae6eac26394defe137e0dd716e8c3409ef7c87744108483-start.json",
+    "sha256": "1a1c8f0f3ada149be16daad75941f3509c84f16b073a83890738dbedaf2b53e4"
+  },
+  "schema": "bac-hardware-pytest-collection-v1"
+}

@@ -1,0 +1,20 @@
+{
+  "authorized_root": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source",
+  "end": {
+    "reason": "The source freeze remains active under the bounded grants.",
+    "state": "unavailable",
+    "value": null
+  },
+  "grant": {
+    "bytes": 440428,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-flat-invalid-01/grant.json",
+    "sha256": "f2b59288be862849e16603a55e5025cf8a7526b6bdd3880c607b2ac8a9971c17"
+  },
+  "includes_untracked": true,
+  "index_lock": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/.superpowers/bac-qualification-index.lock",
+  "kind": "source-freeze",
+  "no_writer_barrier": true,
+  "retention": "Preserve all observed and refused attempts.",
+  "schema": "bac-hardware-v1",
+  "start": "2026-11-27T21:09:49.248327Z"
+}

@@ -2,7 +2,7 @@
 
 ## Current recovery status
 
-BAC recovery is active on Nyx. Of the 66 original packages, 28 are qualified and 38 remain. PW04 is on hold. WIP33 records the R180 checks on candidate ef600b62238ce006a53889f62e45d8cb1a45b955. The switch and cross-device CUDA duties have independent passing receipts on matching product bytes. Five hardware duties remain open at this checkpoint. [WIP33 checkpoint](evidence/wave35-wip-33.json) · [Evidence index](EVIDENCE-INDEX.md)
+BAC recovery is active on Nyx. PW04 is qualified. Of the 66 original packages, 29 are qualified and 37 remain. Astra qualified product ef600b62 after rerunning all 19 named PW04 cases. Eight ordinary-runner continuations passed, and 24 malformed checkpoints were refused before observed live state changed. Broad CPU recorded 11,573 passes and 28 skips at 89.35% coverage. The separate standing suite recorded 11,579 passes and 38 skips. All seven scheduled GPU duties passed independent verification on matching product bytes. [WIP34 checkpoint](evidence/wave35-wip-34.json) · [Evidence index](EVIDENCE-INDEX.md)
 
 ## Historical November handoff
 

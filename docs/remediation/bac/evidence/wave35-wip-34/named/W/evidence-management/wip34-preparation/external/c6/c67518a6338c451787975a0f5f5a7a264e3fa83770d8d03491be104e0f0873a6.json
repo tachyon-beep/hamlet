@@ -1,0 +1,44 @@
+{
+  "absent_before_launch_at": "2026-11-27T21:15:53.788737Z",
+  "authorization": {
+    "bytes": 1911,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-local-clean-01/root-launch-authorization.json",
+    "sha256": "9b5a167d6e2c7a09ab8a5f4a6abfc54cf17306829531ea922bc49dbc73f81fc2"
+  },
+  "authorized_writers": [
+    "p1-producer-until-wait"
+  ],
+  "capture_directory": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-local-clean-01",
+  "directory_identity": {
+    "device": 2065,
+    "inode": 90514602
+  },
+  "directory_observed_at": "2026-11-27T21:15:57.492410Z",
+  "end": "2026-11-27T22:00:52.798326Z",
+  "evidence": [
+    {
+      "bytes": 222,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/controller-fault-fault-h10-local-clean-01/absent.json",
+      "sha256": "11ae163631f1b8969441428645ebbf95cc55141e3406f2d48ec66d9f8fb0e228"
+    },
+    {
+      "bytes": 234,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/controller-fault-fault-h10-local-clean-01/directory.json",
+      "sha256": "174537790a450f0d5f07657ffc66c66e4a88747fd7f20dbfe1b10aa01c3c0716"
+    }
+  ],
+  "mechanism": "root-orchestration-sole-writer",
+  "owner": "root",
+  "request": {
+    "bytes": 15142,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-local-clean-01/request.json",
+    "sha256": "a8161478a9f07d6d78dd574125f5fb49c9f8fb346d232d4ef6543676d04be919"
+  },
+  "schema": "bac-root-p1-capture-namespace-lease-v1",
+  "source_authorization": {
+    "bytes": 440428,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-local-clean-01/grant.json",
+    "sha256": "cca212f1a919dee9fa09a8df76286581b557cc21bbb7e8b4c74743c9491abe70"
+  },
+  "start": "2026-11-27T21:15:53.169462Z"
+}

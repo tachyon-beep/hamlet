@@ -1,0 +1,20 @@
+{
+  "id": "cuda-injected-failures",
+  "kind": "cuda-injected-failures",
+  "contract": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-per-invalid-01/switch/case-contract.json",
+    "bytes": 2276,
+    "sha256": "631c6dc9cb9d9a0700973437ca7e8da22e5f3b5296bc3df34dd915bb317ba176"
+  },
+  "required_cases": [
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-per-invalid-fresh]",
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-per-invalid-ready]"
+  ],
+  "validator": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "bytes": 239207,
+    "sha256": "f7a98640c026e09c3308f7231ef4a25deea79504140aa09c2319ca9065129059"
+  },
+  "evidence_class": "real-cuda",
+  "minimum_devices": 2
+}

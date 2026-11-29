@@ -1,0 +1,2458 @@
+[
+  {
+    "group": "fault-h9-flat-invalid",
+    "tag": "h9-flat-invalid-fresh",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1620170,
+    "birth": "125038797",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-flat-invalid/h9-flat-invalid-fresh.json",
+      "bytes": 28222,
+      "sha256": "60612947225cf52af9306d1b3db1e2074b8bef3b9458141b09b39e2a0310c781"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 clean index refusal and token status"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ],
+      [
+        "missing native action",
+        "H9 real delegation count"
+      ],
+      [
+        "native action after delegation",
+        "H9 native action before fault"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-flat-invalid",
+    "tag": "h9-flat-invalid-ready",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1620241,
+    "birth": "125038969",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-flat-invalid/h9-flat-invalid-ready.json",
+      "bytes": 28882,
+      "sha256": "c9936838c1039ec8e22974c39bf4348b976d0b7efb4545c475a5f6dd9869f950"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 clean index refusal and token status"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-flat-poison",
+    "tag": "h9-flat-init-after-real",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1620354,
+    "birth": "125039176",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-flat-poison/h9-flat-init-after-real.json",
+      "bytes": 28609,
+      "sha256": "15891bea5c2a1c133c0ea2796b0013db14724f1ba91e3af19eeec8076a1b4ed2"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 public poison refusal identity"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ],
+      [
+        "missing native action",
+        "H9 real delegation count"
+      ],
+      [
+        "native action after delegation",
+        "H9 native action before fault"
+      ],
+      [
+        "changed poison",
+        "H9 exact injected primary/poison identity"
+      ],
+      [
+        "new prepare admits",
+        "H9 public poison refusal identity"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-flat-poison",
+    "tag": "h9-flat-current-after-real",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1620365,
+    "birth": "125039346",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-flat-poison/h9-flat-current-after-real.json",
+      "bytes": 29470,
+      "sha256": "fe45cb61f4b79d2412426cfc528a1f65d53dbf09dbf3101a97196b597c757e01"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 public poison refusal identity"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ],
+      [
+        "missing native action",
+        "H9 real delegation count"
+      ],
+      [
+        "native action after delegation",
+        "H9 native action before fault"
+      ],
+      [
+        "changed poison",
+        "H9 exact injected primary/poison identity"
+      ],
+      [
+        "new prepare admits",
+        "H9 public poison refusal identity"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-per-invalid",
+    "tag": "h9-per-invalid-fresh",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1620483,
+    "birth": "125039563",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-per-invalid/h9-per-invalid-fresh.json",
+      "bytes": 28220,
+      "sha256": "23da71d5c9856f2696fef932e1a6d09ac16972aaab6751941dff4713d6596149"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 clean index refusal and token status"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ],
+      [
+        "missing native action",
+        "H9 real delegation count"
+      ],
+      [
+        "native action after delegation",
+        "H9 native action before fault"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-per-invalid",
+    "tag": "h9-per-invalid-ready",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1620574,
+    "birth": "125039741",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-per-invalid/h9-per-invalid-ready.json",
+      "bytes": 28880,
+      "sha256": "af4385436b5efc8ea14396b0c470371ed79ade3f59f92093edf711abf3da5ef8"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 clean index refusal and token status"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-per-poison",
+    "tag": "h9-per-init-after-real",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1620591,
+    "birth": "125039955",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-per-poison/h9-per-init-after-real.json",
+      "bytes": 28607,
+      "sha256": "2e76fa442a0b053c8d6ee63510dc5e87c234f0433153012a8d8a44738baf9cb4"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 public poison refusal identity"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ],
+      [
+        "missing native action",
+        "H9 real delegation count"
+      ],
+      [
+        "native action after delegation",
+        "H9 native action before fault"
+      ],
+      [
+        "changed poison",
+        "H9 exact injected primary/poison identity"
+      ],
+      [
+        "new prepare admits",
+        "H9 public poison refusal identity"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-per-poison",
+    "tag": "h9-per-current-after-real",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1620659,
+    "birth": "125040133",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-per-poison/h9-per-current-after-real.json",
+      "bytes": 29468,
+      "sha256": "0830e1583e4042817a43fb370bb8fed22d18e501422145d1472651fce4f69f2b"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 public poison refusal identity"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ],
+      [
+        "missing native action",
+        "H9 real delegation count"
+      ],
+      [
+        "native action after delegation",
+        "H9 native action before fault"
+      ],
+      [
+        "changed poison",
+        "H9 exact injected primary/poison identity"
+      ],
+      [
+        "new prepare admits",
+        "H9 public poison refusal identity"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-sequence-invalid",
+    "tag": "h9-sequence-invalid-fresh",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1620800,
+    "birth": "125040354",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-sequence-invalid/h9-sequence-invalid-fresh.json",
+      "bytes": 26286,
+      "sha256": "dfd025d9f5f71577bdbf9c7bee90c77cd908b07f347329c513b3e5e30014fdd2"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 clean index refusal and token status"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ],
+      [
+        "missing native action",
+        "H9 real delegation count"
+      ],
+      [
+        "native action after delegation",
+        "H9 native action before fault"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-sequence-invalid",
+    "tag": "h9-sequence-invalid-ready",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1620839,
+    "birth": "125040530",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-sequence-invalid/h9-sequence-invalid-ready.json",
+      "bytes": 26946,
+      "sha256": "133bb26adc6140e4232da9de3cfbbfe4919294e9466d197af408cf042e0d5176"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 clean index refusal and token status"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-sequence-poison",
+    "tag": "h9-sequence-init-after-real",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1620866,
+    "birth": "125040733",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-sequence-poison/h9-sequence-init-after-real.json",
+      "bytes": 26673,
+      "sha256": "112f67c213dde70e427d018d68830fc71bc67be71ff97cead49a77c7f89fec18"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 public poison refusal identity"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ],
+      [
+        "missing native action",
+        "H9 real delegation count"
+      ],
+      [
+        "native action after delegation",
+        "H9 native action before fault"
+      ],
+      [
+        "changed poison",
+        "H9 exact injected primary/poison identity"
+      ],
+      [
+        "new prepare admits",
+        "H9 public poison refusal identity"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-sequence-poison",
+    "tag": "h9-sequence-current-after-real",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1620935,
+    "birth": "125040903",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-sequence-poison/h9-sequence-current-after-real.json",
+      "bytes": 27534,
+      "sha256": "7d294fbf93eb5abeb5344890cc094bf49d247567d70019af5c1bd3cc926d0716"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 public poison refusal identity"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ],
+      [
+        "missing native action",
+        "H9 real delegation count"
+      ],
+      [
+        "native action after delegation",
+        "H9 native action before fault"
+      ],
+      [
+        "changed poison",
+        "H9 exact injected primary/poison identity"
+      ],
+      [
+        "new prepare admits",
+        "H9 public poison refusal identity"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-sequence-per-invalid",
+    "tag": "h9-sequence-per-invalid-fresh",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1620970,
+    "birth": "125041112",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-sequence-per-invalid/h9-sequence-per-invalid-fresh.json",
+      "bytes": 26294,
+      "sha256": "fbd3746cab6f5a75cb15386f08adc47d10a879af611fb908d40c9c3f1511c16f"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 clean index refusal and token status"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ],
+      [
+        "missing native action",
+        "H9 real delegation count"
+      ],
+      [
+        "native action after delegation",
+        "H9 native action before fault"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-sequence-per-invalid",
+    "tag": "h9-sequence-per-invalid-ready",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1621041,
+    "birth": "125041288",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-sequence-per-invalid/h9-sequence-per-invalid-ready.json",
+      "bytes": 26954,
+      "sha256": "1b2613b767bd68d8edd5e6ccccbc77709f2c2cacae2e0638c4921e2777138445"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 clean index refusal and token status"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-sequence-per-poison",
+    "tag": "h9-sequence-per-init-after-real",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1621219,
+    "birth": "125041495",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-sequence-per-poison/h9-sequence-per-init-after-real.json",
+      "bytes": 26681,
+      "sha256": "b8acf31b363c13abb8797771ed830ae159e96a67ab1817c57e467ef89df32dee"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 public poison refusal identity"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ],
+      [
+        "missing native action",
+        "H9 real delegation count"
+      ],
+      [
+        "native action after delegation",
+        "H9 native action before fault"
+      ],
+      [
+        "changed poison",
+        "H9 exact injected primary/poison identity"
+      ],
+      [
+        "new prepare admits",
+        "H9 public poison refusal identity"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h9-sequence-per-poison",
+    "tag": "h9-sequence-per-current-after-real",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1621256,
+    "birth": "125041664",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h9-sequence-per-poison/h9-sequence-per-current-after-real.json",
+      "bytes": 27542,
+      "sha256": "ae24e45b61e5207a729a577ab04e0dd49bcdb432a78aaa34058e5043b688f055"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "before row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "before currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after row substitution",
+        "H9 unpublished owner state"
+      ],
+      [
+        "after currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks row substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "after_public_checks currency substitution",
+        "H9 currency, owner and poison accounting"
+      ],
+      [
+        "missing token",
+        "H9 public poison refusal identity"
+      ],
+      [
+        "wrong RNG outcome",
+        "H9 draw-free refusal"
+      ],
+      [
+        "invented native call",
+        "H9 real delegation count"
+      ],
+      [
+        "missing native action",
+        "H9 real delegation count"
+      ],
+      [
+        "native action after delegation",
+        "H9 native action before fault"
+      ],
+      [
+        "changed poison",
+        "H9 exact injected primary/poison identity"
+      ],
+      [
+        "new prepare admits",
+        "H9 public poison refusal identity"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h10-local-clean",
+    "tag": "h10-flat-local-clean",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1621295,
+    "birth": "125041871",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h10-local-clean/h10-flat-local-clean.json",
+      "bytes": 30253,
+      "sha256": "bb7b4636bcd63b23a4b39231137c1714abfd62542c98e425f27149ca7a077960"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "missing dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "wrong dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "sync marker",
+        "H10 physical stream marker and lock"
+      ],
+      [
+        "native-sync device",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "native-sync locked",
+        "H10 owner lock during native completion"
+      ],
+      [
+        "completion-marker failed",
+        "H10 live gate failure marker"
+      ],
+      [
+        "competitor-acquired healthy",
+        "H10 quarantine before release"
+      ],
+      [
+        "release before quarantine",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "same peer thread",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "incorrect returned batch",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "changed cleanup order",
+        "H10 ordered exception inventory"
+      ],
+      [
+        "incorrect owner revision",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "wrong poison",
+        "H10 retained first poison"
+      ],
+      [
+        "physical target redirection",
+        "H10 two-device completion under authentic owner exclusion"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h10-local-clean",
+    "tag": "h10-per-local-clean",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1621394,
+    "birth": "125042183",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h10-local-clean/h10-per-local-clean.json",
+      "bytes": 27430,
+      "sha256": "d2c16c1a860901101ece7411380ba06fcf1cd333ce642ad3270ef3b18a3ac2ae"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "missing dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "wrong dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "sync marker",
+        "H10 physical stream marker and lock"
+      ],
+      [
+        "native-sync device",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "native-sync locked",
+        "H10 owner lock during native completion"
+      ],
+      [
+        "completion-marker failed",
+        "H10 live gate failure marker"
+      ],
+      [
+        "competitor-acquired healthy",
+        "H10 quarantine before release"
+      ],
+      [
+        "release before quarantine",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "same peer thread",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "incorrect returned batch",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "changed cleanup order",
+        "H10 ordered exception inventory"
+      ],
+      [
+        "incorrect owner revision",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "wrong poison",
+        "H10 retained first poison"
+      ],
+      [
+        "physical target redirection",
+        "H10 two-device completion under authentic owner exclusion"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h10-local-body",
+    "tag": "h10-flat-local-body",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1621519,
+    "birth": "125042472",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h10-local-body/h10-flat-local-body.json",
+      "bytes": 23347,
+      "sha256": "eaa03c133b0cf66d170a777e537c753f4fc662ae4a3adb782560f8d05cba8ddf"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "missing dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "wrong dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "sync marker",
+        "H10 physical stream marker and lock"
+      ],
+      [
+        "native-sync device",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "native-sync locked",
+        "H10 owner lock during native completion"
+      ],
+      [
+        "completion-marker failed",
+        "H10 live gate failure marker"
+      ],
+      [
+        "competitor-acquired healthy",
+        "H10 quarantine before release"
+      ],
+      [
+        "release before quarantine",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "same peer thread",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "incorrect returned batch",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "changed cleanup order",
+        "H10 ordered exception inventory"
+      ],
+      [
+        "incorrect owner revision",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "wrong poison",
+        "H10 retained first poison"
+      ],
+      [
+        "physical target redirection",
+        "H10 two-device completion under authentic owner exclusion"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h10-local-body",
+    "tag": "h10-per-local-body",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1621542,
+    "birth": "125042761",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h10-local-body/h10-per-local-body.json",
+      "bytes": 23345,
+      "sha256": "1542744c2f8988df192b95d2cd95e9a9ef3f3805a527b9907aaaa07fd8db0b1b"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "missing dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "wrong dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "sync marker",
+        "H10 physical stream marker and lock"
+      ],
+      [
+        "native-sync device",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "native-sync locked",
+        "H10 owner lock during native completion"
+      ],
+      [
+        "completion-marker failed",
+        "H10 live gate failure marker"
+      ],
+      [
+        "competitor-acquired healthy",
+        "H10 quarantine before release"
+      ],
+      [
+        "release before quarantine",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "same peer thread",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "incorrect returned batch",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "changed cleanup order",
+        "H10 ordered exception inventory"
+      ],
+      [
+        "incorrect owner revision",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "wrong poison",
+        "H10 retained first poison"
+      ],
+      [
+        "physical target redirection",
+        "H10 two-device completion under authentic owner exclusion"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h10-local-same",
+    "tag": "h10-flat-local-same",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1621641,
+    "birth": "125043045",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h10-local-same/h10-flat-local-same.json",
+      "bytes": 23274,
+      "sha256": "af5e497fd7d59419e53dae1c5a9498bc21a01ceaba62e5ed0a9681f8c74114ca"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "missing dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "wrong dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "sync marker",
+        "H10 physical stream marker and lock"
+      ],
+      [
+        "native-sync device",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "native-sync locked",
+        "H10 owner lock during native completion"
+      ],
+      [
+        "completion-marker failed",
+        "H10 live gate failure marker"
+      ],
+      [
+        "competitor-acquired healthy",
+        "H10 quarantine before release"
+      ],
+      [
+        "release before quarantine",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "same peer thread",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "incorrect returned batch",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "changed cleanup order",
+        "H10 ordered exception inventory"
+      ],
+      [
+        "incorrect owner revision",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "wrong poison",
+        "H10 retained first poison"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h10-local-same",
+    "tag": "h10-per-local-same",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1623383,
+    "birth": "125043342",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h10-local-same/h10-per-local-same.json",
+      "bytes": 23272,
+      "sha256": "52e6db46619126cc8ab8b9fe7c03d82d167086d323138de8b618242532ef13f8"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "missing dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "wrong dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "sync marker",
+        "H10 physical stream marker and lock"
+      ],
+      [
+        "native-sync device",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "native-sync locked",
+        "H10 owner lock during native completion"
+      ],
+      [
+        "completion-marker failed",
+        "H10 live gate failure marker"
+      ],
+      [
+        "competitor-acquired healthy",
+        "H10 quarantine before release"
+      ],
+      [
+        "release before quarantine",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "same peer thread",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "incorrect returned batch",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "changed cleanup order",
+        "H10 ordered exception inventory"
+      ],
+      [
+        "incorrect owner revision",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "wrong poison",
+        "H10 retained first poison"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h10-operation-clean",
+    "tag": "h10-flat-operation-clean",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1623569,
+    "birth": "125043631",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h10-operation-clean/h10-flat-operation-clean.json",
+      "bytes": 25091,
+      "sha256": "c6d7ad8b5bb1263b6e4c202137be4ddb1c6e16e852600ff73a2162ab1693e63e"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "missing dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "wrong dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "sync marker",
+        "H10 physical stream marker and lock"
+      ],
+      [
+        "native-sync device",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "native-sync locked",
+        "H10 owner lock during native completion"
+      ],
+      [
+        "completion-marker failed",
+        "H10 live gate failure marker"
+      ],
+      [
+        "competitor-acquired healthy",
+        "H10 quarantine before release"
+      ],
+      [
+        "release before quarantine",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "same peer thread",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "incorrect returned batch",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "changed cleanup order",
+        "H10 ordered exception inventory"
+      ],
+      [
+        "incorrect owner revision",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "wrong poison",
+        "H10 retained first poison"
+      ],
+      [
+        "physical target redirection",
+        "H10 two-device completion under authentic owner exclusion"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h10-operation-clean",
+    "tag": "h10-per-operation-clean",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1623715,
+    "birth": "125043927",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h10-operation-clean/h10-per-operation-clean.json",
+      "bytes": 24214,
+      "sha256": "0ef6124be0bf958d3ae8307bb69f01925ea4ac621ec0ce4e6bf3ec31598f21df"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "missing dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "wrong dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "sync marker",
+        "H10 physical stream marker and lock"
+      ],
+      [
+        "native-sync device",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "native-sync locked",
+        "H10 owner lock during native completion"
+      ],
+      [
+        "completion-marker failed",
+        "H10 live gate failure marker"
+      ],
+      [
+        "competitor-acquired healthy",
+        "H10 quarantine before release"
+      ],
+      [
+        "release before quarantine",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "same peer thread",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "incorrect returned batch",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "changed cleanup order",
+        "H10 ordered exception inventory"
+      ],
+      [
+        "incorrect owner revision",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "wrong poison",
+        "H10 retained first poison"
+      ],
+      [
+        "physical target redirection",
+        "H10 two-device completion under authentic owner exclusion"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h10-operation-body",
+    "tag": "h10-flat-operation-body",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1623763,
+    "birth": "125044208",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h10-operation-body/h10-flat-operation-body.json",
+      "bytes": 23468,
+      "sha256": "71763b894390bcf0d7192c68aafb8cfe505d83946f2840018938ecf72a7ca4bb"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "missing dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "wrong dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "sync marker",
+        "H10 physical stream marker and lock"
+      ],
+      [
+        "native-sync device",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "native-sync locked",
+        "H10 owner lock during native completion"
+      ],
+      [
+        "completion-marker failed",
+        "H10 live gate failure marker"
+      ],
+      [
+        "competitor-acquired healthy",
+        "H10 quarantine before release"
+      ],
+      [
+        "release before quarantine",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "same peer thread",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "incorrect returned batch",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "changed cleanup order",
+        "H10 ordered exception inventory"
+      ],
+      [
+        "incorrect owner revision",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "wrong poison",
+        "H10 retained first poison"
+      ],
+      [
+        "physical target redirection",
+        "H10 two-device completion under authentic owner exclusion"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h10-operation-body",
+    "tag": "h10-per-operation-body",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1623816,
+    "birth": "125044489",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h10-operation-body/h10-per-operation-body.json",
+      "bytes": 23466,
+      "sha256": "ce5f1c994cdcac733db83bf1cad3a9cfc1b63539f4bdbab87c523c40a40c2a08"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "missing dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "wrong dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "sync marker",
+        "H10 physical stream marker and lock"
+      ],
+      [
+        "native-sync device",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "native-sync locked",
+        "H10 owner lock during native completion"
+      ],
+      [
+        "completion-marker failed",
+        "H10 live gate failure marker"
+      ],
+      [
+        "competitor-acquired healthy",
+        "H10 quarantine before release"
+      ],
+      [
+        "release before quarantine",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "same peer thread",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "incorrect returned batch",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "changed cleanup order",
+        "H10 ordered exception inventory"
+      ],
+      [
+        "incorrect owner revision",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "wrong poison",
+        "H10 retained first poison"
+      ],
+      [
+        "physical target redirection",
+        "H10 two-device completion under authentic owner exclusion"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h10-operation-same",
+    "tag": "h10-flat-operation-same",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1623953,
+    "birth": "125044781",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h10-operation-same/h10-flat-operation-same.json",
+      "bytes": 23395,
+      "sha256": "1052b2033b2b867c93bd70859c353dc9a656c6334794a0877d025c905857a15d"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "missing dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "wrong dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "sync marker",
+        "H10 physical stream marker and lock"
+      ],
+      [
+        "native-sync device",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "native-sync locked",
+        "H10 owner lock during native completion"
+      ],
+      [
+        "completion-marker failed",
+        "H10 live gate failure marker"
+      ],
+      [
+        "competitor-acquired healthy",
+        "H10 quarantine before release"
+      ],
+      [
+        "release before quarantine",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "same peer thread",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "incorrect returned batch",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "changed cleanup order",
+        "H10 ordered exception inventory"
+      ],
+      [
+        "incorrect owner revision",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "wrong poison",
+        "H10 retained first poison"
+      ]
+    ]
+  },
+  {
+    "group": "fault-h10-operation-same",
+    "tag": "h10-per-operation-same",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1624016,
+    "birth": "125045066",
+    "body": {
+      "path": "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/calibration-01/fault-h10-operation-same/h10-per-operation-same.json",
+      "bytes": 23393,
+      "sha256": "2bb57bf62fb548c6e951c1d0edc2f1d3fdb69a9083ddfa2b9c63be52835ab858"
+    },
+    "accepted": true,
+    "refusals": [
+      [
+        "unbound runtime build",
+        "fresh child actual torch version"
+      ],
+      [
+        "wrong parent process",
+        "injected CUDA binding"
+      ],
+      [
+        "missing origin",
+        "fresh child actual runtime and fixture imports"
+      ],
+      [
+        "one device",
+        "injected CUDA binding"
+      ],
+      [
+        "unbounded lifetime",
+        "injected child lifetime"
+      ],
+      [
+        "missing dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "wrong dispatch",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "sync marker",
+        "H10 physical stream marker and lock"
+      ],
+      [
+        "native-sync device",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "native-sync locked",
+        "H10 owner lock during native completion"
+      ],
+      [
+        "completion-marker failed",
+        "H10 live gate failure marker"
+      ],
+      [
+        "competitor-acquired healthy",
+        "H10 quarantine before release"
+      ],
+      [
+        "release before quarantine",
+        "H10 exact public operation dispatches and completion boundary"
+      ],
+      [
+        "same peer thread",
+        "H10 two-device completion under authentic owner exclusion"
+      ],
+      [
+        "incorrect returned batch",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "changed cleanup order",
+        "H10 ordered exception inventory"
+      ],
+      [
+        "incorrect owner revision",
+        "H10 owner exclusion and no publication"
+      ],
+      [
+        "wrong poison",
+        "H10 retained first poison"
+      ]
+    ]
+  }
+]

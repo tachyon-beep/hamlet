@@ -1,0 +1,434 @@
+{
+  "family": "per",
+  "route": "local",
+  "scenario": "clean",
+  "events": [
+    {
+      "event": "dispatch",
+      "ns": 1249944820901968,
+      "thread": 1606075,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821019979,
+      "thread": 1606075,
+      "op": "aten.detach.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821171733,
+      "thread": 1606075,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821253807,
+      "thread": 1606075,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821274636,
+      "thread": 1606075,
+      "op": "aten.detach.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821313258,
+      "thread": 1606075,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821346911,
+      "thread": 1606075,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821366478,
+      "thread": 1606075,
+      "op": "aten.detach.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821399179,
+      "thread": 1606075,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821429546,
+      "thread": 1606075,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821445446,
+      "thread": 1606075,
+      "op": "aten.detach.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821475502,
+      "thread": 1606075,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821504116,
+      "thread": 1606075,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821522240,
+      "thread": 1606075,
+      "op": "aten.detach.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821551755,
+      "thread": 1606075,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821580238,
+      "thread": 1606075,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821595036,
+      "thread": 1606075,
+      "op": "aten.detach.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821623690,
+      "thread": 1606075,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821651462,
+      "thread": 1606075,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821665598,
+      "thread": 1606075,
+      "op": "aten.detach.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821694903,
+      "thread": 1606075,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821722324,
+      "thread": 1606075,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821737523,
+      "thread": 1606075,
+      "op": "aten.detach.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821769713,
+      "thread": 1606075,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821801142,
+      "thread": 1606075,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821815749,
+      "thread": 1606075,
+      "op": "aten.detach.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821844954,
+      "thread": 1606075,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821873007,
+      "thread": 1606075,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        1
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821887704,
+      "thread": 1606075,
+      "op": "aten.detach.default",
+      "devices": [
+        1
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821947977,
+      "thread": 1606075,
+      "op": "aten._to_copy.default",
+      "devices": [
+        1
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821977983,
+      "thread": 1606075,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944821992631,
+      "thread": 1606075,
+      "op": "aten.detach.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944822028298,
+      "thread": 1606075,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944822056881,
+      "thread": 1606075,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944822075777,
+      "thread": 1606075,
+      "op": "aten.detach.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944822108267,
+      "thread": 1606075,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944822136120,
+      "thread": 1606075,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944822150637,
+      "thread": 1606075,
+      "op": "aten.detach.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1249944822177397,
+      "thread": 1606075,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "competitor-enter",
+      "ns": 1249944822495924,
+      "thread": 1606076
+    },
+    {
+      "event": "sync",
+      "ns": 1249944822536530,
+      "thread": 1606075,
+      "device": 0,
+      "marker": true,
+      "locked": true
+    },
+    {
+      "event": "sync",
+      "ns": 1249944822555696,
+      "thread": 1606075,
+      "device": 1,
+      "marker": true,
+      "locked": true
+    },
+    {
+      "event": "completion-marker",
+      "ns": 1249944822573369,
+      "thread": 1606075,
+      "failed": true,
+      "locked": true
+    },
+    {
+      "event": "quarantined",
+      "ns": 1249944822576735,
+      "thread": 1606075,
+      "healthy": false
+    },
+    {
+      "event": "competitor-acquired",
+      "ns": 1249944822663217,
+      "thread": 1606076,
+      "healthy": false
+    }
+  ],
+  "exceptions": [
+    "first cleanup following physical completion",
+    "second cleanup following physical completion"
+  ],
+  "retained": [
+    [
+      1.0,
+      2.0
+    ],
+    [
+      3.0,
+      4.0
+    ],
+    [
+      5.0,
+      6.0
+    ],
+    [
+      7.0,
+      8.0
+    ]
+  ],
+  "revision": [
+    1,
+    2
+  ],
+  "poison": "first cleanup following physical completion",
+  "refusal": "Replay owner is quarantined after uncertain publication",
+  "physical": [
+    "GPU-6198007d-505f-920d-088c-957818fc0988",
+    "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "pid": 1606060,
+  "birth": "124994320",
+  "start_ns": 1249944432767815,
+  "end_ns": 1249944822956577
+}

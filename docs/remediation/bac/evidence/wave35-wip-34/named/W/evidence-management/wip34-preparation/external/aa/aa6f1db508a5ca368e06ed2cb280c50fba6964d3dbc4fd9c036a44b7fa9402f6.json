@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-27T21:12:10.453397Z",
+  "attempt_id": "fault-fault-h9-per-poison-01",
+  "kind": "attempt-start",
+  "retention": "Preserve all observed and refused attempts.",
+  "schema": "bac-hardware-v1",
+  "source_freeze": {
+    "bytes": 847,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-per-poison-01/freeze.json",
+    "sha256": "bbaa5f912c4721940c6c33eab96c070213a5d45e09855fd91601488a93b0338c"
+  },
+  "source_witness": {
+    "bytes": 439535,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-per-poison-01/source-0001.json",
+    "sha256": "3bf1442780c201298b147d4c81bf642083b3ad1343ec776cdb39b93ca4ebdf79"
+  },
+  "spec": {
+    "bytes": 15009,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-per-poison-01/spec.json",
+    "sha256": "547b85992076f85e0dcc5614e243316c062eff214f4027f3a4b4640564484fc4"
+  }
+}

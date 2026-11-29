@@ -1,0 +1,56 @@
+{
+  "authority": {
+    "bytes": 2853,
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-dedicated-schedule-6cb0hl59/schedule.json",
+    "sha256": "1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02"
+  },
+  "cpu_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "cuda_runtime": "13.0",
+  "devices": [
+    {
+      "gpu_uuid": "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "isolation": "physical-exclusive",
+      "logical_index": 0,
+      "mig_uuid": null,
+      "model": "NVIDIA GeForce RTX 4060 Ti",
+      "physical_parent_uuid": "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "vram_bytes": 16724393984
+    },
+    {
+      "gpu_uuid": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+      "isolation": "physical-exclusive",
+      "logical_index": 1,
+      "mig_uuid": null,
+      "model": "NVIDIA GeForce RTX 4060 Ti",
+      "physical_parent_uuid": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+      "vram_bytes": 16724393984
+    }
+  ],
+  "driver": "595.99.02",
+  "nvidia_smi_version": "NVIDIA-SMI version  : 595.99.02\nNVML version        : 595.99\nDRIVER version      : 595.99.02\nCUDA Version        : 13.2\n",
+  "producer_pid": 1645572,
+  "role_ids": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "torch_build": "2.11.0+cu130"
+}

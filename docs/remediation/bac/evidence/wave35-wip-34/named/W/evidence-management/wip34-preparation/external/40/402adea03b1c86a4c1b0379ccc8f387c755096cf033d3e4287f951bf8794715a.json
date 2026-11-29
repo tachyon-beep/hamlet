@@ -1,0 +1,62 @@
+{
+  "outer_lock_at_runner_return": {
+    "parent_pid": 1610194,
+    "parent_argv": [
+      "flock",
+      "-x",
+      "/tmp/hamlet-bac-nyx-gpu-schedule.lock",
+      "taskset",
+      "-c",
+      "0-7",
+      "python3",
+      "runs/pw04-step1/nyx-formal-async-repair-aW8Kz8nS/execute.py",
+      "async-repair-02",
+      "cuda-async-completion"
+    ],
+    "kernel_lock_lines": [
+      "7: FLOCK  ADVISORY  WRITE 1610194 00:2b:16266090 0 EOF",
+      "7: -> FLOCK  ADVISORY  WRITE 1610887 00:2b:16266090 0 EOF",
+      "7:  -> FLOCK  ADVISORY  WRITE 1611929 00:2b:16266090 0 EOF",
+      "7:   -> FLOCK  ADVISORY  WRITE 1612210 00:2b:16266090 0 EOF"
+    ]
+  },
+  "duty": "cuda-async-completion",
+  "status": "producer complete; independent P4 required",
+  "candidate": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/candidate.json",
+    "bytes": 775044,
+    "sha256": "a30e1806083df46685ed435d091d728afd1cf5decfaa3f9fef292fa56f64b41e"
+  },
+  "grant": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/grant.json",
+    "bytes": 442020,
+    "sha256": "e02be5849059decd1bb94fd414d650115a2e7d5ed9bdefb624c68497b184f75f"
+  },
+  "allocation": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/allocation.json",
+    "bytes": 1185,
+    "sha256": "144ddbe40c486f568c43bb55a52f4625bb48288e5fe78278a0bf0dd22ca1407e"
+  },
+  "spec": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/capture-async-repair-02/spec.json",
+    "bytes": 31636,
+    "sha256": "f901cba7f0080799fb28be0af9cc7c841495386a5a1002ce45fb567279c1ca55"
+  },
+  "custody": {
+    "bytes": 5926,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/controller-async-repair-02/capture-custody.json",
+    "sha256": "568cda068e573221e43519168fdef0311279d75b57046227144b0258349b6670"
+  },
+  "job_id": "cuda-async",
+  "tree": "cf88548782abd93ad28b7340d97fc49005ddc6f7",
+  "result": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/result.json",
+    "bytes": 197346,
+    "sha256": "3f742ea86f0090789d680ddcfce10028d8c0ece509157c325e8f92b6c5374748"
+  },
+  "seal": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/seal.json",
+    "bytes": 564649,
+    "sha256": "60c29c58263ae10a35b9bd99554b918fc550ab3e9914ff23f303804aa0de9c12"
+  }
+}

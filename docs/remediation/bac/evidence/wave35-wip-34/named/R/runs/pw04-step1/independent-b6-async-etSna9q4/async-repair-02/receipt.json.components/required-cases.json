@@ -1,0 +1,378 @@
+{
+  "cases": [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-serialize-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-serialize-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-prepare-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-serialize-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-nested-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-prepare-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-serialize-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-nested-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-prepare-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-prepare-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-0]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-1]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-0]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-1]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_empty_cpu_completion"
+  ],
+  "contract": {
+    "bytes": 4313,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/required-cases.json",
+    "sha256": "fc93c41e4cd9cb3ae09b5a85b7a8edf9a5a957a5f1a5e162343759696baf02be"
+  },
+  "dependencies": [
+    {
+      "bytes": 36271,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/source/tools/bac_hardware/bac_hardware_protocol_v1.py",
+      "sha256": "3d92638cd7fde0af2852d508b9ed7952d38430d4d9c013b7c102f0b8225f5ad7"
+    }
+  ],
+  "end": "2026-11-27T21:00:07.695712Z",
+  "evidence": [
+    {
+      "bytes": 1781,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-72a34f581af58d23608e96c0b6594ecde3abcefe2aa760dc9b61873b9de23511-evidence.json",
+      "sha256": "e886d43f46c8704562687858bc8406661a363d91970ec63e880180b69020bebd"
+    },
+    {
+      "bytes": 1782,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-b903ee6ccb4bf38ff408d78553a939fb1eec60a4fdbb17eb64889ffa709e61c5-evidence.json",
+      "sha256": "5c505dda4f2c17508ba4741a898053c0107201624da8bf4c7dff5cd20fb562cf"
+    },
+    {
+      "bytes": 1784,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-7ffdfd1f3cd4ee66a79e992d698fa9b5d0b9271eeaee6f33c455a607172f2236-evidence.json",
+      "sha256": "b5fb6259e77dfe27e89ad7f3c42e2062d0b0caba94eff066f6cb183f8761ac57"
+    },
+    {
+      "bytes": 1788,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-2b86ec0dd3d13f4a6f566c0259b5693b52211d2b2e248aa4e6248c50d9ff444f-evidence.json",
+      "sha256": "ef35ab6b69406e3c3877ef7fff806662c5317bb262d6b25d7c5061f94770c10f"
+    },
+    {
+      "bytes": 1780,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-34eec91f35ae3db14644b25ab9001325d4535ad8c9bc5bb02397f1af4377b2c1-evidence.json",
+      "sha256": "a9af2c9e78598dcb66ffb11a57cebeb8bace9e9f651e8fe6a80c04012122cb9a"
+    },
+    {
+      "bytes": 1781,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-46d7e0885f6b28a634a1ff26bf6c000255f9cafe22e6bf64e0a0ced69c99cbd0-evidence.json",
+      "sha256": "cf033bce6449b7ff98b3761279692d7e11bae1dc920a7f5a33698441eb7c54d6"
+    },
+    {
+      "bytes": 1783,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-640853203467c5a263ef06beb70c5d70dbfdd9694b34beb5703dde20497bac58-evidence.json",
+      "sha256": "db099088115f5a28f97b81e48f8483c9690244062529235d99bf6ea0a14f123d"
+    },
+    {
+      "bytes": 1787,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-48b2cc1aa1dbfdb6b6d1a48edaf4bb42f1747662918de4227c56e03aed75fb27-evidence.json",
+      "sha256": "cc9cf153f7c9f7a97a176ae78e72f09f3dd8d0f35f72433e234ba13f1a6d3b22"
+    },
+    {
+      "bytes": 1785,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-525d7c97bbeb9dd28e02736a7d16bb502adc012329e0bfa1d285a855e194d03e-evidence.json",
+      "sha256": "44362058c347e64d15402810ba3bba2be747456ec0dc88a3e1ec47613c09a9e3"
+    },
+    {
+      "bytes": 1786,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-bf74aec1799daeaf956966aa7832bf1c9d43e70326bc4c8ef2a360611b2f94e7-evidence.json",
+      "sha256": "d12a0b4325a4d8e6b4dbd1cdca171202f8ae294d4381b0a12748bda826697297"
+    },
+    {
+      "bytes": 1788,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-e43927b9f1e3e9a1eb53dfed103e6e7eef5919745f601c223e43963b38db1d16-evidence.json",
+      "sha256": "90a126283c632f72e9ebd735f62e6ec97135f6ae9549202a7df2fd9e0249ac43"
+    },
+    {
+      "bytes": 1792,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-c75fc0d14405887d4d7cae132c1f810e2a3c85f9003040452f63d739b61b57a3-evidence.json",
+      "sha256": "3d78ea85ed8c9b94ae86aba9a3c2de65d012f38e04512f15c8a08ea30e83fded"
+    },
+    {
+      "bytes": 1789,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-d243a503bb4030f24f9287c5baa192295b57fa247665332426f28c7461d2e830-evidence.json",
+      "sha256": "db5932ee9c2422570f34bb5c387afca2e2d51418b51bf678851812720619b535"
+    },
+    {
+      "bytes": 1790,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-360a9a3cd03c629920d510ff91bca331f327eadaf7c3ae50c10eaabf6556735e-evidence.json",
+      "sha256": "6a4f0dc6c2df2b4473efd1b233f653a5af4f5193768b4b5edd2e148961aba4d1"
+    },
+    {
+      "bytes": 1792,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-a1192f3573524f70d5c7d10d207b210245aa923ede97f67cbbb82b7f0fc1363b-evidence.json",
+      "sha256": "06239a659bf4fd69e7091b2cde9d1d16892d29f291ecb8e3a670e73158585e52"
+    },
+    {
+      "bytes": 1796,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-674ff2737195f84decac024b6aa3905e7911cda7c7384dc451d6984e360df453-evidence.json",
+      "sha256": "348e0c782c3909cc04b3207cfeecff6b636faba8858f5dfcc691768a613c82ff"
+    },
+    {
+      "bytes": 1780,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-c4542381663f341cf17cca09033ae6df1022f12ca5b81dcb24f758bef3e81138-evidence.json",
+      "sha256": "2d50884476c5f676c8c893d1342f0665980f093ea13b78aaa0c390e2f16afcd9"
+    },
+    {
+      "bytes": 1779,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-c3711b222a125184ba311feca9fb6b44c1350ccae05b3974a62f529a30b2c1ba-evidence.json",
+      "sha256": "8aa10bb5f35b15aeea12e56debb5fcb611aa4ace75f9cd9103eed08ea550c264"
+    },
+    {
+      "bytes": 1787,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-82fe59c885ad5fa0cda45bdff5f961dd7d02965bb4d99777aa6390d97b87cc0d-evidence.json",
+      "sha256": "eb4d95864c807579b2aa8211aa1d8edfca097a9dd55e0f219546d44f72992832"
+    },
+    {
+      "bytes": 1786,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-d9e6b80613a8cc9e2f0f201c0ceecf6ae0e52dcc4bdb11e1a522f7989fe79bf9-evidence.json",
+      "sha256": "d2997015adceabfd511f93131265e5ba14bb581cf38d376b57ee6695665072fd"
+    },
+    {
+      "bytes": 1779,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-e277e8bc103fac4d8a01c20db02ee34252a694eac1efb317c8ad73dc5ed9dad8-evidence.json",
+      "sha256": "020d448174cb4f5222a7e247d7c15ddab8ee9056c05679a1c829d4c34f3cceff"
+    },
+    {
+      "bytes": 1778,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-014e4544c91189036e4073c728391bd3f5147fa61f777103caf38b46c233665c-evidence.json",
+      "sha256": "eb2ea3fb6ce0ad5926581ea8cb99e3de21328e69d940eccef4c7b3fce85fc14b"
+    },
+    {
+      "bytes": 1786,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-dfc146358f8ce7dacb53b5e4f709eb9a340569e57fd608f5a7c0f5c26d7e1229-evidence.json",
+      "sha256": "f4cb2b3538eeee5f67be06e8998575331b2e9bcb28dc80ce324ea27751ba3789"
+    },
+    {
+      "bytes": 1785,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-cf8a3fbdc43e9f398d2cac25883ccef95e243144753a33eb3a450d31d5cdfa10-evidence.json",
+      "sha256": "f79dfaaaa9dc6d26035944722ac0cf47095bfee30b8b6e8c7703c9b6285cfc68"
+    },
+    {
+      "bytes": 1768,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-92097d0741ce8b73c02185302cad4edd639c8f153b6ea643d17da77f6f97995b-evidence.json",
+      "sha256": "530f46706fa81d187543e46a64bf1abdd801ed381d9020cc522f305f816ac280"
+    },
+    {
+      "bytes": 1768,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-c0b24fd1d02284b49ca8821dd6da435b0ffcc36a9116fef830735ba50bdfe01f-evidence.json",
+      "sha256": "2bafe177cb6fac7dbac1d5c2ac46f12f157ebc967ac690720f3d6d89239104a4"
+    },
+    {
+      "bytes": 1770,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-32927d7282dd7bc53acdae7ac1cd3fc8f66f86a6c2aa2b21f4ea0f49332b6e2b-evidence.json",
+      "sha256": "0bf758a7871bd0a31a500de4bcb264ab5e4bbbef995eae695c5306b2ea018a11"
+    },
+    {
+      "bytes": 1770,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-111be361db242c61934d9351a032c7bb1a7db147407742565bd1d8530caac0be-evidence.json",
+      "sha256": "4e39afddd7c312941e1ae500d19dce10efaaf348ce345a68df7f50279c89e0b2"
+    },
+    {
+      "bytes": 1764,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-4e536a99a11e4450a39b63dd9abb6ed4e5cc442ddd95e8cd82f14ebc58306f4e-evidence.json",
+      "sha256": "42fa00b31d0a4a15dcbb3933aeae9fc028dc29d21f969284238ecb82ecbd1ff7"
+    }
+  ],
+  "evidence_class": "cpu",
+  "job_id": "cuda-async",
+  "obligation_id": "required-cases",
+  "payloads": [
+    {
+      "bytes": 2705,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-72a34f581af58d23608e96c0b6594ecde3abcefe2aa760dc9b61873b9de23511-payload.json",
+      "sha256": "6b31649e597e1b2a273477152ab97a0448395a0e3e8a9f3374203d434adec768"
+    },
+    {
+      "bytes": 2706,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-b903ee6ccb4bf38ff408d78553a939fb1eec60a4fdbb17eb64889ffa709e61c5-payload.json",
+      "sha256": "6b3970df4b72aac9570d4a774fd0e9953ad2a76df9b8d25f43f6dd9284913834"
+    },
+    {
+      "bytes": 2708,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-7ffdfd1f3cd4ee66a79e992d698fa9b5d0b9271eeaee6f33c455a607172f2236-payload.json",
+      "sha256": "5feb550196792d00103b9b031903d9f906b5804582e423225a56e85fc9ed4f52"
+    },
+    {
+      "bytes": 2712,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-2b86ec0dd3d13f4a6f566c0259b5693b52211d2b2e248aa4e6248c50d9ff444f-payload.json",
+      "sha256": "4caf84a699b5b13cfc4dbb75e4aca19e352dc279c52f8969007563fbc16abbf4"
+    },
+    {
+      "bytes": 2704,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-34eec91f35ae3db14644b25ab9001325d4535ad8c9bc5bb02397f1af4377b2c1-payload.json",
+      "sha256": "788cb4356a621e766a35b3a2d88ade5fc742dad63efbf604b8aefad391426e01"
+    },
+    {
+      "bytes": 2705,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-46d7e0885f6b28a634a1ff26bf6c000255f9cafe22e6bf64e0a0ced69c99cbd0-payload.json",
+      "sha256": "7099f4ed780120c655b65b57da1a1456a6391913aa4f889859779685e8a5d7f7"
+    },
+    {
+      "bytes": 2707,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-640853203467c5a263ef06beb70c5d70dbfdd9694b34beb5703dde20497bac58-payload.json",
+      "sha256": "462e144f69f89a6fc40eef0054fdfbe1e4b9831c6bd02041dc12e868b1fdf4c6"
+    },
+    {
+      "bytes": 2711,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-48b2cc1aa1dbfdb6b6d1a48edaf4bb42f1747662918de4227c56e03aed75fb27-payload.json",
+      "sha256": "5633c1693dada4b20fcde6a429488065da3cf7ddfd410fa3893873cc8d67925e"
+    },
+    {
+      "bytes": 2709,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-525d7c97bbeb9dd28e02736a7d16bb502adc012329e0bfa1d285a855e194d03e-payload.json",
+      "sha256": "c276261db366f4f0248fc9d96859127b43209f891f36f52b806a2ac424d0b662"
+    },
+    {
+      "bytes": 2710,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-bf74aec1799daeaf956966aa7832bf1c9d43e70326bc4c8ef2a360611b2f94e7-payload.json",
+      "sha256": "7a6b852303e584587ce6a3eda7b30c24304fae11e67ec2d2c4b762bd9e6ebdf3"
+    },
+    {
+      "bytes": 2712,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-e43927b9f1e3e9a1eb53dfed103e6e7eef5919745f601c223e43963b38db1d16-payload.json",
+      "sha256": "f4199b4d91398f9b1764d7bfacaef651dd75278148a3c7cd569479444a18d2db"
+    },
+    {
+      "bytes": 2716,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-c75fc0d14405887d4d7cae132c1f810e2a3c85f9003040452f63d739b61b57a3-payload.json",
+      "sha256": "48f94ead4b41aa7328e41ba81287b8b87313e8cb6c51722bcb7af855817e198f"
+    },
+    {
+      "bytes": 2713,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-d243a503bb4030f24f9287c5baa192295b57fa247665332426f28c7461d2e830-payload.json",
+      "sha256": "b0a2c7dc5ab5c19ab0f5b53e5e4e9cc5ef78ac8cb905a6b8e17e71bdbdac961c"
+    },
+    {
+      "bytes": 2714,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-360a9a3cd03c629920d510ff91bca331f327eadaf7c3ae50c10eaabf6556735e-payload.json",
+      "sha256": "30d9a052fef7a867ad1eca48e92ff78f94e1550d463edeee7f559e232fc3e103"
+    },
+    {
+      "bytes": 2716,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-a1192f3573524f70d5c7d10d207b210245aa923ede97f67cbbb82b7f0fc1363b-payload.json",
+      "sha256": "5b7a84f204b4c145e3a8ed03f5c68b4f8ca540058deb99c02c3d5cd28e87ecf0"
+    },
+    {
+      "bytes": 2720,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-674ff2737195f84decac024b6aa3905e7911cda7c7384dc451d6984e360df453-payload.json",
+      "sha256": "feec56344849683206b213ff7780b7c6be566ce0ef2e3fbf73cdfba0b060ba08"
+    },
+    {
+      "bytes": 2704,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-c4542381663f341cf17cca09033ae6df1022f12ca5b81dcb24f758bef3e81138-payload.json",
+      "sha256": "235353faa09ef76e38672dac2dc2b9960a7c5af2a3dcb86fdee03a8cf32c26aa"
+    },
+    {
+      "bytes": 2703,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-c3711b222a125184ba311feca9fb6b44c1350ccae05b3974a62f529a30b2c1ba-payload.json",
+      "sha256": "37f3572dc12985e7d25d23abfaec83e7ecb45fdbd7454be99178a74648ab4095"
+    },
+    {
+      "bytes": 2711,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-82fe59c885ad5fa0cda45bdff5f961dd7d02965bb4d99777aa6390d97b87cc0d-payload.json",
+      "sha256": "e09ae391712c24ab1fc21c88f4000f694a8502220d4ae281b3451cf771951379"
+    },
+    {
+      "bytes": 2710,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-d9e6b80613a8cc9e2f0f201c0ceecf6ae0e52dcc4bdb11e1a522f7989fe79bf9-payload.json",
+      "sha256": "5dfbaf2d3e0c0c1a89f92506c51fdc8c3f76ce2e2ece65885d30a3658a1c99c3"
+    },
+    {
+      "bytes": 2703,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-e277e8bc103fac4d8a01c20db02ee34252a694eac1efb317c8ad73dc5ed9dad8-payload.json",
+      "sha256": "b26765b108c685ed05431ab9bf5f430eb8a6b2796b444e735ce4fcf4a387cf06"
+    },
+    {
+      "bytes": 2702,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-014e4544c91189036e4073c728391bd3f5147fa61f777103caf38b46c233665c-payload.json",
+      "sha256": "d3317fff9b1a1d72b8cfd49f72ad3f815c9d018296d68ca898e0066d08e6d6ed"
+    },
+    {
+      "bytes": 2710,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-dfc146358f8ce7dacb53b5e4f709eb9a340569e57fd608f5a7c0f5c26d7e1229-payload.json",
+      "sha256": "82b47ca5b31c90850b63275c9e9b9d49b748be3f780503b6465327d0db87463a"
+    },
+    {
+      "bytes": 2709,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-cf8a3fbdc43e9f398d2cac25883ccef95e243144753a33eb3a450d31d5cdfa10-payload.json",
+      "sha256": "c8e00acc5a224e980532461a8e5da2fd705273eb90ad94c696ddc2bc0427c49c"
+    },
+    {
+      "bytes": 2692,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-92097d0741ce8b73c02185302cad4edd639c8f153b6ea643d17da77f6f97995b-payload.json",
+      "sha256": "1adc326c5aba60ba344809a51294f6f2812be9f8312b40a71ca0bb969e2114cf"
+    },
+    {
+      "bytes": 2692,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-c0b24fd1d02284b49ca8821dd6da435b0ffcc36a9116fef830735ba50bdfe01f-payload.json",
+      "sha256": "93bbcb2ea39b33be7a941e01710580f284d0076da171725ef4b5d124a92c746f"
+    },
+    {
+      "bytes": 2694,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-32927d7282dd7bc53acdae7ac1cd3fc8f66f86a6c2aa2b21f4ea0f49332b6e2b-payload.json",
+      "sha256": "0ddb1b81a7d8bd8682debe21c4075dc83e77a8e7cca562b7c5ddac5b24a997fd"
+    },
+    {
+      "bytes": 2694,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-111be361db242c61934d9351a032c7bb1a7db147407742565bd1d8530caac0be-payload.json",
+      "sha256": "76c15f0ca4175432b6e42823d9969d7b509501f6fecd6a74e832050e10786477"
+    },
+    {
+      "bytes": 2688,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/common-4e536a99a11e4450a39b63dd9abb6ed4e5cc442ddd95e8cd82f14ebc58306f4e-payload.json",
+      "sha256": "ededac2f338357565edd5aee8333a05d632c5840e2744fddf186c8f71181c936"
+    }
+  ],
+  "producer_processes": [
+    {
+      "bytes": 12842,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/process-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-start.json",
+      "sha256": "861ac4f1d0ba87472ca3654873daebfd2cd1711cf790377e31cf6908cf38f8ca"
+    }
+  ],
+  "reasons": [],
+  "related_attempts": [],
+  "schema": "bac-hardware-case-validator-receipt-v1",
+  "spec": {
+    "bytes": 31636,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/capture-async-repair-02/spec.json",
+    "sha256": "f901cba7f0080799fb28be0af9cc7c841495386a5a1002ce45fb567279c1ca55"
+  },
+  "start": "2026-11-27T21:00:02.212391Z",
+  "validation_process": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 2,
+    "ppid": 1,
+    "start_identity": "125013944"
+  },
+  "validator": {
+    "bytes": 195288,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "sha256": "228057aafbfc0c4e0f523fa964e80e41556840c887eb2af1ed1f04b5873d9fdb"
+  },
+  "validator_id": "p4-common-v1",
+  "verdict": "satisfied",
+  "witness_schema": {
+    "bytes": 53,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/common-schema.json",
+    "sha256": "4042e54c5c8d0e3730564d2aa5863ae9c74576146e87f0efbd721250bdc962d5"
+  }
+}

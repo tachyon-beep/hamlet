@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-27T20:45:48.397404Z",
+  "attempt_id": "fresh-flat-cpu-03",
+  "kind": "attempt-start",
+  "retention": "Preserve all observed and refused attempts.",
+  "schema": "bac-hardware-v1",
+  "source_freeze": {
+    "bytes": 836,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-flat-cpu-03/freeze.json",
+    "sha256": "f1fb4bc76d57cdc57c6335a001366144bcec2ebe5f9837ec6a857cce404b6df4"
+  },
+  "source_witness": {
+    "bytes": 436395,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/source-0001.json",
+    "sha256": "d8f0ef9a2281203ddcf2cebec10757b091a0200e0b3148182a586c4244eaa612"
+  },
+  "spec": {
+    "bytes": 14481,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-flat-cpu-03/spec.json",
+    "sha256": "b67c296badb75cf7daf5b6fee0370b0f31b44de4faf227b0aa2bb098d97c1a45"
+  }
+}

@@ -1,0 +1,230 @@
+{
+  "observation": {
+    "birth": "125016084",
+    "case": [
+      "sequence",
+      "serialize",
+      "single"
+    ],
+    "details": {
+      "completions": [
+        {
+          "after": 1250166894834233,
+          "before": 1250166828609092,
+          "complete": true,
+          "covered_dispatch": 23,
+          "dispatch_event_complete": true,
+          "enqueued": 1250166828539963,
+          "had_replay_tensor": true,
+          "index": 0,
+          "marker_stream": 1221226864,
+          "pending": true,
+          "pending_at_sync": true,
+          "phase": "leaf",
+          "producer_stream": 0,
+          "value": [
+            7.0
+          ]
+        }
+      ],
+      "events": [
+        [
+          "clear_at_lock",
+          1250166828597380
+        ],
+        [
+          "before_sync",
+          1250166828608571
+        ],
+        [
+          "after_sync",
+          1250166894834854
+        ],
+        [
+          "clear_body",
+          1250166894949008
+        ],
+        [
+          "cleared",
+          1250166894976560
+        ]
+      ],
+      "intervals": {
+        "leaf": [
+          1250166827659654,
+          1250166894921657
+        ]
+      },
+      "operations": [
+        [
+          "aten.detach.default",
+          0,
+          1250166827820254
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166827826867
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250166827877291
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166827916976
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166827922366
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250166827960557
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166827985925
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166827990012
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250166828022654
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166828049123
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166828053071
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250166828076735
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166828097434
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166828101301
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250166828122350
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166828141516
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166828145223
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250166828166573
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166828184336
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166828187823
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250166828207420
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166828228559
+        ],
+        [
+          "aten.detach.default",
+          0,
+          1250166828232276
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250166828253606
+        ]
+      ],
+      "remaining": 0,
+      "serialized": {
+        "action_dim": 2,
+        "capacity": 4,
+        "episodes": [],
+        "format_version": 6,
+        "historical_archives": [],
+        "legality_mode": "captured",
+        "next_episode_id": 1,
+        "next_transition_id": 4,
+        "num_transitions": 0,
+        "replay_kind": "sequential",
+        "replay_options": {
+          "priority_reduction": "max_abs",
+          "retention_mode": "whole_episode",
+          "sampling_mode": "successive_without_replacement",
+          "sequence_mode": "fixed_full",
+          "sequence_objective": "window_mean",
+          "uniform_sequence_adapter": "legacy_episode_length_with_replacement"
+        }
+      },
+      "storage_cleared": true
+    },
+    "end_ns": 1250166895092347,
+    "owner": "03ed2a9911a43bcfaec539218c40e7243acf127b48ae7e7410c176b93ee0e33e",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1613156,
+    "schema": "bac-async-owner-v1",
+    "start_ns": 1250166826595159
+  },
+  "report": {
+    "bytes": 591,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-f2939e5e6ee6713d4748a0cdc0002bb90d46f2d9d862463ef2fc0d61b7c27fda.json",
+    "sha256": "4cf748b746d7536487e9241ca957d43efd27209eafd3455cb28013908836891f"
+  },
+  "schema": "bac-async-call-v1",
+  "window": {
+    "case_id": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-serialize-single]",
+    "end_ns": 1250166895251555,
+    "ordinal": 10,
+    "process": {
+      "bytes": 12842,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/process-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-start.json",
+      "sha256": "861ac4f1d0ba87472ca3654873daebfd2cd1711cf790377e31cf6908cf38f8ca"
+    },
+    "start_ns": 1250166826503668
+  }
+}

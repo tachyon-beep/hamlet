@@ -1,0 +1,238 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-B",
+    "-c",
+    "import os; os.sched_setaffinity(0,{0, 1, 2, 3}); assert os.sched_getaffinity(0)=={0, 1, 2, 3}; print((\"BAC_JOB_AFFINITY\",os.getpid(),sorted(os.sched_getaffinity(0))),flush=True); import random,sys,numpy,torch,pytest; random.seed(0); numpy.random.seed(0); torch.random.default_generator.manual_seed(0); torch.cuda.manual_seed_all(0); torch.set_num_interop_threads(1); raise SystemExit(pytest.main(sys.argv[1:]))",
+    "-c",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/pyproject.toml",
+    "--rootdir",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "bac_hardware_identity_v1",
+    "-q",
+    "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-sequence]",
+    "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-sequence-per]",
+    "--bac-identity-policy",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/policy.json",
+    "--bac-identity-policy-sha256",
+    "2ca69f3dab83c0843d23bb74e3fee16013b71cfb421198f25bf6d308b3eefc90"
+  ],
+  "budget": {
+    "cpu_slots": 12,
+    "ram_bytes": 6442450944,
+    "scratch_bytes": 536870912,
+    "scratch_inodes": 4096
+  },
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source",
+  "devices": [
+    {
+      "gpu_uuid": "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "isolation": "physical-exclusive",
+      "logical_index": 0,
+      "mapping_provenance": {
+        "bytes": 1321,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/measured-environment.json",
+        "sha256": "60f1f61c0857296769f77be6151e98ab7af0e15ad7e4c9b7a65c585975bbf79c"
+      },
+      "mig_uuid": null,
+      "model": "NVIDIA GeForce RTX 4060 Ti",
+      "physical_parent_uuid": "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "vram_bytes": 16724393984
+    },
+    {
+      "gpu_uuid": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+      "isolation": "physical-exclusive",
+      "logical_index": 1,
+      "mapping_provenance": {
+        "bytes": 1321,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/measured-environment.json",
+        "sha256": "60f1f61c0857296769f77be6151e98ab7af0e15ad7e4c9b7a65c585975bbf79c"
+      },
+      "mig_uuid": null,
+      "model": "NVIDIA GeForce RTX 4060 Ti",
+      "physical_parent_uuid": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+      "vram_bytes": 16724393984
+    }
+  ],
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+    "GIT_CONFIG_COUNT": "2",
+    "GIT_CONFIG_KEY_0": "index.threads",
+    "GIT_CONFIG_KEY_1": "core.preloadIndex",
+    "GIT_CONFIG_VALUE_0": "1",
+    "GIT_CONFIG_VALUE_1": "false",
+    "LC_ALL": "C",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OMP_THREAD_LIMIT": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/usr/bin:/bin",
+    "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+    "PYTHONHASHSEED": "0",
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/src",
+    "PYTORCH_NVML_BASED_CUDA_CHECK": "1",
+    "TMPDIR": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/scratch/indexed-rng-dual-recurrent-01/rng-dual-recurrent",
+    "TORCHINDUCTOR_CACHE_DIR": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/scratch/indexed-rng-dual-recurrent-01/rng-dual-recurrent/torchinductor_john"
+  },
+  "id": "rng-dual-recurrent",
+  "interpreter": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+  "obligations": [
+    {
+      "contract": {
+        "bytes": 2225,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/process-custody.json",
+        "sha256": "7c3de8f41c90d623438fc580af8a094aea78be7cc3120f7417313c18761cba65"
+      },
+      "evidence_class": "cpu",
+      "id": "process-custody",
+      "kind": "process-custody",
+      "minimum_devices": 0,
+      "required_cases": [
+        "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-sequence]",
+        "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-sequence-per]"
+      ],
+      "validator": {
+        "bytes": 222783,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+        "sha256": "e462b042c0d056c67a033f752dc39a74221768c3faa296ec85ab95aa3e5b2c1a"
+      }
+    },
+    {
+      "contract": {
+        "bytes": 2224,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/required-cases.json",
+        "sha256": "d60aef2f07afd55ca7589f201d730b2a5abbc6c653640008d16558c6db512482"
+      },
+      "evidence_class": "cpu",
+      "id": "required-cases",
+      "kind": "required-cases",
+      "minimum_devices": 0,
+      "required_cases": [
+        "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-sequence]",
+        "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-sequence-per]"
+      ],
+      "validator": {
+        "bytes": 222783,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+        "sha256": "e462b042c0d056c67a033f752dc39a74221768c3faa296ec85ab95aa3e5b2c1a"
+      }
+    },
+    {
+      "contract": {
+        "bytes": 2223,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/source-freeze.json",
+        "sha256": "730d6ebbf5719b31622885b1279a05636e3cc593f66dec65ad07ec83b4db19ee"
+      },
+      "evidence_class": "cpu",
+      "id": "source-freeze",
+      "kind": "source-freeze",
+      "minimum_devices": 0,
+      "required_cases": [
+        "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-sequence]",
+        "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-sequence-per]"
+      ],
+      "validator": {
+        "bytes": 222783,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+        "sha256": "e462b042c0d056c67a033f752dc39a74221768c3faa296ec85ab95aa3e5b2c1a"
+      }
+    },
+    {
+      "contract": {
+        "bytes": 2243,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/switch/case-contract.json",
+        "sha256": "64ab1687d2752ec8bb242facd94aa6bab121a1b59f4fb3a97dfce99f918f777f"
+      },
+      "evidence_class": "real-cuda",
+      "id": "cuda-nondefault-rng",
+      "kind": "cuda-nondefault-rng",
+      "minimum_devices": 2,
+      "required_cases": [
+        "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-sequence]",
+        "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-sequence-per]"
+      ],
+      "validator": {
+        "bytes": 222783,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+        "sha256": "e462b042c0d056c67a033f752dc39a74221768c3faa296ec85ab95aa3e5b2c1a"
+      }
+    }
+  ],
+  "output": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-dual-recurrent-01/rng-dual-recurrent",
+  "prerequisites": [
+    {
+      "bytes": 3709,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/validators.json",
+      "sha256": "0edabafb5cc8bb70f7f43a6b21d7057470c18cb03143ad32fae0d674aed7c18b"
+    }
+  ],
+  "profile": "cuda",
+  "required_collected_ids": [
+    "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-sequence]",
+    "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-sequence-per]"
+  ],
+  "roles": [
+    {
+      "count": 1,
+      "cpu_reservation_basis": "accepted-case-contract",
+      "cpu_reservation_evidence": {
+        "bytes": 439123,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/controller-cpu-bound.json",
+        "sha256": "abb5f9bca9f6b3241961003c8399e84303b2102759c99412bdd6b3a9580ae033"
+      },
+      "cuda_policy": "real-work",
+      "debug": true,
+      "id": "controller",
+      "inter_op": 1,
+      "intra_op": 1,
+      "observer": "work",
+      "peak_cpu_slots": 4,
+      "replacement_limit": 0,
+      "role": "controller",
+      "torch_policy": "work"
+    },
+    {
+      "count": 2,
+      "cpu_reservation_basis": "accepted-case-contract",
+      "cpu_reservation_evidence": {
+        "bytes": 439122,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/rng-child-cpu-bound.json",
+        "sha256": "ef5927388b1eaba5e7fb7c861889ef0bce1f0848db47736e4c8861e57a711f55"
+      },
+      "cuda_policy": "real-work",
+      "debug": true,
+      "id": "rng-child",
+      "inter_op": 1,
+      "intra_op": 1,
+      "observer": "work",
+      "peak_cpu_slots": 4,
+      "replacement_limit": 0,
+      "role": "work-child",
+      "torch_policy": "work"
+    }
+  ],
+  "scratch": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/scratch/indexed-rng-dual-recurrent-01/rng-dual-recurrent",
+  "seed": {
+    "cuda": [
+      0,
+      0
+    ],
+    "numpy": 0,
+    "policy": "explicit",
+    "python": 0,
+    "torch": 0
+  },
+  "serialization_domains": [
+    "nyx-bac-dual-physical"
+  ],
+  "termination_grace_seconds": 5,
+  "timeout_seconds": 300,
+  "timing": "ordinary",
+  "timing_contract": [],
+  "xdist_workers": 0
+}

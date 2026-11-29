@@ -1,0 +1,100 @@
+{
+  "observation": {
+    "birth": "125016084",
+    "case": [
+      "full",
+      1
+    ],
+    "details": {
+      "calls": [
+        {
+          "already_completed": false,
+          "done": true,
+          "end": 1250171431743958,
+          "index": 0,
+          "phase": "nested",
+          "start": 1250171405961513
+        },
+        {
+          "already_completed": true,
+          "done": true,
+          "end": 1250171431762603,
+          "index": 0,
+          "phase": "outer",
+          "start": 1250171431756402
+        },
+        {
+          "already_completed": false,
+          "done": true,
+          "end": 1250171655916864,
+          "index": 1,
+          "phase": "outer",
+          "start": 1250171431764527
+        }
+      ],
+      "queues": [
+        {
+          "at": 1250171405912812,
+          "index": 1,
+          "pending": true,
+          "tag": "parent"
+        },
+        {
+          "at": 1250171405959991,
+          "index": 0,
+          "pending": true,
+          "tag": "child"
+        }
+      ],
+      "unrelated_pending": true,
+      "values": [
+        [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ]
+    },
+    "end_ns": 1250171656019987,
+    "owner": "03ed2a9911a43bcfaec539218c40e7243acf127b48ae7e7410c176b93ee0e33e",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1613156,
+    "schema": "bac-async-owner-v1",
+    "start_ns": 1250171405456277
+  },
+  "report": {
+    "bytes": 571,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-6230b641aa950fc0e72bb9758cceafc2ee73d314ae38b69b80f9c1f169164f2d.json",
+    "sha256": "d6b594c8e505f2ed1477b86b2f27cbf435c454539fac913c50e6a1bf23e8029a"
+  },
+  "schema": "bac-async-call-v1",
+  "window": {
+    "case_id": "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-1]",
+    "end_ns": 1250171656158456,
+    "ordinal": 25,
+    "process": {
+      "bytes": 12842,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/process-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-start.json",
+      "sha256": "861ac4f1d0ba87472ca3654873daebfd2cd1711cf790377e31cf6908cf38f8ca"
+    },
+    "start_ns": 1250171405397527
+  }
+}

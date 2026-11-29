@@ -1,0 +1,242 @@
+{
+  "events": [
+    {
+      "event": "dispatch",
+      "ns": 1250250898565350,
+      "thread": 1615995,
+      "op": "aten.randperm.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250898773890,
+      "thread": 1615995,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250898994183,
+      "thread": 1615995,
+      "op": "aten.index.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250899106784,
+      "thread": 1615995,
+      "op": "aten.clone.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250899241707,
+      "thread": 1615995,
+      "op": "aten.index.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250899302410,
+      "thread": 1615995,
+      "op": "aten.clone.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250899367953,
+      "thread": 1615995,
+      "op": "aten.index.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250899419590,
+      "thread": 1615995,
+      "op": "aten.clone.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250899478601,
+      "thread": 1615995,
+      "op": "aten.index.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250899526460,
+      "thread": 1615995,
+      "op": "aten.clone.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250899640965,
+      "thread": 1615995,
+      "op": "aten.index.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250899696419,
+      "thread": 1615995,
+      "op": "aten.clone.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250899857500,
+      "thread": 1615995,
+      "op": "aten.ones.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250899925267,
+      "thread": 1615995,
+      "op": "aten.index.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250899982484,
+      "thread": 1615995,
+      "op": "aten.clone.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250900140350,
+      "thread": 1615995,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0,
+        1
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250904490349,
+      "thread": 1615995,
+      "op": "aten.index.Tensor",
+      "devices": [
+        1
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250250904572843,
+      "thread": 1615995,
+      "op": "aten.clone.default",
+      "devices": [
+        1
+      ]
+    },
+    {
+      "event": "competitor-enter",
+      "ns": 1250250904835906,
+      "thread": 1615998
+    },
+    {
+      "event": "native-sync",
+      "ns": 1250250904900136,
+      "thread": 1615995,
+      "device": 0,
+      "locked": true
+    },
+    {
+      "event": "sync",
+      "ns": 1250250904907831,
+      "thread": 1615995,
+      "device": 0,
+      "marker": true,
+      "locked": true
+    },
+    {
+      "event": "native-sync",
+      "ns": 1250250904922598,
+      "thread": 1615995,
+      "device": 0,
+      "locked": true
+    },
+    {
+      "event": "sync",
+      "ns": 1250250904926385,
+      "thread": 1615995,
+      "device": 1,
+      "marker": true,
+      "locked": true
+    },
+    {
+      "event": "completion-marker",
+      "ns": 1250250904988011,
+      "thread": 1615995,
+      "failed": true,
+      "locked": true
+    },
+    {
+      "event": "quarantined",
+      "ns": 1250250904994333,
+      "thread": 1615995,
+      "healthy": false
+    },
+    {
+      "event": "competitor-acquired",
+      "ns": 1250250905048755,
+      "thread": 1615998,
+      "healthy": false
+    }
+  ],
+  "exceptions": [
+    "RNG operation and device completion failed (2 sub-exceptions)"
+  ],
+  "full_expected": [
+    "competitor-enter",
+    "native-sync",
+    "sync",
+    "native-sync",
+    "sync",
+    "completion-marker",
+    "quarantined",
+    "competitor-acquired"
+  ],
+  "revision": 3,
+  "scope": [
+    "flat",
+    "operation",
+    "clean"
+  ],
+  "assertion": "",
+  "owner_sha256": "02cdab973aacc9b3af7a9a104f9f4179dfdf32e6eacabac92466ecd2a0ba2549"
+}

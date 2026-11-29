@@ -1,0 +1,46 @@
+{
+  "case_id": "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-1]",
+  "kind": "required-cases",
+  "processes": [
+    {
+      "bytes": 31494,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/process-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-end.json",
+      "sha256": "ebd7d315fb754c8d5dad476f9e999a6b21fb449d623a27f17110d3b5c53c2984"
+    },
+    {
+      "bytes": 12842,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/process-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-start.json",
+      "sha256": "861ac4f1d0ba87472ca3654873daebfd2cd1711cf790377e31cf6908cf38f8ca"
+    }
+  ],
+  "reports": [
+    {
+      "bytes": 572,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-84db2e6ba552578ba8dbd41a55a58615803e34f1c2198ffe785813e6191872d9.json",
+      "sha256": "8b7f6b395bdf2413dc3cf658c70424af7787bf90f451029c35c80d71246420ca"
+    },
+    {
+      "bytes": 571,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-6230b641aa950fc0e72bb9758cceafc2ee73d314ae38b69b80f9c1f169164f2d.json",
+      "sha256": "d6b594c8e505f2ed1477b86b2f27cbf435c454539fac913c50e6a1bf23e8029a"
+    },
+    {
+      "bytes": 575,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-f37c69804633e13e82c53dd9a95ebaf73eb4c989fcfb5d3b82f2f7c022d2c4a0.json",
+      "sha256": "3eb943f1491636c8b946537cce4cc1bff7e414a424dcd74f55963ca32436773c"
+    }
+  ],
+  "schema": "bac-hardware-common-observation-v1",
+  "source_witnesses": [
+    {
+      "bytes": 441400,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/source-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-end.json",
+      "sha256": "eb7d93c63c9e45aa6eb2d7a7ca40e419719644da76ebe6b666a641c8fe5b22e0"
+    },
+    {
+      "bytes": 441400,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/source-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-start.json",
+      "sha256": "4d5185af6a4a9fff73f17a83207d6aa133e0f316be738d474bca111411f64498"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-B",
+    "/home/john/hamlet/runs/pw04-step1/nyx-formal-fresh-v2-wWrwmTS2/prepare.py",
+    "fresh-per-cuda1-03",
+    "cuda-fresh-initialization",
+    "per-cuda1"
+  ],
+  "start": "2026-11-27T20:53:06.472153+00:00",
+  "end": "2026-11-27T20:53:08.526101+00:00",
+  "pid": 1601332,
+  "code": 0,
+  "log": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/dispatch-fresh-per-cuda1-03/prepare.log",
+    "bytes": 1218,
+    "sha256": "817747d19a442c76cb4ed41c9af8439348c2934a637922778cf857a8eda1eccc"
+  }
+}

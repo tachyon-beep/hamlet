@@ -1,0 +1,24 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-B",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/control_bac_capture.py",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-same-01/candidate.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-same-01/request.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-01",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/controller-fault-fault-h10-operation-same-01",
+    "--authorization",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-same-01/root-launch-authorization.json",
+    "--authorization-sha256",
+    "af19516191f2e4544e4773831feccf179667d5410561749766c884132792d4a4"
+  ],
+  "start": "2026-11-27T21:20:19.019905+00:00",
+  "end": "2026-11-27T21:20:22.667206+00:00",
+  "pid": 1681507,
+  "code": 0,
+  "log": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/dispatch-fault-fault-h10-operation-same-01/capture.log",
+    "bytes": 238,
+    "sha256": "507e4ec24f922f5e94bb709fa7ce9cf62e8936254d833130b2e92b47b6b42f96"
+  }
+}

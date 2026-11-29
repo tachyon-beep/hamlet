@@ -1,0 +1,61 @@
+{
+  "evidence_class": "cpu",
+  "kind": "case-contract",
+  "minimum_devices": 0,
+  "obligation_kind": "source-freeze",
+  "required_cases": [
+    "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-flat]",
+    "tools/bac_hardware/owner_cuda_nondefault_rng.py::test_cuda_nondefault_rng[dual-per]"
+  ],
+  "roles": [
+    {
+      "count": 1,
+      "cpu_reservation_basis": "accepted-case-contract",
+      "cpu_reservation_evidence": {
+        "bytes": 439067,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-flat-01/controller-cpu-bound.json",
+        "sha256": "45f17d7dfc0552a754c1d6c7bbad86dc26f0e28e789eef785419f619d8d01f5f"
+      },
+      "cuda_policy": "real-work",
+      "debug": true,
+      "id": "controller",
+      "inter_op": 1,
+      "intra_op": 1,
+      "observer": "work",
+      "peak_cpu_slots": 4,
+      "replacement_limit": 0,
+      "role": "controller",
+      "torch_policy": "work"
+    },
+    {
+      "count": 2,
+      "cpu_reservation_basis": "accepted-case-contract",
+      "cpu_reservation_evidence": {
+        "bytes": 439066,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-flat-01/rng-child-cpu-bound.json",
+        "sha256": "7dd53f80e3f79a84a186437547046eb05d4599d4f501740c8c1765d3d13d9cef"
+      },
+      "cuda_policy": "real-work",
+      "debug": true,
+      "id": "rng-child",
+      "inter_op": 1,
+      "intra_op": 1,
+      "observer": "work",
+      "peak_cpu_slots": 4,
+      "replacement_limit": 0,
+      "role": "work-child",
+      "torch_policy": "work"
+    }
+  ],
+  "schema": "bac-hardware-v1",
+  "validator": {
+    "bytes": 222783,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "sha256": "e462b042c0d056c67a033f752dc39a74221768c3faa296ec85ab95aa3e5b2c1a"
+  },
+  "witness_schema": {
+    "bytes": 53,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-flat-01/common-schema.json",
+    "sha256": "4042e54c5c8d0e3730564d2aa5863ae9c74576146e87f0efbd721250bdc962d5"
+  }
+}

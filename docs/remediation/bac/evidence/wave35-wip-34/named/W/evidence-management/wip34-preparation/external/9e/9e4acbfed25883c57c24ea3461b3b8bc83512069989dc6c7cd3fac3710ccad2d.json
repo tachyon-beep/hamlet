@@ -1,0 +1,39 @@
+{
+  "allocation": {
+    "bytes": 1241,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/admission/fresh-flat-cpu-02/allocation.json",
+    "sha256": "5370205246e623eb252a618743297572685be631998448d6be0725fa8d193c2b"
+  },
+  "authorized_writers": [
+    "p1-producer-until-wait"
+  ],
+  "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "candidate": {
+    "bytes": 754780,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/admission/fresh-flat-cpu-02/candidate.json",
+    "sha256": "4b4f275d5da879ca030ee2bc5c41b60e362f558d13661043df9c6561fe1c1298"
+  },
+  "capture_directory": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/capture-fresh-flat-cpu-02",
+  "controller": {
+    "bytes": 14206,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/source/tools/bac_hardware/control_bac_capture.py",
+    "sha256": "2447443550a3d07f16b8812de2744b9bdf58a2f2075eefe4eb4c985d7995efe8"
+  },
+  "end": "2026-11-27T21:26:15.375981Z",
+  "evidence_directory": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/controller-fresh-flat-cpu-02",
+  "host": "nyx",
+  "mechanism": "root-orchestration-sole-writer",
+  "owner": "root",
+  "request": {
+    "bytes": 14538,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/admission/fresh-flat-cpu-02/request.json",
+    "sha256": "6b120cfc7f31ee1638a7c0b7ea8c2b45efae85f66386197429b87165dd266b28"
+  },
+  "schema": "bac-root-p1-controller-authorization-v1",
+  "source_authorization": {
+    "bytes": 432327,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/admission/fresh-flat-cpu-02/grant.json",
+    "sha256": "bd62cd1490808744b15aa5ee305103fc3596d24a2ecfc01786ae98724851ed34"
+  },
+  "start": "2026-11-27T20:41:15.748362Z"
+}

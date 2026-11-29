@@ -1,0 +1,94 @@
+{
+  "events": [
+    {
+      "event": "dispatch",
+      "ns": 1250248191920050,
+      "thread": 1615960,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "body-failure",
+      "ns": 1250248191927664,
+      "thread": 1615960
+    },
+    {
+      "event": "competitor-enter",
+      "ns": 1250248192376946,
+      "thread": 1615961
+    },
+    {
+      "event": "native-sync",
+      "ns": 1250248192445164,
+      "thread": 1615960,
+      "device": 0,
+      "locked": true
+    },
+    {
+      "event": "sync",
+      "ns": 1250248192453990,
+      "thread": 1615960,
+      "device": 0,
+      "marker": true,
+      "locked": true
+    },
+    {
+      "event": "native-sync",
+      "ns": 1250248192481552,
+      "thread": 1615960,
+      "device": 0,
+      "locked": true
+    },
+    {
+      "event": "sync",
+      "ns": 1250248192484648,
+      "thread": 1615960,
+      "device": 1,
+      "marker": false,
+      "locked": true
+    },
+    {
+      "event": "completion-marker",
+      "ns": 1250248192523821,
+      "thread": 1615960,
+      "failed": true,
+      "locked": true
+    },
+    {
+      "event": "quarantined",
+      "ns": 1250248192530844,
+      "thread": 1615960,
+      "healthy": false
+    },
+    {
+      "event": "competitor-acquired",
+      "ns": 1250248192653544,
+      "thread": 1615961,
+      "healthy": false
+    }
+  ],
+  "exceptions": [
+    "RNG operation and device completion failed (3 sub-exceptions)"
+  ],
+  "full_expected": [
+    "body-failure",
+    "competitor-enter",
+    "native-sync",
+    "sync",
+    "native-sync",
+    "sync",
+    "completion-marker",
+    "quarantined",
+    "competitor-acquired"
+  ],
+  "revision": 2,
+  "scope": [
+    "flat",
+    "local",
+    "body"
+  ],
+  "assertion": "",
+  "owner_sha256": "02cdab973aacc9b3af7a9a104f9f4179dfdf32e6eacabac92466ecd2a0ba2549"
+}

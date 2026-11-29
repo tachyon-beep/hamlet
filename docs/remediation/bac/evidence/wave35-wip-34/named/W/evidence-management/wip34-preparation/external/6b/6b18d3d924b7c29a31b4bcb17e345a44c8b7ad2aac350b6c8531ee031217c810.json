@@ -1,0 +1,61 @@
+{
+  "observation": {
+    "birth": "125016084",
+    "case": [
+      "cpu-empty"
+    ],
+    "details": {
+      "accesses": [],
+      "remaining": 0,
+      "serialized": {
+        "action_dim": null,
+        "actions": null,
+        "capacity": 4,
+        "dones": null,
+        "format_version": 5,
+        "historical_archives": [],
+        "legality_mode": "unconstrained",
+        "legality_recorded": null,
+        "next_action_masks": null,
+        "next_observations": null,
+        "observations": null,
+        "position": 0,
+        "replay_kind": "standard",
+        "rewards": null,
+        "rewards_extrinsic": null,
+        "rewards_extrinsic_present": null,
+        "rewards_intrinsic": null,
+        "rewards_intrinsic_present": null,
+        "rewards_shaping": null,
+        "rewards_shaping_present": null,
+        "size": 0
+      }
+    },
+    "end_ns": 1250172633497022,
+    "owner": "03ed2a9911a43bcfaec539218c40e7243acf127b48ae7e7410c176b93ee0e33e",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1613156,
+    "schema": "bac-async-owner-v1",
+    "start_ns": 1250172633359184
+  },
+  "report": {
+    "bytes": 567,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-130c4b992bf75d22eef358153db27c52872acc590cbf1b7577529f0c89bba8c1.json",
+    "sha256": "a4d003667fe632fa7ef7ab2fb73eb72eb0f57b4744dfcd16626626557025ef85"
+  },
+  "schema": "bac-async-call-v1",
+  "window": {
+    "case_id": "tools/bac_hardware/owner_cuda_async_completion.py::test_empty_cpu_completion",
+    "end_ns": 1250172633604934,
+    "ordinal": 28,
+    "process": {
+      "bytes": 12842,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/process-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-start.json",
+      "sha256": "861ac4f1d0ba87472ca3654873daebfd2cd1711cf790377e31cf6908cf38f8ca"
+    },
+    "start_ns": 1250172633308549
+  }
+}

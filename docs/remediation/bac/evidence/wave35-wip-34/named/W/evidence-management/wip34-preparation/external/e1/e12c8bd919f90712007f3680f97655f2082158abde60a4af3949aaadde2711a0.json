@@ -1,0 +1,31 @@
+{
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "external_originals": [],
+  "named_inputs": [
+    {
+      "bytes": 1757,
+      "path": "runs/pw04-step1/nyx-dedicated-schedule-6cb0hl59/decisions-01.json",
+      "root": "R",
+      "sha256": "0f53cd098a4bf7b9e7cb4346a9e183115153db7421d4640508e3ae2366091e49"
+    },
+    {
+      "bytes": 2979,
+      "path": "runs/pw04-step1/nyx-dedicated-schedule-6cb0hl59/decisions-02.json",
+      "root": "R",
+      "sha256": "2a55f9c49b5352db8add40c4f86d4f6f44acb792180b6b915aa4ce2172653e62"
+    },
+    {
+      "bytes": 2951,
+      "path": "runs/pw04-step1/nyx-dedicated-schedule-6cb0hl59/decisions-03.json",
+      "root": "R",
+      "sha256": "f10ae13bfe5b08c7d3083c40a60fafcf5227b1f86a2ef31466e447bea14809d9"
+    },
+    {
+      "bytes": 2853,
+      "path": "runs/pw04-step1/nyx-dedicated-schedule-6cb0hl59/schedule.json",
+      "root": "R",
+      "sha256": "1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02"
+    }
+  ],
+  "scope": "John assigned both GPUs to BAC. The coordinator records the scheduled interval, verified job outcomes, physical identities and remaining duties."
+}

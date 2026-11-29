@@ -1,0 +1,62 @@
+{
+  "outer_lock_at_runner_return": {
+    "parent_pid": 1585792,
+    "parent_argv": [
+      "flock",
+      "-x",
+      "/tmp/hamlet-bac-nyx-gpu-schedule.lock",
+      "taskset",
+      "-c",
+      "0-15",
+      "python3",
+      "/home/john/hamlet/runs/pw04-step1/nyx-formal-fresh-v2-wWrwmTS2/execute.py",
+      "fresh-flat-cuda-03",
+      "cuda-fresh-initialization",
+      "flat-cuda"
+    ],
+    "kernel_lock_lines": [
+      "275: FLOCK  ADVISORY  WRITE 1585792 00:2b:16266090 0 EOF",
+      "275: -> FLOCK  ADVISORY  WRITE 1585883 00:2b:16266090 0 EOF",
+      "275:  -> FLOCK  ADVISORY  WRITE 1586718 00:2b:16266090 0 EOF"
+    ]
+  },
+  "duty": "cuda-fresh-initialization",
+  "status": "producer complete; independent P4 required",
+  "candidate": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-flat-cuda-03/candidate.json",
+    "bytes": 764626,
+    "sha256": "c4edf8c62189b7cc9cf61eb27252c987d3fca8bd076afe8b21908e730507a07b"
+  },
+  "grant": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-flat-cuda-03/grant.json",
+    "bytes": 437262,
+    "sha256": "66869c75329bcea69e3dba62b039b2b4a345bd985914bd1954ba5332420995fe"
+  },
+  "allocation": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-flat-cuda-03/allocation.json",
+    "bytes": 1242,
+    "sha256": "5c81377176fc5f3260e27becddad109e1663308be54daa1b9d8ee0cba9bc96f4"
+  },
+  "spec": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-flat-cuda-03/spec.json",
+    "bytes": 14517,
+    "sha256": "afb2e81cf26dbb09c591cf646cd3d351562cd79e032f157e8449d35a372af1ac"
+  },
+  "custody": {
+    "bytes": 5888,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/controller-fresh-flat-cuda-03/capture-custody.json",
+    "sha256": "4b7a7d99ae1018efc76831ef6f6c9bd906967776b4ebeb609dcaa4ecb127b60b"
+  },
+  "job_id": "flat-cuda",
+  "tree": "1c79f11eba3fad94abd13b62d81596ec31e9ecbd",
+  "result": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cuda-03/flat-cuda/result.json",
+    "bytes": 28389,
+    "sha256": "5c1fe0a6ce2fc0f51c0ac05204b6deb2f8892edace44e1dd7864834bf9ed3aa6"
+  },
+  "seal": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cuda-03/seal.json",
+    "bytes": 462715,
+    "sha256": "ea160f9ba6cf325047b86e36948ea843765183d5574b7ff66522282a5a4da144"
+  }
+}

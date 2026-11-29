@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-27T21:15:22.491819Z",
+  "case_id": "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-per-init-after-real]",
+  "longrepr": "",
+  "outcome": "passed",
+  "phase": "teardown",
+  "process": {
+    "bytes": 8286,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-poison-01/fault-h9-sequence-per-poison/process-p-0419126cddca3c5f853875b3f775b6a7b96eae70cc70a991b712c5cceaba196c-start.json",
+    "sha256": "f70bcb2df9ba38b0077bd2b93c50ac6d130092241cebe32f05cdde851b297f02"
+  },
+  "schema": "bac-hardware-pytest-report-v1"
+}

@@ -1,5 +1,9 @@
 # BAC evidence index
 
+## WIP34 on Nyx
+
+**PW04 is qualified.** Astra qualified product ef600b62 after rerunning all 19 named PW04 cases. Eight ordinary-runner continuations passed, and 24 malformed checkpoints were refused before observed live state changed. Broad CPU recorded 11,573 passes and 28 skips at 89.35% coverage. The separate standing suite recorded 11,579 passes and 38 skips. All seven scheduled GPU duties passed independent verification on matching product bytes. BAC has qualified 29 of 66 original packages. [WIP34 record](evidence/wave35-wip-34.json) · [Terminal receipt](evidence/wave35-wip-34/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-34/selection-plan.json)
+
 ## 2026-11-28 — WIP33 on Nyx
 
 **PW04 remains on hold.** The c007a0fc broad CPU suite had 11,569 passes and 28 skips at 89.35% coverage. Its separate standing CPU suite had 11,575 passes and 38 skips. R180 binds the independently reviewed two-GPU replay sampling repair to product ef600b62. Two formal duties passed on tree 159144c7 with matching product bytes, verified physical exclusivity and independent receipts. The unindexed switch covered four replay families. Cross-device replay covered 24 cases. Five CUDA duties remain open at this checkpoint. [WIP33 record](evidence/wave35-wip-33.json) · [Terminal receipt](evidence/wave35-wip-33/checkpoint-receipt.json)

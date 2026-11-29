@@ -1,0 +1,131 @@
+{
+  "exception_ids": [
+    132711399574592,
+    132708206685024,
+    132708234539968
+  ],
+  "body_id": 132711399574592,
+  "first_id": 132708206685024,
+  "second_id": 132708234539968,
+  "poison_id": 132708206685024,
+  "result_count": 0,
+  "family": "per",
+  "route": "operation",
+  "scenario": "body",
+  "events": [
+    {
+      "event": "dispatch",
+      "ns": 1250079797748282,
+      "thread": 1610797,
+      "op": "aten._to_copy.default",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "dispatch",
+      "ns": 1250079798028257,
+      "thread": 1610797,
+      "op": "aten.index.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "body-failure",
+      "ns": 1250079798033256,
+      "thread": 1610797
+    },
+    {
+      "event": "competitor-enter",
+      "ns": 1250079798529445,
+      "thread": 1610806
+    },
+    {
+      "event": "native-sync",
+      "ns": 1250079798588055,
+      "thread": 1610797,
+      "device": 0,
+      "locked": true
+    },
+    {
+      "event": "sync",
+      "ns": 1250079798596120,
+      "thread": 1610797,
+      "device": 0,
+      "marker": true,
+      "locked": true
+    },
+    {
+      "event": "native-sync",
+      "ns": 1250079798609605,
+      "thread": 1610797,
+      "device": 1,
+      "locked": true
+    },
+    {
+      "event": "sync",
+      "ns": 1250079798612451,
+      "thread": 1610797,
+      "device": 1,
+      "marker": false,
+      "locked": true
+    },
+    {
+      "event": "completion-marker",
+      "ns": 1250079798663086,
+      "thread": 1610797,
+      "failed": true,
+      "locked": true
+    },
+    {
+      "event": "quarantined",
+      "ns": 1250079798668085,
+      "thread": 1610797,
+      "healthy": false
+    },
+    {
+      "event": "competitor-acquired",
+      "ns": 1250079798774955,
+      "thread": 1610806,
+      "healthy": false
+    }
+  ],
+  "exceptions": [
+    "body after actual tensor operation",
+    "first cleanup following physical completion",
+    "second cleanup following physical completion"
+  ],
+  "retained": [
+    [
+      1.0,
+      2.0
+    ],
+    [
+      3.0,
+      4.0
+    ],
+    [
+      5.0,
+      6.0
+    ],
+    [
+      7.0,
+      8.0
+    ]
+  ],
+  "revision": [
+    1,
+    3
+  ],
+  "poison": "first cleanup following physical completion",
+  "refusal": "Replay owner is quarantined after uncertain publication",
+  "physical": [
+    "GPU-6198007d-505f-920d-088c-957818fc0988",
+    "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "pid": 1610680,
+  "birth": "125007740",
+  "start_ns": 1250079192641612,
+  "end_ns": 1250079799091618
+}

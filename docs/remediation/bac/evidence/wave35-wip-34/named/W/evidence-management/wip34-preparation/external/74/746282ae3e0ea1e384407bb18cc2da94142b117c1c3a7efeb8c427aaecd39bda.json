@@ -1,0 +1,39 @@
+{
+  "node": "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-direct]",
+  "status": "pass",
+  "code": 0,
+  "pid": 3377369,
+  "start": "2026-11-29T13:23:42.472239+00:00",
+  "end": "2026-11-29T13:23:44.963405+00:00",
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "observe_ef600",
+    "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-direct]",
+    "--tb=short",
+    "--junitxml=/mnt/recovery/hamlet-bac-nyx-20261128/nyx-standing-cuda-QnWnLWhV/node-17/result.xml"
+  ],
+  "junit": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-standing-cuda-QnWnLWhV/node-17/result.xml",
+    "bytes": 425,
+    "sha256": "13cd79c5c566af638f70b1a4b0484f5d000496cfb0bc900a34dfa85ea974c02d"
+  },
+  "imports": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-standing-cuda-QnWnLWhV/node-17/origins.json",
+    "bytes": 43284,
+    "sha256": "0a4201cdc178b295d5e9e781b4c127b541fcfaee8c56f299b35976b060decbb7"
+  },
+  "log": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-standing-cuda-QnWnLWhV/node-17/log",
+    "bytes": 206,
+    "sha256": "44726310316741fdeea6bd02e8aae62debe58aa4afd90fd8d26c9fd5052d747b"
+  }
+}

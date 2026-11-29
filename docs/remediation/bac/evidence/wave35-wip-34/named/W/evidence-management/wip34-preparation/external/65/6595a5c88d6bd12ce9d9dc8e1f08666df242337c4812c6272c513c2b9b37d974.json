@@ -1,0 +1,57 @@
+{
+  "kernel": {
+    "parent_pid": 1596209,
+    "parent_argv": [
+      "flock",
+      "-x",
+      "/tmp/hamlet-bac-nyx-gpu-schedule.lock",
+      "taskset",
+      "-c",
+      "0-7",
+      "python3",
+      "runs/pw04-step1/nyx-b6-formal-owner-iOC0mTW0/execute.py",
+      "b6-01",
+      "post-poison-b6"
+    ],
+    "kernel_lock_lines": [
+      "32: FLOCK  ADVISORY  WRITE 1596209 00:2b:16266090 0 EOF"
+    ]
+  },
+  "schedule": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-dedicated-schedule-6cb0hl59/schedule.json",
+    "bytes": 2853,
+    "sha256": "1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02"
+  },
+  "at": "2026-11-27T20:50:39.311053+00:00",
+  "cpu_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "dispatcher_pid": 1596698,
+  "outer_lock": {
+    "path": "/tmp/hamlet-bac-nyx-gpu-schedule.lock",
+    "device": 43,
+    "inode": 16266090
+  },
+  "source": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/identity.json",
+    "bytes": 2825,
+    "sha256": "e985506f35853344f671893becdcac82bfcb3be2ec83b27bc2d85f30f5a17945"
+  },
+  "tool": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-b6-formal-owner-iOC0mTW0/execute.py",
+    "bytes": 3308,
+    "sha256": "c268303da6ba512ef4c9d3517c164df280efc06499f83def0622bff09d95a8fe"
+  },
+  "preparer": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-b6-formal-owner-iOC0mTW0/prepare.py",
+    "bytes": 12998,
+    "sha256": "d36cec7feebc820caead59a6e5a230a15db09346ff568129d24767f2408f5a5c"
+  }
+}

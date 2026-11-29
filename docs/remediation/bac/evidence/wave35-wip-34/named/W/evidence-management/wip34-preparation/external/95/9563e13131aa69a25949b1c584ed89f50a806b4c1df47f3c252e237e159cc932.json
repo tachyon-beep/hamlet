@@ -1,0 +1,275 @@
+{
+  "label": "Supplemental standing CUDA skip diagnostic only",
+  "authority": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-dedicated-schedule-6cb0hl59/schedule.json",
+    "bytes": 2853,
+    "sha256": "1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02"
+  },
+  "window_start": "2026-11-29T13:22:56.088615+00:00",
+  "window_end": "2026-11-29T14:22:56.088615+00:00",
+  "host": "nyx",
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "devices": [
+    "GPU-6198007d-505f-920d-088c-957818fc0988, NVIDIA GeForce RTX 4060 Ti",
+    "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece, NVIDIA GeForce RTX 4060 Ti"
+  ],
+  "initial_compute": [],
+  "lock": [
+    "71: FLOCK  ADVISORY  WRITE 3375970 00:2b:16266090 0 EOF"
+  ],
+  "cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "candidate": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json",
+    "bytes": 236221,
+    "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+  },
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "input_count": 1620,
+  "standing": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/result.xml",
+    "bytes": 2009218,
+    "sha256": "0ba3d7c2999a5e58e99afc3b68c8342186e7ffa14e8fae3eb3f6c7115b4576d3"
+  },
+  "nodes": [
+    {
+      "node": "tests/test_townlet/unit/training/test_prioritized_replay_buffer.py::TestPrioritizedReplayBufferStatsAPI::test_stats_cuda_device",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/unit/training/test_prioritized_replay_buffer.py",
+        "bytes": 38140,
+        "sha256": "a130a7e5192d468453d8b931a7a3947d34e81dd3821a1707d7c84e566e7d1670"
+      }
+    },
+    {
+      "node": "tests/test_townlet/unit/training/test_replay_buffers.py::TestReplayBufferDeviceHandling::test_cuda_buffer_storage",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/unit/training/test_replay_buffers.py",
+        "bytes": 68976,
+        "sha256": "00e2c0b31f5da4b399c6a91007db7e35bb594ca92bff462dc96a2e9c55c9b56b"
+      }
+    },
+    {
+      "node": "tests/test_townlet/unit/training/test_replay_buffers.py::TestReplayBufferDeviceHandling::test_cuda_sampling",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/unit/training/test_replay_buffers.py",
+        "bytes": 68976,
+        "sha256": "00e2c0b31f5da4b399c6a91007db7e35bb594ca92bff462dc96a2e9c55c9b56b"
+      }
+    },
+    {
+      "node": "tests/test_townlet/unit/training/test_replay_buffers.py::TestReplayBufferStatsAPI::test_stats_cuda_device",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/unit/training/test_replay_buffers.py",
+        "bytes": 68976,
+        "sha256": "00e2c0b31f5da4b399c6a91007db7e35bb594ca92bff462dc96a2e9c55c9b56b"
+      }
+    },
+    {
+      "node": "tests/test_townlet/unit/training/test_replay_buffers.py::TestSequentialDeviceHandling::test_cuda_storage",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/unit/training/test_replay_buffers.py",
+        "bytes": 68976,
+        "sha256": "00e2c0b31f5da4b399c6a91007db7e35bb594ca92bff462dc96a2e9c55c9b56b"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_post_poison_serialization.py::test_post_poison_serialization_on_ready_device[flat]",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_post_poison_serialization.py",
+        "bytes": 4494,
+        "sha256": "9100b377f1da0572c725667a687a05eb0eefbc91c7e1efebe071e9e320bc56d7"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_post_poison_serialization.py::test_post_poison_serialization_on_ready_device[per]",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_post_poison_serialization.py",
+        "bytes": 4494,
+        "sha256": "9100b377f1da0572c725667a687a05eb0eefbc91c7e1efebe071e9e320bc56d7"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_pw_clock_stamp.py::test_step_stamp_cuda_ownership_when_available",
+      "original_reason": "CUDA stamp ownership unrun: no supported hardware",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_pw_clock_stamp.py",
+        "bytes": 12028,
+        "sha256": "bffc26fff70116ac18d3cc43fa6c73c747c0e5ae7779abf077646aa0116a1a1e"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_pw_rng_binding.py::test_binding_cuda_domain",
+      "original_reason": "CUDA binding requires available hardware",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_pw_rng_binding.py",
+        "bytes": 24486,
+        "sha256": "225e926896eca8a61512d9b17d059ab2283f11a8ed5056d0ba5e38fc0fb48ae8"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_pw_rng_domains.py::test_used_cuda_domain_restoration_when_hardware_available",
+      "original_reason": "CUDA private RNG qualification unrun: no supported hardware",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_pw_rng_domains.py",
+        "bytes": 47580,
+        "sha256": "394a093d189214abaabc25f6b572e25bd5e0953859a4958e1767356febb9bc6f"
+      }
+    },
+    {
+      "node": "tests/test_townlet/integration/test_determinism.py::test_same_seed_produces_identical_trace_cuda",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/integration/test_determinism.py",
+        "bytes": 6434,
+        "sha256": "09af8d8eb1b8fccd415781736371f9a38369d89aa4a34844d602fd8450b7bbd5"
+      }
+    },
+    {
+      "node": "tests/test_townlet/integration/test_determinism.py::test_different_seed_produces_different_trace_cuda",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/integration/test_determinism.py",
+        "bytes": 6434,
+        "sha256": "09af8d8eb1b8fccd415781736371f9a38369d89aa4a34844d602fd8450b7bbd5"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_recurrent_store_completes_exact_devices_and_owns_rows[cpu-source-direct]",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+        "bytes": 46232,
+        "sha256": "868ce9fead959d699d53ed54297c85c03b5de16cbbe22115bfa2e8272535d9bd"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_recurrent_store_completes_exact_devices_and_owns_rows[cpu-source-unconstrained]",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+        "bytes": 46232,
+        "sha256": "868ce9fead959d699d53ed54297c85c03b5de16cbbe22115bfa2e8272535d9bd"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_recurrent_store_completes_exact_devices_and_owns_rows[cpu-source-uniform]",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+        "bytes": 46232,
+        "sha256": "868ce9fead959d699d53ed54297c85c03b5de16cbbe22115bfa2e8272535d9bd"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_recurrent_store_completes_exact_devices_and_owns_rows[cpu-source-prioritized]",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+        "bytes": 46232,
+        "sha256": "868ce9fead959d699d53ed54297c85c03b5de16cbbe22115bfa2e8272535d9bd"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-direct]",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+        "bytes": 46232,
+        "sha256": "868ce9fead959d699d53ed54297c85c03b5de16cbbe22115bfa2e8272535d9bd"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-unconstrained]",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+        "bytes": 46232,
+        "sha256": "868ce9fead959d699d53ed54297c85c03b5de16cbbe22115bfa2e8272535d9bd"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-uniform]",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+        "bytes": 46232,
+        "sha256": "868ce9fead959d699d53ed54297c85c03b5de16cbbe22115bfa2e8272535d9bd"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_replay_cuda_activation.py::test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-prioritized]",
+      "original_reason": "CUDA not available",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_replay_cuda_activation.py",
+        "bytes": 46232,
+        "sha256": "868ce9fead959d699d53ed54297c85c03b5de16cbbe22115bfa2e8272535d9bd"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_world_vfs_identity.py::test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape0-argument_shape0-cuda]",
+      "original_reason": "CUDA unavailable",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_world_vfs_identity.py",
+        "bytes": 58200,
+        "sha256": "f2deeb3cd96715d046ce17c596abb42f299d9e5125f2891f2238f51c3dcb7d91"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_world_vfs_identity.py::test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape1-argument_shape1-cuda]",
+      "original_reason": "CUDA unavailable",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_world_vfs_identity.py",
+        "bytes": 58200,
+        "sha256": "f2deeb3cd96715d046ce17c596abb42f299d9e5125f2891f2238f51c3dcb7d91"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_world_vfs_identity.py::test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape2-argument_shape2-cuda]",
+      "original_reason": "CUDA unavailable",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_world_vfs_identity.py",
+        "bytes": 58200,
+        "sha256": "f2deeb3cd96715d046ce17c596abb42f299d9e5125f2891f2238f51c3dcb7d91"
+      }
+    },
+    {
+      "node": "tests/test_townlet/regressions/bac/test_world_vfs_identity.py::test_vectorized_uniform_normal_shapes_match_independent_domain_spec[shape3-argument_shape3-cuda]",
+      "original_reason": "CUDA unavailable",
+      "source": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/tests/test_townlet/regressions/bac/test_world_vfs_identity.py",
+        "bytes": 58200,
+        "sha256": "f2deeb3cd96715d046ce17c596abb42f299d9e5125f2891f2238f51c3dcb7d91"
+      }
+    }
+  ],
+  "python": {
+    "path": "/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+    "bytes": 31594624,
+    "sha256": "318659dbea813cd6c0fc7f5f6b5599611e3138fa9002fb58f8beb19cc3973ecf"
+  },
+  "probe": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-cuda-QnWnLWhV/observe_ef600.py",
+    "bytes": 1290,
+    "sha256": "6dbaf9497e638d6776b2b15fb5b56354a3dcaa5fc6b05793aa01fd58b052437f"
+  },
+  "controller": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-standing-cuda-QnWnLWhV/check.py",
+    "bytes": 5058,
+    "sha256": "7a999d3d36cacf8551dca780fdf1a36e6a27fd13d1cb43375f1b22d900f7f565"
+  }
+}

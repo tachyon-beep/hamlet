@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-27T21:10:48.334097Z",
+  "case_id": "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-flat-init-after-real]",
+  "longrepr": "",
+  "outcome": "passed",
+  "phase": "teardown",
+  "process": {
+    "bytes": 8124,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-flat-poison-01/fault-h9-flat-poison/process-p-4378a1c79db39e48d250217c380986b0317777ef096f57a9fd3138a93bbe65c1-start.json",
+    "sha256": "8e84786a5ca645acb188a2f42d5d7d610bd1c4a008c2a023d009b387e6b5fb8c"
+  },
+  "schema": "bac-hardware-pytest-report-v1"
+}

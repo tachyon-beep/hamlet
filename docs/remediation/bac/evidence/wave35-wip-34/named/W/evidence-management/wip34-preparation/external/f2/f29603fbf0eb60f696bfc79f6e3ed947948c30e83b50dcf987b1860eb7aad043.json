@@ -1,0 +1,24 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-B",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware/control_bac_capture.py",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/candidate.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/request.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/capture-indexed-rng-dual-recurrent-01",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/controller-indexed-rng-dual-recurrent-01",
+    "--authorization",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/root-launch-authorization.json",
+    "--authorization-sha256",
+    "67e6f756bc597dc8577d490a3666a7aaa1a4e84ff295faccccb55a3845651838"
+  ],
+  "start": "2026-11-27T20:52:20.238922+00:00",
+  "end": "2026-11-27T20:52:23.740104+00:00",
+  "pid": 1599749,
+  "code": 0,
+  "log": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/dispatch-indexed-rng-dual-recurrent-01/capture.log",
+    "bytes": 233,
+    "sha256": "567c28f37d07a9c25a188fe01ab3bed8b0291825442dc7bcd3de2be1d32ac352"
+  }
+}

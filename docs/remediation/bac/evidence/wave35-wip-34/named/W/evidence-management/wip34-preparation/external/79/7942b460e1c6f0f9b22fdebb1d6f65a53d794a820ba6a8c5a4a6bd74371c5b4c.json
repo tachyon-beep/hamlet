@@ -1,0 +1,18 @@
+{
+  "group": "per-cuda1",
+  "spec": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-per-cuda1-03/spec.json",
+    "bytes": 14519,
+    "sha256": "8b374546df70e6786bea4c4de5f55a55021376b209b66b6f35cddb82988aeda5"
+  },
+  "receipt": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/p4-primary/fresh-per-cuda1-03.json",
+    "bytes": 14511,
+    "sha256": "61ed13139ea4bc3453dc82e8b0672831c7b9b75f3c11237f8d14876b03f826f2"
+  },
+  "capture_custody": {
+    "bytes": 5888,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/controller-fresh-per-cuda1-03/capture-custody.json",
+    "sha256": "3f870da4ec810088ea3c5cdc633362102b2fa1dd74549fd26dc438ec386bb074"
+  }
+}

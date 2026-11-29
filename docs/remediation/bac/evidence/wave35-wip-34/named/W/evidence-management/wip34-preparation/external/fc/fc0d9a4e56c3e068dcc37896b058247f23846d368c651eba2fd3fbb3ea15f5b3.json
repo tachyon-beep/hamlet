@@ -1,0 +1,12 @@
+{
+  "ids": [
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-per-invalid-fresh]",
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-per-invalid-ready]"
+  ],
+  "process": {
+    "bytes": 8297,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-invalid-01/fault-h9-sequence-per-invalid/process-p-0eb4ed04ec53883ef304eea54688891dabfa8731612816f5a3b303d1ee495e1e-start.json",
+    "sha256": "ceae0bbcb32a7b16f8e9da21af8d710e76e23ca184a4455efdb87949033268e0"
+  },
+  "schema": "bac-hardware-pytest-collection-v1"
+}

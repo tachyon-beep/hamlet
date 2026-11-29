@@ -1,0 +1,16 @@
+{
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "roots": [
+    "src",
+    "tests",
+    "configs",
+    "scripts",
+    ".defaults-ratchet",
+    ".defaults-whitelist.txt",
+    "pyproject.toml"
+  ],
+  "tracked_candidate_files": 1543,
+  "differing_primary_files": [],
+  "missing_primary_files": [],
+  "additional_existing_primary_files": []
+}

@@ -1,0 +1,16 @@
+{
+  "tree": "8d9d4bfd41169e60bc787aa4b05dd452669f3ea2",
+  "subject": "1216c5ead3773174d643fd5cada73435e96e3ebc1687e33a7f23c56e4db4c2cc",
+  "handoff": "bc36b4030559076577e1bb06d44d30499ff05fa8fd14abbb3b915585eeb6c74d",
+  "receipt": "4ff997c429e48cf140a510ad9de8538c002bdcd09e6b52f260c5cce1c5ed74a4",
+  "outcome": "successful",
+  "custody": "satisfied",
+  "hardware": "satisfied",
+  "reasons": [],
+  "obligations": {
+    "process-custody": "satisfied",
+    "required-cases": "satisfied",
+    "source-freeze": "satisfied",
+    "post-poison-b6": "satisfied"
+  }
+}

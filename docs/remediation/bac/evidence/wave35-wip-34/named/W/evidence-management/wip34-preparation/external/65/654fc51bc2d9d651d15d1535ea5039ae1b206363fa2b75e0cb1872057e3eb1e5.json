@@ -1,0 +1,69 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-I",
+    "-B",
+    "-c",
+    "import hashlib, importlib.util, sys\nfrom pathlib import Path\nif len(sys.argv) != 6:\n    raise ValueError(\"exact capture invocation arguments required\")\ncandidate, request, destination, capture_path, protocol_path = map(Path, sys.argv[1:])\nfor path, digest in ((protocol_path, \"080060fc33edc066d66480a2a7d70fa35431a3276b7f9acaa41b77b8992d1abb\"), (capture_path, \"c1c277a53e228a1166fa92e5576dcf67d00cf922827cf0cffe7c67de7d2ae225\")):\n    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:\n        raise ValueError(\"capture invocation source mismatch\")\nfor name, path in ((\"bac_hardware_protocol_v1\", protocol_path), (\"bac_hardware_capture_invocation\", capture_path)):\n    spec = importlib.util.spec_from_file_location(name, path)\n    if spec is None or spec.loader is None:\n        raise ValueError(\"capture invocation module unavailable\")\n    module = importlib.util.module_from_spec(spec)\n    sys.modules[name] = module\n    spec.loader.exec_module(module)\nresult = sys.modules[\"bac_hardware_capture_invocation\"].capture(candidate, request, destination)\nif type(result) is not dict or result.get(\"disposition\") != \"admitted\":\n    raise SystemExit(1)\n",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-core-01/candidate.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-core-01/request.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/capture-indexed-rng-dual-core-01",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware/capture_bac_hardware_v1.py",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware/bac_hardware_protocol_v1.py"
+  ],
+  "capture_directory": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/capture-indexed-rng-dual-core-01",
+  "capture_identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1603680,
+    "ppid": 1603679,
+    "start_identity": "124985082"
+  },
+  "capture_tool": {
+    "bytes": 75065,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware/capture_bac_hardware_v1.py",
+    "sha256": "c1c277a53e228a1166fa92e5576dcf67d00cf922827cf0cffe7c67de7d2ae225"
+  },
+  "controller_identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1603679,
+    "ppid": 1603519,
+    "start_identity": "124985055"
+  },
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware",
+  "evidence": [
+    {
+      "bytes": 2613,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/controller-indexed-rng-dual-core-01/launch.json",
+      "sha256": "fb7ccccd66929e488d1c9a2bb11a59bd1ca1c7edc8b2b61444c09ffc6926d145"
+    },
+    {
+      "bytes": 576,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/controller-indexed-rng-dual-core-01/wait.json",
+      "sha256": "a1c7c38a399f8375bd61756e7aa5f2e5184c1b9525bbb292759d80e7c638aa9a"
+    },
+    {
+      "bytes": 288,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/controller-indexed-rng-dual-core-01/terminal.json",
+      "sha256": "396f74239c395d1d7213e679928d6cd0e7e4f7baa3b55acfda86e25b8e0cd669"
+    }
+  ],
+  "exit_code": 0,
+  "identity_observed_at": "2026-11-27T20:54:22.497937Z",
+  "launched_at": "2026-11-27T20:54:22.497200Z",
+  "request": {
+    "bytes": 14854,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-core-01/request.json",
+    "sha256": "d47386dc91138edcb0e92f99b9735c11fa69f2006b25d74357994ec163ad730b"
+  },
+  "schema": "bac-root-p1-producer-wait-v1",
+  "terminal": {
+    "bytes": 589,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/capture-indexed-rng-dual-core-01/result.json",
+    "sha256": "6471ff9b929d9eeee2f75149c7a406c082f6a82dba515994689197cdbc949052"
+  },
+  "terminal_observed_at": "2026-11-27T20:54:25.274999Z",
+  "wait_method": "direct-child-wait",
+  "wait_observed_at": "2026-11-27T20:54:25.186372Z"
+}

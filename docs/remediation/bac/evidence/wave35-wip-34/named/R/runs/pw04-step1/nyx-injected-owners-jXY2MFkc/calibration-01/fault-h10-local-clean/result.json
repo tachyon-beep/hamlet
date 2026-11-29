@@ -1,0 +1,28 @@
+{
+  "group": "fault-h10-local-clean",
+  "case_tags": [
+    "h10-flat-local-clean",
+    "h10-per-local-clean"
+  ],
+  "controller": 1621294,
+  "status": 0,
+  "affinity": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "observed_thread_affinities": [
+    [
+      0,
+      1,
+      2,
+      3
+    ]
+  ],
+  "outside_affinity_samples": [],
+  "samples": 149,
+  "peak_processes": 2,
+  "peak_threads": 9,
+  "scope": "Measured body process/affinity observation; separate direct Git witnesses and formal P1/P2/P4 admission still required. No exclusive resource grant."
+}

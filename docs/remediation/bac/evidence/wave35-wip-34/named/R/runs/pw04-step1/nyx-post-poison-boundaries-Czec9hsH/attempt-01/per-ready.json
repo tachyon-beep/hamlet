@@ -1,0 +1,55 @@
+{
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "family": "per",
+  "mode": "ready",
+  "process": 1604831,
+  "birth": "124989032",
+  "host": "nyx",
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "selected": [
+    0,
+    1,
+    0
+  ],
+  "refused": {
+    "readiness": "Poisoned local CUDA access requires a previously READY qualified route"
+  },
+  "prohibited": [
+    "init"
+  ],
+  "ready": true,
+  "ambient_before": {
+    "python": "0cf7bf421e07579ccb8517687c2f8116c8dd69a54a8968abdbfcc75e099188a2",
+    "numpy": "a91fd22feb1af8365666207368a541b2265dcd8bb21da62ce73862a0414d4d17",
+    "cpu": "11418da0ea677a8a63022713dca17677858f8ed80147cb0f8b5f5bfb404812e8",
+    "gpu": [
+      "1985ad93057e6691b9f21a4644ecc60c53642ad4e3f695a81a9e97e71045b0d5",
+      "3e11537a8aef641e5a499d0980dd8e408556c8c962e14af91827256520667dbc"
+    ]
+  },
+  "ambient_after": {
+    "python": "0cf7bf421e07579ccb8517687c2f8116c8dd69a54a8968abdbfcc75e099188a2",
+    "numpy": "a91fd22feb1af8365666207368a541b2265dcd8bb21da62ce73862a0414d4d17",
+    "cpu": "11418da0ea677a8a63022713dca17677858f8ed80147cb0f8b5f5bfb404812e8",
+    "gpu": [
+      "1985ad93057e6691b9f21a4644ecc60c53642ad4e3f695a81a9e97e71045b0d5",
+      "3e11537a8aef641e5a499d0980dd8e408556c8c962e14af91827256520667dbc"
+    ]
+  },
+  "cpu_rows": [
+    [
+      0.0,
+      1.0
+    ],
+    [
+      2.0,
+      3.0
+    ]
+  ],
+  "poison": "controlled poison for READY and cold route boundaries",
+  "owner": "6e56e08ef2984215c162f31b6c44fcea779d3526f687843b71248d67f5766911",
+  "physical": [
+    "GPU-6198007d-505f-920d-088c-957818fc0988",
+    "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ]
+}

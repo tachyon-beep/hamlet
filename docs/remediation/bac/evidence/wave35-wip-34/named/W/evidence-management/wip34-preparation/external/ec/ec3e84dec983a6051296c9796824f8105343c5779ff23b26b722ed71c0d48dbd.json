@@ -1,0 +1,24 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-B",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/source/tools/bac_hardware/control_bac_capture.py",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/admission/fresh-flat-cpu-02/candidate.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/admission/fresh-flat-cpu-02/request.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/capture-fresh-flat-cpu-02",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/controller-fresh-flat-cpu-02",
+    "--authorization",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/admission/fresh-flat-cpu-02/root-launch-authorization.json",
+    "--authorization-sha256",
+    "9e4acbfed25883c57c24ea3461b3b8bc83512069989dc6c7cd3fac3710ccad2d"
+  ],
+  "start": "2026-11-27T20:41:16.043944+00:00",
+  "end": "2026-11-27T20:41:20.025434+00:00",
+  "pid": 1574454,
+  "code": 0,
+  "log": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/dispatch-fresh-flat-cpu-02/capture.log",
+    "bytes": 219,
+    "sha256": "75ab81bea2260f412633ec1ae7d76d154100002b3ee33507794c79ce67a8444e"
+  }
+}

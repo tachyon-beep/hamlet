@@ -1,0 +1,62 @@
+"""Collect exact terminal protocol evidence, including failed and superseded attempts."""
+from pathlib import Path
+import hashlib,json,shutil,sys
+s=Path(__file__).resolve().parent; volume=Path('/mnt/recovery/hamlet-bac-nyx-20261128')
+dest=volume/s.name/'work'
+if not dest.exists():shutil.copytree(s/'work',dest)
+from packet import *
+
+def ordinary(folder):
+    return [f for f in folder.rglob('*') if f.is_file() and not f.is_symlink() and '__pycache__' not in f.parts]
+
+def bundle(name,local,proof_dirs,attempts,scope,extra=()):
+    base=volume/local
+    ident=read(base/'identity.json')
+    files=[base/'identity.json',base/'candidate.json',*extra]
+    files+=[base/'source'/n for n in ident['additional_inputs']]
+    for n,h in ident['additional_inputs'].items():assert digest(base/'source'/n)==h
+    files+=leaf(p/local,('prepare.py','execute.py','verify-job.py','schedule_groups.py','resume_groups.py','root-formal-pins.json','root-freeze-formal.py','approved-tool-pins.json','handoff.json','freeze.py','aggregate-cli-reproduction.log'))
+    for folder in proof_dirs:files+=ordinary(folder)
+    for attempt in attempts:
+        directories=['admission/'+attempt,'capture-'+attempt,'dispatch-'+attempt,'controller-'+attempt,'output/'+attempt]
+        assert (base/('dispatch-'+attempt)).exists()
+        for rel in directories:
+            f=base/rel
+            if f.exists():files+=ordinary(f)
+    for f in base.glob('aggregate-*'):
+        if f.is_dir():files+=ordinary(f)
+        elif f.is_file():files.append(f)
+    if (base/'p4-primary').is_dir():files+=ordinary(base/'p4-primary')
+    return component(name,ident['tree'],scope,files)
+
+def full(name):
+    base=volume/name
+    return sorted(f.name.removeprefix('dispatch-') for f in base.glob('dispatch-*') if f.is_dir())
+
+out=[]
+for name,independent,extra in [
+  ('nyx-formal-fresh-v2-wWrwmTS2','nyx-independent-fresh-Gam3pRda',['independent-child-common-lFr7eP3P/review.json','astra-final-count-IGEIEQut/astra-review.json','nyx-child-common-C6Pv4CEY/review-subject.json','nyx-h1-h2-EDpJWzc8/fresh-validation-02/review-subject.json']),
+  ('nyx-formal-indexed-Ew1Pk5kk','nyx-independent-indexed-ejul_jl8',['independent-indexed02-79cp9WB6/review.json','nyx-h1-h2-EDpJWzc8/indexed-validation-02/review-subject.json'])]:
+    verdict=read(p/independent/'decision.json')
+    assert verdict['verdict']=='satisfied' and ref(p/independent/'decision.json')['bytes']>0
+    out.append(bundle('fresh-initialization' if 'fresh' in name else 'indexed-rng',name,
+        [volume/independent,p/independent],full(name),f"Whole-duty independent aggregate on the pinned tree. {verdict['counts']['groups']} separately admitted paired jobs, {verdict['counts']['cases']} cases, original P4 receipts and independent full replays. Retry evidence is retained where applicable.",[p/n for n in extra]))
+old='nyx-formal-fresh-f2nxj0vt'
+out.append(bundle('fresh-prior-attempts',old,[],full(old),'Preserve the refused initial launch and genuine two-case attempt lacking obligatory common child custody. The later source implements and independently validates that custody.'))
+review=p/'independent-b6-async-etSna9q4'
+for name,attempt,kind,slug in [
+ ('nyx-b6-formal-owner-iOC0mTW0','b6-01','post-poison-b6','b6'),
+ ('nyx-formal-async-repair-aW8Kz8nS','async-repair-02','cuda-async-completion','async')]:
+    v=read(review/attempt/'classification.json');assert v['hardware']==v['custody']==v['obligations'][kind]=='satisfied'
+    extra=[review/(slug+'-review.json'),review/'judge.py',review/'review.py',p/name/'review-subject.json']
+    if slug=='async':
+        extra += [p/name/'physical-control-summary.json',p/name/'cut-results.json',p/name/'mutation-results.json',p/'independent-async-sCnhabcD/review.json',p/'nyx-formal-async-v6BPeIub/review-subject.json']
+        extra+=ordinary(p/name/'physical-p4-01')
+        extra+=ordinary(p/name/'calibration-01')
+    else:
+        extra+=ordinary(p/'nyx-post-poison-boundaries-Czec9hsH')
+        extra+=leaf(p/name,('calibration-01.xml','calibration-02.xml','calibration-03.xml','controls.py','owner-attempt-01.py','owner-attempt-02.py'))
+    out.append(bundle(slug+'-formal',name,[review/attempt],[attempt],kind+' executed on both dedicated Nyx cards with terminal substantive and custody review. Additional live diagnostics are identified by source and execution.',extra))
+out.append(component('nyx-scheduler',tree(source_dir),'John assigned both GPUs to BAC. The coordinator records the scheduled interval, verified job outcomes, physical identities and remaining duties.',[p/'nyx-dedicated-schedule-6cb0hl59'/n for n in ('schedule.json','decisions-01.json','decisions-02.json','decisions-03.json')]))
+write(stage/'hardware-components-through-six.json',out)
+print(len(out),'immutable component records')

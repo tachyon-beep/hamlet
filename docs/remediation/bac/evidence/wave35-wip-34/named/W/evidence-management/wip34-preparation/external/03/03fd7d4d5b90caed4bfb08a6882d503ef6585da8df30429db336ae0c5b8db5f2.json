@@ -1,0 +1,18 @@
+{
+  "at": "2026-11-27T20:56:23.219735Z",
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1606730,
+    "ppid": 1606676,
+    "start_identity": "124996917"
+  },
+  "launch": {
+    "bytes": 6369,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-sequence-cuda-03/sequence-cuda/owner-launch-sequence-cuda-store.json",
+    "sha256": "894e9f7ebd07bebba8f7654ef7715b5b417d41aac2b7d0a62e98d7de3c017f32"
+  },
+  "monotonic_ns": 1249971550915347,
+  "role_id": "fresh-child",
+  "schema": "bac-hardware-owner-claim-v1"
+}

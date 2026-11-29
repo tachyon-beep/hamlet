@@ -1,0 +1,39 @@
+{
+  "node": "tests/test_townlet/unit/training/test_replay_buffers.py::TestSequentialDeviceHandling::test_cuda_storage",
+  "status": "pass",
+  "code": 0,
+  "pid": 3376314,
+  "start": "2026-11-29T13:23:05.156340+00:00",
+  "end": "2026-11-29T13:23:07.295923+00:00",
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "observe_ef600",
+    "tests/test_townlet/unit/training/test_replay_buffers.py::TestSequentialDeviceHandling::test_cuda_storage",
+    "--tb=short",
+    "--junitxml=/mnt/recovery/hamlet-bac-nyx-20261128/nyx-standing-cuda-QnWnLWhV/node-05/result.xml"
+  ],
+  "junit": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-standing-cuda-QnWnLWhV/node-05/result.xml",
+    "bytes": 383,
+    "sha256": "6ef94499e4e2642ce62d645d7a7508ef51d32ce01a3e8aac35c10924631e24c5"
+  },
+  "imports": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-standing-cuda-QnWnLWhV/node-05/origins.json",
+    "bytes": 42968,
+    "sha256": "3f8ec43872a5a0200bf45134460e0a3b3e7693ef7dccb8c3066b59843535e6be"
+  },
+  "log": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-standing-cuda-QnWnLWhV/node-05/log",
+    "bytes": 206,
+    "sha256": "0bb7c8c7c59d7c39f3c11ab5e82ddd03756e4468a157b78580d74471b2aa4e3c"
+  }
+}

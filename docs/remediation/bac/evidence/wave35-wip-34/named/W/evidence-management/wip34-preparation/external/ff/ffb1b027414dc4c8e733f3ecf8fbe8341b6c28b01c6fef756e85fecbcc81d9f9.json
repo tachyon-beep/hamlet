@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-27T20:48:05.510902Z",
+  "attempt_id": "fresh-flat-cuda1-03",
+  "kind": "attempt-start",
+  "retention": "Preserve all observed and refused attempts.",
+  "schema": "bac-hardware-v1",
+  "source_freeze": {
+    "bytes": 838,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-flat-cuda1-03/freeze.json",
+    "sha256": "176be6a3b141aced43e96481a84e7367744aa6fd3fdd8d1498c5928bc7144326"
+  },
+  "source_witness": {
+    "bytes": 436399,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cuda1-03/source-0001.json",
+    "sha256": "dbde8a4b5ee5240e10bab79b6383227c998ff2a894d96ffeaf8ce609385a7b20"
+  },
+  "spec": {
+    "bytes": 14553,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-flat-cuda1-03/spec.json",
+    "sha256": "a542897c2be9a6f3aeef8bc340a399079d72e5858f8269632153ee62b21185cb"
+  }
+}

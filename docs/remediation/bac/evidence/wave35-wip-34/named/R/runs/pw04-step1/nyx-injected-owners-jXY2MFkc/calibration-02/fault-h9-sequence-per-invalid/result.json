@@ -1,0 +1,28 @@
+{
+  "group": "fault-h9-sequence-per-invalid",
+  "case_tags": [
+    "h9-sequence-per-invalid-fresh",
+    "h9-sequence-per-invalid-ready"
+  ],
+  "controller": 1634772,
+  "status": 0,
+  "affinity": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "observed_thread_affinities": [
+    [
+      0,
+      1,
+      2,
+      3
+    ]
+  ],
+  "outside_affinity_samples": [],
+  "samples": 87,
+  "peak_processes": 2,
+  "peak_threads": 8,
+  "scope": "Measured body process/affinity observation; separate direct Git witnesses and formal P1/P2/P4 admission still required. No exclusive resource grant."
+}

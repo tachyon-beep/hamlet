@@ -1,0 +1,361 @@
+{
+  "allocation": {
+    "bytes": 1273,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-per-poison-01/allocation.json",
+    "sha256": "2cb3a0024d2ce8b24d731d728fce57e027adb0c079ae65e14da05d9b2214e740"
+  },
+  "end": "2026-11-27T21:15:51.028432Z",
+  "final": {
+    "allocated_bytes": 1216512,
+    "directory": {
+      "allocated_bytes": 4096,
+      "ctime_ns": 1795814109810572549,
+      "device": 2065,
+      "inode": 90511259,
+      "links": 2,
+      "mode": 16832,
+      "mtime_ns": 1795814109810572549,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01",
+      "size": 4096
+    },
+    "files": [
+      {
+        "allocated_bytes": 65536,
+        "ctime_ns": 1795814109679781395,
+        "device": 2065,
+        "inode": 90511387,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109679781395,
+        "reference": {
+          "bytes": 61755,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/admission.json",
+          "sha256": "e2531d23e2d75a8272246f57a95901870f0221d0812ba8a352e10bae4a37bbd0"
+        },
+        "size": 61755
+      },
+      {
+        "allocated_bytes": 110592,
+        "ctime_ns": 1795814109250628477,
+        "device": 2065,
+        "inode": 90511293,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109250628477,
+        "reference": {
+          "bytes": 110419,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/discovery-command.json",
+          "sha256": "84923a9ee49e64e0937f8682fe9f894b3b1110468a5d7172d7968b5b76130f21"
+        },
+        "size": 110419
+      },
+      {
+        "allocated_bytes": 110592,
+        "ctime_ns": 1795814109283738849,
+        "device": 2065,
+        "inode": 90511294,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109283738849,
+        "reference": {
+          "bytes": 106663,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/discovery.json",
+          "sha256": "df431a6011016f942d0d8d9e9188d37016682fddec2709de38371b0594d0cc06"
+        },
+        "size": 106663
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795814109810900364,
+        "device": 2065,
+        "inode": 90511389,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109810900364,
+        "reference": {
+          "bytes": 617,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/result.json",
+          "sha256": "0b3e5a324a12f237ccd8d806ff3799eaba9a8d2a9a679795cb52680d52efcc5d"
+        },
+        "size": 617
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795814109574236812,
+        "device": 2065,
+        "inode": 90511319,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109574236812,
+        "reference": {
+          "bytes": 4285,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/source-after-git.json",
+          "sha256": "c2c445ff06ea249534293e944b642c06ef93807dfebb6b425a94c77f60eb1879"
+        },
+        "size": 4285
+      },
+      {
+        "allocated_bytes": 442368,
+        "ctime_ns": 1795814109603572220,
+        "device": 2065,
+        "inode": 90511344,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109603572220,
+        "reference": {
+          "bytes": 439100,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/source-after.json",
+          "sha256": "4a23fb8489cc05fd03b1e59927436092379abc725be4d4c3e2b613f984db8def"
+        },
+        "size": 439100
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795814107380354988,
+        "device": 2065,
+        "inode": 90511261,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814107380354988,
+        "reference": {
+          "bytes": 4285,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/source-before-git.json",
+          "sha256": "0b6bbbd1630b871e6d80c933c56c783c10e4eabfca43f17a3750608f3cc50b39"
+        },
+        "size": 4285
+      },
+      {
+        "allocated_bytes": 442368,
+        "ctime_ns": 1795814107425568764,
+        "device": 2065,
+        "inode": 90511266,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814107425568764,
+        "reference": {
+          "bytes": 439100,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/source-before.json",
+          "sha256": "d449a884f1b8bb7f3e9ac42e78e49461a60845f8e3e635306ef14efa03d46283"
+        },
+        "size": 439100
+      },
+      {
+        "allocated_bytes": 16384,
+        "ctime_ns": 1795814109764701796,
+        "device": 2065,
+        "inode": 90511388,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109764701796,
+        "reference": {
+          "bytes": 15335,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/spec.json",
+          "sha256": "6cc29b889e8011093675914ab1a3d35e3340660340db6050518706ec6e9cb5ee"
+        },
+        "size": 15335
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795814107152687767,
+        "device": 2065,
+        "inode": 90511260,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814107152687767,
+        "reference": {
+          "bytes": 2773,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/start.json",
+          "sha256": "8a40c6e214fc6dd036fc45ec7f59134616029847b32edf33d61e8bde467a2914"
+        },
+        "size": 2773
+      }
+    ],
+    "inodes": 11
+  },
+  "initial": {
+    "allocated_bytes": 1216512,
+    "directory": {
+      "allocated_bytes": 4096,
+      "ctime_ns": 1795814109810572549,
+      "device": 2065,
+      "inode": 90511259,
+      "links": 2,
+      "mode": 16832,
+      "mtime_ns": 1795814109810572549,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01",
+      "size": 4096
+    },
+    "files": [
+      {
+        "allocated_bytes": 65536,
+        "ctime_ns": 1795814109679781395,
+        "device": 2065,
+        "inode": 90511387,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109679781395,
+        "reference": {
+          "bytes": 61755,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/admission.json",
+          "sha256": "e2531d23e2d75a8272246f57a95901870f0221d0812ba8a352e10bae4a37bbd0"
+        },
+        "size": 61755
+      },
+      {
+        "allocated_bytes": 110592,
+        "ctime_ns": 1795814109250628477,
+        "device": 2065,
+        "inode": 90511293,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109250628477,
+        "reference": {
+          "bytes": 110419,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/discovery-command.json",
+          "sha256": "84923a9ee49e64e0937f8682fe9f894b3b1110468a5d7172d7968b5b76130f21"
+        },
+        "size": 110419
+      },
+      {
+        "allocated_bytes": 110592,
+        "ctime_ns": 1795814109283738849,
+        "device": 2065,
+        "inode": 90511294,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109283738849,
+        "reference": {
+          "bytes": 106663,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/discovery.json",
+          "sha256": "df431a6011016f942d0d8d9e9188d37016682fddec2709de38371b0594d0cc06"
+        },
+        "size": 106663
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795814109810900364,
+        "device": 2065,
+        "inode": 90511389,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109810900364,
+        "reference": {
+          "bytes": 617,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/result.json",
+          "sha256": "0b3e5a324a12f237ccd8d806ff3799eaba9a8d2a9a679795cb52680d52efcc5d"
+        },
+        "size": 617
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795814109574236812,
+        "device": 2065,
+        "inode": 90511319,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109574236812,
+        "reference": {
+          "bytes": 4285,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/source-after-git.json",
+          "sha256": "c2c445ff06ea249534293e944b642c06ef93807dfebb6b425a94c77f60eb1879"
+        },
+        "size": 4285
+      },
+      {
+        "allocated_bytes": 442368,
+        "ctime_ns": 1795814109603572220,
+        "device": 2065,
+        "inode": 90511344,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109603572220,
+        "reference": {
+          "bytes": 439100,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/source-after.json",
+          "sha256": "4a23fb8489cc05fd03b1e59927436092379abc725be4d4c3e2b613f984db8def"
+        },
+        "size": 439100
+      },
+      {
+        "allocated_bytes": 8192,
+        "ctime_ns": 1795814107380354988,
+        "device": 2065,
+        "inode": 90511261,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814107380354988,
+        "reference": {
+          "bytes": 4285,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/source-before-git.json",
+          "sha256": "0b6bbbd1630b871e6d80c933c56c783c10e4eabfca43f17a3750608f3cc50b39"
+        },
+        "size": 4285
+      },
+      {
+        "allocated_bytes": 442368,
+        "ctime_ns": 1795814107425568764,
+        "device": 2065,
+        "inode": 90511266,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814107425568764,
+        "reference": {
+          "bytes": 439100,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/source-before.json",
+          "sha256": "d449a884f1b8bb7f3e9ac42e78e49461a60845f8e3e635306ef14efa03d46283"
+        },
+        "size": 439100
+      },
+      {
+        "allocated_bytes": 16384,
+        "ctime_ns": 1795814109764701796,
+        "device": 2065,
+        "inode": 90511388,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814109764701796,
+        "reference": {
+          "bytes": 15335,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/spec.json",
+          "sha256": "6cc29b889e8011093675914ab1a3d35e3340660340db6050518706ec6e9cb5ee"
+        },
+        "size": 15335
+      },
+      {
+        "allocated_bytes": 4096,
+        "ctime_ns": 1795814107152687767,
+        "device": 2065,
+        "inode": 90511260,
+        "links": 1,
+        "mode": 33152,
+        "mtime_ns": 1795814107152687767,
+        "reference": {
+          "bytes": 2773,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/start.json",
+          "sha256": "8a40c6e214fc6dd036fc45ec7f59134616029847b32edf33d61e8bde467a2914"
+        },
+        "size": 2773
+      }
+    ],
+    "inodes": 11
+  },
+  "producer_prepublication": {
+    "reason": "P1 does not record its prepublication allocation/projection; these are retained verification cuts only",
+    "state": "unavailable",
+    "value": null
+  },
+  "schema": "bac-hardware-capture-footprint-v1",
+  "spec": {
+    "bytes": 15335,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/spec.json",
+    "sha256": "6cc29b889e8011093675914ab1a3d35e3340660340db6050518706ec6e9cb5ee"
+  },
+  "start": "2026-11-27T21:15:45.371927Z",
+  "validation_process": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1672800,
+    "ppid": 1644292,
+    "start_identity": "125113290"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "admission": {
+    "bytes": 61371,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-sequence-per-cpu-03/admission.json",
+    "sha256": "7f7c8f585e1b16ce4272758c25c4681d641892132f0dcdd2141782df9111b7d8"
+  },
+  "disposition": "admitted",
+  "reasons": [],
+  "schema": "bac-hardware-capture-result-v1",
+  "spec": {
+    "bytes": 14771,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-sequence-per-cpu-03/spec.json",
+    "sha256": "400b5e438fc8b70e4943c54ddd0e46e88d40f4386d3786736fef08bb96e08781"
+  }
+}

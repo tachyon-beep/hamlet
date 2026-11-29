@@ -1,0 +1,41 @@
+from copy import deepcopy
+import hashlib,json,sys
+from pathlib import Path
+from xml.etree import ElementTree
+s=Path(__file__).resolve().parent
+sys.path[:0]=[str(s/'tools/bac_hardware'),str(s.parents[2]/'tools/bac_hardware')]
+import verify_bac_hardware_v1 as v
+p=json.loads(ElementTree.parse(s/'calibration-03.xml').find('.//property').get('value'))
+def validate(row):v.validate_b6_observation(row,v.B6_CASE,p,p['physical_uuids'])
+validate(p)
+def leaves(value, prefix=()):
+    if isinstance(value,dict):
+        for key, entry in value.items():yield from leaves(entry,(*prefix,key))
+    elif isinstance(value,list):
+        for i,entry in enumerate(value):yield from leaves(entry,(*prefix,i))
+    else:yield prefix
+def set_path(copy,path,val):
+    parent=copy
+    for k in path[:-1]:parent=parent[k]
+    parent[path[-1]]=val
+def rejected(case):
+    try:validate(case)
+    except (ValueError,TypeError,KeyError):return
+    raise AssertionError('mutant survived')
+n=0
+for i in leaves(p):
+    case=deepcopy(p);set_path(case,i,None)
+    old=p
+    for j in i:old=old[j]
+    if old is None:set_path(case,i,0)
+    rejected(case);n+=1
+for family in ('flat','per'):
+    for key in p['suppliers'][family]['before']:
+        case=deepcopy(p)
+        for label in ('before','after'):case['suppliers'][family][label][key]='same-corruption'
+        rejected(case);n+=1
+    for at in range(13):
+        case=deepcopy(p);events=case['suppliers'][family]['interval']['events']
+        events[at][1],events[-1][1]=events[-1][1],events[at][1]
+        rejected(case);n+=1
+print('genuine calibration accepted;',n,'independent leaf, shared archive and early completion mutations rejected')

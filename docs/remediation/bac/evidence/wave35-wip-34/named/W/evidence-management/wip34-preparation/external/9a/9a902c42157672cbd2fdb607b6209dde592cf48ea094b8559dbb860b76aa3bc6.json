@@ -1,0 +1,481 @@
+{
+  "attempt_id": "fault-fault-h9-sequence-poison-01",
+  "collected_ids": [
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-init-after-real]",
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-current-after-real]"
+  ],
+  "command": {
+    "bytes": 3411,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/command.json",
+    "sha256": "87bede6b813402db53896c820d77bb52dab332bb92472e97674519352928e24c"
+  },
+  "disposition": "successful",
+  "elapsed_ns": {
+    "reason": "",
+    "state": "measured",
+    "value": 23506265826
+  },
+  "end": {
+    "reason": "",
+    "state": "measured",
+    "value": "2026-11-27T21:14:05.633833Z"
+  },
+  "exit_code": 0,
+  "inventory": [
+    {
+      "bytes": 656,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/collection-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d.json",
+      "sha256": "764583f8a762e9ecf9d7d86b58e5067cc3006b5067e1b10deac80072e029cb03"
+    },
+    {
+      "bytes": 3411,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/command.json",
+      "sha256": "87bede6b813402db53896c820d77bb52dab332bb92472e97674519352928e24c"
+    },
+    {
+      "bytes": 1913,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-0369100cf3d8a09a68a58c9955e928d6d44fa443adf3c6766d5fa057097614c5-evidence.json",
+      "sha256": "ac09fe8e0242fc022b5b3c25aab67d5e2514c586450663281c8b2e9c24b6381b"
+    },
+    {
+      "bytes": 6377,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-0369100cf3d8a09a68a58c9955e928d6d44fa443adf3c6766d5fa057097614c5-payload.json",
+      "sha256": "3191d6ee6f35e15c020a7b8843b5f4d14b37a6263bc46251e9824761b46c1e47"
+    },
+    {
+      "bytes": 1910,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-189563c851059f53e77eafd6adc026be97f5926707f98eb5ed71fe325e00a9f9-evidence.json",
+      "sha256": "ba528d46a753da01781e2654b23e9e3282994b89ed08dd157251795c58138b1d"
+    },
+    {
+      "bytes": 6374,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-189563c851059f53e77eafd6adc026be97f5926707f98eb5ed71fe325e00a9f9-payload.json",
+      "sha256": "fcd8a7acec6928de5bf77581171e0de3f9a36c597221bd39fb4201eb63fea87b"
+    },
+    {
+      "bytes": 1907,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-1bd9dc3f19a0ad8394f7dd0405217508ff065042d683f77e89fe2a71f0fcca17-evidence.json",
+      "sha256": "ddb19b5f355e99a61ba32991a4e3184a03e6b2b771226f8a1f7a663da0cc43bf"
+    },
+    {
+      "bytes": 6375,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-1bd9dc3f19a0ad8394f7dd0405217508ff065042d683f77e89fe2a71f0fcca17-payload.json",
+      "sha256": "89bc22a61e08c89b906c5db0a05b56d0d2388d96f3c02af8cfe2851addb72a3a"
+    },
+    {
+      "bytes": 1910,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-77d83466527a5353ca185c6d4b07bd70328a3cffd5b2a9d6cfda85b5aa6de11c-evidence.json",
+      "sha256": "6eaa0d816ba66c732d3ee8bc07b037ceb84dff53ead60bb63563fceb12ac8a45"
+    },
+    {
+      "bytes": 6376,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-77d83466527a5353ca185c6d4b07bd70328a3cffd5b2a9d6cfda85b5aa6de11c-payload.json",
+      "sha256": "5b3b5268a81fc53f09797aab44c326e4f5a85d138b78b6fd8c6c7383ffd3b455"
+    },
+    {
+      "bytes": 1907,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-aff146a27e422918d7213d14a8cac3ce86b51f96051e73f6778c876c27c4e6c7-evidence.json",
+      "sha256": "33e44583de595c8335377b8551184dcb814acba61c3a13d0b3d302fc6d5cce1c"
+    },
+    {
+      "bytes": 6373,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-aff146a27e422918d7213d14a8cac3ce86b51f96051e73f6778c876c27c4e6c7-payload.json",
+      "sha256": "c97552cbe7993106e3eeb6096e6e93a5f09bc9f93da2c2f95c28e2725c5809a2"
+    },
+    {
+      "bytes": 1904,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-b502ef638f7686e9a70d1fd4fa8f5d65ea7d7586af2353dd601dfda250f7fac2-evidence.json",
+      "sha256": "9def4f9e96c2fe3bfa735492818ddf8f8fc3c53f768f878c7546bdb72ac2397b"
+    },
+    {
+      "bytes": 6372,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-b502ef638f7686e9a70d1fd4fa8f5d65ea7d7586af2353dd601dfda250f7fac2-payload.json",
+      "sha256": "bb4663b6596ea4023282846c23b5954428822f1da912834211447a3309ac1d65"
+    },
+    {
+      "bytes": 29865,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/completion.json",
+      "sha256": "2ad95b816d8d3296ab820741fcbd5b334a8b776c3ebbe86b276dbf7b89692db0"
+    },
+    {
+      "bytes": 1903,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/fault-h9-sequence-current-after-real-evidence.json",
+      "sha256": "b6e7b541486bbf9d37b054a035066abc9f253439c829d15c5052e22a08282eaf"
+    },
+    {
+      "bytes": 14000,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/fault-h9-sequence-current-after-real-observation.json",
+      "sha256": "f441e2ffe44afd7c1d0b224879089582821351f706e2d85cf28cfc02ec7b4e68"
+    },
+    {
+      "bytes": 2048,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/fault-h9-sequence-current-after-real-payload.json",
+      "sha256": "7ce6ad7075d31d78654e9c320993fbb361b12875e0dc00248cf09c1fc5b65453"
+    },
+    {
+      "bytes": 1897,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/fault-h9-sequence-init-after-real-evidence.json",
+      "sha256": "5028463a2b56a69d1ff0ef82e9cd9d4b2f424dd68c3d7855f52166287e9fae96"
+    },
+    {
+      "bytes": 12865,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/fault-h9-sequence-init-after-real-observation.json",
+      "sha256": "2b13ed08f7e2a79a65db32f46b9bc68395f6dc4c8bfb53a7a943dc1c2f16e9d1"
+    },
+    {
+      "bytes": 2036,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/fault-h9-sequence-init-after-real-payload.json",
+      "sha256": "82b8d700796ba0ea2979731d2fc021b3d1ae9036fca5442530cc44ae74eea469"
+    },
+    {
+      "bytes": 2085,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/launch.json",
+      "sha256": "b09ac7202a2396ddf2f8a88119e91bb88de27cb2b2cfbcf05ce8fa82dd73b5a1"
+    },
+    {
+      "bytes": 635,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/owner-claim-h9-sequence-current-after-real.json",
+      "sha256": "e711f0f6139cdd8690d527f48e368d3519708d98b42d2cf0d10d8ba26529e448"
+    },
+    {
+      "bytes": 632,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/owner-claim-h9-sequence-init-after-real.json",
+      "sha256": "cdf771710fc54038ef4ceb739d171dca9c0c9801d9315ce295f375a595cc0592"
+    },
+    {
+      "bytes": 6643,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/owner-launch-h9-sequence-current-after-real.json",
+      "sha256": "59606c55b83625f20649d5c92311be76171474fb97800fd49b15ce995dfb016c"
+    },
+    {
+      "bytes": 6631,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/owner-launch-h9-sequence-init-after-real.json",
+      "sha256": "01dc7bd5c1b4dc232bc381d548175542bdfb226b2e9051217367305e1090838b"
+    },
+    {
+      "bytes": 8503,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-end.json",
+      "sha256": "55818de09a0be3507c985cadc7ad59fcc5679d6b63c8aa2e78b19cc58e855911"
+    },
+    {
+      "bytes": 5078,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-observation-end.json",
+      "sha256": "1e0ab0edd7209795313c535eaec3355fd1a534fb3cea80ef1b9d3f27a82b792b"
+    },
+    {
+      "bytes": 5080,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-observation-start.json",
+      "sha256": "968afeb050d043b5a82afd81b4792d1f275e3614c8f39068f57f8b0458b03693"
+    },
+    {
+      "bytes": 8206,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-start.json",
+      "sha256": "7cd76c6758332c799e32b365f140f5c1504e9a2ce6b53a191f96105694a26383"
+    },
+    {
+      "bytes": 54704,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-57dd5d217e574ab53fcc5cd06594980bfb0a79c6290b344bfa26f4c9178d63e7-end.json",
+      "sha256": "cb2b359f613ca3e91e5702e6e3108d82ba9f8f7d4dce2164c72308b0a09552d0"
+    },
+    {
+      "bytes": 5658,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-57dd5d217e574ab53fcc5cd06594980bfb0a79c6290b344bfa26f4c9178d63e7-observation-end.json",
+      "sha256": "23a37688ab29404cc3a22fb02666b31f50b19cf9d9009a6db8dfef581dca0762"
+    },
+    {
+      "bytes": 5661,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-57dd5d217e574ab53fcc5cd06594980bfb0a79c6290b344bfa26f4c9178d63e7-observation-start.json",
+      "sha256": "781fed62f088ec370060b004ba8814c7786d888fd2c674d23a4ed1c60306fcfb"
+    },
+    {
+      "bytes": 54750,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-57dd5d217e574ab53fcc5cd06594980bfb0a79c6290b344bfa26f4c9178d63e7-start.json",
+      "sha256": "efa74e6b6d80a1e754a720b9c1fba8819d2a06a39a7c66fb7b8d0077d47f2444"
+    },
+    {
+      "bytes": 54710,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-e230974cc5ff063e1471ece00f91329abcc3e5fab89f508109efe4f71f5f6980-end.json",
+      "sha256": "85f0b037ee8a35957ec4be0111415bb4f08c75973860af3b2d9627336541209e"
+    },
+    {
+      "bytes": 5667,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-e230974cc5ff063e1471ece00f91329abcc3e5fab89f508109efe4f71f5f6980-observation-end.json",
+      "sha256": "a7fac49423e485aa31fefc5dcf53c15a80fa2ebd9d17a240845e64dfd429c376"
+    },
+    {
+      "bytes": 5670,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-e230974cc5ff063e1471ece00f91329abcc3e5fab89f508109efe4f71f5f6980-observation-start.json",
+      "sha256": "e34d094355494b127fc2dc54d499544ff9fb3cc0ae0d4d2edc7fcd02b6d94403"
+    },
+    {
+      "bytes": 54756,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-e230974cc5ff063e1471ece00f91329abcc3e5fab89f508109efe4f71f5f6980-start.json",
+      "sha256": "de48c581f8c2a97fdbeb984c88853169053ef27ea617d872cdc347420673b9f1"
+    },
+    {
+      "bytes": 633,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/report-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-09c07d37da51c077baa4a6ee30643e5945946ad8800bbbc910ab73bed77a62b3.json",
+      "sha256": "616b9e4afac302142112a1231c7d70c9c2274b914815d967b8a55e65b57ac96d"
+    },
+    {
+      "bytes": 630,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/report-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-275e3381370f1e8337f5c52bbdf93308c964381fb6c894414cc0b61b756edff9.json",
+      "sha256": "d3974402235e2051dd837e0fd4a9e5f484f8e01bcdec7a01837d91d4457d75dd"
+    },
+    {
+      "bytes": 626,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/report-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-57ea86e0fba993af200c45c65d0d08dac60112d949bb2636b27dc4e542352400.json",
+      "sha256": "0ebf5a5f806ee5acb9f79209b3fafeaeff2afc905bfa651cc730f6ac9a31e149"
+    },
+    {
+      "bytes": 627,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/report-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-77a3fc0004d7b09052cd0af9f73f9c735a271a2a12fcb4ddb63f8ac8dabb8bd4.json",
+      "sha256": "90b5bb00f7fc3b43e0e7e420ccc2e1eec572071a21c20c46de2ac0d51923a488"
+    },
+    {
+      "bytes": 630,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/report-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-820e34ec58e4a181a72edb95eefabeb7994678ca5195e9656d9c481f1d9cf196.json",
+      "sha256": "3ab6281114384a9bf1642a0c040569e2dd1dfa35357e6d64fe272213cfd00658"
+    },
+    {
+      "bytes": 629,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/report-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-eabe199b6c393c539f26aad5f061a4ddad92d5b065dcf121fceea0531fea6607.json",
+      "sha256": "0a96b05f0b84f50e2ff47a2ad1eb17ca003eff69b0544a14c7d645d64f08266f"
+    },
+    {
+      "bytes": 1557,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/runtime-context.json",
+      "sha256": "80bede35d92f386febcf00965229518293dd3fa3263f57bae84af4c1ed7310eb"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-launch-h9-sequence-current-after-real.json",
+      "sha256": "3cc0a533c9dfd1ad7cdde8ee961110343f2bc356574325d2bb27fe3961cbed5b"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-launch-h9-sequence-init-after-real.json",
+      "sha256": "28508effd09f7aa7bad88515a309e06041bda2452d25f0cb71d361fa5c44fb1f"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-end.json",
+      "sha256": "dd16290ed9a7425509662ec1ab777d25fefbd82d3aee68187744de8158aa351f"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-start.json",
+      "sha256": "e7ca9c3d340a52f678ab481267240b8cce9d3488ba1147801c418da52469c42d"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-p-57dd5d217e574ab53fcc5cd06594980bfb0a79c6290b344bfa26f4c9178d63e7-end.json",
+      "sha256": "b429e454f2646d60828dc404f077c2e0a6475b84db64b1fa85b378c4d57c0c38"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-p-57dd5d217e574ab53fcc5cd06594980bfb0a79c6290b344bfa26f4c9178d63e7-start.json",
+      "sha256": "c4885134f986b21b5cc5657b9e0e6998bb585083492d983bb58d65d1963fe888"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-p-e230974cc5ff063e1471ece00f91329abcc3e5fab89f508109efe4f71f5f6980-end.json",
+      "sha256": "a22e0ee3eb9cdf5da0dc7db12a35f26d0b1fa1eb78a8fa9c583918ae7b0644f3"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-p-e230974cc5ff063e1471ece00f91329abcc3e5fab89f508109efe4f71f5f6980-start.json",
+      "sha256": "1266292946f853edd17ccbb295a7b40cc2abe573e7ec9d27e2f939e24a012a5c"
+    },
+    {
+      "bytes": 143,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/stdout.log",
+      "sha256": "f88c41582b3759f021edc10c43a95bbf973f3aca872cd2710d5f2a5bd832bcb5"
+    },
+    {
+      "bytes": 1347,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/wait.json",
+      "sha256": "cbc8e33e2a657076cf249229671f9ae81fa9b5e7790b3a03564dc88883d74f3a"
+    }
+  ],
+  "job_id": "fault-h9-sequence-poison",
+  "kind": "job-result",
+  "log": {
+    "bytes": 143,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/stdout.log",
+    "sha256": "f88c41582b3759f021edc10c43a95bbf973f3aca872cd2710d5f2a5bd832bcb5"
+  },
+  "obligation_records": [
+    {
+      "bytes": 1903,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/fault-h9-sequence-current-after-real-evidence.json",
+      "sha256": "b6e7b541486bbf9d37b054a035066abc9f253439c829d15c5052e22a08282eaf"
+    },
+    {
+      "bytes": 1897,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/fault-h9-sequence-init-after-real-evidence.json",
+      "sha256": "5028463a2b56a69d1ff0ef82e9cd9d4b2f424dd68c3d7855f52166287e9fae96"
+    },
+    {
+      "bytes": 1910,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-189563c851059f53e77eafd6adc026be97f5926707f98eb5ed71fe325e00a9f9-evidence.json",
+      "sha256": "ba528d46a753da01781e2654b23e9e3282994b89ed08dd157251795c58138b1d"
+    },
+    {
+      "bytes": 1913,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-0369100cf3d8a09a68a58c9955e928d6d44fa443adf3c6766d5fa057097614c5-evidence.json",
+      "sha256": "ac09fe8e0242fc022b5b3c25aab67d5e2514c586450663281c8b2e9c24b6381b"
+    },
+    {
+      "bytes": 1907,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-aff146a27e422918d7213d14a8cac3ce86b51f96051e73f6778c876c27c4e6c7-evidence.json",
+      "sha256": "33e44583de595c8335377b8551184dcb814acba61c3a13d0b3d302fc6d5cce1c"
+    },
+    {
+      "bytes": 1910,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-77d83466527a5353ca185c6d4b07bd70328a3cffd5b2a9d6cfda85b5aa6de11c-evidence.json",
+      "sha256": "6eaa0d816ba66c732d3ee8bc07b037ceb84dff53ead60bb63563fceb12ac8a45"
+    },
+    {
+      "bytes": 1904,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-b502ef638f7686e9a70d1fd4fa8f5d65ea7d7586af2353dd601dfda250f7fac2-evidence.json",
+      "sha256": "9def4f9e96c2fe3bfa735492818ddf8f8fc3c53f768f878c7546bdb72ac2397b"
+    },
+    {
+      "bytes": 1907,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/common-1bd9dc3f19a0ad8394f7dd0405217508ff065042d683f77e89fe2a71f0fcca17-evidence.json",
+      "sha256": "ddb19b5f355e99a61ba32991a4e3184a03e6b2b771226f8a1f7a663da0cc43bf"
+    }
+  ],
+  "outcomes": [
+    {
+      "call": "passed",
+      "case_id": "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-current-after-real]",
+      "evidence": [
+        {
+          "bytes": 633,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/report-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-09c07d37da51c077baa4a6ee30643e5945946ad8800bbbc910ab73bed77a62b3.json",
+          "sha256": "616b9e4afac302142112a1231c7d70c9c2274b914815d967b8a55e65b57ac96d"
+        },
+        {
+          "bytes": 630,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/report-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-275e3381370f1e8337f5c52bbdf93308c964381fb6c894414cc0b61b756edff9.json",
+          "sha256": "d3974402235e2051dd837e0fd4a9e5f484f8e01bcdec7a01837d91d4457d75dd"
+        },
+        {
+          "bytes": 629,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/report-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-eabe199b6c393c539f26aad5f061a4ddad92d5b065dcf121fceea0531fea6607.json",
+          "sha256": "0a96b05f0b84f50e2ff47a2ad1eb17ca003eff69b0544a14c7d645d64f08266f"
+        }
+      ],
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    {
+      "call": "passed",
+      "case_id": "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-init-after-real]",
+      "evidence": [
+        {
+          "bytes": 626,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/report-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-57ea86e0fba993af200c45c65d0d08dac60112d949bb2636b27dc4e542352400.json",
+          "sha256": "0ebf5a5f806ee5acb9f79209b3fafeaeff2afc905bfa651cc730f6ac9a31e149"
+        },
+        {
+          "bytes": 627,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/report-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-77a3fc0004d7b09052cd0af9f73f9c735a271a2a12fcb4ddb63f8ac8dabb8bd4.json",
+          "sha256": "90b5bb00f7fc3b43e0e7e420ccc2e1eec572071a21c20c46de2ac0d51923a488"
+        },
+        {
+          "bytes": 630,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/report-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-820e34ec58e4a181a72edb95eefabeb7994678ca5195e9656d9c481f1d9cf196.json",
+          "sha256": "3ab6281114384a9bf1642a0c040569e2dd1dfa35357e6d64fe272213cfd00658"
+        }
+      ],
+      "setup": "passed",
+      "teardown": "passed"
+    }
+  ],
+  "process_records": [
+    {
+      "bytes": 8503,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-end.json",
+      "sha256": "55818de09a0be3507c985cadc7ad59fcc5679d6b63c8aa2e78b19cc58e855911"
+    },
+    {
+      "bytes": 8206,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-start.json",
+      "sha256": "7cd76c6758332c799e32b365f140f5c1504e9a2ce6b53a191f96105694a26383"
+    },
+    {
+      "bytes": 54704,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-57dd5d217e574ab53fcc5cd06594980bfb0a79c6290b344bfa26f4c9178d63e7-end.json",
+      "sha256": "cb2b359f613ca3e91e5702e6e3108d82ba9f8f7d4dce2164c72308b0a09552d0"
+    },
+    {
+      "bytes": 54750,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-57dd5d217e574ab53fcc5cd06594980bfb0a79c6290b344bfa26f4c9178d63e7-start.json",
+      "sha256": "efa74e6b6d80a1e754a720b9c1fba8819d2a06a39a7c66fb7b8d0077d47f2444"
+    },
+    {
+      "bytes": 54710,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-e230974cc5ff063e1471ece00f91329abcc3e5fab89f508109efe4f71f5f6980-end.json",
+      "sha256": "85f0b037ee8a35957ec4be0111415bb4f08c75973860af3b2d9627336541209e"
+    },
+    {
+      "bytes": 54756,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-e230974cc5ff063e1471ece00f91329abcc3e5fab89f508109efe4f71f5f6980-start.json",
+      "sha256": "de48c581f8c2a97fdbeb984c88853169053ef27ea617d872cdc347420673b9f1"
+    }
+  ],
+  "reason": "",
+  "schema": "bac-hardware-v1",
+  "signal": 0,
+  "source_witnesses": [
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-launch-h9-sequence-current-after-real.json",
+      "sha256": "3cc0a533c9dfd1ad7cdde8ee961110343f2bc356574325d2bb27fe3961cbed5b"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-launch-h9-sequence-init-after-real.json",
+      "sha256": "28508effd09f7aa7bad88515a309e06041bda2452d25f0cb71d361fa5c44fb1f"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-end.json",
+      "sha256": "dd16290ed9a7425509662ec1ab777d25fefbd82d3aee68187744de8158aa351f"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-start.json",
+      "sha256": "e7ca9c3d340a52f678ab481267240b8cce9d3488ba1147801c418da52469c42d"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-p-57dd5d217e574ab53fcc5cd06594980bfb0a79c6290b344bfa26f4c9178d63e7-end.json",
+      "sha256": "b429e454f2646d60828dc404f077c2e0a6475b84db64b1fa85b378c4d57c0c38"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-p-57dd5d217e574ab53fcc5cd06594980bfb0a79c6290b344bfa26f4c9178d63e7-start.json",
+      "sha256": "c4885134f986b21b5cc5657b9e0e6998bb585083492d983bb58d65d1963fe888"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-p-e230974cc5ff063e1471ece00f91329abcc3e5fab89f508109efe4f71f5f6980-end.json",
+      "sha256": "a22e0ee3eb9cdf5da0dc7db12a35f26d0b1fa1eb78a8fa9c583918ae7b0644f3"
+    },
+    {
+      "bytes": 439545,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/source-p-e230974cc5ff063e1471ece00f91329abcc3e5fab89f508109efe4f71f5f6980-start.json",
+      "sha256": "1266292946f853edd17ccbb295a7b40cc2abe573e7ec9d27e2f939e24a012a5c"
+    }
+  ],
+  "spec": {
+    "bytes": 15191,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-poison-01/spec.json",
+    "sha256": "26c39ce9e618e09c6dc5ea592ecd41e5a40433400bd2c15e4c8f2d1015d31979"
+  },
+  "start": "2026-11-27T21:13:42.127553Z"
+}

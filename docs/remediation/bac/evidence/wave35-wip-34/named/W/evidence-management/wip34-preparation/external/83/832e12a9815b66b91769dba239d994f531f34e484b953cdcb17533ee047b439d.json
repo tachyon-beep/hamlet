@@ -1,0 +1,11 @@
+{
+  "ids": [
+    "tools/bac_hardware/owner_post_poison_b6.py::test_post_poison_ready_suppliers"
+  ],
+  "process": {
+    "bytes": 8247,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/process-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-start.json",
+    "sha256": "73c6fb48197f2c241d41bdb6bfb0e3b188423ea035084c3aac66df57fa17f700"
+  },
+  "schema": "bac-hardware-pytest-collection-v1"
+}

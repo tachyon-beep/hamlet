@@ -1,0 +1,20 @@
+import json,hashlib
+from pathlib import Path
+from xml.etree import ElementTree
+p=Path(__file__).resolve().parent;id=json.loads((p/'identity.json').read_text())
+def ref(f):return dict(bytes=f.stat().st_size,sha256=hashlib.sha256(f.read_bytes()).hexdigest())
+controls=json.loads((p/'semantic-controls-02.json').read_bytes());assert len(controls)==28 and sum(len(r['refusals']) for r in controls)==488
+assert all(r['accepted'] for r in controls) and len({(r['birth'],r['pid']) for r in controls})==28
+xml=ElementTree.parse(p/'unit-03.xml');assert len(list(xml.iter('testcase')))==315 and not any(list(xml.iter(k)) for k in ('failure','error','skipped'))
+n=list((p/'h9-physical-negative-02').glob('*.json'));assert len(n)==8 and all('len(calls) == len(delegated)' in json.loads(f.read_bytes())['trace'] for f in n)
+r=p.parent/'nyx-h10-physical-xWqGPqB6'
+assert ref(r/'h10_v2.py')==ref(p/'tools/bac_hardware/cuda_fault_quarantine.py')
+w=p.parent/'nyx-formal-indexed-Ew1Pk5kk'
+files=[f for f in p.glob('*') if f.is_file() and f.suffix in ('.py','.json','.xml','.patch','.log') and f.name!='review-subject.json']
+for d in ['calibration-01','calibration-02','h9-diagnostic-01','h9-diagnostic-02','h9-diagnostic-03','h9-diagnostic-04','h9-physical-negative-01','h9-physical-negative-02','tools/bac_hardware']:
+ files.extend(f for f in (p/d).rglob('*') if f.is_file() and f.suffix!='.pyc')
+up=[r/'h10_v2.py',r/'attempt-02/result.json',r/'redirect-01/result.json',w/'handoff.json', p.parent/'nyx-native-init-fault-eE9QmWLs/owner.py']
+up+=list((r/'redirect-01').glob('*-*.json'));up+=list((r/'attempt-02').glob('*-*.json'))
+out=dict(scope='Dedicated Nyx GPU component producer, paired child custody, P0/P2/P4 and aggregate for cuda-injected-failures H9/H10; formal scheduler and independent qualification pending.',parent=id['parent'],tree=id['tree'],application_subtree=id['application_subtree'],component_patch=id['patch'],artifacts={str(f.relative_to(p)):ref(f) for f in sorted(files)},upstream={str(f):ref(f) for f in up},results=dict(tool_tests=315,H9=16,H10=12,physical_control_groups=14,controlled_P4_refusals=488,physical_target_redirections=8,H9_missing_native_controls=8),attempts='h9-diagnostic-02 found clean token accounting was separate from admission; diagnostic 03 measured that delta. Diagnostic 04 and all calibration-02 children passed. Calibration 02 adds explicit native readiness around admission. Calibration records are diagnostic. No formal GPU grant or package promotion.')
+with (p/'review-subject.json').open('x') as f:json.dump(out,f,indent=2,sort_keys=True);f.write('\n')
+print(ref(p/'review-subject.json'))

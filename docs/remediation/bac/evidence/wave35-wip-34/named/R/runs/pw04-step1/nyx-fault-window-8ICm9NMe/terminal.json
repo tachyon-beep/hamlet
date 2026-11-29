@@ -1,0 +1,15 @@
+{
+  "handoff": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-fault-window-8ICm9NMe/handoff.json",
+    "bytes": 2893,
+    "sha256": "148a1db3eafa8c3347693f6f6eb4f8cc63162473a89a1b04d5db6067b4ba5d9b"
+  },
+  "output": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/aggregate-primary-window-02/injected-failures-group-verification.json",
+    "bytes": 839766,
+    "sha256": "234d9f23020d29a4f072272ee199ff658136ab428b08a734582945b1d40cc710"
+  },
+  "tree": "9ef1d47d303b1b324f09c3dd30e3d9f0c0d8cf82",
+  "verdict": "satisfied",
+  "scope": "Injected failure H9/H10 component only"
+}

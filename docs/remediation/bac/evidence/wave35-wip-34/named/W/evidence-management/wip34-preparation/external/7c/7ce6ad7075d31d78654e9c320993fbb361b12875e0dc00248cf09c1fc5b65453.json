@@ -1,0 +1,34 @@
+{
+  "case_id": "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-current-after-real]",
+  "child_birth": "125101981",
+  "child_end": {
+    "bytes": 54710,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-e230974cc5ff063e1471ece00f91329abcc3e5fab89f508109efe4f71f5f6980-end.json",
+    "sha256": "85f0b037ee8a35957ec4be0111415bb4f08c75973860af3b2d9627336541209e"
+  },
+  "child_exit": 0,
+  "child_pid": 1663978,
+  "child_start": {
+    "bytes": 54756,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-e230974cc5ff063e1471ece00f91329abcc3e5fab89f508109efe4f71f5f6980-start.json",
+    "sha256": "de48c581f8c2a97fdbeb984c88853169053ef27ea617d872cdc347420673b9f1"
+  },
+  "launch": {
+    "bytes": 6643,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/owner-launch-h9-sequence-current-after-real.json",
+    "sha256": "59606c55b83625f20649d5c92311be76171474fb97800fd49b15ce995dfb016c"
+  },
+  "observation": {
+    "bytes": 14000,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/fault-h9-sequence-current-after-real-observation.json",
+    "sha256": "f441e2ffe44afd7c1d0b224879089582821351f706e2d85cf28cfc02ec7b4e68"
+  },
+  "parent_start": {
+    "bytes": 8206,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-poison-01/fault-h9-sequence-poison/process-p-1de1828f4ae92c1753950192f55466004f3be57c30e5de3a8db8eee62ab7927d-start.json",
+    "sha256": "7cd76c6758332c799e32b365f140f5c1504e9a2ce6b53a191f96105694a26383"
+  },
+  "schema": "bac-hardware-cuda-fault-payload-v1",
+  "tag": "h9-sequence-current-after-real",
+  "wait_end_ns": 1251025342686974
+}

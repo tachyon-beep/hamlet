@@ -1,0 +1,1320 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-B",
+    "-P",
+    "-m",
+    "child_cuda_fresh_init",
+    "core-cuda1-fresh"
+  ],
+  "at": "2026-11-27T21:02:14.744427Z",
+  "attempt_id": "fresh-core-cuda1-03",
+  "cuda_observation": "uninitialized",
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source",
+  "debug": {
+    "provenance": {
+      "bytes": 5390,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-core-cuda1-03/core-cuda1/process-p-c2756834c81f84fc1b381911863c8a09ce73e8529e9a2bea83dde4da69aeae3c-observation-start.json",
+      "sha256": "599820606b9791cfb00bb611af2e9822e9e94fb591105d4b0a39aaedd9e6539b"
+    },
+    "reason": "",
+    "state": "measured",
+    "value": true
+  },
+  "devices": [
+    {
+      "gpu_uuid": "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "isolation": "physical-exclusive",
+      "logical_index": 0,
+      "mapping_provenance": {
+        "bytes": 106633,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-core-cuda1-03/discovery.json",
+        "sha256": "4ed90aba070f7fdf9ed8eaadb091ba0b9b2929ba9319c7853a78ea1f21a9e706"
+      },
+      "mig_uuid": null,
+      "model": "NVIDIA GeForce RTX 4060 Ti",
+      "physical_parent_uuid": "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "vram_bytes": 16724393984
+    },
+    {
+      "gpu_uuid": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+      "isolation": "physical-exclusive",
+      "logical_index": 1,
+      "mapping_provenance": {
+        "bytes": 106633,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-core-cuda1-03/discovery.json",
+        "sha256": "4ed90aba070f7fdf9ed8eaadb091ba0b9b2929ba9319c7853a78ea1f21a9e706"
+      },
+      "mig_uuid": null,
+      "model": "NVIDIA GeForce RTX 4060 Ti",
+      "physical_parent_uuid": "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+      "vram_bytes": 16724393984
+    }
+  ],
+  "elapsed_ns": {
+    "reason": "process start has no elapsed interval",
+    "state": "unavailable",
+    "value": null
+  },
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+    "GIT_CONFIG_COUNT": "2",
+    "GIT_CONFIG_KEY_0": "index.threads",
+    "GIT_CONFIG_KEY_1": "core.preloadIndex",
+    "GIT_CONFIG_VALUE_0": "1",
+    "GIT_CONFIG_VALUE_1": "false",
+    "LC_ALL": "C",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OMP_THREAD_LIMIT": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/usr/bin:/bin",
+    "PYTEST_CURRENT_TEST": "tools/bac_hardware/owner_cuda_fresh_init.py::test_cuda_fresh_init[core-cuda1-fresh] (call)",
+    "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+    "PYTEST_VERSION": "8.4.2",
+    "PYTHONHASHSEED": "0",
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src",
+    "PYTORCH_NVML_BASED_CUDA_CHECK": "1",
+    "TMPDIR": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/scratch/fresh-core-cuda1-03/core-cuda1",
+    "TORCHINDUCTOR_CACHE_DIR": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/scratch/fresh-core-cuda1-03/core-cuda1/torchinductor_john"
+  },
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1618059,
+    "ppid": 1617938,
+    "start_identity": "125032065"
+  },
+  "imports": [
+    {
+      "name": "owner_cuda_fresh_init",
+      "reference": {
+        "bytes": 4579,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware/owner_cuda_fresh_init.py",
+        "sha256": "5881f56f76c08ed0491b760923db645b6eb2d1d8a31b8b184672f8d561ea6d1b"
+      }
+    },
+    {
+      "name": "torch",
+      "reference": {
+        "bytes": 107845,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/lib/python3.13/site-packages/torch/__init__.py",
+        "sha256": "0387d8b811b289287479c8bfdf4e1dac3a71b246f938d82da1331cf2dc8bf001"
+      }
+    },
+    {
+      "name": "numpy",
+      "reference": {
+        "bytes": 25220,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/lib/python3.13/site-packages/numpy/__init__.py",
+        "sha256": "09295a80660f17925ae23765ce8cbd7ff7ceae968d5f2f89349f1cb74c0b9e11"
+      }
+    },
+    {
+      "name": "__main__",
+      "reference": {
+        "bytes": 12079,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware/child_cuda_fresh_init.py",
+        "sha256": "96fe1fa732eb67cdb86913030d0de53377951a9b4d5517449fd69aa700c7e071"
+      }
+    },
+    {
+      "name": "bac_hardware_protocol_v1",
+      "reference": {
+        "bytes": 37897,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware/bac_hardware_protocol_v1.py",
+        "sha256": "6ddac4c9d223560b20e7cee117c4fc4b0c4fe3efdff11114330fdad10d153418"
+      }
+    },
+    {
+      "name": "bac_hardware_identity_v1",
+      "reference": {
+        "bytes": 76248,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware/bac_hardware_identity_v1.py",
+        "sha256": "7512388f7f8fb6fa3a7f50c8e108feec495379ab005405f06828cdd764c06068"
+      }
+    },
+    {
+      "name": "__mp_main__",
+      "reference": {
+        "bytes": 12079,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware/child_cuda_fresh_init.py",
+        "sha256": "96fe1fa732eb67cdb86913030d0de53377951a9b4d5517449fd69aa700c7e071"
+      }
+    },
+    {
+      "name": "townlet",
+      "reference": {
+        "bytes": 188,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/__init__.py",
+        "sha256": "802316b1b3acf1050d09751438d90c55ea11466a35a233fbbd2c1574c89ff80b"
+      }
+    },
+    {
+      "name": "townlet.exploration",
+      "reference": {
+        "bytes": 48,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/exploration/__init__.py",
+        "sha256": "2a3c875ed4cea9984b0c62983a18feb87970d3d658d7ab48e4c956d963b8830f"
+      }
+    },
+    {
+      "name": "townlet.exploration.rng_custody",
+      "reference": {
+        "bytes": 57413,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/exploration/rng_custody.py",
+        "sha256": "3473c2e2440944204d5d15eba6c1894a610d0bff4cb7c9009c8d14666337bdad"
+      }
+    },
+    {
+      "name": "replay_cuda_observations",
+      "reference": {
+        "bytes": 5211,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware/replay_cuda_observations.py",
+        "sha256": "90e7ab6c931976813d7b5b07fbc78b2412edd2070ea8aeabda72a621d0c287b7"
+      }
+    },
+    {
+      "name": "townlet.training",
+      "reference": {
+        "bytes": 48,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/training/__init__.py",
+        "sha256": "2a3c875ed4cea9984b0c62983a18feb87970d3d658d7ab48e4c956d963b8830f"
+      }
+    },
+    {
+      "name": "townlet.vfs.vtc_kernels",
+      "reference": {
+        "bytes": 2619,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/vtc_kernels.py",
+        "sha256": "f2dd6353ca901521cfa0a4983b114acdef0b2276dbdfb1f7ddc35840ec8d9e02"
+      }
+    },
+    {
+      "name": "townlet.vfs.access_policy",
+      "reference": {
+        "bytes": 1755,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/access_policy.py",
+        "sha256": "de4aede09b439f03d38262a06cb443d2d2ec6efd0d4312a090aa2a18a01f81f4"
+      }
+    },
+    {
+      "name": "townlet.vfs.semantic_type",
+      "reference": {
+        "bytes": 1053,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/semantic_type.py",
+        "sha256": "40f5455012c732a913d4d2cf4fe334caf3b886b950b5329f68207736e20454c7"
+      }
+    },
+    {
+      "name": "townlet.vfs.schema",
+      "reference": {
+        "bytes": 18517,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/schema.py",
+        "sha256": "7c43adbb008d8513c3098fd14157f5d6810cfaf2d41f57c4277f54ce5278fea3"
+      }
+    },
+    {
+      "name": "townlet.config.base",
+      "reference": {
+        "bytes": 3211,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/base.py",
+        "sha256": "77d39a08edd7045214b907b0ec156d9ef160669a57d57b9fa5537c9235571d39"
+      }
+    },
+    {
+      "name": "townlet.numeric",
+      "reference": {
+        "bytes": 1209,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/numeric.py",
+        "sha256": "96c53eac046b9268732e794c2375b99be6506f97f51a68465f8318d6bf52865d"
+      }
+    },
+    {
+      "name": "townlet.config.effects_config",
+      "reference": {
+        "bytes": 15748,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/effects_config.py",
+        "sha256": "a01e9a76333a0a91a5e1421c3ce469bdd0b8643cefbaba085255702ac64dfe59"
+      }
+    },
+    {
+      "name": "townlet.config.interaction_type",
+      "reference": {
+        "bytes": 1294,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/interaction_type.py",
+        "sha256": "dc08d3b6b8ef7e3ad0a94ef7c2a688d27cacd802c87fe9901edad6865d4a0b6d"
+      }
+    },
+    {
+      "name": "townlet.config.affordances_v2_config",
+      "reference": {
+        "bytes": 12715,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/affordances_v2_config.py",
+        "sha256": "57f3510259c016fdc0d063775752ab2afed4402ed72509e7403f0ff52a30c379"
+      }
+    },
+    {
+      "name": "townlet.config.items_config",
+      "reference": {
+        "bytes": 12856,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/items_config.py",
+        "sha256": "62a5ff5f5687adfdeae23ebd028e4785bd615c10e880a05dddc193294aec3c2c"
+      }
+    },
+    {
+      "name": "townlet.vfs.storage_dtype",
+      "reference": {
+        "bytes": 4281,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/storage_dtype.py",
+        "sha256": "a871a333f38c49684120f3cbf8d4203c29bf112af9a5721823bda06de8de7b94"
+      }
+    },
+    {
+      "name": "townlet.world.expression.ast_nodes",
+      "reference": {
+        "bytes": 8911,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/world/expression/ast_nodes.py",
+        "sha256": "492f5eec3a84740d700d7d636b9c492962d3a89468e983b7a2ba94317a579408"
+      }
+    },
+    {
+      "name": "townlet.world.expression.history",
+      "reference": {
+        "bytes": 7758,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/world/expression/history.py",
+        "sha256": "d6276596e430897bb0d60bec4b885e7a23a6d0fec82973dc69349732d7ff62ee"
+      }
+    },
+    {
+      "name": "townlet.world.expression.references",
+      "reference": {
+        "bytes": 4988,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/world/expression/references.py",
+        "sha256": "88dba36ac759ec633a6d5eb96a284293235dcdfad6715a5461d9ffd36e1920a5"
+      }
+    },
+    {
+      "name": "townlet.world.expression.context",
+      "reference": {
+        "bytes": 3319,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/world/expression/context.py",
+        "sha256": "ffd4993fe75dbb871edc07dfa2a894a5f43508ff1c80fa60ec767c6f60f4839b"
+      }
+    },
+    {
+      "name": "townlet.world.expression.evaluator",
+      "reference": {
+        "bytes": 5553,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/world/expression/evaluator.py",
+        "sha256": "cc3862dc21c85cd912b96205eb8eeadaad6a39416c06c292b755b24ae14969bf"
+      }
+    },
+    {
+      "name": "townlet.world.expression.parser",
+      "reference": {
+        "bytes": 9952,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/world/expression/parser.py",
+        "sha256": "21333133e85ad400f5b9dc9c8f7eb3230f929dd7a4a2ca214006c012044f003d"
+      }
+    },
+    {
+      "name": "townlet.world.expression.functions",
+      "reference": {
+        "bytes": 65083,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/world/expression/functions.py",
+        "sha256": "ba38ff02343c011b1b08d8cfd3a988de88fec83c3712a4a578bcf60169286540"
+      }
+    },
+    {
+      "name": "townlet.world.expression.type_checker",
+      "reference": {
+        "bytes": 15049,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/world/expression/type_checker.py",
+        "sha256": "28ffff7561b263bdf3256e6cf4a3924eccaa1bc59e50dfedd54b65b237b0ef0b"
+      }
+    },
+    {
+      "name": "townlet.world.expression",
+      "reference": {
+        "bytes": 1802,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/world/expression/__init__.py",
+        "sha256": "cc6b224e260e0d4e18010fd7d5070859b6686229641c51713da0ae733b41c4a5"
+      }
+    },
+    {
+      "name": "townlet.world.types.primitive",
+      "reference": {
+        "bytes": 2799,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/world/types/primitive.py",
+        "sha256": "ab9beebe9b8e4befedbe5060560f8caefa8c37baf3cb3e2d9721ad91dffdfe12"
+      }
+    },
+    {
+      "name": "townlet.world.types",
+      "reference": {
+        "bytes": 348,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/world/types/__init__.py",
+        "sha256": "6222af71011d945b5d218b63bd89c6c5af2672ec3541d95d2bdb38257a07b8d5"
+      }
+    },
+    {
+      "name": "townlet.world",
+      "reference": {
+        "bytes": 2234,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/world/__init__.py",
+        "sha256": "225dc9aad95dbe86147acc7c8deb09fdf3f041f4c2274c72e47d32d42e9155eb"
+      }
+    },
+    {
+      "name": "townlet.config.variables_config",
+      "reference": {
+        "bytes": 13961,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/variables_config.py",
+        "sha256": "32087fd123433ee8deb2ee80070949d83c69f43c9fb1585755ca001f02f565a8"
+      }
+    },
+    {
+      "name": "townlet.vfs.history",
+      "reference": {
+        "bytes": 6622,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/history.py",
+        "sha256": "0e071a06e0631a2d1a04fa40e5b2f9950a9cf8c2a07616034d1130f02e719df0"
+      }
+    },
+    {
+      "name": "townlet.vfs.namespace",
+      "reference": {
+        "bytes": 26248,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/namespace.py",
+        "sha256": "5dbd7a0446aa1496cccabd27bcb051faf6f186c322424c25dae51b446fd968ef"
+      }
+    },
+    {
+      "name": "townlet.vfs.profiles",
+      "reference": {
+        "bytes": 24355,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/profiles.py",
+        "sha256": "a8cb6f07009f916ebc8840d01e550c1d5fe7fa3c9ee1fdebc1c02ac1d8fefa47"
+      }
+    },
+    {
+      "name": "townlet.vfs.transition_graph",
+      "reference": {
+        "bytes": 3406,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/transition_graph.py",
+        "sha256": "8af5aeec8dc9b8965a241dc07dfafc62f0e3ad4d5c48303cb567ed8c18c6db42"
+      }
+    },
+    {
+      "name": "townlet.vfs.schema_hashes",
+      "reference": {
+        "bytes": 28895,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/schema_hashes.py",
+        "sha256": "719017b4a34446e3fa44973cd5566ff0c7b9443e3fe144c8752a14a2434395bc"
+      }
+    },
+    {
+      "name": "townlet.vfs.registry",
+      "reference": {
+        "bytes": 52590,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/registry.py",
+        "sha256": "4cc7e12aff6217c17d36d5a6ab71b0770f21bc2a0ba8939c5c85504066e49e67"
+      }
+    },
+    {
+      "name": "townlet.vfs.random_draws",
+      "reference": {
+        "bytes": 11724,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/random_draws.py",
+        "sha256": "751e5766b5efd99a79ccc86c410d76534c397ed9ece59ca67cf2ae4fd83ef676"
+      }
+    },
+    {
+      "name": "townlet.vfs.vtc",
+      "reference": {
+        "bytes": 149332,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/vtc.py",
+        "sha256": "a2d14e8bf9d7363e36f5778182395a4e5110052ca5591efacb1c98d63dad4390"
+      }
+    },
+    {
+      "name": "townlet.vfs",
+      "reference": {
+        "bytes": 4673,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/__init__.py",
+        "sha256": "c3615ba0654d62698e54096d045f6417ca29f5b256535ce660bf3a498c7ae4da"
+      }
+    },
+    {
+      "name": "townlet.config.actions_config",
+      "reference": {
+        "bytes": 4389,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/actions_config.py",
+        "sha256": "605b94c48d01892e15891972b0327fb791f2e4a6e2a0121a5c732c00191d2140"
+      }
+    },
+    {
+      "name": "townlet.config.bars_v2_config",
+      "reference": {
+        "bytes": 7974,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/bars_v2_config.py",
+        "sha256": "e675ee8693ab60641e5a71f738f8a68092549d6a5ff4e20605878eb2c2df91a2"
+      }
+    },
+    {
+      "name": "townlet.config.curriculum_config",
+      "reference": {
+        "bytes": 2852,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/curriculum_config.py",
+        "sha256": "32f62734b99575a1d19f20f9d113e56e70960ec722e4a39a521c208edcf56a7c"
+      }
+    },
+    {
+      "name": "townlet.config.curriculum",
+      "reference": {
+        "bytes": 824,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/curriculum.py",
+        "sha256": "a65e3a3b4d02182f96e56d0ad3fd93c72b7e9921b64b5f9c272456250d620227"
+      }
+    },
+    {
+      "name": "townlet.config.environment_config",
+      "reference": {
+        "bytes": 7012,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/environment_config.py",
+        "sha256": "48a287850a7177f5a81087e2e5e6189b71c0a0aac19bf5e46cf6768e7e7da3ed"
+      }
+    },
+    {
+      "name": "townlet.config.experiment_config",
+      "reference": {
+        "bytes": 2189,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/experiment_config.py",
+        "sha256": "a14fbd3ce3c705c991cf1c1d0d362b899d124d4c4840c676b72c9dce0ed98836"
+      }
+    },
+    {
+      "name": "townlet.config.stratum_config",
+      "reference": {
+        "bytes": 13402,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/stratum_config.py",
+        "sha256": "b1b8e9c03b61fdf2349d6041f712cdd746a99128a1f90cd8111522c2b687988d"
+      }
+    },
+    {
+      "name": "townlet.config.bac_options",
+      "reference": {
+        "bytes": 14170,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/bac_options.py",
+        "sha256": "cc0b2b9cfbbfd6396a9080b90bd65692f964e04c75693a164408f59f0dab3ee6"
+      }
+    },
+    {
+      "name": "townlet.config.training_v2_config",
+      "reference": {
+        "bytes": 17799,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/training_v2_config.py",
+        "sha256": "2803a9572b9836e857815c734b15f47ae20f2bb65b490f639be49b7fa49bd863"
+      }
+    },
+    {
+      "name": "townlet.config",
+      "reference": {
+        "bytes": 1503,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/__init__.py",
+        "sha256": "f6a870d05e3f901d6ecfa39bbad890d14cf529172a250ce821005424e0ba4f9b"
+      }
+    },
+    {
+      "name": "townlet.config.brain_config",
+      "reference": {
+        "bytes": 24179,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/brain_config.py",
+        "sha256": "6c041ed40de507dfed81dc4b3a58cbb728d446228f6fd831ee115348aa559079"
+      }
+    },
+    {
+      "name": "townlet.training.replay_contract",
+      "reference": {
+        "bytes": 54950,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/training/replay_contract.py",
+        "sha256": "953a058e7254acccf6687860605f2d7fb94c33abdf17d59815a2695988136b65"
+      }
+    },
+    {
+      "name": "townlet.training.historical_checkpoint",
+      "reference": {
+        "bytes": 35023,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/training/historical_checkpoint.py",
+        "sha256": "745c0d8f57330359a29711dfc1459c6ca5aa01f82427b249343d01532576b56e"
+      }
+    },
+    {
+      "name": "townlet.training.per_sampling",
+      "reference": {
+        "bytes": 8101,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/training/per_sampling.py",
+        "sha256": "0efe801f01a31082aa52c4b9bd40c356d1c97f89690b07c7835b541b7f2c6de6"
+      }
+    },
+    {
+      "name": "townlet.training.sequential_replay_buffer",
+      "reference": {
+        "bytes": 141090,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/training/sequential_replay_buffer.py",
+        "sha256": "48a9833a8bbb9db11f4a82115225923b6875749a64f11dabb43cc38a05337983"
+      }
+    },
+    {
+      "name": "townlet.training.prioritized_replay_buffer",
+      "reference": {
+        "bytes": 74089,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/training/prioritized_replay_buffer.py",
+        "sha256": "60d2793ad67c4b4de8545b3faebddb120e8a61e4d268086dacb60e28fdf89d57"
+      }
+    },
+    {
+      "name": "townlet.training.replay_buffer",
+      "reference": {
+        "bytes": 44020,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/training/replay_buffer.py",
+        "sha256": "d9f77e258559c79c7da23610552456db337da58794dab614c50112fc3d1a5068"
+      }
+    },
+    {
+      "name": "townlet.training.state",
+      "reference": {
+        "bytes": 9678,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/training/state.py",
+        "sha256": "a6f22b0b26ca6422e6a0710f9268386e8d2b7162e1a5e9a43a2decdea4c9d3e3"
+      }
+    },
+    {
+      "name": "test_replay_cuda_producer",
+      "reference": {
+        "bytes": 128535,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tests/test_townlet/regressions/bac/test_replay_cuda_producer.py",
+        "sha256": "4ef08504af29dfb1e6cb29e864df6a302e868c131cbbf78d5357dd7da5cbf921"
+      }
+    },
+    {
+      "name": "townlet.config.drive_as_code",
+      "reference": {
+        "bytes": 20839,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/drive_as_code.py",
+        "sha256": "870e44fbc55f4bc7a221e7272cebea893ff95bfe37f23c6e4e01c4e80595150c"
+      }
+    },
+    {
+      "name": "townlet.config.exploration_policy",
+      "reference": {
+        "bytes": 73395,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/exploration_policy.py",
+        "sha256": "a4d43e4ac75448c314856584c4587d39054d59dda6552f8e9eb9078e2d3f03ab"
+      }
+    },
+    {
+      "name": "townlet.config.world_roster",
+      "reference": {
+        "bytes": 13978,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/world_roster.py",
+        "sha256": "0b219598f477a93c7faba4d7ab33144d26160fc1eb0cfbcca35a34ea20b54fcc"
+      }
+    },
+    {
+      "name": "townlet.exploration.world_curiosity_state",
+      "reference": {
+        "bytes": 65282,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/exploration/world_curiosity_state.py",
+        "sha256": "bee22e86c0a87b5ae7129f22df1f9f9d65783b086e8873c8e8115714384dd38e"
+      }
+    },
+    {
+      "name": "townlet.training.episode",
+      "reference": {
+        "bytes": 7739,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/training/episode.py",
+        "sha256": "1616ba8c526051a4f3b8593a5c86daf5d405d311aacf9f0c375bce1756ceae4f"
+      }
+    },
+    {
+      "name": "townlet.exploration.curiosity_checkpoint",
+      "reference": {
+        "bytes": 66839,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/exploration/curiosity_checkpoint.py",
+        "sha256": "3a7e06be33ef848e3e64031f9d64a3f64ea54b8ee1be60e42ecf4ae10a82a81b"
+      }
+    },
+    {
+      "name": "townlet.exploration.base",
+      "reference": {
+        "bytes": 3406,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/exploration/base.py",
+        "sha256": "49a9a23c2dcf3705a7712fc0bc74d11aa4b30aeee8fba1d0f87a609e05fbd1ae"
+      }
+    },
+    {
+      "name": "townlet.exploration.action_selection",
+      "reference": {
+        "bytes": 4936,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/exploration/action_selection.py",
+        "sha256": "2a2ddfbd9aaf01afa14b0d1907fa1f3c8823f253dcdc8d16a8ff4054bf3768b8"
+      }
+    },
+    {
+      "name": "townlet.exploration.rnd",
+      "reference": {
+        "bytes": 57373,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/exploration/rnd.py",
+        "sha256": "53cccad55acad4018518bd498206129feddc5f54113560103cab60c94659ac46"
+      }
+    },
+    {
+      "name": "townlet.exploration.adaptive_intrinsic",
+      "reference": {
+        "bytes": 16694,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/exploration/adaptive_intrinsic.py",
+        "sha256": "150a31a838ab7cba566cba388d1aeef0ad9f2c2244c26e7ca99499263731faf8"
+      }
+    },
+    {
+      "name": "townlet.exploration.epsilon_greedy",
+      "reference": {
+        "bytes": 6574,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/exploration/epsilon_greedy.py",
+        "sha256": "36b5bed8b13a4422764e8a108f22f9f7f2ca32a2f31ee5cc2512634c701857cb"
+      }
+    },
+    {
+      "name": "townlet.exploration.count_based",
+      "reference": {
+        "bytes": 13198,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/exploration/count_based.py",
+        "sha256": "6930c2ee86364035f09fc977aa8b76ac0aa96290b8a6ab0cd917e8afb3ba3e08"
+      }
+    },
+    {
+      "name": "townlet.exploration.icm",
+      "reference": {
+        "bytes": 33161,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/exploration/icm.py",
+        "sha256": "413a31b55349864cf9f25dd7ed5f22e3fac87cd28c6707efd6697e7196286e40"
+      }
+    },
+    {
+      "name": "townlet.exploration.provider_factory",
+      "reference": {
+        "bytes": 7566,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/exploration/provider_factory.py",
+        "sha256": "dc69a831e045bed5c71b5bd448b1e9ff0163e6bce9d816b41d10af0f580708c8"
+      }
+    },
+    {
+      "name": "townlet.universe.dto.action_metadata",
+      "reference": {
+        "bytes": 4090,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/dto/action_metadata.py",
+        "sha256": "60d3ef30f6460ed4c98c78fb37d627529312ce48c29efef0d6ac16c72bb7fa60"
+      }
+    },
+    {
+      "name": "townlet.universe.dto.affordance_metadata",
+      "reference": {
+        "bytes": 802,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/dto/affordance_metadata.py",
+        "sha256": "346b162d0175f75a1363d63c56ffce68292395e94dca343ea4e5c4fff377033a"
+      }
+    },
+    {
+      "name": "townlet.universe.dto.meter_metadata",
+      "reference": {
+        "bytes": 729,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/dto/meter_metadata.py",
+        "sha256": "7fa052e768dbcd7e3e23628a1ba3820b8772dce19d58a3f821fecaa0ac1c0831"
+      }
+    },
+    {
+      "name": "townlet.universe.dto.universe_metadata",
+      "reference": {
+        "bytes": 3239,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/dto/universe_metadata.py",
+        "sha256": "85089c6e0b0176b741a185f6ddac1ec9e7d5f9cf2a2b7b93f3fe3e4e0a5733fb"
+      }
+    },
+    {
+      "name": "townlet.universe.dto",
+      "reference": {
+        "bytes": 659,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/dto/__init__.py",
+        "sha256": "e860d56790f1db0ba91ed0380d6c11ad0ca4ef993a6ecdcd76597d3dda7f124f"
+      }
+    },
+    {
+      "name": "townlet.universe",
+      "reference": {
+        "bytes": 91,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/__init__.py",
+        "sha256": "f5f10ad3274dfc76983223297f2bc6c47bd7632d8a717e7f5a0f1bee2365c54d"
+      }
+    },
+    {
+      "name": "townlet.effects.schema",
+      "reference": {
+        "bytes": 4144,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/effects/schema.py",
+        "sha256": "eb8e14e5b5949a18b662517c427d51ad46c3d5557aa6f88e552bd0137c9fd97d"
+      }
+    },
+    {
+      "name": "townlet.effects.compiler",
+      "reference": {
+        "bytes": 21719,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/effects/compiler.py",
+        "sha256": "d5b5ec7e1b6fd6f0a487923ecfe6c62045369fa120592b8b0937c63082dd5372"
+      }
+    },
+    {
+      "name": "townlet.effects.collections",
+      "reference": {
+        "bytes": 2706,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/effects/collections.py",
+        "sha256": "37aa00d96013464569bbd966951d45ab4afcabd2e976874e13c1dbe0773caaf7"
+      }
+    },
+    {
+      "name": "townlet.effects.parser",
+      "reference": {
+        "bytes": 4691,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/effects/parser.py",
+        "sha256": "f749442355a0d5f0414ab1261c58c3946acc6a4f9ac0da93f1e3224f719936d7"
+      }
+    },
+    {
+      "name": "townlet.effects.catalog",
+      "reference": {
+        "bytes": 6827,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/effects/catalog.py",
+        "sha256": "09222f11e4a37559eda045a02d167cebf5c3f1efc3770be75eb6b2ff93112545"
+      }
+    },
+    {
+      "name": "townlet.effects.context",
+      "reference": {
+        "bytes": 17427,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/effects/context.py",
+        "sha256": "17db0d89436d5959c0d3e13ea7e1e3d28f0ce51aef70feb872ceab94a26fd129"
+      }
+    },
+    {
+      "name": "townlet.effects.executor",
+      "reference": {
+        "bytes": 35717,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/effects/executor.py",
+        "sha256": "81bb5694220783abb2dada552879632c06419ebe85475629fa95d9d2216de2f0"
+      }
+    },
+    {
+      "name": "townlet.effects.admission",
+      "reference": {
+        "bytes": 11755,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/effects/admission.py",
+        "sha256": "83b8a4a343c9f305215f99598c626551bf3df863e37813c602410185b9ade323"
+      }
+    },
+    {
+      "name": "townlet.effects.manager",
+      "reference": {
+        "bytes": 37593,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/effects/manager.py",
+        "sha256": "a914a2b17aebe2574ac831d4a256a95effdc9bd73008b3c136a8a56a732de1c9"
+      }
+    },
+    {
+      "name": "townlet.effects",
+      "reference": {
+        "bytes": 711,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/effects/__init__.py",
+        "sha256": "94af62ccbac0dc840e3b2147ad7cdfd5d694961945ff478863cc12c3bec61b49"
+      }
+    },
+    {
+      "name": "townlet.config.effective_run",
+      "reference": {
+        "bytes": 17951,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/effective_run.py",
+        "sha256": "9ec1ddfa5259e9d5ffa2880e2cf65dab1e22b939aae50f80d1396f307fba8999"
+      }
+    },
+    {
+      "name": "townlet.config.presentation_config",
+      "reference": {
+        "bytes": 3544,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/presentation_config.py",
+        "sha256": "85ac0cf680b1ac1b8537d859a7e3bdebdb29b150fd5a6c5e0ee87a50a1eab3bc"
+      }
+    },
+    {
+      "name": "townlet.effects.affordance_identity",
+      "reference": {
+        "bytes": 19347,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/effects/affordance_identity.py",
+        "sha256": "168939ac7d2f98600f2dfbf83403cdf9e978b576335e6975db34ab83af285f41"
+      }
+    },
+    {
+      "name": "townlet.universe.error_codes",
+      "reference": {
+        "bytes": 5910,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/error_codes.py",
+        "sha256": "6aded3f8156d0b6c0b3a0521d3108fc58de4c5b4c346046eba554273cb98bafa"
+      }
+    },
+    {
+      "name": "townlet.universe.dto.token_spec",
+      "reference": {
+        "bytes": 96574,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/dto/token_spec.py",
+        "sha256": "bec4f86e89819dfd030e787fe39632edf99d8f09b555237ffacc5be8f6ab3068"
+      }
+    },
+    {
+      "name": "townlet.universe.optimization",
+      "reference": {
+        "bytes": 666,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/optimization.py",
+        "sha256": "bba8c2c7fb2893096030f4a5e5ce89122e2d97a12535e10fdd6b96629be98aef"
+      }
+    },
+    {
+      "name": "townlet.universe.token_hashes",
+      "reference": {
+        "bytes": 5326,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/token_hashes.py",
+        "sha256": "996866109a60b84b9f3b0fc8e1cb0e3da622f13cf3be03f458654213b2cd24ae"
+      }
+    },
+    {
+      "name": "townlet.vfs.transition_schedule",
+      "reference": {
+        "bytes": 17492,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/vfs/transition_schedule.py",
+        "sha256": "8a493187fc41b374feeb75d36d5716ae71c72ea2bd0c8f0df29fe92002650b4d"
+      }
+    },
+    {
+      "name": "townlet.universe.compiled",
+      "reference": {
+        "bytes": 85965,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/compiled.py",
+        "sha256": "d8e2734b0845c7d23ac79180a724b216d7c881e079352356f108cb294d2b7384"
+      }
+    },
+    {
+      "name": "townlet.universe.errors",
+      "reference": {
+        "bytes": 3266,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/errors.py",
+        "sha256": "af30223624658d5d9cad3f56232353433f72a340d1fdb4caec69b581f91c2a53"
+      }
+    },
+    {
+      "name": "townlet.universe.source_map",
+      "reference": {
+        "bytes": 2305,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/source_map.py",
+        "sha256": "62f108865d91808697db73670efc5bab6a2b55d1e58a6bc78fb2d95e7a8af398"
+      }
+    },
+    {
+      "name": "townlet.universe.stages",
+      "reference": {
+        "bytes": 1153,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/stages.py",
+        "sha256": "7edd5fbfc98901b38e05b1eac0debb1dbec7e67dac17075495cdf5d4f77d84d9"
+      }
+    },
+    {
+      "name": "townlet.universe.declarations",
+      "reference": {
+        "bytes": 41331,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/declarations.py",
+        "sha256": "a06b1fe8f3d16046935ded0fac95cf3312bb3f76bb937a757fb5f9ee598d84bd"
+      }
+    },
+    {
+      "name": "townlet.config.transition_rules_config",
+      "reference": {
+        "bytes": 6777,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/config/transition_rules_config.py",
+        "sha256": "06a766a005e428349f41de5c9f3b8b7a63a8c5ac01adb3a9cf5a91e715411d0e"
+      }
+    },
+    {
+      "name": "townlet.universe.raw_configs_v21",
+      "reference": {
+        "bytes": 8468,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/raw_configs_v21.py",
+        "sha256": "c5efb7b8d48001ae56b95adbe02b1dcca78c6a3d5fec928bf88284d90a760834"
+      }
+    },
+    {
+      "name": "townlet.universe.compilers",
+      "reference": {
+        "bytes": 57,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/compilers/__init__.py",
+        "sha256": "22a0b17fa71b9bb29e4447227b80e9782107dcc95e557cc96e65fe67513c193e"
+      }
+    },
+    {
+      "name": "townlet.environment",
+      "reference": {
+        "bytes": 48,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/environment/__init__.py",
+        "sha256": "2a3c875ed4cea9984b0c62983a18feb87970d3d658d7ab48e4c956d963b8830f"
+      }
+    },
+    {
+      "name": "townlet.environment.action_config",
+      "reference": {
+        "bytes": 4145,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/environment/action_config.py",
+        "sha256": "c9fa470a2e4f7ccc5c7664dbf5f872fa38962cf10b413bf4513d919b021bee62"
+      }
+    },
+    {
+      "name": "townlet.environment.action_labels",
+      "reference": {
+        "bytes": 14780,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/environment/action_labels.py",
+        "sha256": "c9b47042502e4491845125a0c14af6643f1e10174492ebdc33d2e043e5237b50"
+      }
+    },
+    {
+      "name": "townlet.substrate.base",
+      "reference": {
+        "bytes": 14142,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/substrate/base.py",
+        "sha256": "36f6bdddac815689993fe7cc94780bd69b3f229e07d623bf65936cc3460d7931"
+      }
+    },
+    {
+      "name": "townlet.substrate.aspatial",
+      "reference": {
+        "bytes": 5202,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/substrate/aspatial.py",
+        "sha256": "f6040932c30a6a0c5edd0272c89456eace04d4317514213885ea847477521315"
+      }
+    },
+    {
+      "name": "townlet.substrate.continuous",
+      "reference": {
+        "bytes": 28850,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/substrate/continuous.py",
+        "sha256": "d5bd3818d5e208bef26ed3c47ae28cecb7f9631b630900f568d3c53b1bf19578"
+      }
+    },
+    {
+      "name": "townlet.substrate.continuousnd",
+      "reference": {
+        "bytes": 18145,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/substrate/continuousnd.py",
+        "sha256": "57fe724555f4c2786f27de8cd6b6e58482291cc8fb6bc5bf01e7e3c1586f3f86"
+      }
+    },
+    {
+      "name": "townlet.substrate.grid2d",
+      "reference": {
+        "bytes": 17813,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/substrate/grid2d.py",
+        "sha256": "d17bcd2870be1168ce27aa23f153fdf1b97134e0d6e0b124135557dce696475b"
+      }
+    },
+    {
+      "name": "townlet.substrate.grid3d",
+      "reference": {
+        "bytes": 18680,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/substrate/grid3d.py",
+        "sha256": "9ad6173a3259ddbd41fddd221052575b2b9b967e8150196d6c137f157e4cd714"
+      }
+    },
+    {
+      "name": "townlet.substrate.gridnd",
+      "reference": {
+        "bytes": 18935,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/substrate/gridnd.py",
+        "sha256": "bba779335e80d78e14c6beadc3d407ab3bfd5a1d0b021c06f5ff4ac6d4323631"
+      }
+    },
+    {
+      "name": "townlet.substrate.factory",
+      "reference": {
+        "bytes": 6609,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/substrate/factory.py",
+        "sha256": "f537479e40e068da399b800d5574bec1f10cfd076e6f18953f3f6c731347a366"
+      }
+    },
+    {
+      "name": "townlet.substrate",
+      "reference": {
+        "bytes": 1177,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/substrate/__init__.py",
+        "sha256": "a6f4a318bdfa4acd63a57c99159eff35091fb599542e0e1cc269df66f859d018"
+      }
+    },
+    {
+      "name": "townlet.universe.compilers.actions",
+      "reference": {
+        "bytes": 12351,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/compilers/actions.py",
+        "sha256": "579aab9e190d9ebf87af6b3cca97d85489b39168c92ddb1725c65fb1a829bb30"
+      }
+    },
+    {
+      "name": "townlet.universe.compilers.effects",
+      "reference": {
+        "bytes": 6800,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/compilers/effects.py",
+        "sha256": "e3023977d198b2973d5abc6e8fd8498dbff60097c5da47ec376c498831b414db"
+      }
+    },
+    {
+      "name": "townlet.universe.compilers.metadata",
+      "reference": {
+        "bytes": 7636,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/compilers/metadata.py",
+        "sha256": "811dc301202433253832f84743cba65823f0d7c273a73d65e376d35a5e2f6beb"
+      }
+    },
+    {
+      "name": "townlet.universe.compilers.observation",
+      "reference": {
+        "bytes": 12980,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/compilers/observation.py",
+        "sha256": "e8ebcd061a8d4e6e6c64632574a1c1296f68fde5b65fff638e73423773f4eaa2"
+      }
+    },
+    {
+      "name": "townlet.universe.compilers.optimization",
+      "reference": {
+        "bytes": 5646,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/compilers/optimization.py",
+        "sha256": "9cde440bf462cea96115f6131555c3426eda58036a88a23eb14827de95d0d406"
+      }
+    },
+    {
+      "name": "townlet.items.action_handlers",
+      "reference": {
+        "bytes": 13593,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/items/action_handlers.py",
+        "sha256": "496a19a3e7c2b3deb261b644c54f663d607697cbced8f8c01c57ebe525420b9e"
+      }
+    },
+    {
+      "name": "townlet.items.instance",
+      "reference": {
+        "bytes": 1472,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/items/instance.py",
+        "sha256": "f5062388fa9539efdce7106e3b724c7b9a56816c92b464e78392e478f79fa9f1"
+      }
+    },
+    {
+      "name": "townlet.items.inventory",
+      "reference": {
+        "bytes": 4938,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/items/inventory.py",
+        "sha256": "175036c8faea2a53f34010276c5e4d7257e836c9420d15886d6b66e8dea31c35"
+      }
+    },
+    {
+      "name": "townlet.items.manager",
+      "reference": {
+        "bytes": 48786,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/items/manager.py",
+        "sha256": "f9a769b0777a65c96fd965b636ebbd6f30c0f02e3a5fb6df71d64e123fd51616"
+      }
+    },
+    {
+      "name": "townlet.items",
+      "reference": {
+        "bytes": 432,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/items/__init__.py",
+        "sha256": "53401e4dcdcdf71a2f0d6bc1c98e24f3488b0a61da8b0ffb737b96465298550e"
+      }
+    },
+    {
+      "name": "townlet.universe.compilers.vfs",
+      "reference": {
+        "bytes": 9146,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/compilers/vfs.py",
+        "sha256": "eb7c67974600f781d4d5963f9e613a612d366120f6459e132c2b47104a6df402"
+      }
+    },
+    {
+      "name": "townlet.universe.loaders",
+      "reference": {
+        "bytes": 69,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/loaders/__init__.py",
+        "sha256": "12803c85f26b3183619cd987ba311f6cde3eab3b31e9899c955b6d9bd584b9a7"
+      }
+    },
+    {
+      "name": "townlet.universe.loaders.preflight",
+      "reference": {
+        "bytes": 1381,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/loaders/preflight.py",
+        "sha256": "7fc16741252e0bf6dd0a3fb68f9d492b8c18d1c03912a68fea748ef127bc3435"
+      }
+    },
+    {
+      "name": "townlet.universe.pipeline",
+      "reference": {
+        "bytes": 946,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/pipeline.py",
+        "sha256": "0a4062e08d594b6260462e1ec83b77f6e6dd6fae5346a22d718cbbf95344a57b"
+      }
+    },
+    {
+      "name": "townlet.universe.validation",
+      "reference": {
+        "bytes": 58,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/validation/__init__.py",
+        "sha256": "c6c1f481cc1751e1f311c85ac96a735a3a18e0e4fdecaceebdbebd0c5d4be11b"
+      }
+    },
+    {
+      "name": "townlet.universe.validation.feasibility",
+      "reference": {
+        "bytes": 899,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/validation/feasibility.py",
+        "sha256": "a8c1720c04a209c2256628792bdd7529dbede3fc9229ecdf1483ec9b17e7966b"
+      }
+    },
+    {
+      "name": "townlet.universe.validation.limits",
+      "reference": {
+        "bytes": 4662,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/validation/limits.py",
+        "sha256": "50fa4748ed4b063fce0911c8dc8013965982fa939d8e6628d488bc54fc8e1e5c"
+      }
+    },
+    {
+      "name": "townlet.universe.symbol_table",
+      "reference": {
+        "bytes": 4128,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/symbol_table.py",
+        "sha256": "70abe3b93d71e20573ffa6bbca0b2bf4e1065dbca7205f4b7ec26a1a5c6dae2d"
+      }
+    },
+    {
+      "name": "townlet.universe.validation.references",
+      "reference": {
+        "bytes": 18352,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/validation/references.py",
+        "sha256": "dc41b88a2a47d2269a139cdd8f7d7572bb3b3aa0ba2b26729f25f5bbe4f10e4b"
+      }
+    },
+    {
+      "name": "townlet.environment.substrate_action_validator",
+      "reference": {
+        "bytes": 4327,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/environment/substrate_action_validator.py",
+        "sha256": "c81ae44eddc072499c3f7d783149ca142012e671a4ea53f6f0efc8ec7908ec41"
+      }
+    },
+    {
+      "name": "townlet.universe.validation.semantics",
+      "reference": {
+        "bytes": 44597,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/validation/semantics.py",
+        "sha256": "33179b51bce38b1116aa35c7401c6e0231c93980ae64f673be520bace2793f8d"
+      }
+    },
+    {
+      "name": "townlet.universe.compiler",
+      "reference": {
+        "bytes": 45210,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/src/townlet/universe/compiler.py",
+        "sha256": "521a72dd6d0a155c89a216fa038828cc8054520714a58cc0e0420c2da9d09e92"
+      }
+    },
+    {
+      "name": "test_world_rng_bootstrap",
+      "reference": {
+        "bytes": 45937,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tests/test_townlet/regressions/bac/test_world_rng_bootstrap.py",
+        "sha256": "452e427b945475e050b35273b6bb44effe3ade6ef96629c4382c2d68591ee727"
+      }
+    },
+    {
+      "name": "test_replay_rng_custody",
+      "reference": {
+        "bytes": 50715,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tests/test_townlet/regressions/bac/test_replay_rng_custody.py",
+        "sha256": "1879b6e02d75c55c917a1d17e101691d616d3c9e46f56a899f2c62bea7a03079"
+      }
+    },
+    {
+      "name": "test_rng_cuda_admission",
+      "reference": {
+        "bytes": 141203,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tests/test_townlet/regressions/bac/test_rng_cuda_admission.py",
+        "sha256": "ed6a1eae3be704cdf2f23a6f211f1d9fcdd91a5a9265763a836e8cd35e379405"
+      }
+    }
+  ],
+  "inter_op": {
+    "provenance": {
+      "bytes": 5390,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-core-cuda1-03/core-cuda1/process-p-c2756834c81f84fc1b381911863c8a09ce73e8529e9a2bea83dde4da69aeae3c-observation-start.json",
+      "sha256": "599820606b9791cfb00bb611af2e9822e9e94fb591105d4b0a39aaedd9e6539b"
+    },
+    "reason": "",
+    "state": "measured",
+    "value": 1
+  },
+  "interpreter": {
+    "bytes": 31594624,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "sha256": "318659dbea813cd6c0fc7f5f6b5599611e3138fa9002fb58f8beb19cc3973ecf"
+  },
+  "intra_op": {
+    "provenance": {
+      "bytes": 5390,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-core-cuda1-03/core-cuda1/process-p-c2756834c81f84fc1b381911863c8a09ce73e8529e9a2bea83dde4da69aeae3c-observation-start.json",
+      "sha256": "599820606b9791cfb00bb611af2e9822e9e94fb591105d4b0a39aaedd9e6539b"
+    },
+    "reason": "",
+    "state": "measured",
+    "value": 1
+  },
+  "job_id": "core-cuda1",
+  "kind": "process",
+  "monotonic_ns": 1250323075597612,
+  "parent_identity": [
+    {
+      "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+      "host": "nyx",
+      "pid": 1617938,
+      "ppid": 1617845,
+      "start_identity": "125031789"
+    }
+  ],
+  "phase": "start",
+  "process_id": "p-c2756834c81f84fc1b381911863c8a09ce73e8529e9a2bea83dde4da69aeae3c",
+  "replacement_of": [],
+  "role": "work-child",
+  "role_id": "fresh-child",
+  "schema": "bac-hardware-v1",
+  "source_witness": {
+    "bytes": 436399,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-core-cuda1-03/core-cuda1/source-p-c2756834c81f84fc1b381911863c8a09ce73e8529e9a2bea83dde4da69aeae3c-start.json",
+    "sha256": "2c80d8313d68bbb8510a27579df9ad9e415312845a351fe4a7e18c695f829bd3"
+  },
+  "spec": {
+    "bytes": 14627,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-core-cuda1-03/spec.json",
+    "sha256": "11e645b6429784233960ba0b10810e2e50aa074c00315eed2a8fc59c59c461b9"
+  },
+  "torch_observation": "work"
+}

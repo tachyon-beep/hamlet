@@ -1,0 +1,266 @@
+{
+  "observation": {
+    "birth": "125016084",
+    "case": [
+      "sequence-per",
+      "prepare",
+      "single"
+    ],
+    "details": {
+      "completions": [
+        {
+          "after": 1250167807774911,
+          "before": 1250167741598371,
+          "complete": true,
+          "covered_dispatch": 23,
+          "dispatch_event_complete": true,
+          "enqueued": 1250167741484607,
+          "had_replay_tensor": true,
+          "index": 0,
+          "marker_stream": 1221319424,
+          "pending": true,
+          "pending_at_sync": true,
+          "phase": "leaf",
+          "producer_stream": 0,
+          "value": [
+            7.0
+          ]
+        }
+      ],
+      "events": [
+        [
+          "clear_at_lock",
+          1250167741584695
+        ],
+        [
+          "before_sync",
+          1250167741597860
+        ],
+        [
+          "after_sync",
+          1250167807775211
+        ],
+        [
+          "clear_body",
+          1250167807895226
+        ],
+        [
+          "cleared",
+          1250167808114457
+        ]
+      ],
+      "intervals": {
+        "leaf": [
+          1250167738825146,
+          1250167807859650
+        ]
+      },
+      "operations": [
+        [
+          "aten._to_copy.default",
+          0,
+          1250167740673648
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167740701971
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167740707812
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250167740743279
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167740762575
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167740766462
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250167740795987
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167740818019
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167740821565
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250167740852704
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167740869345
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167740872882
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250167740900283
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167740916633
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167740920280
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250167740947772
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167740964643
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167740968511
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250167740995611
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167741032110
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167741036107
+        ],
+        [
+          "aten._to_copy.default",
+          0,
+          1250167741069169
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167741086642
+        ],
+        [
+          "aten.clone.default",
+          0,
+          1250167741090329
+        ]
+      ],
+      "remaining": 0,
+      "serialized": {
+        "action_dim": 2,
+        "capacity": 4,
+        "episodes": [],
+        "format_version": 7,
+        "historical_archives": [],
+        "legality_mode": "captured",
+        "next_episode_id": 1,
+        "next_transition_id": 4,
+        "num_transitions": 0,
+        "priority_state": {
+          "alpha": 0.6,
+          "beta": 0.4,
+          "beta_annealing": false,
+          "beta_initial": 0.4,
+          "beta_vector_tick_horizon": 100,
+          "current_vector_tick": 0,
+          "domains": [],
+          "initial_priority": 1.0,
+          "initialization": {
+            "kind": "explicit_factory"
+          },
+          "max_priority": 1.0,
+          "new_unit_priority_rule": "recorded_running_max_v1",
+          "next_unit_id": 0,
+          "objective_unit": "window",
+          "origin": "authored",
+          "priority_epsilon": 1e-06,
+          "priority_state_version": 1,
+          "rng": {
+            "bit_generator": "PCG64",
+            "state": {
+              "bit_generator": "PCG64",
+              "has_uint32": 0,
+              "state": {
+                "inc": 27494222438246939243530610901005887455,
+                "state": 113219229968428971613983651843996252106
+              },
+              "uinteger": 0
+            }
+          },
+          "sampling_mode": "successive_without_replacement",
+          "unit_identity_rule": "context_endpoints_per_length_v1",
+          "weight_normalization": "none",
+          "weight_rule": "successive_conditional_residual_v1"
+        },
+        "replay_kind": "sequential",
+        "replay_options": {
+          "priority_reduction": "max_abs",
+          "retention_mode": "whole_episode",
+          "sampling_mode": "successive_without_replacement",
+          "sequence_mode": "fixed_full",
+          "sequence_objective": "window_mean",
+          "uniform_sequence_adapter": "legacy_episode_length_with_replacement"
+        }
+      },
+      "storage_cleared": true
+    },
+    "end_ns": 1250167808251975,
+    "owner": "03ed2a9911a43bcfaec539218c40e7243acf127b48ae7e7410c176b93ee0e33e",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1613156,
+    "schema": "bac-async-owner-v1",
+    "start_ns": 1250167737830903
+  },
+  "report": {
+    "bytes": 593,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-7535bb08598111d88631511935d4282e0eb8add78123e193ac205d9e1f3bb8cb.json",
+    "sha256": "7bb881f4c6e1abfa63b2e14914b0cfbc6d7cb0e6ed7b4bee144f34de62779358"
+  },
+  "schema": "bac-async-call-v1",
+  "window": {
+    "case_id": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-prepare-single]",
+    "end_ns": 1250167808402376,
+    "ordinal": 13,
+    "process": {
+      "bytes": 12842,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/process-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-start.json",
+      "sha256": "861ac4f1d0ba87472ca3654873daebfd2cd1711cf790377e31cf6908cf38f8ca"
+    },
+    "start_ns": 1250167737768056
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "cases": [
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-per-init-after-real]",
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-per-current-after-real]"
+  ],
+  "contract": {
+    "bytes": 2304,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-per-poison-01/process-custody.json",
+    "sha256": "3bacbc36d1606cd79e1ceabd24bf36c845c54a2d3afd0eb1134454be28661582"
+  },
+  "dependencies": [
+    {
+      "bytes": 40872,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/bac_hardware_protocol_v1.py",
+      "sha256": "d347ed2c724e8fbf051de700973508d946eda7688ae304744af0c9fc2c13ded1"
+    }
+  ],
+  "end": "2026-11-29T13:07:04.371725Z",
+  "evidence": [
+    {
+      "bytes": 1946,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-poison-01/fault-h9-sequence-per-poison/common-ca6e187eabce97e16cde02a2040bdadfe02a5514a3398f395157e3a35db6dfae-evidence.json",
+      "sha256": "d7435f5fbc80a8f8cdf3883d148b3bdd7be9c46b2543022e635d7deec54e04cb"
+    },
+    {
+      "bytes": 1949,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-poison-01/fault-h9-sequence-per-poison/common-5ff933cda44a2fceb47a9e506964ede7c9801ecbfa75f30b3fec701669e29c34-evidence.json",
+      "sha256": "c1a5590c1253d921e4b84c92b66aabb3144ae19039deabfc86691ec8362e6169"
+    }
+  ],
+  "evidence_class": "cpu",
+  "job_id": "fault-h9-sequence-per-poison",
+  "obligation_id": "process-custody",
+  "payloads": [
+    {
+      "bytes": 6522,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-poison-01/fault-h9-sequence-per-poison/common-ca6e187eabce97e16cde02a2040bdadfe02a5514a3398f395157e3a35db6dfae-payload.json",
+      "sha256": "44c64ec2f862044068ce06ae40f46782e028ceb709224f55f0d8775dd355f1de"
+    },
+    {
+      "bytes": 6525,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-poison-01/fault-h9-sequence-per-poison/common-5ff933cda44a2fceb47a9e506964ede7c9801ecbfa75f30b3fec701669e29c34-payload.json",
+      "sha256": "96e6fdc12fa58068fee69e615d43e4e152292ee802826d3b37480826b504dfca"
+    }
+  ],
+  "producer_processes": [
+    {
+      "bytes": 8286,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-poison-01/fault-h9-sequence-per-poison/process-p-0419126cddca3c5f853875b3f775b6a7b96eae70cc70a991b712c5cceaba196c-start.json",
+      "sha256": "f70bcb2df9ba38b0077bd2b93c50ac6d130092241cebe32f05cdde851b297f02"
+    }
+  ],
+  "reasons": [],
+  "related_attempts": [],
+  "schema": "bac-hardware-case-validator-receipt-v1",
+  "spec": {
+    "bytes": 15335,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-poison-01/spec.json",
+    "sha256": "6cc29b889e8011093675914ab1a3d35e3340660340db6050518706ec6e9cb5ee"
+  },
+  "start": "2026-11-29T13:06:57.764828Z",
+  "validation_process": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 3256194,
+    "ppid": 3255805,
+    "start_identity": "139455334"
+  },
+  "validator": {
+    "bytes": 239207,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "sha256": "f7a98640c026e09c3308f7231ef4a25deea79504140aa09c2319ca9065129059"
+  },
+  "validator_id": "p4-common-v1",
+  "verdict": "satisfied",
+  "witness_schema": {
+    "bytes": 53,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-per-poison-01/common-schema.json",
+    "sha256": "4042e54c5c8d0e3730564d2aa5863ae9c74576146e87f0efbd721250bdc962d5"
+  }
+}

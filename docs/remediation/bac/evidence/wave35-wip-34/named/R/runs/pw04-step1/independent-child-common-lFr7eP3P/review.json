@@ -1,0 +1,13 @@
+{
+  "subject": "449b66bae1f2530b70610704c671b207062f0aec0113ba808b6b7278e275ae5e",
+  "successor": "7512388f7f8fb6fa3a7f50c8e108feec495379ab005405f06828cdd764c06068",
+  "reviewer": "/root/independent_indexed02",
+  "disposition": "Accept exact serial P3 common evidence emitter for scheduled live verification.",
+  "scope": "Existing serial controller path plus one controller and two serial direct children, each with zero replacements and no xdist. Output covers process-custody, source-freeze and required-cases.",
+  "checks": [
+    "Verified all eight subject references and the original-to-successor diff.",
+    "Replayed sealed real input yielding six case/kind payloads and six protocol records. Eight ill-bound child mutations refused.",
+    "Independent unsupported-layout and worker-context controls emitted nothing. Truncated and duplicate child-phase controls failed before emitting evidence."
+  ],
+  "limitations": "Checks used recorded hardware-run input. P4 remains responsible for exact source binding, full role/launch custody and adjudication. Live rerun and 13-group aggregate remain pending."
+}

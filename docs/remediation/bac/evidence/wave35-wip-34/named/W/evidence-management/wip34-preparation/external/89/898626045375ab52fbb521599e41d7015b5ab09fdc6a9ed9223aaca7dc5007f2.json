@@ -1,0 +1,34 @@
+{
+  "case_id": "tools/bac_hardware/owner_cuda_fresh_init.py::test_cuda_fresh_init[flat-cpu-store]",
+  "child_birth": "124907452",
+  "child_end": {
+    "bytes": 53235,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/output/fresh-flat-cpu-02/flat-cpu/process-p-390ae2e31a4af3b41cda3bf8b924031f78868713b07a6418ecdab147adfb7f31-end.json",
+    "sha256": "1b3cc05d93d4cfd9f65a04b9ed653a0d9b122343d1652f1e769bad9dfef91ffb"
+  },
+  "child_exit": 0,
+  "child_pid": 1574945,
+  "child_start": {
+    "bytes": 53279,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/output/fresh-flat-cpu-02/flat-cpu/process-p-390ae2e31a4af3b41cda3bf8b924031f78868713b07a6418ecdab147adfb7f31-start.json",
+    "sha256": "dd642433ffe2a006bdb77cf616222e6a55b1e1785370f3366763069e164f336a"
+  },
+  "launch": {
+    "bytes": 6229,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/output/fresh-flat-cpu-02/flat-cpu/owner-launch-flat-cpu-store.json",
+    "sha256": "84b0d9bd9e01b703a2836534e9a53f1ce573e0c4c9ec6aa21828d4a81dec91b5"
+  },
+  "observation": {
+    "bytes": 15862,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/output/fresh-flat-cpu-02/flat-cpu/fresh-flat-cpu-store-observation.json",
+    "sha256": "a13b507c88f49c7fb892d5e5e9314d8bce8aa393be38b1045edafb637cf02f28"
+  },
+  "parent_start": {
+    "bytes": 7810,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/output/fresh-flat-cpu-02/flat-cpu/process-p-ea560878d9afb1e80f797b106aafb7321c68c07577454106d6acc03166198141-start.json",
+    "sha256": "4fd663b7e12574462896b2339e8ac44c390ac89af3ea455fb67da2e34f374e39"
+  },
+  "schema": "bac-hardware-cuda-fresh-payload-v1",
+  "tag": "flat-cpu-store",
+  "wait_end_ns": 1249080117811297
+}

@@ -1,0 +1,677 @@
+{
+  "observation": {
+    "birth": "125016084",
+    "case": [
+      "per",
+      "prepare",
+      "dual"
+    ],
+    "details": {
+      "completions": [
+        {
+          "after": 1250169719608369,
+          "before": 1250169655538235,
+          "complete": true,
+          "covered_dispatch": 104,
+          "dispatch_event_complete": true,
+          "enqueued": 1250169655438688,
+          "had_replay_tensor": true,
+          "index": 1,
+          "marker_stream": 1236662016,
+          "pending": true,
+          "pending_at_sync": true,
+          "phase": "leaf",
+          "producer_stream": 0,
+          "value": [
+            7.0
+          ]
+        }
+      ],
+      "events": [
+        [
+          "clear_at_lock",
+          1250169655525010
+        ],
+        [
+          "before_sync",
+          1250169655537724
+        ],
+        [
+          "after_sync",
+          1250169719608640
+        ],
+        [
+          "clear_body",
+          1250169719723635
+        ],
+        [
+          "cleared",
+          1250169719758090
+        ]
+      ],
+      "intervals": {
+        "leaf": [
+          1250169652029191,
+          1250169719700482
+        ]
+      },
+      "operations": [
+        [
+          "aten.zeros.default",
+          1,
+          1250169653614962
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169653634859
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169653640720
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169653659365
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169653663793
+        ],
+        [
+          "aten._to_copy.default",
+          1,
+          1250169653712434
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169653742711
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169653746659
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169653750225
+        ],
+        [
+          "aten.zeros.default",
+          1,
+          1250169653791993
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169653805769
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169653809797
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169653824715
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169653828692
+        ],
+        [
+          "aten._to_copy.default",
+          1,
+          1250169653870130
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169653889155
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169653892812
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169653896239
+        ],
+        [
+          "aten.zeros.default",
+          1,
+          1250169653932988
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169653946032
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169653949949
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169653964266
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169653968143
+        ],
+        [
+          "aten._to_copy.default",
+          1,
+          1250169654026012
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654046590
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654050478
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654053864
+        ],
+        [
+          "aten.zeros.default",
+          1,
+          1250169654091765
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654104148
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654108466
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654123505
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654127562
+        ],
+        [
+          "aten._to_copy.default",
+          1,
+          1250169654169010
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654187745
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654191522
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654194938
+        ],
+        [
+          "aten.zeros.default",
+          1,
+          1250169654230755
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654242638
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654246465
+        ],
+        [
+          "aten.zeros.default",
+          1,
+          1250169654272734
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654284015
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654288023
+        ],
+        [
+          "aten.zeros.default",
+          1,
+          1250169654317378
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654328869
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654332857
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654347394
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654351231
+        ],
+        [
+          "aten._to_copy.default",
+          1,
+          1250169654392138
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654410422
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654414099
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654417535
+        ],
+        [
+          "aten.zeros.default",
+          1,
+          1250169654453954
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654465946
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654470044
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654483809
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654487496
+        ],
+        [
+          "aten._to_copy.default",
+          1,
+          1250169654526990
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654544794
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654548380
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654551727
+        ],
+        [
+          "aten.zeros.default",
+          1,
+          1250169654582755
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654594316
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654598134
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654611739
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654615506
+        ],
+        [
+          "aten._to_copy.default",
+          1,
+          1250169654654710
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654671992
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654675509
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654678915
+        ],
+        [
+          "aten.zeros.default",
+          1,
+          1250169654708661
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654720633
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654724490
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654738426
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654742214
+        ],
+        [
+          "aten._to_copy.default",
+          1,
+          1250169654773242
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654791205
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654794782
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654798509
+        ],
+        [
+          "aten.zeros.default",
+          1,
+          1250169654833034
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654844976
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654848773
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654862829
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654866687
+        ],
+        [
+          "aten._to_copy.default",
+          1,
+          1250169654899769
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654919305
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654923323
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169654926759
+        ],
+        [
+          "aten.zeros.default",
+          1,
+          1250169654957236
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654969239
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169654973166
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654987273
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169654991030
+        ],
+        [
+          "aten._to_copy.default",
+          1,
+          1250169655034591
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169655054208
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169655057955
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169655061351
+        ],
+        [
+          "aten.zeros.default",
+          1,
+          1250169655092530
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169655104803
+        ],
+        [
+          "aten.detach.default",
+          1,
+          1250169655108690
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169655122646
+        ],
+        [
+          "aten.slice.Tensor",
+          1,
+          1250169655126554
+        ],
+        [
+          "aten._to_copy.default",
+          1,
+          1250169655166789
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169655184492
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169655188129
+        ],
+        [
+          "aten.copy_.default",
+          1,
+          1250169655191485
+        ]
+      ],
+      "remaining": 0,
+      "serialized": {
+        "action_dim": null,
+        "actions": null,
+        "alpha": 1.0,
+        "beta": 0.0,
+        "beta_annealing": false,
+        "beta_initial": 0.0,
+        "capacity": 4,
+        "dones": null,
+        "format_version": 6,
+        "historical_archives": [],
+        "legality_mode": "unconstrained",
+        "legality_recorded": null,
+        "max_priority": 1.0,
+        "next_action_masks": null,
+        "next_observations": null,
+        "next_unit_id": 4,
+        "observations": null,
+        "position": 0,
+        "priorities": {
+          "dtype": "float32",
+          "rows": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "shape": [
+            4
+          ]
+        },
+        "replay_kind": "prioritized",
+        "rewards": null,
+        "rewards_extrinsic": null,
+        "rewards_extrinsic_present": null,
+        "rewards_intrinsic": null,
+        "rewards_intrinsic_present": null,
+        "rewards_shaping": null,
+        "rewards_shaping_present": null,
+        "sampling_mode": "successive_without_replacement",
+        "sampling_objective_unit": "transition",
+        "sampling_origin": "legacy-constructor",
+        "sampling_rng": {
+          "bit_generator": null,
+          "ownership": "numpy_global_legacy",
+          "state": null
+        },
+        "sampling_weight_rule": "successive_conditional_residual_v1",
+        "size_current": 0,
+        "unit_ids": {
+          "dtype": "int64",
+          "rows": [
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "shape": [
+            4
+          ]
+        }
+      },
+      "storage_cleared": true
+    },
+    "end_ns": 1250169719902861,
+    "owner": "03ed2a9911a43bcfaec539218c40e7243acf127b48ae7e7410c176b93ee0e33e",
+    "physical": [
+      "GPU-6198007d-505f-920d-088c-957818fc0988",
+      "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "pid": 1613156,
+    "schema": "bac-async-owner-v1",
+    "start_ns": 1250169650989544
+  },
+  "report": {
+    "bytes": 582,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-5de1bee56eb41e47315d4f40350bc7e0f569a52b38dc4856e411a0069f3d0095.json",
+    "sha256": "35deee35bc7c19e912ca1e1959a4477d438972fd95ddc54204ee7d653abd0562"
+  },
+  "schema": "bac-async-call-v1",
+  "window": {
+    "case_id": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-dual]",
+    "end_ns": 1250169720065185,
+    "ordinal": 20,
+    "process": {
+      "bytes": 12842,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/process-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-start.json",
+      "sha256": "861ac4f1d0ba87472ca3654873daebfd2cd1711cf790377e31cf6908cf38f8ca"
+    },
+    "start_ns": 1250169650942205
+  }
+}

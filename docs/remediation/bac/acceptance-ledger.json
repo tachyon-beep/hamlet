@@ -3,7 +3,7 @@
   "baseline_sha": "4aa5363b5de54d9a112977c32c2975f37627197f",
   "design": "BAC-2026-11-01-r2 plus explicit additive plan decisions",
   "approved_plan_sha256": "2dde2d80d3d14c510878c26af1f99c42217be12d3cb3a554647bc68646feedc1",
-  "phase": "28of66 finite source packages CPU scoped-qualified; user halt after T19;38packages/allfinalBACacceptanceOPEN",
+  "phase": "29 of 66 original BAC packages qualified. PW03 is next. Programme-wide acceptance remains open.",
   "completion_bar": "zero unresolved P1/P2 and zero unapproved in-scope capability gaps; all agreed finite evidence, fresh final spec/design/code review, required gates and source-verified docs",
   "requirements": [
     {
@@ -6329,6 +6329,28 @@
         "evidence/wave12-qualification.json"
       ],
       "final_acceptance": "OPEN:all54finalrequirements/22lenses+synthesis,38packets,complete native10/7,strictperworldcuriosity,provider/runner/curriculum integration,finite T40 plus 12 learning/E2E scenarios,coverage>=70/slow/hardware/exactfinalCI remain. CUDAunavailable."
+    },
+    {
+      "task": "PW04",
+      "source_commit": "21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d",
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "status": "Qualified backend-local service and native population/runner coherence on the recorded product.",
+      "dependencies": [
+        "T18",
+        "T18b",
+        "T18c",
+        "PW02",
+        "T19"
+      ],
+      "focused_result": "The independent reviewer reran all 19 cases from the three required selectors. All passed.",
+      "full_repository_result": "Broad CPU: 11,573 passed, 28 skipped, 89.34888059701493% coverage. Standing CPU: 11,579 passed, 38 skipped. All 11,601 common cases agreed.",
+      "reports": [
+        "evidence/wave35-wip-34.json",
+        "evidence/wave35-wip-34/named/R/runs/pw04-step1/independent-package-YQ8GqaQb/decision.json",
+        "evidence/wave35-wip-34/named/R/runs/pw04-step1/independent-package-YQ8GqaQb/decision.md"
+      ],
+      "hardware_result": "Seven independently verified formal duties on source-bound tooling trees with matching product bytes.",
+      "final_acceptance": "The remaining packages, 54 programme requirements, 22 final lenses and synthesis, learning and final CI retain their gates."
     }
   ],
   "evidence_note": "Each package records its actual immutable source/evidence. Wave05 qualified sum-tree postflight verified 53 source hashes, three final Astra reviews, five process identities, preserved configuration/native artifacts and the worktree registry. Storage archive proofs do not close required native historical dispatch, captured learning/readiness or final common-source acceptance.",

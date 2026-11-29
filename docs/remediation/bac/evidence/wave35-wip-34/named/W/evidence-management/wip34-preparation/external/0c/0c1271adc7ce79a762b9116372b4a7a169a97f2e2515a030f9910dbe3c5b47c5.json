@@ -1,0 +1,18 @@
+{
+  "at": "2026-11-27T20:54:40.034173Z",
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1604096,
+    "ppid": 1603879,
+    "start_identity": "124986597"
+  },
+  "launch": {
+    "bytes": 6422,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-dual-core-01/rng-dual-core/owner-launch-dual-already-initialized.json",
+    "sha256": "e3500984b89e18a87eb67a4b82266a7ae8f0822e9fa23a79b837e94d18916484"
+  },
+  "monotonic_ns": 1249868365351002,
+  "role_id": "rng-child",
+  "schema": "bac-hardware-owner-claim-v1"
+}

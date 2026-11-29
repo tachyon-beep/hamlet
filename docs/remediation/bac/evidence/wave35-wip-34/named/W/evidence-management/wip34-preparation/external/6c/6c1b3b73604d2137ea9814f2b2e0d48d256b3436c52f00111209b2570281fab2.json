@@ -1,0 +1,45 @@
+{
+  "product": "d89e2bf29ab00a320557769582b43a6187718ff7",
+  "tree": "1c79f11eba3fad94abd13b62d81596ec31e9ecbd",
+  "base": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "additional_inputs": {
+    "tools/bac_hardware/bac_hardware_identity_v1.py": "7512388f7f8fb6fa3a7f50c8e108feec495379ab005405f06828cdd764c06068",
+    "tools/bac_hardware/bac_hardware_protocol_v1.py": "6ddac4c9d223560b20e7cee117c4fc4b0c4fe3efdff11114330fdad10d153418",
+    "tools/bac_hardware/capture_bac_hardware_v1.py": "8c461a4856f24aea6cf9bc3f315d4cd48c33bead84c350bf590d68dc4794ae91",
+    "tools/bac_hardware/control_bac_capture.py": "2447443550a3d07f16b8812de2744b9bdf58a2f2075eefe4eb4c985d7995efe8",
+    "tools/bac_hardware/owner_cuda_unindexed_switch.py": "47c9ad1eceb2c0201f0dab0f0672072d8adf4fe0cc2ae16ff0d58ede1c6b91f4",
+    "tools/bac_hardware/prepare_cuda_switch_contract.py": "3243ccc562bfcd76a866d4a04dcfaa3337b4b113998b10ab54bd5ab1954b7c25",
+    "tools/bac_hardware/run_bac_hardware_v1.py": "0e55a0b144ee70fd37b34af0dce0ea51427df186ad30a98ae7817d515beaab22",
+    "tools/bac_hardware/verify_bac_hardware_children_v1.py": "ecc7b3c32716adfb19bf8e115f835dffb12468549d877561079db57a8a37e83c",
+    "tools/bac_hardware/verify_bac_hardware_v1.py": "01c6d6fb7d208e745a06f194b8b567c70a229a34ffc1e7f0c20a9d570e6449c4",
+    "tools/bac_hardware/owner_cuda_cross_device.py": "1e5a7344a35edb662c0d36b0189e0910d9c2b173fcba2e6d3a7c3e50470406d4",
+    "tools/bac_hardware/child_cuda_fresh_init.py": "96fe1fa732eb67cdb86913030d0de53377951a9b4d5517449fd69aa700c7e071",
+    "tools/bac_hardware/owner_cuda_fresh_init.py": "5881f56f76c08ed0491b760923db645b6eb2d1d8a31b8b184672f8d561ea6d1b",
+    "tools/bac_hardware/prepare_cuda_fresh_contract.py": "9e5312223146107557d1e11b31b03d10ec984ff5beac35b6051d0163366dd487",
+    "tools/bac_hardware/replay_cuda_observations.py": "90e7ab6c931976813d7b5b07fbc78b2412edd2070ea8aeabda72a621d0c287b7",
+    "tools/bac_hardware/test_cuda_fresh_init.py": "479efb18524597769606f61b7e72f6464185529699cc46bbd7a4b46289c20814",
+    "tools/bac_hardware/test_cuda_fresh_validation.py": "c59c3144505839f368790e0f949ca190b2473e0d4004ae62655feeafa2b0661d",
+    "tools/bac_hardware/verify_cuda_fresh_groups.py": "cf83849a7c0bb99e4397753d773ca5b4ae7cd252bd0ac80766eaf41049324867"
+  },
+  "authority": {
+    "/home/john/hamlet/runs/pw04-step1/astra-final-count-IGEIEQut/astra-review.json": "f7a57df8ff3a7a4390a206422ec46205a502a892832aa288397b49e189a81d1b",
+    "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/fresh-validation-02/review-subject.json": "898bcf0ec407bb0cc4cc118645617077b9dabddb80eed18efd65946773eb2dcc",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/identity.json": "757f1b819ef92bd55a390f3b8806409daef3f6b7c98da7f557f940639c834d5c",
+    "/home/john/hamlet/runs/pw04-step1/nyx-child-common-C6Pv4CEY/review-subject.json": "449b66bae1f2530b70610704c671b207062f0aec0113ba808b6b7278e275ae5e"
+  },
+  "subtree_equality": {
+    "src": "83a8f98a2310b3f25a18b9261d084b95bdd00200",
+    "tests": "d3ae18da124c5097ba48a38a364d614fcd823525",
+    "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+    "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+    ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347"
+  },
+  "changed_paths": [
+    "tools/bac_hardware/bac_hardware_identity_v1.py"
+  ],
+  "product_groups": {
+    "source_files": 1052,
+    "configs": 573,
+    "artifacts": 13
+  }
+}

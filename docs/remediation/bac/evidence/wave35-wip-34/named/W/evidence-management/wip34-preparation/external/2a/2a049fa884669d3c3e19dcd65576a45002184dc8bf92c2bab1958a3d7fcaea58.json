@@ -1,0 +1,46 @@
+{
+  "case_id": "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-prepare-single]",
+  "kind": "source-freeze",
+  "processes": [
+    {
+      "bytes": 31494,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/process-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-end.json",
+      "sha256": "ebd7d315fb754c8d5dad476f9e999a6b21fb449d623a27f17110d3b5c53c2984"
+    },
+    {
+      "bytes": 12842,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/process-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-start.json",
+      "sha256": "861ac4f1d0ba87472ca3654873daebfd2cd1711cf790377e31cf6908cf38f8ca"
+    }
+  ],
+  "reports": [
+    {
+      "bytes": 590,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-f30ed7923b2847b8b7b86507b4654e48f77530be578cebdd607aeefb6aa33613.json",
+      "sha256": "737a1667643433732c472bec34bc460a926a035565de04bdbccca5eec5af33bc"
+    },
+    {
+      "bytes": 589,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-76ff48444518ffdf767ae31e3f25ec298b05591c94382c7ba7ea7cfc6593fdef.json",
+      "sha256": "04dc800c17cbb6fa51ed19a98108de4563682e3c4596fa7bccc3d5da05e23477"
+    },
+    {
+      "bytes": 593,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/report-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-28163990c25e019cf433624ccff58088cf35ffedec1135014373d68b556c4f54.json",
+      "sha256": "f35bab133ad4d2d393a04bd9c89d3905cca6ed20e5615ccf0beb4803ffc21a46"
+    }
+  ],
+  "schema": "bac-hardware-common-observation-v1",
+  "source_witnesses": [
+    {
+      "bytes": 441400,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/source-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-end.json",
+      "sha256": "eb7d93c63c9e45aa6eb2d7a7ca40e419719644da76ebe6b666a641c8fe5b22e0"
+    },
+    {
+      "bytes": 441400,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/cuda-async/source-p-c62853a3ffa1449890b3a646586977f17e96edceb35092923ea9223646436fe8-start.json",
+      "sha256": "4d5185af6a4a9fff73f17a83207d6aa133e0f316be738d474bca111411f64498"
+    }
+  ]
+}

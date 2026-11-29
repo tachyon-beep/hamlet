@@ -1,0 +1,37 @@
+{
+  "common_custody": "satisfied",
+  "hardware": "satisfied",
+  "job_id": "post-poison-b6",
+  "overall": "satisfied",
+  "reasons": [],
+  "schema": "bac-hardware-component-classification-v1",
+  "spec": {
+    "bytes": 12920,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/capture-b6-01/spec.json",
+    "sha256": "903f671056a7604b85257d7ff9f454998b2cb0fcf70c2f9c6f96d0e5b4eaf005"
+  },
+  "strict_custody": "not-required",
+  "test_outcome": "successful",
+  "validator_receipts": [
+    {
+      "bytes": 2864,
+      "path": "/home/john/hamlet/runs/pw04-step1/independent-b6-async-etSna9q4/b6-01/receipt.json.components/process-custody.json",
+      "sha256": "dc2a5491a0098ab4d7031275ca8e619024b787b7cf96942a2806a25e63c708b8"
+    },
+    {
+      "bytes": 2862,
+      "path": "/home/john/hamlet/runs/pw04-step1/independent-b6-async-etSna9q4/b6-01/receipt.json.components/required-cases.json",
+      "sha256": "151590afce3ccb99911e3705f29ade80441b96220619699a29b0306c0bdc8c01"
+    },
+    {
+      "bytes": 2860,
+      "path": "/home/john/hamlet/runs/pw04-step1/independent-b6-async-etSna9q4/b6-01/receipt.json.components/source-freeze.json",
+      "sha256": "a2001684a26dfa5c2e3e6801e5a0fd5375e95d297641d64a1ee5b5c9c86a6230"
+    },
+    {
+      "bytes": 2879,
+      "path": "/home/john/hamlet/runs/pw04-step1/independent-b6-async-etSna9q4/b6-01/receipt.json.components/post-poison-b6.json",
+      "sha256": "9d1f59e007b266e70b2b5b78889f3bd0b7412f9cdf9f8d8d4b6951de9b9d47df"
+    }
+  ]
+}

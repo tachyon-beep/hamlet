@@ -1,0 +1,18 @@
+{
+  "group": "fault-h10-local-clean",
+  "spec": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-local-clean-01/spec.json",
+    "bytes": 15011,
+    "sha256": "69a744bc5c3eee3c247be6a36111ce8acf7b4f931086ca3c04089afb0e8f9ba3"
+  },
+  "receipt": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/p4-primary/fault-fault-h10-local-clean-01.json",
+    "bytes": 15205,
+    "sha256": "c03a3402bd82a5ee6343ef2a6033ec765467f2849a742531f84bfd5149f85b7e"
+  },
+  "capture_custody": {
+    "bytes": 6056,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/controller-fault-fault-h10-local-clean-01/capture-custody.json",
+    "sha256": "3c11efdc0b1b38cdcb4b8551fe21153f4650197a2b8885a195751a4c71894a50"
+  }
+}

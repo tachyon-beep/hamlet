@@ -1,0 +1,18 @@
+{
+  "at": "2026-11-27T20:45:54.848411Z",
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1584373,
+    "ppid": 1584259,
+    "start_identity": "124934080"
+  },
+  "launch": {
+    "bytes": 6274,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/owner-launch-flat-cpu-store.json",
+    "sha256": "f88c259d7ac3ce019912ea9cfb29f0971db27749787eec0049649178bfc74daa"
+  },
+  "monotonic_ns": 1249343179589236,
+  "role_id": "fresh-child",
+  "schema": "bac-hardware-owner-claim-v1"
+}

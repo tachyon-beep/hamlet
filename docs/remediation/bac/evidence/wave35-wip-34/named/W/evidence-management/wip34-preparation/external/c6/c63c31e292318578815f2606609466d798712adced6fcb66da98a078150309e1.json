@@ -1,0 +1,74 @@
+{
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "at": "2026-11-27T20:48:45.346214Z",
+  "attempt_id": "indexed-rng-single-recurrent-01",
+  "command": {
+    "bytes": 3294,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/command.json",
+    "sha256": "543944ecb7cbf6bb9a7ee56e3ff2d5eef5203e0a40cfc45912f505c3edcd865f"
+  },
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1590232,
+    "ppid": 1590121,
+    "start_identity": "124951367"
+  },
+  "inherited_leases": [
+    {
+      "device": 64512,
+      "fd": 3,
+      "inode": 5944878,
+      "lock_name": "b796272a7c3015fb4425d50e0ea7d11d65a344026fcaec4580adda1fcd9a60a1.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 5,
+      "inode": 5907163,
+      "lock_name": "71c15e5f7b02ffd4082a10db5b89f1c012cb99a1238af82650096f08bc8f1dcb.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 12,
+      "inode": 5957150,
+      "lock_name": "3afab3f84605bc63c5994b83bcda01436ea2b2e0d8b9b21c1cf78df3b49dc184.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 14,
+      "inode": 5957152,
+      "lock_name": "32a28eb2a70bb92dd60d1a6d57db698c3f7819c1d3be4f93b9e8875884935bff.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 15,
+      "inode": 5957157,
+      "lock_name": "d409023bd27e6db421460309b330afbd6131ee5cbb8e78dbfacf1750800f10b3.lock"
+    }
+  ],
+  "job_id": "rng-single-recurrent",
+  "monotonic_ns": 1249513677392788,
+  "schema": "bac-hardware-runner-launch-v1",
+  "spec": {
+    "bytes": 14160,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/capture-indexed-rng-single-recurrent-01/spec.json",
+    "sha256": "1081a9f75e76efa1acdba85283adf7cad9473276bae2535d8e8d11577884681d"
+  }
+}

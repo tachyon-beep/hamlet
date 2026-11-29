@@ -1,0 +1,35 @@
+{
+  "command": {
+    "bytes": 3248,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cuda1-03/flat-cuda1/command.json",
+    "sha256": "826ebc395547de7064d1af3eec41289eb942cce13327f074de45cd7452c263be"
+  },
+  "policy": {
+    "bytes": 1752,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-flat-cuda1-03/policy.json",
+    "sha256": "ecfeadcd6a3b0f4b12932d5be5d52bbe67cb05ee7000ddea1a39b2e5b945bad2"
+  },
+  "runner_identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1589193,
+    "ppid": 1588912,
+    "start_identity": "124947200"
+  },
+  "runner_source_start": {
+    "bytes": 436399,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cuda1-03/source-0002.json",
+    "sha256": "9e574e2b300f1fadf8e1321e0aa62202a0108a2dd8f2b19f06f3f4ae306505ae"
+  },
+  "schema": "bac-hardware-identity-runtime-v1",
+  "spec": {
+    "bytes": 14553,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-flat-cuda1-03/spec.json",
+    "sha256": "a542897c2be9a6f3aeef8bc340a399079d72e5858f8269632153ee62b21185cb"
+  },
+  "trusted_grant": {
+    "bytes": 437265,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-flat-cuda1-03/grant.json",
+    "sha256": "14c4a1f3c306b31b5955a8210f1e07ad1668cadacbcd5d2943947d3267c7be52"
+  }
+}

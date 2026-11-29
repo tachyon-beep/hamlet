@@ -1,0 +1,137 @@
+{
+  "at": "2026-11-29T13:05:29.200903Z",
+  "context": {
+    "command": {
+      "bytes": 3399,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-02/fault-h10-operation-same/command.json",
+      "sha256": "c933aface29cc554eb521ce37f80792f5a2e67f75b38817aac31d54b2bbb0be8"
+    },
+    "environment_delta": {
+      "common": {
+        "PYTEST_VERSION": "8.4.2"
+      },
+      "worker": {}
+    },
+    "job_id": "fault-h10-operation-same",
+    "lifecycle": [
+      {
+        "bytes": 6599,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-02/fault-h10-operation-same/owner-launch-h10-per-operation-same.json",
+        "sha256": "9a457ce3e57428cbe9dd64b6f13da5251c324fec5bfeb627c5885ad95612fd12"
+      }
+    ],
+    "parent_start": [
+      {
+        "bytes": 8192,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-02/fault-h10-operation-same/process-p-6ead85385a1ebfbde817337a39bf1d851f89d4bbdc771844a6f192083f4df739-start.json",
+        "sha256": "f43f7049119d5da2d60c70aa9a2426fc83497d47201415b737c6042ec3b573a2"
+      }
+    ],
+    "policy": [],
+    "replacement_start": [],
+    "required_imports": [
+      {
+        "name": "owner_cuda_injected_failures",
+        "phases": [
+          "end"
+        ],
+        "reference": {
+          "bytes": 4932,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/owner_cuda_injected_failures.py",
+          "sha256": "bff75b98269fcc35dd871c2eeed12feefbd245a618de4b80efb31f1b4b601a83"
+        }
+      },
+      {
+        "name": "torch",
+        "phases": [
+          "end"
+        ],
+        "reference": {
+          "bytes": 107845,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/lib/python3.13/site-packages/torch/__init__.py",
+          "sha256": "0387d8b811b289287479c8bfdf4e1dac3a71b246f938d82da1331cf2dc8bf001"
+        }
+      },
+      {
+        "name": "numpy",
+        "phases": [
+          "end"
+        ],
+        "reference": {
+          "bytes": 25220,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/lib/python3.13/site-packages/numpy/__init__.py",
+          "sha256": "09295a80660f17925ae23765ce8cbd7ff7ceae968d5f2f89349f1cb74c0b9e11"
+        }
+      }
+    ],
+    "role_id": "fault-child",
+    "runtime": [],
+    "schema": "bac-hardware-identity-context-v1",
+    "spec": {
+      "bytes": 15117,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-same-02/spec.json",
+      "sha256": "8ec11c1d13455163d7a19cab8fbcadcba8e5e09df330e852f6152cefbdbf1d43"
+    },
+    "trusted_grant": {
+      "bytes": 440425,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-same-02/grant.json",
+      "sha256": "98661cfbab45e4d7d7aabeac47cc3f57b8251f5322a5c470d6cfaff2e56229fd"
+    },
+    "worker_identity": null,
+    "worker_roles": []
+  },
+  "cuda_marker": true,
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece",
+    "GIT_CONFIG_COUNT": "2",
+    "GIT_CONFIG_KEY_0": "index.threads",
+    "GIT_CONFIG_KEY_1": "core.preloadIndex",
+    "GIT_CONFIG_VALUE_0": "1",
+    "GIT_CONFIG_VALUE_1": "false",
+    "LC_ALL": "C",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OMP_THREAD_LIMIT": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/usr/bin:/bin",
+    "PYTEST_CURRENT_TEST": "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h10-per-operation-same] (call)",
+    "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+    "PYTEST_VERSION": "8.4.2",
+    "PYTHONHASHSEED": "0",
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/src",
+    "PYTORCH_NVML_BASED_CUDA_CHECK": "1",
+    "TMPDIR": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/scratch/fault-fault-h10-operation-same-02/fault-h10-operation-same",
+    "TORCHINDUCTOR_CACHE_DIR": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/scratch/fault-fault-h10-operation-same-02/fault-h10-operation-same/torchinductor_john"
+  },
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 3254882,
+    "ppid": 3254248,
+    "start_identity": "139451157"
+  },
+  "module_names_after_sha256": "124ec5b93572308d6de11beac01262a8b25e80450b9f17aac21e6ee7d2d1ad9f",
+  "module_names_before_sha256": "124ec5b93572308d6de11beac01262a8b25e80450b9f17aac21e6ee7d2d1ad9f",
+  "observation_limit": "loaded Torch initialization state only, not independent proof of native device work",
+  "owner_claim": [
+    {
+      "bytes": 627,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-same-02/fault-h10-operation-same/owner-claim-h10-per-operation-same.json",
+      "sha256": "6bed07030a6fade2de92afb1fe336c57bee7dff3014c7629afe27f9e66416c19"
+    }
+  ],
+  "phase": "end",
+  "python_debug": true,
+  "python_optimize": 0,
+  "recorder_mode": "ordinary",
+  "sampler": [],
+  "schema": "bac-hardware-process-observation-v2",
+  "source_method": "direct-git",
+  "torch_anomaly": {
+    "reason": "",
+    "state": "measured",
+    "value": false
+  },
+  "torch_loaded": true,
+  "worker_identity": null
+}

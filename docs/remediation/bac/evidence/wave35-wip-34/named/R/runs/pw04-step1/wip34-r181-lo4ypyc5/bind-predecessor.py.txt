@@ -1,0 +1,28 @@
+"""Bind the WIP33 objects that supply reused exact-source PW04 checks."""
+from packet import *
+previous_record=r/'docs/remediation/bac/evidence/wave35-wip-33.json'
+publication=read(previous_record)
+chain_tip=read(chain)['entries'][-1]
+assert chain_tip['id']=='wave35-wip-33'
+assert chain_tip['manifest']['sha256']==digest(previous_record)
+selected={'two-formal-duties.json','changed-product-preflight-and-cpu.json','changed-product-runner-consumer.json'}
+records=[]
+files=[]
+for item in publication['required_components']:
+    if Path(item['path']).name not in selected:
+        continue
+    obj=publication['objects'][item['sha256']]
+    f=r/obj['path']
+    assert digest(f)==item['sha256'] and f.stat().st_size==item['bytes']==obj['bytes']
+    records.append(dict(ref(f),scope=item['scope'],candidate_tree=item['candidate_tree']))
+    files.append(f)
+    for row in read(f)['named_inputs']:
+        dest=r/publication['objects'][row['sha256']]['path']
+        assert dest.stat().st_size==row['bytes'] and digest(dest)==row['sha256'],dest
+        files.append(dest)
+assert len(records)==len(selected)
+f=stage/'previous-pw04-receipts.json'
+write(f,dict(previous_manifest=ref(previous_record),authenticated_components=records,verified_named_objects=len(set(files))))
+cs=component('published-pw04-components',tree(source_dir),'Previously published WIP33 application and hardware evidence reused at its recorded scope. Named objects cover the two earlier GPU duties, cold/serial Adam/static and owner evidence on ef600, shared runner save/load and malformed-input controls.',[f,Path(__file__).resolve(),*files])
+write(stage/'previous-pw04-component.json',cs)
+print(len(set(files)),ref(f))

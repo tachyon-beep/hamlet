@@ -1,0 +1,9 @@
+# BAC pause on Nyx, 28 November
+
+User paused the goal during R181. The source under review is ef600b62238ce006a53889f62e45d8cb1a45b955. WIP33 at 88b5b27ad is the latest published checkpoint. Package accounting is 28 of 66. PW04 has no terminal package decision.
+
+The final product broad run completed with 11,573 passed, 28 skipped, zero exception groups and 89.34888059701493% combined statement/branch coverage. R181's three named selectors passed all 19 cases. The standing four-worker CPU process was interrupted. Preserve its original directory under /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb and use a fresh attempt after resumption.
+
+Both physical GPUs were allocated to BAC. Six formal duties passed independent verification under decisions-03.json. Thirteen of fourteen job groups for the final injected-failure duty have independent receipts in runs/pw04-step1/independent-injected-YevXv2Cj/receipts. The scheduler and independent verifier were stopped during the last group, fault-h10-operation-same. Inspect this attempt and retain it as interrupted unless genuine terminal evidence establishes otherwise. Use a fresh job-specific admission and attempt ID on retry, rebind the aggregate to the selected immutable attempts, and independently adjudicate the full group. Check the allocation window and host boot before any new physical dispatch.
+
+WIP34 draft scripts and the verified first six components are preserved here. No final WIP34 package decision, review, selection or publication took place. The primary checkout includes the merged hardware tooling and passes 466 CPU tooling tests. Its 172 global Ruff findings are isolated to seven restored historical scripts. The exact ef600 product passed its own six static checks. Keep the source identities separate. PW03 is next after PW04 qualifies.

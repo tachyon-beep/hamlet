@@ -1,0 +1,91 @@
+{
+  "cases": [
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h10-flat-operation-clean]",
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h10-per-operation-clean]"
+  ],
+  "contract": {
+    "bytes": 2298,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-clean-01/switch/case-contract.json",
+    "sha256": "4c3ee22beb27d4eb688e86084f289841ad24cc18d7da983822907b238aa078f7"
+  },
+  "dependencies": [
+    {
+      "bytes": 40872,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/bac_hardware_protocol_v1.py",
+      "sha256": "d347ed2c724e8fbf051de700973508d946eda7688ae304744af0c9fc2c13ded1"
+    }
+  ],
+  "end": "2026-11-27T21:19:19.822393Z",
+  "evidence": [
+    {
+      "bytes": 1899,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-clean-01/fault-h10-operation-clean/fault-h10-flat-operation-clean-evidence.json",
+      "sha256": "1fda6befea25f9c960598d3268425dc915b2c046cdbc2e7c924d581201eb7337"
+    },
+    {
+      "bytes": 1897,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-clean-01/fault-h10-operation-clean/fault-h10-per-operation-clean-evidence.json",
+      "sha256": "92c23e67c0224362c8cb6a63368715e15dc47a2f372324cfc93a4b4facb04c25"
+    }
+  ],
+  "evidence_class": "real-cuda",
+  "job_id": "fault-h10-operation-clean",
+  "obligation_id": "cuda-injected-failures",
+  "payloads": [
+    {
+      "bytes": 2033,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-clean-01/fault-h10-operation-clean/fault-h10-flat-operation-clean-payload.json",
+      "sha256": "eec54d6f73636f11bc860075b9dea0ef0861b75628503a7dbe8395eb4ab2fb01"
+    },
+    {
+      "bytes": 2029,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-clean-01/fault-h10-operation-clean/fault-h10-per-operation-clean-payload.json",
+      "sha256": "5f83844e98ff9411e14970b196e013712f185d2aaa993bfb4f1a0fad8c20477f"
+    }
+  ],
+  "producer_processes": [
+    {
+      "bytes": 8214,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-clean-01/fault-h10-operation-clean/process-p-6f964f02bc3f8fbb3ae6eac26394defe137e0dd716e8c3409ef7c87744108483-start.json",
+      "sha256": "1a1c8f0f3ada149be16daad75941f3509c84f16b073a83890738dbedaf2b53e4"
+    },
+    {
+      "bytes": 54761,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-clean-01/fault-h10-operation-clean/process-p-785fa7be8a976d5a4e450a8bb588afc6dc66d0bfc080cab8dc906c7766d57130-start.json",
+      "sha256": "412f11a01762396dded78472d883053311ea36623b2b82f493e292215c619546"
+    },
+    {
+      "bytes": 54759,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-clean-01/fault-h10-operation-clean/process-p-065bbeeb2f510cb7dc7f0777276eef571e5ada243db1f97f6977d770bf53f1cf-start.json",
+      "sha256": "6228fa77e51ce72692522439886ba900540dd536e228a67f6e8e38f5d1dd8981"
+    }
+  ],
+  "reasons": [],
+  "related_attempts": [],
+  "schema": "bac-hardware-case-validator-receipt-v1",
+  "spec": {
+    "bytes": 15155,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-operation-clean-01/spec.json",
+    "sha256": "6226fe537e69ccd20c02e1ecfdd8bda7c95cd856f79afccdfafba3e469f7434b"
+  },
+  "start": "2026-11-27T21:19:13.640493Z",
+  "validation_process": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1679371,
+    "ppid": 1644292,
+    "start_identity": "125134190"
+  },
+  "validator": {
+    "bytes": 239207,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "sha256": "f7a98640c026e09c3308f7231ef4a25deea79504140aa09c2319ca9065129059"
+  },
+  "validator_id": "p4-cuda-injected-failures-v1",
+  "verdict": "satisfied",
+  "witness_schema": {
+    "bytes": 53,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h10-operation-clean-01/switch/witness-schema.json",
+    "sha256": "64e5c9e817d1ddd2e38f68e24c2c678a98acda30b5bb65967326af3dff7b19dd"
+  }
+}

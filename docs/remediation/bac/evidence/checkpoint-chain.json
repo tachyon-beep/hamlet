@@ -2311,15 +2311,55 @@
         "sha256": "9abc7fe0261106ce8c1750100a244c4c608ff260f17114aa1f1f63ae5378e369"
       },
       "publication": "Local evidence record. New-source remote CI remains open."
+    },
+    {
+      "id": "wave35-wip-34",
+      "manifest": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-34.json",
+        "bytes": 6570516,
+        "sha256": "ae3dcf2c67fa4614daef4d1d3e4d2e842a954b789ddc6c7c8cf330c8ac4b0903"
+      },
+      "previous_record": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-33.json",
+        "sha256": "7d4fc596252d4e5a9394bd17d8ba1be7c3b6b011976cff5441448ed1361fa63c"
+      },
+      "previous_catalog_entry": "wave35-wip-33",
+      "identity": {
+        "evidence_base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+        "evidence_candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+        "execution_subtrees": {
+          ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+          "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+          "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+          "src": "83a8f98a2310b3f25a18b9261d084b95bdd00200",
+          "tests": "d3ae18da124c5097ba48a38a364d614fcd823525"
+        }
+      },
+      "status": "PW04 QUALIFY. WIP34 evidence publication.",
+      "packet": "Astra qualified product ef600b62 after rerunning all 19 named PW04 cases. Eight ordinary-runner continuations passed, and 24 malformed checkpoints were refused before observed live state changed. Broad CPU recorded 11,573 passes and 28 skips at 89.35% coverage. The separate standing suite recorded 11,579 passes and 38 skips. All seven scheduled GPU duties passed independent verification on matching product bytes.",
+      "round": 181,
+      "receipt_pointer": "#/receipt",
+      "package_accounting": {
+        "qualified": 29,
+        "remaining": 37,
+        "total": 66
+      },
+      "qualified_progress": "29 qualified / 37 remaining / 66 original packages",
+      "selection_plan": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-34/selection-plan.json",
+        "bytes": 6570262,
+        "sha256": "5dcdfd52d0d5e4ea11a0bc8eb182f06d7aef17c15b94d317dc0323c9a30c7c55"
+      },
+      "publication": "Local evidence record. Remote status recorded separately."
     }
   ],
   "latest_verified_remote_publication_at_assembly": "wave35-wip-28",
   "current_checkpoint": {
-    "path": "docs/remediation/bac/evidence/wave35-wip-33.json",
-    "bytes": 1659668,
-    "sha256": "7d4fc596252d4e5a9394bd17d8ba1be7c3b6b011976cff5441448ed1361fa63c",
+    "path": "docs/remediation/bac/evidence/wave35-wip-34.json",
+    "bytes": 6570516,
+    "sha256": "ae3dcf2c67fa4614daef4d1d3e4d2e842a954b789ddc6c7c8cf330c8ac4b0903",
     "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
-    "publication": "Local evidence record. New-source remote CI remains open."
+    "publication": "Local evidence record. Remote status recorded separately."
   },
   "latest_verified_remote_commit_at_assembly": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d"
 }

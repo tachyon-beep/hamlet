@@ -1,0 +1,80 @@
+{
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "at": "2026-11-27T20:57:11.716874Z",
+  "attempt_id": "fresh-sequence-cuda1-03",
+  "command": {
+    "bytes": 3288,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-sequence-cuda1-03/sequence-cuda1/command.json",
+    "sha256": "856862d2c926e1b36a387dcf48b7bdb59a23138a6643cedf0db80eb4a2d71518"
+  },
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1608255,
+    "ppid": 1608205,
+    "start_identity": "125002004"
+  },
+  "inherited_leases": [
+    {
+      "device": 64512,
+      "fd": 3,
+      "inode": 5944878,
+      "lock_name": "b796272a7c3015fb4425d50e0ea7d11d65a344026fcaec4580adda1fcd9a60a1.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 5,
+      "inode": 5907195,
+      "lock_name": "3a6d3c7121c01681147200f61fefba9f437a5fbd50871851cc40673915bb6190.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 12,
+      "inode": 5957150,
+      "lock_name": "3afab3f84605bc63c5994b83bcda01436ea2b2e0d8b9b21c1cf78df3b49dc184.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 14,
+      "inode": 5957151,
+      "lock_name": "74ab03d41a1eefbb3d15b8368128efeb8732ddb1742d31b4ca8e3b9edf34cbf8.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 15,
+      "inode": 5957152,
+      "lock_name": "32a28eb2a70bb92dd60d1a6d57db698c3f7819c1d3be4f93b9e8875884935bff.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 16,
+      "inode": 5957157,
+      "lock_name": "d409023bd27e6db421460309b330afbd6131ee5cbb8e78dbfacf1750800f10b3.lock"
+    }
+  ],
+  "job_id": "sequence-cuda1",
+  "monotonic_ns": 1250020048051152,
+  "schema": "bac-hardware-runner-launch-v1",
+  "spec": {
+    "bytes": 14699,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-sequence-cuda1-03/spec.json",
+    "sha256": "5636076711a08f6f33279760b7e8e9effef3a20df105f5456a38e368ef4ba6cd"
+  }
+}

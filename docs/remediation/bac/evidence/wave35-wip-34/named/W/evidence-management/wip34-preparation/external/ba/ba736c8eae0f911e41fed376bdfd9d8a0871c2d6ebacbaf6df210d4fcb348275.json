@@ -1,0 +1,952 @@
+{
+  "child_start": {
+    "bytes": 53769,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cuda-03/flat-cuda/process-p-f6c8ce6bd81bbf7d9ea1a84b48c37dc7d2963e105efdaa39c8812f1b8230824c-start.json",
+    "sha256": "2ab4501a4505cd0fca00ff1523473296a8e0cb42dbf00d5f1a6dfba70ef1142a"
+  },
+  "details": {
+    "device_uuid": "6198007d-505f-920d-088c-957818fc0988",
+    "installed": {
+      "device": "cuda:0",
+      "fields": {
+        "actions": {
+          "device": "cuda:0",
+          "dtype": "torch.int64",
+          "shape": [
+            4
+          ],
+          "values": [
+            0,
+            1,
+            0,
+            1
+          ]
+        },
+        "dones": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            4
+          ],
+          "values": [
+            false,
+            false,
+            false,
+            true
+          ]
+        },
+        "legality_recorded": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            4
+          ],
+          "values": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "next_action_masks": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            4,
+            2
+          ],
+          "values": [
+            [
+              true,
+              false
+            ],
+            [
+              false,
+              true
+            ],
+            [
+              true,
+              true
+            ],
+            [
+              false,
+              false
+            ]
+          ]
+        },
+        "next_observations": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            4,
+            2
+          ],
+          "values": [
+            [
+              1.5,
+              2.5
+            ],
+            [
+              3.5,
+              4.5
+            ],
+            [
+              5.5,
+              6.5
+            ],
+            [
+              7.5,
+              8.5
+            ]
+          ]
+        },
+        "observations": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            4,
+            2
+          ],
+          "values": [
+            [
+              1.0,
+              2.0
+            ],
+            [
+              3.0,
+              4.0
+            ],
+            [
+              5.0,
+              6.0
+            ],
+            [
+              7.0,
+              8.0
+            ]
+          ]
+        },
+        "rewards": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            4
+          ],
+          "values": [
+            10.0,
+            20.0,
+            30.0,
+            40.0
+          ]
+        },
+        "rewards_extrinsic": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            4
+          ],
+          "values": [
+            1.0,
+            2.0,
+            3.0,
+            4.0
+          ]
+        },
+        "rewards_extrinsic_present": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            4
+          ],
+          "values": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "rewards_intrinsic": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            4
+          ],
+          "values": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "rewards_intrinsic_present": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            4
+          ],
+          "values": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "rewards_shaping": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            4
+          ],
+          "values": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "rewards_shaping_present": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            4
+          ],
+          "values": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      },
+      "rows": [
+        [
+          1.0,
+          2.0
+        ],
+        [
+          3.0,
+          4.0
+        ],
+        [
+          5.0,
+          6.0
+        ],
+        [
+          7.0,
+          8.0
+        ]
+      ]
+    },
+    "phases": {
+      "empty-owner": {
+        "completed": [],
+        "cuda_calls": {},
+        "end_ns": 1249394041724175,
+        "initialized_after": false,
+        "initialized_before": false,
+        "resolutions": [],
+        "start_ns": 1249394041596125
+      },
+      "install": {
+        "completed": [
+          0
+        ],
+        "cuda_calls": {
+          "native._cuda_exchangeDevice": 1,
+          "native._cuda_isInBadFork": 4,
+          "native._cuda_maybeExchangeDevice": 1,
+          "native._cuda_synchronize": 1,
+          "torch.cuda.__enter__": 1,
+          "torch.cuda.__exit__": 1,
+          "torch.cuda.__init__": 1,
+          "torch.cuda._is_compiled": 3,
+          "torch.cuda._lazy_init": 1,
+          "torch.cuda._utils._get_device_index": 1,
+          "torch.cuda.device_count": 3,
+          "torch.cuda.is_initialized": 4,
+          "torch.cuda.synchronize": 1
+        },
+        "end_ns": 1249394321495025,
+        "initialized_after": true,
+        "initialized_before": true,
+        "resolutions": [
+          {
+            "count": 2,
+            "initialized": true,
+            "result": 0,
+            "selector": "cuda:0"
+          }
+        ],
+        "start_ns": 1249394320921271
+      },
+      "prepare": {
+        "completed": [
+          0
+        ],
+        "cuda_calls": {
+          "native._cuda_exchangeDevice": 1,
+          "native._cuda_getDevice": 1,
+          "native._cuda_isInBadFork": 5,
+          "native._cuda_maybeExchangeDevice": 1,
+          "native._cuda_synchronize": 1,
+          "torch.cuda.__enter__": 1,
+          "torch.cuda.__exit__": 1,
+          "torch.cuda.__init__": 1,
+          "torch.cuda._is_compiled": 3,
+          "torch.cuda._lazy_init": 2,
+          "torch.cuda._utils._get_device_index": 1,
+          "torch.cuda.current_device": 1,
+          "torch.cuda.device_count": 3,
+          "torch.cuda.is_initialized": 5,
+          "torch.cuda.synchronize": 1
+        },
+        "end_ns": 1249394320917013,
+        "initialized_after": true,
+        "initialized_before": true,
+        "resolutions": [
+          {
+            "count": 2,
+            "initialized": true,
+            "result": 0,
+            "selector": "cuda"
+          }
+        ],
+        "start_ns": 1249394319080172
+      },
+      "sample": {
+        "completed": [
+          0
+        ],
+        "cuda_calls": {
+          "native._cuda_exchangeDevice": 1,
+          "native._cuda_getDevice": 1,
+          "native._cuda_isInBadFork": 6,
+          "native._cuda_maybeExchangeDevice": 1,
+          "native._cuda_synchronize": 1,
+          "torch.cuda.__enter__": 1,
+          "torch.cuda.__exit__": 1,
+          "torch.cuda.__init__": 1,
+          "torch.cuda._is_compiled": 4,
+          "torch.cuda._lazy_init": 2,
+          "torch.cuda._utils._get_device_index": 1,
+          "torch.cuda.current_device": 1,
+          "torch.cuda.device_count": 4,
+          "torch.cuda.is_initialized": 6,
+          "torch.cuda.synchronize": 1
+        },
+        "end_ns": 1249394382437702,
+        "initialized_after": true,
+        "initialized_before": true,
+        "resolutions": [
+          {
+            "count": 2,
+            "initialized": true,
+            "result": 0,
+            "selector": "cuda"
+          },
+          {
+            "count": 2,
+            "initialized": true,
+            "result": 0,
+            "selector": "cuda:0"
+          }
+        ],
+        "start_ns": 1249394321678279
+      },
+      "serialize": {
+        "completed": [
+          0
+        ],
+        "cuda_calls": {
+          "native._cuda_exchangeDevice": 1,
+          "native._cuda_isInBadFork": 3,
+          "native._cuda_maybeExchangeDevice": 1,
+          "native._cuda_synchronize": 1,
+          "torch.cuda.__enter__": 1,
+          "torch.cuda.__exit__": 1,
+          "torch.cuda.__init__": 1,
+          "torch.cuda._is_compiled": 2,
+          "torch.cuda._lazy_init": 1,
+          "torch.cuda._utils._get_device_index": 1,
+          "torch.cuda.device_count": 2,
+          "torch.cuda.is_initialized": 3,
+          "torch.cuda.synchronize": 1
+        },
+        "end_ns": 1249394319075774,
+        "initialized_after": true,
+        "initialized_before": true,
+        "resolutions": [
+          {
+            "count": 2,
+            "initialized": true,
+            "result": 0,
+            "selector": "cuda:0"
+          }
+        ],
+        "start_ns": 1249394313521970
+      },
+      "store-first": {
+        "completed": [
+          0
+        ],
+        "cuda_calls": {
+          "native._cuda_exchangeDevice": 1,
+          "native._cuda_getArchFlags": 2,
+          "native._cuda_getDevice": 1,
+          "native._cuda_init": 1,
+          "native._cuda_isInBadFork": 6,
+          "native._cuda_maybeExchangeDevice": 1,
+          "native._cuda_synchronize": 1,
+          "torch.cuda.<genexpr>": 13,
+          "torch.cuda.__contains__": 4,
+          "torch.cuda.__enter__": 1,
+          "torch.cuda.__exit__": 1,
+          "torch.cuda.__init__": 3,
+          "torch.cuda._check_capability": 1,
+          "torch.cuda._check_cubins": 1,
+          "torch.cuda._code_compatible_with_device": 4,
+          "torch.cuda._device_count_nvml": 9,
+          "torch.cuda._extract_arch_version": 12,
+          "torch.cuda._is_compiled": 12,
+          "torch.cuda._lazy_init": 8,
+          "torch.cuda._nvml_based_avail": 2,
+          "torch.cuda._parse_visible_devices": 9,
+          "torch.cuda._raw_device_uuid_nvml": 9,
+          "torch.cuda._register_triton_kernels": 1,
+          "torch.cuda._transform_uuid_to_ordinals": 9,
+          "torch.cuda._utils._get_device_index": 5,
+          "torch.cuda.current_device": 1,
+          "torch.cuda.device_count": 10,
+          "torch.cuda.get_arch_list": 2,
+          "torch.cuda.get_device_capability": 4,
+          "torch.cuda.get_device_properties": 4,
+          "torch.cuda.init": 1,
+          "torch.cuda.is_available": 2,
+          "torch.cuda.is_initialized": 12,
+          "torch.cuda.parse_list_with_prefix": 9,
+          "torch.cuda.synchronize": 1,
+          "torch.cuda.uuid_to_ordinal": 18
+        },
+        "end_ns": 1249394313200468,
+        "initialized_after": true,
+        "initialized_before": false,
+        "resolutions": [
+          {
+            "count": 2,
+            "initialized": true,
+            "result": 0,
+            "selector": "cuda"
+          }
+        ],
+        "start_ns": 1249394041729104
+      }
+    },
+    "sample": {
+      "device": "cuda:0",
+      "fields": {
+        "actions": {
+          "device": "cuda:0",
+          "dtype": "torch.int64",
+          "shape": [
+            2
+          ],
+          "values": [
+            1,
+            0
+          ]
+        },
+        "dones": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            2
+          ],
+          "values": [
+            false,
+            false
+          ]
+        },
+        "legality_recorded": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            2
+          ],
+          "values": [
+            true,
+            true
+          ]
+        },
+        "lengths": {
+          "device": "cuda:0",
+          "dtype": "torch.int64",
+          "shape": [
+            2
+          ],
+          "values": [
+            1,
+            1
+          ]
+        },
+        "loss_mask": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            2
+          ],
+          "values": [
+            true,
+            true
+          ]
+        },
+        "next_action_masks": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            2,
+            2
+          ],
+          "values": [
+            [
+              false,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ]
+        },
+        "next_observations": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            2,
+            2
+          ],
+          "values": [
+            [
+              3.5,
+              4.5
+            ],
+            [
+              5.5,
+              6.5
+            ]
+          ]
+        },
+        "observations": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            2,
+            2
+          ],
+          "values": [
+            [
+              3.0,
+              4.0
+            ],
+            [
+              5.0,
+              6.0
+            ]
+          ]
+        },
+        "rewards": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            2
+          ],
+          "values": [
+            20.0,
+            30.0
+          ]
+        },
+        "rewards_extrinsic": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            2
+          ],
+          "values": [
+            2.0,
+            3.0
+          ]
+        },
+        "rewards_extrinsic_present": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            2
+          ],
+          "values": [
+            true,
+            true
+          ]
+        },
+        "rewards_intrinsic": null,
+        "rewards_intrinsic_present": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            2
+          ],
+          "values": [
+            false,
+            false
+          ]
+        },
+        "rewards_shaping": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            2
+          ],
+          "values": [
+            0.5,
+            0.5
+          ]
+        },
+        "rewards_shaping_present": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            2
+          ],
+          "values": [
+            true,
+            true
+          ]
+        },
+        "unit_ids": {
+          "device": "cuda:0",
+          "dtype": "torch.int64",
+          "shape": [
+            2
+          ],
+          "values": [
+            1,
+            2
+          ]
+        },
+        "weights": {
+          "device": "cuda:0",
+          "dtype": "torch.float64",
+          "shape": [
+            2
+          ],
+          "values": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "masks": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "receipt": {
+        "conditional_draw_probabilities": [
+          0.25,
+          0.3333333333333333
+        ],
+        "indices": [
+          1,
+          2
+        ],
+        "mode": "uniform_without_replacement",
+        "objective_unit": "transition",
+        "population_size": 4,
+        "weight_rule": "unit_weights",
+        "weights": [
+          1.0,
+          1.0
+        ]
+      },
+      "rewards": [
+        20.0,
+        30.0
+      ],
+      "values": [
+        [
+          3.0,
+          4.0
+        ],
+        [
+          5.0,
+          6.0
+        ]
+      ]
+    },
+    "stored": {
+      "device": "cuda:0",
+      "fields": {
+        "actions": {
+          "device": "cuda:0",
+          "dtype": "torch.int64",
+          "shape": [
+            4
+          ],
+          "values": [
+            0,
+            1,
+            0,
+            1
+          ]
+        },
+        "dones": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            4
+          ],
+          "values": [
+            false,
+            false,
+            false,
+            true
+          ]
+        },
+        "legality_recorded": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            4
+          ],
+          "values": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "next_action_masks": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            4,
+            2
+          ],
+          "values": [
+            [
+              true,
+              false
+            ],
+            [
+              false,
+              true
+            ],
+            [
+              true,
+              true
+            ],
+            [
+              false,
+              false
+            ]
+          ]
+        },
+        "next_observations": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            4,
+            2
+          ],
+          "values": [
+            [
+              1.5,
+              2.5
+            ],
+            [
+              3.5,
+              4.5
+            ],
+            [
+              5.5,
+              6.5
+            ],
+            [
+              7.5,
+              8.5
+            ]
+          ]
+        },
+        "observations": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            4,
+            2
+          ],
+          "values": [
+            [
+              1.0,
+              2.0
+            ],
+            [
+              3.0,
+              4.0
+            ],
+            [
+              5.0,
+              6.0
+            ],
+            [
+              7.0,
+              8.0
+            ]
+          ]
+        },
+        "rewards": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            4
+          ],
+          "values": [
+            10.0,
+            20.0,
+            30.0,
+            40.0
+          ]
+        },
+        "rewards_extrinsic": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            4
+          ],
+          "values": [
+            1.0,
+            2.0,
+            3.0,
+            4.0
+          ]
+        },
+        "rewards_extrinsic_present": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            4
+          ],
+          "values": [
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        "rewards_intrinsic": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            4
+          ],
+          "values": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "rewards_intrinsic_present": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            4
+          ],
+          "values": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "rewards_shaping": {
+          "device": "cuda:0",
+          "dtype": "torch.float32",
+          "shape": [
+            4
+          ],
+          "values": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "rewards_shaping_present": {
+          "device": "cuda:0",
+          "dtype": "torch.bool",
+          "shape": [
+            4
+          ],
+          "values": [
+            true,
+            true,
+            true,
+            true
+          ]
+        }
+      },
+      "rows": [
+        [
+          1.0,
+          2.0
+        ],
+        [
+          3.0,
+          4.0
+        ],
+        [
+          5.0,
+          6.0
+        ],
+        [
+          7.0,
+          8.0
+        ]
+      ]
+    }
+  },
+  "direction": "store",
+  "end_ns": 1249394383068103,
+  "family": "flat",
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1586380,
+    "ppid": 1586323,
+    "start_identity": "124939108"
+  },
+  "launch": {
+    "bytes": 6293,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cuda-03/flat-cuda/owner-launch-flat-cuda-store.json",
+    "sha256": "89e8d5b86f18a1f9bf0d8a02c0625869a31bdf602bf1dcb85f829e4f3dfa082a"
+  },
+  "schema": "bac-hardware-cuda-fresh-observation-v1",
+  "seed": {
+    "cuda": [
+      0,
+      0
+    ],
+    "numpy": 0,
+    "policy": "explicit",
+    "python": 0,
+    "torch": 0
+  },
+  "selector": "cuda",
+  "start_ns": 1249394041576929,
+  "tag": "flat-cuda-store",
+  "torch_version": "2.11.0+cu130",
+  "visible": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+}

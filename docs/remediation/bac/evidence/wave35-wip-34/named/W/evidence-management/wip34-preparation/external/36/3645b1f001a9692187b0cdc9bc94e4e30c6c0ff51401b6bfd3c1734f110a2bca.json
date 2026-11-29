@@ -1,0 +1,34 @@
+{
+  "attempt_id": "indexed-rng-single-recurrent-01",
+  "command": {
+    "bytes": 3294,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/command.json",
+    "sha256": "543944ecb7cbf6bb9a7ee56e3ff2d5eef5203e0a40cfc45912f505c3edcd865f"
+  },
+  "end": "2026-11-27T20:49:11.550079Z",
+  "end_monotonic_ns": 1249539881241759,
+  "exit_code": 0,
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1590232,
+    "ppid": 1590121,
+    "start_identity": "124951367"
+  },
+  "interruption_reason": "",
+  "job_id": "rng-single-recurrent",
+  "launch": {
+    "bytes": 1902,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/output/indexed-rng-single-recurrent-01/rng-single-recurrent/launch.json",
+    "sha256": "c63c31e292318578815f2606609466d798712adced6fcb66da98a078150309e1"
+  },
+  "schema": "bac-hardware-runner-wait-v1",
+  "signal": 0,
+  "spec": {
+    "bytes": 14160,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/capture-indexed-rng-single-recurrent-01/spec.json",
+    "sha256": "1081a9f75e76efa1acdba85283adf7cad9473276bae2535d8e8d11577884681d"
+  },
+  "start": "2026-11-27T20:48:45.345697Z",
+  "start_monotonic_ns": 1249513676871632
+}

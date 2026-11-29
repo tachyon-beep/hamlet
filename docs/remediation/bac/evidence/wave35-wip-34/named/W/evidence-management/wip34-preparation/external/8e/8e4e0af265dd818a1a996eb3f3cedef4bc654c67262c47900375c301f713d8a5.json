@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-27T21:14:25.487391Z",
+  "attempt_id": "fault-fault-h9-sequence-per-invalid-01",
+  "kind": "attempt-start",
+  "retention": "Preserve all observed and refused attempts.",
+  "schema": "bac-hardware-v1",
+  "source_freeze": {
+    "bytes": 857,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-per-invalid-01/freeze.json",
+    "sha256": "971372da0a1fd74812c53f8c08eff55253a3b5365befd3cf4faaf0ac1ec1235d"
+  },
+  "source_witness": {
+    "bytes": 439555,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-invalid-01/source-0001.json",
+    "sha256": "37fe114f26a19366b4fbf136f47262eada1c51ddff0816891ef7c3f6b9f2ab99"
+  },
+  "spec": {
+    "bytes": 15317,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-invalid-01/spec.json",
+    "sha256": "bd4907e47ac6063fc1d6b158dbff4e4160932c2c57a579af15e6c1d69acdac95"
+  }
+}

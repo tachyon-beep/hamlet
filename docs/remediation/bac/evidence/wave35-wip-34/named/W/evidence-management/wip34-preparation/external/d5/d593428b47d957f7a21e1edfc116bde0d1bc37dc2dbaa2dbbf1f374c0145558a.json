@@ -1,0 +1,37 @@
+{
+  "common_custody": "satisfied",
+  "hardware": "satisfied",
+  "job_id": "per-cpu",
+  "overall": "satisfied",
+  "reasons": [],
+  "schema": "bac-hardware-component-classification-v1",
+  "spec": {
+    "bytes": 14445,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-per-cpu-03/spec.json",
+    "sha256": "cfa2d2b525e0bdca0fca8e4c2750de1f9cd0cab044fc482f7d84ff207c210187"
+  },
+  "strict_custody": "not-required",
+  "test_outcome": "successful",
+  "validator_receipts": [
+    {
+      "bytes": 3645,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/p4-primary/fresh-per-cpu-03.json.components/process-custody.json",
+      "sha256": "b705d43399e943b9b775c1fdef14e4d9095588f8bf76f747ab4d1a84caf3c865"
+    },
+    {
+      "bytes": 3643,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/p4-primary/fresh-per-cpu-03.json.components/required-cases.json",
+      "sha256": "50cbd281ef380c9325c59c4cc36b6d85002202270a3aaf7f59b4bf3b1e9b5d27"
+    },
+    {
+      "bytes": 3641,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/p4-primary/fresh-per-cpu-03.json.components/source-freeze.json",
+      "sha256": "1a23b3e58914e961fb0fa866ca5c91a9479ef8804b620ae074dddca96a40ce45"
+    },
+    {
+      "bytes": 4114,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/p4-primary/fresh-per-cpu-03.json.components/cuda-fresh-initialization.json",
+      "sha256": "2379553b7c95ee557d25042a60745cdf5f295b77ae7ebfd2bd01ccc8a7533411"
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "at": "2026-11-27T20:41:23.175951Z",
+  "attempt_id": "fresh-flat-cpu-02",
+  "command": {
+    "bytes": 3198,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/output/fresh-flat-cpu-02/flat-cpu/command.json",
+    "sha256": "b358464bc6a66e49b6c4fb31f6728eda5e14ba7f6a1342c9596ee988de54395d"
+  },
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1574856,
+    "ppid": 1574678,
+    "start_identity": "124907150"
+  },
+  "inherited_leases": [
+    {
+      "device": 64512,
+      "fd": 3,
+      "inode": 5944878,
+      "lock_name": "b796272a7c3015fb4425d50e0ea7d11d65a344026fcaec4580adda1fcd9a60a1.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 5,
+      "inode": 5957163,
+      "lock_name": "a941de37febe6110f2fb55414cf16a1b968bc96a134a8ec25f45adb687ec1b1a.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 12,
+      "inode": 5957150,
+      "lock_name": "3afab3f84605bc63c5994b83bcda01436ea2b2e0d8b9b21c1cf78df3b49dc184.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 14,
+      "inode": 5957151,
+      "lock_name": "74ab03d41a1eefbb3d15b8368128efeb8732ddb1742d31b4ca8e3b9edf34cbf8.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 15,
+      "inode": 5957152,
+      "lock_name": "32a28eb2a70bb92dd60d1a6d57db698c3f7819c1d3be4f93b9e8875884935bff.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 16,
+      "inode": 5957157,
+      "lock_name": "d409023bd27e6db421460309b330afbd6131ee5cbb8e78dbfacf1750800f10b3.lock"
+    }
+  ],
+  "job_id": "flat-cpu",
+  "monotonic_ns": 1249071507128986,
+  "schema": "bac-hardware-runner-launch-v1",
+  "spec": {
+    "bytes": 14373,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-f2nxj0vt/capture-fresh-flat-cpu-02/spec.json",
+    "sha256": "84461b9fbdcd4aafb03e2fd5c5ac4ed9d018514a9a6a2d7b99887f19caec252a"
+  }
+}

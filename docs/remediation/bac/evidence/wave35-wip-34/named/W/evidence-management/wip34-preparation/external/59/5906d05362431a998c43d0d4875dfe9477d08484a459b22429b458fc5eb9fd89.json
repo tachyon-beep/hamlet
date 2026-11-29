@@ -1,0 +1,69 @@
+{
+  "schema": "bac-hardware-v1",
+  "kind": "case-contract",
+  "obligation_kind": "cuda-async-completion",
+  "witness_schema": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/switch/witness-schema.json",
+    "bytes": 37,
+    "sha256": "eaf046f3e19e168fb62e227f0b3ed44096f9602c627616cd8e1be6e80766d1d1"
+  },
+  "roles": [
+    {
+      "count": 1,
+      "cpu_reservation_basis": "accepted-case-contract",
+      "cuda_policy": "real-work",
+      "debug": true,
+      "id": "controller",
+      "inter_op": 1,
+      "intra_op": 1,
+      "observer": "work",
+      "peak_cpu_slots": 4,
+      "replacement_limit": 0,
+      "role": "controller",
+      "torch_policy": "work",
+      "cpu_reservation_evidence": {
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/cpu-bound.json",
+        "bytes": 449714,
+        "sha256": "0bd4ca8da14d11c426e0e764b054e5510e01b3cf2476bf4b7e01c4557dc3510b"
+      }
+    }
+  ],
+  "required_cases": [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-serialize-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-serialize-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-prepare-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-serialize-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-nested-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-prepare-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-serialize-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-nested-sample-single]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-prepare-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-prepare-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-dual]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-0]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-1]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-0]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-1]",
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_empty_cpu_completion"
+  ],
+  "validator": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "bytes": 195288,
+    "sha256": "228057aafbfc0c4e0f523fa964e80e41556840c887eb2af1ed1f04b5873d9fdb"
+  },
+  "evidence_class": "real-cuda",
+  "minimum_devices": 2
+}

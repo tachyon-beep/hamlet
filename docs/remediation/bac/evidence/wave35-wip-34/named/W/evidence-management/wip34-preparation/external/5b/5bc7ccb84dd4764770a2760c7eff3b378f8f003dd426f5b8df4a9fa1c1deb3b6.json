@@ -1,0 +1,66 @@
+{
+  "kernel": {
+    "parent_pid": 1605920,
+    "parent_argv": [
+      "flock",
+      "-x",
+      "/tmp/hamlet-bac-nyx-gpu-schedule.lock",
+      "taskset",
+      "-c",
+      "0-15",
+      "python3",
+      "/home/john/hamlet/runs/pw04-step1/nyx-formal-fresh-v2-wWrwmTS2/execute.py",
+      "fresh-sequence-cuda-03",
+      "cuda-fresh-initialization",
+      "sequence-cuda"
+    ],
+    "kernel_lock_lines": [
+      "14: FLOCK  ADVISORY  WRITE 1605920 00:2b:16266090 0 EOF"
+    ]
+  },
+  "schedule": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-dedicated-schedule-6cb0hl59/schedule.json",
+    "bytes": 2853,
+    "sha256": "1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02"
+  },
+  "at": "2026-11-27T20:56:08.918048+00:00",
+  "cpu_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "dispatcher_pid": 1606408,
+  "outer_lock": {
+    "path": "/tmp/hamlet-bac-nyx-gpu-schedule.lock",
+    "device": 43,
+    "inode": 16266090
+  },
+  "source": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/identity.json",
+    "bytes": 3423,
+    "sha256": "6c1b3b73604d2137ea9814f2b2e0d48d256b3436c52f00111209b2570281fab2"
+  },
+  "tool": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-formal-fresh-v2-wWrwmTS2/execute.py",
+    "bytes": 3284,
+    "sha256": "0fad4c6c7ce785abbe40e8c96dece7d6482edaf074a5fe6239c490668c4c78a1"
+  },
+  "preparer": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-formal-fresh-v2-wWrwmTS2/prepare.py",
+    "bytes": 13406,
+    "sha256": "3e16ec0db7fd4271ce97f4865a55ba678fd259ae31b0db39b74f39b30f174032"
+  }
+}

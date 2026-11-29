@@ -1,0 +1,10 @@
+{
+  "at": "2026-11-27T20:50:39.166826Z",
+  "authorization": {
+    "bytes": 1833,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-per-cuda-03/root-launch-authorization.json",
+    "sha256": "fb1e6d9783120d438d9bacd00385439277d8bad72fc2c611cab4ca032f1e213d"
+  },
+  "error": "ValueError",
+  "reason": "producer exited 1"
+}

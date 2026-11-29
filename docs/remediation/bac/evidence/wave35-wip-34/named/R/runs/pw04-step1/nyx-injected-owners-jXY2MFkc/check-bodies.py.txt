@@ -1,0 +1,22 @@
+from pathlib import Path
+import copy,json,sys
+p=Path(__file__).resolve().parent;sys.path.insert(0,str(p/'tools/bac_hardware'))
+import verify_bac_hardware_v1 as v
+r=p.parent/'nyx-h10-physical-xWqGPqB6'
+def check(d):
+  v.fault_h10(d,d['family'],d['route'],d['scenario'],d['physical'],{'identity':{'pid':d['pid'],'start_identity':d['birth']}},d['start_ns']-1,d['end_ns']+1)
+for f in sorted((r/'attempt-02').glob('*-*.json')):
+ d=json.loads(f.read_bytes())
+ try:check(d)
+ except Exception as e:print('FAIL',f.name,str(e))
+for f in sorted((r/'redirect-01').glob('*-*.json')):
+ d=json.loads((r/'attempt-02'/f.name).read_bytes()); red=json.loads(f.read_bytes());d['events']=red['events']
+ d['start_ns']=min(e['ns'] for e in d['events'])-1;d['end_ns']=max(e['ns'] for e in d['events'])+1
+ try:check(d)
+ except Exception as e:print('red',f.name,str(e))
+ else:raise RuntimeError('accepted wrong device')
+for f in sorted((p/'h9-diagnostic-04').glob('*.json')):
+ if f.name=='summary.json' or not f.stat().st_size:continue
+ d=json.loads(f.read_bytes());tag=d['tag'];case=v.FAULT_TAGS[tag]
+ try:v.fault_h9(d['details'],*case[1:],d['physical'],d['start_ns'],d['end_ns'])
+ except Exception as e: print('FAIL',tag,str(e))

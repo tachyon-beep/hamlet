@@ -1,0 +1,34 @@
+{
+  "case_id": "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-per-invalid-fresh]",
+  "child_birth": "125105792",
+  "child_end": {
+    "bytes": 54793,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-invalid-01/fault-h9-sequence-per-invalid/process-p-763248c580b60622eb82e7e38e45d04757d1c6789a67cff1b6421b980550b641-end.json",
+    "sha256": "99ddf35bad1ddedec93a314948cd71ab59bf8fceddaa71ef9eb9c4791b7aed1b"
+  },
+  "child_exit": 0,
+  "child_pid": 1665114,
+  "child_start": {
+    "bytes": 54839,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-invalid-01/fault-h9-sequence-per-invalid/process-p-763248c580b60622eb82e7e38e45d04757d1c6789a67cff1b6421b980550b641-start.json",
+    "sha256": "880c5ea1be1592032bef5ed7b1c742a7c3e8740e55a7fcd46bf1336c8801b3a5"
+  },
+  "launch": {
+    "bytes": 6705,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-invalid-01/fault-h9-sequence-per-invalid/owner-launch-h9-sequence-per-invalid-fresh.json",
+    "sha256": "1a74eee7f2c02868a38e5424a01b7f7fdc3381f2a6d93adcbabc9bf8d2a4d6f8"
+  },
+  "observation": {
+    "bytes": 12394,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-invalid-01/fault-h9-sequence-per-invalid/fault-h9-sequence-per-invalid-fresh-observation.json",
+    "sha256": "f6aad09bde84a278de2d78144a2c8a8d3e1cb940ef77eb78935b068ed72d836a"
+  },
+  "parent_start": {
+    "bytes": 8297,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-invalid-01/fault-h9-sequence-per-invalid/process-p-0eb4ed04ec53883ef304eea54688891dabfa8731612816f5a3b303d1ee495e1e-start.json",
+    "sha256": "ceae0bbcb32a7b16f8e9da21af8d710e76e23ca184a4455efdb87949033268e0"
+  },
+  "schema": "bac-hardware-cuda-fault-payload-v1",
+  "tag": "h9-sequence-per-invalid-fresh",
+  "wait_end_ns": 1251063397744982
+}

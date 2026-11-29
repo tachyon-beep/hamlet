@@ -1,0 +1,18 @@
+{
+  "group": "flat-cpu",
+  "spec": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-flat-cpu-03/spec.json",
+    "bytes": 14481,
+    "sha256": "b67c296badb75cf7daf5b6fee0370b0f31b44de4faf227b0aa2bb098d97c1a45"
+  },
+  "receipt": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/p4-primary/fresh-flat-cpu-03.json",
+    "bytes": 14450,
+    "sha256": "3526bd75747e913d44f1ceb5e081e60445068cc819eba954701add17e128c5ac"
+  },
+  "capture_custody": {
+    "bytes": 5874,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/controller-fresh-flat-cpu-03/capture-custody.json",
+    "sha256": "484421df6a42f54fee01f0e272299b2f17f7709a7d7cb6d7b4d3e387d01e99b6"
+  }
+}

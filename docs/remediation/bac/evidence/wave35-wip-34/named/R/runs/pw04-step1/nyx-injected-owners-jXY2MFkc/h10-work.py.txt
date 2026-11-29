@@ -1,0 +1,22 @@
+def fault_h10_dispatches(family, route, scenario):
+    """Expected PyTorch 2.11.0+cu130 dispatches on the declared two-device fixture."""
+    def ops(device, *names):
+        return [("aten." + name, device) for name in names]
+
+    if route == "local":
+        if scenario != "clean":
+            return ops([0], "slice.Tensor")
+        columns = ([0],) * 9 + ([1],) + ([0],) * 3
+        methods = ("slice.Tensor","slice.Tensor","cat.default","detach.default","_to_copy.default") if family == "flat" else ("slice.Tensor","detach.default","_to_copy.default")
+        return [pair for device in columns for pair in ops(device,*methods)]
+    if family == "flat":
+        prefix = ops([0], "randperm.default","slice.Tensor")
+        if scenario != "clean":
+            return prefix
+        take = ("index.Tensor","clone.default")
+        return prefix + ops([0],*(take*5), "ones.default", *take) + ops([0,1],"_to_copy.default") + ops([1],*take)
+    if scenario != "clean":
+        return ops([0],"_to_copy.default","index.Tensor")
+    return ops([0],"_to_copy.default",*(("index.Tensor",)*5),"_to_copy.default","index.Tensor") + ops([0,1],"_to_copy.default") + ops([1],"index.Tensor")
+
+

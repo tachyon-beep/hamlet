@@ -1,0 +1,58 @@
+[
+  {
+    "case": "flat-unknown",
+    "argv": [
+      "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+      "-B",
+      "/home/john/hamlet/runs/pw04-step1/nyx-post-poison-boundaries-Czec9hsH/probe.py",
+      "flat",
+      "unknown"
+    ],
+    "start_ns": 1795812897830898682,
+    "end_ns": 1795812899017824422,
+    "pid": 1604777,
+    "exitcode": 0
+  },
+  {
+    "case": "flat-ready",
+    "argv": [
+      "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+      "-B",
+      "/home/john/hamlet/runs/pw04-step1/nyx-post-poison-boundaries-Czec9hsH/probe.py",
+      "flat",
+      "ready"
+    ],
+    "start_ns": 1795812899017871460,
+    "end_ns": 1795812900756722612,
+    "pid": 1604782,
+    "exitcode": 0
+  },
+  {
+    "case": "per-unknown",
+    "argv": [
+      "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+      "-B",
+      "/home/john/hamlet/runs/pw04-step1/nyx-post-poison-boundaries-Czec9hsH/probe.py",
+      "per",
+      "unknown"
+    ],
+    "start_ns": 1795812900756768779,
+    "end_ns": 1795812901995420931,
+    "pid": 1604800,
+    "exitcode": 0
+  },
+  {
+    "case": "per-ready",
+    "argv": [
+      "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+      "-B",
+      "/home/john/hamlet/runs/pw04-step1/nyx-post-poison-boundaries-Czec9hsH/probe.py",
+      "per",
+      "ready"
+    ],
+    "start_ns": 1795812901995465614,
+    "end_ns": 1795812903740045107,
+    "pid": 1604831,
+    "exitcode": 0
+  }
+]

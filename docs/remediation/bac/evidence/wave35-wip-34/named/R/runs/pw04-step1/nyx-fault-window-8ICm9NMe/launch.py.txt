@@ -1,0 +1,24 @@
+import os,sys,subprocess,json,hashlib,socket
+from pathlib import Path
+from datetime import datetime,timezone,timedelta
+d=Path(__file__).resolve().parent;base=d.parent/'nyx-injected-owners-jXY2MFkc';old=d.parent/'nyx-dedicated-schedule-6cb0hl59/schedule.json'
+w=Path('/mnt/recovery/hamlet-bac-nyx-20261128')/base.name
+def ref(p):return dict(path=str(p),sha256=hashlib.sha256(p.read_bytes()).hexdigest(),bytes=p.stat().st_size)
+def save(p,v):
+ with p.open('x') as f:json.dump(v,f,indent=2);f.write('\n')
+q=json.loads(old.read_bytes());assert ref(old)['sha256']=='1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02'
+st=os.stat(q['schedule_mutex']['path']);pid=os.getppid()
+assert (st.st_dev,st.st_ino)==(q['schedule_mutex']['device'],q['schedule_mutex']['inode'])
+assert any('FLOCK' in x and f'WRITE {pid} ' in x and f':{st.st_ino} ' in x for x in Path('/proc/locks').read_text().splitlines())
+assert q['host']==socket.gethostname() and Path('/proc/sys/kernel/random/boot_id').read_text().strip()==q['boot']
+gpu=subprocess.check_output(['nvidia-smi','--query-gpu=uuid,name','--format=csv,noheader'],text=True).splitlines()
+apps=subprocess.check_output(['nvidia-smi','--query-compute-apps=gpu_uuid,pid,process_name','--format=csv,noheader'],text=True).strip()
+assert [v.split(',')[0] for v in gpu]==q['physical_uuids'] and apps==''
+group='fault-h10-operation-same';attempt='fault-'+group+'-02';now=datetime.now(timezone.utc)
+assert len(list((w/'p4-primary').glob('*.json')))==13 and not (w/('dispatch-'+attempt)).exists()
+q.update(window_start=now.isoformat(),window_end=(now+timedelta(minutes=60)).isoformat(),duties=[dict(obligation='cuda-injected-failures',group=group,attempt=attempt,source_tree='9ef1d47d303b1b324f09c3dd30e3d9f0c0d8cf82')],predecessor=ref(old),issuer='/root/astra_b6 under continuing John BAC dedication',observed_devices=gpu,competing_compute_processes=[],affinity=sorted(os.sched_getaffinity(0)),scheduler_lock_pid=pid)
+schedule=d/'schedule.json';save(schedule,q)
+for name in ['prepare','execute']:
+ p=base/(name+'.py'); x=p.read_text().replace("/stage.name","/'"+base.name+"'").replace("w=r/s.name","w=r/'"+base.name+"'").replace("stage/'calibration-02'", "stage.parent/'"+base.name+"/calibration-02'").replace("stage.parent/'nyx-dedicated-schedule-6cb0hl59/schedule.json'","stage/'schedule.json'").replace("s.parent/'nyx-dedicated-schedule-6cb0hl59/schedule.json'","s/'schedule.json'").replace(ref(old)['sha256'],ref(schedule)['sha256']).replace('/root/hardware_obligations issues','/root/astra_b6 issues')
+ with (d/p.name).open('x') as f:f.write(x)
+os.execv(sys.executable,[sys.executable,'-B',str(d/'execute.py'),attempt,'cuda-injected-failures',group])

@@ -1,0 +1,19 @@
+from pathlib import Path
+import json,os,subprocess,hashlib
+p=Path(__file__).resolve().parent
+base=Path('/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source')
+parent='fd9d99fee26ebe1ffe66a259d42f8d58ec5fc095'
+assert json.loads((base.parent/'candidate.json').read_bytes())['candidate_tree']==parent
+def ref(f):return {'sha256':hashlib.sha256(f.read_bytes()).hexdigest(),'bytes':f.stat().st_size}
+(p/'objects').mkdir(exist_ok=True);objs=base/'.git/objects'
+env=dict(os.environ,GIT_OBJECT_DIRECTORY=str(p/'objects'),GIT_INDEX_FILE=str(p/'index'),GIT_ALTERNATE_OBJECT_DIRECTORIES=os.pathsep.join([str(objs)]+(objs/'info/alternates').read_text().splitlines()))
+def git(*args,raw=None):return subprocess.check_output(['git','-C',str(base),*args],env=env,input=raw)
+git('read-tree',parent);files={}
+for f in sorted((p/'tools/bac_hardware').glob('*.py')):
+ rel=str(f.relative_to(p));files[rel]=ref(f)
+ oid=git('hash-object','-w','--stdin',raw=f.read_bytes()).decode().strip()
+ git('update-index','--add','--cacheinfo',f'100644,{oid},{rel}')
+tree=git('write-tree').decode().strip()
+(p/'component.patch').write_bytes(git('diff','--binary',parent,tree))
+(p/'identity.json').write_text(json.dumps(dict(parent=parent,tree=tree,files=files,patch=ref(p/'component.patch'),application_subtree=git('rev-parse',tree+':src').decode().strip(),base_manifest=ref(base.parent/'candidate.json')),indent=2)+'\n')
+print(tree)

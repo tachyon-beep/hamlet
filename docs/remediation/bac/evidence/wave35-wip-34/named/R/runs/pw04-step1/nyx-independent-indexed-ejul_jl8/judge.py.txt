@@ -1,0 +1,75 @@
+"""Independently verify the source, scheduler custody and each fresh case group."""
+import hashlib
+import json
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+stage = Path(__file__).resolve().parent
+volume = Path('/mnt/recovery/hamlet-bac-nyx-20261128')
+producer = volume / 'nyx-formal-indexed-Ew1Pk5kk'
+destination = volume / stage.name
+destination.mkdir(exist_ok=True)
+hardware = producer / 'source/tools/bac_hardware'
+sys.path.insert(0, str(hardware))
+import verify_bac_hardware_v1 as verifier
+
+def sha(p):
+    with p.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+def load(p):
+    return json.loads(p.read_bytes())
+
+def check(ref):
+    p = Path(ref['path'])
+    assert sha(p) == ref['sha256'] and p.stat().st_size == ref['bytes']
+    return load(p)
+
+def save(path, value):
+    with path.open('x') as f:
+        json.dump(value, f, indent=2)
+
+assert sha(Path(verifier.__file__)) == 'e462b042c0d056c67a033f752dc39a74221768c3faa296ec85ab95aa3e5b2c1a'
+schedule = stage.parent / 'nyx-dedicated-schedule-6cb0hl59/schedule.json'
+assert sha(schedule) == '1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02'
+pool = load(schedule)
+groups = [f'rng-{layout}-{family}' for layout in ('single','dual') for family in ('flat','recurrent','core')]
+rows = []
+for group in groups:
+    # Allow an immutable superseding attempt to be specified explicitly by the coordinator.
+    attempt = 'indexed-' + group + '-01'
+    folder = producer / ('dispatch-' + attempt)
+    handoff = folder / 'p4-inputs.json'
+    while not handoff.exists():
+        time.sleep(5)
+    h = load(handoff)
+    assert h['tree'] == 'fd9d99fee26ebe1ffe66a259d42f8d58ec5fc095' and h['job_id'] == group
+    for name in ('candidate','grant','allocation','spec','custody','result','seal'):
+        check(h[name])
+    for observation in (load(folder/'start.json')['kernel'], h['outer_lock_at_runner_return']):
+        assert observation['parent_argv'][:3] == ['flock','-x',pool['schedule_mutex']['path']]
+        assert any(' -> ' not in line and ' WRITE '+str(observation['parent_pid'])+' ' in line and
+                   ':'+str(pool['schedule_mutex']['inode'])+' ' in line for line in observation['kernel_lock_lines'])
+    alloc = check(h['allocation'])
+    assert alloc['authorized_devices'] == (pool['physical_uuids'][1:] if group.startswith('rng-single-') else pool['physical_uuids']) and alloc['lease_root'] == pool['runner_lease_root']
+    for step in ('capture','runner'):
+        record = load(folder/(step+'.json'))
+        assert record['code'] == 0 and datetime.fromisoformat(alloc['start']) <= datetime.fromisoformat(record['start']) < datetime.fromisoformat(record['end']) <= datetime.fromisoformat(alloc['end'])
+    p = destination/(attempt+'.json')
+    if not p.exists():
+        verifier.verify(h['spec']['path'],group,str(p),capture_custody_ref=h['custody'])
+    result=load(p)
+    assert (result['custody'],result['hardware'],result['test_outcome'],result['reasons']) == ('satisfied','satisfied','successful',[])
+    rows.append(dict(group=group, spec=h['spec'], receipt=verifier.ref(p), capture_custody=h['custody']))
+    print(group,sha(p),flush=True)
+save(destination/'pinned-groups.json',rows)
+tool=hardware/'verify_cuda_nondefault_rng_groups.py'
+assert sha(tool)==load(producer/'identity.json')['additional_inputs']['tools/bac_hardware/verify_cuda_nondefault_rng_groups.py']
+subprocess.run([sys.executable,'-B',str(tool),str(destination/'pinned-groups.json'),str(destination/'aggregate')],check=True)
+summary=destination/'aggregate/indexed-rng-group-verification.json'
+result=load(summary)
+assert result['verdict']=='satisfied' and result['case_count']==12 and len(result['groups'])==6
+save(stage/'decision.json',dict(aggregate=verifier.ref(summary), schedule=verifier.ref(schedule), judge=verifier.ref(Path(__file__).resolve()),tree=h['tree'],verdict=result['verdict'],cases=result['case_count'],groups=len(groups)))

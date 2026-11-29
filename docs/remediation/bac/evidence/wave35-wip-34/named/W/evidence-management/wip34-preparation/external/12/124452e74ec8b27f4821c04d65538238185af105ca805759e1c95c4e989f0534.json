@@ -1,0 +1,106 @@
+{
+  "cuda_runtime": {
+    "provenance": {
+      "bytes": 1321,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/measured-environment.json",
+      "sha256": "60f1f61c0857296769f77be6151e98ab7af0e15ad7e4c9b7a65c585975bbf79c"
+    },
+    "reason": "",
+    "state": "measured",
+    "value": "13.0"
+  },
+  "dependencies": [
+    {
+      "name": "torch",
+      "reference": {
+        "bytes": 107845,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/lib/python3.13/site-packages/torch/__init__.py",
+        "sha256": "0387d8b811b289287479c8bfdf4e1dac3a71b246f938d82da1331cf2dc8bf001"
+      },
+      "version": "2.11.0"
+    },
+    {
+      "name": "numpy",
+      "reference": {
+        "bytes": 25220,
+        "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/lib/python3.13/site-packages/numpy/__init__.py",
+        "sha256": "09295a80660f17925ae23765ce8cbd7ff7ceae968d5f2f89349f1cb74c0b9e11"
+      },
+      "version": "2.5.2"
+    },
+    {
+      "name": "pytest",
+      "reference": {
+        "bytes": 7656,
+        "path": "/srv/experiments/john/cache/uv/archive-v0/miTkpa9Y7DRO899K/pytest-8.4.2.dist-info/METADATA",
+        "sha256": "93d6c5ef0a9714d53716243035037b77fa7d5f970596c48433887cf57f7f675a"
+      },
+      "version": "8.4.2"
+    },
+    {
+      "name": "git",
+      "reference": {
+        "bytes": 4547768,
+        "path": "/usr/bin/git",
+        "sha256": "ed8b2df973b28c0fb773b9c0dc0816d3ee2b3835bb932d9153c21417bb51b362"
+      },
+      "version": "git version 2.53.0"
+    },
+    {
+      "name": "nvidia-smi",
+      "reference": {
+        "bytes": 1259616,
+        "path": "/usr/bin/nvidia-smi",
+        "sha256": "811a1dab6b66889693b2ef1d3d9d047eaa64857005ab409b9bdc928610cdd84a"
+      },
+      "version": "595.99.02"
+    }
+  ],
+  "driver": {
+    "provenance": {
+      "bytes": 1321,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/measured-environment.json",
+      "sha256": "60f1f61c0857296769f77be6151e98ab7af0e15ad7e4c9b7a65c585975bbf79c"
+    },
+    "reason": "",
+    "state": "measured",
+    "value": "595.99.02"
+  },
+  "environment": {
+    "GIT_CONFIG_COUNT": "2",
+    "GIT_CONFIG_KEY_0": "index.threads",
+    "GIT_CONFIG_KEY_1": "core.preloadIndex",
+    "GIT_CONFIG_VALUE_0": "1",
+    "GIT_CONFIG_VALUE_1": "false",
+    "LC_ALL": "C",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OMP_THREAD_LIMIT": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PATH": "/usr/bin:/bin",
+    "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+    "PYTHONHASHSEED": "0",
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/tools/bac_hardware:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source/src",
+    "PYTORCH_NVML_BASED_CUDA_CHECK": "1",
+    "TORCHINDUCTOR_CACHE_DIR": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/scratch/indexed-rng-dual-recurrent-01/rng-dual-recurrent/torchinductor_john"
+  },
+  "interpreter": {
+    "bytes": 31594624,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "sha256": "318659dbea813cd6c0fc7f5f6b5599611e3138fa9002fb58f8beb19cc3973ecf"
+  },
+  "kind": "environment",
+  "platform": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+  "python_version": "3.13.18",
+  "schema": "bac-hardware-v1",
+  "torch_build": {
+    "provenance": {
+      "bytes": 1321,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/admission/indexed-rng-dual-recurrent-01/measured-environment.json",
+      "sha256": "60f1f61c0857296769f77be6151e98ab7af0e15ad7e4c9b7a65c585975bbf79c"
+    },
+    "reason": "",
+    "state": "measured",
+    "value": "2.11.0+cu130"
+  }
+}

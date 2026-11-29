@@ -1,0 +1,232 @@
+{
+  "attempt_id": "b6-01",
+  "collected_ids": [
+    "tools/bac_hardware/owner_post_poison_b6.py::test_post_poison_ready_suppliers"
+  ],
+  "command": {
+    "bytes": 3090,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/command.json",
+    "sha256": "50c739a4dd5f9a43ea74376493cedfe8f584ec236300a37256875a20b2b69356"
+  },
+  "disposition": "successful",
+  "elapsed_ns": {
+    "reason": "",
+    "state": "measured",
+    "value": 9750376390
+  },
+  "end": {
+    "reason": "",
+    "state": "measured",
+    "value": "2026-11-27T20:50:57.694509Z"
+  },
+  "exit_code": 0,
+  "inventory": [
+    {
+      "bytes": 467,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/collection-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18.json",
+      "sha256": "832e12a9815b66b91769dba239d994f531f34e484b953cdcb17533ee047b439d"
+    },
+    {
+      "bytes": 3090,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/command.json",
+      "sha256": "50c739a4dd5f9a43ea74376493cedfe8f584ec236300a37256875a20b2b69356"
+    },
+    {
+      "bytes": 1708,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/common-082f4fc7d0fbe483d0f9034e44e734bf4c1c0a9abedc2aa6d18b77d28ad9354e-evidence.json",
+      "sha256": "b0fbcd2d0621ea07a948aaa324f5153d4a5fd6372a6e78dd8e00b90c51835980"
+    },
+    {
+      "bytes": 2618,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/common-082f4fc7d0fbe483d0f9034e44e734bf4c1c0a9abedc2aa6d18b77d28ad9354e-payload.json",
+      "sha256": "7c9aa560c96b23bc7fcfa5228b7fdce9fbf1f41d7c836c4a299c0366b64a1f7b"
+    },
+    {
+      "bytes": 1702,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/common-3de929f3bb647b108ff9fa2b991eb4c5df1c4e71ba30d1163fe49840993e7eb7-evidence.json",
+      "sha256": "2500ff41164ffc6c3c366f8f0b8f42bada272b18210a022e7a0232adc4e22e7e"
+    },
+    {
+      "bytes": 2616,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/common-3de929f3bb647b108ff9fa2b991eb4c5df1c4e71ba30d1163fe49840993e7eb7-payload.json",
+      "sha256": "772d8f9245c5d5482fb987b689dee883724dd7e5bdb9c21b219eaa1e4b16ce0a"
+    },
+    {
+      "bytes": 1705,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/common-a340ec6cd45795d8757f656a83a8f6c665cec7bd877580c1e8a169a3ed69d23a-evidence.json",
+      "sha256": "fb107995fefc8d1fb0d04f9e2916c54feb21555dc350cfff18bd3fbaf8354ea4"
+    },
+    {
+      "bytes": 2617,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/common-a340ec6cd45795d8757f656a83a8f6c665cec7bd877580c1e8a169a3ed69d23a-payload.json",
+      "sha256": "5e8e884efd3f573920479f5573d0dd161c904fe9ab346ca457bbd5e1d7860833"
+    },
+    {
+      "bytes": 11314,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/completion.json",
+      "sha256": "b74e28f3d8320889d925409d44cf71ed93b5c909af1e4016416072ea82e7658f"
+    },
+    {
+      "bytes": 1919,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/launch.json",
+      "sha256": "9fbfd83c36a9c9f9c28ce0a6f900ef68aa1fb22d91279772c10c6869bce341d7"
+    },
+    {
+      "bytes": 25971,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/process-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-end.json",
+      "sha256": "412c6a732fac2bec3c2e20a95be32f41698070dc29b9a321cee4664d6942eb16"
+    },
+    {
+      "bytes": 7491,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/process-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-observation-end.json",
+      "sha256": "d38b58e5c1bf1892337b64ab5417ca21ddd238ed652e55dbf6aa5d802a6b1afd"
+    },
+    {
+      "bytes": 7494,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/process-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-observation-start.json",
+      "sha256": "96f2328c9281781470017bb9490737edccfeadc30822838f1a98dfa4d6eb232d"
+    },
+    {
+      "bytes": 8247,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/process-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-start.json",
+      "sha256": "73c6fb48197f2c241d41bdb6bfb0e3b188423ea035084c3aac66df57fa17f700"
+    },
+    {
+      "bytes": 560,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/report-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-48dcf7fe0c1dce183ece24ce605798be630a244f3f5b5469fc1dd304981c12f0.json",
+      "sha256": "10e404930c021c28658917ad95e41c113d89b9dc55268e0df4e33387520bb15d"
+    },
+    {
+      "bytes": 557,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/report-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-a5b5f24137ade7a2f5ed82fd1420c2093ae9fec16664560a7454003e98134fbb.json",
+      "sha256": "af205611aedddbc53daa66e944442f1bafa7e3356f68ed461590fd956dee963a"
+    },
+    {
+      "bytes": 556,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/report-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-ecd6e0fd366fe5eb62774b0906ae8297b74abf3dc2a939537ac7c62b0277bd77.json",
+      "sha256": "efcd8fcc8e93cc1124f84923ff43bb86735da52cc1ad23f65369003379438dd7"
+    },
+    {
+      "bytes": 1407,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/runtime-context.json",
+      "sha256": "d695dc5eef19dbbbb7d91b9754fae98fbe30903f2f17752723b7882d697b61ae"
+    },
+    {
+      "bytes": 434840,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/source-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-end.json",
+      "sha256": "e1e94ac407a9103d0f9014053692e44313f5d24693199a44145a67dd1d6c98c0"
+    },
+    {
+      "bytes": 434840,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/source-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-start.json",
+      "sha256": "fd30153b25d49ec24d440ee693fdab6d71baf474ae36d2ed2b39dd32ffab0b4a"
+    },
+    {
+      "bytes": 142,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/stdout.log",
+      "sha256": "a4c5f39d8c184f9be0cd2ace245e2b811e0c2f74b22b17e56806e629acfd4c10"
+    },
+    {
+      "bytes": 1718,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/switch-f9e58252ed04159904a45948f923de4f292e7c43f6e6987a53a39ef68832d327-evidence.json",
+      "sha256": "4e10a66d479d019c972379741cfa13545e8396daa3b3cfdd68ebd3f3bd66d8d1"
+    },
+    {
+      "bytes": 22493,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/switch-f9e58252ed04159904a45948f923de4f292e7c43f6e6987a53a39ef68832d327-payload.json",
+      "sha256": "5e377d1b4329d430224ee9f2eca0283fab35b78c5a8e1a70fcfb4428f10022ff"
+    },
+    {
+      "bytes": 1205,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/wait.json",
+      "sha256": "e71e346f291491bb2d12ac8cb12b4c09a2c837b9f265141939c650b404ad9213"
+    }
+  ],
+  "job_id": "post-poison-b6",
+  "kind": "job-result",
+  "log": {
+    "bytes": 142,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/stdout.log",
+    "sha256": "a4c5f39d8c184f9be0cd2ace245e2b811e0c2f74b22b17e56806e629acfd4c10"
+  },
+  "obligation_records": [
+    {
+      "bytes": 1718,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/switch-f9e58252ed04159904a45948f923de4f292e7c43f6e6987a53a39ef68832d327-evidence.json",
+      "sha256": "4e10a66d479d019c972379741cfa13545e8396daa3b3cfdd68ebd3f3bd66d8d1"
+    },
+    {
+      "bytes": 1708,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/common-082f4fc7d0fbe483d0f9034e44e734bf4c1c0a9abedc2aa6d18b77d28ad9354e-evidence.json",
+      "sha256": "b0fbcd2d0621ea07a948aaa324f5153d4a5fd6372a6e78dd8e00b90c51835980"
+    },
+    {
+      "bytes": 1705,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/common-a340ec6cd45795d8757f656a83a8f6c665cec7bd877580c1e8a169a3ed69d23a-evidence.json",
+      "sha256": "fb107995fefc8d1fb0d04f9e2916c54feb21555dc350cfff18bd3fbaf8354ea4"
+    },
+    {
+      "bytes": 1702,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/common-3de929f3bb647b108ff9fa2b991eb4c5df1c4e71ba30d1163fe49840993e7eb7-evidence.json",
+      "sha256": "2500ff41164ffc6c3c366f8f0b8f42bada272b18210a022e7a0232adc4e22e7e"
+    }
+  ],
+  "outcomes": [
+    {
+      "call": "passed",
+      "case_id": "tools/bac_hardware/owner_post_poison_b6.py::test_post_poison_ready_suppliers",
+      "evidence": [
+        {
+          "bytes": 560,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/report-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-48dcf7fe0c1dce183ece24ce605798be630a244f3f5b5469fc1dd304981c12f0.json",
+          "sha256": "10e404930c021c28658917ad95e41c113d89b9dc55268e0df4e33387520bb15d"
+        },
+        {
+          "bytes": 557,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/report-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-a5b5f24137ade7a2f5ed82fd1420c2093ae9fec16664560a7454003e98134fbb.json",
+          "sha256": "af205611aedddbc53daa66e944442f1bafa7e3356f68ed461590fd956dee963a"
+        },
+        {
+          "bytes": 556,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/report-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-ecd6e0fd366fe5eb62774b0906ae8297b74abf3dc2a939537ac7c62b0277bd77.json",
+          "sha256": "efcd8fcc8e93cc1124f84923ff43bb86735da52cc1ad23f65369003379438dd7"
+        }
+      ],
+      "setup": "passed",
+      "teardown": "passed"
+    }
+  ],
+  "process_records": [
+    {
+      "bytes": 25971,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/process-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-end.json",
+      "sha256": "412c6a732fac2bec3c2e20a95be32f41698070dc29b9a321cee4664d6942eb16"
+    },
+    {
+      "bytes": 8247,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/process-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-start.json",
+      "sha256": "73c6fb48197f2c241d41bdb6bfb0e3b188423ea035084c3aac66df57fa17f700"
+    }
+  ],
+  "reason": "",
+  "schema": "bac-hardware-v1",
+  "signal": 0,
+  "source_witnesses": [
+    {
+      "bytes": 434840,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/source-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-end.json",
+      "sha256": "e1e94ac407a9103d0f9014053692e44313f5d24693199a44145a67dd1d6c98c0"
+    },
+    {
+      "bytes": 434840,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/output/b6-01/post-poison-b6/source-p-fbb85d32575b2d766d2993d17a4abee1da8b7037464e8e094458d49f3563fa18-start.json",
+      "sha256": "fd30153b25d49ec24d440ee693fdab6d71baf474ae36d2ed2b39dd32ffab0b4a"
+    }
+  ],
+  "spec": {
+    "bytes": 12920,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-b6-formal-owner-iOC0mTW0/capture-b6-01/spec.json",
+    "sha256": "903f671056a7604b85257d7ff9f454998b2cb0fcf70c2f9c6f96d0e5b4eaf005"
+  },
+  "start": "2026-11-27T20:50:47.944121Z"
+}

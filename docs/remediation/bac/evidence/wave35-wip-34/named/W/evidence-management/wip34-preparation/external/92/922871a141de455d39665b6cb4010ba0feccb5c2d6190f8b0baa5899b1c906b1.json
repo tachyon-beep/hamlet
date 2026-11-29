@@ -1,0 +1,18 @@
+{
+  "group": "rng-dual-flat",
+  "spec": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/capture-indexed-rng-dual-flat-01/spec.json",
+    "bytes": 14605,
+    "sha256": "d9a092dfe5ec2b02749c0fe04ad9dd571a90a6e039edfee2efa025e7db2bc150"
+  },
+  "receipt": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/p4-primary/indexed-rng-dual-flat-01.json",
+    "bytes": 14753,
+    "sha256": "9adb6e3eab6ca6d55c9f6cd544bb4357e5aaf2e253abebdb126315b279a496d0"
+  },
+  "capture_custody": {
+    "bytes": 5952,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/controller-indexed-rng-dual-flat-01/capture-custody.json",
+    "sha256": "c2b4a6404da5788257ba8463cdbab0a28bacee5404ed6d282b46b9d61dfb68a6"
+  }
+}

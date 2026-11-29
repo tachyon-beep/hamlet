@@ -1,0 +1,29 @@
+from pathlib import Path
+from datetime import datetime
+import hashlib,json,sys
+here=Path(__file__).resolve().parent
+topic,attempt=sys.argv[1:]
+name='nyx-b6-formal-owner-iOC0mTW0' if topic=='b6' else 'nyx-formal-async-repair-aW8Kz8nS'
+base=Path('/mnt/recovery/hamlet-bac-nyx-20261128')/name
+sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
+read=lambda f:json.loads(f.read_bytes())
+review=read(here/(topic+'-review.json'));stage=here.parent/name
+assert sha(stage/'review-subject.json')==review['subject']
+folder=base/('dispatch-'+attempt);hf=folder/'p4-inputs.json';h=read(hf)
+assert h['tree']==review['tree']
+for key in ('candidate','grant','allocation','spec','custody','result','seal'):
+ r=h[key];f=Path(r['path']);assert sha(f)==r['sha256'] and f.stat().st_size==r['bytes']
+sf=here.parent/'nyx-dedicated-schedule-6cb0hl59/schedule.json';assert sha(sf)=='1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02';schedule=read(sf);alloc=read(Path(h['allocation']['path']))
+assert alloc['authorized_devices']==schedule['physical_uuids'] and alloc['lease_root']==schedule['runner_lease_root']
+for o in (read(folder/'start.json')['kernel'],h['outer_lock_at_runner_return']):
+ assert o['parent_argv'][:3]==['flock','-x',schedule['schedule_mutex']['path']]
+ assert any(' -> ' not in s and ' WRITE '+str(o['parent_pid'])+' ' in s for s in o['kernel_lock_lines'])
+for name in ('capture','runner'):
+ t=read(folder/(name+'.json'));assert t['code']==0 and datetime.fromisoformat(alloc['start'])<=datetime.fromisoformat(t['start'])<datetime.fromisoformat(t['end'])<=datetime.fromisoformat(alloc['end'])
+pins=read(stage/'approved-tool-pins.json')['tools'];sys.path.insert(0,str(base/'source/tools/bac_hardware'))
+import verify_bac_hardware_v1 as v
+assert sha(Path(v.__file__))==pins['tools/bac_hardware/verify_bac_hardware_v1.py']
+dest=here/attempt;dest.mkdir();p=dest/'receipt.json';r=v.verify(h['spec']['path'],h['job_id'],str(p),capture_custody_ref=h['custody'])
+classification=dict(tree=h['tree'],subject=review['subject'],handoff=sha(hf),receipt=sha(p),outcome=r['test_outcome'],custody=r['custody'],hardware=r['hardware'],reasons=r['reasons'],obligations={i['id']:i['disposition'] for i in r['obligations']})
+with (dest/'classification.json').open('x') as f:json.dump(classification,f,indent=2)
+print(classification)

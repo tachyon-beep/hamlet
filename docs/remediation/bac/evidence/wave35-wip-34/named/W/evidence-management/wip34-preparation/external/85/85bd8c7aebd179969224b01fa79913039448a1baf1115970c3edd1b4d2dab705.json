@@ -1,0 +1,96 @@
+{
+  "case_id": "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h10-per-local-clean]",
+  "kind": "required-cases",
+  "processes": [
+    {
+      "bytes": 54965,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/process-p-360197b283281b4350ee3ab203a8fda5d3aaa0c290c28840b701cc9be232d8db-end.json",
+      "sha256": "5a90f847f3291337fcc8656fefffb6d7b1c034aab79a6a7e6eb4f124eb85ab93"
+    },
+    {
+      "bytes": 54685,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/process-p-360197b283281b4350ee3ab203a8fda5d3aaa0c290c28840b701cc9be232d8db-start.json",
+      "sha256": "88eb68277e880f89fff4fa265ba15127892c95152fac8c985f79a9562bdecc5d"
+    },
+    {
+      "bytes": 54963,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/process-p-930143204198a889a55cae41cd0d4014d512c4c20c3352b658fc14b1c1adba97-end.json",
+      "sha256": "02dd0fdffad19af7fed40f62e4549b7afc380eb0bb712a00d36a5b639dcc298b"
+    },
+    {
+      "bytes": 54683,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/process-p-930143204198a889a55cae41cd0d4014d512c4c20c3352b658fc14b1c1adba97-start.json",
+      "sha256": "e8fe4100d455aacdf2cbd8e24d6328bb7c8ea1f0b9cca6c9748914b9f82e3cc1"
+    },
+    {
+      "bytes": 8431,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/process-p-ef2935caad6b7aa5d5f97bfdee7c1a65ade14f07424feff84a789fc11d005904-end.json",
+      "sha256": "99d3497eff3656f4b7c5a26576171f9894313b4a10c550427f3461f6e29fe880"
+    },
+    {
+      "bytes": 8134,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/process-p-ef2935caad6b7aa5d5f97bfdee7c1a65ade14f07424feff84a789fc11d005904-start.json",
+      "sha256": "35730c600a689c3fd5e28a9b05127a59360cd49ad746d07feec22c6a610fbfcd"
+    }
+  ],
+  "reports": [
+    {
+      "bytes": 613,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/report-p-ef2935caad6b7aa5d5f97bfdee7c1a65ade14f07424feff84a789fc11d005904-cb31533c3a63d731c6ae293a4d7d8a613678539c020b5c193c7b0173adf53b81.json",
+      "sha256": "0467533ef361e96de0104e98826b1eaa9614ed55400e46a5b1ec60018f673493"
+    },
+    {
+      "bytes": 612,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/report-p-ef2935caad6b7aa5d5f97bfdee7c1a65ade14f07424feff84a789fc11d005904-ce1b20787e4768ba749dea6aa3f594fe487c2cbe1b97b559ebc296eab5dad8a7.json",
+      "sha256": "9ec7b9637270f492aa76f60d682762368a6ddede855758e98f059e308745cddf"
+    },
+    {
+      "bytes": 616,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/report-p-ef2935caad6b7aa5d5f97bfdee7c1a65ade14f07424feff84a789fc11d005904-3a85d840b9a5fb97d3b5c91c9923a71113b617609efe747d30d0e1f6b7a0b078.json",
+      "sha256": "ffc9f2750f3c61b8082c5dc161c7e85d80037926025f70a896c52e2a809ea114"
+    }
+  ],
+  "schema": "bac-hardware-common-observation-v1",
+  "source_witnesses": [
+    {
+      "bytes": 439539,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/source-launch-h10-flat-local-clean.json",
+      "sha256": "0723a4e0e282c4fa775c8fee2e3c51fabac71a1d7bd326006844ba49f73f1d3a"
+    },
+    {
+      "bytes": 439539,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/source-launch-h10-per-local-clean.json",
+      "sha256": "a7c20cfe94f75ab363c07f236e1cd26144ab213ca5a9512c5ee4b2ba780819bc"
+    },
+    {
+      "bytes": 439539,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/source-p-360197b283281b4350ee3ab203a8fda5d3aaa0c290c28840b701cc9be232d8db-end.json",
+      "sha256": "d1ec99b8ba25d762eecedfaff6fcf19ab3faf57016bd1bd72b9d0bf63932fcfe"
+    },
+    {
+      "bytes": 439539,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/source-p-360197b283281b4350ee3ab203a8fda5d3aaa0c290c28840b701cc9be232d8db-start.json",
+      "sha256": "7ba5a794e76b5215deb1a8507c579507bdd0540765f8e8288e2801431fbc29a5"
+    },
+    {
+      "bytes": 439539,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/source-p-930143204198a889a55cae41cd0d4014d512c4c20c3352b658fc14b1c1adba97-end.json",
+      "sha256": "6f88a9e0fcee719140908661189f3269a2da8623a5b626280fbc750983dd217e"
+    },
+    {
+      "bytes": 439539,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/source-p-930143204198a889a55cae41cd0d4014d512c4c20c3352b658fc14b1c1adba97-start.json",
+      "sha256": "3f997302c27aad440c2c0c354359038f640e298402c82845adcbb3e1ff954b69"
+    },
+    {
+      "bytes": 439539,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/source-p-ef2935caad6b7aa5d5f97bfdee7c1a65ade14f07424feff84a789fc11d005904-end.json",
+      "sha256": "bd4860a065f35767ffe2e7ceb32d20877ca989dd91bffacb46caf27892797c1a"
+    },
+    {
+      "bytes": 439539,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-clean-01/fault-h10-local-clean/source-p-ef2935caad6b7aa5d5f97bfdee7c1a65ade14f07424feff84a789fc11d005904-start.json",
+      "sha256": "151b14b3669fcf6fc036ed1e31bef320e0edcb429ce38a1f58906d3774570d34"
+    }
+  ]
+}

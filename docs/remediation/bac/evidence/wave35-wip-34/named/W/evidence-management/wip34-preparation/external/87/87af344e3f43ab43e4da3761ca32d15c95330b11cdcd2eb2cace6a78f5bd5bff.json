@@ -1,0 +1,19 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-B",
+    "/home/john/hamlet/runs/pw04-step1/nyx-formal-indexed-Ew1Pk5kk/prepare.py",
+    "indexed-rng-dual-recurrent-01",
+    "cuda-nondefault-rng",
+    "rng-dual-recurrent"
+  ],
+  "start": "2026-11-27T20:52:18.248725+00:00",
+  "end": "2026-11-27T20:52:20.238654+00:00",
+  "pid": 1599690,
+  "code": 0,
+  "log": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/dispatch-indexed-rng-dual-recurrent-01/prepare.log",
+    "bytes": 1268,
+    "sha256": "37f634e44db765214a0576bc03e76878d70ab1728f530414336eeb2c609c1b13"
+  }
+}

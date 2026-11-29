@@ -1,0 +1,81 @@
+{
+  "cases": [
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-per-invalid-fresh]",
+    "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h9-sequence-per-invalid-ready]"
+  ],
+  "contract": {
+    "bytes": 2300,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-per-invalid-01/process-custody.json",
+    "sha256": "0874326fcf41cd44e2e5acc8e92ded0349b212ce2b2998092eb2eb48a9e4bb99"
+  },
+  "dependencies": [
+    {
+      "bytes": 40872,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/bac_hardware_protocol_v1.py",
+      "sha256": "d347ed2c724e8fbf051de700973508d946eda7688ae304744af0c9fc2c13ded1"
+    }
+  ],
+  "end": "2026-11-29T13:06:56.700975Z",
+  "evidence": [
+    {
+      "bytes": 1952,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-invalid-01/fault-h9-sequence-per-invalid/common-44ac100feea8b02fb03480c6039725865c913944c48d55a3a72b2cf64f2a31a5-evidence.json",
+      "sha256": "4aec815e32f69ea6e8a854ca1d60ff1a5e8979e49d70f90db9834b86fa3bf634"
+    },
+    {
+      "bytes": 1952,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-invalid-01/fault-h9-sequence-per-invalid/common-9333efbc6eb1a6b792258e47d04d97103b200039fb147e1a3b64dd1bfafc2507-evidence.json",
+      "sha256": "556b6786c3b7d26f23c20bf1eb9123794e219862b0a9cad839823e352d7fc574"
+    }
+  ],
+  "evidence_class": "cpu",
+  "job_id": "fault-h9-sequence-per-invalid",
+  "obligation_id": "process-custody",
+  "payloads": [
+    {
+      "bytes": 6547,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-invalid-01/fault-h9-sequence-per-invalid/common-44ac100feea8b02fb03480c6039725865c913944c48d55a3a72b2cf64f2a31a5-payload.json",
+      "sha256": "c862a3dc6a8919c69ef0a5ff1f67c7764b7d1a5d2b2446fd123efdbbe3086759"
+    },
+    {
+      "bytes": 6547,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-invalid-01/fault-h9-sequence-per-invalid/common-9333efbc6eb1a6b792258e47d04d97103b200039fb147e1a3b64dd1bfafc2507-payload.json",
+      "sha256": "bc35fb33e55eb8078a8a3758d030d4a9211f4e1a36bbfaa8f58434dc60024860"
+    }
+  ],
+  "producer_processes": [
+    {
+      "bytes": 8297,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h9-sequence-per-invalid-01/fault-h9-sequence-per-invalid/process-p-0eb4ed04ec53883ef304eea54688891dabfa8731612816f5a3b303d1ee495e1e-start.json",
+      "sha256": "ceae0bbcb32a7b16f8e9da21af8d710e76e23ca184a4455efdb87949033268e0"
+    }
+  ],
+  "reasons": [],
+  "related_attempts": [],
+  "schema": "bac-hardware-case-validator-receipt-v1",
+  "spec": {
+    "bytes": 15317,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h9-sequence-per-invalid-01/spec.json",
+    "sha256": "bd4907e47ac6063fc1d6b158dbff4e4160932c2c57a579af15e6c1d69acdac95"
+  },
+  "start": "2026-11-29T13:06:50.421939Z",
+  "validation_process": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 3256194,
+    "ppid": 3255805,
+    "start_identity": "139455334"
+  },
+  "validator": {
+    "bytes": 239207,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/source/tools/bac_hardware/verify_bac_hardware_v1.py",
+    "sha256": "f7a98640c026e09c3308f7231ef4a25deea79504140aa09c2319ca9065129059"
+  },
+  "validator_id": "p4-common-v1",
+  "verdict": "satisfied",
+  "witness_schema": {
+    "bytes": 53,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/admission/fault-fault-h9-sequence-per-invalid-01/common-schema.json",
+    "sha256": "4042e54c5c8d0e3730564d2aa5863ae9c74576146e87f0efbd721250bdc962d5"
+  }
+}

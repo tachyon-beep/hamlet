@@ -1,0 +1,54 @@
+import hashlib,json,sys,time
+from pathlib import Path
+from datetime import datetime
+here=Path(__file__).resolve().parent
+prev=here.parent/'independent-injected-YevXv2Cj'
+producer=Path('/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc')
+src=producer/'source/tools/bac_hardware'
+sys.path.insert(0,str(src))
+import verify_bac_hardware_v1 as v
+import verify_cuda_injected_failures_groups as agg
+def read(f):return json.loads(f.read_bytes())
+def ref(f):return v.ref(f.resolve())
+def checked(x):
+ f=Path(x['path']);assert ref(f)==x,f;return read(f)
+def save(f,data):
+ with f.open('x') as stream:json.dump(data,stream,indent=2);stream.write('\n')
+pins=read(here.parent/producer.name/'identity.json')['files']
+for n,f in pins.items():assert ref(producer/'source'/n)['sha256']==f['sha256']
+dt=datetime.fromisoformat
+rows=[]
+def examine(group,folder,receipt,schedule_digest):
+ hand=folder/'p4-inputs.json';h=read(hand);st=read(folder/'start.json')
+ assert h['tree']=='9ef1d47d303b1b324f09c3dd30e3d9f0c0d8cf82' and h['job_id']==group
+ for k in ('candidate','grant','allocation','spec','custody','result','seal'):checked(h[k])
+ assert st['schedule']['sha256']==schedule_digest
+ pool=checked(st['schedule']);lock=pool['schedule_mutex']
+ assert st['outer_lock']==lock
+ for obs in (st['kernel'],h['outer_lock_at_runner_return']):
+  assert obs['parent_argv'][:3]==['flock','-x',lock['path']]
+  assert any(' -> ' not in line and ' WRITE '+str(obs['parent_pid'])+' ' in line and ':'+str(lock['inode'])+' ' in line for line in obs['kernel_lock_lines'])
+ alloc=checked(h['allocation']);assert alloc['authorized_devices']==pool['physical_uuids'] and alloc['lease_root']==pool['runner_lease_root']
+ for n in ('capture','runner'):
+  rec=read(folder/(n+'.json'));assert rec['code']==0 and dt(pool['window_start'])<=dt(alloc['start'])<=dt(rec['start'])<dt(rec['end'])<=dt(alloc['end'])<=dt(pool['window_end'])
+ if not receipt.exists():v.verify(h['spec']['path'],group,str(receipt),capture_custody_ref=h['custody'])
+ r=read(receipt);assert r['result']==h['result'] and r['spec']==h['spec'] and r['custody']==r['hardware']=='satisfied' and r['test_outcome']=='successful' and not r['reasons']
+ return dict(group=group,spec=h['spec'],capture_custody=h['custody'],receipt=ref(receipt))
+old='1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02'
+for group in v.FAULT_GROUPS:
+ if group=='fault-h10-operation-same':continue
+ attempt='fault-'+group+'-01';p=prev/'receipts'/(attempt+'.json');assert p.exists()
+ rows.append(examine(group,producer/('dispatch-'+attempt),p,old))
+if len(sys.argv)==1:print(len(rows),'historical complete');sys.exit(0)
+folder=Path(sys.argv[1]);new=sys.argv[2];assert new!=old
+sched=checked(read(folder/'start.json')['schedule']);prev_sched=checked(sched['predecessor'])
+assert sched['predecessor']['sha256']==old and all(sched[k]==prev_sched[k] for k in ('host','boot','physical_uuids','schedule_mutex','runner_lease_root','concurrency'))
+assert sched['duties']==[dict(obligation='cuda-injected-failures',group='fault-h10-operation-same',attempt=folder.name.removeprefix('dispatch-'),source_tree='9ef1d47d303b1b324f09c3dd30e3d9f0c0d8cf82')]
+p=here/'fault-h10-operation-same-receipt.json'
+rows.append(examine('fault-h10-operation-same',folder,p,new))
+save(here/'groups.json',rows)
+agg.aggregate(rows,str(here/'aggregate'))
+summary=here/'aggregate/injected-failures-group-verification.json';result=read(summary)
+assert result['verdict']=='satisfied' and list(sorted(v.FAULT_GROUPS))==sorted(x['group'] for x in result['groups']) and result['case_count']==28
+save(here/'decision.json',dict(scope=result['signed_scope'],tree=result['source']['tree'],status='satisfied',groups=14,cases=28,original_13_receipts=str(prev/'receipts'),new_receipt=ref(p),schedule_digests=[old,new],superseded_incomplete=str(producer/'dispatch-fault-fault-h10-operation-same-01'),verifier=ref(Path(__file__)),aggregate=ref(summary)))
+print(ref(here/'decision.json'))

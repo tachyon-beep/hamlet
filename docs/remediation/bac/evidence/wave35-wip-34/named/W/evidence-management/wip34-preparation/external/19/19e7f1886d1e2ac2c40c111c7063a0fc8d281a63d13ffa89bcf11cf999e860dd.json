@@ -1,0 +1,208 @@
+{
+  "child_start": {
+    "bytes": 53818,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-core-cuda1-03/core-cuda1/process-p-82983de0883c79d14c0478cc9780930d28a913c9e61910874ec4f17e7dc86edc-start.json",
+    "sha256": "80ed634f0fb6ac1636ce8b00d7da22d48a4787f860a04edf3c6d15005a1a4240"
+  },
+  "details": {
+    "actual_continuations": {
+      "cpu": [
+        0.49625658988952637,
+        0.7682217955589294,
+        0.08847743272781372,
+        0.13203048706054688,
+        0.30742281675338745,
+        0.6340786814689636
+      ],
+      "cuda:0": [
+        0.972241222858429,
+        0.7909693121910095,
+        0.46904081106185913,
+        0.3299998342990875,
+        0.3344794809818268,
+        0.3782743811607361
+      ],
+      "cuda:1": [
+        0.972241222858429,
+        0.7909693121910095,
+        0.46904081106185913,
+        0.3299998342990875,
+        0.3344794809818268,
+        0.3782743811607361
+      ],
+      "numpy": 0.5488135039273248,
+      "python": 0.8444218515250481
+    },
+    "after": {
+      "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+      "cuda:0": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+      "cuda:1": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+      "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+      "python": "46f264538534643a886ab78f16bc37e702ec6d58f1c40cc2c2c5607abc7b3900"
+    },
+    "after_first_currency": 0,
+    "after_first_revision": 1,
+    "after_second_currency": 0,
+    "after_second_revision": 3,
+    "before": {
+      "cpu": "1ccf17250133dec5e96478acd63e13d728d0dbbabb30389415a302c6f872f81f",
+      "cuda:0": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+      "cuda:1": "f7548c023e431138b11357593f5cceb9dd35eb0b0a2041f0b1560212eeb6f13e",
+      "numpy": "cb391fb90314677d1a717d3e084e56ba5b702f5abd12ae6cc782e079146814c7",
+      "python": "46f264538534643a886ab78f16bc37e702ec6d58f1c40cc2c2c5607abc7b3900"
+    },
+    "before_second_currency": 0,
+    "before_second_revision": 3,
+    "device_uuids": [
+      "6198007d-505f-920d-088c-957818fc0988",
+      "d5b931ca-445e-0e51-004f-ead3b68d6ece"
+    ],
+    "existing_cuda_state_at_entry": true,
+    "expected_continuations": {
+      "cpu": [
+        0.49625658988952637,
+        0.7682217955589294,
+        0.08847743272781372,
+        0.13203048706054688,
+        0.30742281675338745,
+        0.6340786814689636
+      ],
+      "cuda:0": [
+        0.972241222858429,
+        0.7909693121910095,
+        0.46904081106185913,
+        0.3299998342990875,
+        0.3344794809818268,
+        0.3782743811607361
+      ],
+      "cuda:1": [
+        0.972241222858429,
+        0.7909693121910095,
+        0.46904081106185913,
+        0.3299998342990875,
+        0.3344794809818268,
+        0.3782743811607361
+      ],
+      "numpy": 0.5488135039273248,
+      "python": 0.8444218515250481
+    },
+    "first_currency_delta": 0,
+    "first_operation_revision_delta": 0,
+    "phases": {
+      "first-resolution": {
+        "completed": [],
+        "cuda_calls": {
+          "native._cuda_isInBadFork": 1,
+          "torch.cuda._is_compiled": 1,
+          "torch.cuda.device_count": 1,
+          "torch.cuda.is_initialized": 1
+        },
+        "end_ns": 1250330451543719,
+        "initialized_after": true,
+        "initialized_before": true,
+        "resolutions": [
+          {
+            "count": 2,
+            "initialized": true,
+            "result": 1,
+            "selector": "cuda:1"
+          }
+        ],
+        "start_ns": 1250330451438962
+      },
+      "ready-resolution": {
+        "completed": [],
+        "cuda_calls": {
+          "native._cuda_isInBadFork": 1,
+          "torch.cuda._is_compiled": 1,
+          "torch.cuda.device_count": 1,
+          "torch.cuda.is_initialized": 1
+        },
+        "end_ns": 1250330451653083,
+        "initialized_after": true,
+        "initialized_before": true,
+        "resolutions": [
+          {
+            "count": 2,
+            "initialized": true,
+            "result": 1,
+            "selector": "cuda:1"
+          }
+        ],
+        "start_ns": 1250330451590907
+      },
+      "warm-setup": {
+        "completed": [],
+        "cuda_calls": {
+          "native._cuda_getArchFlags": 2,
+          "native._cuda_init": 1,
+          "native._cuda_isInBadFork": 2,
+          "torch.cuda.<genexpr>": 13,
+          "torch.cuda.__contains__": 4,
+          "torch.cuda.__init__": 2,
+          "torch.cuda._check_capability": 1,
+          "torch.cuda._check_cubins": 1,
+          "torch.cuda._code_compatible_with_device": 4,
+          "torch.cuda._device_count_nvml": 9,
+          "torch.cuda._extract_arch_version": 12,
+          "torch.cuda._is_compiled": 11,
+          "torch.cuda._lazy_init": 6,
+          "torch.cuda._nvml_based_avail": 2,
+          "torch.cuda._parse_visible_devices": 9,
+          "torch.cuda._raw_device_uuid_nvml": 9,
+          "torch.cuda._register_triton_kernels": 1,
+          "torch.cuda._transform_uuid_to_ordinals": 9,
+          "torch.cuda._utils._get_device_index": 4,
+          "torch.cuda.device_count": 9,
+          "torch.cuda.get_arch_list": 2,
+          "torch.cuda.get_device_capability": 4,
+          "torch.cuda.get_device_properties": 4,
+          "torch.cuda.init": 1,
+          "torch.cuda.is_available": 2,
+          "torch.cuda.is_initialized": 7,
+          "torch.cuda.parse_list_with_prefix": 9,
+          "torch.cuda.uuid_to_ordinal": 18
+        },
+        "end_ns": 1250330450289890,
+        "initialized_after": true,
+        "initialized_before": false,
+        "resolutions": [],
+        "start_ns": 1250330096884269
+      }
+    },
+    "prior_currency": 0,
+    "prior_operation_revision": 1,
+    "second_token_valid": true
+  },
+  "direction": "already-initialized",
+  "end_ns": 1250330452079462,
+  "family": "core",
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1618249,
+    "ppid": 1617938,
+    "start_identity": "125032703"
+  },
+  "launch": {
+    "bytes": 6380,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-core-cuda1-03/core-cuda1/owner-launch-core-cuda1-already-initialized.json",
+    "sha256": "195f36fe71408ca9eea92e01bc90dbb3514bc88832d2fe37431a101001fe7134"
+  },
+  "schema": "bac-hardware-cuda-fresh-observation-v1",
+  "seed": {
+    "cuda": [
+      0,
+      0
+    ],
+    "numpy": 0,
+    "policy": "explicit",
+    "python": 0,
+    "torch": 0
+  },
+  "selector": "cuda:1",
+  "start_ns": 1250330096840948,
+  "tag": "core-cuda1-already-initialized",
+  "torch_version": "2.11.0+cu130",
+  "visible": "GPU-6198007d-505f-920d-088c-957818fc0988,GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+}

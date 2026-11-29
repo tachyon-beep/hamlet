@@ -1,0 +1,25 @@
+from pathlib import Path
+import json,sys,os,subprocess
+p=Path(__file__).resolve().parent
+src=Path('/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-indexed-Ew1Pk5kk/source')
+runtime=src.parents[1]/'nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python'
+env=dict(os.environ,**json.loads((p.parent/'nyx-switch-calibration-oRaw0p20/proposal/job-proposal.json').read_bytes())['environment'])
+env.update(PYTHONDONTWRITEBYTECODE='1',PYTHONPATH=':'.join(map(str,[p/'tools/bac_hardware',src/'tools/bac_hardware',src/'src'])))
+out=p/sys.argv[1];out.mkdir()
+worker="""import json,sys,torch
+from unittest.mock import patch
+import child_cuda_injected_failures as c
+torch.set_num_interop_threads(1)
+tag=sys.argv[1];current=tag.endswith('current-after-real');seed={'python':0,'numpy':0,'torch':0,'cuda':[0,0],'policy':'explicit'}
+with patch.object(torch.cuda,'current_device' if current else 'init',(lambda:0) if current else (lambda:None)):
+ try:c.observe(tag,seed)
+ except AssertionError as e:
+    import traceback
+    print(json.dumps({'tag':tag,'error':repr(e),'trace':traceback.format_exc(),'initialized':torch.cuda.is_initialized(),'identity':c.identity._identity()}))
+ else:raise AssertionError('admitted missing native action')"""
+for f in ('flat','per','sequence','sequence-per'):
+ for r in ('init-after-real','current-after-real'):
+  tag=f'h9-{f}-{r}'
+  with (out/(tag+'.json')).open('xb') as dst,(out/(tag+'.stderr')).open('xb') as err:
+   proc=subprocess.run([str(runtime),'-B','-P','-c',worker,tag],env=env,cwd=src,stdout=dst,stderr=err)
+  assert proc.returncode==0 and 'len(calls) == len(delegated)' in json.loads((out/(tag+'.json')).read_bytes())['trace'],tag

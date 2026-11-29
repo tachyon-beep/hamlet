@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-27T21:00:24.288634Z",
+  "attempt_id": "fresh-sequence-per-cuda-03",
+  "kind": "attempt-start",
+  "retention": "Preserve all observed and refused attempts.",
+  "schema": "bac-hardware-v1",
+  "source_freeze": {
+    "bytes": 845,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-sequence-per-cuda-03/freeze.json",
+    "sha256": "77458bbb322634932fd2243a14587099d9a7a3706470b8b18d39b393b363e4dc"
+  },
+  "source_witness": {
+    "bytes": 436413,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-sequence-per-cuda-03/source-0001.json",
+    "sha256": "2fc47600edea28037f770cb910434199796153368859c628b467ae58f8698f47"
+  },
+  "spec": {
+    "bytes": 14807,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-sequence-per-cuda-03/spec.json",
+    "sha256": "37338e9add3727c310f6d3093afceb1c707c52e3fdcb8d2b8db510662baac798"
+  }
+}

@@ -1,0 +1,957 @@
+[
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-serialize-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-serialize-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-serialize-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-serialize-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-serialize-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-serialize-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-serialize-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-serialize-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-serialize-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-serialize-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-serialize-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-serialize-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-serialize-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-serialize-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-sample-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-sample-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-sample-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-sample-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-sample-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-sample-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-sample-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-prepare-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-prepare-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-prepare-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-prepare-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-prepare-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-prepare-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-prepare-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-serialize-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-serialize-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-serialize-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-serialize-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-serialize-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-serialize-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-serialize-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-nested-sample-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-nested-sample-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-nested-sample-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-nested-sample-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-nested-sample-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-nested-sample-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-nested-sample-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-sample-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-sample-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-sample-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-sample-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-sample-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-sample-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-sample-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-prepare-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-prepare-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-prepare-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-prepare-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-prepare-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-prepare-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-prepare-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-serialize-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-serialize-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-serialize-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-serialize-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-serialize-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-serialize-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-serialize-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-nested-sample-single]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-nested-sample-single]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-nested-sample-single]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-nested-sample-single]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-nested-sample-single]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-nested-sample-single]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[sequence-per-nested-sample-single]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-dual]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-dual]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-dual]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-dual]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-dual]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-dual]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-prepare-dual]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-dual]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-dual]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-dual]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-dual]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-dual]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-dual]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-dual]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-prepare-dual]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-prepare-dual]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-prepare-dual]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-prepare-dual]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-prepare-dual]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-prepare-dual]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-prepare-dual]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-dual]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-dual]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-dual]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-dual]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-dual]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-dual]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-dual]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-dual]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-dual]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-dual]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-dual]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-dual]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-dual]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-prepare-dual]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-dual]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-dual]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-dual]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-dual]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-dual]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-dual]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-sample-dual]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-prepare-dual]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-prepare-dual]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-prepare-dual]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-prepare-dual]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-prepare-dual]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-prepare-dual]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-prepare-dual]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-dual]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-dual]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-dual]",
+    "missing last CUDA completion",
+    "replay inventory"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-dual]",
+    "marker already complete",
+    "pending replay-derived marker and exclusion interval"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-dual]",
+    "clear arrived too late",
+    "clear/final completion order"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-dual]",
+    "wrong CUDA tensor operation",
+    "replay operation differs from calibrated route"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[per-nested-sample-dual]",
+    "incomplete serialized replay",
+    "serialized outcome differs from serial CPU control"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-0]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-0]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-0]",
+    "wrong nested device",
+    "nested/outer synchronization"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-0]",
+    "missing outer completion",
+    "outer-union events"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-0]",
+    "missing pending unrelated marker",
+    "unrelated parent work or final values"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-1]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-1]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-1]",
+    "wrong nested device",
+    "nested/outer synchronization"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-1]",
+    "missing outer completion",
+    "outer-union events"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[full-1]",
+    "missing pending unrelated marker",
+    "unrelated parent work or final values"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-0]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-0]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-0]",
+    "wrong nested device",
+    "nested/outer synchronization"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-0]",
+    "missing outer completion",
+    "outer-union events"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-0]",
+    "missing pending unrelated marker",
+    "unrelated parent work or final values"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-1]",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-1]",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-1]",
+    "wrong nested device",
+    "nested/outer synchronization"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-1]",
+    "missing outer completion",
+    "outer-union events"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_union_completion[subset-1]",
+    "missing pending unrelated marker",
+    "unrelated parent work or final values"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_empty_cpu_completion",
+    "other producer",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_empty_cpu_completion",
+    "reversed physical UUIDs",
+    "async process/source/physical/case binding"
+  ],
+  [
+    "tools/bac_hardware/owner_cuda_async_completion.py::test_empty_cpu_completion",
+    "empty path used CUDA",
+    "empty operation touched CUDA or changed state"
+  ]
+]

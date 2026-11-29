@@ -1,0 +1,481 @@
+{
+  "attempt_id": "fresh-flat-cpu-03",
+  "collected_ids": [
+    "tools/bac_hardware/owner_cuda_fresh_init.py::test_cuda_fresh_init[flat-cpu-store]",
+    "tools/bac_hardware/owner_cuda_fresh_init.py::test_cuda_fresh_init[flat-cpu-prepare]"
+  ],
+  "command": {
+    "bytes": 3228,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/command.json",
+    "sha256": "5724a641e5ed88641b5f8c66ffe9c3e6fdf639b2b7bbdc5583bd5940f95f580d"
+  },
+  "disposition": "successful",
+  "elapsed_ns": {
+    "reason": "",
+    "state": "measured",
+    "value": 24466755000
+  },
+  "end": {
+    "reason": "",
+    "state": "measured",
+    "value": "2026-11-27T20:46:14.097910Z"
+  },
+  "exit_code": 0,
+  "inventory": [
+    {
+      "bytes": 569,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/collection-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637.json",
+      "sha256": "6d3ba2598556911a9a1ac74757ce122946d6174a2cc604465cd82ac58eb4fe5b"
+    },
+    {
+      "bytes": 3228,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/command.json",
+      "sha256": "5724a641e5ed88641b5f8c66ffe9c3e6fdf639b2b7bbdc5583bd5940f95f580d"
+    },
+    {
+      "bytes": 1749,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-03d2c250502de7d5b91f338e27dd79ac938a0df9109d70326d666aa77ab6d1b1-evidence.json",
+      "sha256": "ba198ae3c98451dd9156dacdbd650bf1b43e0c72019dde40d93e228fa3d0efb3"
+    },
+    {
+      "bytes": 5774,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-03d2c250502de7d5b91f338e27dd79ac938a0df9109d70326d666aa77ab6d1b1-payload.json",
+      "sha256": "56a3ab381d8448c814537d8a22e3463a60cee651a8be975fbb0b46c8f00406f0"
+    },
+    {
+      "bytes": 1752,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-11bc97c75239654f19206fb6075fdb83bb2ec176f154b48d65da89dc65d3aa7b-evidence.json",
+      "sha256": "22472522432ea4c713c452e554ebebfbc1af385b1f157c332dc45abfe3bd2d62"
+    },
+    {
+      "bytes": 5775,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-11bc97c75239654f19206fb6075fdb83bb2ec176f154b48d65da89dc65d3aa7b-payload.json",
+      "sha256": "a3116ee3b92a539fd258704127da1db169825460d4ddebda7a43357bd822c4e2"
+    },
+    {
+      "bytes": 1757,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-441381414d8502af8585f496d14f893bea6877c846ffae670301f290913b3ace-evidence.json",
+      "sha256": "55154f9e5d744b62c198eb08d78ab93efb7cbe0c131c6ad089153c345af053b0"
+    },
+    {
+      "bytes": 5778,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-441381414d8502af8585f496d14f893bea6877c846ffae670301f290913b3ace-payload.json",
+      "sha256": "89b937b89546338fca8e407e493516d10509af9ef9a85a8469c8e6f4a3a24772"
+    },
+    {
+      "bytes": 1755,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-58a5712224c864fee05813a5cf90206705f37cd8c3bb60ab673752a82012b2a3-evidence.json",
+      "sha256": "d0e655c26c60940f7ceaad3443df8b00d793ea46a1eefd8ac2fb525e4cdb371f"
+    },
+    {
+      "bytes": 5776,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-58a5712224c864fee05813a5cf90206705f37cd8c3bb60ab673752a82012b2a3-payload.json",
+      "sha256": "91c24518d8350d6d7c1d3376524c2a2df3c653253f4d181187d61ab043d6e3e4"
+    },
+    {
+      "bytes": 1754,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-8aeaeb33a3e805284963b5f62a984b5e338762f73d08bd7c19f9b2df8afa273c-evidence.json",
+      "sha256": "e563b424871752a1a48ef4ffeed7d0b35dea5b769bbb2e014d932f635596e167"
+    },
+    {
+      "bytes": 5777,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-8aeaeb33a3e805284963b5f62a984b5e338762f73d08bd7c19f9b2df8afa273c-payload.json",
+      "sha256": "4a7d01286ce96a2e8f6011521d343dc47671f587ad7f5f4efdec67b0b7268c04"
+    },
+    {
+      "bytes": 1751,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-baa3527e286ddff59a7334f781782b628289b0187ef093c69527366195309db8-evidence.json",
+      "sha256": "11c963a01aadeaeab3220af2a0de4783eaedddffb0fa6fe0dfa6b45ed7ef8c36"
+    },
+    {
+      "bytes": 5776,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-baa3527e286ddff59a7334f781782b628289b0187ef093c69527366195309db8-payload.json",
+      "sha256": "64a5ebdbc5f909d9e1ef750c785bd027f3f159e133506d65aac23b5eb0afde8a"
+    },
+    {
+      "bytes": 26899,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/completion.json",
+      "sha256": "01f1c937b2f5f10bfe89b37c296caf464bb9888498f8c1072b39c86cf25f06a9"
+    },
+    {
+      "bytes": 1739,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/fresh-flat-cpu-prepare-evidence.json",
+      "sha256": "68e8e3b6ef18ce44395b2aab09d5fbe843d8990623495fafbcaf97a8d0b59473"
+    },
+    {
+      "bytes": 11391,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/fresh-flat-cpu-prepare-observation.json",
+      "sha256": "531255b71e47e88eb775d1285818927dd9c448430a0ef6f9d1b382b44e8e1b62"
+    },
+    {
+      "bytes": 1818,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/fresh-flat-cpu-prepare-payload.json",
+      "sha256": "43f61295b05009b71507fb427c5313c8c1d19c61c4add8b869826c43717294f9"
+    },
+    {
+      "bytes": 1735,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/fresh-flat-cpu-store-evidence.json",
+      "sha256": "b4d02273ade55fa6ed7f56b63aec0ac6e795e6aba00105684b8acfcb51d0b8d3"
+    },
+    {
+      "bytes": 15868,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/fresh-flat-cpu-store-observation.json",
+      "sha256": "fb4ec2200284e97efcbe36fea7a74f06904786f19417fc0a88168ce5ffb4c98a"
+    },
+    {
+      "bytes": 1810,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/fresh-flat-cpu-store-payload.json",
+      "sha256": "3a0ed01bc5d73ab4866cce46620adc055d398fdde7c153914651645f4509d69a"
+    },
+    {
+      "bytes": 2005,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/launch.json",
+      "sha256": "461ee310072bf703635e082216f4e2538a543ede21863d5063ff9671b4b8a145"
+    },
+    {
+      "bytes": 589,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/owner-claim-flat-cpu-prepare.json",
+      "sha256": "b36d530063f60b9304685c71731d1e09862dcd99e249b8cdb706574b24753fbf"
+    },
+    {
+      "bytes": 587,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/owner-claim-flat-cpu-store.json",
+      "sha256": "4f542617cca490e0e3b60c3c6ffbf11133dedd38264ecfb6105fddab61f39bd6"
+    },
+    {
+      "bytes": 6282,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/owner-launch-flat-cpu-prepare.json",
+      "sha256": "8ecbbe304122c1ddcf2f3c8180983ede5d69c09751a332f178877ff6a0efa9f7"
+    },
+    {
+      "bytes": 6274,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/owner-launch-flat-cpu-store.json",
+      "sha256": "f88c259d7ac3ce019912ea9cfb29f0971db27749787eec0049649178bfc74daa"
+    },
+    {
+      "bytes": 53706,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-0a7a49215b9dd952f68c514e677a601ea46c4c5964d84edf1f9d1235d87f96e7-end.json",
+      "sha256": "1a8cb05dd104aa747b8f224114c505c242ee8a0255005b1c8dce35b0c0193d99"
+    },
+    {
+      "bytes": 5352,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-0a7a49215b9dd952f68c514e677a601ea46c4c5964d84edf1f9d1235d87f96e7-observation-end.json",
+      "sha256": "ebe889946d9908bf9ec711754298aa295fb55bbe33c6e7b8d45aff392f6cd4cb"
+    },
+    {
+      "bytes": 5354,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-0a7a49215b9dd952f68c514e677a601ea46c4c5964d84edf1f9d1235d87f96e7-observation-start.json",
+      "sha256": "744036eb9f7d8412433624fb1a2c40a31c2ce5a018ae5a61359ea1cddc8a048b"
+    },
+    {
+      "bytes": 53750,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-0a7a49215b9dd952f68c514e677a601ea46c4c5964d84edf1f9d1235d87f96e7-start.json",
+      "sha256": "0ae66f02838bce602fcebc616784ad6707614105c32a173578f90c978b6701b5"
+    },
+    {
+      "bytes": 53710,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-5a3ac1cd4def9b670eda82408975775ccd72205dd9da0b1ad5345f2cddb35acd-end.json",
+      "sha256": "16be48b69bafa96a64e0d5c64e8f66aee24cb0ebd4b8a29ceccbe526e8347c15"
+    },
+    {
+      "bytes": 5358,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-5a3ac1cd4def9b670eda82408975775ccd72205dd9da0b1ad5345f2cddb35acd-observation-end.json",
+      "sha256": "f030377c53370dee3cb40f3e4da3e570779a18455ecd19d725b3522680a08920"
+    },
+    {
+      "bytes": 5360,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-5a3ac1cd4def9b670eda82408975775ccd72205dd9da0b1ad5345f2cddb35acd-observation-start.json",
+      "sha256": "425e257f97434415fe50a58a2deb9bc41c92406b20d7127d7b79e5d77c3e03c2"
+    },
+    {
+      "bytes": 53754,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-5a3ac1cd4def9b670eda82408975775ccd72205dd9da0b1ad5345f2cddb35acd-start.json",
+      "sha256": "ebfe5c9b3d3915ef195b7ab4a653cd3e26805bd57d63cd0c4ec60bf59b5a36c3"
+    },
+    {
+      "bytes": 8144,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-end.json",
+      "sha256": "070308a71dcf980e33580f0ec18d6a01fe3019725256303671f3f95948929ebe"
+    },
+    {
+      "bytes": 4872,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-observation-end.json",
+      "sha256": "f8aa793e9b10833032b631c3d851041a111cf8538653783ca1a54db52fc2007c"
+    },
+    {
+      "bytes": 4874,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-observation-start.json",
+      "sha256": "6b710605f5458538eb039d7671a86515e36686a9eef5e26f2163cee051c360f6"
+    },
+    {
+      "bytes": 7861,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-start.json",
+      "sha256": "a786bac3ddd0caae6456129d706e3df10d5c28adfc752ceea76c1652ac320dff"
+    },
+    {
+      "bytes": 568,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/report-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-15b25107518e070e6206907c42e17dacf2d4d3053c485407d7a8359c0b1264a1.json",
+      "sha256": "f1c9d06c9b1f9d7226651df3a9dc4a0c6761ea5dc04985db3e93ecf70f596eb3"
+    },
+    {
+      "bytes": 570,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/report-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-3b9529bd315c687a2005e71d1eff43f27bf1b094a5d8cc24ca840d1f1a9eecc3.json",
+      "sha256": "abedfa38f32428cebea9121da0c009b7eec4418a0009c7b0c2bc7c8a457c7ff0"
+    },
+    {
+      "bytes": 571,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/report-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-68f2c2b056b74a281f9e7041882a6081e634e3c1fcd1efff4c47e36747debe36.json",
+      "sha256": "41df7a0f2f35376feae5920dba0d9780890199910a69005dca1f43a8e65c6b32"
+    },
+    {
+      "bytes": 569,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/report-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-82ac936d9e9c500593d96f87e81815be1ed30ccd2e30fbc84f871d7f60da4a85.json",
+      "sha256": "bf9edf38773dcbfa42d288332f90b986cd851a47f69552fc4744bf774892b835"
+    },
+    {
+      "bytes": 573,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/report-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-d7a7d3cb50f213235a9ed87c56b2ac891b34348790011838f529b0d05ed24692.json",
+      "sha256": "228e2cf6d33c8f7d507ac44952f1367b5accbdd59dd12536374ff997bbace70e"
+    },
+    {
+      "bytes": 567,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/report-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-f7e67ff8ff850e94ea19c3477aee482df7ed04577002f0e026070b1508147def.json",
+      "sha256": "db39d9f4e5143adf348869e78681a724c767c38b452a485fd48e09cd0378e4a7"
+    },
+    {
+      "bytes": 1461,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/runtime-context.json",
+      "sha256": "20acd4e2742519112a0db679c4e744d2b89039cf4e7d92603bb692843327aca4"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-launch-flat-cpu-prepare.json",
+      "sha256": "9061bd0501fdfa3f28d5ff802ad8956317c9d771e0c09c0ecc6157075b56ba59"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-launch-flat-cpu-store.json",
+      "sha256": "0199bfce60c818e3e98a9a4d80ae4799560a83cf9d7974ac7e8e4a1837255e96"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-p-0a7a49215b9dd952f68c514e677a601ea46c4c5964d84edf1f9d1235d87f96e7-end.json",
+      "sha256": "515eccecf97a6e8eef5dfff9eef95593bd48af29440d6bcd81750249a07e5110"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-p-0a7a49215b9dd952f68c514e677a601ea46c4c5964d84edf1f9d1235d87f96e7-start.json",
+      "sha256": "0c49dac81b884ff23b3d84d183f33257fba62e0eec918872f072c22abb63e60f"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-p-5a3ac1cd4def9b670eda82408975775ccd72205dd9da0b1ad5345f2cddb35acd-end.json",
+      "sha256": "53701e9be0b3ec169bf00bc3de4732f8535b1e0dcd9b2381054b150be4d83561"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-p-5a3ac1cd4def9b670eda82408975775ccd72205dd9da0b1ad5345f2cddb35acd-start.json",
+      "sha256": "58e1a99b349c99dd1d7e603e777a0ce79bffda608bbe515c0a17c9eb292ea5a3"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-end.json",
+      "sha256": "47a4a246e24b063e5c68901efa00700ecacfe3d0d873b5e2fe337b616490f9d8"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-start.json",
+      "sha256": "7c7e4a71c37194fbb58d918a90a880819d1f3e3d49d50e3290d9f1fa17b13fe2"
+    },
+    {
+      "bytes": 143,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/stdout.log",
+      "sha256": "3cee057fc837e186b0d7ee58467625c1ded92a55ad0f877f3a4881998895022d"
+    },
+    {
+      "bytes": 1235,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/wait.json",
+      "sha256": "abf9a10d88915ea8223da4a8db97550c6ce9fcd60cb4aa51c4e794b919210e78"
+    }
+  ],
+  "job_id": "flat-cpu",
+  "kind": "job-result",
+  "log": {
+    "bytes": 143,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/stdout.log",
+    "sha256": "3cee057fc837e186b0d7ee58467625c1ded92a55ad0f877f3a4881998895022d"
+  },
+  "obligation_records": [
+    {
+      "bytes": 1739,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/fresh-flat-cpu-prepare-evidence.json",
+      "sha256": "68e8e3b6ef18ce44395b2aab09d5fbe843d8990623495fafbcaf97a8d0b59473"
+    },
+    {
+      "bytes": 1735,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/fresh-flat-cpu-store-evidence.json",
+      "sha256": "b4d02273ade55fa6ed7f56b63aec0ac6e795e6aba00105684b8acfcb51d0b8d3"
+    },
+    {
+      "bytes": 1755,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-58a5712224c864fee05813a5cf90206705f37cd8c3bb60ab673752a82012b2a3-evidence.json",
+      "sha256": "d0e655c26c60940f7ceaad3443df8b00d793ea46a1eefd8ac2fb525e4cdb371f"
+    },
+    {
+      "bytes": 1757,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-441381414d8502af8585f496d14f893bea6877c846ffae670301f290913b3ace-evidence.json",
+      "sha256": "55154f9e5d744b62c198eb08d78ab93efb7cbe0c131c6ad089153c345af053b0"
+    },
+    {
+      "bytes": 1752,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-11bc97c75239654f19206fb6075fdb83bb2ec176f154b48d65da89dc65d3aa7b-evidence.json",
+      "sha256": "22472522432ea4c713c452e554ebebfbc1af385b1f157c332dc45abfe3bd2d62"
+    },
+    {
+      "bytes": 1754,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-8aeaeb33a3e805284963b5f62a984b5e338762f73d08bd7c19f9b2df8afa273c-evidence.json",
+      "sha256": "e563b424871752a1a48ef4ffeed7d0b35dea5b769bbb2e014d932f635596e167"
+    },
+    {
+      "bytes": 1749,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-03d2c250502de7d5b91f338e27dd79ac938a0df9109d70326d666aa77ab6d1b1-evidence.json",
+      "sha256": "ba198ae3c98451dd9156dacdbd650bf1b43e0c72019dde40d93e228fa3d0efb3"
+    },
+    {
+      "bytes": 1751,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/common-baa3527e286ddff59a7334f781782b628289b0187ef093c69527366195309db8-evidence.json",
+      "sha256": "11c963a01aadeaeab3220af2a0de4783eaedddffb0fa6fe0dfa6b45ed7ef8c36"
+    }
+  ],
+  "outcomes": [
+    {
+      "call": "passed",
+      "case_id": "tools/bac_hardware/owner_cuda_fresh_init.py::test_cuda_fresh_init[flat-cpu-prepare]",
+      "evidence": [
+        {
+          "bytes": 570,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/report-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-3b9529bd315c687a2005e71d1eff43f27bf1b094a5d8cc24ca840d1f1a9eecc3.json",
+          "sha256": "abedfa38f32428cebea9121da0c009b7eec4418a0009c7b0c2bc7c8a457c7ff0"
+        },
+        {
+          "bytes": 569,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/report-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-82ac936d9e9c500593d96f87e81815be1ed30ccd2e30fbc84f871d7f60da4a85.json",
+          "sha256": "bf9edf38773dcbfa42d288332f90b986cd851a47f69552fc4744bf774892b835"
+        },
+        {
+          "bytes": 573,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/report-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-d7a7d3cb50f213235a9ed87c56b2ac891b34348790011838f529b0d05ed24692.json",
+          "sha256": "228e2cf6d33c8f7d507ac44952f1367b5accbdd59dd12536374ff997bbace70e"
+        }
+      ],
+      "setup": "passed",
+      "teardown": "passed"
+    },
+    {
+      "call": "passed",
+      "case_id": "tools/bac_hardware/owner_cuda_fresh_init.py::test_cuda_fresh_init[flat-cpu-store]",
+      "evidence": [
+        {
+          "bytes": 568,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/report-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-15b25107518e070e6206907c42e17dacf2d4d3053c485407d7a8359c0b1264a1.json",
+          "sha256": "f1c9d06c9b1f9d7226651df3a9dc4a0c6761ea5dc04985db3e93ecf70f596eb3"
+        },
+        {
+          "bytes": 571,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/report-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-68f2c2b056b74a281f9e7041882a6081e634e3c1fcd1efff4c47e36747debe36.json",
+          "sha256": "41df7a0f2f35376feae5920dba0d9780890199910a69005dca1f43a8e65c6b32"
+        },
+        {
+          "bytes": 567,
+          "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/report-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-f7e67ff8ff850e94ea19c3477aee482df7ed04577002f0e026070b1508147def.json",
+          "sha256": "db39d9f4e5143adf348869e78681a724c767c38b452a485fd48e09cd0378e4a7"
+        }
+      ],
+      "setup": "passed",
+      "teardown": "passed"
+    }
+  ],
+  "process_records": [
+    {
+      "bytes": 53706,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-0a7a49215b9dd952f68c514e677a601ea46c4c5964d84edf1f9d1235d87f96e7-end.json",
+      "sha256": "1a8cb05dd104aa747b8f224114c505c242ee8a0255005b1c8dce35b0c0193d99"
+    },
+    {
+      "bytes": 53750,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-0a7a49215b9dd952f68c514e677a601ea46c4c5964d84edf1f9d1235d87f96e7-start.json",
+      "sha256": "0ae66f02838bce602fcebc616784ad6707614105c32a173578f90c978b6701b5"
+    },
+    {
+      "bytes": 53710,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-5a3ac1cd4def9b670eda82408975775ccd72205dd9da0b1ad5345f2cddb35acd-end.json",
+      "sha256": "16be48b69bafa96a64e0d5c64e8f66aee24cb0ebd4b8a29ceccbe526e8347c15"
+    },
+    {
+      "bytes": 53754,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-5a3ac1cd4def9b670eda82408975775ccd72205dd9da0b1ad5345f2cddb35acd-start.json",
+      "sha256": "ebfe5c9b3d3915ef195b7ab4a653cd3e26805bd57d63cd0c4ec60bf59b5a36c3"
+    },
+    {
+      "bytes": 8144,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-end.json",
+      "sha256": "070308a71dcf980e33580f0ec18d6a01fe3019725256303671f3f95948929ebe"
+    },
+    {
+      "bytes": 7861,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/process-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-start.json",
+      "sha256": "a786bac3ddd0caae6456129d706e3df10d5c28adfc752ceea76c1652ac320dff"
+    }
+  ],
+  "reason": "",
+  "schema": "bac-hardware-v1",
+  "signal": 0,
+  "source_witnesses": [
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-launch-flat-cpu-prepare.json",
+      "sha256": "9061bd0501fdfa3f28d5ff802ad8956317c9d771e0c09c0ecc6157075b56ba59"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-launch-flat-cpu-store.json",
+      "sha256": "0199bfce60c818e3e98a9a4d80ae4799560a83cf9d7974ac7e8e4a1837255e96"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-p-0a7a49215b9dd952f68c514e677a601ea46c4c5964d84edf1f9d1235d87f96e7-end.json",
+      "sha256": "515eccecf97a6e8eef5dfff9eef95593bd48af29440d6bcd81750249a07e5110"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-p-0a7a49215b9dd952f68c514e677a601ea46c4c5964d84edf1f9d1235d87f96e7-start.json",
+      "sha256": "0c49dac81b884ff23b3d84d183f33257fba62e0eec918872f072c22abb63e60f"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-p-5a3ac1cd4def9b670eda82408975775ccd72205dd9da0b1ad5345f2cddb35acd-end.json",
+      "sha256": "53701e9be0b3ec169bf00bc3de4732f8535b1e0dcd9b2381054b150be4d83561"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-p-5a3ac1cd4def9b670eda82408975775ccd72205dd9da0b1ad5345f2cddb35acd-start.json",
+      "sha256": "58e1a99b349c99dd1d7e603e777a0ce79bffda608bbe515c0a17c9eb292ea5a3"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-end.json",
+      "sha256": "47a4a246e24b063e5c68901efa00700ecacfe3d0d873b5e2fe337b616490f9d8"
+    },
+    {
+      "bytes": 436395,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-flat-cpu-03/flat-cpu/source-p-c751514a9e03e0b3fb21f1899a79921fa94dcf21da8f404d13c8934013577637-start.json",
+      "sha256": "7c7e4a71c37194fbb58d918a90a880819d1f3e3d49d50e3290d9f1fa17b13fe2"
+    }
+  ],
+  "spec": {
+    "bytes": 14481,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-flat-cpu-03/spec.json",
+    "sha256": "b67c296badb75cf7daf5b6fee0370b0f31b44de4faf227b0aa2bb098d97c1a45"
+  },
+  "start": "2026-11-27T20:45:49.631144Z"
+}

@@ -1,0 +1,28 @@
+{
+  "group": "fault-h10-operation-same",
+  "case_tags": [
+    "h10-flat-operation-same",
+    "h10-per-operation-same"
+  ],
+  "controller": 1636222,
+  "status": 0,
+  "affinity": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "observed_thread_affinities": [
+    [
+      0,
+      1,
+      2,
+      3
+    ]
+  ],
+  "outside_affinity_samples": [],
+  "samples": 133,
+  "peak_processes": 2,
+  "peak_threads": 9,
+  "scope": "Measured body process/affinity observation; separate direct Git witnesses and formal P1/P2/P4 admission still required. No exclusive resource grant."
+}

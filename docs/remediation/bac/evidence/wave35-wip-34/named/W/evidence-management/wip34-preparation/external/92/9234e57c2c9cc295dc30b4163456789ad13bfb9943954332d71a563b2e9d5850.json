@@ -1,0 +1,34 @@
+{
+  "attempt_id": "fault-fault-h10-local-body-01",
+  "command": {
+    "bytes": 3359,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-body-01/fault-h10-local-body/command.json",
+    "sha256": "0d69f2c073841aa6f1f94f650cd8f1e8a515ccf379a37fe93be312fa0d8dc73c"
+  },
+  "end": "2026-11-27T21:17:19.317990Z",
+  "end_monotonic_ns": 1251227649153520,
+  "exit_code": 0,
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1675362,
+    "ppid": 1675221,
+    "start_identity": "125119975"
+  },
+  "interruption_reason": "",
+  "job_id": "fault-h10-local-body",
+  "launch": {
+    "bytes": 2065,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-local-body-01/fault-h10-local-body/launch.json",
+    "sha256": "36cd80bbc7ba267794922fb4ac57ac106dd617b15f924799231b930cca6a642b"
+  },
+  "schema": "bac-hardware-runner-wait-v1",
+  "signal": 0,
+  "spec": {
+    "bytes": 14975,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/capture-fault-fault-h10-local-body-01/spec.json",
+    "sha256": "390f45a6e0bf6a7b66cd46f69d6a732f6672188c4499b9e3e139a487ad2e4b9d"
+  },
+  "start": "2026-11-27T21:16:51.419993Z",
+  "start_monotonic_ns": 1251199751168205
+}

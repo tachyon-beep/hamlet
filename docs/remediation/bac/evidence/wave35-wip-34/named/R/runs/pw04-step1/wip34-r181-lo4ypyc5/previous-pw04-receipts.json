@@ -1,0 +1,35 @@
+{
+  "authenticated_components": [
+    {
+      "bytes": 511882,
+      "candidate_tree": "159144c79eb6666753154701da8e94a58a57a467",
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/two-formal-duties.json",
+      "root": "R",
+      "scope": "Formal P1 capture through independent P4 on both dedicated physical GPUs. All four switch cases and 24 cross-device cases passed, with both hardware/custody aggregates satisfied. Cross-01 failed END environment verification before cross-02 bound the Torch Inductor cache to reserved scratch.",
+      "sha256": "97a9a00e18414df755657a272a8a5fabfb603905c1e37275bc85a374d93299d0"
+    },
+    {
+      "bytes": 177389,
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/changed-product-preflight-and-cpu.json",
+      "root": "R",
+      "scope": "Fresh CPU static guards, cold jobs, owner checks, serial Adam and fault evidence available at the cut. The final-product breadth selection was queued behind c007 standing and is outside this terminal qualification. Two bounded private CPU reviews cover the three backends and native population validator.",
+      "sha256": "2e558a86a12ec78dd26a8dbe34925a188eabaabb4840f7533fcd4e477d47eb3e"
+    },
+    {
+      "bytes": 37186,
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/changed-product-runner-consumer.json",
+      "root": "R",
+      "scope": "Shared adaptive RND CPU runner review, eight continuations, 24 refused malformed checkpoints, two overlapping selections. The timestamp assertion failure is retained.",
+      "sha256": "a6a244ab99ec1c13c284b82e2c74417479d1fa8da648f1a64dcc2e02aaa4899e"
+    }
+  ],
+  "previous_manifest": {
+    "bytes": 1659668,
+    "path": "docs/remediation/bac/evidence/wave35-wip-33.json",
+    "root": "R",
+    "sha256": "7d4fc596252d4e5a9394bd17d8ba1be7c3b6b011976cff5441448ed1361fa63c"
+  },
+  "verified_named_objects": 935
+}

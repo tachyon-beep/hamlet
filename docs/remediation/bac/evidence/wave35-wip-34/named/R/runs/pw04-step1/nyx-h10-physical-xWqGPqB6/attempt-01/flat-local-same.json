@@ -1,0 +1,97 @@
+{
+  "family": "flat",
+  "route": "local",
+  "scenario": "same",
+  "events": [
+    {
+      "event": "dispatch",
+      "ns": 1249935711451124,
+      "thread": 1605850,
+      "op": "aten.slice.Tensor",
+      "devices": [
+        0
+      ]
+    },
+    {
+      "event": "body-failure",
+      "ns": 1249935711456233,
+      "thread": 1605850
+    },
+    {
+      "event": "competitor-enter",
+      "ns": 1249935711913299,
+      "thread": 1605853
+    },
+    {
+      "event": "sync",
+      "ns": 1249935711949888,
+      "thread": 1605850,
+      "device": 0,
+      "marker": true,
+      "locked": true
+    },
+    {
+      "event": "sync",
+      "ns": 1249935711968182,
+      "thread": 1605850,
+      "device": 1,
+      "marker": false,
+      "locked": true
+    },
+    {
+      "event": "completion-marker",
+      "ns": 1249935711987598,
+      "thread": 1605850,
+      "failed": true,
+      "locked": true
+    },
+    {
+      "event": "quarantined",
+      "ns": 1249935711991205,
+      "thread": 1605850,
+      "healthy": false
+    },
+    {
+      "event": "competitor-acquired",
+      "ns": 1249935712078419,
+      "thread": 1605853,
+      "healthy": false
+    }
+  ],
+  "exceptions": [
+    "body after actual tensor operation",
+    "second cleanup following physical completion"
+  ],
+  "retained": [
+    [
+      1.0,
+      2.0
+    ],
+    [
+      3.0,
+      4.0
+    ],
+    [
+      5.0,
+      6.0
+    ],
+    [
+      7.0,
+      8.0
+    ]
+  ],
+  "revision": [
+    1,
+    2
+  ],
+  "poison": "body after actual tensor operation",
+  "refusal": "Replay owner is quarantined after uncertain publication",
+  "physical": [
+    "GPU-6198007d-505f-920d-088c-957818fc0988",
+    "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "pid": 1605815,
+  "birth": "124993411",
+  "start_ns": 1249935325123645,
+  "end_ns": 1249935712426701
+}

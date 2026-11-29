@@ -1,0 +1,19 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-B",
+    "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/prepare.py",
+    "fault-fault-h10-local-body-01",
+    "cuda-injected-failures",
+    "fault-h10-local-body"
+  ],
+  "start": "2026-11-27T21:16:42.383220+00:00",
+  "end": "2026-11-27T21:16:44.479765+00:00",
+  "pid": 1674966,
+  "code": 0,
+  "log": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/dispatch-fault-fault-h10-local-body-01/prepare.log",
+    "bytes": 1273,
+    "sha256": "b2f1d7ebb9786ac269bf38f59eba34d5e682b240c389d003523f075be9420dd3"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "tree": "967ae5133923af2129562b67f29068dae18ab67d",
+  "source": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-seven-duty-T1cSVmN3/review-subject.json",
+    "sha256": "1b2ba685eed6897a7eb31b34567b7ebd9a3c95f0f5d3823b8f7b20de3065a98a",
+    "bytes": 3262
+  },
+  "backup_manifest": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-primary-seven-fSR4CD5C/backup-manifest.json",
+    "sha256": "e79a4cf0217c9146dc62ef37326320f68f4e8ea7d100534432fe3f6be1bb2d41",
+    "bytes": 26031
+  },
+  "origins": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-primary-seven-fSR4CD5C/primary-origins.json",
+    "sha256": "c57b493eee0238af03c82c0cba553e57985057e915c18b11b9b9ef047f4340fc",
+    "bytes": 3678
+  },
+  "ruff": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-primary-seven-fSR4CD5C/ruff.log",
+    "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+    "bytes": 19
+  },
+  "junit": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-primary-seven-fSR4CD5C/primary-cpu.xml",
+    "sha256": "fef9f1d2c13e4c5c33281fb972e5ff4631a33a93ad9788af5d66734feed41408",
+    "bytes": 73692
+  },
+  "cpu_tests": 466,
+  "created": 21,
+  "replaced": 12,
+  "already_equal": 14,
+  "historical_mapping": [
+    "fd9d99fee26ebe1ffe66a259d42f8d58ec5fc095 to 9ef1d47d303b1b324f09c3dd30e3d9f0c0d8cf82 supplies the fault increment",
+    "1b2ba685eed6897a7eb31b34567b7ebd9a3c95f0f5d3823b8f7b20de3065a98a binds the combined lint-clean seven-duty source"
+  ]
+}

@@ -1,0 +1,82 @@
+"""Verify frozen R181 source, selected bytes, component custody and navigation preimages."""
+import argparse
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+from collections import Counter
+from xml.etree import ElementTree
+from packet import chain,digest,exact,mp,path,q,r,read,ref,roots,source,stage,tree,source_dir,w,write
+from decision_input import PRODUCT,validate_decision,verify_primary
+
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("subject_hash");parser.add_argument("manifest_hash");parser.add_argument("contract_hash")
+    args=parser.parse_args()
+    subject=w/"wave35/WIP34-QUALIFICATION-SUBJECT-v1.json"
+    contract=w/"wave35/WIP34-CHECKPOINT-CONTRACT-v1.json"
+    for p,h in [(subject,args.subject_hash),(mp,args.manifest_hash),(contract,args.contract_hash)]:
+        if digest(p)!=h:raise ValueError(f"independent guard pin mismatch: {p}")
+    data=read(subject);m=read(mp);c=read(contract)
+    assert data["checkpoint_id"]==c["checkpoint_id"]=="wave35-wip-34" and [c["interval_start"],c["terminal_round"]]==[181,181]
+    assert data["candidate_tree"]==m["candidate_tree"]==tree(source_dir)==PRODUCT
+    assert data["contract"]["sha256"]==args.contract_hash and data["candidate_manifest"]==ref(mp)
+    for git_args in (["diff-index","--cached","--quiet",PRODUCT,"--"],["diff-files","--quiet"]):
+        subprocess.run(["git","-C",str(source),*git_args],check=True)
+    for group in ("source_files","configs","artifacts"):
+        for name,h in m[group].items():assert digest(source/name)==h,name
+    assert data["execution_subtrees"]=={k:subprocess.check_output(["git","-C",str(source),"rev-parse",PRODUCT+":"+k],text=True).strip() for k in ("src","tests","configs","scripts",".defaults-ratchet")}
+    components=read(stage/"checkpoint-components.json")
+    assert c["required_components"]==data["component_receipts"]==components
+    decision_path=stage/"package-decision.json";assert ref(decision_path)==data["package_decision"]
+    decision=validate_decision(read(decision_path),components)
+    assert data['scope']==decision['scope'] and data['required_next']==decision['required_next'] and data['package_accounting']==decision['package_accounting']
+    actual=verify_primary()
+    assert data["attempt_index"][0]["attempts"][0]["counts"]==actual["counts"]
+    planfile=stage/"WIP34-DRAFT-SELECTION-PLAN-v1.json";plan=read(planfile)
+    for row in plan["inputs"]:
+        f=Path(row["original"]);assert f.stat().st_size==row["bytes"] and digest(f)==row["sha256"],f
+    for h,row in plan["objects"].items():
+        if row["action"]!="copy-new":
+            f=r/row["path"];assert f.stat().st_size==row["bytes"] and digest(f)==h,f
+    for comp in components:
+        row=read(path(comp))
+        for origin in row.get("external_originals",[]):
+            p=Path(origin["producing_path"]);e=origin["retained"];assert digest(p)==e["sha256"] and p.stat().st_size==e["bytes"]
+        for item in row.get("scratch_index_identities",[]):
+            p=Path(item["original"]);assert digest(p)==item["sha256"] and p.stat().st_size==item["bytes"]
+    included={o["producing_path"] for row in components for o in read(path(row)).get("external_originals",[])}
+    def outcomes(xml):
+        found={}
+        for case in ElementTree.parse(xml).iter("testcase"):
+            identity=(case.attrib["classname"],case.attrib["name"])
+            assert identity not in found
+            found[identity]=next((e.tag for e in case if e.tag in ("error","failure","skipped")),"passed")
+        return found
+    suite_results={}
+    broad=source_dir/"broad-attempt-01";standing=source_dir/"standing-cpu"
+    broad_map=None
+    if str(broad/"broad.xml") in included:
+        broad_map=outcomes(broad/"broad.xml");br=read(broad/"broad-reconciliation.json")
+        coverage=read(broad/"coverage.json")["totals"]["percent_covered"]
+        assert br["tree"]==PRODUCT and dict(Counter(broad_map.values()))==br["counts"] and coverage==br["coverage"]["percent_covered"]
+        suite_results["broad"]=dict(counts=br["counts"],coverage=coverage)
+    if str(standing/"result.xml") in included:
+        sm=outcomes(standing/"result.xml");sr=read(standing/"reconciliation.json")
+        assert sr["tree"]==PRODUCT and dict(Counter(sm.values()))==sr["counts"]
+        suite_results["standing"]=dict(counts=sr["counts"])
+        if broad_map is not None:
+            common=broad_map.keys() & sm.keys()
+            assert len(common)==sr["shared_cases"]
+            suite_results["overlap"]=dict(common=len(common),changed=sum(sm[k]!=broad_map[k] for k in common))
+    navdir=stage/"navigation-preimages";navdir.mkdir(exist_ok=True);nav={}
+    for f in [chain,chain.parent.parent/"EVIDENCE-INDEX.md",chain.parent.parent/"STATUS.md"]:
+        p=navdir/f.name
+        if not p.exists():
+            with p.open("xb") as out:out.write(f.read_bytes())
+        assert digest(p)==digest(f);nav[f.name]=digest(p)
+    assert nav[chain.name]==plan['chain']['sha256']
+    write(stage/"root-source-guard.json",dict(candidate=ref(mp),review_subject=ref(subject),contract=ref(contract),decision=ref(decision_path),
+          draft_plan=ref(planfile),verified_inputs=len(plan["inputs"]),primary_counts=actual["counts"],selected_cpu_suites=suite_results,navigation=nav,
+          guarded_at=datetime.now(timezone.utc).isoformat(),scope="R181 frozen product, raw component byte custody, exact primary case inventory and current navigation."))
+if __name__=="__main__":main()

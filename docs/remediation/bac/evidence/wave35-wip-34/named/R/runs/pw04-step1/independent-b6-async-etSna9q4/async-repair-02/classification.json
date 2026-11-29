@@ -1,0 +1,16 @@
+{
+  "tree": "cf88548782abd93ad28b7340d97fc49005ddc6f7",
+  "subject": "65a846fd6f2c7aee405230cace6441d22964720e5344907ee3ebb5dd814de87e",
+  "handoff": "402adea03b1c86a4c1b0379ccc8f387c755096cf033d3e4287f951bf8794715a",
+  "receipt": "a288e08d33a5bbc3d685c6ef6935a95395d4746692a1597e9f9344feba94d998",
+  "outcome": "successful",
+  "custody": "satisfied",
+  "hardware": "satisfied",
+  "reasons": [],
+  "obligations": {
+    "process-custody": "satisfied",
+    "required-cases": "satisfied",
+    "source-freeze": "satisfied",
+    "cuda-async-completion": "satisfied"
+  }
+}

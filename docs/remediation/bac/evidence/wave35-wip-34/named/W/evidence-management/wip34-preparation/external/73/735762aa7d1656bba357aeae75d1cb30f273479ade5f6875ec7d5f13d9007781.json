@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-27T20:59:31.208901Z",
+  "attempt_id": "async-repair-02",
+  "kind": "attempt-start",
+  "retention": "Preserve all observed and refused attempts.",
+  "schema": "bac-hardware-v1",
+  "source_freeze": {
+    "bytes": 846,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/freeze.json",
+    "sha256": "c453ce0e061fd82033a7134256eda7ee20e7a642794aa21d040428af189dd1b2"
+  },
+  "source_witness": {
+    "bytes": 441400,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/output/async-repair-02/source-0001.json",
+    "sha256": "510c799959bb78611c32c276b7cbbfd6f8472ae1572a96fc4e8959ec4d463827"
+  },
+  "spec": {
+    "bytes": 31636,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/capture-async-repair-02/spec.json",
+    "sha256": "f901cba7f0080799fb28be0af9cc7c841495386a5a1002ce45fb567279c1ca55"
+  }
+}

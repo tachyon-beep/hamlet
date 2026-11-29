@@ -1,0 +1,60 @@
+{
+  "schema": "nyx-bac-queue-v1",
+  "host": "nyx",
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "authority": "John, project and Nyx GPU pool owner",
+  "authorization": "Both GPUs are dedicated to BAC. Schedule the runs.",
+  "message_id": "call_b7297718e875438c8e00532a809d32ff",
+  "window_start": "2026-11-29T13:04:07.594121+00:00",
+  "window_end": "2026-11-29T14:04:07.594121+00:00",
+  "physical_uuids": [
+    "GPU-6198007d-505f-920d-088c-957818fc0988",
+    "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece"
+  ],
+  "schedule_mutex": {
+    "path": "/tmp/hamlet-bac-nyx-gpu-schedule.lock",
+    "device": 43,
+    "inode": 16266090
+  },
+  "runner_lease_root": "/home/john/hamlet/runs/nyx-bac-hardware-leases",
+  "concurrency": 1,
+  "duties": [
+    {
+      "obligation": "cuda-injected-failures",
+      "group": "fault-h10-operation-same",
+      "attempt": "fault-fault-h10-operation-same-02",
+      "source_tree": "9ef1d47d303b1b324f09c3dd30e3d9f0c0d8cf82"
+    }
+  ],
+  "dispatch": "Acquire the scheduling mutex for diagnostics and for the full capture/runner interval. Admit exact jobs under the shared runner lease. Record the job-specific UUIDs, interval, and independently verified disposition. Ready duties may advance ahead of waiting duties. Renew the schedule if work extends beyond the window.",
+  "predecessor": {
+    "path": "/home/john/hamlet/runs/pw04-step1/nyx-dedicated-schedule-6cb0hl59/schedule.json",
+    "sha256": "1429d825606361c0fc6804447a5d4c7b7e59bc0b99782ab3d5492e389dc32f02",
+    "bytes": 2853
+  },
+  "issuer": "/root/astra_b6 under continuing John BAC dedication",
+  "observed_devices": [
+    "GPU-6198007d-505f-920d-088c-957818fc0988, NVIDIA GeForce RTX 4060 Ti",
+    "GPU-d5b931ca-445e-0e51-004f-ead3b68d6ece, NVIDIA GeForce RTX 4060 Ti"
+  ],
+  "competing_compute_processes": [],
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "scheduler_lock_pid": 3252140
+}

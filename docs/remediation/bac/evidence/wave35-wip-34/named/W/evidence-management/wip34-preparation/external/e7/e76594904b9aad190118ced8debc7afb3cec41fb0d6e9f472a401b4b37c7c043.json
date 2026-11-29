@@ -1,0 +1,34 @@
+{
+  "case_id": "tools/bac_hardware/owner_cuda_injected_failures.py::test_cuda_injected_failures[h10-per-operation-body]",
+  "child_birth": "125137446",
+  "child_end": {
+    "bytes": 55018,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-body-01/fault-h10-operation-body/process-p-aec1ed811cc06d4ef2c7e98bb9fd4e8ab9ce4d570620119c94b0efe166d53fcd-end.json",
+    "sha256": "58e6e6f8ca1c7a8ca7688837f90ea344704540f64436d8c9726671fd7e2c0852"
+  },
+  "child_exit": 0,
+  "child_pid": 1680540,
+  "child_start": {
+    "bytes": 54738,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-body-01/fault-h10-operation-body/process-p-aec1ed811cc06d4ef2c7e98bb9fd4e8ab9ce4d570620119c94b0efe166d53fcd-start.json",
+    "sha256": "8b7e71457ea0d99d94b3b4a4d158387f21caa6c70317f3956bf8b167d6a6dcd8"
+  },
+  "launch": {
+    "bytes": 6599,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-body-01/fault-h10-operation-body/owner-launch-h10-per-operation-body.json",
+    "sha256": "bef5fc575355725cb4dbe145815c2da014d319dd57079c8ba11a65f4563e3c40"
+  },
+  "observation": {
+    "bytes": 4185,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-body-01/fault-h10-operation-body/fault-h10-per-operation-body-observation.json",
+    "sha256": "c8a69ebc81bf812be685ba1b5a5d047964809b3f06b80be0a612e54a5bf17ba7"
+  },
+  "parent_start": {
+    "bytes": 8192,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-injected-owners-jXY2MFkc/output/fault-fault-h10-operation-body-01/fault-h10-operation-body/process-p-4a4d76314e8b5f3c457188235d8f092bdac6bf809078524fcd891750fcc73fd7-start.json",
+    "sha256": "c9d5829ce5dd4baaecbd10f6298190df4d31e85b7a2568029bbcc96a2d578e35"
+  },
+  "schema": "bac-hardware-cuda-fault-payload-v1",
+  "tag": "h10-per-operation-body",
+  "wait_end_ns": 1251382954348536
+}

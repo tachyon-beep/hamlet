@@ -1,0 +1,173 @@
+{
+  "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "scope": "Standing pytest on CPU",
+  "terminal": "========== 11579 passed, 38 skipped, 16 warnings in 994.12s (0:16:34) ==========",
+  "counts": {
+    "passed": 11579,
+    "skipped": 38
+  },
+  "artifacts": [
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/result.xml",
+      "bytes": 2009218,
+      "sha256": "0ba3d7c2999a5e58e99afc3b68c8342186e7ffa14e8fae3eb3f6c7115b4576d3"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/log",
+      "bytes": 20463,
+      "sha256": "103e023a7fc593d886afe803672845f7b4600b7e9b6f68bb2c3723e9fd6d63cb"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/queued.json",
+      "bytes": 620,
+      "sha256": "c98e170b751b0d79b12bb4f234b3a9e8632180375ae0a244e16e95e754587a9f"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/start.json",
+      "bytes": 1037,
+      "sha256": "951bc86860bb69d38b9e1f5512df5f3e6e19bbbc1f1e4c33650aeaf847298adf"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/end.json",
+      "bytes": 250,
+      "sha256": "bb8424dc8304f99081dc8f897743a634afc56e47e8573d0f6d65f432c86f6f2e"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/verify.py",
+      "bytes": 3738,
+      "sha256": "046e22e8600ebca184c160e853db4492dfe762b623eae1f2340733b44e39bc71"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/broad-attempt-01/broad.xml",
+      "bytes": 2004141,
+      "sha256": "10270ed2d7f0bab55fe2d9147acad1f43c82f769b1db5e623f9a70de48db365c"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/controller.json",
+      "bytes": 667,
+      "sha256": "8a7b55fbd46a1b6f1f9052e46891f6770bcec1e5b35970654487bbd17208836b"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/gw0.json",
+      "bytes": 660,
+      "sha256": "8a2d5b377f83bcfb2317097982f64222aa2a8acff07f7a748dc7a97d2fb799d7"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/gw1.json",
+      "bytes": 660,
+      "sha256": "cb8807b31b3a7d7852ec31b7e009b997e36d20d775160467b15bc9efb8d3b0ad"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/gw2.json",
+      "bytes": 660,
+      "sha256": "308f12075253da888e8fcb3b0ac846712047f31b591a6d16e8a428caaf1f9ec2"
+    },
+    {
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/standing-cpu-02/gw3.json",
+      "bytes": 660,
+      "sha256": "2c990d4ddd97f64d614de09149aec7195cd29293783a69daa27dd309111ad3e9"
+    }
+  ],
+  "shared_cases": 11601,
+  "changed_outcomes": [],
+  "standing_only": [
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_cpu_adam_rng_profile",
+      "case": "test_cpu_adam_public_steps_preserve_global_rng[adaptive]",
+      "outcome": "passed",
+      "message": null
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_cpu_adam_rng_profile",
+      "case": "test_cpu_adam_public_steps_preserve_global_rng[icm]",
+      "outcome": "passed",
+      "message": null
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_cpu_adam_rng_profile",
+      "case": "test_cpu_adam_public_steps_preserve_global_rng[q_factory]",
+      "outcome": "passed",
+      "message": null
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_cpu_adam_rng_profile",
+      "case": "test_cpu_adam_public_steps_preserve_global_rng[rnd]",
+      "outcome": "passed",
+      "message": null
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_cpu_adam_rng_profile",
+      "case": "test_sparse_cpu_adam_refusal_preserves_global_rng",
+      "outcome": "passed",
+      "message": null
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_cpu_adam_rng_profile",
+      "case": "test_stochastic_instance_hook_is_detected_and_removed",
+      "outcome": "passed",
+      "message": null
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_post_poison_serialization",
+      "case": "test_post_poison_serialization_on_ready_device[flat]",
+      "outcome": "skipped",
+      "message": "CUDA not available"
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_post_poison_serialization",
+      "case": "test_post_poison_serialization_on_ready_device[per]",
+      "outcome": "skipped",
+      "message": "CUDA not available"
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_replay_cuda_activation",
+      "case": "test_recurrent_store_completes_exact_devices_and_owns_rows[cpu-source-direct]",
+      "outcome": "skipped",
+      "message": "CUDA not available"
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_replay_cuda_activation",
+      "case": "test_recurrent_store_completes_exact_devices_and_owns_rows[cpu-source-prioritized]",
+      "outcome": "skipped",
+      "message": "CUDA not available"
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_replay_cuda_activation",
+      "case": "test_recurrent_store_completes_exact_devices_and_owns_rows[cpu-source-unconstrained]",
+      "outcome": "skipped",
+      "message": "CUDA not available"
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_replay_cuda_activation",
+      "case": "test_recurrent_store_completes_exact_devices_and_owns_rows[cpu-source-uniform]",
+      "outcome": "skipped",
+      "message": "CUDA not available"
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_replay_cuda_activation",
+      "case": "test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-direct]",
+      "outcome": "skipped",
+      "message": "CUDA not available"
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_replay_cuda_activation",
+      "case": "test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-prioritized]",
+      "outcome": "skipped",
+      "message": "CUDA not available"
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_replay_cuda_activation",
+      "case": "test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-unconstrained]",
+      "outcome": "skipped",
+      "message": "CUDA not available"
+    },
+    {
+      "classname": "tests.test_townlet.regressions.bac.test_replay_cuda_activation",
+      "case": "test_recurrent_store_completes_exact_devices_and_owns_rows[peer-source-uniform]",
+      "outcome": "skipped",
+      "message": "CUDA not available"
+    }
+  ],
+  "broad_only": [],
+  "failures": []
+}

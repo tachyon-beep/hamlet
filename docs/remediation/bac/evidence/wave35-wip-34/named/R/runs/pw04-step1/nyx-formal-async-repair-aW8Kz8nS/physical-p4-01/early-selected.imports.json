@@ -1,0 +1,38 @@
+{
+  "pid": 1614240,
+  "ppid": 1614009,
+  "birth": "125019713",
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/lib/python3.13/site-packages/pytest/__main__.py",
+    "-c",
+    "/dev/null",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "async_fault_capture",
+    "--basetemp=/home/john/hamlet/runs/pw04-step1/nyx-formal-async-repair-aW8Kz8nS/physical-p4-01/temp-early-selected",
+    "-q",
+    "/home/john/hamlet/runs/pw04-step1/nyx-formal-async-repair-aW8Kz8nS/tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-sample-dual]",
+    "/home/john/hamlet/runs/pw04-step1/nyx-formal-async-repair-aW8Kz8nS/tools/bac_hardware/owner_cuda_async_completion.py::test_replay_completion[flat-nested-sample-dual]"
+  ],
+  "imports": {
+    "townlet.training.replay_buffer": [
+      "/home/john/hamlet/runs/pw04-step1/nyx-formal-async-repair-aW8Kz8nS/physical-mutants/early-selected/src/townlet/training/replay_buffer.py",
+      "7c53583fd3f8efc774b8f2032ad00cf1a26e5c1bcac0c75c78e114de4490bbac"
+    ],
+    "townlet.training.replay_contract": [
+      "/home/john/hamlet/runs/pw04-step1/nyx-formal-async-repair-aW8Kz8nS/physical-mutants/early-selected/src/townlet/training/replay_contract.py",
+      "953a058e7254acccf6687860605f2d7fb94c33abdf17d59815a2695988136b65"
+    ],
+    "townlet.exploration.rng_custody": [
+      "/home/john/hamlet/runs/pw04-step1/nyx-formal-async-repair-aW8Kz8nS/physical-mutants/early-selected/src/townlet/exploration/rng_custody.py",
+      "bf94e8ef06f024a1bf986bbbb4d1c0dd01571a2a65ab437c32b877707a5d0396"
+    ],
+    "owner_cuda_async_completion": [
+      "/home/john/hamlet/runs/pw04-step1/nyx-formal-async-repair-aW8Kz8nS/tools/bac_hardware/owner_cuda_async_completion.py",
+      "03ed2a9911a43bcfaec539218c40e7243acf127b48ae7e7410c176b93ee0e33e"
+    ]
+  }
+}

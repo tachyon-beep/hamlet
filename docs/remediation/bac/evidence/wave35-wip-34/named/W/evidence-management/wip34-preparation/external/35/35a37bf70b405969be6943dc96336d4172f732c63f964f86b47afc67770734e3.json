@@ -1,0 +1,24 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-B",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/source/tools/bac_hardware/control_bac_capture.py",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/candidate.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/request.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/capture-async-repair-02",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/controller-async-repair-02",
+    "--authorization",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/admission/async-repair-02/root-launch-authorization.json",
+    "--authorization-sha256",
+    "4f8851581b14872118cb12661d742dae1d1d77c0a85e7bfa846ee84de0e5d7a6"
+  ],
+  "start": "2026-11-27T20:59:25.534741+00:00",
+  "end": "2026-11-27T20:59:29.382473+00:00",
+  "pid": 1613010,
+  "code": 0,
+  "log": {
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/dispatch-async-repair-02/capture.log",
+    "bytes": 224,
+    "sha256": "7914e61f96d4fc8ba5de936eb8e1be53a536773f06f4b45b335c25ba409c7def"
+  }
+}

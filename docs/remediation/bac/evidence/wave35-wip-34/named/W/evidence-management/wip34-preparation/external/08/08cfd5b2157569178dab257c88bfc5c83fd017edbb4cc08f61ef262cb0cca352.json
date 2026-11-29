@@ -1,0 +1,80 @@
+{
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "at": "2026-11-27T20:51:48.504796Z",
+  "attempt_id": "fresh-per-cuda-04",
+  "command": {
+    "bytes": 3228,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/output/fresh-per-cuda-04/per-cuda/command.json",
+    "sha256": "fa8c2352962ba40f0459f987065dc6bda6c206dd0e59fe1643358d0a98f29e43"
+  },
+  "identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1598982,
+    "ppid": 1598946,
+    "start_identity": "124969683"
+  },
+  "inherited_leases": [
+    {
+      "device": 64512,
+      "fd": 3,
+      "inode": 5944878,
+      "lock_name": "b796272a7c3015fb4425d50e0ea7d11d65a344026fcaec4580adda1fcd9a60a1.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 5,
+      "inode": 5907184,
+      "lock_name": "246a6dd93cc85f3b2ecd15d12b9a214d08e44a220220ab49544ff47bff4bb60b.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 12,
+      "inode": 5957150,
+      "lock_name": "3afab3f84605bc63c5994b83bcda01436ea2b2e0d8b9b21c1cf78df3b49dc184.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 14,
+      "inode": 5957151,
+      "lock_name": "74ab03d41a1eefbb3d15b8368128efeb8732ddb1742d31b4ca8e3b9edf34cbf8.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 15,
+      "inode": 5957152,
+      "lock_name": "32a28eb2a70bb92dd60d1a6d57db698c3f7819c1d3be4f93b9e8875884935bff.lock"
+    },
+    {
+      "device": 64512,
+      "fd": 16,
+      "inode": 5957157,
+      "lock_name": "d409023bd27e6db421460309b330afbd6131ee5cbb8e78dbfacf1750800f10b3.lock"
+    }
+  ],
+  "job_id": "per-cuda",
+  "monotonic_ns": 1249696835973155,
+  "schema": "bac-hardware-runner-launch-v1",
+  "spec": {
+    "bytes": 14481,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-per-cuda-04/spec.json",
+    "sha256": "8f0a10975a7dd34abeb3e8d89452ec0e4350d4765b977b50f394fd399443ad96"
+  }
+}

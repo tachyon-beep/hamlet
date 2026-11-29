@@ -1,0 +1,69 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-switch-cross-8DTvn8UR/runtime/bin/hardware-python",
+    "-I",
+    "-B",
+    "-c",
+    "import hashlib, importlib.util, sys\nfrom pathlib import Path\nif len(sys.argv) != 6:\n    raise ValueError(\"exact capture invocation arguments required\")\ncandidate, request, destination, capture_path, protocol_path = map(Path, sys.argv[1:])\nfor path, digest in ((protocol_path, \"6ddac4c9d223560b20e7cee117c4fc4b0c4fe3efdff11114330fdad10d153418\"), (capture_path, \"8c461a4856f24aea6cf9bc3f315d4cd48c33bead84c350bf590d68dc4794ae91\")):\n    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:\n        raise ValueError(\"capture invocation source mismatch\")\nfor name, path in ((\"bac_hardware_protocol_v1\", protocol_path), (\"bac_hardware_capture_invocation\", capture_path)):\n    spec = importlib.util.spec_from_file_location(name, path)\n    if spec is None or spec.loader is None:\n        raise ValueError(\"capture invocation module unavailable\")\n    module = importlib.util.module_from_spec(spec)\n    sys.modules[name] = module\n    spec.loader.exec_module(module)\nresult = sys.modules[\"bac_hardware_capture_invocation\"].capture(candidate, request, destination)\nif type(result) is not dict or result.get(\"disposition\") != \"admitted\":\n    raise SystemExit(1)\n",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-core-cuda1-03/candidate.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-core-cuda1-03/request.json",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-core-cuda1-03",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware/capture_bac_hardware_v1.py",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware/bac_hardware_protocol_v1.py"
+  ],
+  "capture_directory": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-core-cuda1-03",
+  "capture_identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1617789,
+    "ppid": 1617785,
+    "start_identity": "125031166"
+  },
+  "capture_tool": {
+    "bytes": 75065,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware/capture_bac_hardware_v1.py",
+    "sha256": "8c461a4856f24aea6cf9bc3f315d4cd48c33bead84c350bf590d68dc4794ae91"
+  },
+  "controller_identity": {
+    "boot_id": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+    "host": "nyx",
+    "pid": 1617785,
+    "ppid": 1617651,
+    "start_identity": "125031136"
+  },
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source/tools/bac_hardware",
+  "evidence": [
+    {
+      "bytes": 2604,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/controller-fresh-core-cuda1-03/launch.json",
+      "sha256": "71a0409576183b8d4dc1616dba9819bd3d33d3730f3dda52dcb1648f2ffcd910"
+    },
+    {
+      "bytes": 568,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/controller-fresh-core-cuda1-03/wait.json",
+      "sha256": "94306e47ed588123d4938c1ce69a7e25aa8de7538f8c3f83942c6c789364680e"
+    },
+    {
+      "bytes": 284,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/controller-fresh-core-cuda1-03/terminal.json",
+      "sha256": "e4e704bc60028cb46d18bcc12340b1d9b1f12946a6079dbe3c08149d44b5a209"
+    }
+  ],
+  "exit_code": 0,
+  "identity_observed_at": "2026-11-27T21:02:03.331629Z",
+  "launched_at": "2026-11-27T21:02:03.331041Z",
+  "request": {
+    "bytes": 14780,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/admission/fresh-core-cuda1-03/request.json",
+    "sha256": "36865734900dd875cd74af4e29edb052581f641ed339012a6999333ff77ed8f6"
+  },
+  "schema": "bac-root-p1-producer-wait-v1",
+  "terminal": {
+    "bytes": 581,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/capture-fresh-core-cuda1-03/result.json",
+    "sha256": "caabad5425d42e12bc51b2088df40bcaa3877d6cf61db9b97480078b666cbd7c"
+  },
+  "terminal_observed_at": "2026-11-27T21:02:06.270750Z",
+  "wait_method": "direct-child-wait",
+  "wait_observed_at": "2026-11-27T21:02:06.179626Z"
+}
