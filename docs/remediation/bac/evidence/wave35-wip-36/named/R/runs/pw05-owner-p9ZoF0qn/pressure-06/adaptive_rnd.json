@@ -1,0 +1,20 @@
+{
+  "other_world_pressure": {
+    "imported_tail": 4,
+    "dropped": 0,
+    "mandatory": 0,
+    "admitted": 4,
+    "consumed": 8,
+    "actual_adam_batches": 4,
+    "losses": [
+      0.26919621229171753,
+      0.07144728302955627,
+      0.04863453283905983,
+      0.20961597561836243
+    ]
+  },
+  "world1_updates": 4,
+  "world1_parameter_l1_change": 16.401040555909276,
+  "world1_moment_l1": 3.4615489169955254,
+  "paired_public_events": 9
+}

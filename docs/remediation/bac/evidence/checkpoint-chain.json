@@ -2391,13 +2391,53 @@
         "sha256": "d349a9a303eb7ba1ec147bf89742d7c4143c677999e7809646675507b31d8b19"
       },
       "publication": "Local evidence record. Remote status recorded separately."
+    },
+    {
+      "id": "wave35-wip-36",
+      "manifest": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-36.json",
+        "bytes": 371822,
+        "sha256": "33728240a01b0865dd1f047137c889680dd50105d47f4a226b2cd2546f856ce8"
+      },
+      "previous_record": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-35.json",
+        "sha256": "61f15b7acb789f8e01ed1adf8b379fd2a1f1f30ad7b1ad9807804f4088f79e56"
+      },
+      "previous_catalog_entry": "wave35-wip-35",
+      "identity": {
+        "evidence_base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+        "evidence_candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+        "execution_subtrees": {
+          ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+          "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+          "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+          "src": "83a8f98a2310b3f25a18b9261d084b95bdd00200",
+          "tests": "d3ae18da124c5097ba48a38a364d614fcd823525"
+        }
+      },
+      "status": "PW05 QUALIFY. WIP36 evidence publication.",
+      "packet": "The owner passed 84 focused cases. All 11 cases selected by the three PW05 acceptance nodes passed. The independent reviewer recorded 221 passes and seven conditional skips, two additional custody probes, and the expected failure under a deliberate RND state leak. These selections overlap. Whole-bank restoration after arbitrary independent native FIFO injection remains outside this ruling.",
+      "round": 183,
+      "receipt_pointer": "#/receipt",
+      "package_accounting": {
+        "qualified": 31,
+        "remaining": 35,
+        "total": 66
+      },
+      "qualified_progress": "31 qualified / 35 remaining / 66 original packages",
+      "selection_plan": {
+        "path": "docs/remediation/bac/evidence/wave35-wip-36/selection-plan.json",
+        "bytes": 371765,
+        "sha256": "814e3031c87ba1fdf91b2608981aa47aaec4e1e2b6dafbd7cf63fab550938187"
+      },
+      "publication": "Local evidence record. Remote status recorded separately."
     }
   ],
   "latest_verified_remote_publication_at_assembly": "wave35-wip-28",
   "current_checkpoint": {
-    "path": "docs/remediation/bac/evidence/wave35-wip-35.json",
-    "bytes": 330775,
-    "sha256": "61f15b7acb789f8e01ed1adf8b379fd2a1f1f30ad7b1ad9807804f4088f79e56",
+    "path": "docs/remediation/bac/evidence/wave35-wip-36.json",
+    "bytes": 371822,
+    "sha256": "33728240a01b0865dd1f047137c889680dd50105d47f4a226b2cd2546f856ce8",
     "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
     "publication": "Local evidence record. Remote status recorded separately."
   },

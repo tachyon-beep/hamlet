@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="4" time="2.859" timestamp="2026-11-30T00:42:27.932659+11:00" hostname="nyx"><testcase classname="" name="test_installed_other_world_full_fifo[rnd]" time="1.734"><failure message="assert (0 &gt;= 1 or 0 == 1)&#10; +  where 0 = PredictorServiceReceipt(admitted_rows=4, consumed_rows=8, dropped_rows=0, pending_rows=0, optimizer_updates=4, last_loss=0.043617043644189835, paced_optimizer_updates=4, overflow_optimizer_updates=0).dropped_rows">harness_factory = &lt;function harness_factory.&lt;locals&gt;.make at 0x7011f41ef420&gt;
+family = 'rnd'
+
+    @pytest.mark.parametrize("family", bank.TRAINABLE)
+    def test_installed_other_world_full_fifo(harness_factory, family):
+        left, right = harness_factory(family), harness_factory(family)
+        for tick in range(1,5):
+            for h in (left,right):
+                bank._step(h.bank,h.accepted,bank._context(tick,(True,True),3,0.0))
+        def fill_and_overflow(provider, streams):
+            tail = native._rows(4,30)
+            state=provider.checkpoint_state()
+            inner=native._inner(state)
+            service=native._service_state(state)
+            if family=="icm":
+                inner["pending"]=[dict(predecessor=row.clone(), action=i%2, successor=(row+0.25).clone()) for i,row in enumerate(tail)]
+                counters=inner["counters"]
+            else:
+                service["pending_observations"]=tail.clone()
+                counters=service
+            counters["admitted_rows"]=counters["consumed_rows"]+counters["dropped_rows"]+len(tail)
+            service["service_position"]=counters["admitted_rows"]
+            provider.validate_state(state)
+            provider.load_state(state)
+            native._equal(provider.checkpoint_state(),state)
+            before = native._native(provider)
+            receipt, batches = native._traced(provider, native._rows(1 if family=="icm" else 4, 81))
+            native._conserved(provider)
+            native._learned(before, native._native(provider))
+            assert len(tail) == 4 and receipt.admitted_rows == (1 if family=="icm" else 4)
+            mandatory=receipt.mandatory_service_updates if family=="icm" else receipt.overflow_optimizer_updates
+            assert receipt.dropped_rows &gt;= 1 or mandatory == 1
+            assert batches and any(row["loss"] &gt; 0 for row in batches)
+            return dict(imported_tail=len(tail), dropped=receipt.dropped_rows, mandatory=mandatory,
+                        actual_adam_batches=len(batches), losses=[row["loss"] for row in batches])
+        initial=left.bank.snapshot_world(world_id="world1")
+&gt;       pressure=left.bank._owners["world0"].call(fill_and_overflow,lineage=None)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/pw05-owner-p9ZoF0qn/test_owner_pressure.py:52: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/exploration/world_curiosity_state.py:1028: in call
+    return _owned(operation(self._backend, sources))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+provider = &lt;townlet.exploration.rnd.RNDExploration object at 0x7011f3b61d10&gt;
+streams = WorldRandomSources(python=&lt;townlet.exploration.world_curiosity_state.PythonRandomSource object at 0x7011f4233480&gt;, numpy=Generator(PCG64) at 0x7011F397A880)
+
+    def fill_and_overflow(provider, streams):
+        tail = native._rows(4,30)
+        state=provider.checkpoint_state()
+        inner=native._inner(state)
+        service=native._service_state(state)
+        if family=="icm":
+            inner["pending"]=[dict(predecessor=row.clone(), action=i%2, successor=(row+0.25).clone()) for i,row in enumerate(tail)]
+            counters=inner["counters"]
+        else:
+            service["pending_observations"]=tail.clone()
+            counters=service
+        counters["admitted_rows"]=counters["consumed_rows"]+counters["dropped_rows"]+len(tail)
+        service["service_position"]=counters["admitted_rows"]
+        provider.validate_state(state)
+        provider.load_state(state)
+        native._equal(provider.checkpoint_state(),state)
+        before = native._native(provider)
+        receipt, batches = native._traced(provider, native._rows(1 if family=="icm" else 4, 81))
+        native._conserved(provider)
+        native._learned(before, native._native(provider))
+        assert len(tail) == 4 and receipt.admitted_rows == (1 if family=="icm" else 4)
+        mandatory=receipt.mandatory_service_updates if family=="icm" else receipt.overflow_optimizer_updates
+&gt;       assert receipt.dropped_rows &gt;= 1 or mandatory == 1
+E       assert (0 &gt;= 1 or 0 == 1)
+E        +  where 0 = PredictorServiceReceipt(admitted_rows=4, consumed_rows=8, dropped_rows=0, pending_rows=0, optimizer_updates=4, last_loss=0.043617043644189835, paced_optimizer_updates=4, overflow_optimizer_updates=0).dropped_rows
+
+/home/john/hamlet/runs/pw05-owner-p9ZoF0qn/test_owner_pressure.py:47: AssertionError</failure></testcase><testcase classname="" name="test_installed_other_world_full_fifo[adaptive_rnd]" time="0.150"><failure message="assert (0 &gt;= 1 or 0 == 1)&#10; +  where 0 = PredictorServiceReceipt(admitted_rows=4, consumed_rows=8, dropped_rows=0, pending_rows=0, optimizer_updates=4, last_loss=0.20961597561836243, paced_optimizer_updates=4, overflow_optimizer_updates=0).dropped_rows">harness_factory = &lt;function harness_factory.&lt;locals&gt;.make at 0x7011e8721260&gt;
+family = 'adaptive_rnd'
+
+    @pytest.mark.parametrize("family", bank.TRAINABLE)
+    def test_installed_other_world_full_fifo(harness_factory, family):
+        left, right = harness_factory(family), harness_factory(family)
+        for tick in range(1,5):
+            for h in (left,right):
+                bank._step(h.bank,h.accepted,bank._context(tick,(True,True),3,0.0))
+        def fill_and_overflow(provider, streams):
+            tail = native._rows(4,30)
+            state=provider.checkpoint_state()
+            inner=native._inner(state)
+            service=native._service_state(state)
+            if family=="icm":
+                inner["pending"]=[dict(predecessor=row.clone(), action=i%2, successor=(row+0.25).clone()) for i,row in enumerate(tail)]
+                counters=inner["counters"]
+            else:
+                service["pending_observations"]=tail.clone()
+                counters=service
+            counters["admitted_rows"]=counters["consumed_rows"]+counters["dropped_rows"]+len(tail)
+            service["service_position"]=counters["admitted_rows"]
+            provider.validate_state(state)
+            provider.load_state(state)
+            native._equal(provider.checkpoint_state(),state)
+            before = native._native(provider)
+            receipt, batches = native._traced(provider, native._rows(1 if family=="icm" else 4, 81))
+            native._conserved(provider)
+            native._learned(before, native._native(provider))
+            assert len(tail) == 4 and receipt.admitted_rows == (1 if family=="icm" else 4)
+            mandatory=receipt.mandatory_service_updates if family=="icm" else receipt.overflow_optimizer_updates
+            assert receipt.dropped_rows &gt;= 1 or mandatory == 1
+            assert batches and any(row["loss"] &gt; 0 for row in batches)
+            return dict(imported_tail=len(tail), dropped=receipt.dropped_rows, mandatory=mandatory,
+                        actual_adam_batches=len(batches), losses=[row["loss"] for row in batches])
+        initial=left.bank.snapshot_world(world_id="world1")
+&gt;       pressure=left.bank._owners["world0"].call(fill_and_overflow,lineage=None)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/pw05-owner-p9ZoF0qn/test_owner_pressure.py:52: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/exploration/world_curiosity_state.py:1028: in call
+    return _owned(operation(self._backend, sources))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+provider = &lt;townlet.exploration.adaptive_intrinsic.AdaptiveIntrinsicExploration object at 0x7011f3796850&gt;
+streams = WorldRandomSources(python=&lt;townlet.exploration.world_curiosity_state.PythonRandomSource object at 0x7011e87bfbb0&gt;, numpy=Generator(PCG64) at 0x7011E87A4660)
+
+    def fill_and_overflow(provider, streams):
+        tail = native._rows(4,30)
+        state=provider.checkpoint_state()
+        inner=native._inner(state)
+        service=native._service_state(state)
+        if family=="icm":
+            inner["pending"]=[dict(predecessor=row.clone(), action=i%2, successor=(row+0.25).clone()) for i,row in enumerate(tail)]
+            counters=inner["counters"]
+        else:
+            service["pending_observations"]=tail.clone()
+            counters=service
+        counters["admitted_rows"]=counters["consumed_rows"]+counters["dropped_rows"]+len(tail)
+        service["service_position"]=counters["admitted_rows"]
+        provider.validate_state(state)
+        provider.load_state(state)
+        native._equal(provider.checkpoint_state(),state)
+        before = native._native(provider)
+        receipt, batches = native._traced(provider, native._rows(1 if family=="icm" else 4, 81))
+        native._conserved(provider)
+        native._learned(before, native._native(provider))
+        assert len(tail) == 4 and receipt.admitted_rows == (1 if family=="icm" else 4)
+        mandatory=receipt.mandatory_service_updates if family=="icm" else receipt.overflow_optimizer_updates
+&gt;       assert receipt.dropped_rows &gt;= 1 or mandatory == 1
+E       assert (0 &gt;= 1 or 0 == 1)
+E        +  where 0 = PredictorServiceReceipt(admitted_rows=4, consumed_rows=8, dropped_rows=0, pending_rows=0, optimizer_updates=4, last_loss=0.20961597561836243, paced_optimizer_updates=4, overflow_optimizer_updates=0).dropped_rows
+
+/home/john/hamlet/runs/pw05-owner-p9ZoF0qn/test_owner_pressure.py:47: AssertionError</failure></testcase><testcase classname="" name="test_installed_other_world_full_fifo[icm]" time="0.320" /><testcase classname="" name="test_actual_count_lru_eviction_is_local" time="0.362" /></testsuite></testsuites>

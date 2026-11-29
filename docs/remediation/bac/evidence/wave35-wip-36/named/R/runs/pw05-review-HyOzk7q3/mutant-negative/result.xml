@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="1.841" timestamp="2026-11-30T00:45:06.349503+11:00" hostname="nyx"><testcase classname="tests.test_townlet.regressions.bac.test_pw_private_bank" name="test_world1_updates_match_when_world0_activity_changes[rnd]" time="1.789"><failure message="assert False&#10; +  where False = &lt;built-in method equal of type object at 0x740b2c945000&gt;(tensor(3.4886), tensor(2.4886))&#10; +    where &lt;built-in method equal of type object at 0x740b2c945000&gt; = torch.equal">harness_factory = &lt;function harness_factory.&lt;locals&gt;.make at 0x740af49d74c0&gt;
+family = 'rnd'
+
+    @pytest.mark.parametrize("family", FAMILIES)
+    def test_world1_updates_match_when_world0_activity_changes(harness_factory: Any, family: str) -&gt; None:
+        first, second = harness_factory(family), harness_factory(family)
+        before = _native(first.bank.snapshot_world(world_id="world1"))
+        for tick in range(1, 10):
+            _, left, _ = _step(first.bank, first.accepted, _context(tick, (True, True), 3, 100.0))
+            _, right, _ = _step(second.bank, second.accepted, _context(tick, (False, True), 3, -100.0))
+&gt;           _equal(left.raw[1], right.raw[1])
+
+tests/test_townlet/regressions/bac/test_pw_private_bank.py:269: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+left = tensor(3.4886), right = tensor(2.4886)
+
+    def _equal(left: Any, right: Any) -&gt; None:
+        """Exact values including gradients/RNG/native trees, never approximate loss."""
+        assert type(left) is type(right)
+        if isinstance(left, torch.Tensor):
+            assert (left.shape, left.dtype, left.device) == (right.shape, right.dtype, right.device)
+&gt;           assert torch.equal(left, right)
+E           assert False
+E            +  where False = &lt;built-in method equal of type object at 0x740b2c945000&gt;(tensor(3.4886), tensor(2.4886))
+E            +    where &lt;built-in method equal of type object at 0x740b2c945000&gt; = torch.equal
+
+tests/test_townlet/regressions/bac/test_pw_private_bank.py:53: AssertionError</failure></testcase></testsuite></testsuites>

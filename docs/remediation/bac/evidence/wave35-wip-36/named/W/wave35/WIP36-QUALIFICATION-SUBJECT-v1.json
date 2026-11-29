@@ -1,0 +1,3910 @@
+{
+  "attempt_index": [
+    {
+      "attempts": [
+        {
+          "actual_worker_count": 0,
+          "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+          "candidate_manifest": {
+            "bytes": 236221,
+            "path": "wave35/r183-candidate.json",
+            "root": "W",
+            "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+          },
+          "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+          "command": [
+            "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+            "-m",
+            "pytest",
+            "-o",
+            "addopts=",
+            "-p",
+            "no:cacheprovider",
+            "-p",
+            "no:benchmark",
+            "-p",
+            "identity_probe",
+            "-q",
+            "--basetemp=/home/john/hamlet/runs/pw05-checkpoint-OnvlNHjX/pytest-tmp",
+            "--junitxml=/home/john/hamlet/runs/pw05-checkpoint-OnvlNHjX/qualification/wave35-r183-pw05-acceptance-attempt-1/junit.xml",
+            "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_private_models_moments_and_queues_do_not_alias",
+            "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_world1_updates_match_when_world0_activity_changes",
+            "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_shared_mode_retains_coupled_control"
+          ],
+          "counts": {
+            "error": 0,
+            "failure": 0,
+            "passed": 11,
+            "skipped": 0
+          },
+          "descendants": [
+            {
+              "bytes": 1555,
+              "path": "wave35-r183-pw05-acceptance-attempt-1/controller.json",
+              "sha256": "1238f80aa50df8163621b07aa878e1bcf64a0c63e6092b3fbd2101616ec97a96",
+              "type": "file"
+            },
+            {
+              "bytes": 2361,
+              "path": "wave35-r183-pw05-acceptance-attempt-1/import-thread.json",
+              "sha256": "e2337825fadb234d5601f6f6b335963ed005639ee578c3f3dec3198d773c35b6",
+              "type": "file"
+            },
+            {
+              "bytes": 2002,
+              "path": "wave35-r183-pw05-acceptance-attempt-1/junit.xml",
+              "sha256": "eb1b4a20f8470ade7d28b2f9d6f5a99870df96aacc90792834a61ec1ff05d970",
+              "type": "file"
+            },
+            {
+              "bytes": 233,
+              "path": "wave35-r183-pw05-acceptance-attempt-1/pytest.log",
+              "sha256": "b2888c89572f499cdb022d84dcb9e66ca4816c7201423eb9254d8ceaff2c05af",
+              "type": "file"
+            },
+            {
+              "bytes": 1476,
+              "path": "wave35-r183-pw05-acceptance-attempt-1/result.json",
+              "sha256": "05def290527cb2c123eb9bb357d7722a43f0c8ae6823fa53979b0d4838ae7af6",
+              "type": "file"
+            },
+            {
+              "bytes": 1765,
+              "path": "wave35-r183-pw05-acceptance-attempt-1/verifier.json",
+              "sha256": "763c2ad23c4fa816c72e930ccd178c4404de6979b3ae081cb705fcf9a0824761",
+              "type": "file"
+            }
+          ],
+          "duration_seconds": 6.320067783119157,
+          "ended_at": "2026-11-29T13:39:19.200536+00:00",
+          "environment": {
+            "CUDA_VISIBLE_DEVICES": "",
+            "MKL_NUM_THREADS": "1",
+            "OMP_NUM_THREADS": "1",
+            "OPENBLAS_NUM_THREADS": "1",
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONPATH": "/home/john/hamlet/runs/pw05-checkpoint-OnvlNHjX:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src",
+            "R183_CAPTURE": "/home/john/hamlet/runs/pw05-checkpoint-OnvlNHjX/qualification/wave35-r183-pw05-acceptance-attempt-1",
+            "R183_TREE": "ef600b62238ce006a53889f62e45d8cb1a45b955"
+          },
+          "execution_subtrees": {
+            ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+            "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+            "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+            "src": "83a8f98a2310b3f25a18b9261d084b95bdd00200",
+            "tests": "d3ae18da124c5097ba48a38a364d614fcd823525"
+          },
+          "exit_code": 0,
+          "hardware": {
+            "devices_hidden": true,
+            "host": "nyx",
+            "scope": "CPU only, no xdist"
+          },
+          "id": "attempt-1",
+          "log_paths": [
+            {
+              "bytes": 233,
+              "path": "wave35-r183-pw05-acceptance-attempt-1/pytest.log",
+              "root": "Q",
+              "sha256": "b2888c89572f499cdb022d84dcb9e66ca4816c7201423eb9254d8ceaff2c05af"
+            },
+            {
+              "bytes": 2002,
+              "path": "wave35-r183-pw05-acceptance-attempt-1/junit.xml",
+              "root": "Q",
+              "sha256": "eb1b4a20f8470ade7d28b2f9d6f5a99870df96aacc90792834a61ec1ff05d970"
+            }
+          ],
+          "path": "wave35-r183-pw05-acceptance-attempt-1",
+          "process_custody": [
+            {
+              "bytes": 1555,
+              "path": "wave35-r183-pw05-acceptance-attempt-1/controller.json",
+              "role": "controller",
+              "root": "Q",
+              "sha256": "1238f80aa50df8163621b07aa878e1bcf64a0c63e6092b3fbd2101616ec97a96"
+            },
+            {
+              "bytes": 2361,
+              "path": "wave35-r183-pw05-acceptance-attempt-1/import-thread.json",
+              "role": "import_thread_debug",
+              "root": "Q",
+              "sha256": "e2337825fadb234d5601f6f6b335963ed005639ee578c3f3dec3198d773c35b6"
+            }
+          ],
+          "process_topology": "single_process",
+          "record": {
+            "bytes": 1476,
+            "path": "wave35-r183-pw05-acceptance-attempt-1/result.json",
+            "root": "Q",
+            "sha256": "05def290527cb2c123eb9bb357d7722a43f0c8ae6823fa53979b0d4838ae7af6"
+          },
+          "record_id": "pw05-three-required-selectors",
+          "result": {
+            "bytes": 1476,
+            "path": "wave35-r183-pw05-acceptance-attempt-1/result.json",
+            "root": "Q",
+            "sha256": "05def290527cb2c123eb9bb357d7722a43f0c8ae6823fa53979b0d4838ae7af6"
+          },
+          "round": 183,
+          "started_at": "2026-11-29T13:39:12.880457+00:00",
+          "status": "PASSED",
+          "verifier": {
+            "bytes": 1765,
+            "path": "wave35-r183-pw05-acceptance-attempt-1/verifier.json",
+            "root": "Q",
+            "sha256": "763c2ad23c4fa816c72e930ccd178c4404de6979b3ae081cb705fcf9a0824761"
+          }
+        }
+      ],
+      "check": "pw05-three-required-selectors",
+      "check_kind": "runtime",
+      "qualifying": true,
+      "required_dependencies": [
+        {
+          "bytes": 5453,
+          "path": "runs/pw05-checkpoint-OnvlNHjX/run.py",
+          "root": "R",
+          "sha256": "6d3394b54062b2166c0361eb0dc3ba9a521002b11ea4ce446798785ffd899add"
+        },
+        {
+          "bytes": 1183,
+          "path": "runs/pw05-checkpoint-OnvlNHjX/identity_probe.py",
+          "root": "R",
+          "sha256": "8b8cb5b148e61162dbdd382f636b87b697a8fe5598e6ecab775b78a88e9fc280"
+        },
+        {
+          "bytes": 1082,
+          "path": "runs/pw05-checkpoint-OnvlNHjX/settings.py",
+          "root": "R",
+          "sha256": "7712a70d154d7c29580fe6a3bd349182b5fe2c1ff44fbbb312c4b660b5a5983b"
+        }
+      ],
+      "scope": "Three original PW05 selectors across 11 executed CPU parameter cases",
+      "status": "PASSED",
+      "terminal_attempt": "attempt-1"
+    }
+  ],
+  "base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "candidate_manifest": {
+    "bytes": 236221,
+    "path": "wave35/r183-candidate.json",
+    "root": "W",
+    "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+  },
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "checkpoint_id": "wave35-wip-36",
+  "component_receipts": [
+    {
+      "bytes": 18416,
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "path": "evidence-management/authenticated-gates.json",
+      "root": "W",
+      "scope": "Broad, standing and six static guard results on the identical ef600 product, originally published WIP34 and retained in WIP35.",
+      "sha256": "d577873310b5cdab29fde40765747a319b6db57b45fec8b74940632a2cda036d"
+    },
+    {
+      "bytes": 31338,
+      "candidate_tree": "44bd9dc4d48786f8e982e863af397cba366ca635",
+      "path": "evidence-management/historical-r0.json",
+      "root": "W",
+      "scope": "Historical PW05 R0 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "d45f0787eb7d65e88754af37f8eb8dca31f0f254a02552fd63dc6b7ae33d93f0"
+    },
+    {
+      "bytes": 37830,
+      "candidate_tree": "b8ae552954aff5a094a8eae019fd788bf70eaa61",
+      "path": "evidence-management/historical-r1.json",
+      "root": "W",
+      "scope": "Historical PW05 R1 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "1d44cff92d4f27eee9873dcd64e93788572b0515fe827d97a8a40812c0e82187"
+    },
+    {
+      "bytes": 3968,
+      "candidate_tree": "fee0eac4e8e3944296fa4e22a8ad9f4a8f17f684",
+      "path": "evidence-management/historical-r2.json",
+      "root": "W",
+      "scope": "Historical PW05 R2 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "acd4ddc4871a5eb1fc1ce5b4a0a9f64c99643cb448c8716b6a24f21d5b057b96"
+    },
+    {
+      "bytes": 8615,
+      "candidate_tree": "00f65f75a79bab1fe5577f0b8337db12c287c7dd",
+      "path": "evidence-management/historical-r3.json",
+      "root": "W",
+      "scope": "Historical PW05 R3 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "52353b45d0dcaccb234feafb20187505dbf39909e725d9407bbff6051ed319ec"
+    },
+    {
+      "bytes": 1951,
+      "candidate_tree": "7e6c15f3a171c94d538b9284a3e7474948657017",
+      "path": "evidence-management/historical-r4.json",
+      "root": "W",
+      "scope": "Historical PW05 R4 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "b23afa2e48e4250a0aed6f19c41c8dff775b5b166819976ddde21b620139605e"
+    },
+    {
+      "bytes": 25820,
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "path": "evidence-management/owner.json",
+      "root": "W",
+      "scope": "PW05 producer, real-trajectory negative controls and actual consumer runs. Each attempt retains its observed outcome.",
+      "sha256": "732be995fa5960f936bc6ba7d7fb3f2c8234c359c5e4c36a2353f6dd9668b3a9"
+    },
+    {
+      "bytes": 5841,
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "path": "evidence-management/application-review.json",
+      "root": "W",
+      "scope": "Independent application ruling on PW05, with observed defects, repairs or limitations as reported.",
+      "sha256": "90ab45816b2d63a488aceedd7537d5449e5abec0345193fe4a0482be1fee86a0"
+    }
+  ],
+  "contract": {
+    "bytes": 17012,
+    "path": "wave35/WIP36-CHECKPOINT-CONTRACT-v1.json",
+    "root": "W",
+    "sha256": "9e2faba6fa3e9fe1c5333cdac6fdb442de5c3793368bf41f94fb68ac2930a534"
+  },
+  "dependencies": [
+    {
+      "bytes": 5453,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/run.py",
+      "required_by": [
+        "pw05-three-required-selectors"
+      ],
+      "role": "R183 test selection and process identity",
+      "root": "R",
+      "sha256": "6d3394b54062b2166c0361eb0dc3ba9a521002b11ea4ce446798785ffd899add"
+    },
+    {
+      "bytes": 1183,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/identity_probe.py",
+      "required_by": [
+        "pw05-three-required-selectors"
+      ],
+      "role": "R183 test selection and process identity",
+      "root": "R",
+      "sha256": "8b8cb5b148e61162dbdd382f636b87b697a8fe5598e6ecab775b78a88e9fc280"
+    },
+    {
+      "bytes": 1082,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/settings.py",
+      "required_by": [
+        "pw05-three-required-selectors"
+      ],
+      "role": "R183 test selection and process identity",
+      "root": "R",
+      "sha256": "7712a70d154d7c29580fe6a3bd349182b5fe2c1ff44fbbb312c4b660b5a5983b"
+    }
+  ],
+  "documents": [
+    {
+      "bytes": 61,
+      "path": "docs/remediation/bac/evidence/wave09/documentation-guards/expression-doc.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "67392c0159789f0e64e7422db75ae98c3d2ba12578f4628823c9fa575fb58cdf"
+    },
+    {
+      "bytes": 19,
+      "path": "docs/remediation/bac/evidence/wave09/documentation-guards/ruff.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "bytes": 1230,
+      "path": "docs/remediation/bac/evidence/wave35-wip-29/named/R/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/broad-process-probe/pw04_process_probe.py.txt",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "bc579d7d8c2c1c95338844db512526177346f18ca98dfd9e99d68a8ad2499bf0"
+    },
+    {
+      "bytes": 958,
+      "path": "docs/remediation/bac/evidence/wave35-wip-29/named/R/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/ci-static/defaults.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "79a5d1f96645c3eb206ef709397216496ac013abdf5b09ff32d84814ab18f5f6"
+    },
+    {
+      "bytes": 1380,
+      "path": "docs/remediation/bac/evidence/wave35-wip-29/named/R/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/standing-cpu/check-source.py.txt",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b5ed5efdd69d2a1c7a7ce4b1ade67ff82213cc346087c493c6cab1a8f179d7d2"
+    },
+    {
+      "bytes": 843,
+      "path": "docs/remediation/bac/evidence/wave35-wip-31/named/R/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/ci-static/mypy.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "21e9113aecfb7d9ea06e569dc3ee8c6e9fb523c724fbb0a2ec6642ef32737605"
+    },
+    {
+      "bytes": 236221,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/historical-candidates/wave35-r180-candidate.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+    },
+    {
+      "bytes": 3738,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/04/046e22e8600ebca184c160e853db4492dfe762b623eae1f2340733b44e39bc71.py.txt",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "046e22e8600ebca184c160e853db4492dfe762b623eae1f2340733b44e39bc71"
+    },
+    {
+      "bytes": 793,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/25/25ba345ce151c08753fde4c18a7a9024b6d45f4344fb5e45aa0b9eeeeea0de55.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "25ba345ce151c08753fde4c18a7a9024b6d45f4344fb5e45aa0b9eeeeea0de55"
+    },
+    {
+      "bytes": 41,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/3a/3ac66a8fde68f5c58702477d65d9ed212236ad3697bccdb4581eb3502432f41f.bin",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3ac66a8fde68f5c58702477d65d9ed212236ad3697bccdb4581eb3502432f41f"
+    },
+    {
+      "bytes": 1564,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/3e/3e5abffe0e004ed14f756265c9db255b362fef19bbe2af04d9ff07331095c9c0.py.txt",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3e5abffe0e004ed14f756265c9db255b362fef19bbe2af04d9ff07331095c9c0"
+    },
+    {
+      "bytes": 47,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/40/401001d4c941878fc1b11db893e3b12f34ee69cb5a7c943232c881a28a46e1ea.tsv",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "401001d4c941878fc1b11db893e3b12f34ee69cb5a7c943232c881a28a46e1ea"
+    },
+    {
+      "bytes": 3006,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/4b/4b7be1740fbf94c2f1eabeb32d9976a2580a95bd6a28cf2e3f325f8603562e09.py.txt",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "4b7be1740fbf94c2f1eabeb32d9976a2580a95bd6a28cf2e3f325f8603562e09"
+    },
+    {
+      "bytes": 1329,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/6b/6b5d4f8fc40af74e2cb10ba8526891c71720488748dd301111f17744af24252a.py.txt",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "6b5d4f8fc40af74e2cb10ba8526891c71720488748dd301111f17744af24252a"
+    },
+    {
+      "bytes": 58,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/6b/6bb2960c7e9d95cfaab42bb9a8b7adda55423792b20219a52ef22a799438d82f.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "6bb2960c7e9d95cfaab42bb9a8b7adda55423792b20219a52ef22a799438d82f"
+    },
+    {
+      "bytes": 708,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/79/7989556f1d5ae397e356cb0ecf773669cf5b73fe92bc8ad2bfb37b5baad46e38.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7989556f1d5ae397e356cb0ecf773669cf5b73fe92bc8ad2bfb37b5baad46e38"
+    },
+    {
+      "bytes": 1395,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/86/86ce4389f88d118fc8879acecc9d4808cbf92ec065c18fa782d4dbb65578888e.py.txt",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "86ce4389f88d118fc8879acecc9d4808cbf92ec065c18fa782d4dbb65578888e"
+    },
+    {
+      "bytes": 699,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/86/86e7fe072bb32099d9e7f3c391a379e7b8f0a57e18505cfd3a9e983a560c7f53.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "86e7fe072bb32099d9e7f3c391a379e7b8f0a57e18505cfd3a9e983a560c7f53"
+    },
+    {
+      "bytes": 689,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/97/97f32d6eb97ce883cfca2c82ba71eaf353de532cdabb96fec00ff5118cd98219.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "97f32d6eb97ce883cfca2c82ba71eaf353de532cdabb96fec00ff5118cd98219"
+    },
+    {
+      "bytes": 230,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/9d/9d84a56b7e288cdefac84a1fcdc440c76de4db7d36224f9ac2856640595e7253.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "9d84a56b7e288cdefac84a1fcdc440c76de4db7d36224f9ac2856640595e7253"
+    },
+    {
+      "bytes": 2316,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/c3/c36a73d6cf5505dff069bc06c57b3bd3ccae61d8f36c73caa64283b43663dc8f.py.txt",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c36a73d6cf5505dff069bc06c57b3bd3ccae61d8f36c73caa64283b43663dc8f"
+    },
+    {
+      "bytes": 5299,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/d3/d3158db879a6963fea264e9065c018d899b24c4aabe7ae91d8d569308bcecfac.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d3158db879a6963fea264e9065c018d899b24c4aabe7ae91d8d569308bcecfac"
+    },
+    {
+      "bytes": 50,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/d4/d43456361d686bdbb3e7cab017e18f2eef87e12a75df92ad13492322b9b93c4b.tsv",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d43456361d686bdbb3e7cab017e18f2eef87e12a75df92ad13492322b9b93c4b"
+    },
+    {
+      "bytes": 686,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/d8/d804dbd0da657b54f474f630341339c0f02a726f8daa15c9205f8c069156cdce.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d804dbd0da657b54f474f630341339c0f02a726f8daa15c9205f8c069156cdce"
+    },
+    {
+      "bytes": 666,
+      "path": "docs/remediation/bac/evidence/wave35-wip-33/named/W/evidence-management/wip33-preparation/external/f9/f9ec6ca402d005428152db25a3c44c89dbc6dae5779cdfef263e27f85166468e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f9ec6ca402d005428152db25a3c44c89dbc6dae5779cdfef263e27f85166468e"
+    },
+    {
+      "bytes": 27063,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/R/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/focused.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "dc603ea94489ea1395cc49764703ea7c33e31afae2a1cfa90d3ba28d085bc3d7"
+    },
+    {
+      "bytes": 1995,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/R/runs/pw04-step1/nyx-replay-format-diagnostic-dl1O39ih/handover-cases/result.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "69406d7558bca7d634716ace16f574c6007061d2212bbf80c0292e2ea3e56108"
+    },
+    {
+      "bytes": 630,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/R/runs/pw04-step1/wip34-r181-lo4ypyc5/cpu-set-intersection-resumed.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "eeef2d010a19a077cfe02899cedb5af4507c911e5a8aebaa2d724bc4c6aae4ee"
+    },
+    {
+      "bytes": 4425,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/R/runs/pw04-step1/wip34-r181-lo4ypyc5/terminal-cpu-resumed.py.txt",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "de4f3ba70cb835f2c48a781eaa75022d213fb70fae78ba88dbca0353eea538e3"
+    },
+    {
+      "bytes": 15972,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/broad-cpu.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "13ef26a8799efa3a73c6fb05cb431670f716f81f09c5afd041611ffaf270092c"
+    },
+    {
+      "bytes": 6978,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/05/0539ad9b37a3eca5bbf7299a49d9154ac5950feb58c86bcffc9f63620541a7bc.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0539ad9b37a3eca5bbf7299a49d9154ac5950feb58c86bcffc9f63620541a7bc"
+    },
+    {
+      "bytes": 2506752,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/06/060d427311e13a92584e45dbbf2831097742f0518c3ae4c040c15a7a94e4267b.bin",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "060d427311e13a92584e45dbbf2831097742f0518c3ae4c040c15a7a94e4267b"
+    },
+    {
+      "bytes": 2009218,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/0b/0ba3d7c2999a5e58e99afc3b68c8342186e7ffa14e8fae3eb3f6c7115b4576d3.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0ba3d7c2999a5e58e99afc3b68c8342186e7ffa14e8fae3eb3f6c7115b4576d3"
+    },
+    {
+      "bytes": 2004141,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/10/10270ed2d7f0bab55fe2d9147acad1f43c82f769b1db5e623f9a70de48db365c.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "10270ed2d7f0bab55fe2d9147acad1f43c82f769b1db5e623f9a70de48db365c"
+    },
+    {
+      "bytes": 20463,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/10/103e023a7fc593d886afe803672845f7b4600b7e9b6f68bb2c3723e9fd6d63cb.bin",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "103e023a7fc593d886afe803672845f7b4600b7e9b6f68bb2c3723e9fd6d63cb"
+    },
+    {
+      "bytes": 667,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/11/11eab7a638576cce26ca2493507f9315d3443031427d41df136364fa50595c49.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "11eab7a638576cce26ca2493507f9315d3443031427d41df136364fa50595c49"
+    },
+    {
+      "bytes": 1604,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/1c/1c88f5b6156a1cf3ac273225f9a4d7e2130322db76b7df1555aeaac77a922439.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "1c88f5b6156a1cf3ac273225f9a4d7e2130322db76b7df1555aeaac77a922439"
+    },
+    {
+      "bytes": 13796,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/1d/1d012a4bd6700f4cc7f5b0b24bcc5e697eef60e4cba78c83bf5d22dee77761cc.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "1d012a4bd6700f4cc7f5b0b24bcc5e697eef60e4cba78c83bf5d22dee77761cc"
+    },
+    {
+      "bytes": 61,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/1d/1db5c8eb6bc8c94fe4d532e4aeb294b2af056fe08fbb31b8bf8fd6728fdf98d6.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "1db5c8eb6bc8c94fe4d532e4aeb294b2af056fe08fbb31b8bf8fd6728fdf98d6"
+    },
+    {
+      "bytes": 2181,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/23/2339a15396a3b345c82dbf68734db18e2783f4a0665e4dec01b76d96e0a4edd9.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2339a15396a3b345c82dbf68734db18e2783f4a0665e4dec01b76d96e0a4edd9"
+    },
+    {
+      "bytes": 660,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/2c/2c990d4ddd97f64d614de09149aec7195cd29293783a69daa27dd309111ad3e9.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2c990d4ddd97f64d614de09149aec7195cd29293783a69daa27dd309111ad3e9"
+    },
+    {
+      "bytes": 660,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/30/308f12075253da888e8fcb3b0ac846712047f31b591a6d16e8a428caaf1f9ec2.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "308f12075253da888e8fcb3b0ac846712047f31b591a6d16e8a428caaf1f9ec2"
+    },
+    {
+      "bytes": 454,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/46/46f149d231335b7c36d01130e6f1453266ff848c58993ea74cda17ffec9087cd.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "46f149d231335b7c36d01130e6f1453266ff848c58993ea74cda17ffec9087cd"
+    },
+    {
+      "bytes": 660,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/56/56dbc076e08f8ec161135c8fa9e8050df3ad68c70e41b8fa477780e2e8309aa2.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "56dbc076e08f8ec161135c8fa9e8050df3ad68c70e41b8fa477780e2e8309aa2"
+    },
+    {
+      "bytes": 660,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/8a/8a2d5b377f83bcfb2317097982f64222aa2a8acff07f7a748dc7a97d2fb799d7.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8a2d5b377f83bcfb2317097982f64222aa2a8acff07f7a748dc7a97d2fb799d7"
+    },
+    {
+      "bytes": 667,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/8a/8a7b55fbd46a1b6f1f9052e46891f6770bcec1e5b35970654487bbd17208836b.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8a7b55fbd46a1b6f1f9052e46891f6770bcec1e5b35970654487bbd17208836b"
+    },
+    {
+      "bytes": 1037,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/95/951bc86860bb69d38b9e1f5512df5f3e6e19bbbc1f1e4c33650aeaf847298adf.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "951bc86860bb69d38b9e1f5512df5f3e6e19bbbc1f1e4c33650aeaf847298adf"
+    },
+    {
+      "bytes": 3589213,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/9e/9e441fcf82ef1f3c5371c921a29d053f26d3068b9194b5bcb38d23ebdbfe1c8f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "9e441fcf82ef1f3c5371c921a29d053f26d3068b9194b5bcb38d23ebdbfe1c8f"
+    },
+    {
+      "bytes": 660,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/a1/a1ef04660be93f767bbf761d5dbabe7db4332754e568c7d936cbb2c1b259a952.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "a1ef04660be93f767bbf761d5dbabe7db4332754e568c7d936cbb2c1b259a952"
+    },
+    {
+      "bytes": 250,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/bb/bb8424dc8304f99081dc8f897743a634afc56e47e8573d0f6d65f432c86f6f2e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "bb8424dc8304f99081dc8f897743a634afc56e47e8573d0f6d65f432c86f6f2e"
+    },
+    {
+      "bytes": 874,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/c5/c52c08a5f8e58f49c42dee8bb335c390f215375b4fdfd3a6389e045584f7eb93.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c52c08a5f8e58f49c42dee8bb335c390f215375b4fdfd3a6389e045584f7eb93"
+    },
+    {
+      "bytes": 620,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/c9/c98e170b751b0d79b12bb4f234b3a9e8632180375ae0a244e16e95e754587a9f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c98e170b751b0d79b12bb4f234b3a9e8632180375ae0a244e16e95e754587a9f"
+    },
+    {
+      "bytes": 660,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/cb/cb8807b31b3a7d7852ec31b7e009b997e36d20d775160467b15bc9efb8d3b0ad.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "cb8807b31b3a7d7852ec31b7e009b997e36d20d775160467b15bc9efb8d3b0ad"
+    },
+    {
+      "bytes": 20662,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/cb/cb8f769d46b0bdb0d975a2b10f2f52fb5e561e573a65d12cbc2b4c67d74efd71.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "cb8f769d46b0bdb0d975a2b10f2f52fb5e561e573a65d12cbc2b4c67d74efd71"
+    },
+    {
+      "bytes": 37903,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/ce/ceae9c0b6348f80e5181a5e7471e8f95ab88a82518ccf58bbd77ca4b310f75fb.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ceae9c0b6348f80e5181a5e7471e8f95ab88a82518ccf58bbd77ca4b310f75fb"
+    },
+    {
+      "bytes": 660,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/db/dbc6569bb6bf94adba3da3e879fca9ff31111598d3998bc8b34b0da4559e8a06.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "dbc6569bb6bf94adba3da3e879fca9ff31111598d3998bc8b34b0da4559e8a06"
+    },
+    {
+      "bytes": 660,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34/named/W/evidence-management/wip34-preparation/external/de/de58f26a5669265c007f6b1a7d84113a332bd5aadbfb8bbcd4ff76ee5db30c24.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "de58f26a5669265c007f6b1a7d84113a332bd5aadbfb8bbcd4ff76ee5db30c24"
+    },
+    {
+      "bytes": 1830,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-012a654f3823597c.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7bb807ddb4e0f8817e66d5d9879868d69e9a252f00d4338c496083019687348e"
+    },
+    {
+      "bytes": 1848,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-022b874078c0ab5d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "78fbd78a2bcb7782c7d20f38fbd534fbad0ac759d4abb1e6e858bbef35b18946"
+    },
+    {
+      "bytes": 1947,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-06bc5ca6b1917326.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "4af0a829ce36a51cce7a29e664c612e6d26b5afde985a837ba4b6adddebeb9f1"
+    },
+    {
+      "bytes": 1956,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-0d3b487bdb88c6ac.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "4ba9305b2263ee55b61e88ef63c0d5ce3d8b9d5ee59c63df707d5053d4929243"
+    },
+    {
+      "bytes": 1417,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-1130471597e42093.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ba307f4e89d388121e0aa7572ad12accec9aed8fec721df681ac39e61fb93ef7"
+    },
+    {
+      "bytes": 1916,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-1ab362dc20a5043e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e7d569f083fa2cc5535f0ec46ccf9f8f82fe459857828e16c01b16ce2bfb93e6"
+    },
+    {
+      "bytes": 1858,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-1c74df4cda821406.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "9dbecf80c153f3e635fbaf0fd4353eecf94e8660b39af5ebc0e253c6662f31e6"
+    },
+    {
+      "bytes": 1932,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-23ba23824e6266f3.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "564cdec07b1c74e82f22cbf2c79c5c452a23f123d3b4d7d5fe096a2d34883190"
+    },
+    {
+      "bytes": 1958,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-2495a528fae68a3e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "081149732dd65c14f4f349abb6d1b97c93c3e5c90697e7fa992614fc48675be7"
+    },
+    {
+      "bytes": 2003,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-2aa130b371b4f603.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e45abe9fce32cd670c3423fd4ee50f2c39bd1fe7417c097b6128452d312c0bf5"
+    },
+    {
+      "bytes": 1973,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-3818b5d2f687139b.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "dc716c6ff95115f9ff61639de452c7cf6138d97552306e1911ea41eb8f769adc"
+    },
+    {
+      "bytes": 1936,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-38fc8c38afc1fef7.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f2a967175145e782bf7e449d88f7d453a234a7552728052430eb00eda8b47c20"
+    },
+    {
+      "bytes": 1985,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-411dee716241de31.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0552373dd070305e41973fb6c32799c759ad5003c903ac058223b7274f461ef4"
+    },
+    {
+      "bytes": 1942,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-4a2ae581e457dedc.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f50d31ff9a2f4e9d7ab2e1650a61dbb0c7a455e04b9c6314a5e6513c7970245a"
+    },
+    {
+      "bytes": 1991,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-4fbea388cc94a5a4.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "fbdb7cdeab921d56dcd1404b1eb469205c29efe48f1861f9224eacc04dc10197"
+    },
+    {
+      "bytes": 1854,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-4ffe63ba072c4e83.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ce7d2df0b7ff6270bb815109cf87ab9b1af72d5e2e21911ad19478f1ce2d5b35"
+    },
+    {
+      "bytes": 1982,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-563e3ce65fc83ddf.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "886afc2303be0d58d15a1a88a6ab26cdca4051963b1d7aa58993b91458da98f5"
+    },
+    {
+      "bytes": 1956,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-5c3db2484f8b91a3.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "cba0d06fa4fbf4791ac5bb4de2826f31ccb75e3b53daa60f090c896775b3a790"
+    },
+    {
+      "bytes": 1965,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-5c81e5de4199201d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "585f38a77a6ae9a8e14dc68e4ff313429a0e7658624dc85f89a07d27d694f2ea"
+    },
+    {
+      "bytes": 1987,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-5db6e788e6fadcba.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8c52cfebbd0c420d2ef7baca5e7eec0def46d73abdb9543f7b26a07301f91507"
+    },
+    {
+      "bytes": 1968,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-64160fd1ff3dcff8.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ce7462c2ace9bc7e74a217c0caa712c0a51c1b9ba04fb28900e813620fef7314"
+    },
+    {
+      "bytes": 1940,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-653428b7d84b572d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "70cb398e3bf493691aec3623ca013129e3b1eafc8c88391d4a482b1d5aed213a"
+    },
+    {
+      "bytes": 1874,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-662b0597083191bb.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b4e62807765073a6351ca3f627d49f32463a503c81ebbe0e65499624787846b1"
+    },
+    {
+      "bytes": 1938,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-6642a4eef488453b.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "a438eee53abe51cec90ca1e411ab0abdc4c0613d0360546f2e067b03e5213439"
+    },
+    {
+      "bytes": 2007,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-69cc358b91bbfcf5.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "85dfe53f8c197ca5eb2dc3a3f88ac78e5d6c973e36e1dcdc1243faa81fde5f52"
+    },
+    {
+      "bytes": 1973,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-769e427d965c6454.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "60e176f8878623b014db8de7a8ee6782cc72f172d220d130138271a2387c6108"
+    },
+    {
+      "bytes": 1975,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-7d4cb1031120b7b8.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "20556123897d77b52e94c9e26cfdd8f69862d7232a8771465d5317333a0f7077"
+    },
+    {
+      "bytes": 1909,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-80abf03b45135b58.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3b3d16484579cd713730c083e743a7fbbaa322384219ff31106c2474d0affa67"
+    },
+    {
+      "bytes": 1940,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-89a32f7c807eb713.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f240890971eebd0b3a385c1667dd24277b7b68563a775c76959efbfb735baa9d"
+    },
+    {
+      "bytes": 2008,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-8a0306d4295dc9d3.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "117c22ee83c9afcef877ad9481d9869801e352c87ceedf102465241fd4789ba8"
+    },
+    {
+      "bytes": 1842,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-8f633e3abc16f22f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "eeb7ffa24a1103d9633840ff3466faa766163cc41d8a4b695388fce2d8a5fb2b"
+    },
+    {
+      "bytes": 1914,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-8f9b200f1e270c13.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "6cc19dc476a46765f6dbacb401a14ce631ed459496a880b5d32740f4b1ae165e"
+    },
+    {
+      "bytes": 2015,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-9c045761d6bdc4d8.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "4302cfd0d4c3f5530ef7708da600ca47e69c02a71c1a0abf68a23ab0053d1297"
+    },
+    {
+      "bytes": 1983,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-9cdc60c2cbe27ef9.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8ef170f21ccc1efd88e70113469e48dcbcf0cff1f9a5de2f2596d1b3804115cd"
+    },
+    {
+      "bytes": 2018,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-9e634734dfd47040.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "6f2ace0b375d0613bbac8c82297c7ecffaebe2e3fb63908bebc7830ac0a6078f"
+    },
+    {
+      "bytes": 1989,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-a71e6dd8f69c2cc4.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "15ae0328072dc569e658565b7e898dc7be560d197576e9e94ab30d64db82a3ed"
+    },
+    {
+      "bytes": 1938,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-aa97aa15159bbed1.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "10e91c00eafb4c4f071244a2417c17b66631743e83732956ca99c0a5bff5283a"
+    },
+    {
+      "bytes": 1947,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-ac11d27ce449d18a.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "bb084710f05627adfa782c7491559e87aa2e778e3ec8e33299cdee6bbf84f549"
+    },
+    {
+      "bytes": 2006,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-ada17057a1d3ac0f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f6770dfe4fbadbe46375024fa2c7be32b7e90c88862e63046bd557a04a02d2d6"
+    },
+    {
+      "bytes": 2171,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-b073d17939f14f66.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "1d470cd953e92cefbf8623921d52bb63b71d924a04b3780899452d637a931d28"
+    },
+    {
+      "bytes": 2006,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-b27dde4b274c26b7.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "23ea6d2f7338b370d521be7d4ece161dac4a73429f520d30e8f299c6d5e901df"
+    },
+    {
+      "bytes": 1940,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-bb62e497ee1a40d9.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "92acf9f9d709f09b2c8e561efb8877fe01cb7bcf3fe1f8b77229cc20833c0372"
+    },
+    {
+      "bytes": 2004,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-c3081cd2e21f3251.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8408e4182c5fb561eb6181b4e69bc10c9656a7fc72ac761b36c8e6d6d1091d8b"
+    },
+    {
+      "bytes": 1447,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-c577cbfae46a410c.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "467ad0d2bf648b1be12215beee25c3990e8764aaf4d6797ad03d719abef994ae"
+    },
+    {
+      "bytes": 1969,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-caab4ce8a1f634ec.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "dd2f7c3f11dddd8ddfad0914fd7f5c0b4efaae33d6ab368b52182f12af39a04b"
+    },
+    {
+      "bytes": 1969,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-d68fcc50ed4c1f1f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8a03297a05b19446232feabc912ee3da8e52a9420ab84aa09073b8ee10c07f41"
+    },
+    {
+      "bytes": 1967,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-d86228d2149ffeab.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "78cd7eef6fef20bab228025ec30c6b9cbcebaed626f241b342e21de83a42901f"
+    },
+    {
+      "bytes": 1969,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-e112f98e35de9032.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "1ad4174d0042976cfa15b2a54ad114025cec0932ea16f9fc5d988811002639e8"
+    },
+    {
+      "bytes": 1954,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-e31ace47a5ebd803.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f5116e41d50374b43fd06de5395e3d1e19f3a94657d97dc463319f3ff5010c59"
+    },
+    {
+      "bytes": 1967,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-e533681bff02420e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0e7ab175cab4d570dd1ceb6f96fce10a2bf02a8caa2574a26ef584a336843500"
+    },
+    {
+      "bytes": 1935,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-ec3ce279236fbb3b.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "6e6f2301b81c06fb726ae742bdbc1065ad043c7349a886fe3fde42d908922e66"
+    },
+    {
+      "bytes": 2006,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-ec8769cbd862049e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f73f7dba0551199b064ad843ac03342b4c10b31159347b5e0bd4c8e28770e6a7"
+    },
+    {
+      "bytes": 1930,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-efc9b1566221e92e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "1433553236c95ac30a7aae07e1610e3dd922a3a954d4fa17ffa9063b41d0f42e"
+    },
+    {
+      "bytes": 1914,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-controller-fd6e0e3e67ad583d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "00815f2f0761bcb798f75ffc0c71a09d8e9e551963b00da3fb998c44683ef1fc"
+    },
+    {
+      "bytes": 1823,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-012a654f3823597c.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "387b2a5f788bcb498d9b166d24762b006c8db755c9db27bccd9562ee6a1d3f9d"
+    },
+    {
+      "bytes": 1949,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-0d3b487bdb88c6ac.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "64c01eaba62bf5995546d4a2ed2e725bb5366aad817ad14b40201f84b2b792f6"
+    },
+    {
+      "bytes": 1909,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-1ab362dc20a5043e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b01f2271ed2fa95895a4e998f5fef5d7b3b46567bd009cdd578eaafc35f2dddb"
+    },
+    {
+      "bytes": 1925,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-23ba23824e6266f3.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8be3f8ec4d732a976435d083c9d627170e47511a664592ba4d7efb7e13f5fe9a"
+    },
+    {
+      "bytes": 1951,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-2495a528fae68a3e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8272ff30b6b4459c698050b103e9168c78df7f1a275b7ee16c6a402d933b8ab8"
+    },
+    {
+      "bytes": 1996,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-2aa130b371b4f603.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "03506bcf534326e7b014c12f07a1135e2b18da3058f4c3fb665f9e6d3fe33513"
+    },
+    {
+      "bytes": 1966,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-3818b5d2f687139b.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "a614247b3aa615579dfba99154e039ad0c6819df0df7010a1927cd34ba94e836"
+    },
+    {
+      "bytes": 1929,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-38fc8c38afc1fef7.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "5ef16eda7868f4c979d943e1bc544ad2d9d0a005c0e0084ae214f0c28fd1b961"
+    },
+    {
+      "bytes": 1978,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-411dee716241de31.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8780b449a8c95bda5f38525912a380243932c9851eaad5cb80140654266088d0"
+    },
+    {
+      "bytes": 1984,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-4fbea388cc94a5a4.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "1932d66b3c8ebf7e3194a9cd8099f14c05dde3bc54fce475a0ee21276528b1e6"
+    },
+    {
+      "bytes": 1847,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-4ffe63ba072c4e83.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ca08e59e5ba0751da843545a1186366b0e558cdf72ebb85b36d40c2bb7786e99"
+    },
+    {
+      "bytes": 1980,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-5db6e788e6fadcba.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2a6164f7a110c4626143e9328074add9ee733cb9a0ed5dc788cf4e0708c64d1e"
+    },
+    {
+      "bytes": 1933,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-653428b7d84b572d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2968f76ac06887f8a703aa7967ccd2b07cfcca5c0d91ec6392bd9db68051a10d"
+    },
+    {
+      "bytes": 1867,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-662b0597083191bb.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "50a26d606b836186a47dd1cc11312222919fe9cfd6aab96476c49b996fd029b2"
+    },
+    {
+      "bytes": 1931,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-6642a4eef488453b.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "76ac9dc047f457baa230bf533784c2e5cad3b8ba6ba5e06de98b054673375a94"
+    },
+    {
+      "bytes": 2000,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-69cc358b91bbfcf5.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8c4135848a88e9d1497d3fb4b4204168459003d2e1b8b7601bf6500ce3a06b4c"
+    },
+    {
+      "bytes": 1966,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-769e427d965c6454.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7319ef17d416f0b3a73a2202120059ba9050dc74c02c8bb17d2d7a20dfd8a5d6"
+    },
+    {
+      "bytes": 1968,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-7d4cb1031120b7b8.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8ea9890731a93e548c27c7939b5bcd8433481d73a3af3ee0da74975c278d2413"
+    },
+    {
+      "bytes": 1902,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-80abf03b45135b58.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "bd4452f5181ece2ea6c06b1fba764c968acee48c82b781cc43fa6e2b2c3f8967"
+    },
+    {
+      "bytes": 1933,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-89a32f7c807eb713.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "719d77e17081e9fc7ad43bd6a5b7f4cbdbc61748e5ecfdf55410d9e30e99f0d3"
+    },
+    {
+      "bytes": 2001,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-8a0306d4295dc9d3.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7ebe87075e36e577ea320fec4fc1b8017fdd6e7c4709e891e25a0356c1d23482"
+    },
+    {
+      "bytes": 1907,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-8f9b200f1e270c13.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "9dc85cb8ffc366215035ca4a6c3bdda4747d88a475ab693c562958dc82daad60"
+    },
+    {
+      "bytes": 2008,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-9c045761d6bdc4d8.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "eea7ff56144821fccabb1ee647e55bbccafae330b1c6e76c07bad5220ece30f9"
+    },
+    {
+      "bytes": 1976,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-9cdc60c2cbe27ef9.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "50fd9756698d99f9f7ef736f4d58e8d41e67e84acc2e39f588d1e2706c073176"
+    },
+    {
+      "bytes": 2011,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-9e634734dfd47040.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "a79c07acbcf27d4162fd4159b51baf59f51802f8898c61315925e55db9d7b60b"
+    },
+    {
+      "bytes": 1982,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-a71e6dd8f69c2cc4.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "de9be425a9cd3c86b2a5ecd256de0944d1b8b8db3e37abcde2cc0335ea0f2dc7"
+    },
+    {
+      "bytes": 1931,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-aa97aa15159bbed1.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "00d7224b0c8574a11abfa4cf652623ac463d929e717f1f7d4db666fa1b6f74b7"
+    },
+    {
+      "bytes": 1999,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-ada17057a1d3ac0f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "88e89c68284f4d2c6c113b15219415a46d154a207cf6875448952610bfefb501"
+    },
+    {
+      "bytes": 1999,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-b27dde4b274c26b7.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b1f15e00e2a4797e9cc35924401b5e5c55feb64a2a8f40959e09b270eb3fc0de"
+    },
+    {
+      "bytes": 1997,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-c3081cd2e21f3251.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3e628a3c09e1868ef76f4feca006f0542598d020de57828903ebb285d8d20f53"
+    },
+    {
+      "bytes": 1962,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-caab4ce8a1f634ec.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8612b8bad936c7fd8833c1f7371aac354516534e3ce8aa549dc59d729d01ad3f"
+    },
+    {
+      "bytes": 1962,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-d68fcc50ed4c1f1f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c62dbd0a3e2cba87493b5df40ea6355cd3301b10ba1a0f048bb5ae86cfcc48da"
+    },
+    {
+      "bytes": 1960,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-d86228d2149ffeab.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "22382fcd8496fa251b78c68cb135766bb5b586de7087a7b21245d894da13b5db"
+    },
+    {
+      "bytes": 1962,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-e112f98e35de9032.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d6dd394482e686837c1f252232f3044bad9089fb23c1d55a2541e5886e2a0655"
+    },
+    {
+      "bytes": 1947,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-e31ace47a5ebd803.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "aae71631f918d439f11931144fbcfad3116ae442594e8add0abc892b9f114528"
+    },
+    {
+      "bytes": 1960,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-e533681bff02420e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c79c2d63da0dbe318bb440ec6fb4855a94bbb42b99819922b8ec616277303b7e"
+    },
+    {
+      "bytes": 1928,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-ec3ce279236fbb3b.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b2ed902aa2a0a18a39ba8513b8bbd0b87606caf7eb923290c9fc54b9da6f4106"
+    },
+    {
+      "bytes": 1999,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-ec8769cbd862049e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "4aac137f9afb31888fcaf232fa9d91c929e6ac3c821061497e90f5e771692b35"
+    },
+    {
+      "bytes": 1923,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-efc9b1566221e92e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "90a3d6491ab8284cce6c4b42f90fd5886d53b4cd8f1405c39094ff02bcb0935e"
+    },
+    {
+      "bytes": 1907,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw0-fd6e0e3e67ad583d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "60743bf1d36bca36662f31e56100d5187caa4d811ed2eefd24639a7481a393f8"
+    },
+    {
+      "bytes": 1841,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-022b874078c0ab5d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "bf4d45bc8f90ccdad069198f1dea73af0e9a1cdf10628a97bd9ac5d2df9cffac"
+    },
+    {
+      "bytes": 1940,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-06bc5ca6b1917326.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3e1014b536413b9ffea06217ce011568078c450522f3495fdeb97b809e91efcf"
+    },
+    {
+      "bytes": 1410,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-1130471597e42093.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "72cfdca3523a65c474784266d88b22489daf5aa42d059d691ba7ef68ab5c6e00"
+    },
+    {
+      "bytes": 1851,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-1c74df4cda821406.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "62cf8cbcdc64b76128ad6908d78895b73cf1da83fedea2e8dfe2214eceeaad2c"
+    },
+    {
+      "bytes": 1935,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-4a2ae581e457dedc.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7f830d401a51df61e899c566e7279c6ab506d90a1b1e8f9e644e7892aa9829b4"
+    },
+    {
+      "bytes": 1975,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-563e3ce65fc83ddf.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f2c6e94d489ae079f2ca8d5744e4e9ee2968c4ffead68abbe055864b0d49e9f6"
+    },
+    {
+      "bytes": 1949,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-5c3db2484f8b91a3.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c141bf7fe079a86dc8da6f910e697a80a413dbfcbadbe50bda55c1ee7dbe7888"
+    },
+    {
+      "bytes": 1958,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-5c81e5de4199201d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "bde654f9cd3044af03871b2dae4fbbdc9218445dadfa8c00698c6b0f900a4ce8"
+    },
+    {
+      "bytes": 1961,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-64160fd1ff3dcff8.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c235ad8c410b0d1cf220a87653e5f9bea499e8f76daa033683a955b3b2c20aa4"
+    },
+    {
+      "bytes": 1835,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-8f633e3abc16f22f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "1bd5de4314f1e572944f17c82172e90df37b1ccc1051764599caaa8ef7f24fd2"
+    },
+    {
+      "bytes": 1940,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-ac11d27ce449d18a.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8548f8b203a970529b287285b3f0e078151562f7317e6aee268ae7da7645ef4c"
+    },
+    {
+      "bytes": 2164,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-b073d17939f14f66.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f4dffc6840c897b01b101788979270615b1d40d7c3292b5130f795d3d9b16228"
+    },
+    {
+      "bytes": 1933,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-bb62e497ee1a40d9.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7ac08bba050eb635afb751d6aaeb3e1bf08715b187d2c777ba614a8240f5233b"
+    },
+    {
+      "bytes": 1440,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/failure-gw1-c577cbfae46a410c.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "4f8cc6a3a7300044548615d55afaa0f018b3535d8b45b846af293809de28c61f"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/identity-controller.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b7bc3e57d9b992f9b4087955967d62de8eed3445a08aca8eb30872705d2bc01b"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/identity-gw0.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7fb061bb94ae67170f3d97088783a52abe560ea0fda8dca9cffbf4f57ec0b479"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned/identity-gw1.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "aa89d44f098b5b2d54aaf568f6bf470fbaf0ca7421909674c5ccdcf8da648620"
+    },
+    {
+      "bytes": 927,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned-result.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "420cd7fdbd712b535e46359edbd71e0c48ad741494531399b29dbc55b1d6ffec"
+    },
+    {
+      "bytes": 103848,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-owned/owned.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "46c70d4a0e91ca1cae1fc6605a17a80d77290d6e328cfea63d93bfb3a7345385"
+    },
+    {
+      "bytes": 131682,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25/r0-candidate.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2e7ca1c742cc40a97ba53f607b38bc7a070993fd3938b91a755709d66f654d11"
+    },
+    {
+      "bytes": 7653,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25/r0-negative-custody.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "550626e66f0fb73de1620e146b115527e5795831d544795dab2ce80ddd3c3956"
+    },
+    {
+      "bytes": 1830,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-012a654f3823597c.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3ad3089937c4b7cfa9872c7e856a53258fc72fadba109c14bdb1942fa1e57531"
+    },
+    {
+      "bytes": 1848,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-022b874078c0ab5d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c5727c4674bcd1726685295f74cab7fcefa150e9ebec190298a5e1c6cebf2d90"
+    },
+    {
+      "bytes": 1947,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-06bc5ca6b1917326.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "9a5b422de0f89bd2e1196b4e3eab81ae55f8c8dcfcd4483d63b9868f111b77a8"
+    },
+    {
+      "bytes": 1956,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-0d3b487bdb88c6ac.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e7fd0b0843d216ba4f4a53685023811380e6d1536a58989e2724b33afe15e334"
+    },
+    {
+      "bytes": 1417,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-1130471597e42093.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "cf0c836223efb18ebac0bdcfeb5291a14864cc1974028595069afb19c4c0ceba"
+    },
+    {
+      "bytes": 1916,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-1ab362dc20a5043e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2fac9eaaae35cfd6ee481fe65dfb04648ac711dded00ade3e220b544aa0c2086"
+    },
+    {
+      "bytes": 1858,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-1c74df4cda821406.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f50048cec30422619e09c682a12650e4dfc455a6e0d03ab9bdbe05a9011ff8e0"
+    },
+    {
+      "bytes": 1932,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-23ba23824e6266f3.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d42fedda0104a5d1bf4b5c85e124c3050e3ca7c71d3670d4fc12543281c3e3bd"
+    },
+    {
+      "bytes": 1958,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-2495a528fae68a3e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "4a07a79d40cf9dbf69c595c8d7a88ca9baff2d8f1c1b9794cf5cdc123a769814"
+    },
+    {
+      "bytes": 2003,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-2aa130b371b4f603.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f63a4c3c3df5138d841fb63984d55bdd5ff3a9068025135a628a2652e8a2548f"
+    },
+    {
+      "bytes": 1873,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-30a20bb5466be5f5.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f7ca21d1dd7dd19ecbaa3000682af6fc432ef5872f30c1eebb56812835c4de2e"
+    },
+    {
+      "bytes": 1973,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-3818b5d2f687139b.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "81d39a215d8f185c86f82c0bcc34b00467d09a60bc424b649a069dba7fc45e71"
+    },
+    {
+      "bytes": 1936,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-38fc8c38afc1fef7.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "555426bda8b14923a90387b86141637023b8dbebea11d8871f2765a2288786d5"
+    },
+    {
+      "bytes": 1985,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-411dee716241de31.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e66a799dadd5364b9b3995adc2d2b604a4e821e949e937548200df119c41efe8"
+    },
+    {
+      "bytes": 1942,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-4a2ae581e457dedc.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "307d3e09cdb8f01002dc9c5dbd5caf65cf296710bae2b59290dca0d00fe8a3f1"
+    },
+    {
+      "bytes": 1991,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-4fbea388cc94a5a4.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "99e780ebe00e00953c9634aa8afbcde8df91a277b1703fffde7263b8d0392938"
+    },
+    {
+      "bytes": 1854,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-4ffe63ba072c4e83.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "dbfe43be6e5d24bd2e8bbd2533ee1ceb5421f6436e893526ed79dcbd7c59df5c"
+    },
+    {
+      "bytes": 1980,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-54558e2dbb56c34f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8b84f6bbc1ae9ff78c0cbbd05fe0d19037edc5377708c424b3fa9074146b81d7"
+    },
+    {
+      "bytes": 1982,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-563e3ce65fc83ddf.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "758ab4f07e7700e750b0a562a40a821050df10a78125c9459e7e492b0e5a2270"
+    },
+    {
+      "bytes": 1992,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-58fff1e99558acc5.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "563ec6f4d06a8a4e88b1db9915a9f55eac70ff7ff2e7f6c79e601ba91cf7e4a4"
+    },
+    {
+      "bytes": 1916,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-59d695b3428a1204.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "903a5a0edafe8186355c2f676568f8bf4518d5c4f4b1e134f7e85d0925c9b639"
+    },
+    {
+      "bytes": 1956,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-5c3db2484f8b91a3.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "969bc89bb449e610d1aaa6e9465315f967c50bce63aa0d15ba53befbbd539642"
+    },
+    {
+      "bytes": 1965,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-5c81e5de4199201d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c009f8459f79532278eb851f3c4931e81f153077853f165d7c718a17a5ecd3c7"
+    },
+    {
+      "bytes": 1987,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-5db6e788e6fadcba.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "78b43170834047047bc17084e9edc4aeb361e9466945db510d6bf8da58f24cd2"
+    },
+    {
+      "bytes": 1968,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-64160fd1ff3dcff8.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "5d8b63229fae42fdd825c44f47fdde525c34166da9522218bb77c9f4361dd28e"
+    },
+    {
+      "bytes": 1940,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-653428b7d84b572d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e1815ae498e7a37064298bd975cfc96bbf6ad0c3f4ce54cb1215a1540bc16410"
+    },
+    {
+      "bytes": 1874,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-662b0597083191bb.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "32f6caf8033c609fd22af5d6644621d074ac80e2370ed898a43da0ba1d3ca311"
+    },
+    {
+      "bytes": 1938,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-6642a4eef488453b.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b8da80c2cdbc85debcba7b7c95afc5d01a95f46c9450bc78e2e05cd62d4be1c0"
+    },
+    {
+      "bytes": 2007,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-69cc358b91bbfcf5.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "46946b5ac9e0614d1f5545f910e3bddc38d74d70836bfc2fd190805577358439"
+    },
+    {
+      "bytes": 1899,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-72ace62df25ac6ee.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c1688a75f38a1391a86539b1dcfb259ebc9f5cc76cb92e1ce799bdd382d16aaa"
+    },
+    {
+      "bytes": 1847,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-72c5882cf4e6a4ee.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "5e905d5771dda7a28e3403280ef271bbd35055ee2468abe9547423afcee38054"
+    },
+    {
+      "bytes": 1973,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-769e427d965c6454.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "58d1e1144746a25748714dcae97e8741deb4b7ffeedca824efe37a2e3aa5687d"
+    },
+    {
+      "bytes": 1975,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-7d4cb1031120b7b8.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2a6588bea103b0e648476d47c02129100e2195491690dd6c04bd6cdcf72897c0"
+    },
+    {
+      "bytes": 1909,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-80abf03b45135b58.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "583f42f558b5fbf284e247d2aee3bf9d8bd0af9cfa6ebd305efc1d2b9ac63818"
+    },
+    {
+      "bytes": 1998,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-88642012e543d7ea.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2e8afea50bebcca6880d35435b71d00bc08c0c521e3ffd13b724bb8bf1bcc08b"
+    },
+    {
+      "bytes": 1940,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-89a32f7c807eb713.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2b9ff4a32ffd087594a47955b8a1502e7a56ee6b5151c8f0ee9211db2e1870f5"
+    },
+    {
+      "bytes": 2008,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-8a0306d4295dc9d3.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "abeaf70a6a2422dc32634687b988910ebec6415da8e989f53a9942cb67d2bc0e"
+    },
+    {
+      "bytes": 1842,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-8f633e3abc16f22f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "fe8ff8f0a413d6b10d76371d40b23cab98f8aecf553543cfc75a4dc31402e1ba"
+    },
+    {
+      "bytes": 1914,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-8f9b200f1e270c13.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "999000355a4467aab801801336f19426f67c6cd44520cfe3229338c32f4350d6"
+    },
+    {
+      "bytes": 2015,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-9c045761d6bdc4d8.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2082639e905d2218f41b3484d0d5306db7fc7e189bb2420ff26beb551f1849f6"
+    },
+    {
+      "bytes": 1983,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-9cdc60c2cbe27ef9.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e2edc098ad652e94a0a1737a5b33cf00a2335258cef3313b7b2e5e70aff88319"
+    },
+    {
+      "bytes": 2018,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-9e634734dfd47040.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ff4cff4ce7c21029340d4cd2d7a0e3c02e9375426ce1a08614556fd7aca0cc4d"
+    },
+    {
+      "bytes": 2016,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-a152be4958c07e2e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8d0e141322c6affdec51522400d7a6f05451058c01e58dc749b47e9213a568ec"
+    },
+    {
+      "bytes": 1989,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-a71e6dd8f69c2cc4.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "de90d79c8dc346bf87f151072aa52c24481705513b99e57a3f48c2d3fd0319f2"
+    },
+    {
+      "bytes": 1938,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-aa97aa15159bbed1.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c5dff13c1d6f005ee1e5e08c8fd7829a874a7e9a288157a738dee7c2b8a890e4"
+    },
+    {
+      "bytes": 1947,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-ac11d27ce449d18a.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "82f46a906ac0a2f656f4423323b449e7f4985bb6390f3024bcdd299cad44d802"
+    },
+    {
+      "bytes": 2006,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-ada17057a1d3ac0f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "5c26064e457792c0a402102895eb10ba9a34ead1e6559347ffad4af14d467293"
+    },
+    {
+      "bytes": 2171,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-b073d17939f14f66.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b6bace034eddcd290ec15d49848d9052f7fb4a513ac86bd7e111841b3906ea71"
+    },
+    {
+      "bytes": 2000,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-b0fbe74d54daa209.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "5a7c8eabaa5dd9153b19e0f9b58bf82fd651db9137a9650ff1a811f555c785fc"
+    },
+    {
+      "bytes": 2006,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-b27dde4b274c26b7.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "47c25e56832d723e45859fa76e416a5f376fd5fc628f00f1503888c6a661eb05"
+    },
+    {
+      "bytes": 2014,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-b81acbdfc51101f2.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0abde4426bc3dbc848ec1db9eb85dc933202a9a97c2f873c8a6a36c7eb1a2398"
+    },
+    {
+      "bytes": 1940,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-bb62e497ee1a40d9.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "38ca1ca126d1da42bca4728156e686ca7eadc0ba83798a327bf8c8fd7dcbf433"
+    },
+    {
+      "bytes": 1998,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-c2fe349ebda04261.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "dec4c123bf22ce951b5eea562f1cb9891cfcbed0a6489b3805ac65d2b9de03d0"
+    },
+    {
+      "bytes": 2004,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-c3081cd2e21f3251.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "37b81e48537307dcc3a51cc433517e5d7c0a79086cd4fc08dcf38649b964459b"
+    },
+    {
+      "bytes": 1447,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-c577cbfae46a410c.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e2440c206b2247bab9464166d64f116d1edfab10de6635dc544d8ebce80dba4f"
+    },
+    {
+      "bytes": 1969,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-caab4ce8a1f634ec.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "88b4dbaafa516b2544c92dde00aabfa38fffe3806fe226495588d6ba99668b51"
+    },
+    {
+      "bytes": 1969,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-d68fcc50ed4c1f1f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "42f9ad3ea25a80a941576646ddeebda383e549a38257afc609481ff8373599e5"
+    },
+    {
+      "bytes": 1967,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-d86228d2149ffeab.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7bc26240a82becf7d48bbf084805ffc6f905fb74fca56f12a4e3591950bf2ed0"
+    },
+    {
+      "bytes": 1969,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-e112f98e35de9032.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "317c16a3c6588d609d35916c80875a898f6f8bd4b8ad5140f1cfbfa2657ce8b2"
+    },
+    {
+      "bytes": 1954,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-e31ace47a5ebd803.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "bc47c25b0604bfb41b177af8cf41aa1ad1b9d00aba2d10183e54f63a257aed14"
+    },
+    {
+      "bytes": 1967,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-e533681bff02420e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "246eb09768e028ec7e92a6e2eaa2e228b2563bfad99365533224cb73e281918a"
+    },
+    {
+      "bytes": 1935,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-ec3ce279236fbb3b.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "5bc6e2e8d4ca14174a28b7c7897a25ef7cccb5be87848cddfdf9a65d36904ba5"
+    },
+    {
+      "bytes": 2006,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-ec8769cbd862049e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "645ea265fd70639b89d816c2165cc6806d71c1d001b4ac027763afe2bcbef9bf"
+    },
+    {
+      "bytes": 1905,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-ecaae98c12f6de89.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "5d8f46d8459278eae5ab41cd49a8578a5c2fff43288fff6c001879a05dfadc1d"
+    },
+    {
+      "bytes": 1930,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-efc9b1566221e92e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "86732b51546de176b3047d6f0107166dca7ace143f179685b2d70b15c81fa5df"
+    },
+    {
+      "bytes": 1914,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-controller-fd6e0e3e67ad583d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3c952f1e5db16b35f08fffdda78165451bdcacb79fca8b0107e99720625ff40e"
+    },
+    {
+      "bytes": 1940,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-06bc5ca6b1917326.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "31483a0060e94a09cdffe4799c15ac806c78a2075a47541824e3623d36a99d63"
+    },
+    {
+      "bytes": 1949,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-0d3b487bdb88c6ac.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f5c2f3c2fe70ff923946a89ab48343fc0f47c13894b74d4f9c1390cc7a13c104"
+    },
+    {
+      "bytes": 1410,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-1130471597e42093.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "bb44684d780f240f1158fd06662f9758cac5a622caf1c9cf5ee9885c5afff27b"
+    },
+    {
+      "bytes": 1951,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-2495a528fae68a3e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "725be612ad6803c96534268a79f0547a4eca5d211fe881d4231fad7ff748f52e"
+    },
+    {
+      "bytes": 1996,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-2aa130b371b4f603.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f09d9bc607a6d10a848e171dd9753a3fa45363c7e9cd350a0ae42e439e8c54ab"
+    },
+    {
+      "bytes": 1866,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-30a20bb5466be5f5.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e99fca607ddf7ff60d0f0b517e2eeeaef82f7309c2ea0f8b66a08653c30d256b"
+    },
+    {
+      "bytes": 1935,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-4a2ae581e457dedc.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0f4418995e84e36cf24179055e0b9435ffdefea4056e283bbfa3141b2166b3b9"
+    },
+    {
+      "bytes": 1975,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-563e3ce65fc83ddf.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7d6eef5c4de6a4523abd41c1d9d4e8167efe837243fd63e024fdf5f6f2075616"
+    },
+    {
+      "bytes": 1909,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-59d695b3428a1204.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3841cdd8da629ab4c5003261cd674908e403f6262056658d0e9a2c8ecf9a63c0"
+    },
+    {
+      "bytes": 1949,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-5c3db2484f8b91a3.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "923bb9b88bc6fc13dd324248f57ea57f42004b0e12a4a5798035333bb1be0057"
+    },
+    {
+      "bytes": 1958,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-5c81e5de4199201d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d00549f896d48c0f1fa3ca1218d366ba3a100a82ab0e8624f9fafc8ab8d97cf8"
+    },
+    {
+      "bytes": 1961,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-64160fd1ff3dcff8.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "230d6e465afe2658595a9b09cf194206fbf4ffea8592e1190c9d7b76fa4924c4"
+    },
+    {
+      "bytes": 1933,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-653428b7d84b572d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "840d6f29607ac334bbf62a953b236ab2f71fc1bd34eaba6bb637deabe6874977"
+    },
+    {
+      "bytes": 1931,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-6642a4eef488453b.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "787b0e976faf465b0348184cda4e6df9e426f5b75b4d0d6c0e1cf02ddbfc6c09"
+    },
+    {
+      "bytes": 2000,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-69cc358b91bbfcf5.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "66627cdd35c8da627b75636bde1a3014232c005915578136da71d1c152ec5a93"
+    },
+    {
+      "bytes": 1892,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-72ace62df25ac6ee.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "48c163b59114de80de32476e5e7eec1d7ac90dd547ddf77337440489b578b70a"
+    },
+    {
+      "bytes": 1840,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-72c5882cf4e6a4ee.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "9f169651a0fcec8b72086f6bd365940c00ebf5046c937e96aef5763cdb1caaa6"
+    },
+    {
+      "bytes": 1902,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-80abf03b45135b58.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7179619f91583c999ef1caddc66af1d5fa4272dcf48006172b67211d1d679860"
+    },
+    {
+      "bytes": 1991,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-88642012e543d7ea.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "442d52348ec5cf5606a1f5033b539ef2f044892dcfa1246107b6df5ecb9c80ba"
+    },
+    {
+      "bytes": 1933,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-89a32f7c807eb713.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7c6e3385ca12013c85dca24af2dc33b437780997644882d0529d1b68d78f112e"
+    },
+    {
+      "bytes": 2008,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-9c045761d6bdc4d8.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "62d93767478ee1c3eba95f14de2cee7b6494d660318de17cde57f4fed6dacfe6"
+    },
+    {
+      "bytes": 2009,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-a152be4958c07e2e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e146126de86bca18b79d005b24fcdeb3a369df5dc0e27093252b42f0077a3e04"
+    },
+    {
+      "bytes": 1931,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-aa97aa15159bbed1.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "268aa98d01488029f2b7446bfdfdd11cf53ec6093899d76de94b1d9b7f3f55ca"
+    },
+    {
+      "bytes": 1940,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-ac11d27ce449d18a.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "a5007e4151b6c6f4f4b392431de7b33e39ac5201a70a1aa4258d5cfde0bc6737"
+    },
+    {
+      "bytes": 1993,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-b0fbe74d54daa209.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "deb14fd4da6fac2a4d18511cd4385ca15d4beb6d8ece6a57e44d3b95a79605a1"
+    },
+    {
+      "bytes": 2007,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-b81acbdfc51101f2.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3cba6f4be3a35ac76884b791fdc9d2f02375e7e0210300deb73446f58d9d5079"
+    },
+    {
+      "bytes": 1933,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-bb62e497ee1a40d9.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "09a07186db9abe53254b9ac63e7045f609c3b1b81bf937da7821ad1ec169eb62"
+    },
+    {
+      "bytes": 1991,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-c2fe349ebda04261.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "529048424c3d0a27e154c9142e1237c9ccaec7f234e5bc27252ae59a350ce8f7"
+    },
+    {
+      "bytes": 1947,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw0-e31ace47a5ebd803.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f34197eaf0d326bf48cb327d0ab7fd152f147c73fe24315d1dfad55010c0df56"
+    },
+    {
+      "bytes": 1823,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-012a654f3823597c.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e51a7f30dfaabf71b3f5b76aa06f92cb567096e5330558c123fe24e0d342cd96"
+    },
+    {
+      "bytes": 1841,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-022b874078c0ab5d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "68c34bf4b03feb00be39669df4f7b519cc3871e1d73230aa8597b7b72dbcc5ff"
+    },
+    {
+      "bytes": 1909,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-1ab362dc20a5043e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2637ac6b27512e7bde2539aeaaaeeefa61bb5a9d138c85938fc41e7c3dfc3a52"
+    },
+    {
+      "bytes": 1851,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-1c74df4cda821406.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ba08ee17b3ed050156ae28b26c6963301fd7f65da17bb7c49d87295d8fa38c17"
+    },
+    {
+      "bytes": 1925,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-23ba23824e6266f3.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "bd946f1090ac8dce20258ddc86e6a2fe5b12c6315e750369fe6564d777a5740b"
+    },
+    {
+      "bytes": 1966,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-3818b5d2f687139b.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d01a62225b4e35ed30906e1d913dae86a555c3551b0249f917045b2755daad14"
+    },
+    {
+      "bytes": 1929,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-38fc8c38afc1fef7.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "794c560b0f4533efed690e578298000803bcd09075b290367b6134403fdf4412"
+    },
+    {
+      "bytes": 1978,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-411dee716241de31.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "586af80d2658dd25ac36bb84626ddc78ea8443fe758c32164125bde7447ec496"
+    },
+    {
+      "bytes": 1984,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-4fbea388cc94a5a4.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d21a319150787ebbaa5ab31ca0c10c3efc721a4e70137187529520b96571ecff"
+    },
+    {
+      "bytes": 1847,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-4ffe63ba072c4e83.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "780b0923a97350d1c39073ea1b3b4aacd0ecd4e96d6699319b88f47d0f45f2e9"
+    },
+    {
+      "bytes": 1973,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-54558e2dbb56c34f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ad803f2eff2f9cf9595042d69893e83867890dc1c0d785edc13b2559854897ea"
+    },
+    {
+      "bytes": 1985,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-58fff1e99558acc5.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "448cd11f135fb25be7e73795cc76aa5d292535be290367f5c88c6cfffb1e3322"
+    },
+    {
+      "bytes": 1980,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-5db6e788e6fadcba.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e49368c2bf66426c5325dd9a0367225d877f7e167523c3bbf93bd5d328b77a4c"
+    },
+    {
+      "bytes": 1867,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-662b0597083191bb.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "4ba01437e2e8024e5f6b22278a2794e7291a930149bff56725495dae10bfc1e9"
+    },
+    {
+      "bytes": 1966,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-769e427d965c6454.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "a9d9fb3ffa313eef671c22eb3966166dfa78cf2869adee2cceb6915ef39b32af"
+    },
+    {
+      "bytes": 1968,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-7d4cb1031120b7b8.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "07ba8daba5f0c2b6c1e3824727b8da131a3f41bb5fe6b9305ee0486b6548caeb"
+    },
+    {
+      "bytes": 2001,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-8a0306d4295dc9d3.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "af2b10d7917188d0fbfa069bfc1477c714ef121d4fe254d3c8ecaacf3294c5cd"
+    },
+    {
+      "bytes": 1835,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-8f633e3abc16f22f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3d9ba3f82e1549626591c892514967bfcb1eb3f9ae1c8625e683cca93b656ae9"
+    },
+    {
+      "bytes": 1907,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-8f9b200f1e270c13.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "68266c742b5f89de660c90cd087da22190f0969ef5b7870653cc074292335265"
+    },
+    {
+      "bytes": 1976,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-9cdc60c2cbe27ef9.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "bf9b1444f93f9b51a470614003d11a61608c8ca27d3147c0e0cdbd95c6bac20f"
+    },
+    {
+      "bytes": 2011,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-9e634734dfd47040.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8b1750b9f0a48e174fb17858c534f662cf1f722ea03ac4e19e91d21f34efb7b7"
+    },
+    {
+      "bytes": 1982,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-a71e6dd8f69c2cc4.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "4d2a9712f2513b2353290085e4b9c9b468e39e9e4990f8e93613297f355c1c6d"
+    },
+    {
+      "bytes": 1999,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-ada17057a1d3ac0f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "98549a6611325a6098ea9dee4b1c61d3b869253f44e707c5887d4f8779613a3f"
+    },
+    {
+      "bytes": 2164,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-b073d17939f14f66.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2c6e4bdca88704cc5c5f33cb911cb2295bc979bc27669323e6c22447d978b681"
+    },
+    {
+      "bytes": 1999,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-b27dde4b274c26b7.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e58ee9321b4445808a2839853f988963f8c032f6d51e4624c74be537855ffef0"
+    },
+    {
+      "bytes": 1997,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-c3081cd2e21f3251.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "26d42f7bde8e299026cb7bf1067a4c249bdd0e29187a610168b34755c34ab0a6"
+    },
+    {
+      "bytes": 1440,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-c577cbfae46a410c.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "bde4965de16ad77f2844e2cb34cdc5fe4e24cf8ef5d7dc34e59a9b7e5e7ad88a"
+    },
+    {
+      "bytes": 1962,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-caab4ce8a1f634ec.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b1ff059230ef7a4b6e4d2d2fa9aab271df67c0f5b1b368a0f794f1006b8b0ac8"
+    },
+    {
+      "bytes": 1962,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-d68fcc50ed4c1f1f.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ddb091244242718a64d75cc8d22735bd379efa6ea5c5bcbdbc8b1bc0ce4cd6a9"
+    },
+    {
+      "bytes": 1960,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-d86228d2149ffeab.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ba0e2f4427780505cd2a59c2a6d5215201936ce312d962ec10ce1e37b850c0c7"
+    },
+    {
+      "bytes": 1962,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-e112f98e35de9032.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b9095dcc56e463e241eafaf8cd6f0804c566671698f843b40bed14f6c1c567f9"
+    },
+    {
+      "bytes": 1960,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-e533681bff02420e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d159dcef6d249f11c33aa23e0aa46308caf4e8eb75fabdf0b2a7ad1e2a626e62"
+    },
+    {
+      "bytes": 1928,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-ec3ce279236fbb3b.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "41f78a679172ad2a0bad386492593572cea24e073280451ba8243011d2680a2c"
+    },
+    {
+      "bytes": 1999,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-ec8769cbd862049e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "94fcb285445b2e9bf929f9d82a388f80c1e6407b54734cda430bec3c5e5a7644"
+    },
+    {
+      "bytes": 1898,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-ecaae98c12f6de89.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "02ae90949fd687c44686958cbb2442c384f32dacd8841896ea17e8c128c42525"
+    },
+    {
+      "bytes": 1923,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-efc9b1566221e92e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d7561e1408e963b24d5b25214de2a2f4db22ca1d9bf51822291a0f70bab91624"
+    },
+    {
+      "bytes": 1907,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/failure-gw1-fd6e0e3e67ad583d.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "6e2bb3528c1a95d56d0562435a419820b67aabb4f78402cf6a241b5478fbfeb4"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/identity-controller.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "6dbec0d808563d3b34408dc5035b1b6a5267eb9a13897510b0a508bad8e78c73"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/identity-gw0.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c88d982b527c97fd737f3c40fcaa1e0dfe111fb698d4afc7982f5dba2ca35430"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned/identity-gw1.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "6c5fec131b079ea9d2f0ab75bbbcc06f3953240bf98623f700bfb09739f610d7"
+    },
+    {
+      "bytes": 927,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned-result.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "384b45d22d6b6a55ebc613b7031446f2005b73b8725e0dfd1b4636ef83d784ae"
+    },
+    {
+      "bytes": 126745,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-owned/owned.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "1511d99c3f3641113c865cba37af18c8d56e54415a4c0c50138b78c5fae25db4"
+    },
+    {
+      "bytes": 132537,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25/r1-candidate.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b2694e8d1c4073334bef850a50ed770c1cd10d96d226c2c59f2f9316097947d8"
+    },
+    {
+      "bytes": 9327,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25/r1-negative-custody.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e00e2454a63b00f84c0bcf3df34c862af0b7728bf9b2f019e21c94b57ee9e86b"
+    },
+    {
+      "bytes": 1222,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r2-independent/independent/failure-controller-4ffe63ba072c4e83.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "a4941991e0e0c1d9c1f25fd62bf820e467d6c79546c64d1191b351e3fa048d03"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r2-independent/independent/identity-controller.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "1b8ca8eb4b83fb00f3485b2739cb80c06d85ae65c7a5364e0832f2c6425063fb"
+    },
+    {
+      "bytes": 901,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r2-independent/independent-result.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "36da57e20119f94aa038e086c3836cf1e4c898280bf6448029a9155d7563aa73"
+    },
+    {
+      "bytes": 2133,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r2-independent/independent.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8c3a961c49c42c6dda6089697f249c9079cadbcf70670362b13e7f1190e1747f"
+    },
+    {
+      "bytes": 1222,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r2-owned/owned/failure-controller-4ffe63ba072c4e83.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "18fd4876288f85010a2154720b8aaa7b2a04b6ef01e9802666175554c0ce8458"
+    },
+    {
+      "bytes": 1215,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r2-owned/owned/failure-gw1-4ffe63ba072c4e83.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f3b7ebde061128541f1cc2b675e50b3e67f1246b2a78772ea4d7dcedb02ca884"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r2-owned/owned/identity-controller.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "1b8ca8eb4b83fb00f3485b2739cb80c06d85ae65c7a5364e0832f2c6425063fb"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r2-owned/owned/identity-gw0.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "43989c606e875e8c04c2bf04f0522b8d90a7c11d541d5bd4bf7b04417b37947c"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r2-owned/owned/identity-gw1.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "afd6d6226aea3f6c32017496d2de94325f2ff187e9a8dfc17170df693493c75a"
+    },
+    {
+      "bytes": 925,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r2-owned/owned-result.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2c14ea63a6a3df4bfe6bd3158b07442a5e5a589edebbf41417410c9bbef28c95"
+    },
+    {
+      "bytes": 3000,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r2-owned/owned.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "fde1de81d2fa43e7675c25c6703e676cb7ca387571aa5b03973bbfd6b7d7f3cd"
+    },
+    {
+      "bytes": 132919,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25/r2-candidate.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "9deff37978a2daf7312c96638260ea653aaddb0225361273d963038c7e987b64"
+    },
+    {
+      "bytes": 469,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25/r2-independent-negative-custody.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "eb3aa037f9e900aaee9dcf990cda24767e17c67bc808d1e3ef58972b42a117cc"
+    },
+    {
+      "bytes": 476,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25/r2-owned-negative-custody.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "55751ad5a1f4e44270fdeca2c46971ede7099f69c85dcd7183acacca2f6fdd8c"
+    },
+    {
+      "bytes": 5303,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-controller-159cc7750b1d9efe.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "978ca49509f8117ea5e7fa0132ef780af4faef82adb94c3e0f486abe0e4b5736"
+    },
+    {
+      "bytes": 2508,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-controller-1bb2ca5e172fbfec.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "bb0c0c3b39de91250a90608d81d5a3c60748f2e5e1a12ae895ab8ed4c16b3a34"
+    },
+    {
+      "bytes": 4878,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-controller-1bb3f25529c49608.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e3c85e9de77db96738d98a4432eeb151c00f24020f12a0b5788df16eca7e3051"
+    },
+    {
+      "bytes": 5303,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-controller-3f815ddc6b0d46e0.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "73ce58310c2807baf628268308d8dd53e8119dbe7d1f79355891e8f98b00093a"
+    },
+    {
+      "bytes": 2469,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-controller-4eb70a6e1e5815b5.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "a11c3843533790ff4944e0ce9edbbea070243bb77b755a6ddfd197b4c602cd2a"
+    },
+    {
+      "bytes": 2471,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-controller-60e2e889758ec966.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0d06e40cf61c5c56f3ab6973d35c3ac484a70376b5c5ac0d961730ba35483641"
+    },
+    {
+      "bytes": 2455,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-controller-789d536776f77787.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c3707948b4fb09d0abf714bf41287df26a084c255c2d24dd543e3bee228412dd"
+    },
+    {
+      "bytes": 3091,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-controller-845f5c32e5c8adde.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "326f34f95b70101b26d6a3808ffcb6acf525839435f60d629527cb2fbb4a66e8"
+    },
+    {
+      "bytes": 2453,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-controller-89f1a011e27e070a.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "89b0ff3f2c0c3e9733201dcf25678ef10b3d45f19b7c96278603c70ec4093c5b"
+    },
+    {
+      "bytes": 2453,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-controller-be98b079f051cc4e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "39bbf4a452925619c10165e849449e094367c2eaa6f7d5e682e4d85cf68f326a"
+    },
+    {
+      "bytes": 1737,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-controller-c095f75f16292a47.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "9126db16103d1be152e630ffee4e94514c56578fa9da5e98861abdb9d867d567"
+    },
+    {
+      "bytes": 5301,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-controller-dc26dfaa2473329c.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ef57bf60660d86c5f3baa360d2029c206deca857a4ef2b6b3bcd92dd39bf942e"
+    },
+    {
+      "bytes": 2501,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-gw0-1bb2ca5e172fbfec.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "65a62b498de34abbd74bd047af57044b43f7caef06006fdde074c1568c673f6f"
+    },
+    {
+      "bytes": 5296,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-gw1-159cc7750b1d9efe.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "db357a02a25fcb65cccfd7fbc42d7d961a062af85174edec369522d2a1a3d104"
+    },
+    {
+      "bytes": 4871,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-gw1-1bb3f25529c49608.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "feb87d806495c4372739d9ff7904368797e3521aabd419e7ec8f822ee19ba0f9"
+    },
+    {
+      "bytes": 5296,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-gw1-3f815ddc6b0d46e0.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "208573fde7695424f6b1812d8b797f6c7dab21dc5707dc1538b2bf0d7cf66da3"
+    },
+    {
+      "bytes": 2462,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-gw1-4eb70a6e1e5815b5.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ff34a02604d54c732f4fa28982c3f51f86f31b72fd5585903820480f8ef31925"
+    },
+    {
+      "bytes": 2464,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-gw1-60e2e889758ec966.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "fce66e201c89869c582569b402d58be2d89acd3f07c981901fa12e813c12a33e"
+    },
+    {
+      "bytes": 2448,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-gw1-789d536776f77787.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e230226cd71e0e46546594691e9a6e1df2a9f16bf37c2dc97c05ce959ac770b7"
+    },
+    {
+      "bytes": 3084,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-gw1-845f5c32e5c8adde.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "969c4b2599c473c0c423de489a9ad5203bbfbe5b65474de7f03e34fc9d14eef2"
+    },
+    {
+      "bytes": 2446,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-gw1-89f1a011e27e070a.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "24c587df11341dd96474b85740b3daf690fcfbe3073a7cabaa0e99da719cefa1"
+    },
+    {
+      "bytes": 2446,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-gw1-be98b079f051cc4e.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ae53c57d917d7a59072ff778ea89684a07f428c1771be2c94294c8f0c7916e4b"
+    },
+    {
+      "bytes": 1730,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-gw1-c095f75f16292a47.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3b7d76c5d4fe938e952e4ab3f334a3a6c9faff508c70593023d17735091f110b"
+    },
+    {
+      "bytes": 5294,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/failure-gw1-dc26dfaa2473329c.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "64e1bb348d9b4d7a23749465fdca62e6b6ce6c6d8b000aa89301279fdde537cf"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/identity-controller.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "cc202b4262b9d08262e52e7ede750b69da9e1c21e3ec76509acd8d587eb6ec11"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/identity-gw0.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "1e8d95b0b85c4d4010706c64a77a0d76d8d0dbfd5fd2ed02d292c4bd75e63815"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned/identity-gw1.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c326bc9b2a32312bc0e5d78167c672e82b8bfd4cd0efba0d9f264f30c75c8b1e"
+    },
+    {
+      "bytes": 927,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned-result.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "811990c5f37227093912edcdbe24c57276a3f6acfdadd8013fff1cbbb1485f41"
+    },
+    {
+      "bytes": 41339,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-owned/owned.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "54235564617b6a0c302b567a63be60bf979289f7abeaa2777a7fb550818e25d6"
+    },
+    {
+      "bytes": 132919,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25/r3-candidate.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e66ffc560744d092e76417c87dc027dabe19e0fd097bc4f3155d4c93604a9586"
+    },
+    {
+      "bytes": 7917,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25/r3-negative-custody.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "cf45eca4f29f2e7f140f06f60bd4128b6a6a5fdedb07e8a5123f3430717cbe38"
+    },
+    {
+      "bytes": 3994,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r4-service-red/service-red/failure-controller-1bb2ca5e172fbfec.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "17cd0422b17710fc7f423c10c8af38d8d6eac954bcb468c9bb2dab46083d49ec"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r4-service-red/service-red/identity-controller.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "01432cfc58c41d1fc5c6339cdf5d89c0b4b28bc3464e7e2bd1743e51d5efd96c"
+    },
+    {
+      "bytes": 974,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r4-service-red/service-red-result.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "9a9aed3f5a2431be75e79ba24ff3700d2fb1fcd812753a6aba3f3cb30fc4cb3d"
+    },
+    {
+      "bytes": 4718,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r4-service-red/service-red.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7e05ea90f6ebd401fce3b8d3eeb1f775ca1cf73c48f8c0fd507b74923384caf2"
+    },
+    {
+      "bytes": 132919,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25/r4-candidate.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "795be72109bee3be039f8756dfff5bc0581cfeb8e13f3af2342a761c97ec8767"
+    },
+    {
+      "bytes": 411,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25/r4-service-negative-custody.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "da076b659488e5687acbe16632a6a40963990ee76e4efba1db6e0b43a1967471"
+    },
+    {
+      "bytes": 16941,
+      "path": ".superpowers/sdd/2026-11-01-bac-remediation-upgrades/X03-execution-addendum.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "8a024fff8eb8094baee7aaeedf2ed4e6b1cab5bbbbf3afd0e1b316e5741d08c6"
+    },
+    {
+      "bytes": 544294,
+      "path": ".superpowers/sdd/2026-11-01-bac-remediation-upgrades/X03-packets-proposed.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f807fb345153be2a716bc593abc09bc3e649c95bcf259bf3943f040f651d9b57"
+    },
+    {
+      "bytes": 62488,
+      "path": ".superpowers/sdd/2026-11-01-bac-remediation-upgrades/per-world-curiosity-addendum.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3b82ecc340b936cd5672f248b85508f75136ab76cb994ac54723673989906871"
+    },
+    {
+      "bytes": 66382,
+      "path": "docs/remediation/bac/evidence/wave04-qualification.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f9b9f86fadfe72159d02681b64b89633e67cf746977746f849b8ab69853f682f"
+    },
+    {
+      "bytes": 773,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r0-prerequisites/prerequisites.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0a82e2e7e9a95df8446440214949911935d0009bbbf3815fcd911e649cbd77c4"
+    },
+    {
+      "bytes": 773,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r1-prerequisites/prerequisites.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "5127663924ed052ab1d8b48ab83e23b0d82b84a4aabb5ec2496e90b3fa6fe7c2"
+    },
+    {
+      "bytes": 773,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r2-prerequisites/prerequisites.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e46b5b257053f02fb7a725f3125f304015b0f0b273c13d5061820ddd5bf8bfe1"
+    },
+    {
+      "bytes": 773,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r3-prerequisites/prerequisites.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d15df5eaa86a73b66fcfb335ecb9d7f7aa927a805432949faf1e46e6344ecb3e"
+    },
+    {
+      "bytes": 1737,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r5-owned/owned.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7740ace02c13186bf593b2048dac1dd865788344ccafbb60bcd65fd11f5e0d10"
+    },
+    {
+      "bytes": 773,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/qualification/wave25-r5-prerequisites/prerequisites.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0c513b6dea8e738b05d07769841b2f97874f4a100afb811e84ef400e31a1983d"
+    },
+    {
+      "bytes": 17689,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25-preparation/CURRENT-CURIOSITY-BANK-CONTRACT.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ce1c95919fa2e9c0e8fa9157c723542962430e719808df4e59a73a71eaff7f93"
+    },
+    {
+      "bytes": 38947,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25-preparation/PW05-ABI-PROPOSAL.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "5b93c9032c8aadd8db0e8eaac9b0c5fe8878e7804a9e13c0937922423ee289c9"
+    },
+    {
+      "bytes": 23415,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25-preparation/PW05-ABI-REVIEW.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "aed2a3015fd5dd2085b16c57562bfa3cf9268202d1d989fad2e26a08381302d6"
+    },
+    {
+      "bytes": 9227,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25-preparation/PW05-ACTUAL-ENV-FIXTURE-API.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "890b5de6f0d172eec5d3ed24b243f4c1ae7dd84648fd2b669efc7d08f1a94e16"
+    },
+    {
+      "bytes": 12527,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25-preparation/PW05-AUTHORED-TEST-REVIEW.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0970ae09a2127d680651982ef652375f7985795aed3e3a08895df2679c8ba20a"
+    },
+    {
+      "bytes": 1905,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25-preparation/PW05-COMPLETION-CODEC-ADDENDUM.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2536ef5837a93fad02bf2f605541b03054075b70da251fb3f8677f4f92aad6e5"
+    },
+    {
+      "bytes": 33432,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25-preparation/PW05-IMPLEMENTATION-REVIEW.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "a349a97330f3aab4cabe0bad9905775917fd71cc50827986a2f73e9eb0d900df"
+    },
+    {
+      "bytes": 16096,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25-preparation/PW05-SOURCE-VERIFIED-PROVIDER-APIS.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0eb32a876906b3717f33ff543b66348bbe12996436a5efd73bf5fd07f6af56df"
+    },
+    {
+      "bytes": 20384,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25-preparation/PW05-T2-tests-review-package.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "a16df9550710a62818509ae4a3d260f36075a1bc9a97884d18c84d40e1c75ae1"
+    },
+    {
+      "bytes": 7896,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25-preparation/PW05-brief.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "deba013d79e0cc3395baa8acfcff0a062b0b63b8df3bf39ac0523d93ec7a11bc"
+    },
+    {
+      "bytes": 1434,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25-preparation/PW05-original-task.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "a9ea1707441d7277b49803d69485a20fbfec911356a0e2c96d6a98f2f05e32c6"
+    },
+    {
+      "bytes": 25960,
+      "path": "docs/remediation/bac/evidence/wave25-wip-01/wave25-preparation/PW05-report.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f6b4ff0c8a7c18b99820c0362e8043d545c1d2568297801e4d30b79758540772"
+    },
+    {
+      "bytes": 23161,
+      "path": "docs/remediation/bac/evidence/wave35-wip-14/named/R/docs/remediation/bac/CURRENT-CURIOSITY-BANK-CONTRACT.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "9c469e9009dd3d5e23a9469d5e55d60d71b305971fbcc1d7e43caca2d899cdf4"
+    },
+    {
+      "bytes": 6570516,
+      "path": "docs/remediation/bac/evidence/wave35-wip-34.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ae3dcf2c67fa4614daef4d1d3e4d2e842a954b789ddc6c7c8cf330c8ac4b0903"
+    },
+    {
+      "bytes": 26968,
+      "path": "docs/remediation/bac/evidence/wave35-wip-35/named/R/runs/pw03-owner-8TJA9QyE/consumers.imports.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "335781c76869e18d8146abad0016b639718e17012c4729ad21a0206f4d7a1dce"
+    },
+    {
+      "bytes": 1543,
+      "path": "docs/remediation/bac/evidence/wave35-wip-35/named/R/runs/pw03-owner-8TJA9QyE/pw03_probe.py.txt",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3c01cd189326c2953d9d869ccce3c3f52adc8d17ae2495ebcb4ab5b8504d139f"
+    },
+    {
+      "bytes": 1792,
+      "path": "docs/remediation/bac/evidence/wave35-wip-35/named/R/runs/pw03-review-6oK9bo44/decision.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "21f45a995e8cd218048370ce34cad480e1f8f2830ff7cc4b19ae0d8ccb5493b7"
+    },
+    {
+      "bytes": 26837,
+      "path": "docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW05.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "5af81f9d0610fa0062fd04592ecd2b5ade33c889e75f43fe3f8809850bbd2350"
+    },
+    {
+      "bytes": 997,
+      "path": "runs/pw05-owner-p9ZoF0qn/focused/log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "73f1a0ae5acc8031cd6b98ef9196e2c528d6c09da9faac26d3055e5cce04e6d4"
+    },
+    {
+      "bytes": 26807,
+      "path": "runs/pw05-owner-p9ZoF0qn/focused/pytest.imports.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e0641791c364370494bdb8e8b926583741a76dd1c54c3b6427b4ad04717eb14d"
+    },
+    {
+      "bytes": 1924,
+      "path": "runs/pw05-owner-p9ZoF0qn/focused/pytest.process.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "4e68ec5dd065f1b70c2d9376160601dfb809f93923f2c3f4273f148e6ffa4976"
+    },
+    {
+      "bytes": 14078,
+      "path": "runs/pw05-owner-p9ZoF0qn/focused/result.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "44e9307870b86cc5b087468ce71ec9c3c1d254714cb996242f55b6370b9781b5"
+    },
+    {
+      "bytes": 1321,
+      "path": "runs/pw05-owner-p9ZoF0qn/focused/run.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "079c76cf2d3fb47dfcb74b16bea505a10907f21bbcd2cea665d8e912c732dbfc"
+    },
+    {
+      "bytes": 5502,
+      "path": "runs/pw05-owner-p9ZoF0qn/freeze.py",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3bfc5ae26aade80d49874eed0fc621bc6bac8a318e5f7febc7c807a18772177b"
+    },
+    {
+      "bytes": 917,
+      "path": "runs/pw05-owner-p9ZoF0qn/mutant-01/log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "80faf07195e386590d08e4535a2d497984f9610b8d7801aabab94e865492cdac"
+    },
+    {
+      "bytes": 464,
+      "path": "runs/pw05-owner-p9ZoF0qn/mutant-01/probe-as-run.py",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "34ea18a48806c46b1f61e458b84e31bcf07b2aadfd19fd1bc47316ff007511f9"
+    },
+    {
+      "bytes": 26807,
+      "path": "runs/pw05-owner-p9ZoF0qn/mutant-01/pytest.imports.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e0641791c364370494bdb8e8b926583741a76dd1c54c3b6427b4ad04717eb14d"
+    },
+    {
+      "bytes": 2227,
+      "path": "runs/pw05-owner-p9ZoF0qn/mutant-01/pytest.process.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3fa66551e17e77caca15261a20a43bfa37811a794ddf81bc71b5d1461dad7561"
+    },
+    {
+      "bytes": 399,
+      "path": "runs/pw05-owner-p9ZoF0qn/mutant-01/result.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3289758ac7535af84e845c77dd61cf0620ec0c6437cf6f46664394c3251ea065"
+    },
+    {
+      "bytes": 1627,
+      "path": "runs/pw05-owner-p9ZoF0qn/mutant-01/run.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "eb18863dd66ea87a38123f626055a1083ebb696fc3b9ad016c3747a8e59dd66e"
+    },
+    {
+      "bytes": 2842,
+      "path": "runs/pw05-owner-p9ZoF0qn/mutant-02/log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7c3f5879f5432bc1a3fa58eb20260633496dea007599d6a8a965b02c440a1395"
+    },
+    {
+      "bytes": 26807,
+      "path": "runs/pw05-owner-p9ZoF0qn/mutant-02/pytest.imports.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e0641791c364370494bdb8e8b926583741a76dd1c54c3b6427b4ad04717eb14d"
+    },
+    {
+      "bytes": 2226,
+      "path": "runs/pw05-owner-p9ZoF0qn/mutant-02/pytest.process.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "377a48c80ae7d974c47cfb720307552f463eadbf85ac2c0900bbd79eebd9443b"
+    },
+    {
+      "bytes": 2249,
+      "path": "runs/pw05-owner-p9ZoF0qn/mutant-02/result.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "6b4cc3e913899836e4c8885c711648bc1ac312de03727ea251fd90de2fe5e921"
+    },
+    {
+      "bytes": 1629,
+      "path": "runs/pw05-owner-p9ZoF0qn/mutant-02/run.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f7e0ed0c14eb4dfb0e903d0bc929717c736ba5aaeb870299df92ec17006d818a"
+    },
+    {
+      "bytes": 1557,
+      "path": "runs/pw05-owner-p9ZoF0qn/parent/log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "15ea60339a9255051da836edc256565d8440bdd1e323fd2f36bca0a8c334f296"
+    },
+    {
+      "bytes": 26968,
+      "path": "runs/pw05-owner-p9ZoF0qn/parent/pytest.imports.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "335781c76869e18d8146abad0016b639718e17012c4729ad21a0206f4d7a1dce"
+    },
+    {
+      "bytes": 2155,
+      "path": "runs/pw05-owner-p9ZoF0qn/parent/pytest.process.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3a341f43e7da61be9d621dbfb017886c7bf4b6cd11eceb5ff22bb4ec14316437"
+    },
+    {
+      "bytes": 47818,
+      "path": "runs/pw05-owner-p9ZoF0qn/parent/result.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "72977e7ef2c55ce1face34d62da7a1cc743bf444fe72545d148acf6eb941885e"
+    },
+    {
+      "bytes": 1552,
+      "path": "runs/pw05-owner-p9ZoF0qn/parent/run.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "878e5e86b6ee8946ba5592d43b8c5ee07e3c415d2a027b1a77bd96efca58f397"
+    },
+    {
+      "bytes": 3379,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure/log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "2c09f04ac4a9fc57bd20851667dfbf976828ae494dc6a324c1bef30a6f3601b1"
+    },
+    {
+      "bytes": 127,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-02/count-pressure.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0bad679f1261e8be3f71a98d8277bf9786c137bdbf0a919d94d9928a2ef1fdbd"
+    },
+    {
+      "bytes": 11559,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-02/log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f3df716d1556229c10375e0aa0fb0b95e5da10de1e75d38810d2a144f6469412"
+    },
+    {
+      "bytes": 3787,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-02/probe-as-run.py",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "1451d81eb149d1e06adb996b6a799ffb0c02fd62daf0f7f84c12020bf2b685d2"
+    },
+    {
+      "bytes": 21844,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-02/pytest.imports.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "16c4b5a1a0f3892f985870ba38897567aaa6024b4cd87b6e5185b705e65725a2"
+    },
+    {
+      "bytes": 2143,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-02/pytest.process.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3eb9580e17efad08419bfba7901ee7370c3801c4a12b34369f1d5029af1c2105"
+    },
+    {
+      "bytes": 11043,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-02/result.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "24aca00816a5f8ce3e1ee056564c0fbd9aa75e9508023848c013b1fc5a7b89be"
+    },
+    {
+      "bytes": 1550,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-02/run.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "16e44721d6097b767cd42b7cf85111db08bb3daf7075e4bbce63e1a9a13ad462"
+    },
+    {
+      "bytes": 127,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-04/count-pressure.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0bad679f1261e8be3f71a98d8277bf9786c137bdbf0a919d94d9928a2ef1fdbd"
+    },
+    {
+      "bytes": 320,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-04/icm.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "667c6623e337e9562f98100e4b8263b349384d2010d5e9021024b447e9555117"
+    },
+    {
+      "bytes": 10402,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-04/log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "62375ad1e5b976e4d8d63415871f5d9d7252efec67f50f8f61ed1ee86be2164e"
+    },
+    {
+      "bytes": 4685,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-04/probe-as-run.py",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0936a3c8535ef56e686d99485edac41f03009fa24aa9a6f93e11b8881e3f300d"
+    },
+    {
+      "bytes": 21844,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-04/pytest.imports.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "16c4b5a1a0f3892f985870ba38897567aaa6024b4cd87b6e5185b705e65725a2"
+    },
+    {
+      "bytes": 2141,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-04/pytest.process.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c00d50c183084d5000539b73b8deb33083a9516681c8ec820f0976f0b93206bc"
+    },
+    {
+      "bytes": 10242,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-04/result.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "16984e56329243e9c0efb8fe09ac380b93c6778dec22b48e0019e0398bf95a6c"
+    },
+    {
+      "bytes": 1550,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-04/run.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f42d31a3d4bcf15cc09dee53c064af48670bea38469f34609f7c4d648bcb012f"
+    },
+    {
+      "bytes": 127,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-05/count-pressure.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0bad679f1261e8be3f71a98d8277bf9786c137bdbf0a919d94d9928a2ef1fdbd"
+    },
+    {
+      "bytes": 320,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-05/icm.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "667c6623e337e9562f98100e4b8263b349384d2010d5e9021024b447e9555117"
+    },
+    {
+      "bytes": 10603,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-05/log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b52aa402b07723a375e77279477e56457e8208b613cb76f9a1130886333b37dc"
+    },
+    {
+      "bytes": 4735,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-05/probe-as-run.py",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c32d9e9fc436b46c08c0ce734bb6120d640946db06dcece516f4b2ad5a34b5e0"
+    },
+    {
+      "bytes": 21844,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-05/pytest.imports.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "16c4b5a1a0f3892f985870ba38897567aaa6024b4cd87b6e5185b705e65725a2"
+    },
+    {
+      "bytes": 2142,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-05/pytest.process.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "494ef33053ac4189077af11092defc062d6d0b8c24461a0552266bd01a8bbc0b"
+    },
+    {
+      "bytes": 10468,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-05/result.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "149afded78ec31a6aed8f6d6a37a4387bb62e31bdf1e71187db50fb5c41ef204"
+    },
+    {
+      "bytes": 1550,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-05/run.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "5f3b68655c30a0d80fc211cc33e4ef105a28e546176f255111f486eb73335853"
+    },
+    {
+      "bytes": 440,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-06/adaptive_rnd.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "60a9ebe972ae3d37698b9eb0ad3f960ecd597667c608689c63b46bbe0ace789c"
+    },
+    {
+      "bytes": 127,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-06/count-pressure.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0bad679f1261e8be3f71a98d8277bf9786c137bdbf0a919d94d9928a2ef1fdbd"
+    },
+    {
+      "bytes": 358,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-06/icm.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b0a4e9e7201176176eddb8af26778711511634ef683beb6040581f04bcb8cff3"
+    },
+    {
+      "bytes": 920,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-06/log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "bdb5e6bce4d51f7ff6a5a42c892a37db4add85294d3cff97bb0abdcabfa9bec9"
+    },
+    {
+      "bytes": 21844,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-06/pytest.imports.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "16c4b5a1a0f3892f985870ba38897567aaa6024b4cd87b6e5185b705e65725a2"
+    },
+    {
+      "bytes": 2142,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-06/pytest.process.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "a1616825102fb5d39fb8e29cc80b758144a80a5aa4826b022b075a0d7ad56fd8"
+    },
+    {
+      "bytes": 594,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-06/result.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c412e246bcdf644bebeca37d6e2e9b7d0dc72c807ee24d34a52d8a05ce4adcdb"
+    },
+    {
+      "bytes": 441,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-06/rnd.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "aaedc971433efbc1b18cc72f224771d474a3e050052152fd7ebafa96fc65120a"
+    },
+    {
+      "bytes": 1546,
+      "path": "runs/pw05-owner-p9ZoF0qn/pressure-06/run.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "516e5646d4f9b597c3dc8df7ac12db34e452701da8dfe5de75ee89666c3b2625"
+    },
+    {
+      "bytes": 465,
+      "path": "runs/pw05-owner-p9ZoF0qn/pw05_alias_mutant.py",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f6258b1a4698d338776b5a01297b70dcf378a0ccc544f55344bb018214d93483"
+    },
+    {
+      "bytes": 1543,
+      "path": "runs/pw05-owner-p9ZoF0qn/pw05_probe.py",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3c01cd189326c2953d9d869ccce3c3f52adc8d17ae2495ebcb4ab5b8504d139f"
+    },
+    {
+      "bytes": 29101,
+      "path": "runs/pw05-owner-p9ZoF0qn/review-subject.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "4ac8ed0e25f7beacbe8bdb305b07d398d30fca91e2d08b2482afeddbf101a3a8"
+    },
+    {
+      "bytes": 2635,
+      "path": "runs/pw05-owner-p9ZoF0qn/run-bounded-extra.py",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "fb12defc8c4a5a6f5b40391cde160822a895d87a00d51bb3c345e6ec41281918"
+    },
+    {
+      "bytes": 2570,
+      "path": "runs/pw05-owner-p9ZoF0qn/run.py",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ec4f3c84f5d3d15dd7bda8d6ddf43259f566d4c9b21d9c4fd03cd5ebdf6c9055"
+    },
+    {
+      "bytes": 58714,
+      "path": "runs/pw05-owner-p9ZoF0qn/source-bindings.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "671ff44eaa28ed2c516f97ff82ee1f5fad250602cbb0da98307f50959c141028"
+    },
+    {
+      "bytes": 2040,
+      "path": "runs/pw05-owner-p9ZoF0qn/suppliers/log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d3817a57819e446cde908055320c8c50e7692f2d7b40a2afbbd5e14e7a465858"
+    },
+    {
+      "bytes": 26968,
+      "path": "runs/pw05-owner-p9ZoF0qn/suppliers/pytest.imports.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "335781c76869e18d8146abad0016b639718e17012c4729ad21a0206f4d7a1dce"
+    },
+    {
+      "bytes": 2133,
+      "path": "runs/pw05-owner-p9ZoF0qn/suppliers/pytest.process.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "4466e5a672bd2082029f46be1ae27eac0924c79e10b71852edae5bd6e2736ff7"
+    },
+    {
+      "bytes": 125302,
+      "path": "runs/pw05-owner-p9ZoF0qn/suppliers/result.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "531cf829693f4d1c16ffbc5bdcd614d8ab2e6c6ed6f3ec580fceef9649a57cab"
+    },
+    {
+      "bytes": 1538,
+      "path": "runs/pw05-owner-p9ZoF0qn/suppliers/run.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "297ae745d4e57e1e4bc37ce860a9ade3ab34367cfebc59d67528b45af1501540"
+    },
+    {
+      "bytes": 4958,
+      "path": "runs/pw05-owner-p9ZoF0qn/test_owner_pressure.py",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "a6e317ff21f9d38c268c7f2fa249ddcd3d46d1d93bbaf925dd111989ddc42862"
+    },
+    {
+      "bytes": 54358,
+      "path": "docs/remediation/bac/evidence/wave05-qualification.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "33b6fb7c10007587ef9e4bbb629238f50833a4d47cc7c15f06cbffb9650ed3d5"
+    },
+    {
+      "bytes": 440,
+      "path": "runs/pw05-review-HyOzk7q3/adaptive_rnd.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "60a9ebe972ae3d37698b9eb0ad3f960ecd597667c608689c63b46bbe0ace789c"
+    },
+    {
+      "bytes": 1675,
+      "path": "runs/pw05-review-HyOzk7q3/artifact-paths.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "77daa67efc625c78b4f9353870a37533fd002f87d9cae093e14326d036119b43"
+    },
+    {
+      "bytes": 767,
+      "path": "runs/pw05-review-HyOzk7q3/audit.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "4018bde36fe99b1e2700a3a81f81e58621a01d582c07265a301e64e9a81a8dba"
+    },
+    {
+      "bytes": 2936,
+      "path": "runs/pw05-review-HyOzk7q3/audit.py",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "094972eea162b239bdb9deac99005d8bec1bf57db96e7136d501fee694b404ba"
+    },
+    {
+      "bytes": 127,
+      "path": "runs/pw05-review-HyOzk7q3/count-pressure.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "0bad679f1261e8be3f71a98d8277bf9786c137bdbf0a919d94d9928a2ef1fdbd"
+    },
+    {
+      "bytes": 21844,
+      "path": "runs/pw05-review-HyOzk7q3/custody-output/pytest.imports.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "88bf562d011d25683d25f2dad9bebfa9a3ae33bc2f1192ad72ad129fbc882598"
+    },
+    {
+      "bytes": 2171,
+      "path": "runs/pw05-review-HyOzk7q3/custody-output/pytest.process.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "41687ce5dd40f0d0aa29434254374c3f54ddbfd78a0cde72feb59861405bbac0"
+    },
+    {
+      "bytes": 426,
+      "path": "runs/pw05-review-HyOzk7q3/custody-output/result.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "f5a5db5bd0e8de51615630ea57bbb2eea7f5067c1f055a4b5d428848d71ab721"
+    },
+    {
+      "bytes": 924,
+      "path": "runs/pw05-review-HyOzk7q3/custody-output/test.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "89a834f4b965a5a06b622d11c4e5296541bb2144b07c5f1ba179cdfc977ee323"
+    },
+    {
+      "bytes": 6051,
+      "path": "runs/pw05-review-HyOzk7q3/decision.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "7fabb8810efc91410eeece7184689d39fe4147cd09cf61c45215650cd0e01211"
+    },
+    {
+      "bytes": 4781,
+      "path": "runs/pw05-review-HyOzk7q3/decision.md",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "47a50973dd09ceb492b5140c88f94d1e440f7a186cbb77aa4d9ee5722c72dc56"
+    },
+    {
+      "bytes": 1279,
+      "path": "runs/pw05-review-HyOzk7q3/decision.pending.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "ef9598fe0206f1f43f7f0c162b77133c4a72c6db2bd6f2825cfd2f6ed8ec1535"
+    },
+    {
+      "bytes": 358,
+      "path": "runs/pw05-review-HyOzk7q3/icm.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "b0a4e9e7201176176eddb8af26778711511634ef683beb6040581f04bcb8cff3"
+    },
+    {
+      "bytes": 26807,
+      "path": "runs/pw05-review-HyOzk7q3/mutant-negative/pytest.imports.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e0641791c364370494bdb8e8b926583741a76dd1c54c3b6427b4ad04717eb14d"
+    },
+    {
+      "bytes": 2263,
+      "path": "runs/pw05-review-HyOzk7q3/mutant-negative/pytest.process.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "9464a24cfe61fb5a742ed788482b59838b92eafc98e84c3f6b797f4b577291e0"
+    },
+    {
+      "bytes": 2249,
+      "path": "runs/pw05-review-HyOzk7q3/mutant-negative/result.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "5b56c4bd806d8d7c14e8b6e3f3398cb995d43f6d2d35676a90b15da3cf153d00"
+    },
+    {
+      "bytes": 2849,
+      "path": "runs/pw05-review-HyOzk7q3/mutant-negative/test.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3d9edee0d1b5e6ef7600e7b9cbcb7b6808ebac2b8e0b536e2f1ec4779a355280"
+    },
+    {
+      "bytes": 26807,
+      "path": "runs/pw05-review-HyOzk7q3/pytest.imports.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "e5bbd7eeaee72945c9ff9db6a9befbb586bdcfd943babc0db16f0d667b3677ee"
+    },
+    {
+      "bytes": 2082,
+      "path": "runs/pw05-review-HyOzk7q3/pytest.process.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "3dd6e7358891d2edc68812a7fd061a0b5443ce26565ed70fce60a5ffe61b7f86"
+    },
+    {
+      "bytes": 41182,
+      "path": "runs/pw05-review-HyOzk7q3/result.xml",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "977d846607d784e5a989917f3a80a2d14605da0c5a59d5131eea8d736147339e"
+    },
+    {
+      "bytes": 441,
+      "path": "runs/pw05-review-HyOzk7q3/rnd.json",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "aaedc971433efbc1b18cc72f224771d474a3e050052152fd7ebafa96fc65120a"
+    },
+    {
+      "bytes": 689,
+      "path": "runs/pw05-review-HyOzk7q3/run-additional.sh",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "d7535fdf19f7bfe1d7475c05a61ea591fc32869136858ff6603e29f1845b72da"
+    },
+    {
+      "bytes": 1313,
+      "path": "runs/pw05-review-HyOzk7q3/test.log",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "c59d2db038c76b2e96ed524aa243b2cde28975ec4e3a6d45e0116814a300ab1b"
+    },
+    {
+      "bytes": 1572,
+      "path": "runs/pw05-review-HyOzk7q3/test_review_probe.py",
+      "role": "named_component_artifact_for_terminal_review",
+      "root": "R",
+      "sha256": "73ede8359eb3c93a52f2d65b02a2f25121b652b74e6ea1ff9261c984ffcc8026"
+    },
+    {
+      "bytes": 14595,
+      "path": "docs/remediation/bac/EVIDENCE-PROCESS.md",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "35ab5807819956448f437e3d3ff8d29cbae489b31da6f84e67a7b330bcfcfe83"
+    },
+    {
+      "bytes": 33740,
+      "path": "docs/remediation/bac/NO-COMPAT-EXECUTION-AMENDMENT.md",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "2a33daacf77c0e8823917a6e27cf3b3a1eb2bbd5a05e071a06010ada9405410d"
+    },
+    {
+      "bytes": 26837,
+      "path": "docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/task-PW05.md",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "5af81f9d0610fa0062fd04592ecd2b5ade33c889e75f43fe3f8809850bbd2350"
+    },
+    {
+      "bytes": 1669,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/packet.py",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "9d17026993e4b8ecb62773cda31fb7631edc88db9f8dc2e5177855fe44b93fd1"
+    },
+    {
+      "bytes": 5499,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/collect.py",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "fc9d141a8517ad4acfe854e268b521549916a045ff4fc4c02e8843faf3dc143c"
+    },
+    {
+      "bytes": 1082,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/settings.py",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "7712a70d154d7c29580fe6a3bd349182b5fe2c1ff44fbbb312c4b660b5a5983b"
+    },
+    {
+      "bytes": 4305,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/record-package.py",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "4b47057398063c0f0e110c88764e728717fc79c22595ceba01684df602b6ffed"
+    },
+    {
+      "bytes": 9195,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/publish-local.py",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "820acf1283cac6f73e9c246577150a99dc11b0bdc29ccc1f8f922ebfac806ed2"
+    },
+    {
+      "bytes": 392,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/application-inputs.json",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "c57d6fe7220270e52d262f1c9f748923206155384dd49fb6111e9d3160dba912"
+    },
+    {
+      "bytes": 2285,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/checks.py",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "ca024ac2b486a7c04deacb4eb3c2b105f6b41bb4c82a17dd0e8f50040b03233f"
+    },
+    {
+      "bytes": 4864,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/root-source-check.py",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "a4e2ab2a99a074744c9e8f29f427b782b670cdbcc52b6a8efa8c56a1af0b685f"
+    },
+    {
+      "bytes": 2235,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/accept_review.py",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "faea2732e429d2d6cda8dc1a5186e4d115ec7b8c51024b6359aa0bcd5a2b02cb"
+    },
+    {
+      "bytes": 374,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/sparse-paths.json",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "880ffee43a0e79832e93ffdc60b03890995b4794cd305f6c1ae030468df6316e"
+    },
+    {
+      "bytes": 3005,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/checkpoint-components.json",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "ed12c5e27725c8873e02f6d7b1bdc8738b1b43e05029e7bd17b4c0c8975fa5d0"
+    },
+    {
+      "bytes": 1396,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/package-decision.json",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "8cc0d95ce8aef0d4f15968cfa28d116267c742d532a33747ff254a2c49f152fe"
+    },
+    {
+      "bytes": 6593,
+      "path": "runs/pw05-checkpoint-OnvlNHjX/finish.py",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "795c06536b46cc624406e366eeec40e540eee967582034cb4ebcd70031e16d32"
+    },
+    {
+      "bytes": 41883,
+      "path": "tools/bac_evidence/bac_checkpoint_contract.py",
+      "role": "governing_document_or_checkpoint_tool",
+      "root": "R",
+      "sha256": "12ae7bad330b196a2501aa23151d78f890f65110953f03e8c63b434f31eef7c7"
+    }
+  ],
+  "execution_subtrees": {
+    ".defaults-ratchet": "e9f960cf4ac4e28e6cf8ecbad6f08c44ea9de347",
+    "configs": "bafc83835553421d20a0c8b5591c63e5d3ae3413",
+    "scripts": "70e60b1c6f2562a721d12fec24e9d1b20ba5a4be",
+    "src": "83a8f98a2310b3f25a18b9261d084b95bdd00200",
+    "tests": "d3ae18da124c5097ba48a38a364d614fcd823525"
+  },
+  "interval_entries": [
+    {
+      "kind": "attempt",
+      "path": "wave35-r183-pw05-acceptance-attempt-1",
+      "round": 183,
+      "status": "PASSED"
+    }
+  ],
+  "interval_start": 183,
+  "package_accounting": {
+    "qualified": 31,
+    "remaining": 35,
+    "total": 66
+  },
+  "package_decision": {
+    "bytes": 1396,
+    "path": "runs/pw05-checkpoint-OnvlNHjX/package-decision.json",
+    "root": "R",
+    "sha256": "8cc0d95ce8aef0d4f15968cfa28d116267c742d532a33747ff254a2c49f152fe"
+  },
+  "predecessor": {
+    "baseline_sha256": "778eb89176aced5619cb4978bca1585b79d574676967674be800c64770056129",
+    "chain_sha256": "af042a1c7e3a32ebdbd97137074ec9dc93471be5160e186dab40a4f270f675ea",
+    "manifest": {
+      "path": "docs/remediation/bac/evidence/wave35-wip-35.json",
+      "sha256": "61f15b7acb789f8e01ed1adf8b379fd2a1f1f30ad7b1ad9807804f4088f79e56"
+    },
+    "plan": {
+      "path": "docs/remediation/bac/evidence/wave35-wip-35/selection-plan.json",
+      "sha256": "d349a9a303eb7ba1ec147bf89742d7c4143c677999e7809646675507b31d8b19"
+    }
+  },
+  "producer": "/root",
+  "required_next": [
+    "PW06 strict same-scope checkpoint is next. Programme-wide integrated, learning, final-review and exact remote CI gates remain open."
+  ],
+  "schema": "bac-checkpoint-qualification-subject-v1",
+  "scope": "PW05 private curiosity bank on CPU for none, count-based, RND, adaptive RND and ICM, including shared coupling controls and current parent/runtime consumption.",
+  "series": "wave35",
+  "status": "FROZEN FOR INDEPENDENT TERMINAL REVIEW",
+  "suite_observations": [
+    {
+      "bytes": 18416,
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "path": "evidence-management/authenticated-gates.json",
+      "root": "W",
+      "scope": "Broad, standing and six static guard results on the identical ef600 product, originally published WIP34 and retained in WIP35.",
+      "sha256": "d577873310b5cdab29fde40765747a319b6db57b45fec8b74940632a2cda036d"
+    },
+    {
+      "bytes": 31338,
+      "candidate_tree": "44bd9dc4d48786f8e982e863af397cba366ca635",
+      "path": "evidence-management/historical-r0.json",
+      "root": "W",
+      "scope": "Historical PW05 R0 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "d45f0787eb7d65e88754af37f8eb8dca31f0f254a02552fd63dc6b7ae33d93f0"
+    },
+    {
+      "bytes": 37830,
+      "candidate_tree": "b8ae552954aff5a094a8eae019fd788bf70eaa61",
+      "path": "evidence-management/historical-r1.json",
+      "root": "W",
+      "scope": "Historical PW05 R1 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "1d44cff92d4f27eee9873dcd64e93788572b0515fe827d97a8a40812c0e82187"
+    },
+    {
+      "bytes": 3968,
+      "candidate_tree": "fee0eac4e8e3944296fa4e22a8ad9f4a8f17f684",
+      "path": "evidence-management/historical-r2.json",
+      "root": "W",
+      "scope": "Historical PW05 R2 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "acd4ddc4871a5eb1fc1ce5b4a0a9f64c99643cb448c8716b6a24f21d5b057b96"
+    },
+    {
+      "bytes": 8615,
+      "candidate_tree": "00f65f75a79bab1fe5577f0b8337db12c287c7dd",
+      "path": "evidence-management/historical-r3.json",
+      "root": "W",
+      "scope": "Historical PW05 R3 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "52353b45d0dcaccb234feafb20187505dbf39909e725d9407bbff6051ed319ec"
+    },
+    {
+      "bytes": 1951,
+      "candidate_tree": "7e6c15f3a171c94d538b9284a3e7474948657017",
+      "path": "evidence-management/historical-r4.json",
+      "root": "W",
+      "scope": "Historical PW05 R4 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "b23afa2e48e4250a0aed6f19c41c8dff775b5b166819976ddde21b620139605e"
+    },
+    {
+      "bytes": 25820,
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "path": "evidence-management/owner.json",
+      "root": "W",
+      "scope": "PW05 producer, real-trajectory negative controls and actual consumer runs. Each attempt retains its observed outcome.",
+      "sha256": "732be995fa5960f936bc6ba7d7fb3f2c8234c359c5e4c36a2353f6dd9668b3a9"
+    },
+    {
+      "bytes": 5841,
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "path": "evidence-management/application-review.json",
+      "root": "W",
+      "scope": "Independent application ruling on PW05, with observed defects, repairs or limitations as reported.",
+      "sha256": "90ab45816b2d63a488aceedd7537d5449e5abec0345193fe4a0482be1fee86a0"
+    }
+  ],
+  "terminal_round": 183
+}

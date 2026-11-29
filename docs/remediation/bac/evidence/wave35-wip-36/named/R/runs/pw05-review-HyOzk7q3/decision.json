@@ -1,0 +1,152 @@
+{
+  "disposition": "QUALIFY",
+  "task": "PW05",
+  "reviewer": "/root/pw05_review",
+  "candidate_sha": "21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d",
+  "product_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "subject_sha256": "4ac8ed0e25f7beacbe8bdb305b07d398d30fca91e2d08b2482afeddbf101a3a8",
+  "subject": {
+    "path": "/home/john/hamlet/runs/pw05-owner-p9ZoF0qn/review-subject.json",
+    "bytes": 29101,
+    "sha256": "4ac8ed0e25f7beacbe8bdb305b07d398d30fca91e2d08b2482afeddbf101a3a8"
+  },
+  "scope": "Scoped private-instance curiosity bank, all five families, actual ENV and runtime custody, shared positive comparator, CPU",
+  "limitations": "Seven conditional poison-child skips in the independent parent rerun. Standing full CPU and static evidence reused. Native FIFO pressure uses validated native injection; no whole-bank restore reachability is implied. No final program acceptance.",
+  "verified_import_fixture_bindings": 198,
+  "verified_candidate_manifest_paths": 1620,
+  "results": {
+    "positive": {
+      "passed": 221,
+      "skipped": 7
+    },
+    "independent_output_custody": {
+      "passed": 2
+    },
+    "intentional_rnd_leak": {
+      "expected_failures": 1
+    }
+  },
+  "evidence": [
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/decision.md",
+      "bytes": 4781,
+      "sha256": "47a50973dd09ceb492b5140c88f94d1e440f7a186cbb77aa4d9ee5722c72dc56"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/audit.py",
+      "bytes": 2936,
+      "sha256": "094972eea162b239bdb9deac99005d8bec1bf57db96e7136d501fee694b404ba"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/audit.log",
+      "bytes": 767,
+      "sha256": "4018bde36fe99b1e2700a3a81f81e58621a01d582c07265a301e64e9a81a8dba"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/test_review_probe.py",
+      "bytes": 1572,
+      "sha256": "73ede8359eb3c93a52f2d65b02a2f25121b652b74e6ea1ff9261c984ffcc8026"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/run-additional.sh",
+      "bytes": 689,
+      "sha256": "d7535fdf19f7bfe1d7475c05a61ea591fc32869136858ff6603e29f1845b72da"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/result.xml",
+      "bytes": 41182,
+      "sha256": "977d846607d784e5a989917f3a80a2d14605da0c5a59d5131eea8d736147339e"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/test.log",
+      "bytes": 1313,
+      "sha256": "c59d2db038c76b2e96ed524aa243b2cde28975ec4e3a6d45e0116814a300ab1b"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/pytest.imports.json",
+      "bytes": 26807,
+      "sha256": "e5bbd7eeaee72945c9ff9db6a9befbb586bdcfd943babc0db16f0d667b3677ee"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/pytest.process.json",
+      "bytes": 2082,
+      "sha256": "3dd6e7358891d2edc68812a7fd061a0b5443ce26565ed70fce60a5ffe61b7f86"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/custody-output/result.xml",
+      "bytes": 426,
+      "sha256": "f5a5db5bd0e8de51615630ea57bbb2eea7f5067c1f055a4b5d428848d71ab721"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/custody-output/test.log",
+      "bytes": 924,
+      "sha256": "89a834f4b965a5a06b622d11c4e5296541bb2144b07c5f1ba179cdfc977ee323"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/custody-output/pytest.imports.json",
+      "bytes": 21844,
+      "sha256": "88bf562d011d25683d25f2dad9bebfa9a3ae33bc2f1192ad72ad129fbc882598"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/custody-output/pytest.process.json",
+      "bytes": 2171,
+      "sha256": "41687ce5dd40f0d0aa29434254374c3f54ddbfd78a0cde72feb59861405bbac0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/mutant-negative/result.xml",
+      "bytes": 2249,
+      "sha256": "5b56c4bd806d8d7c14e8b6e3f3398cb995d43f6d2d35676a90b15da3cf153d00"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/mutant-negative/test.log",
+      "bytes": 2849,
+      "sha256": "3d9edee0d1b5e6ef7600e7b9cbcb7b6808ebac2b8e0b536e2f1ec4779a355280"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/mutant-negative/pytest.imports.json",
+      "bytes": 26807,
+      "sha256": "e0641791c364370494bdb8e8b926583741a76dd1c54c3b6427b4ad04717eb14d"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/mutant-negative/pytest.process.json",
+      "bytes": 2263,
+      "sha256": "9464a24cfe61fb5a742ed788482b59838b92eafc98e84c3f6b797f4b577291e0"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/rnd.json",
+      "bytes": 441,
+      "sha256": "aaedc971433efbc1b18cc72f224771d474a3e050052152fd7ebafa96fc65120a"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/adaptive_rnd.json",
+      "bytes": 440,
+      "sha256": "60a9ebe972ae3d37698b9eb0ad3f960ecd597667c608689c63b46bbe0ace789c"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/icm.json",
+      "bytes": 358,
+      "sha256": "b0a4e9e7201176176eddb8af26778711511634ef683beb6040581f04bcb8cff3"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/count-pressure.json",
+      "bytes": 127,
+      "sha256": "0bad679f1261e8be3f71a98d8277bf9786c137bdbf0a919d94d9928a2ef1fdbd"
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave05-qualification.json",
+      "bytes": 54358,
+      "sha256": "33b6fb7c10007587ef9e4bbb629238f50833a4d47cc7c15f06cbffb9650ed3d5"
+    },
+    {
+      "path": "/home/john/hamlet/docs/remediation/bac/evidence/wave35-wip-34.json",
+      "bytes": 6570516,
+      "sha256": "ae3dcf2c67fa4614daef4d1d3e4d2e842a954b789ddc6c7c8cf330c8ac4b0903"
+    },
+    {
+      "path": "/home/john/hamlet/runs/pw03-review-6oK9bo44/decision.json",
+      "bytes": 1792,
+      "sha256": "21f45a995e8cd218048370ce34cad480e1f8f2830ff7cc4b19ae0d8ccb5493b7"
+    }
+  ]
+}

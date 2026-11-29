@@ -3,7 +3,7 @@
   "baseline_sha": "4aa5363b5de54d9a112977c32c2975f37627197f",
   "design": "BAC-2026-11-01-r2 plus explicit additive plan decisions",
   "approved_plan_sha256": "2dde2d80d3d14c510878c26af1f99c42217be12d3cb3a554647bc68646feedc1",
-  "phase": "30 of 66 original BAC packages qualified. PW05 is next. Programme-wide acceptance remains open.",
+  "phase": "31 of 66 original BAC packages qualified. PW06 strict same-scope checkpoint is next. Programme-wide integrated, learning, final-review and exact remote CI gates remain open.",
   "completion_bar": "zero unresolved P1/P2 and zero unapproved in-scope capability gaps; all agreed finite evidence, fresh final spec/design/code review, required gates and source-verified docs",
   "requirements": [
     {
@@ -6371,6 +6371,25 @@
         "evidence/wave35-wip-35/named/R/runs/pw03-review-6oK9bo44/decision.md"
       ],
       "final_acceptance": "36 remaining packages, integrated programme gates, final reviews, learning and remote CI remain open."
+    },
+    {
+      "task": "PW05",
+      "source_commit": "21fa3bd108a7caf4313acc4370e8cfae3d8d0c2d",
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "status": "PW05 private curiosity bank on CPU for none, count-based, RND, adaptive RND and ICM, including shared coupling controls and current parent/runtime consumption.",
+      "dependencies": [
+        "PW02",
+        "PW03",
+        "PW04"
+      ],
+      "focused_result": "The owner passed 84 focused cases. All 11 cases selected by the three PW05 acceptance nodes passed. The independent reviewer recorded 221 passes and seven conditional skips, two additional custody probes, and the expected failure under a deliberate RND state leak. These selections overlap. Whole-bank restoration after arbitrary independent native FIFO injection remains outside this ruling.",
+      "full_repository_result": "Broad, standing and six static guard results on the identical ef600 product, originally published WIP34 and retained in WIP35.",
+      "reports": [
+        "evidence/wave35-wip-36.json",
+        "evidence/wave35-wip-36/named/R/runs/pw05-owner-p9ZoF0qn/review-subject.json",
+        "evidence/wave35-wip-36/named/R/runs/pw05-review-HyOzk7q3/decision.json"
+      ],
+      "final_acceptance": "PW06 strict same-scope checkpoint is next. Programme-wide integrated, learning, final-review and exact remote CI gates remain open."
     }
   ],
   "evidence_note": "Each package records its actual immutable source/evidence. Wave05 qualified sum-tree postflight verified 53 source hashes, three final Astra reviews, five process identities, preserved configuration/native artifacts and the worktree registry. Storage archive proofs do not close required native historical dispatch, captured learning/readiness or final common-source acceptance.",

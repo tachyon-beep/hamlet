@@ -1,0 +1,183 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 4 items
+
+. FFF.                                                                   [100%]
+
+=================================== FAILURES ===================================
+__________________ test_installed_other_world_full_fifo[rnd] ___________________
+
+harness_factory = <function harness_factory.<locals>.make at 0x7e23232ef420>
+family = 'rnd'
+
+    @pytest.mark.parametrize("family", bank.TRAINABLE)
+    def test_installed_other_world_full_fifo(harness_factory, family):
+        left, right = harness_factory(family), harness_factory(family)
+        def fill_and_overflow(provider, streams):
+            tail = native._full_tail(provider)
+            before = native._native(provider)
+            receipt, batches = native._traced(provider, native._rows(1, 81))
+            native._conserved(provider)
+            native._learned(before, native._native(provider))
+            assert len(tail) == 4 and receipt.admitted_rows == 1
+            assert receipt.dropped_rows == 1 or receipt.mandatory_service_updates == 1
+            assert batches and any(row["loss"] > 0 for row in batches)
+            return dict(imported_tail=len(tail), dropped=receipt.dropped_rows, mandatory=receipt.mandatory_service_updates,
+                        actual_adam_batches=len(batches), losses=[row["loss"] for row in batches])
+        initial=left.bank.snapshot_world(world_id="world1")
+>       pressure=left.bank._owners["world0"].call(fill_and_overflow,lineage=None)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/pw05-owner-p9ZoF0qn/test_owner_pressure.py:34: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/exploration/world_curiosity_state.py:1028: in call
+    return _owned(operation(self._backend, sources))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+provider = <townlet.exploration.rnd.RNDExploration object at 0x7e2322cedd10>
+streams = WorldRandomSources(python=<townlet.exploration.world_curiosity_state.PythonRandomSource object at 0x7e23229e90f0>, numpy=Generator(PCG64) at 0x7E23229E8660)
+
+    def fill_and_overflow(provider, streams):
+        tail = native._full_tail(provider)
+        before = native._native(provider)
+        receipt, batches = native._traced(provider, native._rows(1, 81))
+        native._conserved(provider)
+        native._learned(before, native._native(provider))
+        assert len(tail) == 4 and receipt.admitted_rows == 1
+>       assert receipt.dropped_rows == 1 or receipt.mandatory_service_updates == 1
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'PredictorServiceReceipt' object has no attribute 'mandatory_service_updates'
+
+/home/john/hamlet/runs/pw05-owner-p9ZoF0qn/test_owner_pressure.py:29: AttributeError
+______________ test_installed_other_world_full_fifo[adaptive_rnd] ______________
+
+harness_factory = <function harness_factory.<locals>.make at 0x7e231780d120>
+family = 'adaptive_rnd'
+
+    @pytest.mark.parametrize("family", bank.TRAINABLE)
+    def test_installed_other_world_full_fifo(harness_factory, family):
+        left, right = harness_factory(family), harness_factory(family)
+        def fill_and_overflow(provider, streams):
+            tail = native._full_tail(provider)
+            before = native._native(provider)
+            receipt, batches = native._traced(provider, native._rows(1, 81))
+            native._conserved(provider)
+            native._learned(before, native._native(provider))
+            assert len(tail) == 4 and receipt.admitted_rows == 1
+            assert receipt.dropped_rows == 1 or receipt.mandatory_service_updates == 1
+            assert batches and any(row["loss"] > 0 for row in batches)
+            return dict(imported_tail=len(tail), dropped=receipt.dropped_rows, mandatory=receipt.mandatory_service_updates,
+                        actual_adam_batches=len(batches), losses=[row["loss"] for row in batches])
+        initial=left.bank.snapshot_world(world_id="world1")
+>       pressure=left.bank._owners["world0"].call(fill_and_overflow,lineage=None)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/pw05-owner-p9ZoF0qn/test_owner_pressure.py:34: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/exploration/world_curiosity_state.py:1028: in call
+    return _owned(operation(self._backend, sources))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+provider = <townlet.exploration.adaptive_intrinsic.AdaptiveIntrinsicExploration object at 0x7e2317802850>
+streams = WorldRandomSources(python=<townlet.exploration.world_curiosity_state.PythonRandomSource object at 0x7e231786f590>, numpy=Generator(PCG64) at 0x7E2323067920)
+
+    def fill_and_overflow(provider, streams):
+        tail = native._full_tail(provider)
+        before = native._native(provider)
+        receipt, batches = native._traced(provider, native._rows(1, 81))
+        native._conserved(provider)
+        native._learned(before, native._native(provider))
+        assert len(tail) == 4 and receipt.admitted_rows == 1
+>       assert receipt.dropped_rows == 1 or receipt.mandatory_service_updates == 1
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'PredictorServiceReceipt' object has no attribute 'mandatory_service_updates'
+
+/home/john/hamlet/runs/pw05-owner-p9ZoF0qn/test_owner_pressure.py:29: AttributeError
+__________________ test_installed_other_world_full_fifo[icm] ___________________
+
+harness_factory = <function harness_factory.<locals>.make at 0x7e23179c79c0>
+family = 'icm'
+
+    @pytest.mark.parametrize("family", bank.TRAINABLE)
+    def test_installed_other_world_full_fifo(harness_factory, family):
+        left, right = harness_factory(family), harness_factory(family)
+        def fill_and_overflow(provider, streams):
+            tail = native._full_tail(provider)
+            before = native._native(provider)
+            receipt, batches = native._traced(provider, native._rows(1, 81))
+            native._conserved(provider)
+            native._learned(before, native._native(provider))
+            assert len(tail) == 4 and receipt.admitted_rows == 1
+            assert receipt.dropped_rows == 1 or receipt.mandatory_service_updates == 1
+            assert batches and any(row["loss"] > 0 for row in batches)
+            return dict(imported_tail=len(tail), dropped=receipt.dropped_rows, mandatory=receipt.mandatory_service_updates,
+                        actual_adam_batches=len(batches), losses=[row["loss"] for row in batches])
+        initial=left.bank.snapshot_world(world_id="world1")
+>       pressure=left.bank._owners["world0"].call(fill_and_overflow,lineage=None)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/john/hamlet/runs/pw05-owner-p9ZoF0qn/test_owner_pressure.py:34: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/townlet/exploration/world_curiosity_state.py:1028: in call
+    return _owned(operation(self._backend, sources))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/john/hamlet/runs/pw05-owner-p9ZoF0qn/test_owner_pressure.py:23: in fill_and_overflow
+    tail = native._full_tail(provider)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_townlet/regressions/bac/test_pw_local_service.py:368: in _full_tail
+    _warm(backend)
+tests/test_townlet/regressions/bac/test_pw_local_service.py:356: in _warm
+    _serve(backend, _rows(5))
+tests/test_townlet/regressions/bac/test_pw_local_service.py:288: in _serve
+    return backend.admit_and_service_at(_context(rows, tick, active=active), clock=clock)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/townlet/exploration/icm.py:241: in admit_and_service_at
+    predecessor, actions, successor, active = self._context(context)
+                                              ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <townlet.exploration.icm.ICMExploration object at 0x7e2316efad50>
+context = IntrinsicTransitionContext(_predecessor=tensor([[ 0.3000, -0.6474,  1.2053],
+        [ 0.4579, -0.4895,  1.3632],
+    ...0.8753],
+        [ 0.8521,  0.0889,  0.9858]]), _active_on_entry=tensor([True, True, True, True, True]), vector_tick=1)
+
+    def _context(self, context: IntrinsicTransitionContext) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+        if not isinstance(context, IntrinsicTransitionContext):
+            raise ValueError("ICM requires actual predecessor/actions/successor IntrinsicTransitionContext")
+        predecessor, actions, successor, active = context.predecessor, context.actions, context.successor, context.active_on_entry
+        if any(
+            value.layout != torch.strided or value.device.type not in {"cpu", "cuda"} for value in (predecessor, actions, successor, active)
+        ):
+            raise ValueError("ICM context requires concrete dense CPU/CUDA tensors")
+        if predecessor.ndim != 2 or predecessor.shape[1] != self.obs_dim or successor.shape != predecessor.shape:
+            raise ValueError("ICM transition observations require [N, obs_dim] geometry")
+        if (
+            actions.shape != (len(predecessor),)
+            or active.shape != actions.shape
+            or actions.dtype != torch.long
+            or active.dtype != torch.bool
+        ):
+            raise ValueError("ICM transition actions/eligibility require int64/bool [N] tensors")
+        if any(value.device != self.device for value in (predecessor, actions, successor, active)):
+            raise ValueError("ICM transition device disagrees with provider device")
+        if any(value.dtype != torch.float32 or not torch.isfinite(value).all() for value in (predecessor, successor)):
+            raise ValueError("ICM transition observations require finite float32 tensors")
+        if ((actions[active] < 0) | (actions[active] >= self.action_dim)).any():
+>           raise ValueError("ICM eligible transition action is out of bounds")
+E           ValueError: ICM eligible transition action is out of bounds
+
+src/townlet/exploration/icm.py:181: ValueError
+- generated xml file: /home/john/hamlet/runs/pw05-owner-p9ZoF0qn/pressure-02/result.xml -
+=========================== short test summary info ============================
+FAILED ::test_installed_other_world_full_fifo[rnd] - AttributeError: 'Predict...
+FAILED ::test_installed_other_world_full_fifo[adaptive_rnd] - AttributeError:...
+FAILED ::test_installed_other_world_full_fifo[icm] - ValueError: ICM eligible...
+========================= 3 failed, 1 passed in 2.68s ==========================

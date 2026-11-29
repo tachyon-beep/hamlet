@@ -1,0 +1,495 @@
+{
+  "baseline_inventory": {
+    "bytes": 2755978,
+    "path": "evidence-management/inventory-v2.json",
+    "root": "W",
+    "sha256": "778eb89176aced5619cb4978bca1585b79d574676967674be800c64770056129"
+  },
+  "catalog": [
+    {
+      "checkpoint_id": "wave35-wip-13",
+      "format": "wip13-artifacts-v1",
+      "interval": [
+        55,
+        58
+      ],
+      "manifest": {
+        "bytes": 81982,
+        "path": "docs/remediation/bac/evidence/wave35-wip-13.json",
+        "sha256": "f05ca336a4c96c9c36c17ca2edd0c5778937f719f8bc4fadcfabfe2ea9c45cdb"
+      },
+      "selection_plan": {
+        "bytes": 146067,
+        "path": "docs/remediation/bac/evidence/wave35-wip-13/selection-plan.json",
+        "sha256": "53a9ba0d26a8b2bf95553d8684c4b3af0433bbede21eec71b828064e1c4a428b"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-14",
+      "format": "incremental-v2",
+      "interval": [
+        59,
+        72
+      ],
+      "manifest": {
+        "bytes": 619867,
+        "path": "docs/remediation/bac/evidence/wave35-wip-14.json",
+        "sha256": "c0e8fadafe6f3b4bd7d401c02eec4a645ee7f670fd0f7efcf35b0685f0b9201a"
+      },
+      "selection_plan": {
+        "bytes": 763830,
+        "path": "docs/remediation/bac/evidence/wave35-wip-14/selection-plan.json",
+        "sha256": "2195ce33e7a08039434f3018e5e426b3924a6564e1211181b249040c79ef8ea8"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-15",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        73,
+        81
+      ],
+      "manifest": {
+        "bytes": 372697,
+        "path": "docs/remediation/bac/evidence/wave35-wip-15.json",
+        "sha256": "fe3d07654f97441e88135c1c8c68a370e223fff1625178d2f38cffe2c9453890"
+      },
+      "selection_plan": {
+        "bytes": 442172,
+        "path": "docs/remediation/bac/evidence/wave35-wip-15/selection-plan.json",
+        "sha256": "8e3c5de089fdd68688b9dbd69133b0d05186294312acfbb398301ee42ecf6e15"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-16",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        82,
+        85
+      ],
+      "manifest": {
+        "bytes": 227482,
+        "path": "docs/remediation/bac/evidence/wave35-wip-16.json",
+        "sha256": "53106d24e0660e3f24c8cfa8d3a7fc095e39fc29c9466a4c807b5f55979883ec"
+      },
+      "selection_plan": {
+        "bytes": 270542,
+        "path": "docs/remediation/bac/evidence/wave35-wip-16/selection-plan.json",
+        "sha256": "81df9d15bc175cc9a52ed6b448ce165ae5c12eb1c4741146b7ad3e6c94e903cb"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-17",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        86,
+        89
+      ],
+      "manifest": {
+        "bytes": 527701,
+        "path": "docs/remediation/bac/evidence/wave35-wip-17.json",
+        "sha256": "200b1696604ce4f9388c99fec22b3afa8c0edcfb95ee438632a339530d0f9226"
+      },
+      "selection_plan": {
+        "bytes": 648628,
+        "path": "docs/remediation/bac/evidence/wave35-wip-17/selection-plan.json",
+        "sha256": "5a01cc361f55d978e7b3808095fc4a61a1ce6c4b0229b863caf9e5dc598b09e6"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-18",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        90,
+        98
+      ],
+      "manifest": {
+        "bytes": 361683,
+        "path": "docs/remediation/bac/evidence/wave35-wip-18.json",
+        "sha256": "4601cca3040c0c9fab0f79714bc58d2509d8144649464d0a2b2a2d13e667cfae"
+      },
+      "selection_plan": {
+        "bytes": 430051,
+        "path": "docs/remediation/bac/evidence/wave35-wip-18/selection-plan.json",
+        "sha256": "193ddece376797d277675a5190610c2f742b7da8a01425c37a9e1057372afac8"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-19",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        99,
+        108
+      ],
+      "manifest": {
+        "bytes": 998690,
+        "path": "docs/remediation/bac/evidence/wave35-wip-19.json",
+        "sha256": "7f03a92f589227f68ee87064fd153dac3d961a8bfe3e1565323ecf318076c24b"
+      },
+      "selection_plan": {
+        "bytes": 1269940,
+        "path": "docs/remediation/bac/evidence/wave35-wip-19/selection-plan.json",
+        "sha256": "9b470996d63ff2d5473188592d2a6cba74ab7f4897691cb1b54cd35d868763dc"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-20",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        109,
+        113
+      ],
+      "manifest": {
+        "bytes": 1382890,
+        "path": "docs/remediation/bac/evidence/wave35-wip-20.json",
+        "sha256": "3ff2feabefcb14c370960810eaaeb7296382de455e902a19757056b8672c74bd"
+      },
+      "selection_plan": {
+        "bytes": 1691458,
+        "path": "docs/remediation/bac/evidence/wave35-wip-20/selection-plan.json",
+        "sha256": "e1244dc1a12b3dec2c744dd891f9d891147cd4d5992c1cc648da4b5dafafaffe"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-21",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        114,
+        116
+      ],
+      "manifest": {
+        "bytes": 787084,
+        "path": "docs/remediation/bac/evidence/wave35-wip-21.json",
+        "sha256": "3f7894548379233e0134a232d08656c2323ed33a806c09c468e8848619e4b310"
+      },
+      "selection_plan": {
+        "bytes": 944085,
+        "path": "docs/remediation/bac/evidence/wave35-wip-21/selection-plan.json",
+        "sha256": "ccc0333a3ea4f91b4c64c5b83765e5bbfe61ac8a2d9e27a7f510d0b494765550"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-22",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        117,
+        122
+      ],
+      "manifest": {
+        "bytes": 9380436,
+        "path": "docs/remediation/bac/evidence/wave35-wip-22.json",
+        "sha256": "760ce17502da0729b3c30b01e6f17844b17c9c97bd61db38c1ed82aeb085ffe0"
+      },
+      "selection_plan": {
+        "bytes": 9563368,
+        "path": "docs/remediation/bac/evidence/wave35-wip-22/selection-plan.json",
+        "sha256": "c72f3ae22d3a149db3835bcc249c508266ac0d949e0d403df124315dae3cf42a"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-23",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        123,
+        133
+      ],
+      "manifest": {
+        "bytes": 3041023,
+        "path": "docs/remediation/bac/evidence/wave35-wip-23.json",
+        "sha256": "fe91dedc49b445e10eb4c70d4805d65d2a03cbf5991d6b411a2cd633df94399b"
+      },
+      "selection_plan": {
+        "bytes": 3150170,
+        "path": "docs/remediation/bac/evidence/wave35-wip-23/selection-plan.json",
+        "sha256": "4ee47a3634582b595678048fc88f07c4c2b13ec63073677843ff711a89122c91"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-24",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        134,
+        145
+      ],
+      "manifest": {
+        "bytes": 85192298,
+        "path": "docs/remediation/bac/evidence/wave35-wip-24.json",
+        "sha256": "9afafa9a66289b5a766aacfea2a95c43517c78b8661d764aa0c9f0292da74d83"
+      },
+      "selection_plan": {
+        "bytes": 85280637,
+        "path": "docs/remediation/bac/evidence/wave35-wip-24/selection-plan.json",
+        "sha256": "1d7180158b15d17aa132c46080e0a2141bcb12d2f85b3d0829c20564d3552265"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-25",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        146,
+        148
+      ],
+      "manifest": {
+        "bytes": 55362771,
+        "path": "docs/remediation/bac/evidence/wave35-wip-25.json",
+        "sha256": "b6a246fdb0737c802972412e8b61590ea1fe0ea3af8857899e725ac0061aa5f7"
+      },
+      "selection_plan": {
+        "bytes": 55394433,
+        "path": "docs/remediation/bac/evidence/wave35-wip-25/selection-plan.json",
+        "sha256": "07def2ecd35cba56f4b9528774ee15377086211332d2db5214d013823ae2b34c"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-26",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        149,
+        160
+      ],
+      "manifest": {
+        "bytes": 494434,
+        "path": "docs/remediation/bac/evidence/wave35-wip-26.json",
+        "sha256": "5e778dd2efe4b620419ef0ed5a29634c0c5309a2fe68e07477b5279ec97e2ad7"
+      },
+      "selection_plan": {
+        "bytes": 594877,
+        "path": "docs/remediation/bac/evidence/wave35-wip-26/selection-plan.json",
+        "sha256": "58a3bded28863d17e7c545895cab64806f2f5a1d2f73e26a0617bfae763607a4"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-27",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        161,
+        168
+      ],
+      "manifest": {
+        "bytes": 414668,
+        "path": "docs/remediation/bac/evidence/wave35-wip-27.json",
+        "sha256": "1cfd47ec73853d0e5c4401453f29e3e60bad06db09b0010c26e06bb59990294e"
+      },
+      "selection_plan": {
+        "bytes": 490121,
+        "path": "docs/remediation/bac/evidence/wave35-wip-27/selection-plan.json",
+        "sha256": "08dd3dd2fa8e502ed309d238bc940561d67e1bef3277b01417df577303f1020d"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-28",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        169,
+        175
+      ],
+      "manifest": {
+        "bytes": 284714,
+        "path": "docs/remediation/bac/evidence/wave35-wip-28.json",
+        "sha256": "5f8c6f62489fcbe33390ce71fe24c252d58202a20bb003cd47afc6dce60a52b3"
+      },
+      "selection_plan": {
+        "bytes": 327500,
+        "path": "docs/remediation/bac/evidence/wave35-wip-28/selection-plan.json",
+        "sha256": "7df717b9b5f31ece6e2060791cc96d48e7a0c79e3ab19cc9ba876e02b78ac975"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-29",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        176,
+        176
+      ],
+      "manifest": {
+        "bytes": 796802,
+        "path": "docs/remediation/bac/evidence/wave35-wip-29.json",
+        "sha256": "300af166cdf470b7e9f823ef4ae069249f15134634accda630f83b413591a556"
+      },
+      "selection_plan": {
+        "bytes": 963671,
+        "path": "docs/remediation/bac/evidence/wave35-wip-29/selection-plan.json",
+        "sha256": "4e3f03cdf023e2b6ee2f6418a2ecfd8946f3a262e7ce61a067bed4e623bb086c"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-30",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        177,
+        177
+      ],
+      "manifest": {
+        "bytes": 343125,
+        "path": "docs/remediation/bac/evidence/wave35-wip-30.json",
+        "sha256": "f3c1193a7d961c0e886ac1639b59e11c14f984e290b6e3639c2b8a3fcffc6924"
+      },
+      "selection_plan": {
+        "bytes": 342738,
+        "path": "docs/remediation/bac/evidence/wave35-wip-30/selection-plan.json",
+        "sha256": "900ae19a06ff7757176398a469aa865dccbe6d944bc968b2718367660ef9a605"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-31",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        178,
+        178
+      ],
+      "manifest": {
+        "bytes": 686614,
+        "path": "docs/remediation/bac/evidence/wave35-wip-31.json",
+        "sha256": "301f01b9a50e6d2b1722269c856ae0fb5e4c217fce30d725da44c84f802de3b7"
+      },
+      "selection_plan": {
+        "bytes": 685885,
+        "path": "docs/remediation/bac/evidence/wave35-wip-31/selection-plan.json",
+        "sha256": "a810d604a544d5793294798a5077e9f12b9dc551537cfa6f44035cbac8195c05"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-32",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        179,
+        179
+      ],
+      "manifest": {
+        "bytes": 836209,
+        "path": "docs/remediation/bac/evidence/wave35-wip-32.json",
+        "sha256": "c727697bbfee2df53d2e26bcd4f292de00966365d3e78d36fac9eef870474408"
+      },
+      "selection_plan": {
+        "bytes": 835287,
+        "path": "docs/remediation/bac/evidence/wave35-wip-32/selection-plan.json",
+        "sha256": "11fdd1e301cef72c4eaaa7319760e653c894bb6ce5e3802668b1e733460770d4"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-33",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        180,
+        180
+      ],
+      "manifest": {
+        "bytes": 1659668,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33.json",
+        "sha256": "7d4fc596252d4e5a9394bd17d8ba1be7c3b6b011976cff5441448ed1361fa63c"
+      },
+      "selection_plan": {
+        "bytes": 1659160,
+        "path": "docs/remediation/bac/evidence/wave35-wip-33/selection-plan.json",
+        "sha256": "9abc7fe0261106ce8c1750100a244c4c608ff260f17114aa1f1f63ae5378e369"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-34",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        181,
+        181
+      ],
+      "manifest": {
+        "bytes": 6570516,
+        "path": "docs/remediation/bac/evidence/wave35-wip-34.json",
+        "sha256": "ae3dcf2c67fa4614daef4d1d3e4d2e842a954b789ddc6c7c8cf330c8ac4b0903"
+      },
+      "selection_plan": {
+        "bytes": 6570262,
+        "path": "docs/remediation/bac/evidence/wave35-wip-34/selection-plan.json",
+        "sha256": "5dcdfd52d0d5e4ea11a0bc8eb182f06d7aef17c15b94d317dc0323c9a30c7c55"
+      }
+    },
+    {
+      "checkpoint_id": "wave35-wip-35",
+      "format": "checkpoint-publication-v1",
+      "interval": [
+        182,
+        182
+      ],
+      "manifest": {
+        "bytes": 330775,
+        "path": "docs/remediation/bac/evidence/wave35-wip-35.json",
+        "sha256": "61f15b7acb789f8e01ed1adf8b379fd2a1f1f30ad7b1ad9807804f4088f79e56"
+      },
+      "selection_plan": {
+        "bytes": 330845,
+        "path": "docs/remediation/bac/evidence/wave35-wip-35/selection-plan.json",
+        "sha256": "d349a9a303eb7ba1ec147bf89742d7c4143c677999e7809646675507b31d8b19"
+      }
+    }
+  ],
+  "checkpoint_id": "wave35-wip-36",
+  "interval_start": 183,
+  "required_components": [
+    {
+      "bytes": 18416,
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "path": "evidence-management/authenticated-gates.json",
+      "root": "W",
+      "scope": "Broad, standing and six static guard results on the identical ef600 product, originally published WIP34 and retained in WIP35.",
+      "sha256": "d577873310b5cdab29fde40765747a319b6db57b45fec8b74940632a2cda036d"
+    },
+    {
+      "bytes": 31338,
+      "candidate_tree": "44bd9dc4d48786f8e982e863af397cba366ca635",
+      "path": "evidence-management/historical-r0.json",
+      "root": "W",
+      "scope": "Historical PW05 R0 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "d45f0787eb7d65e88754af37f8eb8dca31f0f254a02552fd63dc6b7ae33d93f0"
+    },
+    {
+      "bytes": 37830,
+      "candidate_tree": "b8ae552954aff5a094a8eae019fd788bf70eaa61",
+      "path": "evidence-management/historical-r1.json",
+      "root": "W",
+      "scope": "Historical PW05 R1 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "1d44cff92d4f27eee9873dcd64e93788572b0515fe827d97a8a40812c0e82187"
+    },
+    {
+      "bytes": 3968,
+      "candidate_tree": "fee0eac4e8e3944296fa4e22a8ad9f4a8f17f684",
+      "path": "evidence-management/historical-r2.json",
+      "root": "W",
+      "scope": "Historical PW05 R2 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "acd4ddc4871a5eb1fc1ce5b4a0a9f64c99643cb448c8716b6a24f21d5b057b96"
+    },
+    {
+      "bytes": 8615,
+      "candidate_tree": "00f65f75a79bab1fe5577f0b8337db12c287c7dd",
+      "path": "evidence-management/historical-r3.json",
+      "root": "W",
+      "scope": "Historical PW05 R3 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "52353b45d0dcaccb234feafb20187505dbf39909e725d9407bbff6051ed319ec"
+    },
+    {
+      "bytes": 1951,
+      "candidate_tree": "7e6c15f3a171c94d538b9284a3e7474948657017",
+      "path": "evidence-management/historical-r4.json",
+      "root": "W",
+      "scope": "Historical PW05 R4 original candidate and recorded negative outcomes. Separate source identity and provenance.",
+      "sha256": "b23afa2e48e4250a0aed6f19c41c8dff775b5b166819976ddde21b620139605e"
+    },
+    {
+      "bytes": 25820,
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "path": "evidence-management/owner.json",
+      "root": "W",
+      "scope": "PW05 producer, real-trajectory negative controls and actual consumer runs. Each attempt retains its observed outcome.",
+      "sha256": "732be995fa5960f936bc6ba7d7fb3f2c8234c359c5e4c36a2353f6dd9668b3a9"
+    },
+    {
+      "bytes": 5841,
+      "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+      "path": "evidence-management/application-review.json",
+      "root": "W",
+      "scope": "Independent application ruling on PW05, with observed defects, repairs or limitations as reported.",
+      "sha256": "90ab45816b2d63a488aceedd7537d5449e5abec0345193fe4a0482be1fee86a0"
+    }
+  ],
+  "schema": "bac-checkpoint-selection-contract-v1",
+  "series": "wave35",
+  "terminal_round": 183
+}

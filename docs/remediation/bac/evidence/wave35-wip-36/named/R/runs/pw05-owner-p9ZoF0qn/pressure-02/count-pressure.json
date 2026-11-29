@@ -1,0 +1,7 @@
+{
+  "events": 21,
+  "capacity": 16,
+  "first_bin_evicted": true,
+  "quiet_world0_entries": 0,
+  "world1_snapshot_matches": 21
+}

@@ -1,0 +1,46 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.6.0
+benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source
+configfile: pyproject.toml
+plugins: benchmark-5.2.3, asyncio-1.4.0, xdist-3.8.0, anyio-4.14.2, cov-7.1.0, hypothesis-6.165.3
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 1 item
+
+tests/test_townlet/regressions/bac/test_pw_private_bank.py F             [100%]
+
+=================================== FAILURES ===================================
+_________ test_world1_updates_match_when_world0_activity_changes[rnd] __________
+
+harness_factory = <function harness_factory.<locals>.make at 0x740af49d74c0>
+family = 'rnd'
+
+    @pytest.mark.parametrize("family", FAMILIES)
+    def test_world1_updates_match_when_world0_activity_changes(harness_factory: Any, family: str) -> None:
+        first, second = harness_factory(family), harness_factory(family)
+        before = _native(first.bank.snapshot_world(world_id="world1"))
+        for tick in range(1, 10):
+            _, left, _ = _step(first.bank, first.accepted, _context(tick, (True, True), 3, 100.0))
+            _, right, _ = _step(second.bank, second.accepted, _context(tick, (False, True), 3, -100.0))
+>           _equal(left.raw[1], right.raw[1])
+
+tests/test_townlet/regressions/bac/test_pw_private_bank.py:269: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+left = tensor(3.4886), right = tensor(2.4886)
+
+    def _equal(left: Any, right: Any) -> None:
+        """Exact values including gradients/RNG/native trees, never approximate loss."""
+        assert type(left) is type(right)
+        if isinstance(left, torch.Tensor):
+            assert (left.shape, left.dtype, left.device) == (right.shape, right.dtype, right.device)
+>           assert torch.equal(left, right)
+E           assert False
+E            +  where False = <built-in method equal of type object at 0x740b2c945000>(tensor(3.4886), tensor(2.4886))
+E            +    where <built-in method equal of type object at 0x740b2c945000> = torch.equal
+
+tests/test_townlet/regressions/bac/test_pw_private_bank.py:53: AssertionError
+- generated xml file: /home/john/hamlet/runs/pw05-review-HyOzk7q3/mutant-negative/result.xml -
+=========================== short test summary info ============================
+FAILED tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_world1_updates_match_when_world0_activity_changes[rnd]
+============================== 1 failed in 1.85s ===============================

@@ -1,0 +1,30 @@
+{
+  "actual_ids": [
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_private_models_moments_and_queues_do_not_alias[none]",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_private_models_moments_and_queues_do_not_alias[count_based]",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_private_models_moments_and_queues_do_not_alias[rnd]",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_private_models_moments_and_queues_do_not_alias[adaptive_rnd]",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_private_models_moments_and_queues_do_not_alias[icm]",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_world1_updates_match_when_world0_activity_changes[none]",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_world1_updates_match_when_world0_activity_changes[count_based]",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_world1_updates_match_when_world0_activity_changes[rnd]",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_world1_updates_match_when_world0_activity_changes[adaptive_rnd]",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_world1_updates_match_when_world0_activity_changes[icm]",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py::test_shared_mode_retains_coupled_control"
+  ],
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "counts": {
+    "error": 0,
+    "failure": 0,
+    "passed": 11,
+    "skipped": 0
+  },
+  "matching_node_set": true,
+  "postflight_protected": {
+    "artifacts": 13,
+    "configs": 573,
+    "source_files": 1052
+  },
+  "same_controller_and_import_pid": 31,
+  "worker_count": 0
+}

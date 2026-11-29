@@ -1,0 +1,13 @@
+{
+  "receipt_sha256": "8ce7b7955a23c166fa4309eec3dbc1bcc6f93b6a68e42acdff8e5dd24db44de5",
+  "plan_sha256": "814e3031c87ba1fdf91b2608981aa47aaec4e1e2b6dafbd7cf63fab550938187",
+  "metrics": {
+    "input_paths": 528,
+    "new_objects": 110,
+    "reused_objects": 391,
+    "unique_objects": 501
+  },
+  "review_sha256": "07101acdef6ac39afe4eb0a77e86f8552c5833330df87eb4b2b4f5398d6b4b9e",
+  "reviewer": "/root/checkpoint34",
+  "scope": "Verified subject and receipt equality outside seal metadata and reconciled final selections and actual input bytes."
+}

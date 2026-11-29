@@ -1,5 +1,9 @@
 # BAC evidence index
 
+## WIP36 on Nyx
+
+**PW05 is qualified.** The owner passed 84 focused cases. All 11 cases selected by the three PW05 acceptance nodes passed. The independent reviewer recorded 221 passes and seven conditional skips, two additional custody probes, and the expected failure under a deliberate RND state leak. These selections overlap. Whole-bank restoration after arbitrary independent native FIFO injection remains outside this ruling. BAC has qualified 31 of 66 original packages. [WIP36 record](evidence/wave35-wip-36.json) · [Terminal receipt](evidence/wave35-wip-36/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-36/selection-plan.json)
+
 ## WIP35 on Nyx
 
 **PW03 is qualified.** Independent application review qualified PW03 on ef600. Both named selectors passed all 15 parameter cases. The owner recorded 142 focused passes; overlapping consumer and traced runs retain separate counts. The WIP34 standing, broad and static results were reused on the identical product. BAC has qualified 30 of 66 original packages. [WIP35 record](evidence/wave35-wip-35.json) · [Terminal receipt](evidence/wave35-wip-35/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-35/selection-plan.json)

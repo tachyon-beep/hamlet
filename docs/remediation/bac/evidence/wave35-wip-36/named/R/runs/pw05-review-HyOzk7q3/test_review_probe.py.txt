@@ -1,0 +1,33 @@
+import pytest
+import torch
+from tests.test_townlet.regressions.bac import test_pw_private_bank as bank
+from tests.test_townlet.regressions.bac.test_pw_private_bank import compiled as compiled
+from tests.test_townlet.regressions.bac.test_pw_private_bank import harness_factory as harness_factory
+
+
+@pytest.mark.parametrize("scope", ("per_world", "shared"))
+def test_same_bin_retried_reward_ownership(harness_factory, scope):
+    h = harness_factory("count_based", scope=scope)
+    context = bank.IntrinsicTransitionContext(
+        predecessor=torch.zeros(2, 3),
+        actions=torch.zeros(2, dtype=torch.int64),
+        successor=torch.ones(2, 3),
+        active_on_entry=torch.ones(2, dtype=torch.bool),
+        vector_tick=1,
+    )
+    stamp, original, serviced = bank._step(h.bank, h.accepted, context)
+    expected = [1., 1.] if scope == "per_world" else [1., 2 ** -0.5]
+    assert original.raw.tolist() == pytest.approx(expected)
+    original.raw.fill_(1000)
+    original.scales.zero_()
+    original.eligible.zero_()
+    def snapshot():
+        return {world: h.bank.snapshot_world(world_id=world) for world in h.bank.world_ids}
+    saved = snapshot()
+    rv = h.bank.mutation_revision
+    retry = h.bank.reward(context=context, stamp=stamp, accepted=h.accepted, update_stats=True)
+    assert retry.raw.tolist() == pytest.approx(expected)
+    assert retry.eligible.tolist() == [True, True]
+    assert h.bank.admit_and_service(context=context, stamp=stamp, accepted=h.accepted) == serviced
+    assert h.bank.mutation_revision == rv
+    bank._equal(saved, snapshot())

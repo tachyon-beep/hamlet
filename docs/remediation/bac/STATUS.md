@@ -2,7 +2,7 @@
 
 ## Current recovery status
 
-BAC recovery is active on Nyx. PW03 is qualified. Of the 66 original packages, 30 are qualified and 36 remain. Independent application review qualified PW03 on ef600. Both named selectors passed all 15 parameter cases. The owner recorded 142 focused passes; overlapping consumer and traced runs retain separate counts. The WIP34 standing, broad and static results were reused on the identical product. [WIP35 checkpoint](evidence/wave35-wip-35.json) · [Evidence index](EVIDENCE-INDEX.md)
+BAC recovery is active on Nyx. PW05 is qualified. Of the 66 original packages, 31 are qualified and 35 remain. The owner passed 84 focused cases. All 11 cases selected by the three PW05 acceptance nodes passed. The independent reviewer recorded 221 passes and seven conditional skips, two additional custody probes, and the expected failure under a deliberate RND state leak. These selections overlap. Whole-bank restoration after arbitrary independent native FIFO injection remains outside this ruling. [WIP36 checkpoint](evidence/wave35-wip-36.json) · [Evidence index](EVIDENCE-INDEX.md)
 
 ## Historical November handoff
 

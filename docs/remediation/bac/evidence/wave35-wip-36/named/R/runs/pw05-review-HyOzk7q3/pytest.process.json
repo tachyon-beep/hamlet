@@ -1,0 +1,46 @@
+{
+  "pid": 6,
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "proc_stat": "6 (python) R 2 1 1 0 -1 4194304 88600 16821 0 0 101 24 2 7 20 0 1 0 139685348 3374960640 140663 18446744073709551615 7766016 33440936 140735195409872 0 0 0 0 16781312 134218986 0 0 0 17 2 0 0 0 0 0 23068672 33440936 615747584 140735195413136 140735195413631 140735195413631 140735195418525 0\n",
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/lib/python3.13/site-packages/pytest/__main__.py",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "pw05_probe",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py",
+    "tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py",
+    "/home/john/hamlet/runs/pw05-owner-p9ZoF0qn/test_owner_pressure.py",
+    "--import-mode=importlib",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/pw05-review-HyOzk7q3/tmp",
+    "--junitxml=/home/john/hamlet/runs/pw05-review-HyOzk7q3/result.xml"
+  ],
+  "exe": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+  "prefix": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv",
+  "townlet": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/__init__.py",
+  "python": "3.13.18 (main, Nov 11 2026, 00:17:48) [Clang 23.1.3 ]",
+  "torch_threads": [
+    1,
+    1
+  ],
+  "tools": {
+    "pytest": "8.4.2",
+    "pytest-cov": "7.1.0",
+    "numpy": "2.5.2",
+    "torch": "2.11.0",
+    "ruff": "0.16.2",
+    "black": "26.5.1",
+    "mypy": "2.3.0"
+  },
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source:/home/john/hamlet/runs/pw05-owner-p9ZoF0qn",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  }
+}

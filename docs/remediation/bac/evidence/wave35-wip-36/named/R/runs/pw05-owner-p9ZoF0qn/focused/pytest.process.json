@@ -1,0 +1,43 @@
+{
+  "pid": 3414000,
+  "boot": "a3448e44-9a2c-48ec-8f5b-ddbd52f75b14",
+  "proc_stat": "3414000 (python) R 3413976 3413976 3413976 0 -1 4194304 88113 16826 0 0 92 16 1 4 20 0 1 0 139643696 3374977024 140844 18446744073709551615 7766016 33440936 140722943135536 0 0 0 0 16781316 134218986 0 0 0 17 20 0 0 0 0 0 23068672 33440936 1079259136 140722943142758 140722943143085 140722943143085 140722943147933 0\n",
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/lib/python3.13/site-packages/pytest/__main__.py",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "pw05_probe",
+    "tests/test_townlet/regressions/bac/test_pw_private_bank.py",
+    "-q",
+    "--basetemp=/tmp/pw05-focused-0bd_bdy2/pytest",
+    "--junitxml=/home/john/hamlet/runs/pw05-owner-p9ZoF0qn/focused/result.xml"
+  ],
+  "exe": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+  "prefix": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv",
+  "townlet": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src/townlet/__init__.py",
+  "python": "3.13.18 (main, Nov 11 2026, 00:17:48) [Clang 23.1.3 ]",
+  "torch_threads": [
+    1,
+    1
+  ],
+  "tools": {
+    "pytest": "8.4.2",
+    "pytest-cov": "7.1.0",
+    "numpy": "2.5.2",
+    "torch": "2.11.0",
+    "ruff": "0.16.2",
+    "black": "26.5.1",
+    "mypy": "2.3.0"
+  },
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source:/home/john/hamlet/runs/pw05-owner-p9ZoF0qn",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "candidate": {
+    "bytes": 236221,
+    "path": "wave35/r183-candidate.json",
+    "root": "W",
+    "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+  },
+  "contract": {
+    "bytes": 17012,
+    "path": "wave35/WIP36-CHECKPOINT-CONTRACT-v1.json",
+    "root": "W",
+    "sha256": "9e2faba6fa3e9fe1c5333cdac6fdb442de5c3793368bf41f94fb68ac2930a534"
+  },
+  "decision": {
+    "bytes": 1396,
+    "path": "runs/pw05-checkpoint-OnvlNHjX/package-decision.json",
+    "root": "R",
+    "sha256": "8cc0d95ce8aef0d4f15968cfa28d116267c742d532a33747ff254a2c49f152fe"
+  },
+  "draft_plan": {
+    "bytes": 370756,
+    "path": "runs/pw05-checkpoint-OnvlNHjX/WIP36-DRAFT-SELECTION-PLAN-v1.json",
+    "root": "R",
+    "sha256": "ea710c0c4939e9106bb244399b3c1536762687d7a9a34db59db4e02a3c6941b8"
+  },
+  "guarded_at": "2026-11-29T13:47:08.175939+00:00",
+  "navigation": {
+    "EVIDENCE-INDEX.md": "7bb4378763c5f997c010f346420d21cd527dd7e68443c993cc235f29424c4f6d",
+    "STATUS.md": "db78552b2f7e19dfe52ed8e5dadbcac2c644a846b66a28dea29cb697d8919838",
+    "acceptance-ledger.json": "e945e0967ca460334880d416648ecce4eb4ea619dc25372aea74cf3abf8480d9",
+    "checkpoint-chain.json": "af042a1c7e3a32ebdbd97137074ec9dc93471be5160e186dab40a4f270f675ea"
+  },
+  "primary_counts": {
+    "error": 0,
+    "failure": 0,
+    "passed": 11,
+    "skipped": 0
+  },
+  "review_subject": {
+    "bytes": 176236,
+    "path": "wave35/WIP36-QUALIFICATION-SUBJECT-v1.json",
+    "root": "W",
+    "sha256": "a0595b71a88b05bed3001abdfe6c4421f5f697848bf3a3e87882d6b53be16560"
+  },
+  "scope": "R183 frozen product, raw component byte custody, exact primary case inventory and current navigation.",
+  "selected_cpu_suites": {
+    "scope": "Identical ef600 WIP34 broad/standing and six static guards, with original provenance.",
+    "verified_components": [
+      {
+        "inputs": 57,
+        "path": "evidence-management/authenticated-gates.json",
+        "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955"
+      },
+      {
+        "inputs": 115,
+        "path": "evidence-management/historical-r0.json",
+        "tree": "44bd9dc4d48786f8e982e863af397cba366ca635"
+      },
+      {
+        "inputs": 139,
+        "path": "evidence-management/historical-r1.json",
+        "tree": "b8ae552954aff5a094a8eae019fd788bf70eaa61"
+      },
+      {
+        "inputs": 14,
+        "path": "evidence-management/historical-r2.json",
+        "tree": "fee0eac4e8e3944296fa4e22a8ad9f4a8f17f684"
+      },
+      {
+        "inputs": 31,
+        "path": "evidence-management/historical-r3.json",
+        "tree": "00f65f75a79bab1fe5577f0b8337db12c287c7dd"
+      },
+      {
+        "inputs": 6,
+        "path": "evidence-management/historical-r4.json",
+        "tree": "7e6c15f3a171c94d538b9284a3e7474948657017"
+      },
+      {
+        "inputs": 113,
+        "path": "evidence-management/owner.json",
+        "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955"
+      },
+      {
+        "inputs": 28,
+        "path": "evidence-management/application-review.json",
+        "tree": "ef600b62238ce006a53889f62e45d8cb1a45b955"
+      }
+    ]
+  },
+  "verified_inputs": 526
+}
