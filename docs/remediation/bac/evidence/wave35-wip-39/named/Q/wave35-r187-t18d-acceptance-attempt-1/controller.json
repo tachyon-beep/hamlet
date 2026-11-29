@@ -1,0 +1,37 @@
+{
+  "birth_ticks": "139828538",
+  "command": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/t18d-wip39-NgigEudM/pytest-tmp",
+    "--junitxml=/home/john/hamlet/runs/t18d-wip39-NgigEudM/qualification/wave35-r187-t18d-acceptance-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_parent_cadence_publication_retries_once"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "/home/john/hamlet/runs/t18d-wip39-NgigEudM:/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src",
+    "R187_CAPTURE": "/home/john/hamlet/runs/t18d-wip39-NgigEudM/qualification/wave35-r187-t18d-acceptance-attempt-1",
+    "R187_TREE": "7d73e046096926a8b992040b49c94aedaf52f194"
+  },
+  "host": "nyx",
+  "launcher_pid": 2,
+  "pid": 32,
+  "start": "2026-11-29T14:08:17.057891+00:00"
+}

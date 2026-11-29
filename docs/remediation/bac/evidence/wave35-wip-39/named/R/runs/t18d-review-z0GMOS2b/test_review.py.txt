@@ -1,0 +1,31 @@
+import pytest
+from tests.test_townlet.regressions.bac import test_exploration_factory as f
+from tests.test_townlet.regressions.bac.test_exploration_factory import compiled
+
+def test_prior_receipt_survives_failed_second_publication(compiled, monkeypatch):
+    case = f._make(compiled, monkeypatch, "adaptive_rnd", "per_world", "paced_fifo")
+    f._train(case, monkeypatch, 1)
+    old = f._commit_parent(case, 40)
+    previous = case.runtime.checkpoint_state()
+    fresh = f._parent_outcomes(case, 57)
+    case.parent.record(57, fresh)
+    cls = type(case.runtime)
+    original = cls.__setattr__
+    def stop(receiver, name, value):
+        if receiver is case.runtime and name == "_state":
+            raise InterruptedError("second publication")
+        original(receiver, name, value)
+    with monkeypatch.context() as patch:
+        patch.setattr(cls, "__setattr__", stop)
+        with pytest.raises(InterruptedError):
+            case.runtime.commit_batch_episode(batch_episode=57, outcomes=fresh)
+    f.fx.equal(previous, case.runtime.checkpoint_state())
+    case.runtime.commit_batch_episode(batch_episode=40, outcomes=old)
+    f.fx.equal(previous, case.runtime.checkpoint_state())
+    for _ in range(2):
+        case.runtime.commit_batch_episode(batch_episode=57, outcomes=fresh)
+    saved = case.runtime.checkpoint_state()
+    assert saved["cadence"]["last_committed"]["batch_episode"] == 57
+    assert saved["cadence"]["last_committed"]["epsilon_before"] == previous["selector"]["epsilon"]
+    assert saved["selector"]["epsilon"] == previous["selector"]["epsilon"] * case.selected.epsilon_decay
+    f.fx.equal(saved["bank"], previous["bank"])

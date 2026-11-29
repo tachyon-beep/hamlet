@@ -1,0 +1,18 @@
+{
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "named_inputs": [
+    {
+      "bytes": 211661,
+      "path": "docs/remediation/bac/evidence/wave35-wip-38/named/W/evidence-management/application-review.json",
+      "root": "R",
+      "sha256": "df0c1d8a02aa355be35f3822b3110487777b2241230acaa525d2e62ec029d82a"
+    },
+    {
+      "bytes": 831871,
+      "path": "docs/remediation/bac/evidence/wave35-wip-38.json",
+      "root": "R",
+      "sha256": "0509f066a98dc3d9e843eacc02b0268bb9bc874eeb1fa1bf00d83ebbc0f63e65"
+    }
+  ],
+  "scope": "The preceding ef600 PW07 bounded qualification, as dependency evidence only. No standing or static gate transfer."
+}

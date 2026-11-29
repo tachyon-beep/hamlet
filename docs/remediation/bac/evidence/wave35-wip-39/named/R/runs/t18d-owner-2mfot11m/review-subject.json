@@ -1,0 +1,599 @@
+{
+  "attempts_and_artifacts": [
+    {
+      "bytes": 10346,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/T18d-PW05-completion-contract.md",
+      "sha256": "3091317c49d4b6be00ed1eb514d35976b14bc6169eb7f27648fc917b960cdadc"
+    },
+    {
+      "bytes": 5909,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/__pycache__/run-owner.cpython-314.pyc",
+      "sha256": "5ecad0a62cd9b3614bb1c6108707426cc14cd612755048a615688dbdca76ff1e"
+    },
+    {
+      "bytes": 3083,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/cadence-fault-01/log",
+      "sha256": "746b12e9cc6fbd668f9b0333039b70818d9f77b53d5af754da9f598d7be0747e"
+    },
+    {
+      "bytes": 2227,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/cadence-fault-01/result.xml",
+      "sha256": "0d22ea87a63ced0c0c5d71f9b6ea2b880bf16f7aad46b04b48c7ec14983ad5be"
+    },
+    {
+      "bytes": 1372,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/cadence-fault-01/run.json",
+      "sha256": "90e4fbfcd91a5fbd34739bf4bccac3decf875325f46e7a1236dccc085c0804b7"
+    },
+    {
+      "bytes": 281,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-first-preflight.json",
+      "sha256": "21b83fedc5084d6e02eed4887a8f0668cf02b99f4974615fedeffc93f2ebdf76"
+    },
+    {
+      "bytes": 1193,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-focused-01/log",
+      "sha256": "78dcc67631090a0c3bd6f321ec1c79db97406368ad2b310885b4b6fbedf04aa6"
+    },
+    {
+      "bytes": 26565,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-focused-01/result.xml",
+      "sha256": "b9d5fec9870ad32e6e1ca18786a428391c3e3a0a7b36e0fec3379a2ca8883f9a"
+    },
+    {
+      "bytes": 1561,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-focused-01/run.json",
+      "sha256": "86384ee2566dfb19327b68e04f61d4e71277959d522a893c5b152af62b27fd03"
+    },
+    {
+      "bytes": 1112,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-history-01/log",
+      "sha256": "59dc32c746b6e3e016a5f223525a7ead7e33874efc1015f43ee9dce86e4e1590"
+    },
+    {
+      "bytes": 2953,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-history-01/result.xml",
+      "sha256": "e04a745b596613929650772ac90bbdf19d12d65566fca42dced085c0bfcadd79"
+    },
+    {
+      "bytes": 1561,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-history-01/run.json",
+      "sha256": "4bc0d315003de71a6e2d3432160bff9c7c5198ebf1ac0ca15273be9068771b3e"
+    },
+    {
+      "bytes": 1031,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-ordinary-01/log",
+      "sha256": "c58d580f4f8c1b40a86afbc8c9c86f8689e4c544a137517e3fb9c7ee2348e18d"
+    },
+    {
+      "bytes": 2396,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-ordinary-01/ordinary-boundary.json",
+      "sha256": "2ce2e23c07aec7e4ba879dc784f233a675bc855cfe035066ea300ff2e6cd5df1"
+    },
+    {
+      "bytes": 318,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-ordinary-01/result.xml",
+      "sha256": "930434e90f99b7fc11cdfa34a2442ce3ae9428361020d5a5e4fe1d82eed2ba50"
+    },
+    {
+      "bytes": 1598,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-ordinary-01/run.json",
+      "sha256": "3cc1202ff74043da4a40ab6d15b083b504b3e755258f36417d59535f96524396"
+    },
+    {
+      "bytes": 1352,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-parent-01/log",
+      "sha256": "5513c9c3f353a627b1da905b1a5142a24758d511576adf5c81605374769dbac8"
+    },
+    {
+      "bytes": 28769,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-parent-01/result.xml",
+      "sha256": "1e27dd90715e1ddeee2536d966df90c7e62666240d3e80643d96889190339995"
+    },
+    {
+      "bytes": 1637,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-parent-01/run.json",
+      "sha256": "0cce7b765dc72b3d30bb8db9bdace2a6acd807188e85cb8cde824c7441ac7cae"
+    },
+    {
+      "bytes": 863,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-source-post.json",
+      "sha256": "c581ece9cc3ac7debe75240ec82086fb4f852a94af0a17a23492afd124f19b96"
+    },
+    {
+      "bytes": 863,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-source-pre.json",
+      "sha256": "c581ece9cc3ac7debe75240ec82086fb4f852a94af0a17a23492afd124f19b96"
+    },
+    {
+      "bytes": 870,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-green-01/log",
+      "sha256": "af8245d10874b8d3395eab7b5d6c7fff946aadb9dfd86ae979026f4d74b06532"
+    },
+    {
+      "bytes": 576,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-green-01/result.xml",
+      "sha256": "2c2fb7b7e85ef424fbce145309ab2cd87fb161146150c50486a06e8dc05d4824"
+    },
+    {
+      "bytes": 928,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-green-02/log",
+      "sha256": "e1d01810ba978725c563708e8c8092303257d3f3ceda9accc69e64b362f25ada"
+    },
+    {
+      "bytes": 576,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-green-02/result.xml",
+      "sha256": "f26bf817cf5cdf40576b9f5844d590c64f1bc1b1f2c1994655141c0ac9305666"
+    },
+    {
+      "bytes": 1042,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-green-02/run.json",
+      "sha256": "97179e13d0fa619af2acca9ddb33660fec75ca8e2673ce6088b1afd7dd07f9ba"
+    },
+    {
+      "bytes": 56,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-static-01/black.log",
+      "sha256": "b9cf511501d306d2bd8355ccb165c8ddc0a6fdd62d7c72c4a7b1795cf8934c8c"
+    },
+    {
+      "bytes": 0,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-static-01/diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 451,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-static-01/ruff.log",
+      "sha256": "810874a600121058f66fc27c41221840831db6de47fe4aaf1fe89b5ee098c34a"
+    },
+    {
+      "bytes": 56,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-static-02/black.log",
+      "sha256": "b9cf511501d306d2bd8355ccb165c8ddc0a6fdd62d7c72c4a7b1795cf8934c8c"
+    },
+    {
+      "bytes": 0,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-static-02/diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 19,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-static-02/ruff.log",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "bytes": 56,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-static-03/black.log",
+      "sha256": "b9cf511501d306d2bd8355ccb165c8ddc0a6fdd62d7c72c4a7b1795cf8934c8c"
+    },
+    {
+      "bytes": 0,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-static-03/diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 19,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-static-03/ruff.log",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "bytes": 9149,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/completion-contract.body.md",
+      "sha256": "9b828fa0796722399d91d8b500d8f5f3c04ba62b8d46af553e835f56475dbcb4"
+    },
+    {
+      "bytes": 3953,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/exact-frozen-red-01/log",
+      "sha256": "e6156c5e399c47097e516d1ff4743042944042d00d5e681f81f532ae6ca084e2"
+    },
+    {
+      "bytes": 3528,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/exact-frozen-red-01/result.xml",
+      "sha256": "45f539398971e5a2752c07d873985a27235faa81b94a16f437b20176b1a9395d"
+    },
+    {
+      "bytes": 3902,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/exact-frozen-red-02/log",
+      "sha256": "c33dba94e8191b332dee4db492f21dd14ccd764ea8d0559d270cb638c146f51a"
+    },
+    {
+      "bytes": 3363,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/exact-frozen-red-02/result.xml",
+      "sha256": "d12e212c6fe479001144e2609ab93e90475a4d52f0d9090d98c7ef0bf23984f6"
+    },
+    {
+      "bytes": 1214,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/exact-frozen-red-02/run.json",
+      "sha256": "b883ff43442ccbc859ef6248b3744f112dc2401cce2fe4b84e971f906cf7cf89"
+    },
+    {
+      "bytes": 4689,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/finalize-subject.py",
+      "sha256": "433e7aa20fb5b91fcf35f967c72b2e7f051aad5bd9a27adcb861cec94b22c466"
+    },
+    {
+      "bytes": 1195,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/focused-01/log",
+      "sha256": "fc640da040922caeb3a55780343af727429c1866f2210f8106b71a6df533acae"
+    },
+    {
+      "bytes": 26227,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/focused-01/result.xml",
+      "sha256": "632d8c62a8f7ae40a9349506055e57acdb269d41ed50b99142d51b92877ab882"
+    },
+    {
+      "bytes": 1352,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/focused-01/run.json",
+      "sha256": "cbe869096421d3b91b4a753d7b13c1d45cf6e941cc3be6989c0d46c2ee4ee5d6"
+    },
+    {
+      "bytes": 1114,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/history-01/log",
+      "sha256": "46a444e6036f7e662d746b4bd1e9e17062b3085442e20a5074b0fde8ca294357"
+    },
+    {
+      "bytes": 2953,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/history-01/result.xml",
+      "sha256": "f6822d9283f92a93135231f9a79cef99213f4aab8b8cd2780eb38ea010b7c404"
+    },
+    {
+      "bytes": 1352,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/history-01/run.json",
+      "sha256": "8666347605c04519cb4af7474966309dc6bcf0f213bab6b1d54946a6c4266dd0"
+    },
+    {
+      "bytes": 370,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/official-manifest-postflight.json",
+      "sha256": "b838a694fdfe18c6d096343188885390894c7a6dbd6aece123f33ab67755b589"
+    },
+    {
+      "bytes": 370,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/official-manifest-verification.json",
+      "sha256": "b838a694fdfe18c6d096343188885390894c7a6dbd6aece123f33ab67755b589"
+    },
+    {
+      "bytes": 1354,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/parent-01/log",
+      "sha256": "96e41d90db232513c81935dd948205bdf3815426ae13c3868510f94e94cbc6ca"
+    },
+    {
+      "bytes": 28810,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/parent-01/result.xml",
+      "sha256": "040c57ed0b19ae98a20fda2495fe9273dbb2a8776cc75501f2ce80cfe8442be1"
+    },
+    {
+      "bytes": 1429,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/parent-01/run.json",
+      "sha256": "84465fb3b24c9c4f21e89dea0c0f483ca2f27620207c058b6717516120b0953c"
+    },
+    {
+      "bytes": 3817,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/run-candidate-v2.py",
+      "sha256": "ea1182e3343582dceaa8bfbc76999fc1eda6894e5ca7ba4bf2b2322e69ce1a1f"
+    },
+    {
+      "bytes": 3487,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/run-candidate.py",
+      "sha256": "eb1818016f3d3c84e3b9ad00a109f6fcb3e610d920384dd2633489205cdcae25"
+    },
+    {
+      "bytes": 2539,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/run-owner.py",
+      "sha256": "11b3d6fd54f4af5a3d8b83f339b2d6e531b14da11c9f083afeb73707b61d9c3a"
+    },
+    {
+      "bytes": 244,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/source-post.json",
+      "sha256": "d2a00f6bb2062c41a0435bd51961b210b222d1aa60a8a9c3d53f552f7eab9bf5"
+    },
+    {
+      "bytes": 244,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/source-pre.json",
+      "sha256": "d2a00f6bb2062c41a0435bd51961b210b222d1aa60a8a9c3d53f552f7eab9bf5"
+    },
+    {
+      "bytes": 2453,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/test_cadence_fault.py",
+      "sha256": "d9eb65857fa6841c8230ff8663d1ba2330e9b6288931ada2daa455ae7574f71a"
+    }
+  ],
+  "candidate_checks": {
+    "candidate-focused-01": {
+      "files": [
+        {
+          "bytes": 1193,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-focused-01/log",
+          "sha256": "78dcc67631090a0c3bd6f321ec1c79db97406368ad2b310885b4b6fbedf04aa6"
+        },
+        {
+          "bytes": 26565,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-focused-01/result.xml",
+          "sha256": "b9d5fec9870ad32e6e1ca18786a428391c3e3a0a7b36e0fec3379a2ca8883f9a"
+        },
+        {
+          "bytes": 1561,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-focused-01/run.json",
+          "sha256": "86384ee2566dfb19327b68e04f61d4e71277959d522a893c5b152af62b27fd03"
+        }
+      ],
+      "results": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 152
+      },
+      "skip_reasons": []
+    },
+    "candidate-history-01": {
+      "files": [
+        {
+          "bytes": 1112,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-history-01/log",
+          "sha256": "59dc32c746b6e3e016a5f223525a7ead7e33874efc1015f43ee9dce86e4e1590"
+        },
+        {
+          "bytes": 2953,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-history-01/result.xml",
+          "sha256": "e04a745b596613929650772ac90bbdf19d12d65566fca42dced085c0bfcadd79"
+        },
+        {
+          "bytes": 1561,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-history-01/run.json",
+          "sha256": "4bc0d315003de71a6e2d3432160bff9c7c5198ebf1ac0ca15273be9068771b3e"
+        }
+      ],
+      "results": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 16
+      },
+      "skip_reasons": []
+    },
+    "candidate-ordinary-01": {
+      "files": [
+        {
+          "bytes": 1031,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-ordinary-01/log",
+          "sha256": "c58d580f4f8c1b40a86afbc8c9c86f8689e4c544a137517e3fb9c7ee2348e18d"
+        },
+        {
+          "bytes": 2396,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-ordinary-01/ordinary-boundary.json",
+          "sha256": "2ce2e23c07aec7e4ba879dc784f233a675bc855cfe035066ea300ff2e6cd5df1"
+        },
+        {
+          "bytes": 318,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-ordinary-01/result.xml",
+          "sha256": "930434e90f99b7fc11cdfa34a2442ce3ae9428361020d5a5e4fe1d82eed2ba50"
+        },
+        {
+          "bytes": 1598,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-ordinary-01/run.json",
+          "sha256": "3cc1202ff74043da4a40ab6d15b083b504b3e755258f36417d59535f96524396"
+        }
+      ],
+      "results": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 1
+      },
+      "skip_reasons": []
+    },
+    "candidate-parent-01": {
+      "files": [
+        {
+          "bytes": 1352,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-parent-01/log",
+          "sha256": "5513c9c3f353a627b1da905b1a5142a24758d511576adf5c81605374769dbac8"
+        },
+        {
+          "bytes": 28769,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-parent-01/result.xml",
+          "sha256": "1e27dd90715e1ddeee2536d966df90c7e62666240d3e80643d96889190339995"
+        },
+        {
+          "bytes": 1637,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-parent-01/run.json",
+          "sha256": "0cce7b765dc72b3d30bb8db9bdace2a6acd807188e85cb8cde824c7441ac7cae"
+        }
+      ],
+      "results": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 7,
+        "tests": 151
+      },
+      "skip_reasons": [
+        "requires fresh root-qualified poison child: body_same",
+        "requires fresh root-qualified poison child: body_distinct",
+        "requires fresh root-qualified poison child: child_true_parent_false",
+        "requires fresh root-qualified poison child: child_false_parent_true",
+        "requires fresh root-qualified poison child: install_completion",
+        "requires fresh root-qualified poison child: diagnostic_completion",
+        "requires fresh root-qualified poison child: generic_diagnostic_completion"
+      ]
+    }
+  },
+  "candidate_manifest": {
+    "bytes": 333011,
+    "path": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/candidate.json",
+    "sha256": "11b89a1298c22f72c1b3e83894f6165380c057104ef8b963c661f714129b89d7"
+  },
+  "candidate_sha": "8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4",
+  "candidate_tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+  "dependencies": [
+    {
+      "bytes": 1792,
+      "path": "/home/john/hamlet/runs/pw03-review-6oK9bo44/decision.json",
+      "sha256": "21f45a995e8cd218048370ce34cad480e1f8f2830ff7cc4b19ae0d8ccb5493b7"
+    },
+    {
+      "bytes": 6051,
+      "path": "/home/john/hamlet/runs/pw05-review-HyOzk7q3/decision.json",
+      "sha256": "7fabb8810efc91410eeece7184689d39fe4147cd09cf61c45215650cd0e01211"
+    },
+    {
+      "bytes": 15850,
+      "path": "/home/john/hamlet/runs/pw06-review-2mBXvVCX/decision.json",
+      "sha256": "93053ae7bf25adc9ce14ebfd84042e3608e8531fa44b61508e0b77908d4c8ca3"
+    },
+    {
+      "bytes": 20536,
+      "path": "/home/john/hamlet/runs/pw07-review-fOwPecVw/decision.json",
+      "sha256": "6b9e4326b63423a1410e6be4c5d0893309d70b1798989bc3d09a5b2d65c9e587"
+    },
+    {
+      "bytes": 8149,
+      "path": "/home/john/hamlet/runs/pw07-parent-EsOpWsb3/capsule.json",
+      "sha256": "907421c465396cc9c1bcd8465c9b73fe75dcb7be66c8f94e09eb3c145c145a48"
+    }
+  ],
+  "downstream_pending": "Joint actual T23 full-sequence preflight and sink retry; T26 ledger\u2192epsilon/selection\u2192accepted-world closure with two fault cuts and ordinary save/load; T18e real composition; PW08a/PW08/PW09 integrated explicit native conversion retaining active replay.",
+  "focused_commands": [
+    "candidate-focused-01"
+  ],
+  "full_suite_status": "Pending exact-tree standing CPU and static gates by root. The predecessor's standing CPU and static evidence does not qualify this changed tree.",
+  "handoff": {
+    "bytes": 10346,
+    "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/T18d-PW05-completion-contract.md",
+    "sha256": "3091317c49d4b6be00ed1eb514d35976b14bc6169eb7f27648fc917b960cdadc"
+  },
+  "next_full_gate": "Run exact-tree standing all-CPU suite and six global guards before release of the changed consumed cadence contract.",
+  "owner_disposition": "Ready for independent bounded review. Root owns exact-tree full gate and publication.",
+  "owner_suite_commands": [
+    "candidate-parent-01",
+    "candidate-history-01",
+    "candidate-ordinary-01"
+  ],
+  "predecessor_causal_attempts": {
+    "cadence-fault-01": {
+      "files": [
+        {
+          "bytes": 3083,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/cadence-fault-01/log",
+          "sha256": "746b12e9cc6fbd668f9b0333039b70818d9f77b53d5af754da9f598d7be0747e"
+        },
+        {
+          "bytes": 2227,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/cadence-fault-01/result.xml",
+          "sha256": "0d22ea87a63ced0c0c5d71f9b6ea2b880bf16f7aad46b04b48c7ec14983ad5be"
+        },
+        {
+          "bytes": 1372,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/cadence-fault-01/run.json",
+          "sha256": "90e4fbfcd91a5fbd34739bf4bccac3decf875325f46e7a1236dccc085c0804b7"
+        }
+      ],
+      "results": {
+        "errors": 0,
+        "failures": 1,
+        "skipped": 0,
+        "tests": 2
+      },
+      "skip_reasons": []
+    },
+    "exact-frozen-red-02": {
+      "files": [
+        {
+          "bytes": 3902,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/exact-frozen-red-02/log",
+          "sha256": "c33dba94e8191b332dee4db492f21dd14ccd764ea8d0559d270cb638c146f51a"
+        },
+        {
+          "bytes": 3363,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/exact-frozen-red-02/result.xml",
+          "sha256": "d12e212c6fe479001144e2609ab93e90475a4d52f0d9090d98c7ef0bf23984f6"
+        },
+        {
+          "bytes": 1214,
+          "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/exact-frozen-red-02/run.json",
+          "sha256": "b883ff43442ccbc859ef6248b3744f112dc2401cce2fe4b84e971f906cf7cf89"
+        }
+      ],
+      "results": {
+        "errors": 0,
+        "failures": 1,
+        "skipped": 0,
+        "tests": 2
+      },
+      "skip_reasons": []
+    }
+  },
+  "preparation": {
+    "bytes": 4183,
+    "path": "/home/john/hamlet/runs/t18d-prep-s8hla4xw/preparation.json",
+    "sha256": "57de47b40b8e053b37b027cd9243de6d8b78c061910a95c179722b8779ce43d3"
+  },
+  "review_budget": [
+    {
+      "bytes": 73540,
+      "lines": 1511,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/config/exploration_policy.py",
+      "sha256": "f111081c3e4268017f5facf052f11fb7f7eb1aab70974689dd4010fe7cd36050"
+    },
+    {
+      "bytes": 7566,
+      "lines": 153,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/exploration/provider_factory.py",
+      "sha256": "dc69a831e045bed5c71b5bd448b1e9ff0163e6bce9d816b41d10af0f580708c8"
+    },
+    {
+      "bytes": 80478,
+      "lines": 1698,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/exploration/scoped_curiosity.py",
+      "sha256": "8d76dd0560ce2b5d16611e2f68b6778a5048cf88d72cbb0b567963de1b558fe8"
+    },
+    {
+      "bytes": 60570,
+      "lines": 1271,
+      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/tests/test_townlet/regressions/bac/test_exploration_factory.py",
+      "sha256": "a4766d885af5bc8bcc60aae7e5ba14d9ad71493efbfe219a54c19fae7081cdcf"
+    },
+    {
+      "bytes": 2453,
+      "lines": 58,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/test_cadence_fault.py",
+      "sha256": "d9eb65857fa6841c8230ff8663d1ba2330e9b6288931ada2daa455ae7574f71a"
+    }
+  ],
+  "review_charged_lines": 4691,
+  "review_record": "Fresh alternate-model review pending.",
+  "scope": "Bounded current-policy/current-native provider_runtime producer and T18d-PW05 completion handoff. Five actual providers and both scopes; actual BANK accepted/restore custody; separate parent-global epsilon; archived and current recorded replay under no-compat amendment.",
+  "source_verification": [
+    {
+      "bytes": 863,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-source-pre.json",
+      "sha256": "c581ece9cc3ac7debe75240ec82086fb4f852a94af0a17a23492afd124f19b96"
+    },
+    {
+      "bytes": 863,
+      "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-source-post.json",
+      "sha256": "c581ece9cc3ac7debe75240ec82086fb4f852a94af0a17a23492afd124f19b96"
+    }
+  ],
+  "static_commands": {
+    "owned_guards_primary_same_source": [
+      {
+        "bytes": 56,
+        "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-static-03/black.log",
+        "sha256": "b9cf511501d306d2bd8355ccb165c8ddc0a6fdd62d7c72c4a7b1795cf8934c8c"
+      },
+      {
+        "bytes": 0,
+        "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-static-03/diff-check.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "bytes": 19,
+        "path": "/home/john/hamlet/runs/t18d-owner-2mfot11m/checkout-static-03/ruff.log",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      }
+    ]
+  },
+  "task": "T18d",
+  "unrun_checks": [
+    "Fresh standing CPU, global static guards, hardware and integrated BAC gates by root",
+    "Seven separately root-qualified poison-child cases in authentic parent selection; reasons retained"
+  ]
+}

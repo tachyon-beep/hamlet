@@ -1,0 +1,37 @@
+"""Freeze WIP39 only once independently pinned repaired gate receipts are terminal."""
+from packet import *
+
+def absolute(path):
+    return dict(path=str(path),bytes=path.stat().st_size,sha256=digest(path))
+
+def main(default_pin, standing_pin):
+    static_pin="c97b335e3e717c976741a9383a3608e48c1ffd629156d0c2024d267af095a6c8"
+    assert product=="7d73e046096926a8b992040b49c94aedaf52f194"
+    assert manifest_digest=="11b89a1298c22f72c1b3e83894f6165380c057104ef8b963c661f714129b89d7"
+    pins=dict(candidate_tree=product,manifest_sha256=manifest_digest)
+    for role,name,pin in (
+        ("static","static-01/result.json",static_pin),
+        ("default","default-01/reconciliation.json",default_pin),
+        ("standing","standing-01/reconciliation.json",standing_pin),
+    ):
+        file=source_dir/name
+        pins[role]=absolute(file)
+        assert pins[role]["sha256"]==pin
+    helpers=r/"runs/t18d-coherent-eHHfzvNB"
+    pins["additional_inputs"]=[absolute(file) for file in (
+        source_dir/"runtime.json",source_dir/"sync.json",source_dir/"sync.log",
+        helpers/"gates.py",helpers/"infra.py",helpers/"t18d_probe.py",
+    )]
+    write_once(stage/"r187-gates-pin.json",pins)
+    owner_pin="08bff81255734f944665573e5036cfe156d37f2d85052fd93f2ba39536ff1114"
+    review_pin="f9e94570734a867ada7961d7254669b58dd3cd13c89767a195c9e03dabc3aa03"
+    review=r/"runs/t18d-review-z0GMOS2b/decision.json"
+    ruling=stage/"root-application-adoption.json"
+    assert digest(ruling)=="08d09d8c5e290f8895f9e0eeae48964b98907c400db5875717eb69ff027517f7"
+    subprocess.run([sys.executable,"-B",str(stage/"freeze.py"),str(owner/"review-subject.json"),owner_pin,
+                    str(review),review_pin,str(ruling)],check=True)
+
+if __name__=="__main__":
+    if len(sys.argv)!=3:
+        raise SystemExit("Provide independently pinned default-01 then standing-01 reconciliation SHA-256")
+    main(*sys.argv[1:])

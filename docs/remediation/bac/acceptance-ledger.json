@@ -3,7 +3,7 @@
   "baseline_sha": "4aa5363b5de54d9a112977c32c2975f37627197f",
   "design": "BAC-2026-11-01-r2 plus explicit additive plan decisions",
   "approved_plan_sha256": "2dde2d80d3d14c510878c26af1f99c42217be12d3cb3a554647bc68646feedc1",
-  "phase": "33 of 66 original BAC packages qualified. T18d is next under the dependency plan. PW08a and PW08 own the staged native consumer and ordinary private runner. PW09 owns the explicit user-facing conversion and scope-only identity allowlist. Both full production parent conversions with active captured replay remain unverified. Final exact-tip coverage, slow/hardware, CI and integrated program acceptance remain open.",
+  "phase": "34 of 66 original BAC packages qualified. T18e is next in the serial package chain. T23 and T26 consume the exact T18d-PW05 completion contract. The integrated program and exact-tip CI remain open.",
   "completion_bar": "zero unresolved P1/P2 and zero unapproved in-scope capability gaps; all agreed finite evidence, fresh final spec/design/code review, required gates and source-verified docs",
   "requirements": [
     {
@@ -6425,6 +6425,30 @@
         "evidence/wave35-wip-38/named/R/runs/pw07-review-fOwPecVw/decision.json"
       ],
       "final_acceptance": "T18d is next under the dependency plan. PW08a and PW08 own the staged native consumer and ordinary private runner. PW09 owns the explicit user-facing conversion and scope-only identity allowlist. Both full production parent conversions with active captured replay remain unverified. Final exact-tip coverage, slow/hardware, CI and integrated program acceptance remain open."
+    },
+    {
+      "task": "T18d",
+      "source_commit": "8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4",
+      "candidate_tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+      "status": "T18d current exploration runtime and completion contract, including exactly-once epsilon and receipt publication, on repaired source.",
+      "dependencies": [
+        "T18",
+        "T18b",
+        "T18c",
+        "T19",
+        "PW05",
+        "PW06",
+        "PW07"
+      ],
+      "focused_result": "The repaired R187 source passed the 20 original acceptance cases and both cadence retry regressions. The 152-case focused run passed. Independent review passed 161 authentic cases with seven skips, plus a separate private second-key cut. R186's original 20-case pass and its causal epsilon failure remain attributed to the prior source. Counts across selections overlap.",
+      "full_repository_result": "Six fresh static checks and fresh standing and default CPU suites on the repaired R187 product.",
+      "reports": [
+        "evidence/wave35-wip-39.json",
+        "evidence/wave35-wip-39/named/R/runs/t18d-owner-2mfot11m/review-subject.json",
+        "evidence/wave35-wip-39/named/R/runs/t18d-review-z0GMOS2b/decision.json",
+        "evidence/wave35-wip-39/named/R/runs/t18d-owner-2mfot11m/T18d-PW05-completion-contract.md"
+      ],
+      "final_acceptance": "T18e is next in the serial package chain. T23 and T26 consume the exact T18d-PW05 completion contract. The integrated program and exact-tip CI remain open."
     }
   ],
   "evidence_note": "Each package records its actual immutable source/evidence. Wave05 qualified sum-tree postflight verified 53 source hashes, three final Astra reviews, five process identities, preserved configuration/native artifacts and the worktree registry. Storage archive proofs do not close required native historical dispatch, captured learning/readiness or final common-source acceptance.",

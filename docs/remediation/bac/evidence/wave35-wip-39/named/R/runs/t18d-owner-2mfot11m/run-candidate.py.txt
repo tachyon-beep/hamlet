@@ -1,0 +1,69 @@
+import concurrent.futures
+import hashlib
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+owner = pathlib.Path(__file__).resolve().parent
+root = owner.parent.parent
+source = pathlib.Path(sys.argv[1]).resolve()
+python = pathlib.Path(sys.argv[2])
+assert python.is_absolute() and python.is_file()
+commit = "8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4"
+tree = "7d73e046096926a8b992040b49c94aedaf52f194"
+assert subprocess.check_output(["git", "rev-parse", "HEAD", "HEAD^{tree}"], cwd=source, text=True).splitlines() == [commit, tree]
+
+base_manifest_path = pathlib.Path("/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/candidate.json")
+base_manifest = json.loads(base_manifest_path.read_text())
+changed = {
+    "src/townlet/config/exploration_policy.py": "f111081c3e4268017f5facf052f11fb7f7eb1aab70974689dd4010fe7cd36050",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py": "a4766d885af5bc8bcc60aae7e5ba14d9ad71493efbfe219a54c19fae7081cdcf",
+}
+files = base_manifest["source_files"] | base_manifest["configs"] | base_manifest["artifacts"] | changed
+
+def verify(phase):
+    for rel, digest in files.items():
+        assert hashlib.sha256((source / rel).read_bytes()).hexdigest() == digest, rel
+    record = {"commit": commit, "tree": tree, "source": str(source), "parent_manifest": str(base_manifest_path), "hashed_files": len(files), "changed": changed}
+    (owner / f"candidate-source-{phase}.json").write_text(json.dumps(record, indent=2) + "\n")
+
+def run(selection):
+    label, *nodes = selection
+    dest = owner / label
+    dest.mkdir()
+    temp = pathlib.Path(tempfile.mkdtemp(prefix=f"t18d-{label}-"))
+    argv = [
+        str(python), "-B", "-c",
+        "import pathlib,sys,townlet; p=pathlib.Path(townlet.__file__).resolve(); print('townlet import:', p, flush=True); assert p.is_relative_to(pathlib.Path.cwd()/'src'); import pytest; raise SystemExit(pytest.main(sys.argv[1:]))",
+        "-c", str(source / "pyproject.toml"), "--rootdir", str(source), "--no-cov", "-p", "no:cacheprovider", "-q",
+        f"--junitxml={dest / 'result.xml'}", f"--basetemp={temp / 'pytest'}",
+        *nodes,
+    ]
+    env = {
+        "PYTHONPATH": f"{source / 'src'}:{source}", "CUDA_VISIBLE_DEVICES": "", "OMP_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "XDG_CACHE_HOME": str(temp), "PYTHONDONTWRITEBYTECODE": "1",
+        "RECEIPT": str(dest / "ordinary-boundary.json"),
+    }
+    with (dest / "log").open("w") as log:
+        child = subprocess.run(argv, cwd=source, env=dict(os.environ, **env), stdout=log, stderr=subprocess.STDOUT)
+    (dest / "run.json").write_text(json.dumps({
+        "argv": argv, "cwd": str(source), "environment": env, "returncode": child.returncode, "commit": commit, "tree": tree,
+    }, indent=2) + "\n")
+    return child.returncode
+
+base = "tests/test_townlet/regressions/bac/"
+parent_probe = owner.parent / "pw07-parent-EsOpWsb3/test_parent_route.py"
+verify("pre")
+cases = [
+    ("candidate-focused-01", base + "test_exploration_factory.py"),
+    ("candidate-parent-01", base + "test_runtime_bank_parent_custody.py", base + "test_world_restore_attempt.py"),
+    ("candidate-history-01", base + "test_historical_dispatch.py"),
+    ("candidate-ordinary-01", "--import-mode=importlib", str(parent_probe)),
+]
+with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+    results = list(pool.map(run, cases))
+verify("post")
+raise SystemExit(bool(any(results)))

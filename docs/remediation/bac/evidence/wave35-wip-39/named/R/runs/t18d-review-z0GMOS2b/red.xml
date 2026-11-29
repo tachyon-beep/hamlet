@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="2" time="1.526" timestamp="2026-11-30T01:10:38.786613+11:00" hostname="nyx"><testcase classname="" name="test_parent_cadence_publication_retries_once[before_publication]" time="1.224"><failure message="assert 0.995 == 1.0&#10; +  where 0.995 = &lt;townlet.config.exploration_policy.ExplorationRuntime object at 0x70a9392de710&gt;.epsilon&#10; +    where &lt;townlet.config.exploration_policy.ExplorationRuntime object at 0x70a9392de710&gt; = &lt;mnt.recovery.hamlet-bac-nyx-20261128.t18d-coherent-eHHfzvNB.source.tests.test_townlet.regressions.bac.test_exploration_factory.RuntimeRig object at 0x70a9392dd6d0&gt;.runtime">compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x70a938ea6780&gt;
+interruption = 'before_publication'
+
+    @pytest.mark.parametrize("interruption", ("before_publication", "before_parent_ack"))
+    def test_parent_cadence_publication_retries_once(compiled, monkeypatch, interruption):
+        class CadenceInterruptedError(RuntimeError):
+            pass
+    
+        producer = _make(compiled, monkeypatch, "none", "shared", "paced_fifo")
+        _train(producer, monkeypatch, 1)
+        outcomes = _parent_outcomes(producer, 50)
+        case = _make(compiled, monkeypatch, "none", "shared", "paced_fifo")
+        case.parent.record(50, outcomes)
+        before = case.runtime.checkpoint_state()
+        prepared = _initial_prepare(case, before)
+        epsilon = before["selector"]["epsilon"]
+        after = max(case.selected.epsilon_end, epsilon * case.selected.epsilon_decay)
+        assert max(case.selected.epsilon_end, after * case.selected.epsilon_decay) &lt; after &lt; epsilon
+    
+        if interruption == "before_publication":
+            runtime_type = type(case.runtime)
+            original_setattr = runtime_type.__setattr__
+    
+            def interrupt_publication(runtime, name, value):
+                if runtime is case.runtime and name == "_state":
+                    raise CadenceInterruptedError
+                original_setattr(runtime, name, value)
+    
+            with monkeypatch.context() as patch:
+                patch.setattr(runtime_type, "__setattr__", interrupt_publication)
+                with pytest.raises(CadenceInterruptedError):
+                    case.runtime.commit_batch_episode(batch_episode=50, outcomes=outcomes)
+&gt;           assert case.runtime.epsilon == epsilon
+E           assert 0.995 == 1.0
+E            +  where 0.995 = &lt;townlet.config.exploration_policy.ExplorationRuntime object at 0x70a9392de710&gt;.epsilon
+E            +    where &lt;townlet.config.exploration_policy.ExplorationRuntime object at 0x70a9392de710&gt; = &lt;mnt.recovery.hamlet-bac-nyx-20261128.t18d-coherent-eHHfzvNB.source.tests.test_townlet.regressions.bac.test_exploration_factory.RuntimeRig object at 0x70a9392dd6d0&gt;.runtime
+
+../../t18d-coherent-eHHfzvNB/source/tests/test_townlet/regressions/bac/test_exploration_factory.py:526: AssertionError</failure></testcase><testcase classname="" name="test_parent_cadence_publication_retries_once[before_parent_ack]" time="0.090" /></testsuite></testsuites>

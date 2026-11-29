@@ -1,0 +1,25 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-B",
+    "-c",
+    "from pathlib import Path; import sys, pytest, townlet; p=Path(townlet.__file__).resolve(); print('townlet import:', p, flush=True); assert p.is_relative_to(Path.cwd()/'src'); raise SystemExit(pytest.main(sys.argv[1:]))",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-q",
+    "/home/john/hamlet/tests/test_townlet/regressions/bac/test_exploration_factory.py::test_parent_cadence_publication_retries_once",
+    "--junitxml=/home/john/hamlet/runs/t18d-owner-2mfot11m/exact-frozen-red-02/result.xml",
+    "--basetemp=/tmp/exact-frozen-red-02ktfxc1ru/pytest"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "returncode": 1,
+  "env": {
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1"
+  },
+  "focused_test_sha256": "a4766d885af5bc8bcc60aae7e5ba14d9ad71493efbfe219a54c19fae7081cdcf"
+}

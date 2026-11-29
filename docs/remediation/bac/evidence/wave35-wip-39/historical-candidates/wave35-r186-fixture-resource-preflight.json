@@ -1,0 +1,71 @@
+{
+  "actual_head": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "actual_head_tree": "f437b8f460c15e49768622d2c3e4a89e617d1cbf",
+  "anchor_base_commit": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
+  "args": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/pytest-tmp",
+    "--junitxml=/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/qualification/wave35-r186-t18d-acceptance-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale"
+  ],
+  "available_bytes": 141862514688,
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "counts": {
+    "artifacts": 13,
+    "configs": 573,
+    "source_files": 1052
+  },
+  "cpu_affinity": [
+    5
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src",
+    "R186_CAPTURE": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/qualification/wave35-r186-t18d-acceptance-attempt-1",
+    "R186_TREE": "ef600b62238ce006a53889f62e45d8cb1a45b955"
+  },
+  "host": "nyx",
+  "manifest": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470",
+  "node_ids": [
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[per_world-adaptive_rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[per_world-count_based]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[per_world-icm]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[per_world-none]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[per_world-rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[shared-adaptive_rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[shared-count_based]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[shared-icm]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[shared-none]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[shared-rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[per_world-adaptive_rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[per_world-count_based]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[per_world-icm]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[per_world-none]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[per_world-rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[shared-adaptive_rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[shared-count_based]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[shared-icm]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[shared-none]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[shared-rnd]"
+  ],
+  "sparse_path_count": 133671,
+  "sparse_paths_sha256": "880ffee43a0e79832e93ffdc60b03890995b4794cd305f6c1ae030468df6316e",
+  "start": "2026-11-29T14:01:37.478655+00:00"
+}

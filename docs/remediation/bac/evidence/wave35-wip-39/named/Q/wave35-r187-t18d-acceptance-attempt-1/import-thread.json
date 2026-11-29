@@ -1,0 +1,35 @@
+{
+  "pid": 32,
+  "ppid": 2,
+  "birth_ticks": "139828538",
+  "tree": "7d73e046096926a8b992040b49c94aedaf52f194",
+  "source_paths": {
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/__init__.py": "802316b1b3acf1050d09751438d90c55ea11466a35a233fbbd2c1574c89ff80b",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/config/exploration_policy.py": "f111081c3e4268017f5facf052f11fb7f7eb1aab70974689dd4010fe7cd36050",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/exploration/provider_factory.py": "dc69a831e045bed5c71b5bd448b1e9ff0163e6bce9d816b41d10af0f580708c8",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/exploration/scoped_curiosity.py": "8d76dd0560ce2b5d16611e2f68b6778a5048cf88d72cbb0b567963de1b558fe8"
+  },
+  "python": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/bin/python",
+  "torch": "2.11.0+cu130",
+  "threads": 1,
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/lib/python3.13/site-packages/pytest/__main__.py",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/t18d-wip39-NgigEudM/pytest-tmp",
+    "--junitxml=/home/john/hamlet/runs/t18d-wip39-NgigEudM/qualification/wave35-r187-t18d-acceptance-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_parent_cadence_publication_retries_once"
+  ],
+  "passed_exit": 0,
+  "collected": 22
+}

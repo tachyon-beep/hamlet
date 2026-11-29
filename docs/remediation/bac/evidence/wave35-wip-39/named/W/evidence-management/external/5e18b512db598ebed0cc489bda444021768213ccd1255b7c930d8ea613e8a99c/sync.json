@@ -1,0 +1,14 @@
+{
+  "args": [
+    "uv",
+    "sync",
+    "--python",
+    "3.13",
+    "--all-extras",
+    "--frozen",
+    "--offline"
+  ],
+  "log": "00b8678aceffd197af350d6ae3a0a8a50a1316b5a8b9dbd1cea656b994774e94",
+  "rc": 0,
+  "utc": "2026-11-29T14:07:48.335104+00:00"
+}

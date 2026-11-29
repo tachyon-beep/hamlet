@@ -1,0 +1,34 @@
+{
+  "argv": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/bin/python",
+    "-B",
+    "-c",
+    "import pathlib,sys,townlet; p=pathlib.Path(townlet.__file__).resolve(); print('townlet import:', p, flush=True); assert p.is_relative_to(pathlib.Path.cwd()/'src'); import pytest; raise SystemExit(pytest.main(sys.argv[1:]))",
+    "-c",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/pyproject.toml",
+    "--rootdir",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+    "--no-cov",
+    "-p",
+    "no:cacheprovider",
+    "-q",
+    "--junitxml=/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-parent-01/result.xml",
+    "--basetemp=/tmp/t18d-candidate-parent-01-foezlkh8/pytest",
+    "tests/test_townlet/regressions/bac/test_runtime_bank_parent_custody.py",
+    "tests/test_townlet/regressions/bac/test_world_restore_attempt.py"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+  "environment": {
+    "PYTHONPATH": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src:/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source",
+    "CUDA_VISIBLE_DEVICES": "",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "XDG_CACHE_HOME": "/tmp/t18d-candidate-parent-01-foezlkh8",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "RECEIPT": "/home/john/hamlet/runs/t18d-owner-2mfot11m/candidate-parent-01/ordinary-boundary.json"
+  },
+  "returncode": 0,
+  "commit": "8757f0b0c4c45996b26eff3d0d85059d6f5b7eb4",
+  "tree": "7d73e046096926a8b992040b49c94aedaf52f194"
+}

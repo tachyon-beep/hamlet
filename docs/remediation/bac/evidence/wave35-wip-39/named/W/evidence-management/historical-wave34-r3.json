@@ -1,0 +1,78 @@
+{
+  "candidate_tree": "0bc5bdfb3cb980efa9b4543ca7ec907708a603ad",
+  "historical_manifest": {
+    "bytes": 322440,
+    "path": "docs/remediation/bac/evidence/wave34-wip-01.json",
+    "root": "R",
+    "sha256": "b5aabe4a90d3628616c9bf586bd9da5954a3cb258ad5d83a58c197bd912eb8b2"
+  },
+  "named_inputs": [
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r3-fixture-focused/fixture-focused/identity-controller.json",
+      "root": "R",
+      "sha256": "fef9b4c55f1ed166fe23c1143cb2d1fbe1edae5d73762445586d7b8816688604"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r3-fixture-focused/fixture-focused/identity-gw0.json",
+      "root": "R",
+      "sha256": "29678d58787a38c35dd9703d36ee202be4c59d345e3dbe0ebd9d072c79246f50"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r3-fixture-focused/fixture-focused/identity-gw1.json",
+      "root": "R",
+      "sha256": "489150c58617de8eed51d87e23b43529f6ac4f5f90ad69f420dfb855404fd750"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r3-fixture-focused/fixture-focused/identity-gw2.json",
+      "root": "R",
+      "sha256": "dbc56de06f799a1a71db4bc2017eca9e5c7805915bd675db7e33a88398053983"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r3-fixture-focused/fixture-focused/identity-gw3.json",
+      "root": "R",
+      "sha256": "7649854dc5ebdb5eabe43d1b950209f8e8e7ea415b92f804ebf343ac524f204e"
+    },
+    {
+      "bytes": 647,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r3-fixture-focused/fixture-focused-custody.json",
+      "root": "R",
+      "sha256": "a7c6ce125e7bd5a68e35e1e2d5c7e684bdfe18ef0b0f28e7d49dc595de9f5800"
+    },
+    {
+      "bytes": 1145,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r3-fixture-focused/fixture-focused-result.json",
+      "root": "R",
+      "sha256": "0c32fe6f4991f9115eb5d547b23f74edd9aa2e4524c9078b5a9cfc0c35c07970"
+    },
+    {
+      "bytes": 2231,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r3-fixture-focused/fixture-focused.log",
+      "root": "R",
+      "sha256": "637fb30c8a28dec20dbe49fb30a08f9481149ebdaa9c77ebf520156a96bbeddc"
+    },
+    {
+      "bytes": 915,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r3-fixture-focused-spec.json",
+      "root": "R",
+      "sha256": "3a9a0b0f7c3d88fec03d4d51d080292c7ff6e24065bee265b271064f5eff0c49"
+    },
+    {
+      "bytes": 127009,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/wave34/r3-candidate.json",
+      "root": "R",
+      "sha256": "c824969778cee5c0b8a6eef02065c14f6eefade9cd14156d02fb1a7bd3c4fc79"
+    },
+    {
+      "bytes": 1499,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/wave34/r3-fixture-resource-preflight.json",
+      "root": "R",
+      "sha256": "9cf0bf12f331ac863a33cf9567b3d3c3b29f12731dcbe7fef54964e3633a559d"
+    }
+  ],
+  "scope": "T18d historical wave34 R3 controls and observed attempts on separate source identity."
+}

@@ -1,5 +1,9 @@
 # BAC evidence index
 
+## WIP39 on Nyx
+
+**T18d is qualified.** The repaired R187 source passed the 20 original acceptance cases and both cadence retry regressions. The 152-case focused run passed. Independent review passed 161 authentic cases with seven skips, plus a separate private second-key cut. R186's original 20-case pass and its causal epsilon failure remain attributed to the prior source. Counts across selections overlap. BAC has qualified 34 of 66 original packages. [WIP39 record](evidence/wave35-wip-39.json) · [Terminal receipt](evidence/wave35-wip-39/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-39/selection-plan.json) · [T18d–PW05 completion contract](evidence/wave35-wip-39/named/R/runs/t18d-owner-2mfot11m/T18d-PW05-completion-contract.md)
+
 ## WIP38 on Nyx
 
 **PW07 is qualified.** PW07 passed all 60 required cases, within 153 focused cases. Six numeric cases proved real private updates and correct inherited versus new work. The clone-diversion mutant failed the expected clone tests. Separate ordinary shared continuation reproduced uninterrupted population and native state with Q steps advancing from 4 to 7. Counts across selections overlap. BAC has qualified 33 of 66 original packages. [WIP38 record](evidence/wave35-wip-38.json) · [Terminal receipt](evidence/wave35-wip-38/checkpoint-receipt.json) · [Selection plan](evidence/wave35-wip-38/selection-plan.json)

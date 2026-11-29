@@ -1,0 +1,42 @@
+{
+  "role": "terminal",
+  "producer": "/root",
+  "reviewer": "/root/checkpoint34",
+  "independent": true,
+  "scope": "WIP39 R186\u2013187 T18d publication on repaired 7d73e046",
+  "disposition": "APPROVE bounded checkpoint publication",
+  "package_disposition": "QUALIFY",
+  "approve_publication": true,
+  "reviewed_subject": [
+    {
+      "bytes": 217763,
+      "path": "wave35/WIP39-QUALIFICATION-SUBJECT-v1.json",
+      "root": "W",
+      "sha256": "ff0286f44c6aa8741b24c1893e7db8c99fb471f8c74e528f53b6c6986a34f1c0"
+    },
+    {
+      "bytes": 333011,
+      "path": "wave35/r187-candidate.json",
+      "root": "W",
+      "sha256": "11b89a1298c22f72c1b3e83894f6165380c057104ef8b963c661f714129b89d7"
+    },
+    {
+      "bytes": 20190,
+      "path": "wave35/WIP39-CHECKPOINT-CONTRACT-v1.json",
+      "root": "W",
+      "sha256": "ae64416ec65108851951b7d56e9749ffe908b1dcf5df7a5b6a316de3b9f0eb1c"
+    },
+    {
+      "root": "R",
+      "path": "runs/t18d-wip39-NgigEudM/package-decision.json",
+      "bytes": 1380,
+      "sha256": "6609f6dfe9279be9dd4891d7dd20e0d617e9392f5fefa990243119a8c39406b0"
+    }
+  ],
+  "observations": [
+    "Recomputed the identical 624-path draft directly with the maintained selector and compared all originals and 401 historical reuse targets. The recovered readiness display agrees with the sealed draft.",
+    "The separate ef600 R186 primary attempt passed 20 and each of three retained causal controls recorded one failure and one pass. The R187 primary passed 22 on the repaired tree; all five attempt directories are accounted for.",
+    "Checked fresh six static exits and hashed logs, and both CPU JUnits independently counted 11581 passes and 38 skips each. Default coverage was 89.35%. Selections overlap.",
+    "Owner focused 152 passes, authentic independent 161 passes and seven skips and separate private second-key case bind the repaired source. Reviewed handoff to T23/T26 is pinned by the application reviewer. Projected accounting 34 of 66. T18e and integrated/exact-tip gates remain open."
+  ]
+}

@@ -1,0 +1,54 @@
+from pathlib import Path
+from datetime import datetime, UTC
+import hashlib,json,os,subprocess,sys
+stage=Path(__file__).resolve().parent
+external=Path('/mnt/recovery/hamlet-bac-nyx-20261128')/stage.name
+source=external/'source'
+old=external.parent/'nyx-mixed-row-final-1fq377nb'
+previous=json.loads((old/'candidate.json').read_bytes())
+def utc():return datetime.now(UTC).isoformat()
+def sha(p):return hashlib.file_digest(Path(p).open('rb'),'sha256').hexdigest()
+def store(path,data):
+    with path.open('x') as f: json.dump(data,f,indent=2,sort_keys=True); f.write('\n')
+def git(*args):return subprocess.check_output(['git',*args],cwd=source,text=True)
+def groups():
+    tracked=set(git('ls-files','-z').split('\0'))-{''}
+    configs={p for p in tracked if p.startswith('configs/')}
+    artifacts=set(previous['artifacts'])
+    assert artifacts<=tracked
+    src={p for p in tracked if p.startswith(('src/','scripts/','tests/','tools/','.github/')) or ('/' not in p and p.endswith(('.py','.toml','.cfg','.ini','.lock'))) or p in previous['source_files'] or p in {'.defaults-whitelist.txt','.defaults-ratchet','AGENTS.md','docs/expression-functions.md'}}
+    return {'source_files':sorted(src-artifacts-configs),'configs':sorted(configs),'artifacts':sorted(artifacts)}
+def guard(commit):
+    assert git('rev-parse','HEAD').strip()==commit
+    assert git('write-tree').strip()==git('rev-parse','HEAD^{tree}').strip()
+    subprocess.run(['git','diff','--quiet','HEAD','--'],cwd=source,check=True)
+    return {k:{p:sha(source/p) for p in files} for k,files in groups().items()}
+def env():
+    val={k:v for k,v in os.environ.items() if not k.startswith(('BAC_QUAL_','BAC_COLD_','PYTEST_','PYTHON','UV_PROJECT_')) and k not in ('VIRTUAL_ENV','COVERAGE_FILE')}
+    val.update(PATH=str(source/'.venv/bin')+':'+val['PATH'],VIRTUAL_ENV=str(source/'.venv'),CUDA_VISIBLE_DEVICES='',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',PYTHONDONTWRITEBYTECODE='1',PYTORCH_NVML_BASED_CUDA_CHECK='1')
+    return val
+if __name__=='__main__':
+    commit,tree,ref=sys.argv[1:]
+    subprocess.run(['git','fetch','--quiet','--no-tags',str(stage.parents[1]),ref],cwd=source,check=True)
+    assert git('rev-parse','FETCH_HEAD').strip()==commit
+    subprocess.run(['git','checkout','--quiet','--detach',commit],cwd=source,check=True)
+    assert git('rev-parse','HEAD^{tree}').strip()==tree
+    args=['uv','sync','--python','3.13','--all-extras','--frozen','--offline']
+    with (external/'sync.log').open('xb') as f:
+        proc=subprocess.run(args,cwd=source,env=env(),stdout=f,stderr=subprocess.STDOUT)
+    store(external/'sync.json',dict(args=args,rc=proc.returncode,log=sha(external/'sync.log'),utc=utc()))
+    proc.check_returncode()
+    snippet="""import json,sys,sysconfig,importlib.metadata,os,townlet
+from pathlib import Path
+module=Path(townlet.__file__).resolve()
+cwd=Path.cwd()
+dist=importlib.metadata.distribution('townlet')
+direct=json.loads(dist.read_text('direct_url.json'))
+assert direct['url']==cwd.as_uri() and direct['dir_info']['editable']
+assert module.is_relative_to(cwd/'src') and Path(sys.prefix)==cwd/'.venv' and Path(sys.executable)==cwd/'.venv/bin/python'
+print(json.dumps(dict(executable=sys.executable,prefix=sys.prefix,module=str(module),pid=os.getpid(),sys_path=sys.path,url=direct)))"""
+    runtime=json.loads(subprocess.check_output([str(source/'.venv/bin/python'),'-I','-c',snippet],cwd=source,env=env()))
+    store(external/'runtime.json',runtime)
+    checked=guard(commit)
+    store(external/'candidate.json',dict(**checked,base_commit=commit,parent_commit=git('rev-parse','HEAD^').strip(),candidate_tree=tree,worktree_registry=git('worktree','list','--porcelain'),worktree_availability=[dict(path=str(source),directory_exists=True)],checked_paths=sorted(set().union(*checked.values())),hardware_profile='Nyx Linux CPU workload, CUDA masked',helper_hashes={p.name:sha(p) for p in sorted(stage.glob('*.py'))},runtime_sha256=sha(external/'runtime.json')))
+    print(str(external/'candidate.json'),sha(external/'candidate.json'),flush=True)

@@ -1,0 +1,39 @@
+{
+  "actual_ids": [
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[shared-none]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[shared-count_based]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[shared-rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[shared-adaptive_rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[shared-icm]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[per_world-none]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[per_world-count_based]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[per_world-rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[per_world-adaptive_rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider[per_world-icm]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[shared-none]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[shared-count_based]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[shared-rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[shared-adaptive_rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[shared-icm]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[per_world-none]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[per_world-count_based]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[per_world-rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[per_world-adaptive_rnd]",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale[per_world-icm]"
+  ],
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "counts": {
+    "error": 0,
+    "failure": 0,
+    "passed": 20,
+    "skipped": 0
+  },
+  "matching_node_set": true,
+  "postflight_protected": {
+    "artifacts": 13,
+    "configs": 573,
+    "source_files": 1052
+  },
+  "same_controller_and_import_pid": 29,
+  "worker_count": 0
+}

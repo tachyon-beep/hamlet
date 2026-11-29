@@ -1,0 +1,90 @@
+{
+  "candidate_tree": "bdb8f480c4dc9fec403d13b7691a9e9f2d14611a",
+  "historical_manifest": {
+    "bytes": 322440,
+    "path": "docs/remediation/bac/evidence/wave34-wip-01.json",
+    "root": "R",
+    "sha256": "b5aabe4a90d3628616c9bf586bd9da5954a3cb258ad5d83a58c197bd912eb8b2"
+  },
+  "named_inputs": [
+    {
+      "bytes": 2533,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r0-causal/causal/failure-controller-466b71198e9b8661.json",
+      "root": "R",
+      "sha256": "662dcddc3c19a5c239375cfe5bd6fc109ae5566078a2040e18a236a4d7b81a02"
+    },
+    {
+      "bytes": 2527,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r0-causal/causal/failure-controller-efaf47fb9f594383.json",
+      "root": "R",
+      "sha256": "f005f98395d93d1881c8cf838c3171e7fc5733aade9da7c2bd596f64da831a5e"
+    },
+    {
+      "bytes": 2526,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r0-causal/causal/failure-gw0-466b71198e9b8661.json",
+      "root": "R",
+      "sha256": "8143484b22e9561c97f12fb250a9ac638e1379c651038a5a3c2896705b9dfead"
+    },
+    {
+      "bytes": 2520,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r0-causal/causal/failure-gw1-efaf47fb9f594383.json",
+      "root": "R",
+      "sha256": "b65f56a64d5b460acc3a9cb0698395ff0fe95756ba43d957944ef6cb18ff45b9"
+    },
+    {
+      "bytes": 246,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r0-causal/causal/identity-controller.json",
+      "root": "R",
+      "sha256": "1f5691799be08d684fe426e0e242e4b9b9215e92aa944b4b219f5e3e9dd996d5"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r0-causal/causal/identity-gw0.json",
+      "root": "R",
+      "sha256": "306f678e983932fc3977a7ad5689a01ec7505bb4dc06d7aa4ba5915efc597a37"
+    },
+    {
+      "bytes": 239,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r0-causal/causal/identity-gw1.json",
+      "root": "R",
+      "sha256": "6ffa9ff34dbb6a3fb4f24704b8e7e62c0e86394e5337694a2784d8500e423f45"
+    },
+    {
+      "bytes": 413,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r0-causal/causal-negative-custody.json",
+      "root": "R",
+      "sha256": "b1b58150b91d2d328347e7a8eca050b2ced6a966ffc6e02a5642b7223454d900"
+    },
+    {
+      "bytes": 998,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r0-causal/causal-result.json",
+      "root": "R",
+      "sha256": "b4bc5e4b5523a2cbed396bef3d1671d6285439155ccb2918852557c206f31cb6"
+    },
+    {
+      "bytes": 6756,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r0-causal/causal.log",
+      "root": "R",
+      "sha256": "cca9774c423e62e2ff691225fbf70c0ef76a13fa0d81132843a06c63e99cf859"
+    },
+    {
+      "bytes": 776,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/qualification/wave34-r0-causal-spec.json",
+      "root": "R",
+      "sha256": "622dff9b371193cf3a633455a43a0386c9b9d852397f673e90caeab6de799255"
+    },
+    {
+      "bytes": 137024,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/wave34/r0-candidate.json",
+      "root": "R",
+      "sha256": "2502bc9f6a1df383989dc46fe712b5415d4561574ef41565e41ddfa7a79f087e"
+    },
+    {
+      "bytes": 1499,
+      "path": "docs/remediation/bac/evidence/wave34-wip-01/wave34/r0-fixture-resource-preflight.json",
+      "root": "R",
+      "sha256": "c74305bdb9d202137ddfc029018fa19e38b844e070ed74d7fa670a31322f7a1f"
+    }
+  ],
+  "scope": "T18d historical wave34 R0 controls and observed attempts on separate source identity."
+}

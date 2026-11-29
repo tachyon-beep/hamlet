@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="6.697" timestamp="2026-11-30T01:11:46.046512+11:00" hostname="nyx"><testcase classname="" name="test_prior_receipt_survives_failed_second_publication" time="3.336" /></testsuite></testsuites>

@@ -1,0 +1,58 @@
+"""Distinguish caller acknowledgement loss from a tear inside runtime publication."""
+
+import inspect
+import sys
+
+import pytest
+from tests.test_townlet.regressions.bac import test_exploration_factory as fx
+from tests.test_townlet.regressions.bac.test_exploration_factory import compiled as compiled
+from townlet.config.exploration_policy import ExplorationRuntime
+
+
+class MissedAcknowledgement(Exception):
+    pass
+
+
+def run_with_torn_publication(runtime, *, outcomes):
+    operation = inspect.unwrap(ExplorationRuntime.commit_batch_episode)
+    lines, start = inspect.getsourcelines(operation)
+    epsilon_write = next(i for i, line in enumerate(lines) if line.strip() == "selector.epsilon = after")
+    target = start + epsilon_write + 1
+    prior = sys.gettrace()
+
+    def trace(frame, event, arg):
+        if frame.f_code is operation.__code__ and event == "line" and frame.f_lineno == target:
+            raise MissedAcknowledgement("between live epsilon update and cadence publication")
+        return trace
+
+    try:
+        sys.settrace(trace)
+        runtime.commit_batch_episode(batch_episode=50, outcomes=outcomes)
+    finally:
+        sys.settrace(prior)
+
+
+@pytest.mark.parametrize("tear_inside_runtime", (False, True))
+def test_epsilon_retry_after_unacknowledged_effect(compiled, monkeypatch, tear_inside_runtime):
+    case = fx._make(compiled, monkeypatch, "none", "shared", "paced_fifo")
+    fx._train(case, monkeypatch, 1)
+    outcomes = fx._parent_outcomes(case, 50)
+    case.parent.record(50, outcomes)
+    before = case.runtime.epsilon
+    intended = max(case.selected.epsilon_end, before * case.selected.epsilon_decay)
+    assert intended < before
+    assert max(case.selected.epsilon_end, intended * case.selected.epsilon_decay) < intended
+
+    with pytest.raises(MissedAcknowledgement):
+        if tear_inside_runtime:
+            run_with_torn_publication(case.runtime, outcomes=outcomes)
+        else:
+            case.runtime.commit_batch_episode(batch_episode=50, outcomes=outcomes)
+            raise MissedAcknowledgement("runtime returned before caller acknowledged")
+
+    assert case.runtime.epsilon == intended
+    case.runtime.commit_batch_episode(batch_episode=50, outcomes=outcomes)
+    saved = case.runtime.checkpoint_state()
+    assert saved["cadence"]["last_committed"]["epsilon_before"] == before
+    assert saved["cadence"]["last_committed"]["epsilon_after"] == intended
+    assert case.runtime.epsilon == intended

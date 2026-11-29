@@ -1,0 +1,19 @@
+{
+  "executable": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/bin/python",
+  "module": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src/townlet/__init__.py",
+  "pid": 3475472,
+  "prefix": "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv",
+  "sys_path": [
+    "/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python313.zip",
+    "/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13",
+    "/home/john/.local/share/uv/python/cpython-3.13-linux-x86_64-gnu/lib/python3.13/lib-dynload",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/.venv/lib/python3.13/site-packages",
+    "/mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source/src"
+  ],
+  "url": {
+    "dir_info": {
+      "editable": true
+    },
+    "url": "file:///mnt/recovery/hamlet-bac-nyx-20261128/t18d-coherent-eHHfzvNB/source"
+  }
+}

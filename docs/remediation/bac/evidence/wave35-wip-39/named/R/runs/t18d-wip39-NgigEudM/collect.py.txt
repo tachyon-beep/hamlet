@@ -1,0 +1,97 @@
+"""Collect historical attempts and exact predecessor evidence; then bind a supplied owner and reviewer."""
+import argparse
+from packet import *
+from supplements import retain_closure, supplemental, dependency_components
+
+def bound(rr):
+    f=r/rr["path"];assert digest(f)==rr["sha256"] and f.stat().st_size==rr["bytes"];return f
+
+def predecessor_evidence():
+    tip=read(chain)["entries"][-1]
+    assert tip["id"]==predecessor and tip["round"]==186-1
+    assert tip["manifest"]["sha256"]=="0509f066a98dc3d9e843eacc02b0268bb9bc874eeb1fa1bf00d83ebbc0f63e65"
+    manifest=read(bound(tip["manifest"]));plan=read(bound(tip["selection_plan"]))
+    assert manifest["objects"]==plan["objects"] and manifest["candidate_tree"]==plan["candidate_tree"]==former_tree
+    assert former_tree!=product
+    return tip,plan
+
+
+def historical():
+    answer=[]
+    attempts=chain.parent
+    inventories={
+        "wave33":{1:("causal",),2:("owned","focused","independent","coherent")},
+        "wave34":{0:("causal",),1:("red",),2:("custody-focused","focused"),3:("fixture-focused",),4:("owned","focused39","coherent","independent")},
+    }
+    for series_,by_round in inventories.items():
+        manifest=attempts/f"{series_}-wip-01.json"
+        folder=manifest.with_suffix("")
+        index=read(manifest)["artifacts"]
+        for n,tags in by_round.items():
+            candidate=folder/series_/f"r{n}-candidate.json"
+            files=[candidate,*sorted((folder/series_).glob(f"r{n}-*"))]
+            for tag in tags:
+                base=folder/"qualification"/f"{series_}-r{n}-{tag}"
+                if base.is_dir():
+                    files.extend(q for q in base.rglob("*") if q.is_file())
+                spec=base.with_name(base.name+"-spec.json")
+                if spec.is_file():
+                    files.append(spec)
+            files=sorted(set(files))
+            for f in files:
+                assert index[f.relative_to(r).as_posix()]["sha256"]==digest(f),f
+            tree=read(candidate)["candidate_tree"]
+            answer.append(component(f"historical-{series_}-r{n}",
+                f"T18d historical {series_} R{n} controls and observed attempts on separate source identity.",files,tree,historical_manifest=ref(manifest)))
+    return answer
+
+
+def main():
+    parser=argparse.ArgumentParser()
+    for key in ("owner_path","owner_digest","review_path","review_digest"):parser.add_argument(key,nargs="?")
+    args=parser.parse_args()
+    tip,plan=predecessor_evidence()
+    cs=historical()
+    cs += dependency_components(tip,plan)
+    write_once(stage/"prior-components.json",cs)
+    if not args.owner_path:
+        return
+    cs.append(supplemental())
+    write_once(stage/"prior-and-supplemental-components.json",cs)
+    owner_file=Path(args.owner_path).resolve(strict=True)
+    review=Path(args.review_path).resolve(strict=True)
+    assert owner_file.parent==owner and review.parent!=owner
+    assert digest(owner_file)==args.owner_digest and digest(review)==args.review_digest
+    inventory=stage/"checkpoint-components.json"
+    if inventory.exists():
+        original=read(stage/"application-inputs.json")
+        assert checked(original["owner"])==owner_file and checked(original["review"])==review
+        for c in read(inventory):
+            for rr in read(path(c))["named_inputs"]:path(rr)
+        return
+    od=read(owner_file);rd=read(review)
+    for doc in (od,rd):assert product in (doc.get("product_tree"),doc.get("candidate_tree"),doc.get("tree"))
+    owner_links=[pin for pin in links(rd) if Path(pin["path"])==owner_file and pin["sha256"]==args.owner_digest]
+    assert owner_links and all(checked(pin)==owner_file for pin in owner_links)
+    owner_origins=retain_closure(owner_file)
+    owner_files=[path(row["retained"]) for row in owner_origins]
+    for f in owner.iterdir():
+        if f.is_file():owner_files.append(f)
+        elif (f/"run.json").is_file() or f.name.startswith(("mutant","pressure")):
+            owner_files.extend(v for v in f.iterdir() if v.is_file() and not v.is_symlink())
+    review_origins=retain_closure(review)
+    review_files=[path(row["retained"]) for row in review_origins]
+    if review.parent.is_relative_to(r/"runs") and review.parent.name.startswith("t18d-review-"):
+        review_files.extend(f for f in review.parent.rglob("*") if f.is_file() and not f.is_symlink()
+                            and not any(n in {"__pycache__", ".pytest_cache"} for n in f.parts)
+                            and f.suffix!=".pyc")
+    contract_file=checked(read(stage/"completion-contract-pin.json"))
+    owner_files.append(contract_file)
+    cs.append(component("completion-contract","Named T18d-PW05 completion contract for actual runtime and its next downstream consumers.",[contract_file],product))
+    cs.append(component("owner","T18d repaired exploration runtime producer, completion contract, custody regressions and scoped consumers. Each attempt retains its observed outcome.",owner_files,origins=owner_origins))
+    cs.append(component("application-review","Independent application ruling on T18d, with observed defects, repairs or limitations as reported.",review_files,origins=review_origins))
+    def absolute(f):return dict(path=str(f),bytes=f.stat().st_size,sha256=digest(f))
+    write_once(stage/"application-inputs.json",dict(owner=absolute(owner_file),review=absolute(review)))
+    write_once(stage/"checkpoint-components.json",cs)
+
+if __name__=="__main__":main()

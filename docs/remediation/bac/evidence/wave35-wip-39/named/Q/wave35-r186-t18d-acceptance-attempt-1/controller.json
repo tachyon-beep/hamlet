@@ -1,0 +1,36 @@
+{
+  "birth_ticks": "139788595",
+  "command": [
+    "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-o",
+    "addopts=",
+    "-p",
+    "no:cacheprovider",
+    "-p",
+    "no:benchmark",
+    "-p",
+    "identity_probe",
+    "-q",
+    "--basetemp=/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/pytest-tmp",
+    "--junitxml=/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/qualification/wave35-r186-t18d-acceptance-attempt-1/junit.xml",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_factory_constructs_selected_provider",
+    "tests/test_townlet/regressions/bac/test_exploration_factory.py::test_provider_state_kind_and_scale"
+  ],
+  "cwd": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source",
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b:/mnt/recovery/hamlet-bac-nyx-20261128/nyx-mixed-row-final-1fq377nb/source/src",
+    "R186_CAPTURE": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/qualification/wave35-r186-t18d-acceptance-attempt-1",
+    "R186_TREE": "ef600b62238ce006a53889f62e45d8cb1a45b955"
+  },
+  "host": "nyx",
+  "launcher_pid": 2,
+  "pid": 29,
+  "start": "2026-11-29T14:01:37.624277+00:00"
+}

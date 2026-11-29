@@ -1,0 +1,132 @@
+{
+  "candidate_tree": "ef600b62238ce006a53889f62e45d8cb1a45b955",
+  "entries": [
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/expected.json",
+      "retained": {
+        "bytes": 2495,
+        "path": "runs/t18d-wip39-NgigEudM/r186-tools/expected.json",
+        "root": "R",
+        "sha256": "48627f68005ada0d9d0a09c5d7301c3e8d9683ea374f021bbe59ff8c307dfeff"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/identity_probe.py",
+      "retained": {
+        "bytes": 1129,
+        "path": "runs/t18d-wip39-NgigEudM/r186-tools/identity_probe.py",
+        "root": "R",
+        "sha256": "af973e6e94cfcf1d7d3641d3beeba2edbb7cf3bb18f3b9bebf74c04eb52fab9d"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/qualification/wave35-r186-t18d-acceptance-attempt-1/controller.json",
+      "retained": {
+        "bytes": 1425,
+        "path": "wave35-r186-t18d-acceptance-attempt-1/controller.json",
+        "root": "Q",
+        "sha256": "d3fc0964eb51841564a409d47a57ca2713d93e4b532f70ed144300be48b8c572"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/qualification/wave35-r186-t18d-acceptance-attempt-1/import-thread.json",
+      "retained": {
+        "bytes": 1866,
+        "path": "wave35-r186-t18d-acceptance-attempt-1/import-thread.json",
+        "root": "Q",
+        "sha256": "7f165616b43139facbcce1ed16bd041562de5a858ba8c9a27a1097fa8fc33930"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/qualification/wave35-r186-t18d-acceptance-attempt-1/junit.xml",
+      "retained": {
+        "bytes": 3432,
+        "path": "wave35-r186-t18d-acceptance-attempt-1/junit.xml",
+        "root": "Q",
+        "sha256": "b6b718184b2cda8c5bdf620e29d98b3d0d79d9e6a0b24241b9e97b81edcd3b02"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/qualification/wave35-r186-t18d-acceptance-attempt-1/pytest.log",
+      "retained": {
+        "bytes": 233,
+        "path": "wave35-r186-t18d-acceptance-attempt-1/pytest.log",
+        "root": "Q",
+        "sha256": "55626b874d79d6017c1053d484b25c1c6af0e159765b42bbf71ed69b012ff7f6"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/qualification/wave35-r186-t18d-acceptance-attempt-1/result.json",
+      "retained": {
+        "bytes": 1346,
+        "path": "wave35-r186-t18d-acceptance-attempt-1/result.json",
+        "root": "Q",
+        "sha256": "e582c109ab5c0a7310ae722e6f2956d5c08c2ae0f0de8b32d279765b1fed58d8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/qualification/wave35-r186-t18d-acceptance-attempt-1/verifier.json",
+      "retained": {
+        "bytes": 2898,
+        "path": "wave35-r186-t18d-acceptance-attempt-1/verifier.json",
+        "root": "Q",
+        "sha256": "e47a8aadf86dbc1a5ddd6fd7518a000f58c64f65e848a3b81f1105a22c0eda9a"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/run.py",
+      "retained": {
+        "bytes": 5453,
+        "path": "runs/t18d-wip39-NgigEudM/r186-tools/run.py",
+        "root": "R",
+        "sha256": "23938268680371237861f2f48f3dba29e8d3ebf9a71fb59c5f38311f93b3ec4d"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/settings.py",
+      "retained": {
+        "bytes": 1005,
+        "path": "runs/t18d-wip39-NgigEudM/r186-tools/settings.py",
+        "root": "R",
+        "sha256": "26f53323a6c5a198f777b0f0cf1977b4cbf9e65d820b776cf681ec79419988e8"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/sparse-paths.json",
+      "retained": {
+        "bytes": 374,
+        "path": "runs/t18d-wip39-NgigEudM/r186-tools/sparse-paths.json",
+        "root": "R",
+        "sha256": "880ffee43a0e79832e93ffdc60b03890995b4794cd305f6c1ae030468df6316e"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/work/evidence-management/inventory-v2.json",
+      "retained": {
+        "bytes": 2755978,
+        "path": "evidence-management/inventory-v2.json",
+        "root": "W",
+        "sha256": "778eb89176aced5619cb4978bca1585b79d574676967674be800c64770056129"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/work/wave35/r186-candidate.json",
+      "retained": {
+        "bytes": 236221,
+        "path": "wave35/r186-candidate.json",
+        "root": "W",
+        "sha256": "d2404b36db367a977ef07b12733b6f33f0a113da05a69b4591480845a47c5470"
+      }
+    },
+    {
+      "producing_path": "/home/john/hamlet/runs/t18d-checkpoint-sc3bw92b/work/wave35/r186-fixture-resource-preflight.json",
+      "retained": {
+        "bytes": 4526,
+        "path": "wave35/r186-fixture-resource-preflight.json",
+        "root": "W",
+        "sha256": "7e83ebc07315d1c38e57d32bac1dd5031c38947902f93827579bcde5ea61f74e"
+      }
+    }
+  ],
+  "round": 186
+}

@@ -2,7 +2,7 @@
 
 ## Current recovery status
 
-BAC recovery is active on Nyx. PW07 is qualified. Of the 66 original packages, 33 are qualified and 33 remain. PW07 passed all 60 required cases, within 153 focused cases. Six numeric cases proved real private updates and correct inherited versus new work. The clone-diversion mutant failed the expected clone tests. Separate ordinary shared continuation reproduced uninterrupted population and native state with Q steps advancing from 4 to 7. Counts across selections overlap. [WIP38 checkpoint](evidence/wave35-wip-38.json) · [Evidence index](EVIDENCE-INDEX.md)
+BAC recovery is active on Nyx. T18d is qualified. Of the 66 original packages, 34 are qualified and 32 remain. The repaired R187 source passed the 20 original acceptance cases and both cadence retry regressions. The 152-case focused run passed. Independent review passed 161 authentic cases with seven skips, plus a separate private second-key cut. R186's original 20-case pass and its causal epsilon failure remain attributed to the prior source. Counts across selections overlap. [WIP39 checkpoint](evidence/wave35-wip-39.json) · [Evidence index](EVIDENCE-INDEX.md) · [T18d–PW05 completion contract](evidence/wave35-wip-39/named/R/runs/t18d-owner-2mfot11m/T18d-PW05-completion-contract.md)
 
 ## Historical November handoff
 
