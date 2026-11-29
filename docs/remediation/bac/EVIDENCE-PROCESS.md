@@ -20,7 +20,7 @@ The next interval starts immediately after the current chain tip's terminal roun
 
 ## The sealed contract and finite selection
 
-The neutral tool is `W/evidence-management/bac_checkpoint_contract.py`, where `W=/workspace/hamlet/.superpowers/sdd/2026-11-01-bac-remediation-upgrades`. Its required contract uses schema `bac-checkpoint-selection-contract-v1` and binds:
+The maintained selector is `tools/bac_evidence/bac_checkpoint_contract.py`. Historical working data uses `W=/workspace/hamlet/.superpowers/sdd/2026-11-01-bac-remediation-upgrades`. Its required contract uses schema `bac-checkpoint-selection-contract-v1` and binds:
 
 - Safe `checkpoint_id` and `series`, explicit positive integer `interval_start` and `terminal_round`.
 - A hash-bound `baseline_inventory` reference and ordered `catalog` of authenticated published manifest/selection-plan pairs, each with checkpoint ID, explicit format tag and interval.
@@ -56,13 +56,13 @@ These are root-owned templates, not evidence of executed actual operations. Use 
 R=/workspace/hamlet
 W="$R/.superpowers/sdd/2026-11-01-bac-remediation-upgrades"
 Q=/workspace/bac-review-2026-11-01/qualification
-python -B "$W/evidence-management/bac_checkpoint_contract.py" plan \
+python -B "$R/tools/bac_evidence/bac_checkpoint_contract.py" plan \
   --root "$R" --work "$W" --qualification "$Q" \
   --contract "$W/wave35/ROOT-SEALED-CHECKPOINT-CONTRACT.json" \
   --chain "$R/docs/remediation/bac/evidence/checkpoint-chain.json" \
   --receipt "$W/wave35/ROOT-SEALED-TERMINAL-RECEIPT.json" \
   --output "$W/evidence-management/ROOT-EXCLUSIVE-CHECKPOINT-PLAN.json"
-python -B "$W/evidence-management/bac_checkpoint_contract.py" assemble \
+python -B "$R/tools/bac_evidence/bac_checkpoint_contract.py" assemble \
   --root "$R" --work "$W" --qualification "$Q" \
   --contract "$W/wave35/ROOT-SEALED-CHECKPOINT-CONTRACT.json" \
   --chain "$R/docs/remediation/bac/evidence/checkpoint-chain.json" \

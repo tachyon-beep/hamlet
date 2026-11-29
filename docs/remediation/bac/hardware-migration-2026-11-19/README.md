@@ -25,16 +25,27 @@ Bulk scratch outputs, generated test databases/checkpoints, duplicate preparatio
 
 ## Recover the working context
 
-On the new hardware, make a full clone of the existing GitHub branch into `/workspace/hamlet`. Do not use a shallow clone: the small candidate pack reuses objects in published Git history. Using that path preserves the absolute paths in historical tools and records. Do not create extra review branches or worktrees automatically.
+Use a full primary clone at `/workspace/hamlet`. Verify the recovery package there. The maintained checkpoint selector is `tools/bac_evidence/bac_checkpoint_contract.py`.
 
 ```sh
 git clone --branch project-recovery-bac-2026-11-01 https://github.com/foundryside-dev/hamlet.git /workspace/hamlet
 cd /workspace/hamlet
 python3 docs/remediation/bac/hardware-migration-2026-11-19/restore.py
-python3 docs/remediation/bac/hardware-migration-2026-11-19/restore.py --restore --workspace /workspace --import-candidate-trees
 ```
 
-Python 3.11 or later is sufficient for this recovery utility. The first command verifies every selected byte without restoring anything. Restoration refuses to overwrite different local files and never executes recovered helpers, tests or agents. It copies notes rather than hard-linking mutable working files to immutable evidence. Importing candidate objects changes only Git's object database; the branch stays unchanged. The tracked pack can be imported again if Git later garbage-collects unreachable candidate objects.
+To reproduce historical working paths, create a separate full clone at the same revision and run the restoration there. The utility checks existing files and reconstructs missing files at their recorded paths, including the seven historical Python tools.
+
+```sh
+PRIMARY=/workspace/hamlet
+RECOVERY_WORKSPACE=/workspace/bac-historical-recovery
+mkdir -p "$RECOVERY_WORKSPACE"
+git clone --no-local "$PRIMARY" "$RECOVERY_WORKSPACE/hamlet"
+git -C "$RECOVERY_WORKSPACE/hamlet" checkout --detach "$(git -C "$PRIMARY" rev-parse HEAD)"
+python3 "$RECOVERY_WORKSPACE/hamlet/docs/remediation/bac/hardware-migration-2026-11-19/restore.py" \
+  --restore --workspace "$RECOVERY_WORKSPACE" --import-candidate-trees
+```
+
+Python 3.11 or later is sufficient. The utility verifies every selected byte before writing, refuses conflicting files, and copies mutable notes separately from immutable evidence. The candidate pack uses objects from the full published Git history. Importing it leaves the checked-out revision unchanged. For a historical replay that requires literal `/workspace` paths, mount the dedicated recovery workspace there in an isolated environment.
 
 After John authorizes resumption, read `AGENTS.md`, recreate dependencies from `pyproject.toml` and `uv.lock`, compare them with the recorded environment, and explicitly qualify the new CPU/CUDA profile. Do not claim that the former machine's test results qualify new hardware. Historical worktree registrations refer to unavailable paths; do not recreate them automatically. Restored live-agent state is unnecessary: start from the saved specifications and reports, with bounded review ownership and one integration owner.
 
