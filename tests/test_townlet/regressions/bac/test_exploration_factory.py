@@ -494,6 +494,53 @@ def test_parent_refusal_and_owned_completion_retry(compiled, monkeypatch, scope)
     fx.equal(case.runtime.checkpoint_state(), saved)
 
 
+@pytest.mark.parametrize("interruption", ("before_publication", "before_parent_ack"))
+def test_parent_cadence_publication_retries_once(compiled, monkeypatch, interruption):
+    class CadenceInterruptedError(RuntimeError):
+        pass
+
+    producer = _make(compiled, monkeypatch, "none", "shared", "paced_fifo")
+    _train(producer, monkeypatch, 1)
+    outcomes = _parent_outcomes(producer, 50)
+    case = _make(compiled, monkeypatch, "none", "shared", "paced_fifo")
+    case.parent.record(50, outcomes)
+    before = case.runtime.checkpoint_state()
+    prepared = _initial_prepare(case, before)
+    epsilon = before["selector"]["epsilon"]
+    after = max(case.selected.epsilon_end, epsilon * case.selected.epsilon_decay)
+    assert max(case.selected.epsilon_end, after * case.selected.epsilon_decay) < after < epsilon
+
+    if interruption == "before_publication":
+        runtime_type = type(case.runtime)
+        original_setattr = runtime_type.__setattr__
+
+        def interrupt_publication(runtime, name, value):
+            if runtime is case.runtime and name == "_state":
+                raise CadenceInterruptedError
+            original_setattr(runtime, name, value)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(runtime_type, "__setattr__", interrupt_publication)
+            with pytest.raises(CadenceInterruptedError):
+                case.runtime.commit_batch_episode(batch_episode=50, outcomes=outcomes)
+        assert case.runtime.epsilon == epsilon
+    else:
+        with pytest.raises(CadenceInterruptedError):
+            case.runtime.commit_batch_episode(batch_episode=50, outcomes=outcomes)
+            raise CadenceInterruptedError
+        assert case.runtime.epsilon == after
+
+    with pytest.raises(ValueError, match="foreign or consumed runtime restore"):
+        case.runtime.install_restore(prepared=prepared)
+    case.runtime.commit_batch_episode(batch_episode=50, outcomes=deepcopy(outcomes))
+    saved = case.runtime.checkpoint_state()
+    assert saved["selector"]["epsilon"] == after
+    assert saved["cadence"]["last_committed"] == dict(
+        batch_episode=50, completion_content=_content(outcomes), epsilon_before=epsilon, epsilon_after=after
+    )
+    fx.equal(saved["bank"], before["bank"])
+
+
 @pytest.mark.parametrize("family", FAMILIES)
 @pytest.mark.parametrize("scope", SCOPES)
 def test_current_runtime_completed_continuation(compiled, monkeypatch, family, scope):

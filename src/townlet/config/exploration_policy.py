@@ -11,7 +11,7 @@ import json
 import math
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import dataclass, fields, replace
 from functools import wraps
 from threading import RLock
@@ -1193,10 +1193,12 @@ class ExplorationRuntime:
                 "epsilon_after": after,
             },
         }
-        next_state = (selector, next_cadence)
-        selector.epsilon = after
-        self._state = next_state
+        next_selector = copy(selector)
+        next_selector.epsilon = after
+        next_state = (next_selector, next_cadence)
+        # Retire restore handles before publishing the selector and its receipt together.
         self._invalidate()
+        self._state = next_state
 
     def _validate_selector_cadence(self, policy: ResolvedExplorationPolicy, selector: Any, cadence: Any) -> None:
         _runtime_keys(selector, ("epsilon", "epsilon_decay", "epsilon_min"), "selector")
