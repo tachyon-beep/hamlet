@@ -820,6 +820,34 @@ def test_genuine_first_event_native_effects_restore_exactly(kind, stage, dwell, 
     assert decisions(restored)[0].difficulty_level == pytest.approx(difficulty)
 
 
+def test_single_completion_after_stage_transition_requires_exact_dwell():
+    manager, control = (curriculum(lanes=2, dwell=10) for _ in range(2))
+    events = (outcome(steps=10), outcome(batch=2, steps=1, horizon=10))
+    for owner in (manager, control):
+        commit(owner, *events)
+    future = outcome(batch=3, steps=1, horizon=10)
+    pending = prepare(manager, future)
+    genuine = current_state(manager)
+    assert genuine["completion"]["lanes"][0]["dwell"] == 1
+    assert genuine["completion"]["lanes"][0]["episodes_at_stage"] == 1
+    assert genuine["completion"]["lanes"][1]["dwell"] == 0
+    assert genuine["completion"]["metrics"][1] is None
+    restored = curriculum(lanes=2, dwell=10)
+    restored.load_state(genuine)
+    damaged = deepcopy(genuine)
+    damaged["completion"]["lanes"][0]["dwell"] = 9
+    before = snapshot(manager, 2)
+    with pytest.raises(ValueError, match="Single completion"):
+        manager.load_state(damaged)
+    assert_same(snapshot(manager, 2), before)
+    accept(manager, pending)
+    for owner in (restored, control):
+        commit(owner, future)
+        assert_same(current_state(manager), current_state(owner))
+    assert lane_values(manager, "current_stage") == [2, 1]
+    assert lane_values(manager, "steps_at_stage") == [2, 0]
+
+
 def test_static_multi_event_resume_keeps_exact_clocks_and_old_equal_retry():
     manager, _ = logical_fixture("multi_static_count")
     restored = fixed_curriculum()

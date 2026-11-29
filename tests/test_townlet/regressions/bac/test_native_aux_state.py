@@ -1,14 +1,17 @@
 """Native auxiliary state is staged data, never self-issued restore authority."""
 
 import shutil
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
 import torch
 import yaml
 
+from tests.test_townlet.regressions.bac.test_curriculum_events import assert_same, outcome
+from tests.test_townlet.regressions.bac.test_curriculum_events import curriculum as adversarial_curriculum
+from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import IDS, make_parent
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import compiled as compiled
-from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import make_parent
 from townlet.curriculum.static import StaticCurriculum
 from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs.registry import VariableRegistry
@@ -81,6 +84,26 @@ def test_real_curriculum_plan_refuses_invalid_state_before_publication(compiled)
     with pytest.raises(ValueError):
         owner.prepare_native_state(malformed, parent_plan=plan)
     assert owner.checkpoint_state() == before
+
+
+def test_real_curriculum_plan_refuses_impossible_single_completion_dwell(compiled):
+    source, target = make_parent(compiled), make_parent(compiled)
+    owner = adversarial_curriculum(lanes=len(IDS), dwell=10)
+    target.population.curriculum = owner
+    saved = source.population.get_checkpoint_state()
+    target.bind()
+    plan = target.population.prepare_native_checkpoint_data(saved, mode="initial")
+    before = owner.checkpoint_state()
+    producer = adversarial_curriculum(lanes=len(IDS), dwell=10)
+    producer.commit_episode_outcomes((outcome(), outcome(batch=2, steps=1)))
+    genuine = producer.checkpoint_state()
+    prepared = owner.prepare_native_state(genuine, parent_plan=plan)
+    damaged = deepcopy(genuine)
+    damaged["completion"]["lanes"][0]["dwell"] = 9
+    with pytest.raises(ValueError, match="Single completion"):
+        owner.prepare_native_state(damaged, parent_plan=plan)
+    assert_same(owner.checkpoint_state(), before)
+    assert_same(owner._native_state_record(prepared, plan)["state"], genuine)
 
 
 def test_real_registry_plan_stages_without_publication(compiled):

@@ -304,6 +304,8 @@ class CompletionCurriculum(CurriculumManager):
             raise ValueError("Committed stage is unreachable from recorded completion count")
         if (count == 0) != (dwell == 0):
             raise ValueError("Stage dwell and completion count must reset together")
+        if count == 1 and dwell != event.outcome.survival_time:
+            raise ValueError("Single completion at a stage requires exact dwell")
         if count > 0 and dwell < event.outcome.survival_time + count - 1:
             raise ValueError("Stage dwell cannot omit the latest eligible transitions")
         if self._strategy == "static":
