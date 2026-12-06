@@ -86,5 +86,5 @@ def test_scatter_writes_an_element_of_its_own_worlds_vector() -> None:
 
 def test_an_index_outside_the_element_axis_refuses() -> None:
     command = _modify("pick", "gather(inv, 3)")
-    with pytest.raises(ValueError, match="outside the element axis"):
+    with pytest.raises(ValueError, match=r"outside its domain in worlds \(2,\)"):
         _world2_pipeline(torch.zeros(3, 3), command)

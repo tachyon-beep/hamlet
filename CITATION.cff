@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use Townlet in your work, please cite it as below."
+title: "Townlet: deep reinforcement-learning environments authored as configuration"
+type: software
+authors:
+  - family-names: Morrissey
+    given-names: John
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/tachyon-beep/hamlet"
+keywords:
+  - reinforcement learning
+  - deep reinforcement learning
+  - game design
+  - simulation
+  - PyTorch
+abstract: >-
+  Townlet compiles a declarative YAML description of an RL environment (variables,
+  spatial substrate, meters, affordances, effects, items, actions and reward function)
+  into a frozen, hash-carrying universe and trains agents on it with a vectorized
+  PyTorch runtime.

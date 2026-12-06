@@ -1,266 +1,76 @@
 # Scripts Directory
 
-Utility scripts for HAMLET/Townlet development and CI/CD.
+Utility scripts for Townlet development and CI. Run them from the repository root. Each
+script's module docstring is its reference.
 
 ---
 
-## Validation Scripts
+## Validation
 
-### `validate_substrates.py` ✅ **RECOMMENDED**
+### `validate_compiler_cli.py`
 
-**Substrate configuration lint tool** - validates substrate.yaml files are well-formed.
-
-Fast pre-commit lint tool that validates config-level correctness. Runtime integration
-testing is in the test suite (pytest).
-
-**What it validates** (config-level):
-
-- ✓ substrate.yaml exists
-- ✓ YAML schema is valid (Pydantic)
-- ✓ Substrate can be instantiated (factory build)
-- ✓ Basic substrate operations work (position init, movement, distance)
-
-**What it does NOT validate** (use test suite):
-
-- ✗ Environment integration → `pytest tests/test_townlet/unit/test_env_substrate_loading.py`
-- ✗ Episode execution → `pytest tests/test_townlet/integration/test_substrate_migration.py`
-- ✗ Observation dimensions → `pytest tests/test_townlet/integration/test_data_flows.py`
-
-**Quick Start**:
+Compiles every config pack under `configs/` through `python -m townlet.universe` and checks
+that the negative fixtures still fail. CI's Config Validation job runs it.
 
 ```bash
-# Validate all configs (~1 second)
-python scripts/validate_substrates.py
-
-# Validate specific config
-python scripts/validate_substrates.py --config configs/L1_full_observability
-
-# CI mode (JSON output, no colors)
-python scripts/validate_substrates.py --ci --json results.json
-
-# Parallel execution (4 workers)
-python scripts/validate_substrates.py --parallel 4
+python scripts/validate_compiler_cli.py
 ```
 
-**Vision**: Foundation for general config linter that validates all UAC/BAC YAML configs
-(substrate.yaml, bars.yaml, cascades.yaml, affordances.yaml, etc.)
+To validate one pack, call the compiler CLI directly:
+`python -m townlet.universe validate <pack> --primary-level <level>`.
 
-**Exit Codes**:
+### `no_defaults_lint.py`
 
-- `0`: All validations passed
-- `1`: Validation errors found
-- `2`: Invalid arguments or setup error
+Enforces explicit configuration values in `src/townlet/`. The ratchet fails when the
+whitelisted count rises or falls.
+
+```bash
+python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.txt --ratchet .defaults-ratchet
+```
+
+See [README-no-defaults-lint.md](README-no-defaults-lint.md).
+
+### `gen_expression_functions_doc.py`
+
+Renders the function table in `docs/config-schemas/expressions.md` from the registry;
+`--check` fails when the document has drifted.
 
 ---
 
-## Training Scripts
+## Training
 
 ### `run_demo.py`
 
 **Unified demo server** for training, inference, and live visualization.
 
-Single-command interface for running HAMLET training with live inference server.
+Single-command interface for running Townlet training with a live inference server.
 
 ```bash
 # Start training + inference (then run frontend separately)
 python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
-    --episodes 10000 --inference-port 8766
+    --episodes 10000 --inference-port 8766 --world-roster /path/to/world-roster.json
 
 # In another terminal: cd frontend && npm run dev
 
 # Resume from checkpoint
 python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
-    --checkpoint-dir runs/L1_full_observability/2025-11-02_123456/checkpoints --inference-port 8766
-
-# Start a fresh branch when that checkpoint's VFS ABI no longer matches
-python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
-    --checkpoint-dir runs/L1_full_observability/2025-11-02_123456/checkpoints --inference-port 8766 --force-new-vfs
+    --checkpoint-dir runs/L1_full_observability/2025-11-02_123456/checkpoints --inference-port 8766 --world-roster /path/to/world-roster.json
 
 # Custom inference port
 python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
-    --episodes 5000 --inference-port 8800
+    --episodes 5000 --inference-port 8800 --world-roster /path/to/world-roster.json
 ```
+
+The metrics database selects a persistent training run. By default it is the
+`metrics.db` beside the checkpoint directory. Use `--metrics-db` to select a
+different database when multiple runs share a checkpoint directory. Standalone
+inference takes the same database path through `--source-db`.
 
 **Note**: Frontend runs separately for better stability and Vue HMR support.
 
 ---
 
-## Configuration Validation Scripts
+## Evaluation and benchmarks
 
-### `validate_configs.py`
-
-**Legacy config validation** for bars.yaml and cascades.yaml.
-
-Validates meter definitions and cascade relationships.
-
-```bash
-# Validate specific config pack
-python scripts/validate_configs.py configs/L1_full_observability
-```
-
-**Features**:
-
-- Validates bars.yaml structure (8 meters, indices, names)
-- Validates cascades.yaml relationships
-- Checks for schema violations
-
----
-
-## Code Quality Scripts
-
-### `no_defaults_lint.py`
-
-**No-defaults linter** - enforces explicit configuration values.
-
-Prevents implicit default parameters in Python code to ensure reproducible configs.
-
-```bash
-# Lint all source code
-python scripts/no_defaults_lint.py src/townlet
-
-# Check specific file
-python scripts/no_defaults_lint.py src/townlet/environment/vectorized_env.py
-
-# With whitelist
-python scripts/no_defaults_lint.py src/townlet --whitelist .no-defaults-whitelist
-```
-
-See [README-no-defaults-lint.md](README-no-defaults-lint.md) for detailed documentation.
-
----
-
-## Development Workflow
-
-### Before Committing (Pre-commit Hook)
-
-Run config lint to catch schema errors (fast, ~1 second):
-
-```bash
-python scripts/validate_substrates.py
-```
-
-### Before Training
-
-Run full test suite to catch runtime issues:
-
-```bash
-pytest tests/test_townlet/unit/test_env_substrate_loading.py
-pytest tests/test_townlet/integration/test_substrate_migration.py
-```
-
-### Before Releasing
-
-Run comprehensive test suite:
-
-```bash
-pytest -v
-```
-
----
-
-## CI/CD Recommendations
-
-### Pre-Merge Checks (Fast)
-
-```bash
-# Config lint (~1s) - catches schema errors
-python scripts/validate_substrates.py --ci --json config-lint.json
-
-# Full test suite (~90s) - catches runtime issues
-pytest --ci
-```
-
-### As Pre-Commit Hook
-
-Add to `.git/hooks/pre-commit`:
-
-```bash
-#!/bin/bash
-python scripts/validate_substrates.py
-```
-
----
-
-## Parallel Execution
-
-Validation supports parallel execution for multiple configs:
-
-```bash
-# Auto-detect CPU cores
-python scripts/validate_substrates.py --parallel 0
-
-# Use 4 workers
-python scripts/validate_substrates.py --parallel 4
-```
-
-**Performance** (6 config packs):
-
-- Sequential: ~1 second
-- Parallel (4 workers): ~0.3 seconds
-
----
-
-## JSON Output Format
-
-```json
-{
-  "total": 6,
-  "passed": 6,
-  "failed": 0,
-  "results": [
-    {
-      "config_name": "L1_full_observability",
-      "success": true,
-      "duration_ms": 2.5,
-      "checks": {
-        "substrate_yaml_exists": {"status": "✓", "message": ""},
-        "schema_validation": {"status": "✓", "message": ""},
-        "factory_build": {"status": "✓", "message": ""},
-        "substrate_operations": {"status": "✓", "message": ""}
-      },
-      "errors": [],
-      "metadata": {
-        "substrate_type": "grid",
-        "grid_size": "8×8",
-        "boundary": "clamp",
-        "distance_metric": "manhattan",
-        "position_dim": 2
-      }
-    }
-  ]
-}
-```
-
----
-
-## Troubleshooting
-
-### "No config packs found to validate"
-
-Ensure you're running from the project root:
-
-```bash
-cd hamlet  # repository root
-python scripts/validate_substrates.py
-```
-
-### Validation fails with import errors
-
-Ensure dependencies are installed:
-
-```bash
-uv sync
-```
-
-### CI mode shows colors
-
-Force disable colors:
-
-```bash
-python scripts/validate_substrates.py --ci --no-colors
-```
-
----
-
-**Author**: TASK-002A Phase 8 + Refactoring
-**Status**: Production-ready config lint tool
+- `evaluate_policy.py` — evaluate one published checkpoint under a declared evaluation view.
+- `benchmark_compact_token_observation.py` — CPU benchmark for token observation encoding.

@@ -2,13 +2,13 @@
 
 import torch
 
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
     ItemInteractionsConfig,
     ItemsCatalogConfig,
     ItemTypeConfig,
 )
-from townlet.items.manager import ItemManager
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 from townlet.vfs.registry import VariableRegistry
 
@@ -124,9 +124,9 @@ def test_item_manager_assigns_vfs_profile_on_spawn():
         item_profiles=item_profiles,
     )
 
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=registry.num_worlds,
+        world_context=item_world_context(registry.num_worlds),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device=torch.device("cpu"),
@@ -221,9 +221,9 @@ def test_item_manager_preserves_vfs_profile_across_operations():
         item_profiles=item_profiles,
     )
 
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=registry.num_worlds,
+        world_context=item_world_context(registry.num_worlds),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device=torch.device("cpu"),

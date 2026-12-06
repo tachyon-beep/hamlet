@@ -3,11 +3,13 @@
 import pytest
 import torch
 
-from townlet.world.expression.context import ExecutionContext
+from tests.test_townlet.helpers.expression import expression_context
+from townlet.world.expression.frame import Frame
 
 
-def _ctx(**extra: object) -> ExecutionContext:
-    return ExecutionContext(
+def _ctx(**extra: object):
+    return expression_context(
+        Frame(2, ()),
         bars={"energy": torch.tensor([0.5, 0.8])},
         vfs={"is_night": torch.tensor([True, False]), "tick": torch.tensor([3.0, 4.0])},
         temporal={"time_of_day": torch.tensor(6.0)},
@@ -29,7 +31,7 @@ def test_item_state_reads_the_bound_item():
 
 
 def test_item_state_without_a_bound_item_raises():
-    with pytest.raises(KeyError, match="bound to no item"):
+    with pytest.raises(KeyError, match="item.durability"):
         _ctx().get("item.durability")
 
 

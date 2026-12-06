@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.test_townlet._fixtures.lifecycle_programs import compile_effect_catalog
 from townlet.config.effects_config import EffectsConfig
 from townlet.effects.catalog import EffectCatalog
 
@@ -29,7 +30,7 @@ def test_catalog_from_config():
         ],
     )
 
-    catalog = EffectCatalog.from_config(config)
+    catalog = compile_effect_catalog(config)
 
     assert "ate_food" in catalog.effects
     assert catalog.effects["ate_food"].id == "ate_food"
@@ -58,8 +59,8 @@ def test_catalog_load_smoke_config():
     with open(config_path) as f:
         data = yaml.safe_load(f)
 
-    config = EffectsConfig(**data)
-    catalog = EffectCatalog.from_config(config)
+    config = EffectsConfig.model_validate(data["effects"])
+    catalog = compile_effect_catalog(config)
 
     # Verify all 4 smoke test effects loaded
     assert len(catalog.effects) == 4
@@ -89,7 +90,7 @@ def test_catalog_get_effect():
         ],
     )
 
-    catalog = EffectCatalog.from_config(config)
+    catalog = compile_effect_catalog(config)
     effect = catalog.get("ate_food")
 
     assert effect.id == "ate_food"
@@ -98,7 +99,7 @@ def test_catalog_get_effect():
 
 def test_catalog_get_missing_effect_raises():
     """EffectCatalog.get() raises KeyError for missing effect."""
-    catalog = EffectCatalog.from_config(EffectsConfig(version="1.0", effect_definitions=[]))
+    catalog = compile_effect_catalog(EffectsConfig(version="1.0", effect_definitions=[]))
 
     with pytest.raises(KeyError, match="unknown_effect"):
         catalog.get("unknown_effect")
@@ -124,7 +125,7 @@ def test_catalog_contains():
         ],
     )
 
-    catalog = EffectCatalog.from_config(config)
+    catalog = compile_effect_catalog(config)
 
     assert "ate_food" in catalog
     assert "unknown_effect" not in catalog
@@ -161,6 +162,6 @@ def test_catalog_len():
         ],
     )
 
-    catalog = EffectCatalog.from_config(config)
+    catalog = compile_effect_catalog(config)
 
     assert len(catalog) == 2

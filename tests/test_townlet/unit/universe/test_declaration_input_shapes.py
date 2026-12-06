@@ -39,22 +39,22 @@ def test_canonical_variable_bad_shapes_are_structured(pack: Path, payload: str) 
 
 def test_numeric_label_collision_is_refused_before_coercion(pack: Path) -> None:
     origin = pack / "labels.yml"
-    origin.write_text('custom:\n  "1": first\n  1: second\n')
+    origin.write_text('action_labels:\n  custom:\n    "1": first\n    1: second\n')
     with pytest.raises(CompilationError) as caught:
         RawConfigsV21.from_experiment_dir(pack)
-    assert f"{origin}:2" in str(caught.value)
+    assert f"{origin}:4" in str(caught.value)
     assert f"{origin}:3" in str(caught.value)
 
 
 def test_labels_have_one_explicit_integer_identifier_shape(pack: Path) -> None:
     origin = pack / "labels.yml"
-    origin.write_text('custom:\n  "1": first\n')
+    origin.write_text('action_labels:\n  custom:\n    "1": first\n')
     with pytest.raises(CompilationError):
         RawConfigsV21.from_experiment_dir(pack)
 
 
 def test_integer_labels_are_consumed(pack: Path) -> None:
-    (pack / "labels.yml").write_text("custom:\n  1: first\n")
+    (pack / "labels.yml").write_text("action_labels:\n  custom:\n    1: first\n")
     assert RawConfigsV21.from_experiment_dir(pack).action_label_overrides == {1: "first"}
 
 

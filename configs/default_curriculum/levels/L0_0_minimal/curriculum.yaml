@@ -1,11 +1,17 @@
 curriculum:
-  version: "1.0"
 
-  # L0_0: Minimal temporal credit assignment
-  # 3×3 grid, 1 bar (energy), 1 affordance (RECHARGE)
-  # Focus: Learn that RECHARGE increases energy (basic credit assignment)
+  # L0_0: one resource, one restorer. Energy is the only meter that moves
+  # (bars.yaml pins the other seven); SLEEP is the only deployed affordance.
+  # The drive is the "Low Energy Delirium" bug side; L0_5 is the fix.
 
-  active_vision: global       # Full grid observable
-  vision_range: 0.5           # 5×5 window on 8×8 grid
-  active_temporal: false      # No time-based dynamics
-  day_length: null            # Temporal mechanics disabled for this level
+  active_vision: global
+  vision_range: 0.5           # Inert under global vision; required field.
+  active_temporal: false
+  day_length: null
+  episode:
+    time_limit: 1000
+  enabled_affordances:
+    - SLEEP
+  enabled_actions:
+    custom:
+      - REST

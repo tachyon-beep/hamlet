@@ -10,8 +10,10 @@ def test_gridnd_get_all_positions_small_grid():
     """Test get_all_positions() on small 4D grid."""
     substrate = GridNDSubstrate(
         dimension_sizes=[2, 2, 2, 2],
-        boundary="clamp",
+        boundaries=("clamp",) * 4,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     positions = substrate.get_all_positions()
@@ -27,8 +29,10 @@ def test_gridnd_get_all_positions_moderate_grid():
     """Test get_all_positions() on moderate 4D grid."""
     substrate = GridNDSubstrate(
         dimension_sizes=[10] * 4,  # 10^4 = 10,000 positions
-        boundary="clamp",
+        boundaries=("clamp",) * len([10] * 4),
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     # Should NOT warn (10K < 100K threshold)
@@ -40,8 +44,10 @@ def test_gridnd_get_all_positions_raises_on_huge_grid():
     """Test get_all_positions() raises on absurdly large grids."""
     substrate = GridNDSubstrate(
         dimension_sizes=[100] * 4,  # 100^4 = 100M positions
-        boundary="clamp",
+        boundaries=("clamp",) * len([100] * 4),
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     with pytest.raises(MemoryError, match="too large for memory"):
@@ -53,8 +59,10 @@ def test_gridnd_rejects_dimension_count_above_100():
     with pytest.raises(ValueError, match="exceeds limit"):
         GridNDSubstrate(
             dimension_sizes=[3] * 101,  # 101 dimensions
-            boundary="clamp",
+            boundaries=("clamp",) * len([3] * 101),
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
 
@@ -62,12 +70,14 @@ def test_gridnd_asymmetric_bounds():
     """Test GridND with very different dimension sizes."""
     substrate = GridNDSubstrate(
         dimension_sizes=[100, 3, 50, 7],  # Very asymmetric
-        boundary="clamp",
+        boundaries=("clamp",) * 4,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     # Test positions initialize within bounds
-    positions = substrate.initialize_positions(10, torch.device("cpu"), generator=None)
+    positions = substrate.initialize_positions(10, torch.device("cpu"), generator=torch.Generator())
     assert (positions[:, 0] >= 0).all() and (positions[:, 0] < 100).all()
     assert (positions[:, 1] >= 0).all() and (positions[:, 1] < 3).all()
     assert (positions[:, 2] >= 0).all() and (positions[:, 2] < 50).all()
@@ -78,8 +88,10 @@ def test_gridnd_bounce_boundary_large_delta():
     """Test bounce boundary with large movement delta."""
     substrate = GridNDSubstrate(
         dimension_sizes=[5, 5, 5, 5],
-        boundary="bounce",
+        boundaries=("bounce",) * 4,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     # Agent at center [2, 2, 2, 2]
@@ -99,8 +111,10 @@ def test_gridnd_sticky_boundary():
     """Test sticky boundary (stay in place if out of bounds)."""
     substrate = GridNDSubstrate(
         dimension_sizes=[5, 5, 5, 5],
-        boundary="sticky",
+        boundaries=("sticky",) * 4,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     # Agent at [2, 0, 2, 4]

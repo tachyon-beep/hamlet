@@ -1,0 +1,33 @@
+affordances:
+  version: '1.0'
+  affordances:
+  - name: Bed
+    interaction_type: instant
+    costs:
+      energy: 0.0
+    opening_hours:
+      enabled: false
+    interactions:
+      on_start:
+      - modify: bar.energy
+        value: bar.energy + 0.5
+      per_tick: []
+      on_completion: []
+      on_early_exit: []
+      on_failure: []
+  - name: Job
+    interaction_type: instant
+    costs: {}
+    opening_hours:
+      enabled: false
+    interactions:
+      on_start:
+      - modify: bar.money
+        value: bar.money + 0.1
+      - modify: bar.energy
+        value: bar.energy + -0.1
+      per_tick: []
+      on_completion: []
+      on_early_exit: []
+      on_failure: []
+  modulations: []

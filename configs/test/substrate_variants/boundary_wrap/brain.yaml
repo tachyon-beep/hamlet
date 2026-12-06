@@ -1,0 +1,15 @@
+brain:
+  description: Brain config for default_curriculum (migrated from agent.yaml)
+  encoder:
+    type: flat_mlp
+    hidden:
+    - 256
+    - 128
+    activation: relu
+    dropout: 0.0
+    layer_norm: false
+  memory:
+    type: none
+  head:
+    type: q
+    hidden: []

@@ -18,6 +18,9 @@ Item-scope state lives in the item arena (``item_vfs``), not in ordinary storage
 
 from __future__ import annotations
 
+import os
+import threading
+import weakref
 from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 from copy import deepcopy
@@ -27,6 +30,7 @@ from typing import Any
 import torch
 
 from townlet.vfs.access_policy import validate_static_access
+from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.vfs.schema_hashes import compute_variable_schema_hash
 from townlet.vfs.storage_dtype import BATCH_ROW_REFERENCE_TYPES, storage_dtype
@@ -66,6 +70,18 @@ class ScopeArena:
 
     tensor: torch.Tensor
     index: dict[str, tuple[int, int]]
+
+
+class PreparedNativePersistentState:
+    """Owner-issued data, not a portable or independently usable permission."""
+
+    __slots__ = ("__weakref__",)
+
+    def __new__(cls) -> Any:
+        raise TypeError("Native persistent state must be prepared by its receiving registry")
+
+    def __reduce__(self) -> Any:
+        raise TypeError("Native persistent state cannot be copied or serialized")
 
 
 def item_row_world(row: int, items_per_world: int) -> int:
@@ -179,6 +195,11 @@ class VariableRegistry:
         self.item_profile_type_map: dict[str, dict[str, str]] = {}  # {profile_name → {var_name → type}}
         self.item_vfs_index_to_profile: dict[int, str] = {}  # {vfs_index → profile_name}
         self._initialize_item_storage_from_profiles()
+        self._native_persistent_states: weakref.WeakKeyDictionary[PreparedNativePersistentState, dict[str, Any]] = (
+            weakref.WeakKeyDictionary()
+        )
+        self._native_persistent_participant: Any = None
+        self._native_persistent_revision = 0
 
     @property
     def variables(self) -> dict[str, VariableDef]:
@@ -294,9 +315,13 @@ class VariableRegistry:
             self._storage[variable_id] = value.clone()
 
     def _initialize_storage(self) -> None:
-        """Initialize storage tensors with default values for all variables."""
+        """Initialize storage tensors with default values for all variables.
+
+        A random initial mode holds zeros here: construction knows no world identity.
+        The owner seeds it with `draw_initial_values` before anything reads it.
+        """
         for var_id, var_def in self._definitions.items():
-            tensor = self._build_storage_tensor(var_def)
+            tensor = self._build_storage_tensor(var_def, None)
             # A reference's declared initial value is broadcast to every world; the
             # compiler refuses one that names an entity, so this holds by construction.
             self._validate_world_refs(var_id, tensor)
@@ -308,7 +333,7 @@ class VariableRegistry:
             self._expected_shapes[var_id] = tensor.shape
             self._expected_dtypes[var_id] = tensor.dtype
 
-    def _build_storage_tensor(self, var_def: VariableDef) -> torch.Tensor:
+    def _build_storage_tensor(self, var_def: VariableDef, draws: DrawInstant | None) -> torch.Tensor:
         """Build the initialized storage tensor for one variable definition."""
         shape = self._compute_shape(var_def)
 
@@ -318,7 +343,7 @@ class VariableRegistry:
             default_value = -1 if var_def.default is None else var_def.default
             return torch.full(shape, default_value, device=self.device, dtype=torch.long)
         if var_def.type in ("tensor1d", "tensor2d", "tensor3d", "tensorNd"):
-            return self._initialize_tensor(var_def)
+            return self._initialize_tensor(var_def, draws)
         if var_def.type in ("vecNi", "vecNf", "vec2i", "vec3i", "vec2f", "vec3f"):
             base_default = self._build_vector_default(var_def)
             if len(shape) == 1:
@@ -506,25 +531,32 @@ class VariableRegistry:
             "and not null (-1); worlds are independent"
         )
 
-    def reset_tick_scoped(self) -> None:
+    def draw_initial_values(self, draws: DrawInstant) -> None:
+        """Seed every random-mode variable, of any lifetime, from the owner's world identities."""
+        for var_id, var_def in self._definitions.items():
+            if var_def.initial_value_mode in ("random_normal", "random_uniform"):
+                self._write_storage(var_id, self._build_storage_tensor(var_def, draws))
+
+    def reset_tick_scoped(self, draws: DrawInstant) -> None:
         """Re-initialize tick-lifetime variables."""
-        self._reset_lifetimes({"tick"})
+        self._reset_lifetimes({"tick"}, draws)
 
-    def reset_episode_scoped(self) -> None:
+    def reset_episode_scoped(self, draws: DrawInstant) -> None:
         """Re-initialize tick- and episode-lifetime variables; persistent state is kept."""
-        self._reset_lifetimes({"tick", "episode"})
+        self._reset_lifetimes({"tick", "episode"}, draws)
 
-    def _reset_lifetimes(self, lifetimes: AbstractSet[str]) -> None:
+    def _reset_lifetimes(self, lifetimes: AbstractSet[str], draws: DrawInstant) -> None:
         """A reset IS re-initialization: the declared initializer runs again.
 
         A literal or deterministic mode (zeros/ones/eye) therefore restores the same
-        value; a random mode (random_normal/random_uniform) draws afresh from torch's
-        global RNG, the stream ``seed_all`` seeds and that agent placement also samples,
-        so each reset is reproducible per seed rather than a frozen first draw.
+        value; a random mode (random_normal/random_uniform) draws afresh from `draws`,
+        the instant's identity-keyed VFS draws: world w's value is a function of the run
+        seed, its world ID, its episode sequence, the tick and the variable, and of
+        nothing torch's global stream or another world does.
         """
         for var_id, var_def in self._definitions.items():
             if str(var_def.lifetime) in lifetimes:
-                self._write_storage(var_id, self._build_storage_tensor(var_def))
+                self._write_storage(var_id, self._build_storage_tensor(var_def, draws))
 
     def _persistent_ids(self) -> tuple[str, ...]:
         return tuple(var_id for var_id, var_def in self._definitions.items() if str(var_def.lifetime) == "persistent")
@@ -565,6 +597,26 @@ class VariableRegistry:
                     "the checkpoint identity gate should have refused it."
                 )
 
+    def project_persistent_rows(self, state: Mapping[str, torch.Tensor], *, producer_rows: tuple[int, ...]) -> dict[str, torch.Tensor]:
+        """Project a producer's world rows and its row-local references into receiving lane order."""
+        if sorted(producer_rows) != list(range(self.num_worlds)) or any(type(row) is not int for row in producer_rows):
+            raise ValueError("Persistent row projection requires an exact permutation of world lanes")
+        self.validate_persistent_state(state)
+        projected = {}
+        for name, value in state.items():
+            self._validate_world_refs(name, value)
+            rows = torch.tensor(producer_rows, dtype=torch.long, device=value.device)
+            reordered = value.index_select(0, rows)
+            kind = self._definitions[name].type
+            if kind in BATCH_ROW_REFERENCE_TYPES:
+                delta = torch.arange(self.num_worlds, device=value.device) - rows
+                if kind == "item_ref":
+                    delta = delta * self.items_per_world
+                offset = delta.reshape((self.num_worlds,) + (1,) * (value.ndim - 1))
+                reordered = torch.where(reordered == -1, reordered, reordered + offset)
+            projected[name] = reordered
+        return projected
+
     def restore_persistent_state(self, state: Mapping[str, torch.Tensor]) -> None:
         """Restore a ``persistent_state`` snapshot onto this registry's device.
 
@@ -576,6 +628,114 @@ class VariableRegistry:
             self._validate_world_refs(var_id, state[var_id])
         for var_id in self._persistent_ids():
             self._write_storage(var_id, state[var_id].to(self.device))
+
+    def prepare_native_persistent_state(
+        self, state: Mapping[str, torch.Tensor], *, env: Any, parent_plan: Any, producer_rows: tuple[int, ...]
+    ) -> PreparedNativePersistentState:
+        """Own complete target-device payloads before native child installation."""
+        from townlet.exploration.rng_custody import process_rng_domain
+        from townlet.population.vectorized import validate_native_population_data
+
+        validate_native_population_data(plan=parent_plan, owner=env)
+        if env.vfs_registry is not self:
+            raise ValueError("Native persistent state requires this receiving ENV's registry")
+        if type(state) is not dict or any(type(key) is not str for key in state):
+            raise ValueError("Native persistent state requires ordinary exact string keys")
+        if any(type(value) is not torch.Tensor or bool(value.__dict__) or value.layout != torch.strided for value in state.values()):
+            raise ValueError("Native persistent state requires ordinary strided tensor transport without instance overrides")
+        domain = process_rng_domain()
+        with domain.admission(lineage=None) as gate:
+            device_objects = [self.device, *(value.device for value in state.values()), *(value.device for value in self._storage.values())]
+            devices = tuple(sorted({gate.resolve_cuda(device) for device in device_objects if device.type == "cuda"}))
+            if self._native_persistent_participant is None:
+                self._native_persistent_participant = domain.register(
+                    owner=self, cuda_devices=devices, entrypoints=frozenset({"prepare", "install"})
+                )
+            else:
+                gate.enroll(participant=self._native_persistent_participant, cuda_devices=devices)
+            with domain.device_invocation(
+                participant=self._native_persistent_participant, operation_kind="prepare", lineage=None, cuda_devices=devices
+            ):
+                validate_native_population_data(plan=parent_plan, owner=env)
+                projected = self.project_persistent_rows(state, producer_rows=producer_rows)
+                # Projection owns fresh storage even when the producer and receiver share a device.
+                owned = {name: value.detach().to(self.device) for name, value in projected.items()}
+                prepared = object.__new__(PreparedNativePersistentState)
+                self._native_persistent_states[prepared] = {
+                    "env": weakref.ref(env),
+                    "plan": weakref.ref(parent_plan),
+                    "pid": os.getpid(),
+                    "thread": threading.current_thread(),
+                    "revision": self._native_persistent_revision,
+                    "schema": self.variable_schema_hash,
+                    "storage": tuple((name, value, value._version) for name, value in self._storage.items()),
+                    "arenas": tuple(self._scope_arenas.items()),
+                    "backed": tuple(self._arena_backed.items()),
+                    "state": owned,
+                    "devices": devices,
+                    "consumed": False,
+                }
+                self._native_persistent_record(prepared, env, parent_plan)
+        return prepared
+
+    def _native_persistent_record(self, prepared: PreparedNativePersistentState, env: Any, parent_plan: Any) -> dict[str, Any]:
+        from townlet.population.vectorized import validate_native_population_data
+
+        if type(prepared) is PreparedNativePersistentState:
+            record = self._native_persistent_states.get(prepared)
+        else:
+            record = None
+        if (
+            record is None
+            or record["consumed"]
+            or record["env"]() is not env
+            or record["plan"]() is not parent_plan
+            or record["pid"] != os.getpid()
+            or record["thread"] is not threading.current_thread()
+        ):
+            raise ValueError("Foreign, consumed or cross-execution native persistent preparation")
+        validate_native_population_data(plan=parent_plan, owner=env)
+        if env.vfs_registry is not self or record["revision"] != self._native_persistent_revision:
+            raise ValueError("Native persistent receiver changed")
+        if (
+            record["schema"] != self.variable_schema_hash
+            or len(record["storage"]) != len(self._storage)
+            or any(self._storage.get(name) is not value or value._version != version for name, value, version in record["storage"])
+            or tuple(self._arena_backed.items()) != record["backed"]
+            or len(self._scope_arenas) != len(record["arenas"])
+            or any(self._scope_arenas.get(name) is not arena for name, arena in record["arenas"])
+        ):
+            raise ValueError("Native persistent preparation is stale")
+        return record
+
+    def install_native_persistent_state(
+        self, *, prepared: PreparedNativePersistentState, env: Any, parent_plan: Any, attempt: Any, restored: Any
+    ) -> None:
+        """Publish preallocated storage through this actual ENV's finalizer."""
+        from townlet.environment.restore_attempt import validate_restore_finalizer
+        from townlet.exploration.rng_custody import process_rng_domain
+
+        record = self._native_persistent_record(prepared, env, parent_plan)
+        validate_restore_finalizer(attempt=attempt, owner=env, restored=restored)
+        domain = process_rng_domain()
+        with domain.admission(lineage=None):
+            record = self._native_persistent_record(prepared, env, parent_plan)
+            with domain.device_invocation(
+                participant=self._native_persistent_participant, operation_kind="install", lineage=None, cuda_devices=record["devices"]
+            ) as operation:
+                record = self._native_persistent_record(prepared, env, parent_plan)
+                validate_restore_finalizer(attempt=attempt, owner=env, restored=restored)
+                record["consumed"] = True
+                self._native_persistent_revision += 1
+                try:
+                    for name, value in record["state"].items():
+                        if name in self._arena_backed:
+                            self._storage[name].copy_(value)
+                        else:
+                            self._storage[name] = value
+                except BaseException as error:
+                    domain.poison(operation=operation, error=error)
+                    raise
 
     def _get_vector_dims(self, var_def: VariableDef) -> int:
         """Return expected dimensionality for vector variables."""
@@ -605,7 +765,21 @@ class VariableRegistry:
             tensor[:copy_len] = default_tensor
         return tensor
 
-    def _initialize_tensor(self, var_def: VariableDef) -> torch.Tensor:
+    def _random_initial(self, var_def: VariableDef, full_shape: tuple[int, ...], kind: str, draws: DrawInstant | None) -> torch.Tensor:
+        """Standard draws of `full_shape` from the variable's own site; zeros before the owner seeds."""
+        if draws is None:
+            return torch.zeros(full_shape, device=self.device, dtype=torch.float32)
+        if draws.worlds != self.num_worlds or not full_shape or full_shape[0] % self.num_worlds:
+            raise RuntimeError(f"Engine defect: random initial value of '{var_def.id}' has shape {full_shape}, not led by its worlds")
+        # Flat item rows are world * items_per_world + slot, so the world-led shape reshapes onto them.
+        world_led = (self.num_worlds, full_shape[0] // self.num_worlds, *full_shape[1:])
+        stream = draws.stream(f"registry-initial-value:{var_def.id}", world_led)
+        like = torch.zeros((), device=self.device)
+        if kind == "normal":
+            return stream.normal(kind, like).reshape(full_shape)
+        return stream.uniform(kind, like).reshape(full_shape)
+
+    def _initialize_tensor(self, var_def: VariableDef, draws: DrawInstant | None) -> torch.Tensor:
         """Initialize tensor variables (tensor1d/2d/3d/Nd) with optional modes."""
         if not var_def.shape:
             raise ValueError(f"Tensor variable '{var_def.id}' is missing required shape")
@@ -636,11 +810,11 @@ class VariableRegistry:
         elif mode == "random_normal":
             mean = float(params.get("mean", 0.0))
             std = float(params.get("std", 1.0))
-            base = torch.normal(mean, std, size=full_shape, device=self.device)
+            base = self._random_initial(var_def, full_shape, "normal", draws) * std + mean
         elif mode == "random_uniform":
             low = float(params.get("low", 0.0))
             high = float(params.get("high", 1.0))
-            base = torch.rand(full_shape, device=self.device) * (high - low) + low
+            base = self._random_initial(var_def, full_shape, "uniform", draws) * (high - low) + low
         else:
             raise ValueError(f"Unknown initial_value_mode '{mode}' for tensor variable '{var_def.id}'")
 

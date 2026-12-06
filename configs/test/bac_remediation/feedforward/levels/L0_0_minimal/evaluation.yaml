@@ -1,0 +1,7 @@
+evaluation:
+  seed: 1042
+  epsilon: 0.0
+  policy_mode: greedy_eval
+  reward_metric: extrinsic
+  curiosity_initialization: fresh
+  curiosity_update_policy: reward_statistics_only

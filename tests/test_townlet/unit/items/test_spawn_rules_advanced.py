@@ -2,7 +2,9 @@ from pathlib import Path
 
 import torch
 
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.declaration_docs import yaml_document
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
     ItemAppearanceRuleConfig,
     ItemsAppearanceConfig,
@@ -10,7 +12,6 @@ from townlet.config.items_config import (
     SpawnPlacementConfig,
     SpawnScheduleConfig,
 )
-from townlet.items.manager import ItemManager
 
 
 def _bars(val: float, count: int = 1) -> dict[str, torch.Tensor]:
@@ -22,7 +23,7 @@ def _appearance(items):
 
 
 def test_fixed_placement_spawns_at_given_positions() -> None:
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
@@ -32,8 +33,12 @@ def test_fixed_placement_spawns_at_given_positions() -> None:
             )
         ]
     )
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=5, height=5), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=5, height=5),
+        items_per_world=5,
+        device="cpu",
     )
     manager.spawn_initial_items(appearance, current_tick=0, bars=_bars(1.0))
     positions = {item.position for item in manager.worlds[0].active.values()}
@@ -42,7 +47,7 @@ def test_fixed_placement_spawns_at_given_positions() -> None:
 
 
 def test_grid_placement_respects_spacing_and_count() -> None:
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
@@ -52,8 +57,12 @@ def test_grid_placement_respects_spacing_and_count() -> None:
             )
         ]
     )
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=5, height=5), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=5, height=5),
+        items_per_world=5,
+        device="cpu",
     )
     manager.spawn_initial_items(appearance, current_tick=0, bars=_bars(1.0))
     positions = [item.position for item in manager.worlds[0].active.values()]
@@ -64,7 +73,7 @@ def test_grid_placement_respects_spacing_and_count() -> None:
 
 
 def test_scripted_initial_spawns_only_matching_tick() -> None:
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
     script = [{"tick": 1, "position": (0, 0)}, {"tick": 2, "position": (1, 1)}]
     appearance = _appearance(
         items=[
@@ -75,8 +84,12 @@ def test_scripted_initial_spawns_only_matching_tick() -> None:
             )
         ]
     )
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
     manager.spawn_initial_items(appearance, current_tick=0, bars=_bars(1.0))
     assert len(manager.worlds[0].active) == 0
@@ -87,7 +100,7 @@ def test_scripted_initial_spawns_only_matching_tick() -> None:
 
 
 def test_time_window_gates_initial_spawn() -> None:
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
@@ -97,8 +110,12 @@ def test_time_window_gates_initial_spawn() -> None:
             )
         ]
     )
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
     manager.spawn_initial_items(appearance, current_tick=0, bars=_bars(1.0))
     assert len(manager.worlds[0].active) == 0
@@ -108,7 +125,7 @@ def test_time_window_gates_initial_spawn() -> None:
 
 def test_poisson_respawn_probabilistic_gate() -> None:
     torch.manual_seed(0)
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
@@ -118,8 +135,12 @@ def test_poisson_respawn_probabilistic_gate() -> None:
             )
         ]
     )
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
     manager.set_appearance_config(appearance)
     manager.worlds[0].respawn_timers["apple"] = 0
@@ -129,7 +150,7 @@ def test_poisson_respawn_probabilistic_gate() -> None:
 
 def test_normal_respawn_samples_future_tick() -> None:
     torch.manual_seed(0)
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
@@ -139,8 +160,12 @@ def test_normal_respawn_samples_future_tick() -> None:
             )
         ]
     )
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
     manager.set_appearance_config(appearance)
     manager.worlds[0].respawn_timers["apple"] = 0
@@ -157,7 +182,7 @@ def test_normal_respawn_samples_future_tick() -> None:
 
 
 def test_max_total_caps_spawns() -> None:
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
@@ -168,15 +193,19 @@ def test_max_total_caps_spawns() -> None:
             )
         ]
     )
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
     manager.spawn_initial_items(appearance, current_tick=0, bars=_bars(1.0))
     assert len(manager.worlds[0].active) == 1
 
 
 def test_time_window_respawn_stops_after_end() -> None:
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
@@ -186,8 +215,12 @@ def test_time_window_respawn_stops_after_end() -> None:
             )
         ]
     )
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
     manager.set_appearance_config(appearance)
     manager.worlds[0].respawn_timers["apple"] = 0
@@ -202,7 +235,7 @@ def test_time_window_respawn_stops_after_end() -> None:
 
 
 def test_scripted_respawn_consumes_events_by_tick() -> None:
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
     script = [{"tick": 1, "position": (0, 0)}, {"tick": 2, "position": (1, 1)}]
     appearance = _appearance(
         items=[
@@ -214,8 +247,12 @@ def test_scripted_respawn_consumes_events_by_tick() -> None:
             )
         ]
     )
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
     manager.set_appearance_config(appearance)
     manager.worlds[0].respawn_timers["apple"] = 1
@@ -228,7 +265,7 @@ def test_scripted_respawn_consumes_events_by_tick() -> None:
 
 
 def test_fixed_placement_skips_occupied_cells() -> None:
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
@@ -238,8 +275,12 @@ def test_fixed_placement_skips_occupied_cells() -> None:
             )
         ]
     )
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
     # Occupy (0,0)
     manager.spawn_item(0, "apple", position=(0, 0), current_tick=0)

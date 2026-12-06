@@ -1,0 +1,9 @@
+run:
+  identity:
+    seed: 42
+    worlds: 8
+    episodes: 100000
+  envelope:
+    checkpoint_interval: 5000
+    recording: null
+    output_subdir: L3_temporal_mechanics

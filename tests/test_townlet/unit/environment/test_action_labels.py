@@ -279,10 +279,9 @@ class TestActionLabels4D:
 
         # Meta actions
         assert labels.get_label(8) == "INTERACT"
-        assert labels.get_label(9) == "WAIT"
 
         # Action count
-        assert labels.get_action_count() == 10  # 2*4 + 2
+        assert labels.get_action_count() == 9  # 2*4 + 1
 
     def test_action_labels_4d_gaming_preset(self):
         """4D substrate should use dimension index notation even with gaming preset."""
@@ -294,9 +293,8 @@ class TestActionLabels4D:
         assert labels.get_label(4) == "D0_POS"
         assert labels.get_label(7) == "D3_POS"
         assert labels.get_label(8) == "INTERACT"
-        assert labels.get_label(9) == "WAIT"
 
-        assert labels.get_action_count() == 10  # 2*4 + 2
+        assert labels.get_action_count() == 9  # 2*4 + 1
 
     def test_action_labels_4d_custom(self):
         """4D substrate should accept custom labels."""
@@ -310,15 +308,13 @@ class TestActionLabels4D:
             6: "AXIS2_POS",
             7: "AXIS3_POS",
             8: "INTERACT",
-            9: "WAIT",
         }
         labels = get_labels(custom_labels=custom, substrate_position_dim=4)
 
         assert labels.get_label(0) == "AXIS0_NEG"
         assert labels.get_label(7) == "AXIS3_POS"
         assert labels.get_label(8) == "INTERACT"
-        assert labels.get_label(9) == "WAIT"
-        assert labels.get_action_count() == 10
+        assert labels.get_action_count() == 9
 
     def test_action_labels_4d_partial_custom(self):
         """4D substrate with partial custom labels should use fallbacks."""
@@ -344,7 +340,6 @@ class TestActionLabels4D:
         assert labels.get_label(6) == "D2_POS"
         assert labels.get_label(7) == "D3_POS"
         assert labels.get_label(8) == "INTERACT"
-        assert labels.get_label(9) == "WAIT"
 
 
 class TestActionLabels7D:
@@ -364,9 +359,8 @@ class TestActionLabels7D:
 
         # Meta actions
         assert labels.get_label(14) == "INTERACT"
-        assert labels.get_label(15) == "WAIT"
 
-        assert labels.get_action_count() == 16  # 2*7 + 2
+        assert labels.get_action_count() == 15  # 2*7 + 1
 
     def test_action_labels_7d_gaming_preset(self):
         """7D substrate should use dimension index notation even with gaming preset."""
@@ -378,9 +372,8 @@ class TestActionLabels7D:
         assert labels.get_label(7) == "D0_POS"
         assert labels.get_label(13) == "D6_POS"
         assert labels.get_label(14) == "INTERACT"
-        assert labels.get_label(15) == "WAIT"
 
-        assert labels.get_action_count() == 16  # 2*7 + 2
+        assert labels.get_action_count() == 15  # 2*7 + 1
 
 
 class TestActionLabelsEdgeCases:
@@ -394,9 +387,8 @@ class TestActionLabelsEdgeCases:
         assert labels.get_label(9) == "D9_NEG"
         assert labels.get_label(19) == "D9_POS"
         assert labels.get_label(20) == "INTERACT"
-        assert labels.get_label(21) == "WAIT"
 
-        assert labels.get_action_count() == 22  # 2*10 + 2
+        assert labels.get_action_count() == 21  # 2*10 + 1
 
     def test_action_labels_5d_custom(self):
         """5D substrate should accept complete custom labels."""
@@ -412,15 +404,13 @@ class TestActionLabelsEdgeCases:
             8: "DIM3_POS",
             9: "DIM4_POS",
             10: "INTERACT",
-            11: "WAIT",
         }
         labels = get_labels(custom_labels=custom, substrate_position_dim=5)
 
         assert labels.get_label(0) == "DIM0_NEG"
         assert labels.get_label(9) == "DIM4_POS"
         assert labels.get_label(10) == "INTERACT"
-        assert labels.get_label(11) == "WAIT"
-        assert labels.get_action_count() == 12  # 2*5 + 2
+        assert labels.get_action_count() == 11  # 2*5 + 1
 
     @pytest.mark.parametrize("preset_name", ["gaming", "6dof", "cardinal", "math"])
     def test_all_presets_support_nd(self, preset_name):
@@ -431,8 +421,7 @@ class TestActionLabelsEdgeCases:
         assert labels.get_label(0) == "D0_NEG"
         assert labels.get_label(5) == "D0_POS"
         assert labels.get_label(10) == "INTERACT"
-        assert labels.get_label(11) == "WAIT"
-        assert labels.get_action_count() == 12  # 2*5 + 2
+        assert labels.get_action_count() == 11  # 2*5 + 1
 
 
 class TestActionLabelsBackwardCompatibility:

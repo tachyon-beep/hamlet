@@ -32,6 +32,8 @@ class TestEffectsBenchmarks:
             command_executor=CommandExecutor(),
             device="cpu",
             time_enabled=False,
+            world_ids=("benchmark",),
+            training_seed=16,
         )
 
         # No active effects; measure tick overhead

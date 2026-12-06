@@ -1,0 +1,57 @@
+# Run declaration
+
+Every level requires a wrapped `run:` declaration. Identity is the part of a
+run that must not change on resume. The envelope defines how to manage outputs.
+
+```yaml
+run:
+  identity: {seed: 42, worlds: 8, episodes: 100000}
+  envelope:
+    checkpoint_interval: 5000
+    output_subdir: L1_full_observability
+    recording: null
+```
+
+`seed` is nonnegative. `worlds` and `episodes` are positive. The launch must
+supply a world-roster declaration of exactly that size. Per-world seeds use the
+authored roster IDs, not an index synthesized from the world count. The declared
+episode horizon controls PER beta annealing and the end-of-horizon learner
+verdict. An explicit `--episodes` changes the launch stop bound only.
+
+`checkpoint_interval` counts completed batch episodes. `output_subdir` names
+the folder for a new server launch without explicit output locations.
+Recording must be null or explicit. To enable it, declare the sink and the
+selection rule.
+
+```yaml
+recording:
+  enabled: true
+  output_dir: recordings
+  max_queue_size: 1000
+  compression: lz4
+  criteria:
+    periodic: {enabled: true, interval: 1}
+```
+
+Only periodic selection is implemented. `compression` is `lz4` or `none`.
+An enabled recorder requires `criteria`. A disabled recorder can declare null
+criteria.
+
+`run_hash` covers only `run.identity`. Checkpoints retain that identity and use
+its `episodes` for the declared-horizon verdict. The envelope is stamped and
+does not gate resume. Checkpoint cadence and recording settings may change on
+any resume. Recovery cuts later recordings and staging files at the verified
+checkpoint frontier. It uses only the recording roots admitted in the metrics
+database and the selected checkpoint's saved recording root. Other directories,
+including backups, are untouched. The new binding is stored before recording
+can start. Changing `output_subdir` does not move sinks in an existing run tree.
+
+`recording.output_dir` is relative to the run's checkpoint namespace. It must be a plain relative path: absolute paths, `..` and dot-prefixed components
+(reserved for checkpoint staging) are refused at compile. The
+recording index stores locators relative to that namespace so replay can find
+old and new recordings even when the sink moves. Use that namespace as the
+recordings base directory for playback or export.
+
+TensorBoard HParams have their own application `schema_version` (2) and
+include the resume-gated family hashes. An optional family that was not
+declared is stamped as `absent`.

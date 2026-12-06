@@ -1,97 +1,60 @@
-"""Integration tests for multi-substrate training (TASK-002A Phase 8).
-
-Tests that full training loops work correctly with Grid2D and Aspatial substrates.
-"""
+"""Exercise Grid2D and Aspatial through actual episode transitions."""
 
 import pytest
 import torch
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode, walk_to_affordances
+from tests.test_townlet.regressions.fixtures.episode_lanes import controlled_action_schedule
+from tests.test_townlet.regressions.fixtures.training_parent import make_configured_parent
+
 
 @pytest.mark.parametrize("substrate_fixture", ["grid2d_8x8_env", "aspatial_env"])
-def test_episode_reset_multi_substrate(substrate_fixture, request):
-    """Test episode reset works correctly for all substrates."""
-    env = request.getfixturevalue(substrate_fixture)
-
-    # Reset environment
-    obs1 = env.reset()
-
-    # Check observation shape
-    assert obs1.shape[0] == env.num_agents, "Observation should have num_agents rows"
-    assert obs1.shape[1] == env.observation_dim, "Observation should match observation_dim"
-
-    # Step a few times
-    for _ in range(5):
-        actions = torch.zeros(env.num_agents, dtype=torch.long, device=env.device)
-        env.step(actions, depletion_multiplier=1.0)
-
-    # Reset again
-    obs2 = env.reset()
-
-    # Observation shape should be consistent
-    assert obs2.shape == obs1.shape, "Observation shape should be consistent across resets"
+@pytest.mark.parametrize(("episode_count", "horizon"), [(2, 5), (3, 10)])
+def test_episode_reset_and_observation_dimensions(substrate_fixture, request, episode_count, horizon):
+    compiled = request.getfixturevalue(substrate_fixture).universe
+    level = compiled.get_level(compiled.metadata.primary_level)
+    learner = level.learner
+    loop = learner.update
+    worlds = tuple(f"substrate-{i}" for i in range(level.run.identity.worlds))
+    parent = make_configured_parent(
+        compiled,
+        worlds,
+        compiled.exploration_policy_for_level(level.level_name),
+        train_frequency=loop.train_frequency,
+        batch_size=learner.replay.batch_size,
+        sequence_length=1,
+        max_grad_norm=loop.max_grad_norm,
+        max_episodes=episode_count,
+        horizon=horizon,
+        min_transitions=learner.replay.min_size,
+    )
+    env = parent.env
+    shape = (env.num_agents, env.observation_dim)
+    for batch in range(episode_count):
+        parent.enter(batch)
+        assert parent.record.observation.shape == shape
+        assert parent.record.accepted.batch_episode == batch
+        with controlled_action_schedule(parent.runtime, env, (("WAIT",) * env.num_agents,) * horizon):
+            for _ in range(horizon):
+                parent.population.step_population(env)
+                assert parent.population.current_obs.shape == shape
+        assert len(parent.complete()) == len(worlds)
 
 
 @pytest.mark.parametrize("substrate_fixture", ["grid2d_8x8_env", "aspatial_env"])
 def test_affordance_interaction_multi_substrate(substrate_fixture, request):
-    """Test affordance interactions work for all substrates."""
     env = request.getfixturevalue(substrate_fixture)
-
-    env.reset()
-
-    # For Grid2D: Move agent to affordance position
-    substrate_type = type(env.substrate).__name__.lower().replace("substrate", "")
-    if substrate_type == "grid2d":
-        # Place agent on first affordance
-        affordance_pos = list(env.affordances.values())[0]
-        env.positions[0] = affordance_pos
-
-    # Perform INTERACT action (find correct action ID for substrate)
-    interact_action_id = env.action_space.get_action_by_name("INTERACT").id
-    actions = torch.tensor([interact_action_id], dtype=torch.long, device=env.device)
-    obs, rewards, dones, info = env.step(actions, depletion_multiplier=1.0)
-
-    # Interaction should complete
-    # (No assertion on success - may fail if requirements not met)
-    # Just verify no crashes
-
-    assert obs.shape[0] == env.num_agents, "Observation should be returned"
+    _, step = start_manual_episode(env)
+    if env.substrate.position_dim:
+        walk_to_affordances(env, step, ("SLEEP",))
+    interact = env.action_ids["INTERACT"]
+    assert env.get_action_masks()[0, interact]
+    result = step(torch.tensor([interact], dtype=torch.long, device=env.device))
+    assert result.observations.shape == (env.num_agents, env.observation_dim)
 
 
-@pytest.mark.parametrize("substrate_fixture", ["grid2d_8x8_env", "aspatial_env"])
-def test_observation_dimension_consistency_multi_substrate(substrate_fixture, request):
-    """Test observation dimension stays consistent across episodes."""
-    env = request.getfixturevalue(substrate_fixture)
-
-    # Get observation dimension from first reset
-    obs1 = env.reset()
-    dim1 = obs1.shape[1]
-
-    # Run 3 episodes
-    for _ in range(3):
-        env.reset()
-        for _ in range(10):
-            actions = torch.zeros(env.num_agents, dtype=torch.long, device=env.device)
-            obs, _, _, _ = env.step(actions, depletion_multiplier=1.0)
-
-        # Observation dimension should be consistent
-        assert obs.shape[1] == dim1, f"Observation dimension changed: {obs.shape[1]} vs {dim1}"
-
-
-def test_grid2d_position_tensor_shape(grid2d_8x8_env):
-    """Grid2D should have position_dim=2."""
-    grid2d_8x8_env.reset()
-
-    assert grid2d_8x8_env.positions.shape == (
-        grid2d_8x8_env.num_agents,
-        2,
-    ), f"Grid2D positions should be (num_agents, 2), got {grid2d_8x8_env.positions.shape}"
-
-
-def test_aspatial_position_tensor_shape(aspatial_env):
-    """Aspatial should have position_dim=0."""
-    aspatial_env.reset()
-
-    assert aspatial_env.positions.shape == (
-        aspatial_env.num_agents,
-        0,
-    ), f"Aspatial positions should be (num_agents, 0), got {aspatial_env.positions.shape}"
+@pytest.mark.parametrize(("fixture", "dimension"), [("grid2d_8x8_env", 2), ("aspatial_env", 0)])
+def test_substrate_position_tensor_shape(fixture, dimension, request):
+    env = request.getfixturevalue(fixture)
+    start_manual_episode(env)
+    assert env.positions.shape == (env.num_agents, dimension)

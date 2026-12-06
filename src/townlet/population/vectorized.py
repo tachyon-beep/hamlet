@@ -7,48 +7,85 @@ Manages Q-networks, replay buffers, and training loops.
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import logging
 import math
-from collections.abc import Mapping
+import os
+import threading
+import weakref
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass, replace
 from numbers import Real
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import torch
 import torch.nn as nn
-import torch.nn.functional as F  # noqa: N812
 
-from townlet.agent.loss_factory import LossFactory
 from townlet.agent.network_factory import NetworkFactory
-from townlet.agent.networks import RecurrentTokenQNetwork
+from townlet.agent.networks import QNetwork
 from townlet.agent.optimizer_factory import OptimizerFactory
 from townlet.config.brain_config import BrainConfig
+from townlet.config.exploration_policy import ExplorationRuntime, IntrinsicStepHandoff
+from townlet.config.learner_config import LearnerConfig, ReplayBufferConfig
+from townlet.config.run_config import RunConfig
 from townlet.curriculum.base import CurriculumManager
-from townlet.exploration.action_selection import epsilon_greedy_action_selection
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.exploration.base import ExplorationStrategy
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
-from townlet.exploration.rnd import RNDExploration
+from townlet.environment.reward_ledger import RewardRow, accumulate_rows, derive_composition
+from townlet.exploration.action_selection import epsilon_greedy_action_selection_eligible, world_selection_draws
+from townlet.exploration.rng_custody import process_rng_domain
 from townlet.population.base import PopulationManager
 from townlet.population.runtime_registry import AgentRuntimeRegistry
 from townlet.training.checkpoint_utils import TokenRosterReport, load_token_network_state_by_type
-from townlet.training.episode import CompletionReason, EpisodeCompletion, RunnerCompletionReason
-from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
-from townlet.training.replay_buffer import ReplayBuffer
-from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
-from townlet.training.state import BatchedAgentState, CurriculumDecision, PopulationCheckpoint, RewardTensor
+from townlet.training.clock_ledger import ClockLedger, PreparedVectorStep
+from townlet.training.dqn_learner import DQNLearner
+from townlet.training.episode import CompletionReason, EpisodeCompletion, LaneOutcome, RunnerCompletionReason, freeze_lane_outcome
+from townlet.training.prioritized_replay_buffer import (
+    PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
+    PRIORITIZED_REPLAY_BUFFER_KIND,
+    PrioritizedReplayBuffer,
+)
+from townlet.training.replay_buffer import REPLAY_BUFFER_FORMAT_VERSION, REPLAY_BUFFER_KIND, ReplayBuffer
+from townlet.training.replay_contract import (
+    AnchorTransitionPriority,
+    FlatReplayRequest,
+    HistoricalLegalityUnavailable,
+    PrioritizedReplayPolicy,
+    ReadinessReason,
+    ReplayBatch,
+    ReplayPolicy,
+    ReplayRequest,
+    SequentialPrioritizedReplayPolicy,
+    SequentialReplayRequest,
+    SequentialUniformReplayPolicy,
+    UniformReplayPolicy,
+    WindowMeanPriority,
+)
+from townlet.training.sequential_replay_buffer import (
+    SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
+    SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION,
+    SEQUENTIAL_REPLAY_BUFFER_KIND,
+    SequentialReplayBuffer,
+)
+from townlet.training.state import BatchedAgentState
+from townlet.training.transfer import ParameterPolicy, StateDisposition, StatePolicy, TransferArtifact, TransferReport, prepare_transfer
 
 if TYPE_CHECKING:
-    from townlet.environment.vectorized_env import VectorizedHamletEnv
+    from townlet.environment.vectorized_env import TokenTransferBoundary, VectorizedHamletEnv
 
 _logger = logging.getLogger(__name__)
 
-POPULATION_CHECKPOINT_FORMAT_VERSION = 6
+POPULATION_CHECKPOINT_FORMAT_VERSION = 18
+# 1.1.0: reward telemetry carries the composition component.
+TELEMETRY_SCHEMA_VERSION = "1.4.0"
 POPULATION_CHECKPOINT_KEYS = frozenset(
     {
         "version",
         "q_network",
         "optimizer",
+        "optimizer_parameter_updates",
+        "optimizer_update_origin",
         "scheduler",
         "total_steps",
         "exploration_state",
@@ -56,6 +93,8 @@ POPULATION_CHECKPOINT_KEYS = frozenset(
         "target_network",
         "training_step_counter",
         "replay_buffer",
+        "clock_ledger",
+        "vector_step_progress",
     }
 )
 POPULATION_UNIVERSE_METADATA_KEYS = frozenset(
@@ -68,37 +107,142 @@ POPULATION_UNIVERSE_METADATA_KEYS = frozenset(
         "action_dim",
     }
 )
-EPSILON_EXPLORATION_STATE_KEYS = frozenset({"epsilon", "epsilon_decay", "epsilon_min"})
-RND_EXPLORATION_STATE_KEYS = frozenset(
-    {
-        "fixed_network",
-        "predictor_network",
-        "optimizer",
-        "epsilon",
-        "epsilon_min",
-        "epsilon_decay",
-        "obs_dim",
-        "embed_dim",
-        "reward_rms_mean",
-        "reward_rms_var",
-        "reward_rms_count",
-    }
-)
-ADAPTIVE_EXPLORATION_STATE_KEYS = frozenset(
-    {
-        "rnd_state",
-        "current_intrinsic_weight",
-        "min_intrinsic_weight",
-        "variance_threshold",
-        "min_survival_fraction",
-        "max_episode_length",
-        "survival_window",
-        "decay_rate",
-        "survival_history",
-    }
-)
 
 EpisodeContainer = dict[str, list[torch.Tensor]]
+ReplayStorage = ReplayBuffer | SequentialReplayBuffer | PrioritizedReplayBuffer
+
+
+_CURRENT_REPLAY_FORMATS = {
+    "uniform": (REPLAY_BUFFER_KIND, REPLAY_BUFFER_FORMAT_VERSION),
+    "prioritized": (PRIORITIZED_REPLAY_BUFFER_KIND, PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION),
+    "sequential_uniform": (SEQUENTIAL_REPLAY_BUFFER_KIND, SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION),
+    "sequential_prioritized": (SEQUENTIAL_REPLAY_BUFFER_KIND, SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION),
+}
+
+
+class NativePopulationData:
+    """Opaque owned data preparation; never a boundary/install permission."""
+
+    __slots__ = ("__weakref__",)
+
+    def __reduce__(self) -> Any:
+        raise TypeError("Native population data cannot be serialized or copied")
+
+
+_NATIVE_DATA_ISSUERS: weakref.WeakKeyDictionary[NativePopulationData, weakref.ReferenceType[Any]] = weakref.WeakKeyDictionary()
+
+
+def validate_native_population_data(*, plan: object, owner: object) -> None:
+    """Authenticate a staged child's genuine POP plan, without granting install authority."""
+    if type(plan) is not NativePopulationData:
+        raise ValueError("Foreign native population data")
+    issuer_ref = _NATIVE_DATA_ISSUERS.get(plan)
+    if issuer_ref is None:
+        raise ValueError("Foreign or expired native population data")
+    issuer = issuer_ref()
+    if not isinstance(issuer, VectorizedPopulation):
+        raise ValueError("Foreign or expired native population data")
+    VectorizedPopulation.validate_native_restore_plan(issuer, plan=plan, owner=owner)
+
+
+@dataclass(frozen=True)
+class _VectorStep:
+    vector_tick: int
+    accepted: Any
+    world_ids: tuple[str, ...]
+    predecessor: torch.Tensor
+    actions: torch.Tensor
+    active_on_entry: torch.Tensor
+
+
+@dataclass(frozen=True, slots=True)
+class _PopulationReading:
+    accepted: Any
+    vector_tick: int
+    observation: torch.Tensor
+    env_dones: torch.Tensor
+    env_counts: torch.Tensor
+    completed: torch.Tensor
+    counts: torch.Tensor
+    action_masks: torch.Tensor | None
+
+
+@dataclass(slots=True)
+class _InitialDecision:
+    accepted: Any
+    reset: Any
+    retired_world_ids: tuple[str, ...]
+    retired: torch.Tensor
+    participation: Any
+
+
+@dataclass(slots=True)
+class _InitialReset:
+    record: Any
+    retired_world_ids: tuple[str, ...]
+    revision: int
+    before: _PopulationReading
+    intent: Any
+    prepared: Any
+    ready: Any
+    decision: _InitialDecision | None
+    candidate: _PopulationReading | None
+    observation: torch.Tensor
+    completed: torch.Tensor
+    next_revision: int
+
+
+@dataclass(frozen=True, slots=True)
+class _SelectionFrame:
+    accepted: Any
+    reset: Any
+    decision: _InitialDecision | None
+    prior: _PopulationReading | None
+    revision: int
+    observation: torch.Tensor
+    completed: torch.Tensor
+    counts: torch.Tensor
+    env_phase: str
+
+
+@dataclass(frozen=True)
+class _ReplaySetup:
+    policy: ReplayPolicy
+    rng: np.random.Generator
+    horizon: int
+    tick: int
+    preserve_global: bool
+
+    @classmethod
+    def create(cls, replay: ReplayBufferConfig, run: RunConfig, tick: int, *, preserve_global: bool) -> _ReplaySetup:
+        if type(tick) is not int or tick < 0:
+            raise ValueError("current_vector_tick must be an exact integer >= 0")
+        policy: ReplayPolicy
+        if replay.type == "sequential_prioritized":
+            objective = replay.sequence_objective
+            policy = SequentialPrioritizedReplayPolicy(
+                type=replay.type,
+                sampling_mode=replay.sampling_mode,
+                sequence_mode=replay.sequence_mode,
+                retention_mode=replay.retention_mode,
+                sequence_objective=(
+                    WindowMeanPriority(type=objective.type, priority_reduction=objective.priority_reduction)
+                    if objective.type == "window_mean"
+                    else AnchorTransitionPriority(type=objective.type)
+                ),
+            )
+        elif replay.type == "sequential_uniform":
+            policy = SequentialUniformReplayPolicy(
+                type=replay.type,
+                sequence_mode=replay.sequence_mode,
+                retention_mode=replay.retention_mode,
+                sequence_objective=replay.sequence_objective,
+            )
+        elif replay.type == "prioritized":
+            policy = PrioritizedReplayPolicy(type=replay.type, sampling_mode=replay.sampling_mode)
+        else:
+            policy = UniformReplayPolicy(type=replay.type)
+        return cls(policy, np.random.Generator(np.random.PCG64(run.identity.seed)), run.identity.episodes, tick, preserve_global)
 
 
 class VectorizedPopulation(PopulationManager):
@@ -113,20 +257,82 @@ class VectorizedPopulation(PopulationManager):
         self,
         env: VectorizedHamletEnv,
         curriculum: CurriculumManager,
-        exploration: ExplorationStrategy,
+        exploration: ExplorationRuntime,
         agent_ids: list[str],
         device: torch.device,
         brain_config: BrainConfig,
+        learner_config: LearnerConfig,
+        run_config: RunConfig,
         obs_dim: int,
-        train_frequency: int,
-        batch_size: int,
-        sequence_length: int,
-        max_grad_norm: float,
         action_dim: int,
         tb_logger=None,
-        max_episodes: int | None = None,
-        max_steps_per_episode: int | None = None,
     ):
+        self._initialize(
+            env,
+            curriculum,
+            exploration,
+            agent_ids,
+            device,
+            brain_config,
+            learner_config,
+            run_config,
+            obs_dim,
+            action_dim,
+            tb_logger,
+            None,
+        )
+
+    @classmethod
+    def for_training(
+        cls,
+        *,
+        env: VectorizedHamletEnv,
+        curriculum: CurriculumManager,
+        exploration: ExplorationRuntime,
+        agent_ids: list[str],
+        device: torch.device,
+        brain_config: BrainConfig,
+        learner_config: LearnerConfig,
+        run_config: RunConfig,
+        obs_dim: int,
+        action_dim: int,
+        tb_logger: Any,
+        current_vector_tick: int,
+    ) -> VectorizedPopulation:
+        """Construct the selected learner with explicit owned replay policy and clock."""
+        setup = _ReplaySetup.create(learner_config.replay, run_config, current_vector_tick, preserve_global=False)
+        population = cls.__new__(cls)
+        population._initialize(
+            env,
+            curriculum,
+            exploration,
+            agent_ids,
+            device,
+            brain_config,
+            learner_config,
+            run_config,
+            obs_dim,
+            action_dim,
+            tb_logger,
+            setup,
+        )
+        return population
+
+    def _initialize(
+        self,
+        env: VectorizedHamletEnv,
+        curriculum: CurriculumManager,
+        exploration: ExplorationRuntime,
+        agent_ids: list[str],
+        device: torch.device,
+        brain_config: BrainConfig,
+        learner_config: LearnerConfig,
+        run_config: RunConfig,
+        obs_dim: int,
+        action_dim: int,
+        tb_logger: Any,
+        replay_setup: _ReplaySetup | None,
+    ) -> None:
         """
         Initialize vectorized population.
 
@@ -137,17 +343,11 @@ class VectorizedPopulation(PopulationManager):
             agent_ids: List of agent identifiers
             device: PyTorch device
             obs_dim: Observation dimension
-            action_dim: Action dimension (defaults to env.action_dim if not specified)
-            brain_config: Brain configuration (REQUIRED). Specifies network architecture,
-                optimizer, loss function, Q-learning parameters, and replay buffer settings.
-                See docs/config-schemas/brain.md for schema.
+            action_dim: Action dimension from the compiled action space
+            brain_config: Network slots
+            learner_config: Learner declarations including replay and update policy
+            run_config: Run declarations including replay seed and annealing horizon
             tb_logger: Optional TensorBoard logger
-            train_frequency: Train Q-network every N steps (required; typically from training.yaml)
-            batch_size: Batch size for experience replay (required; typically from training.yaml replay_buffer.batch_size)
-            sequence_length: Length of sequences for LSTM training (required for recurrent agents)
-            max_grad_norm: Gradient clipping threshold (required; typically from training.yaml)
-            max_episodes: Maximum training episodes (for PER beta annealing)
-            max_steps_per_episode: Maximum steps per episode (for PER beta annealing)
         """
         # The compiled brain configuration is mandatory runtime input.
         if brain_config is None:
@@ -155,6 +355,8 @@ class VectorizedPopulation(PopulationManager):
                 "brain_config is required. Provide brain.yaml configuration for all training runs. "
                 "See docs/config-schemas/brain.md for examples."
             )
+        if not isinstance(exploration, ExplorationRuntime):
+            raise TypeError("Population requires the selected current ExplorationRuntime")
 
         # The compiled token artifact is the observation ABI (unit-3 cut). It is required
         # and set by VectorizedHamletEnv from the compiled universe; no alternate source exists.
@@ -173,13 +375,10 @@ class VectorizedPopulation(PopulationManager):
         self.device = device
         self.tb_logger = tb_logger
         self.brain_config = brain_config
-        self.max_episodes = max_episodes
-        self.max_steps_per_episode = max_steps_per_episode
 
-        # Brain_config always provided (no else branch needed)
-        self.gamma = brain_config.q_learning.gamma
-        self.use_double_dqn = brain_config.q_learning.use_double_dqn
-        target_update_frequency = brain_config.q_learning.target_update_frequency
+        self.learner_config = learner_config
+        self.run_config = run_config
+        replay = learner_config.replay
 
         self.action_dim = action_dim
 
@@ -188,7 +387,7 @@ class VectorizedPopulation(PopulationManager):
         self.env.attach_runtime_registry(self.runtime_registry)
 
         # Wire exploration module to environment for intrinsic reward computation
-        self.env.set_exploration_module(exploration)
+        self.env.set_exploration_runtime(exploration=exploration, claim_vector_step=self.claim_vector_step)
 
         # Training metrics (for TensorBoard logging)
         self.last_td_error = 0.0
@@ -196,7 +395,6 @@ class VectorizedPopulation(PopulationManager):
         self.last_q_values_mean = 0.0
         self.last_training_step = 0
         self.last_rnd_loss = 0.0  # RND predictor loss (for monitoring intrinsic exploration)
-        self._per_beta_warning_logged = False  # POP-006: Track if we've warned about missing annealing params
 
         # Q-network (shared across all agents for now)
         # Store params needed for network building helper
@@ -206,12 +404,9 @@ class VectorizedPopulation(PopulationManager):
         self.q_network: nn.Module = self._build_network(brain_config, obs_dim, action_dim, env).to(device)
 
         # Set is_recurrent flag from brain_config
-        self.is_recurrent = brain_config.architecture.type == "recurrent"
+        self.is_recurrent = brain_config.memory.type == "lstm"
 
-        # Set is_dueling flag from brain_config
-        self.is_dueling = brain_config.architecture.type == "dueling"
-
-        self.is_token_native = brain_config.architecture.type in {"token_set", "recurrent"}
+        self.is_token_native = brain_config.encoder.type == "token_set"
 
         # Target network (stabilises training for both feed-forward and recurrent agents)
         # Build using DRY helper (POP-001)
@@ -219,135 +414,1260 @@ class VectorizedPopulation(PopulationManager):
 
         # Initialize common target network state
         self.target_network.load_state_dict(self.q_network.state_dict())
-        self.target_network.eval()  # Target network always in eval mode
-        self.target_update_frequency = target_update_frequency
+        # Dropout belongs to the learning update only: rollout and action selection read the
+        # online network in eval mode, and the target network never leaves it.
+        self.q_network.eval()
+        self.target_network.eval()
         self.training_step_counter = 0
+        self._optimizer_update_origin: dict[str, int] | None = None
 
-        # Optimizer and scheduler from brain_config
+        # Optimizer and scheduler from the learner declaration
         self.optimizer, self.scheduler = OptimizerFactory.build(
-            config=brain_config.optimizer,
+            config=learner_config.optimizer,
             parameters=self.q_network.parameters(),
         )
+        self._optimizer_parameter_updates = tuple(0 for group in self.optimizer.param_groups for _ in group["params"])
+        self._scheduler_initial_epoch: int | None = None
+        if self.scheduler is not None:
+            self._scheduler_initial_epoch = self.scheduler.last_epoch
 
-        # Loss function from brain_config
-        self.loss_fn = LossFactory.build(config=brain_config.loss)
-        # Store loss config for PER path (needs functional API with reduction='none')
-        self.loss_type = brain_config.loss.type
-        # Set delta for huber loss (Pydantic validates not None when type="huber")
-        if brain_config.loss.type == "huber":
-            assert brain_config.loss.huber_delta is not None
-            self.loss_delta: float = brain_config.loss.huber_delta
-        else:
-            self.loss_delta = 1.0
+        self._learner = DQNLearner(
+            algorithm=learner_config.algorithm,
+            loss=learner_config.loss,
+            max_grad_norm=learner_config.update.max_grad_norm,
+            recurrent=self.is_recurrent,
+            online=self.q_network,
+            target=self.target_network,
+            optimizer=self.optimizer,
+            device=device,
+        )
 
         # Replay buffer (dual system: sequential for recurrent, standard/PER for feedforward)
         # TASK-005 Phase 3: Support PrioritizedReplayBuffer
         self.replay_buffer: ReplayBuffer | SequentialReplayBuffer | PrioritizedReplayBuffer
         self.current_episodes: list[EpisodeContainer] = []
 
-        # Determine if PER is enabled from brain_config
-        self.use_per = brain_config.replay.prioritized
+        self.use_per = replay.type in ("prioritized", "sequential_prioritized")
 
-        # Replay buffer capacity from brain_config
-        replay_capacity = brain_config.replay.capacity
+        replay_capacity = self.learner_config.replay.capacity
 
         if self.is_recurrent:
-            # Recurrent networks use sequential buffer (PER not yet supported for sequences)
-            self.replay_buffer = SequentialReplayBuffer(capacity=replay_capacity, device=device)
-            # Episode tracking for sequential buffer
             self.current_episodes = [self._new_episode_container() for _ in range(self.num_agents)]
-
-            # TASK-005 Phase 3: Raise NotImplementedError for PER + recurrent
-            if self.use_per:
-                raise NotImplementedError(
-                    "Prioritized replay not yet supported for recurrent networks. "
-                    "Use prioritized=false in brain.yaml for recurrent architectures."
-                )
+        if replay_setup is not None:
+            self.replay_buffer = self._new_replay(replay_setup, completed_episodes=0)
+        elif self.is_recurrent:
+            # Construction/inspection has no learner-only seed/horizon requirement.
+            self.replay_buffer = SequentialReplayBuffer(capacity=replay_capacity, device=device)
+        elif replay.type == "prioritized":
+            self.replay_buffer = PrioritizedReplayBuffer(
+                capacity=replay_capacity,
+                alpha=replay.priority_alpha,
+                beta=replay.priority_beta,
+                beta_annealing=replay.priority_beta_annealing,
+                device=device,
+            )
         else:
-            # Feedforward networks select the configured standard or prioritized replay.
-            if self.use_per:
-                # TASK-005 Phase 3: Instantiate PrioritizedReplayBuffer
-                # Pydantic validator ensures PER params not None when prioritized=True
-                assert brain_config.replay.priority_alpha is not None
-                assert brain_config.replay.priority_beta is not None
-                assert brain_config.replay.priority_beta_annealing is not None
-                self.replay_buffer = PrioritizedReplayBuffer(
-                    capacity=replay_capacity,
-                    alpha=brain_config.replay.priority_alpha,
-                    beta=brain_config.replay.priority_beta,
-                    beta_annealing=brain_config.replay.priority_beta_annealing,
-                    device=device,
-                )
-            else:
-                self.replay_buffer = ReplayBuffer(capacity=replay_capacity, device=device)
+            self.replay_buffer = ReplayBuffer(capacity=replay_capacity, device=device)
 
         # Training hyperparameters (configurable)
-        self.total_steps = 0
-        self.train_frequency = train_frequency
-        self.sequence_length = sequence_length
-        self.max_grad_norm = max_grad_norm
-        self.batch_size = batch_size
+        if replay_setup is None:
+            self.total_steps = 0
+        else:
+            self.total_steps = replay_setup.tick
 
         # Lane survival and completion state are cleared only by an explicit batch reset.
         self.episode_step_counts = torch.zeros(self.num_agents, dtype=torch.long, device=device)
         self.episode_completed = torch.zeros(self.num_agents, dtype=torch.bool, device=self.device)
         self.episode_completions: list[EpisodeCompletion | None] = [None for _ in range(self.num_agents)]
+        self._clock_ledger = ClockLedger(vector_ticks=self.total_steps)
+        self._clock_ledger_restore_unavailable = self.total_steps != 0
+        self._accepted: Any = None
+        self._activation: Any = None
+        self._reset_stage: str | None = None
+        self._reset_record: Any = None
+        self._initial_reset: _InitialReset | None = None
+        self._initial_decision: _InitialDecision | None = None
+        self._prior_reading: _PopulationReading | None = None
+        self._selection_frame: _SelectionFrame | None = None
+        self._step_inspection: object | None = None
+        self._population_issuer: Any = None
+        self._empty_evidence: Any = None
+        self._vector_steps: dict[PreparedVectorStep, _VectorStep] = {}
+        self._vector_stage: str | None = None
+        self._vector_step_progress: dict[str, Any] | None = None
+        self._step_active = False
+        self._failed_step = False
+        self._returned_step: dict[str, Any] | None = None
+        self._service_receipts: tuple[Any, ...] = ()
+        self._checkpoint_revision = 0
+        self._native_population_data: weakref.WeakKeyDictionary[NativePopulationData, dict[str, Any]] = weakref.WeakKeyDictionary()
+        self._native_participant: Any = None
+        self._preparing_checkpoint: Any = None
+        self._pending_batch_commit: Any = None
+        self._batch_commit_active = False
+        self._batch_commit_progress: dict[str, Any] | None = None
+        self._episode_participants: set[int] = set()
+        self._batch_participants: dict[int, tuple[int, ...]] = {}
+        self._parent_cadence: dict[str, Any] = {"schema": "parent-global-epsilon-cadence-v1", "last_committed": None}
+        self._next_world_binding: tuple[tuple[str, ...], tuple[int, ...]] | None = None
+        self._owned_episode: tuple[int, int, tuple[str, ...], tuple[int, ...]] | None = None
+        self._owned_reset_pending = False
+        self._begun_batch_ids: set[int] = set()
+        # Identities below the latest committed batch are spent; their receipts are forgotten.
+        self._spent_batch_floor = 0
+        self._completed_outcomes: tuple[LaneOutcome, ...] = ()
+        self._published_outcome_fingerprints: dict[tuple[int, int], str] = {}
+        self._published_events: dict[tuple[int, int], LaneOutcome] = {}
+        self._committed_outcomes: dict[tuple[int, int], str] = {}
+        self._committed_batches: set[int] = set()
+        self._episode_reward_rows: torch.Tensor | None = None
+        self._episode_entropies = torch.zeros(self.num_agents, dtype=torch.float64)
+        self._episode_entropy_present = torch.zeros(self.num_agents, dtype=torch.bool)
 
         # Current state
         self.current_obs = torch.zeros((self.num_agents, obs_dim), dtype=torch.float32, device=device)
         self.current_epsilons = torch.zeros(self.num_agents, dtype=torch.float32, device=device)
-        self.current_curriculum_decisions: list[CurriculumDecision] = []  # Store curriculum decisions
-        self.current_depletion_multiplier: float = 1.0  # Track curriculum difficulty
 
         # WS-1(b): rollout memory is population-owned; the network holds no state.
         self.rollout_hidden: tuple[torch.Tensor, torch.Tensor] | None = None
         if self.is_recurrent:
-            recurrent_network = cast(RecurrentTokenQNetwork, self.q_network)
+            recurrent_network = cast(QNetwork, self.q_network)
             self.rollout_hidden = recurrent_network.initial_hidden(self.num_agents, self.device)
         # Q-values recorded by the action selectors (read by the live-inference display).
         self.last_selected_q_values: torch.Tensor | None = None
+        self._replay_setup = replay_setup
+        self._last_readiness: tuple[ReadinessReason, int, int] | None = None
+        self._replay_was_loaded = False
+        self._constructor_replay: ReplayStorage | None
+        self._constructor_replay_state: dict[str, Any] | None
+        self._bound_replay: ReplayStorage | None
+        if replay_setup is None:
+            self._constructor_replay = self.replay_buffer
+            self._constructor_replay_state = copy.deepcopy(self.replay_buffer.serialize())
+            self._bound_replay = None
+        else:
+            self._constructor_replay = None
+            self._constructor_replay_state = None
+            self._bound_replay = self.replay_buffer
+        self._flat_per_installation = self._flat_per_storage_identity(self.replay_buffer)
+        self._last_beta_tick = self.total_steps
 
-    def reset(self) -> None:
+    def _new_replay(self, setup: _ReplaySetup, *, completed_episodes: int) -> ReplayStorage:
+        """Build offside; callers install only after all required validation succeeds.
+
+        PER anneals by completed batch episodes against the declared batch episode count.
+        """
+        replay = self.learner_config.replay
+        policy = setup.policy
+        if replay.type == "sequential_prioritized":
+            assert policy.type == "sequential_prioritized"
+            return SequentialReplayBuffer.for_prioritized_replay(
+                replay.capacity,
+                self.device,
+                options=policy,
+                action_dim=self.action_dim,
+                legality_mode="captured",
+                alpha=replay.priority_alpha,
+                beta=replay.priority_beta,
+                beta_annealing=replay.priority_beta_annealing,
+                beta_episode_horizon=setup.horizon,
+                completed_episodes=completed_episodes,
+                rng=setup.rng,
+                origin="authored",
+            )
+        if replay.type == "sequential_uniform":
+            assert policy.type == "sequential_uniform"
+            return SequentialReplayBuffer.for_replay(
+                replay.capacity, self.device, options=policy, action_dim=self.action_dim, legality_mode="captured"
+            )
+        if replay.type == "prioritized":
+            buffer = PrioritizedReplayBuffer(
+                replay.capacity, replay.priority_alpha, replay.priority_beta, replay.priority_beta_annealing, self.device
+            )
+            if not setup.preserve_global:
+                buffer.configure_sampling(sampling_mode=replay.sampling_mode, rng=setup.rng, origin="authored")
+            return buffer
+        return ReplayBuffer(replay.capacity, self.device)
+
+    def _compiled_replay_setup(self, tick: int) -> _ReplaySetup:
+        replay = self.learner_config.replay
+        # Keep the direct constructor's NumPy-global successive sampler. The
+        # runner selects its seed-owned Generator explicitly at construction.
+        preserve_global = replay.type == "prioritized" and replay.sampling_mode == "successive_without_replacement"
+        return _ReplaySetup.create(replay, self.run_config, tick, preserve_global=preserve_global)
+
+    @classmethod
+    def _same_replay_state(cls, left: object, right: object) -> bool:
+        if isinstance(left, torch.Tensor):
+            return isinstance(right, torch.Tensor) and left.dtype == right.dtype and left.shape == right.shape and torch.equal(left, right)
+        if isinstance(left, np.ndarray):
+            return isinstance(right, np.ndarray) and np.array_equal(left, right)
+        if isinstance(left, Mapping):
+            return (
+                isinstance(right, Mapping)
+                and left.keys() == right.keys()
+                and all(cls._same_replay_state(v, right[k]) for k, v in left.items())
+            )
+        if isinstance(left, (tuple, list)):
+            return (
+                isinstance(right, (tuple, list))
+                and type(left) is type(right)
+                and len(left) == len(right)
+                and all(cls._same_replay_state(a, b) for a, b in zip(left, right, strict=True))
+            )
+        return bool(left == right)
+
+    def _require_current_replay_format(self, state: Mapping[str, Any]) -> None:
+        kind, version = _CURRENT_REPLAY_FORMATS[self.learner_config.replay.type]
+        if (
+            not isinstance(state, Mapping)
+            or state.get("replay_kind") != kind
+            or type(state.get("format_version")) is not int
+            or state["format_version"] != version
+        ):
+            raise ValueError(f"Native replay requires replay_kind {kind!r} and format_version {version} for the receiving learner")
+
+    def _validate_replay_binding(self, buffer: ReplayStorage, setup: _ReplaySetup, state: Mapping[str, Any]) -> None:
+        self._require_current_replay_format(state)
+        if state["capacity"] != self.learner_config.replay.capacity:
+            raise ValueError("Installed replay capacity disagrees with the declared replay configuration")
+        if self.is_recurrent:
+            if not isinstance(buffer, SequentialReplayBuffer):
+                raise ValueError("Learning requires qualified captured sequential replay")
+            if (
+                state["replay_options"] != setup.policy.model_dump()
+                or state["action_dim"] != self.action_dim
+                or state["legality_mode"] != "captured"
+            ):
+                raise ValueError("Installed sequential replay policy/action geometry disagrees with the learner")
+            priority = state.get("priority_state")
+            if self.use_per != (priority is not None):
+                raise ValueError("Installed sequential replay prioritization disagrees with the declared replay configuration")
+            if priority is not None:
+                episodes = self._clock_ledger.completed_batch_episodes
+                if priority["completed_episodes"] != episodes or priority["beta_episode_horizon"] != setup.horizon:
+                    raise ValueError("Installed sequential replay episode clock/horizon disagrees with the restored population")
+                self._validate_per_configuration(priority)
+        else:
+            if self.use_per != isinstance(buffer, PrioritizedReplayBuffer) or isinstance(buffer, SequentialReplayBuffer):
+                raise ValueError("Installed flat replay kind disagrees with the declared replay configuration")
+            if buffer.retained_transitions and state.get("action_dim") is None:
+                raise HistoricalLegalityUnavailable("Unknown successor legality cannot enter compiled-world learning")
+            if self.use_per:
+                replay = self.learner_config.replay
+                assert replay.type == "prioritized"
+                if state["sampling_mode"] != replay.sampling_mode:
+                    raise ValueError("Installed flat replay sampler mode disagrees with the learner")
+                self._validate_per_configuration(state)
+
+    def _validate_per_configuration(self, state: Mapping[str, Any]) -> None:
+        replay = self.learner_config.replay
+        assert replay.type in ("prioritized", "sequential_prioritized")
+        if (state["alpha"], state["beta_initial"], state["beta_annealing"]) != (
+            replay.priority_alpha,
+            replay.priority_beta,
+            replay.priority_beta_annealing,
+        ):
+            raise ValueError("Installed replay PER configuration disagrees with the declared replay configuration")
+
+    @staticmethod
+    def _flat_per_storage_identity(replay: ReplayStorage) -> object | None:
+        if isinstance(replay, PrioritizedReplayBuffer):
+            return replay.installation_identity
+        return None
+
+    def _pristine_constructor_replay(self, state: Mapping[str, Any]) -> bool:
+        return (
+            self.replay_buffer is self._constructor_replay
+            and not self._replay_was_loaded
+            and self.total_steps == 0
+            and self.training_step_counter == 0
+            and self._same_replay_state(state, self._constructor_replay_state)
+            and self._flat_per_storage_identity(self.replay_buffer) is self._flat_per_installation
+        )
+
+    def _restored_replay_setup(self, state: Mapping[str, Any], tick: int) -> _ReplaySetup:
+        if self._replay_setup is None:
+            setup = self._compiled_replay_setup(tick)
+        else:
+            setup = replace(self._replay_setup, tick=tick)
+        replay = self.learner_config.replay
+        if replay.type == "prioritized" and state["replay_buffer"]["sampling_mode"] != replay.sampling_mode:
+            raise ValueError("Restored flat replay sampler mode disagrees with the learner")
+        return setup
+
+    def _bind_training(self) -> None:
+        """Adopt installed state; only a genuinely pristine constructor buffer is fresh."""
+        if self.total_steps < self._last_beta_tick:
+            raise ValueError("Population vector tick cannot rewind during ordinary learning")
+        if self._bound_replay is self.replay_buffer:
+            return
+        if self._replay_setup is not None:
+            setup = replace(self._replay_setup, tick=self.total_steps)
+        else:
+            setup = self._compiled_replay_setup(self.total_steps)
+        buffer = self.replay_buffer
+        state = buffer.serialize()
+        pristine = self._pristine_constructor_replay(state)
+        if pristine and (self.is_recurrent or self.use_per and not setup.preserve_global):
+            candidate = self._new_replay(setup, completed_episodes=self._clock_ledger.completed_batch_episodes)
+            buffer, state = candidate, candidate.serialize()
+        elif self.is_recurrent and isinstance(buffer, SequentialReplayBuffer):
+            if self.use_per and state.get("format_version") == SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION:
+                sequential = cast(
+                    SequentialReplayBuffer, self._new_replay(setup, completed_episodes=self._clock_ledger.completed_batch_episodes)
+                )
+                sequential.initialize_from_uniform_replay(buffer, lineage=None)
+                buffer, state = sequential, sequential.serialize()
+        self._validate_replay_binding(buffer, setup, state)
+        self.replay_buffer = buffer
+        if pristine:
+            self._flat_per_installation = self._flat_per_storage_identity(self.replay_buffer)
+        else:
+            self._flat_per_installation = None
+        self._replay_setup = setup
+        self._bound_replay = buffer
+        self._last_beta_tick = self.total_steps
+        self._constructor_replay = None
+        self._constructor_replay_state = None
+
+    def _pace_replay(self) -> None:
+        if self.total_steps < self._last_beta_tick:
+            raise ValueError("Population vector tick cannot rewind")
+        assert self._replay_setup is not None
+        self._anneal_beta()
+        self._last_beta_tick = self.total_steps
+
+    def _anneal_beta(self) -> None:
+        """Beta follows realised progress: completed batch episodes over the declared batch episode count."""
+        if not self.use_per or self._replay_setup is None or self._bound_replay is not self.replay_buffer:
+            return
+        episodes = self._clock_ledger.completed_batch_episodes
+        if self.is_recurrent:
+            cast(SequentialReplayBuffer, self.replay_buffer).set_completed_episodes(episodes)
+        else:
+            cast(PrioritizedReplayBuffer, self.replay_buffer).anneal_beta(self._replay_setup.horizon, episodes)
+
+    def _replay_request(self) -> ReplayRequest:
+        assert self._replay_setup is not None
+        policy = self._replay_setup.policy
+        replay = self.learner_config.replay
+        if replay.type == "sequential_uniform" or replay.type == "sequential_prioritized":
+            assert policy.type == replay.type and (policy.type == "sequential_uniform" or policy.type == "sequential_prioritized")
+            sequence_length = self.learner_config.update.sequence_length
+            assert sequence_length is not None
+            return SequentialReplayRequest(replay.batch_size, replay.min_size, sequence_length, policy)
+        assert policy.type == "uniform" or policy.type == "prioritized"
+        return FlatReplayRequest(replay.batch_size, replay.min_size, policy)
+
+    def _learn(self) -> None:
+        request = self._replay_request()
+        readiness = self.replay_buffer.readiness(request)
+        signature = readiness.reason, readiness.retained_transitions, readiness.sampleable_units
+        if not readiness.ready:
+            if signature != self._last_readiness:
+                _logger.info("Replay not ready: %s (retained=%d, sampleable=%d)", *signature)
+            self._last_readiness = signature
+            return
+        self._last_readiness = signature
+        batch = self.replay_buffer.sample_batch(request, lineage=None)
+        self.q_network.train()
+        self.target_network.eval()
+        try:
+            self._update(batch)
+        finally:
+            self.q_network.eval()
+        self._log_network_histograms()
+
+    def _update(self, batch: ReplayBatch) -> None:
+        update = self._learner.update(batch, parameter_updates=self._optimizer_parameter_updates)
+        self._optimizer_parameter_updates = update.parameter_updates
+        self.training_step_counter += 1
+        self._clock_ledger = self._clock_ledger.advance(optimizer_updates=1)
+        if self.scheduler is not None:
+            self.scheduler.step()
+        self._learner.sync_target(updates=self.training_step_counter)
+        self.last_td_error, self.last_loss, self.last_q_values_mean = update.td_mean, update.loss.item(), update.q_mean
+        self.last_training_step = self.total_steps
+        if self.use_per:
+            if self.is_recurrent:
+                cast(SequentialReplayBuffer, self.replay_buffer).update_priorities(batch.unit_ids, update.errors, loss_mask=batch.loss_mask)
+            else:
+                handles = batch.unit_ids.detach().cpu().numpy().astype(np.int64, copy=True)
+                cast(PrioritizedReplayBuffer, self.replay_buffer).update_unit_priorities(handles, update.errors)
+
+    def zero_update_diagnosis(self) -> str:
+        """Explain what prevented an optimizer update and which declarations can change it."""
+        ticks = self._clock_ledger.vector_ticks
+        frequency = self.learner_config.update.train_frequency
+        if ticks < frequency:
+            return (
+                f"no training tick was reached ({ticks} actual vector ticks, train_frequency={frequency}). "
+                "Lower learner.update.train_frequency or increase the actual rollout time"
+            )
+
+        request = self._replay_request()
+        readiness = self.replay_buffer.readiness(request)
+        last_tick = ticks - ticks % frequency
+        if readiness.ready:
+            admission = ""
+            if self.is_recurrent:
+                admission = " Recurrent episodes enter replay after learning on their ending tick."
+            return (
+                f"replay became ready only after the last training tick ({last_tick}).{admission} "
+                "Increase run.identity.episodes to allow another training tick after replay becomes ready"
+            )
+
+        if self._last_readiness is None:
+            reason, retained, sampleable = readiness.reason, readiness.retained_transitions, readiness.sampleable_units
+            observed = "at shutdown"
+        else:
+            reason, retained, sampleable = self._last_readiness
+            observed = f"at the last training tick ({last_tick})"
+        if reason == "window_unavailable":
+            advice = "Shorten learner.update.sequence_length or let episodes survive long enough to supply a full window"
+        elif reason == "batch_unavailable":
+            advice = "Lower learner.replay.batch_size or collect more sampleable replay before the last training tick"
+        else:
+            advice = "Lower learner.replay.min_size or collect more eligible replay before the last training tick"
+        return (
+            f"replay {reason} {observed} (retained={retained}, sampleable={sampleable}, "
+            f"min_size={request.min_transitions}, batch_size={request.batch_size}). {advice}"
+        )
+
+    def _require_operation_idle(self) -> None:
+        if (
+            self._step_active
+            or self._selection_frame is not None
+            or self._initial_reset is not None
+            or self._step_inspection is not None
+            or self._preparing_checkpoint is not None
+            or self._batch_commit_active
+        ):
+            raise RuntimeError("Reentrant population operation")
+
+    def _quarantine_participation(self, error: Exception) -> None:
+        self._failed_step, self._activation = True, None
+        if self._accepted is not None:
+            try:
+                self.env.abandon_episode(accepted=self._accepted, reason="runtime_failure")
+            except Exception as cleanup:
+                error.add_note(f"Population integrity quarantine: {cleanup!r}")
+
+    @staticmethod
+    def _same_reading(value: Any, owned: torch.Tensor) -> bool:
+        return (
+            isinstance(value, torch.Tensor)
+            and value.layout == torch.strided
+            and value.dtype == owned.dtype
+            and value.device == owned.device
+            and value.shape == owned.shape
+            and torch.equal(value, owned)
+        )
+
+    def _copy_reading(self, *, accepted: Any, observation: torch.Tensor, action_masks: torch.Tensor | None) -> _PopulationReading:
+        return _PopulationReading(
+            accepted,
+            self.total_steps,
+            observation.detach().clone(),
+            self.env.dones.detach().clone(),
+            self.env.step_counts.detach().clone(),
+            self.episode_completed.detach().clone(),
+            self.episode_step_counts.detach().clone(),
+            None if action_masks is None else action_masks.detach().clone(),
+        )
+
+    def _parent_reading_matches(self, reading: _PopulationReading) -> bool:
+        return all(
+            self._same_reading(value, owned)
+            for value, owned in (
+                (self.current_obs, reading.observation),
+                (self.episode_completed, reading.completed),
+                (self.episode_step_counts, reading.counts),
+            )
+        )
+
+    def _check_owned_state(self) -> _PopulationReading:
+        decision, prior = self._initial_decision, self._prior_reading
+        if (
+            decision is None
+            or prior is None
+            or self._accepted is not decision.accepted
+            or self._reset_record is not decision.reset
+            or prior.accepted is not decision.accepted
+            or prior.vector_tick != self.total_steps
+            or prior.action_masks is None
+        ):
+            missing = RuntimeError("Owned episode lacks its genuine sealed population reading")
+            self._quarantine_participation(missing)
+            raise missing
+        retired_rows = torch.nonzero(decision.retired, as_tuple=False).flatten().tolist()
+        healthy = (
+            self._parent_reading_matches(prior)
+            and self._same_reading(self.env.dones, prior.env_dones)
+            and self._same_reading(self.env.step_counts, prior.env_counts)
+            and all(
+                bool(self.episode_completed[row])
+                and int(self.episode_step_counts[row]) == 0
+                and self.episode_completions[row] is None
+                and row not in self._episode_participants
+                and not bool(self._episode_entropy_present[row])
+                and (not self.is_recurrent or not self.current_episodes[row]["observations"])
+                for row in retired_rows
+            )
+        )
+        if not healthy:
+            error = ValueError("Population state changed outside its owned transition boundary")
+            if isinstance(self.current_obs, torch.Tensor) and self.current_obs.device != prior.observation.device:
+                error.add_note(
+                    f"Observation tensor on {self.current_obs.device} but the accepted observation is on {prior.observation.device}"
+                )
+            self._quarantine_participation(error)
+            raise error
+        return prior
+
+    def _validate_owned_training(self) -> _PopulationReading:
+        prior = self._check_owned_state()
+        assert self._initial_decision is not None
+        try:
+            self.env.validate_initial_participation(
+                accepted=prior.accepted, participation=self._initial_decision.participation, predecessor=prior.observation
+            )
+        except Exception:
+            if self.env.world_phase == "quarantined":
+                self._failed_step, self._activation = True, None
+            raise
+        self._check_owned_state()
+        return prior
+
+    def _validate_owned_reading(self) -> _PopulationReading:
+        prior = self._check_owned_state()
+        assert self._initial_decision is not None
+        try:
+            self.env.validate_initial_participation_reading(
+                accepted=prior.accepted, participation=self._initial_decision.participation, predecessor=prior.observation
+            )
+        except Exception:
+            if self.env.world_phase == "quarantined":
+                self._failed_step, self._activation = True, None
+            raise
+        self._check_owned_state()
+        return prior
+
+    def _begin_selection(self) -> _SelectionFrame:
+        self._require_operation_idle()
+        if self._failed_step or self._pending_batch_commit is not None or self._vector_steps or self._owned_reset_pending:
+            raise RuntimeError("Pending or failed population work cannot select actions")
+        if self._accepted is not None or self._initial_decision is not None or self._reset_record is not None:
+            self._check_owned_state()
+        frame = _SelectionFrame(
+            self._accepted,
+            self._reset_record,
+            self._initial_decision,
+            self._prior_reading,
+            self._checkpoint_revision,
+            self.current_obs.detach().clone(),
+            self.episode_completed.detach().clone(),
+            self.episode_step_counts.detach().clone(),
+            self.env.world_phase,
+        )
+        self._selection_frame = frame
+        try:
+            self._revalidate_selection(frame)
+            frame = replace(frame, revision=frame.revision + 1)
+            self._checkpoint_revision = frame.revision
+            self._selection_frame = frame
+            return frame
+        except Exception:
+            if self._selection_frame is frame:
+                self._selection_frame = None
+            raise
+
+    def _selection_changed(self, frame: _SelectionFrame) -> bool:
+        return (
+            self._selection_frame is not frame
+            or self._checkpoint_revision != frame.revision
+            or self._accepted is not frame.accepted
+            or self._reset_record is not frame.reset
+            or self._initial_decision is not frame.decision
+            or self._prior_reading is not frame.prior
+            or self._owned_reset_pending
+            or self._failed_step
+            or self.env.world_phase != frame.env_phase
+            or not self._same_reading(self.current_obs, frame.observation)
+            or not self._same_reading(self.episode_completed, frame.completed)
+            or not self._same_reading(self.episode_step_counts, frame.counts)
+        )
+
+    def _revalidate_selection(self, frame: _SelectionFrame) -> None:
+        if not self._selection_changed(frame) and frame.decision is not None:
+            self._validate_owned_reading()
+        if self._selection_changed(frame):
+            error = ValueError("Selection callback changed retained population custody")
+            self._quarantine_participation(error)
+            raise error
+
+    def _check_selection_exception(self, frame: _SelectionFrame, error: Exception) -> None:
+        try:
+            self._revalidate_selection(frame)
+        except Exception as invalid:
+            error.add_note(f"Selection failure could not certify retained owner state: {invalid!r}")
+            if not self._failed_step:
+                self._quarantine_participation(error)
+
+    def _prepare_initial_participation(self, work: _InitialReset) -> None:
+        if self._initial_reset is not work or self._checkpoint_revision != work.revision:
+            raise RuntimeError("Stale private reset preparation")
+        work.intent = self._population_issuer.issue(
+            kind="initial_participation_intent",
+            payload=dict(
+                accepted=work.record.accepted,
+                world_ids=work.record.accepted.world_ids,
+                retired_world_ids=work.retired_world_ids,
+                population_revision=work.revision,
+            ),
+        )
+        work.prepared = self.env.prepare_initial_participation(accepted=work.record.accepted, intent=work.intent)
+        observation, masks = work.prepared.observation, work.prepared.action_masks
+        if (
+            not self._same_reading(observation, work.before.observation)
+            or not self._parent_reading_matches(work.before)
+            or masks.layout != torch.strided
+            or masks.shape != (self.num_agents, self.action_dim)
+            or masks.dtype != torch.bool
+            or masks.device != self.device
+            or work.prepared.retired_world_ids != work.retired_world_ids
+        ):
+            raise ValueError("Prepared initial participation changed reset readings or selected geometry")
+        retired = torch.tensor(
+            [world in work.retired_world_ids for world in work.record.accepted.world_ids], dtype=torch.bool, device=self.device
+        )
+        if bool(masks[retired].any()) or bool((~retired & ~masks.any(dim=1)).any()):
+            raise ValueError("Prepared masks disagree with the initial participation decision")
+        work.observation, work.completed = observation, retired.clone()
+        work.decision = _InitialDecision(work.record.accepted, work.record, work.retired_world_ids, retired.clone(), None)
+        work.candidate = _PopulationReading(
+            work.record.accepted,
+            self.total_steps,
+            observation.detach().clone(),
+            retired.clone(),
+            work.before.env_counts.clone(),
+            retired.clone(),
+            work.before.counts.clone(),
+            masks.detach().clone(),
+        )
+        work.ready = self._population_issuer.issue(
+            kind="initial_participation_ready",
+            payload=dict(accepted=work.record.accepted, intent=work.intent, prepared=work.prepared, population_revision=work.revision),
+        )
+
+    def _publish_initial_participation(self, work: _InitialReset) -> None:
+        decision, candidate = work.decision, work.candidate
+        if (
+            self._initial_reset is not work
+            or decision is None
+            or candidate is None
+            or self._checkpoint_revision != work.revision
+            or not self._parent_reading_matches(work.before)
+            or not self._same_reading(self.env.dones, work.before.env_dones)
+            or not self._same_reading(self.env.step_counts, work.before.env_counts)
+            or self._vector_steps
+            or self._completed_outcomes
+            or self._episode_participants
+            or any(value is not None for value in self.episode_completions)
+            or bool(self._episode_entropy_present.any())
+            or any(episode["observations"] for episode in self.current_episodes)
+        ):
+            raise ValueError("Population reset changed before initial participation publication")
+        result = self.env.commit_initial_participation(prepared=work.prepared, population_ready=work.ready)
+        # Assignment-only paired suffix: no clone, callback, receipt, validation or allocation.
+        decision.participation = result
+        self.current_obs = work.observation
+        self.episode_completed = work.completed
+        self._initial_decision = decision
+        self._prior_reading = candidate
+        self._checkpoint_revision = work.next_revision
+        self._initial_reset = None
+        self._reset_stage = "finalizing"
+
+    def reset(self, *, reservation: Any, retired_world_ids: tuple[str, ...]) -> tuple[Any, Any]:
         """Reset all environments and state."""
+        from townlet.environment.vectorized_env import WorldReceiptIssuer
+
+        self._require_operation_idle()
+        if self._step_active or self._failed_step or self._preparing_checkpoint is not None or self._pending_batch_commit is not None:
+            raise RuntimeError("A running or failed population attempt requires healthy boundary recovery")
+        if self._vector_steps:
+            raise RuntimeError("Resolve the pending vector step before reset")
         pending = (self.episode_step_counts > 0) & ~self.episode_completed
         if bool(pending.any()):
             raise RuntimeError("Complete pending lanes with an explicit stop reason before reset")
-        self.current_obs = self.env.reset()
-        self.episode_step_counts.zero_()
-        self.episode_completed.zero_()
-        self.episode_completions = [None for _ in range(self.num_agents)]
+        binding = self._owned_episode
+        if binding is None or (reservation.batch_episode, reservation.world_ids, reservation.world_episode_seqs) != (
+            binding[0],
+            binding[2],
+            binding[3],
+        ):
+            raise ValueError("Reset reservation must match the explicitly begun population episode")
+        if (
+            type(retired_world_ids) is not tuple
+            or any(type(world) is not str or not world for world in retired_world_ids)
+            or len(set(retired_world_ids)) != len(retired_world_ids)
+            or tuple(world for world in binding[2] if world in retired_world_ids) != retired_world_ids
+        ):
+            raise ValueError("Retired world IDs must be an exact ordered unique subset of the bound roster")
+        if (
+            self._reset_record is not None
+            and self._reset_record.accepted is self._accepted
+            and (self._accepted.batch_episode, self._accepted.world_ids, self._accepted.world_episode_seqs)
+            == (binding[0], binding[2], binding[3])
+        ):
+            self._validate_owned_reading()
+            if self._initial_decision is None or retired_world_ids != self._initial_decision.retired_world_ids:
+                raise ValueError("An accepted reset cannot change its sealed initial decision")
+        previous_stage = self._reset_stage
+        self._reset_stage, self._step_active = "preparing", True
+        record = None
+        try:
+            record = self.env.reset(reservation=reservation)
+            self._reset_record = record
+            if record.accepted is self._accepted:
+                if previous_stage != "completed" or self._activation is None:
+                    raise RuntimeError("Accepted reset has no completed population preparation")
+                self._reset_stage = "completed"
+                return record, self._activation
+            observation = record.observation
+            if (
+                observation.layout != torch.strided
+                or observation.shape != self.current_obs.shape
+                or observation.dtype != torch.float32
+                or observation.device != self.device
+                or not bool(torch.isfinite(observation).all())
+            ):
+                raise ValueError("Reset observation disagrees with the selected population geometry")
+            if self._population_issuer is None:
+                self._population_issuer = WorldReceiptIssuer(owner=self)
+            self.current_obs = observation.detach().clone()
+            self._empty_evidence, self._vector_steps, self._vector_stage = None, {}, None
+            self._episode_participants = set()
+            self._checkpoint_revision += 1
+            self.episode_step_counts.zero_()
+            self.episode_completed.zero_()
+            self.episode_completions = [None for _ in range(self.num_agents)]
+            self._owned_reset_pending = False
+            self._completed_outcomes = ()
+            self._episode_reward_rows = torch.empty((binding[1], self.num_agents, 4), dtype=torch.float64, device=self.device)
+            self._episode_entropies.zero_()
+            self._episode_entropy_present.zero_()
+            if self.is_recurrent:
+                recurrent_network = cast(QNetwork, self.q_network)
+                self.rollout_hidden = recurrent_network.initial_hidden(self.num_agents, self.device)
+                self.current_episodes = [self._new_episode_container() for _ in range(self.num_agents)]
+            for agent_idx in range(self.num_agents):
+                self.runtime_registry.record_survival_time(agent_idx=agent_idx, steps=0)
+            self._publish_exploration_metrics()
+            self._sync_curriculum_metrics()
+            before = self._copy_reading(accepted=record.accepted, observation=self.current_obs, action_masks=None)
+            work = _InitialReset(
+                record,
+                retired_world_ids,
+                self._checkpoint_revision,
+                before,
+                None,
+                None,
+                None,
+                None,
+                None,
+                self.current_obs,
+                self.episode_completed,
+                self._checkpoint_revision + 1,
+            )
+            self._initial_reset = work
+            self._prepare_initial_participation(work)
+            self._publish_initial_participation(work)
+            activation = self._population_issuer.issue(kind="activation", payload={"accepted": record.accepted})
+            if (
+                work.candidate is None
+                or self._prior_reading is not work.candidate
+                or self._initial_decision is not work.decision
+                or self._reset_record is not record
+                or self._checkpoint_revision != work.next_revision
+                or self._failed_step
+                or self._initial_reset is not None
+                or self._reset_stage != "finalizing"
+                or not self._step_active
+                or not self._parent_reading_matches(work.candidate)
+            ):
+                raise ValueError("Activation finalization changed the paired population publication")
+            assert work.decision is not None
+            self.env.validate_initial_participation_reading(
+                accepted=record.accepted, participation=work.decision.participation, predecessor=work.candidate.observation
+            )
+            if (
+                work.candidate is None
+                or work.decision is None
+                or self._prior_reading is not work.candidate
+                or self._initial_decision is not work.decision
+                or self._reset_record is not record
+                or self._checkpoint_revision != work.next_revision
+                or self._failed_step
+                or self._initial_reset is not None
+                or self._reset_stage != "finalizing"
+                or not self._step_active
+                or not self._parent_reading_matches(work.candidate)
+            ):
+                raise ValueError("Final activation reading changed retained population publication")
+            self._accepted, self._activation = record.accepted, activation
+            self._reset_stage = "completed"
+            return record, activation
+        except Exception as error:
+            self._reset_stage, self._failed_step, self._activation = "failed", True, None
+            if record is not None:
+                try:
+                    self.env.abandon_episode(accepted=record.accepted, reason="runtime_failure")
+                except Exception as quarantine_error:
+                    error.add_note(f"Reset quarantine failed: {quarantine_error!r}")
+            raise
+        finally:
+            self._initial_reset = None
+            self._step_active = False
 
-        # Re-seed population-owned rollout memory and empty episode containers.
-        if self.is_recurrent:
-            recurrent_network = cast(RecurrentTokenQNetwork, self.q_network)
-            self.rollout_hidden = recurrent_network.initial_hidden(self.num_agents, self.device)
+    def prepare_empty_episode_evidence(self, *, accepted: Any) -> Any:
+        """Attest actual zero participation without completing or clearing any work."""
+        self._require_operation_idle()
+        self._check_owned_state()
+        self.env.validate_accepted_episode(accepted=accepted)
+        if self._pending_batch_commit is not None:
+            raise RuntimeError("Resolve the pending batch commitment before another transition")
+        if accepted is None or accepted is not self._accepted or self._population_issuer is None:
+            raise ValueError("Empty evidence requires this population's actual activated acceptance")
+        if self._step_active or self._failed_step or self._preparing_checkpoint is not None or self._vector_steps:
+            raise RuntimeError("Running, failed or pending population work cannot attest an empty episode")
+        if self._owned_reset_pending or bool((self.episode_step_counts != 0).any()) or bool((self.env.step_counts != 0).any()):
+            raise RuntimeError("A participating or unprepared episode is not empty")
+        if self._completed_outcomes or any(episode["observations"] for episode in self.current_episodes):
+            raise RuntimeError("Owned outcomes or collected transitions prevent empty evidence")
+        if self._vector_step_progress is not None and self._vector_step_progress["accepted_identity"] == self._accepted_identity(accepted):
+            raise RuntimeError("An actual vector attempt is distinct from a zero-step empty episode")
+        if self._empty_evidence is None:
+            self._empty_evidence = self._population_issuer.issue(
+                kind="empty_episode", payload={"accepted": accepted, "participated_world_ids": (), "events": ()}
+            )
+        return self._empty_evidence
 
-            self.current_episodes = [self._new_episode_container() for _ in range(self.num_agents)]
-        for agent_idx in range(self.num_agents):
-            self.runtime_registry.record_survival_time(agent_idx=agent_idx, steps=0)
+    @property
+    def vector_step_progress(self) -> dict[str, Any] | None:
+        """Owned portable evidence; this reading never authenticates an execution."""
+        return copy.deepcopy(self._vector_step_progress)
 
-        # Sync telemetry + exploration metrics (initial epsilon / stage)
-        self.sync_exploration_metrics()
-        self._sync_curriculum_metrics()
+    @staticmethod
+    def _accepted_identity(accepted: Any) -> dict[str, Any]:
+        return dict(
+            batch_episode=accepted.batch_episode, world_ids=list(accepted.world_ids), world_episode_seqs=list(accepted.world_episode_seqs)
+        )
+
+    def _step_record(
+        self, *, accepted: Any, world_ids: tuple[str, ...], predecessor: torch.Tensor, actions: torch.Tensor, active_on_entry: torch.Tensor
+    ) -> _VectorStep:
+        if (
+            self._preparing_checkpoint is not None
+            or self._selection_frame is not None
+            or self._initial_reset is not None
+            or self._failed_step
+            or self._owned_reset_pending
+            or accepted is not self._accepted
+            or accepted is None
+        ):
+            raise RuntimeError("Step requires this population's healthy accepted reset")
+        self.env.validate_accepted_episode(accepted=accepted)
+        self._validate_owned_training()
+        if self._pending_batch_commit is not None:
+            raise RuntimeError("Resolve the pending batch commitment before another transition")
+        if (
+            type(self.total_steps) is not int
+            or self._clock_ledger_restore_unavailable
+            or self._clock_ledger.vector_ticks != self.total_steps
+        ):
+            raise ValueError("Next step requires the authoritative complete parent vector position")
+        if type(world_ids) is not tuple or world_ids != accepted.world_ids:
+            raise ValueError("Step world order must equal the actual accepted binding")
+        for value, shape, dtype in (
+            (predecessor, (self.num_agents, self._obs_dim), torch.float32),
+            (actions, (self.num_agents,), torch.int64),
+            (active_on_entry, (self.num_agents,), torch.bool),
+        ):
+            if (
+                not isinstance(value, torch.Tensor)
+                or value.layout != torch.strided
+                or value.shape != shape
+                or value.dtype != dtype
+                or value.device != self.device
+            ):
+                raise ValueError("Step tensors require exact selected geometry, dtype and device")
+        if not bool(torch.isfinite(predecessor).all()) or not torch.equal(predecessor, self.current_obs):
+            raise ValueError("Step predecessor must equal the population's previous returned observation")
+        if not bool(((actions >= 0) & (actions < self.action_dim)).all()):
+            raise ValueError("Step actions are outside the selected action vocabulary")
+        if not torch.equal(active_on_entry, ~self.env.dones) or bool((active_on_entry & self.episode_completed).any()):
+            raise ValueError("Step activity disagrees with actual ENV/population entry state")
+        return _VectorStep(
+            self.total_steps + 1,
+            accepted,
+            world_ids,
+            predecessor.detach().clone(),
+            actions.detach().clone(),
+            active_on_entry.detach().clone(),
+        )
+
+    @staticmethod
+    def _same_step(left: _VectorStep, right: _VectorStep) -> bool:
+        return (
+            left.vector_tick == right.vector_tick
+            and left.accepted is right.accepted
+            and left.world_ids == right.world_ids
+            and all(
+                torch.equal(a, b)
+                for a, b in (
+                    (left.predecessor, right.predecessor),
+                    (left.actions, right.actions),
+                    (left.active_on_entry, right.active_on_entry),
+                )
+            )
+        )
+
+    def prepare_vector_step(
+        self, *, accepted: Any, world_ids: tuple[str, ...], predecessor: torch.Tensor, actions: torch.Tensor, active_on_entry: torch.Tensor
+    ) -> PreparedVectorStep:
+        """Own a pure candidate; equal pending preparation retains its issued identity."""
+        self._require_operation_idle()
+        inspection = object()
+        self._step_inspection = inspection
+        try:
+            return self._prepare_vector_step(
+                accepted=accepted, world_ids=world_ids, predecessor=predecessor, actions=actions, active_on_entry=active_on_entry
+            )
+        finally:
+            if self._step_inspection is inspection:
+                self._step_inspection = None
+
+    def _prepare_vector_step(
+        self, *, accepted: Any, world_ids: tuple[str, ...], predecessor: torch.Tensor, actions: torch.Tensor, active_on_entry: torch.Tensor
+    ) -> PreparedVectorStep:
+        record = self._step_record(
+            accepted=accepted, world_ids=world_ids, predecessor=predecessor, actions=actions, active_on_entry=active_on_entry
+        )
+        if self._vector_steps:
+            handle, pending = next(iter(self._vector_steps.items()))
+            if self._vector_stage != "prepared" or not self._same_step(pending, record):
+                raise ValueError("Pending step cannot be replaced or executed twice")
+            return handle
+        handle = PreparedVectorStep()
+        self._vector_steps = {handle: record}
+        self._vector_stage = "prepared"
+        return handle
+
+    def claim_vector_step(
+        self,
+        *,
+        prepared: PreparedVectorStep,
+        accepted: Any,
+        world_ids: tuple[str, ...],
+        predecessor: torch.Tensor,
+        actions: torch.Tensor,
+        active_on_entry: torch.Tensor,
+    ) -> int:
+        """Authenticate exactly one prephysics execution of an issued candidate."""
+        if self._step_inspection is not None:
+            raise RuntimeError("Reentrant population step inspection")
+        inspection = object()
+        self._step_inspection = inspection
+        try:
+            return self._claim_vector_step(
+                prepared=prepared,
+                accepted=accepted,
+                world_ids=world_ids,
+                predecessor=predecessor,
+                actions=actions,
+                active_on_entry=active_on_entry,
+            )
+        finally:
+            if self._step_inspection is inspection:
+                self._step_inspection = None
+
+    def _claim_vector_step(
+        self,
+        *,
+        prepared: PreparedVectorStep,
+        accepted: Any,
+        world_ids: tuple[str, ...],
+        predecessor: torch.Tensor,
+        actions: torch.Tensor,
+        active_on_entry: torch.Tensor,
+    ) -> int:
+        if type(prepared) is not PreparedVectorStep or prepared not in self._vector_steps or self._vector_stage != "prepared":
+            raise ValueError("Foreign, consumed or already executing vector step")
+        candidate = self._step_record(
+            accepted=accepted, world_ids=world_ids, predecessor=predecessor, actions=actions, active_on_entry=active_on_entry
+        )
+        record = self._vector_steps[prepared]
+        if not self._same_step(record, candidate):
+            raise ValueError("Claim changed the owned vector step")
+        participants = self._episode_participants | set(torch.nonzero(record.active_on_entry, as_tuple=False).flatten().tolist())
+        self._episode_participants = participants
+        self._vector_stage = "executing"
+        return record.vector_tick
 
     # ------------------------------------------------------------------ #
     # Episode lifecycle helpers
     # ------------------------------------------------------------------ #
-    def _new_episode_container(self) -> EpisodeContainer:
-        """Create a fresh container for accumulating episode data.
+    @property
+    def clock_ledger(self) -> ClockLedger:
+        """Owned runtime clocks; historical checkpoints do not invent missing units."""
+        if self._clock_ledger_restore_unavailable:
+            raise RuntimeError("The loaded historical checkpoint has no complete clock ledger; native ledger restore is not available")
+        return self._clock_ledger
 
-        CRIT-07: Now uses single 'rewards' key for DAC-composed totals,
-        plus component keys for provenance tracking.
+    @property
+    def completed_outcomes(self) -> tuple[LaneOutcome, ...]:
+        """Independent owned readings of this explicitly begun episode's events."""
+        # LaneOutcome construction clones its embedded DTO tensors. Each sink
+        # receives its own readings and cannot mutate POP's canonical authority.
+        return tuple(replace(event) for event in self._completed_outcomes)
+
+    def bind_episode_worlds(self, *, world_ids: Sequence[str], world_episode_seqs: Sequence[int]) -> None:
+        """Own actual caller identities, never infer them from row, batch or tick."""
+        self._require_operation_idle()
+        if self._failed_step or self._vector_steps:
+            raise RuntimeError("Failed or pending population work cannot change world binding")
+        if self._preparing_checkpoint is not None or self._step_active or self._pending_batch_commit is not None:
+            raise RuntimeError("Reentrant population binding")
+        ids, sequences = tuple(world_ids), tuple(world_episode_seqs)
+        if len(ids) != self.num_agents or len(sequences) != self.num_agents:
+            raise ValueError("World identity binding must contain exactly one entry per lane")
+        if any(not isinstance(world, str) or not world.strip() for world in ids) or len(set(ids)) != len(ids):
+            raise ValueError("World IDs must be unique concrete nonempty strings")
+        if any(type(sequence) is not int or sequence < 0 for sequence in sequences):
+            raise ValueError("World episode sequences must be explicit nonnegative integers")
+        if self._owned_reset_pending or bool(((self.episode_step_counts > 0) & ~self.episode_completed).any()):
+            raise RuntimeError("Complete the current episode before binding another episode")
+        self._next_world_binding = ids, sequences
+        self._checkpoint_revision += 1
+
+    def begin_batch_episode(self, index: int, planned_horizon: int) -> None:
+        """Pin fresh caller binding before the next population reset and rollout."""
+        self._require_operation_idle()
+        if self._failed_step or self._vector_steps:
+            raise RuntimeError("Failed or pending population work cannot begin an episode")
+        if self._preparing_checkpoint is not None or self._step_active or self._pending_batch_commit is not None:
+            raise RuntimeError("Reentrant population episode entry")
+        if type(index) is not int or index < 0 or type(planned_horizon) is not int or planned_horizon < 1:
+            raise ValueError("Batch index/horizon must be nonnegative/positive integers")
+        if self._next_world_binding is None:
+            raise RuntimeError("Bind concrete world IDs and episode sequences before beginning each owned episode")
+        if self._owned_reset_pending or bool(((self.episode_step_counts > 0) & ~self.episode_completed).any()):
+            raise RuntimeError("Complete the current episode before beginning another episode")
+        if index < self._spent_batch_floor or index in self._begun_batch_ids:
+            raise ValueError("A batch episode identity cannot be reused")
+        ids, sequences = self._next_world_binding
+        self._owned_episode = index, planned_horizon, ids, sequences
+        self._next_world_binding = None
+        self._owned_reset_pending = True
+        self._begun_batch_ids.add(index)
+        self._checkpoint_revision += 1
+
+    @staticmethod
+    def _outcome_fingerprint(event: LaneOutcome) -> str:
+        completion = event.outcome
+        scalars = (
+            event.batch_episode,
+            event.planned_horizon,
+            event.world_id,
+            event.world_episode_seq,
+            event.reward_total,
+            event.reward_extrinsic,
+            event.reward_intrinsic,
+            event.reward_shaping,
+            event.reward_composition,
+            event.policy_entropy,
+            completion.agent_idx,
+            completion.reason,
+            completion.survival_time,
+        )
+        digest = hashlib.sha256(repr(scalars).encode("utf-8"))
+        for reading in (completion.final_observation, completion.final_meters):
+            digest.update(str((reading.dtype, tuple(reading.shape))).encode("utf-8"))
+            digest.update(reading.detach().cpu().contiguous().numpy().tobytes())
+        return digest.hexdigest()
+
+    @property
+    def batch_commit_progress(self) -> dict[str, Any] | None:
+        """Owned completion custody, including an unresolved possibly mutating child call."""
+        return copy.deepcopy(self._batch_commit_progress)
+
+    def _retain_participant_roster(self) -> None:
+        if self._owned_episode is None or self._accepted is None or self._owned_episode[0] != self._accepted.batch_episode:
+            return
+        participants = tuple(torch.nonzero(self.episode_step_counts > 0, as_tuple=False).flatten().tolist())
+        if (
+            participants
+            and set(participants) == self._episode_participants
+            and all(bool(self.episode_completed[lane]) for lane in participants)
+            and all(bool(self.env.dones[lane]) for lane in range(self.num_agents) if lane not in participants)
+        ):
+            self._batch_participants[self._owned_episode[0]] = participants
+
+    def _validate_episode_outcome_request(
+        self, outcomes: Sequence[LaneOutcome]
+    ) -> tuple[dict[tuple[int, int], str], tuple[tuple[tuple[int, int], bytes], ...]]:
+        self._require_operation_idle()
+        if (
+            self._step_active
+            or self._failed_step
+            or self._preparing_checkpoint is not None
+            or self._batch_commit_active
+            or self._vector_steps
+        ):
+            raise RuntimeError("Cannot commit outcomes during running, pending or failed population work")
+        incoming = tuple(outcomes)
+        prepared: dict[tuple[int, int], str] = {}
+        request_values: list[tuple[tuple[int, int], bytes]] = []
+        for event in incoming:
+            if not isinstance(event, LaneOutcome):
+                raise ValueError("Only owned LaneOutcome events may be committed")
+            identity = event.batch_episode, event.outcome.agent_idx
+            fingerprint = self._outcome_fingerprint(event)
+            expected = self._published_outcome_fingerprints.get(identity)
+            if expected is None or fingerprint != expected or (identity in prepared and prepared[identity] != fingerprint):
+                raise ValueError("Outcome was not published or its owned content changed")
+            canonical = freeze_lane_outcome(event).payload
+            if canonical != freeze_lane_outcome(self._published_events[identity]).payload:
+                raise ValueError("Outcome canonical content differs from its actual publication")
+            request_values.append((identity, canonical))
+            prepared[identity] = fingerprint
+        request = tuple(request_values)
+        if self._pending_batch_commit is not None and request != self._pending_batch_commit["request"]:
+            raise RuntimeError("Resolve the retained batch commitment before unrelated parent work")
+        return prepared, request
+
+    def validate_episode_outcomes(self, outcomes: Sequence[LaneOutcome]) -> None:
+        """Preflight the current full boundary without claiming or publishing it."""
+        incoming = tuple(outcomes)
+        prepared, _ = self._validate_episode_outcome_request(incoming)
+        accepted = self._accepted
+        if accepted is None or self._owned_reset_pending:
+            raise ValueError("Population completion requires its actual accepted batch")
+        batch = accepted.batch_episode
+        participants = self._batch_participants.get(batch, ())
+        if not participants or len(incoming) != len(participants) or prepared.keys() != {(batch, lane) for lane in participants}:
+            raise ValueError("Population completion requires the full current participant roster")
+        if self._clock_ledger_restore_unavailable or self._clock_ledger.vector_ticks != self.total_steps:
+            raise ValueError("Population completion requires the authoritative current clock ledger")
+
+        if self._pending_batch_commit is None and batch not in self._committed_batches:
+            last = self._parent_cadence["last_committed"]
+            if last is not None and (batch <= last["batch_episode"] or self.exploration.epsilon != last["epsilon_after"]):
+                raise ValueError("Population completion disagrees with the last acknowledged epsilon cadence")
+            self._clock_ledger.advance(completed_batch_episodes=1)
+
+    def commit_episode_outcomes(self, outcomes: Sequence[LaneOutcome]) -> None:
+        """Publish learning once, then acknowledge the authenticated runtime cadence on equal retry."""
+        prepared, request = self._validate_episode_outcome_request(outcomes)
+        batches = {identity[0] for identity in prepared}
+        self._committed_outcomes.update(prepared)
+        self._retain_participant_roster()
+        ordered_batches = sorted(batches)
+        if self._pending_batch_commit is not None:
+            pending_batch = self._pending_batch_commit["batch"]
+            ordered_batches.sort(key=lambda batch: batch != pending_batch)
+        for batch in ordered_batches:
+            pending = self._pending_batch_commit
+            if pending is None:
+                participants = self._batch_participants.get(batch)
+                if (
+                    batch in self._committed_batches
+                    or not participants
+                    or not all((batch, lane) in self._committed_outcomes for lane in participants)
+                ):
+                    continue
+                events = tuple(self._published_events[(batch, lane)] for lane in participants)
+                content = tuple((item.payload.hex(), item.fingerprint) for item in map(freeze_lane_outcome, events))
+                ledger = self._clock_ledger.advance(completed_batch_episodes=1)
+                committed = self._committed_batches | {batch}
+                pending = dict(batch=batch, events=events, content=content, request=request, before=self.exploration.epsilon, ledger=ledger)
+                # The learning marker survives either side of the child mutation. Its distinct
+                # pending receipt keeps the committed key eligible for acknowledgement on retry.
+                self._pending_batch_commit = pending
+                self._clock_ledger, self._committed_batches = ledger, committed
+                self._anneal_beta()
+                self._checkpoint_revision += 1
+            self._batch_commit_progress = dict(batch_episode=batch, status="pending", last_reached_stage="runtime_in_progress")
+            self._batch_commit_active = True
+            try:
+                self.exploration.commit_batch_episode(batch_episode=batch, outcomes=pending["events"])
+                cadence = dict(
+                    schema="parent-global-epsilon-cadence-v1",
+                    last_committed=dict(
+                        batch_episode=batch,
+                        completion_content=pending["content"],
+                        epsilon_before=pending["before"],
+                        epsilon_after=self.exploration.epsilon,
+                    ),
+                )
+                completed = dict(batch_episode=batch, status="completed", last_reached_stage="completed")
+                self._parent_cadence, self._batch_commit_progress = cadence, completed
+                self._pending_batch_commit = None
+                self._forget_batches_before(batch)
+            finally:
+                self._batch_commit_active = False
+
+    def _forget_batches_before(self, batch: int) -> None:
+        """Bound publication receipts to the latest committed batch and anything newer.
+
+        Equal-retry acknowledgement only ever concerns the latest committed batch, and an
+        older identity is refused outright, so nothing here grows with episodes run.
         """
+        self._spent_batch_floor = max(self._spent_batch_floor, batch)
+        self._begun_batch_ids = {index for index in self._begun_batch_ids if index >= batch}
+        self._committed_batches = {index for index in self._committed_batches if index >= batch}
+        self._batch_participants = {index: lanes for index, lanes in self._batch_participants.items() if index >= batch}
+        for receipts in (self._published_outcome_fingerprints, self._published_events, self._committed_outcomes):
+            for identity in [identity for identity in receipts if identity[0] < batch]:
+                del receipts[identity]
+
+    def validate_committed_batch(self, *, batch_episode: int, outcomes: tuple[Any, ...]) -> None:
+        content = tuple((item.payload.hex(), item.fingerprint) for item in map(freeze_lane_outcome, outcomes))
+        pending = self._pending_batch_commit
+        if (
+            not self._batch_commit_active
+            or pending is None
+            or batch_episode not in self._committed_batches
+            or self._clock_ledger is not pending["ledger"]
+            or (pending["batch"], pending["content"]) != (batch_episode, content)
+        ):
+            raise ValueError("Global epsilon requires this population's retained complete batch")
+
+    def validate_parent_cadence(self, *, cadence: Any, mode: str, accepted: Any, parent_restore: Any) -> None:
+        if self._preparing_checkpoint is not None:
+            expected, expected_mode, expected_parent = self._preparing_checkpoint
+            if mode != expected_mode or parent_restore is not expected_parent or not self._same_replay_state(cadence, expected):
+                raise ValueError("Prepared parent and runtime cadence disagree")
+        elif not self._same_replay_state(cadence, self._parent_cadence):
+            raise ValueError("Runtime cadence does not match actual parent commitment")
+        if accepted is not None:
+            self.env.validate_accepted_episode(accepted=accepted)
+            if accepted is not self._accepted:
+                raise ValueError("Cadence accepted identity differs from this parent")
+
+    def _new_episode_container(self) -> EpisodeContainer:
+        """Accumulate real transition rows until the recurrent episode closes."""
         return {
             "observations": [],
             "actions": [],
-            "rewards": [],  # CRIT-07: Single rewards field for DAC-composed totals
-            "rewards_extrinsic": [],  # DAC extrinsic component
-            "rewards_intrinsic": [],  # DAC intrinsic component (after modifiers)
-            "rewards_shaping": [],  # DAC shaping component
+            "rewards": [],  # Delivered reward
             "dones": [],
             "next_observations": [],  # WS-1(c): successor for the window-boundary bootstrap
+            "next_action_masks": [],
+            "legality_recorded": [],
         }
 
     # ------------------------------------------------------------------ #
@@ -378,26 +1698,14 @@ class VectorizedPopulation(PopulationManager):
                 - "extrinsic": Extrinsic (environment) rewards
                 - "intrinsic": Intrinsic (exploration) rewards after modifiers
                 - "shaping": Shaping bonus rewards
+                - "composition": What normalize and clip changed
                 - "intrinsic_raw": (optional) Intrinsic before modifiers
             intrinsic_weight: Effective intrinsic weight after modifiers
         """
         if self.tb_logger is None:
             return
 
-        step = self.total_steps
-
-        # Log mean values across all agents
-        self.tb_logger.log_custom_metric("Rewards/Extrinsic_Mean", components["extrinsic"].mean().item(), step)
-        self.tb_logger.log_custom_metric("Rewards/Intrinsic_Mean", components["intrinsic"].mean().item(), step)
-        self.tb_logger.log_custom_metric("Rewards/Shaping_Mean", components["shaping"].mean().item(), step)
-
-        # Log intrinsic_raw if available (before modifiers)
-        if "intrinsic_raw" in components:
-            self.tb_logger.log_custom_metric("Rewards/Intrinsic_Raw_Mean", components["intrinsic_raw"].mean().item(), step)
-
-        # Log effective intrinsic weight
-        if intrinsic_weight is not None:
-            self.tb_logger.log_custom_metric("Rewards/Intrinsic_Weight_Mean", intrinsic_weight.mean().item(), step)
+        self.tb_logger.log_reward_component_means(step=self.total_steps, components=components, intrinsic_weight=intrinsic_weight)
 
     # ------------------------------------------------------------------ #
     # Network building helper (POP-001 DRY)
@@ -412,7 +1720,7 @@ class VectorizedPopulation(PopulationManager):
         """Build network from brain_config (DRY helper for q_network and target_network).
 
         Args:
-            brain_config: Brain configuration specifying architecture
+            brain_config: Brain configuration specifying the three slots
             obs_dim: Observation dimension
             action_dim: Action dimension
             env: Environment carrying the compiled token schema
@@ -421,37 +1729,7 @@ class VectorizedPopulation(PopulationManager):
             Constructed network module (not yet moved to device)
 
         """
-        arch = brain_config.architecture
-        if arch.type == "feedforward":
-            assert arch.feedforward is not None, "feedforward config must be present"
-            return NetworkFactory.build_feedforward(
-                config=arch.feedforward,
-                obs_dim=obs_dim,
-                action_dim=action_dim,
-            )
-        elif arch.type == "recurrent":
-            assert arch.recurrent is not None, "recurrent config must be present"
-            return NetworkFactory.build_recurrent(
-                config=arch.recurrent,
-                action_dim=action_dim,
-                token_spec=env.token_spec,
-            )
-        elif arch.type == "dueling":
-            assert arch.dueling is not None, "dueling config must be present"
-            return NetworkFactory.build_dueling(
-                config=arch.dueling,
-                obs_dim=obs_dim,
-                action_dim=action_dim,
-            )
-        elif arch.type == "token_set":
-            assert arch.token_set is not None, "token_set config must be present"
-            return NetworkFactory.build_token_set(
-                config=arch.token_set,
-                action_dim=action_dim,
-                token_spec=env.token_spec,
-            )
-        else:
-            raise ValueError(f"Unsupported architecture type: {arch.type}. Supported: feedforward, recurrent, dueling, token_set")
+        return NetworkFactory.build(brain_config, obs_dim=obs_dim, action_dim=action_dim, token_spec=env.token_spec)
 
     def _store_episode_and_reset(self, agent_idx: int) -> bool:
         """Store accumulated episode for agent and reset buffers."""
@@ -462,9 +1740,10 @@ class VectorizedPopulation(PopulationManager):
         if len(episode["observations"]) == 0:
             return False
 
+        self._bind_training()
         sequential_buffer = cast(SequentialReplayBuffer, self.replay_buffer)
 
-        # CRIT-07: Store episode with components for provenance tracking
+        # Store only the fields consumed by recurrent learning.
         episode_data = {
             "observations": torch.stack(episode["observations"]),
             "actions": torch.stack(episode["actions"]),
@@ -473,13 +1752,11 @@ class VectorizedPopulation(PopulationManager):
             "next_observations": torch.stack(episode["next_observations"]),
         }
 
-        # Add components if present
-        if len(episode["rewards_extrinsic"]) > 0:
-            episode_data["rewards_extrinsic"] = torch.stack(episode["rewards_extrinsic"])
-            episode_data["rewards_intrinsic"] = torch.stack(episode["rewards_intrinsic"])
-            episode_data["rewards_shaping"] = torch.stack(episode["rewards_shaping"])
-
-        sequential_buffer.store_episode(episode_data)
+        sequential_buffer.store_captured_episode(
+            episode_data,
+            next_action_masks=torch.stack(episode["next_action_masks"]),
+            legality_recorded=torch.stack(episode["legality_recorded"]),
+        )
 
         self.current_episodes[agent_idx] = self._new_episode_container()
         return True
@@ -497,72 +1774,72 @@ class VectorizedPopulation(PopulationManager):
         h[:, agent_idx, :] = 0.0
         c[:, agent_idx, :] = 0.0
 
-    def _unroll_recurrent(
-        self, network: RecurrentTokenQNetwork, observations: torch.Tensor
-    ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
-        """Evaluate a sampled sequence in one recurrent network call.
+    @torch.no_grad()
+    def _rollout_q(self, eligible: torch.Tensor) -> torch.Tensor:
+        if self.is_recurrent:
+            recurrent = cast(QNetwork, self.q_network)
+            assert self.rollout_hidden is not None
+            h, c = self.rollout_hidden
+            inactive_h, inactive_c = h[:, ~eligible].clone(), c[:, ~eligible].clone()
+            sequence, (next_h, next_c) = recurrent(self.current_obs.unsqueeze(1), (h, c))
+            next_h[:, ~eligible], next_c[:, ~eligible] = inactive_h, inactive_c
+            self.rollout_hidden = next_h, next_c
+            values = sequence[:, 0]
+        else:
+            values = self.q_network(self.current_obs)
+        self.last_selected_q_values = values
+        return cast(torch.Tensor, values)
 
-        Hidden state is LOCAL to this unroll: it starts at zeros for every sampled
-        sequence (DRQN zero-start, retained deliberately - the WS-1(b) defect was
-        the missing carry between timesteps, not the zero start). The rollout
-        memory in self.rollout_hidden is never touched.
+    @staticmethod
+    def _validate_selection(values: torch.Tensor, masks: torch.Tensor, eligible: torch.Tensor) -> None:
+        if eligible.dtype != torch.bool or eligible.shape != values.shape[:1] or eligible.device != values.device:
+            raise ValueError("Action eligibility must be bool[N] on the Q device")
+        if masks.dtype != torch.bool or masks.shape != values.shape or masks.device != values.device:
+            raise ValueError("Action masks must be bool[N,A] on the Q device")
+        if bool((eligible & ~masks.any(dim=1)).any()):
+            raise ValueError("eligible rows have no legal actions")
 
-        Args:
-            observations: [batch, seq_len, obs_dim]
-
-        Returns:
-            (q_values, final_hidden), where q_values is [batch, sequence, action]
-            and final_hidden is used for the boundary bootstrap.
-        """
-        batch_size = observations.shape[0]
-        hidden = network.initial_hidden(batch_size, observations.device)
-        return cast(tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor]], network(observations, hidden))
+    def _select_eligible(
+        self,
+        values: torch.Tensor,
+        state: BatchedAgentState,
+        masks: torch.Tensor,
+        eligible: torch.Tensor,
+    ) -> torch.Tensor:
+        self._validate_selection(values, masks, eligible)
+        actions = values.argmax(dim=1)
+        if bool(eligible.any()):
+            # Every world's noise is drawn at full width from its own identity and its own
+            # decision index (S1): which other lanes are live cannot move a row's draw.
+            draws = world_selection_draws(context=self.env.vfs_randomness.context, decision_indices=state.survival_times)
+            view = BatchedAgentState(
+                observations=state.observations[eligible],
+                actions=state.actions[eligible],
+                rewards=state.rewards[eligible],
+                dones=~eligible[eligible],
+                epsilons=state.epsilons[eligible],
+                intrinsic_rewards=state.intrinsic_rewards[eligible],
+                survival_times=state.survival_times[eligible],
+                device=state.device,
+            )
+            selected = self.exploration.select_actions(values[eligible], view, masks[eligible], draws=draws[eligible])
+            if selected.shape != actions[eligible].shape or selected.dtype != torch.int64 or selected.device != actions.device:
+                raise ValueError("Provider actions must be int64[eligible rows] on the Q device")
+            actions[eligible] = selected
+        return actions
 
     # ------------------------------------------------------------------ #
     # Telemetry synchronisation helpers
     # ------------------------------------------------------------------ #
     def _get_current_epsilon_value(self) -> float:
-        """Return epsilon for the closed production exploration vocabulary."""
-        if isinstance(self.exploration, AdaptiveIntrinsicExploration):
-            return float(self.exploration.rnd.epsilon)
-        if isinstance(self.exploration, (EpsilonGreedyExploration, RNDExploration)):
-            return float(self.exploration.epsilon)
-        raise TypeError(f"Unsupported exploration strategy: {type(self.exploration).__name__}.")
-
-    def _get_current_intrinsic_weight_value(self) -> float:
-        """Return the exact strategy-defined intrinsic reward weight."""
-        if isinstance(self.exploration, AdaptiveIntrinsicExploration):
-            return float(self.exploration.get_intrinsic_weight())
-        if isinstance(self.exploration, (EpsilonGreedyExploration, RNDExploration)):
-            return 0.0
-        raise TypeError(f"Unsupported exploration strategy: {type(self.exploration).__name__}.")
+        """Read the current runtime's independent global selector."""
+        return self.exploration.epsilon
 
     def _sync_curriculum_metrics(self) -> None:
-        """
-        Write curriculum metadata (stage) into the runtime registry.
-
-        Prefers the most recent curriculum decisions; falls back to tracker state
-        when decisions are unavailable (e.g. before the first population step).
-        """
-        if self.current_curriculum_decisions:
-            for idx, decision in enumerate(self.current_curriculum_decisions):
-                stage_value = self._difficulty_to_stage(float(decision.difficulty_level))
-                self.runtime_registry.set_curriculum_stage(agent_idx=idx, stage=stage_value)
-            return
-
-        tracker = getattr(self.curriculum, "tracker", None)
-        if tracker is None or not hasattr(tracker, "agent_stages"):
-            return
-
+        """Publish each lane's committed curriculum stage at reset and step."""
         for idx in range(self.num_agents):
-            stage_value = int(tracker.agent_stages[idx].item())
-            self.runtime_registry.set_curriculum_stage(agent_idx=idx, stage=stage_value)
-
-    @staticmethod
-    def _difficulty_to_stage(difficulty_level: float) -> int:
-        """Convert curriculum difficulty (0.0-1.0) to discrete stage (1-5)."""
-        stage = int(round(difficulty_level * 4.0)) + 1
-        return max(1, min(5, stage))
+            stage = self.curriculum.get_stage_info(idx)["current_stage"]
+            self.runtime_registry.set_curriculum_stage(agent_idx=idx, stage=stage)
 
     def sync_exploration_metrics(self) -> None:
         """
@@ -570,6 +1847,12 @@ class VectorizedPopulation(PopulationManager):
 
         Also refreshes current_epsilons to keep action selection in sync with telemetry.
         """
+        self._require_operation_idle()
+        if self._failed_step or self._pending_batch_commit is not None or self._vector_steps or self._owned_reset_pending:
+            raise RuntimeError("Reentrant population telemetry publication")
+        self._publish_exploration_metrics()
+
+    def _publish_exploration_metrics(self) -> None:
         epsilon_tensor = torch.full(
             (self.num_agents,),
             self._get_current_epsilon_value(),
@@ -578,11 +1861,19 @@ class VectorizedPopulation(PopulationManager):
         )
         self.current_epsilons = epsilon_tensor
 
-        intrinsic_weight = self._get_current_intrinsic_weight_value()
-
         for idx in range(self.num_agents):
             self.runtime_registry.set_epsilon(agent_idx=idx, epsilon=epsilon_tensor[idx])
-            self.runtime_registry.set_intrinsic_weight(agent_idx=idx, weight=intrinsic_weight)
+
+    def episode_reward_prefix(self, *, lane: int, steps: int) -> RewardRow:
+        """Read exactly the eligible prefix acknowledged by the episode consumer."""
+        if not 0 <= steps <= int(self.episode_step_counts[lane]):
+            raise ValueError("Episode reward prefix exceeds available eligible rows")
+        return self._accumulate_episode_rewards(lane, steps)
+
+    def _accumulate_episode_rewards(self, lane: int, steps: int) -> RewardRow:
+        rows = self._episode_reward_rows
+        assert rows is not None
+        return accumulate_rows(rows[:steps, lane].tolist())
 
     def _finalize_episode(self, agent_idx: int, reason: CompletionReason) -> EpisodeCompletion | None:
         """Close one nonempty lane once and retain its final owned readings."""
@@ -593,25 +1884,85 @@ class VectorizedPopulation(PopulationManager):
             return None
         if self.is_recurrent and not self._store_episode_and_reset(agent_idx):
             raise RuntimeError("A nonempty episode lost its recurrent transitions.")
+        if reason == "authored_terminal":
+            terminal, terminal_outcome = self.env.terminal_for_lane(agent_idx)
+        else:
+            terminal, terminal_outcome = None, None
         completion = EpisodeCompletion(
             agent_idx=agent_idx,
             reason=reason,
             survival_time=survival_time,
             final_observation=self.current_obs[agent_idx].detach().cpu().clone(),
             final_meters=self.env.meters[agent_idx].detach().cpu().clone(),
+            terminal=terminal,
+            terminal_outcome=terminal_outcome,
         )
+        envelope = None
+        if self._owned_episode is not None:
+            if not bool(self._episode_entropy_present[agent_idx]):
+                raise RuntimeError("A nonempty owned episode has no eligible policy entropy snapshot")
+            batch, horizon, worlds, sequences = self._owned_episode
+            total, extrinsic, intrinsic, shaping = self._accumulate_episode_rewards(agent_idx, survival_time)
+            envelope = LaneOutcome(
+                outcome=completion,
+                batch_episode=batch,
+                planned_horizon=horizon,
+                reward_total=total,
+                reward_extrinsic=extrinsic,
+                reward_intrinsic=intrinsic,
+                reward_shaping=shaping,
+                reward_composition=derive_composition(total, extrinsic, intrinsic, shaping),
+                policy_entropy=float(self._episode_entropies[agent_idx].item()),
+                world_id=worlds[agent_idx],
+                world_episode_seq=sequences[agent_idx],
+            )
         self.episode_completed[agent_idx] = True
         self.episode_completions[agent_idx] = completion
+        if envelope is not None:
+            # Pin authoritative content at publication, before any public read.
+            # Fingerprints survive accepted resets so delayed/partial commits
+            # retain authority without retaining every episode's tensor payloads.
+            identity = envelope.batch_episode, envelope.outcome.agent_idx
+            self._published_outcome_fingerprints[identity] = self._outcome_fingerprint(envelope)
+            self._published_events[identity] = replace(envelope)
+            self._completed_outcomes = (*self._completed_outcomes, envelope)
         self.runtime_registry.record_survival_time(agent_idx=agent_idx, steps=survival_time)
-        if isinstance(self.exploration, AdaptiveIntrinsicExploration):
-            self.exploration.update_on_episode_end(survival_time=survival_time)
-        self.sync_exploration_metrics()
+        self._publish_exploration_metrics()
         self._reset_hidden_state(agent_idx)
+        self._retain_participant_roster()
         return completion
 
     def flush_episode(self, agent_idx: int, reason: RunnerCompletionReason) -> EpisodeCompletion | None:
         """Complete a surviving lane for an explicit external stop without changing replay done."""
-        return self._finalize_episode(agent_idx, reason)
+        self._require_operation_idle()
+        if self._preparing_checkpoint is not None or self._step_active or self._failed_step or self._pending_batch_commit is not None:
+            raise RuntimeError("Cannot flush during running, restoring or failed population work")
+        if self._vector_steps or self._owned_reset_pending:
+            raise RuntimeError("Complete pending population work before flushing")
+        self._step_active = True
+        try:
+            prior = self._validate_owned_training()
+            completed = prior.completed.clone()
+            if int(prior.counts[agent_idx]) > 0:
+                completed[agent_idx] = True
+            candidate = replace(prior, completed=completed)
+            self._checkpoint_revision += 1
+            try:
+                result = self._finalize_episode(agent_idx, reason)
+                assert self._initial_decision is not None
+                self.env.validate_initial_participation(
+                    accepted=prior.accepted, participation=self._initial_decision.participation, predecessor=prior.observation
+                )
+                if not self._parent_reading_matches(candidate):
+                    raise ValueError("Flush callback changed the owned population reading")
+                self._prior_reading = candidate
+                self._check_owned_state()
+                return result
+            except Exception as error:
+                self._quarantine_participation(error)
+                raise
+        finally:
+            self._step_active = False
 
     def select_greedy_actions(self, env: VectorizedHamletEnv) -> torch.Tensor:
         """
@@ -626,29 +1977,23 @@ class VectorizedPopulation(PopulationManager):
         Returns:
             actions: [num_agents] tensor of selected actions
         """
-        with torch.no_grad():
-            # Get Q-values from network (recurrent: advance the rollout memory)
-            if self.is_recurrent:
-                recurrent_network = cast(RecurrentTokenQNetwork, self.q_network)
-                assert self.rollout_hidden is not None
-                q_sequence, self.rollout_hidden = recurrent_network(self.current_obs.unsqueeze(1), self.rollout_hidden)
-                q_values = q_sequence[:, 0, :]
-            else:
-                q_values = self.q_network(self.current_obs)
-            # Record BEFORE any early exit so the live Q-value display never reads stale values (plan §3 H8).
-            self.last_selected_q_values = q_values
-
-            # Get action masks from environment
-            action_masks = env.get_action_masks()
-
-            # Mask invalid actions with -inf before argmax
-            masked_q_values = q_values.clone()
-            masked_q_values[~action_masks] = float("-inf")
-
-            # Select best valid action
-            actions: torch.Tensor = masked_q_values.argmax(dim=1)
-
-        return actions
+        frame = self._begin_selection()
+        try:
+            with torch.no_grad():
+                eligible = ~env.dones & ~self.episode_completed
+                q_values = self._rollout_q(eligible)
+                action_masks = env.get_action_masks()
+                self._revalidate_selection(frame)
+                self._validate_selection(q_values, action_masks, eligible)
+                actions = q_values.argmax(dim=1)
+                actions[eligible] = q_values[eligible].masked_fill(~action_masks[eligible], -torch.inf).argmax(dim=1)
+                return actions
+        except Exception as error:
+            self._check_selection_exception(frame, error)
+            raise
+        finally:
+            if self._selection_frame is frame:
+                self._selection_frame = None
 
     def select_epsilon_greedy_actions(self, env: VectorizedHamletEnv, epsilon: float) -> torch.Tensor:
         """
@@ -664,32 +2009,76 @@ class VectorizedPopulation(PopulationManager):
         Returns:
             actions: [num_agents] tensor of selected actions
         """
-        with torch.no_grad():
-            # Get Q-values from network (recurrent: advance the rollout memory)
-            if self.is_recurrent:
-                recurrent_network = cast(RecurrentTokenQNetwork, self.q_network)
-                assert self.rollout_hidden is not None
-                q_sequence, self.rollout_hidden = recurrent_network(self.current_obs.unsqueeze(1), self.rollout_hidden)
-                q_values = q_sequence[:, 0, :]
-            else:
-                q_values = self.q_network(self.current_obs)
-            # The return below sits inside this no_grad block: record the Q-values
-            # HERE, before the action-mask fetch, or the live display is permanently
-            # None (plan §3 H8 - a silent regression no test upstream catches).
-            self.last_selected_q_values = q_values
+        frame = self._begin_selection()
+        try:
+            with torch.no_grad():
+                eligible = ~env.dones & ~self.episode_completed
+                q_values = self._rollout_q(eligible)
+                action_masks = env.get_action_masks()
+                self._revalidate_selection(frame)
+                epsilons = torch.full((self.num_agents,), epsilon, device=self.device, dtype=torch.float32)
+                return epsilon_greedy_action_selection_eligible(
+                    q_values=q_values,
+                    epsilons=epsilons,
+                    action_masks=action_masks,
+                    eligible=eligible,
+                    # The same per-world draws training would take at this decision of this world episode.
+                    draws=world_selection_draws(context=env.vfs_randomness.context, decision_indices=env.step_counts),
+                )
+        except Exception as error:
+            self._check_selection_exception(frame, error)
+            raise
+        finally:
+            if self._selection_frame is frame:
+                self._selection_frame = None
 
-            # Get action masks from environment
-            action_masks = env.get_action_masks()
-
-            # Use shared epsilon-greedy action selection
-            epsilons = torch.full((self.num_agents,), epsilon, device=self.device, dtype=torch.float32)
-            return epsilon_greedy_action_selection(
-                q_values=q_values,
-                epsilons=epsilons,
-                action_masks=action_masks,
+    def step_population(self, envs: VectorizedHamletEnv) -> BatchedAgentState:
+        """Execute once; retain truthful progress and quarantine irreversible failures."""
+        self._require_operation_idle()
+        if self._step_active or self._failed_step or self._preparing_checkpoint is not None or self._pending_batch_commit is not None:
+            raise RuntimeError("Reentrant or quarantined population step")
+        if envs is not self.env or self._accepted is None or self._clock_ledger_restore_unavailable:
+            raise ValueError("Step requires this population's bound current ENV and complete clocks")
+        if self._vector_steps:
+            raise RuntimeError("Resolve the pending vector step before another population step")
+        self._step_active = True
+        try:
+            self._validate_owned_training()
+            state = self._execute_population_step(envs)
+            record = next(iter(self._vector_steps.values()))
+            self._vector_step_progress = dict(
+                vector_tick=record.vector_tick,
+                status="completed",
+                last_reached_stage="completed",
+                accepted_identity=self._accepted_identity(record.accepted),
             )
+            self._vector_stage = "completed"
+            self._vector_steps = {}
+            return state
+        except Exception as error:
+            if self._vector_steps:
+                record = next(iter(self._vector_steps.values()))
+                self._vector_step_progress = dict(
+                    vector_tick=record.vector_tick,
+                    status="failed",
+                    last_reached_stage=self._vector_stage,
+                    accepted_identity=self._accepted_identity(record.accepted),
+                )
+                self._failed_step = True
+                if self._vector_stage != "prepared":
+                    for quarantine in (
+                        lambda: self.exploration.quarantine_episode(accepted=record.accepted, reason="runtime_failure"),
+                        lambda: self.env.abandon_episode(accepted=record.accepted, reason="runtime_failure"),
+                    ):
+                        try:
+                            quarantine()
+                        except Exception as quarantine_error:
+                            error.add_note(f"Quarantine failure retained with original step error: {quarantine_error!r}")
+            raise
+        finally:
+            self._step_active = False
 
-    def step_population(
+    def _execute_population_step(
         self,
         envs: VectorizedHamletEnv,
     ) -> BatchedAgentState:
@@ -724,27 +2113,43 @@ class VectorizedPopulation(PopulationManager):
 
         if bool(self.episode_completed.all()):
             raise RuntimeError("Population episode is complete; call reset before stepping.")
+        if self._owned_reset_pending:
+            raise RuntimeError("Reset the explicitly begun batch before stepping")
+        prior = self._validate_owned_training()
         active_on_entry = ~envs.dones.clone()
         if bool((active_on_entry & self.episode_completed).any()):
             raise RuntimeError("A completed population lane cannot enter another transition.")
+        self._bind_training()
+        self._validate_owned_training()
+        self._checkpoint_revision += 1
+        q_values = self._rollout_q(active_on_entry)
+        self._validate_owned_training()
 
-        # 1. Get Q-values from network
-        with torch.no_grad():
-            if self.is_recurrent:
-                recurrent_network = cast(RecurrentTokenQNetwork, self.q_network)
-                assert self.rollout_hidden is not None
-                h, c = self.rollout_hidden
-                inactive_h = h[:, ~active_on_entry, :].clone()
-                inactive_c = c[:, ~active_on_entry, :].clone()
-                q_sequence, (next_h, next_c) = recurrent_network(self.current_obs.unsqueeze(1), (h, c))
-                next_h[:, ~active_on_entry, :] = inactive_h
-                next_c[:, ~active_on_entry, :] = inactive_c
-                self.rollout_hidden = (next_h, next_c)
-                q_values = q_sequence[:, 0, :]
+        if self._owned_episode is not None:
+            if not bool(torch.isfinite(q_values[active_on_entry]).all()):
+                raise ValueError("Owned policy Q-values must be finite at the eligible predecessor")
+            if q_values.shape[-1] == 1:
+                # A finite deterministic vocabulary has zero entropy. Validate
+                # Q first: this is not a fallback for NaN or infinite inputs.
+                entropy = torch.zeros_like(q_values[:, 0])
             else:
-                q_values = self.q_network(self.current_obs)
+                probabilities = torch.softmax(q_values, dim=-1)
+                entropy = -(probabilities * torch.log(probabilities + 1e-10)).sum(dim=-1) / torch.log(
+                    torch.tensor(q_values.shape[-1], dtype=torch.float32, device=q_values.device)
+                )
+            if not bool(torch.isfinite(entropy[active_on_entry]).all()):
+                raise ValueError("Owned policy entropy must be finite at the eligible predecessor")
+            active_cpu = active_on_entry.detach().cpu()
+            self._episode_entropies[active_cpu] = entropy[active_on_entry].detach().cpu().double()
+            self._episode_entropy_present[active_cpu] = True
 
-        # 2. Create temporary agent state for curriculum decision
+        self._validate_owned_training()
+        self._sync_curriculum_metrics()
+        self._validate_owned_training()
+
+        action_masks = envs.get_action_masks()
+        self._validate_owned_training()
+
         temp_state = BatchedAgentState(
             observations=self.current_obs,
             actions=torch.zeros(self.num_agents, dtype=torch.long, device=self.device),
@@ -755,53 +2160,84 @@ class VectorizedPopulation(PopulationManager):
             survival_times=envs.step_counts.clone(),
             device=self.device,
         )
+        actions = self._select_eligible(q_values, temp_state, action_masks, active_on_entry)
 
-        # 3. Get curriculum decisions (pass Q-values if curriculum supports it)
-        if hasattr(self.curriculum, "get_batch_decisions_with_qvalues"):
-            # AdversarialCurriculum - pass Q-values for entropy calculation
-            self.current_curriculum_decisions = self.curriculum.get_batch_decisions_with_qvalues(
-                temp_state,
-                self.agent_ids,
-                q_values,
-            )
-        else:
-            # StaticCurriculum or other curricula - no Q-values needed
-            self.current_curriculum_decisions = self.curriculum.get_batch_decisions(
-                temp_state,
-                self.agent_ids,
-            )
-
-        # 3.5 Sync curriculum metrics to registry
-        self._sync_curriculum_metrics()
-
-        # 4. Get action masks from environment
-        action_masks = envs.get_action_masks()
-
-        # 5. Select actions via exploration strategy (with action masking)
-        actions = self.exploration.select_actions(q_values, temp_state, action_masks)
-
-        # 6. Extract curriculum difficulty multiplier
-        depletion_multiplier = 1.0
-        if self.current_curriculum_decisions:
-            depletion_multiplier = self.current_curriculum_decisions[0].depletion_multiplier
-
-        # 7. Step environment with curriculum difficulty
-        # Note: rewards from environment already contain full DAC composition:
-        #   rewards = extrinsic + (intrinsic * base_weight * modifiers) + shaping
-        next_obs, rewards, dones, info = envs.step(actions, depletion_multiplier)
+        # Environment rewards already include the DAC terms and the authored composition.
+        prepared = self._prepare_vector_step(
+            accepted=self._accepted,
+            world_ids=self._accepted.world_ids,
+            predecessor=self.current_obs,
+            actions=actions,
+            active_on_entry=active_on_entry,
+        )
+        next_obs, rewards, dones, info = envs.step(actions, vector_step=prepared)
 
         active_on_entry = info["active_on_entry"]
         newly_terminal = info["newly_terminal"]
-        newly_retired = info["newly_retired"]
         components = info["reward_components"]
         intrinsic_weight = info["intrinsic_weight"]
-
-        # Logging novelty and predictor admission use real predecessor transitions.
-        intrinsic_rewards = torch.zeros_like(rewards)
-        if isinstance(self.exploration, RNDExploration | AdaptiveIntrinsicExploration):
-            intrinsic_rewards[active_on_entry] = self.exploration.compute_intrinsic_rewards(
-                self.current_obs[active_on_entry], update_stats=False
+        if self._owned_episode is not None:
+            # Lanes start together or are retired at reset, and never reactivate.
+            # Thus the eligible rows of every lane form a contiguous prefix.
+            assert self._episode_reward_rows is not None
+            self._episode_reward_rows[envs.global_tick - 1].copy_(
+                torch.stack((rewards, components["extrinsic"], components["intrinsic"], components["shaping"]), dim=1)
             )
+
+        handoff = info["intrinsic_transition"]
+        if not isinstance(handoff, IntrinsicStepHandoff) or handoff.accepted is not self._accepted:
+            raise ValueError("ENV returned a foreign intrinsic handoff")
+        record = self._vector_steps[prepared]
+        context = handoff.context
+        if next_obs.shape != record.predecessor.shape or next_obs.dtype != torch.float32 or next_obs.device != self.device:
+            raise ValueError("ENV successor disagrees with the selected parent observation geometry")
+        if self._vector_stage != "executing" or context.vector_tick != record.vector_tick or handoff.stamp.world_ids != record.world_ids:
+            raise ValueError("ENV did not claim this exact vector step")
+        if any(
+            not torch.equal(a, b)
+            for a, b in (
+                (context.predecessor, record.predecessor),
+                (context.actions, record.actions),
+                (context.active_on_entry, record.active_on_entry),
+                (context.successor, next_obs),
+                (active_on_entry, record.active_on_entry),
+                (handoff.stamp.eligible, record.active_on_entry),
+            )
+        ):
+            raise ValueError("ENV handoff changed the owned canonical transition")
+        self._vector_stage = "env_returned"
+        next_counts = prior.counts + active_on_entry.long()
+        if (
+            not self._same_reading(info["step_counts"], next_counts)
+            or not self._same_reading(envs.step_counts, next_counts)
+            or not bool(torch.isfinite(next_obs).all())
+            or info["successor_action_masks"].shape != (self.num_agents, self.action_dim)
+            or info["successor_action_masks"].dtype != torch.bool
+            or info["successor_action_masks"].device != self.device
+        ):
+            raise ValueError("ENV return disagrees with the owned next population cut")
+        successor = _PopulationReading(
+            self._accepted,
+            record.vector_tick,
+            next_obs.detach().clone(),
+            dones.detach().clone(),
+            next_counts.detach().clone(),
+            prior.completed | newly_terminal,
+            next_counts.detach().clone(),
+            info["successor_action_masks"].detach().clone(),
+        )
+        self._returned_step = copy.deepcopy(
+            dict(
+                observations=next_obs,
+                rewards=rewards,
+                dones=dones,
+                components=components,
+                successor_action_masks=info["successor_action_masks"],
+            )
+        )
+        intrinsic_rewards = components["provider_intrinsic_raw"].detach().clone()
+        for row, scale in enumerate(components["runtime_intrinsic_scale"]):
+            self.runtime_registry.set_intrinsic_weight(agent_idx=row, weight=scale)
 
         if self.tb_logger is not None:
             self._log_reward_components(components=components, intrinsic_weight=intrinsic_weight)
@@ -812,278 +2248,70 @@ class VectorizedPopulation(PopulationManager):
                 episode["observations"].append(self.current_obs[agent_idx].detach().cpu().clone())
                 episode["actions"].append(actions[agent_idx].detach().cpu().clone())
                 episode["rewards"].append(rewards[agent_idx].detach().cpu().clone())
-                episode["rewards_extrinsic"].append(components["extrinsic"][agent_idx].detach().cpu().clone())
-                episode["rewards_intrinsic"].append(components["intrinsic"][agent_idx].detach().cpu().clone())
-                episode["rewards_shaping"].append(components["shaping"][agent_idx].detach().cpu().clone())
                 episode["dones"].append(dones[agent_idx].detach().cpu().clone())
                 episode["next_observations"].append(next_obs[agent_idx].detach().cpu().clone())
+                episode["next_action_masks"].append(info["successor_action_masks"][agent_idx].detach().cpu().clone())
+                episode["legality_recorded"].append(torch.tensor(True, dtype=torch.bool))
         else:
-            eligible_rewards = RewardTensor.from_dac(
-                total=rewards[active_on_entry],
-                extrinsic=components["extrinsic"][active_on_entry],
-                intrinsic=components["intrinsic"][active_on_entry],
-                shaping=components["shaping"][active_on_entry],
-            )
-            self.replay_buffer.push(  # type: ignore[union-attr]
-                observations=self.current_obs[active_on_entry],
-                actions=actions[active_on_entry],
-                rewards=eligible_rewards,
-                next_observations=next_obs[active_on_entry],
-                dones=dones[active_on_entry],
+            rows = torch.nonzero(active_on_entry, as_tuple=False).flatten()
+            flat_buffer = cast(ReplayBuffer | PrioritizedReplayBuffer, self.replay_buffer)
+            flat_buffer.push_recorded(
+                observations=self.current_obs[rows],
+                actions=actions[rows],
+                rewards=rewards[rows],
+                next_observations=next_obs[rows],
+                dones=dones[rows],
+                next_action_masks=info["successor_action_masks"][rows],
             )
 
-        # Preserve predictor update ordering after eligible replay admission.
-        if isinstance(self.exploration, RNDExploration | AdaptiveIntrinsicExploration):
-            rnd = self.exploration.rnd if isinstance(self.exploration, AdaptiveIntrinsicExploration) else self.exploration
-            rnd.obs_buffer.extend(row.detach().cpu().clone() for row in self.current_obs[active_on_entry])
-            self.last_rnd_loss = rnd.update_predictor()
-
-        # 9. Train Q-network from replay buffer (every train_frequency steps)
-        self.total_steps += 1
-        # For recurrent: need enough episodes (16+) for sequence sampling
-        # For feedforward: need enough transitions (>= batch_size) for batch sampling
-        min_buffer_size = 16 if self.is_recurrent else self.batch_size
-        # All buffer types implement __len__, but mypy doesn't infer it for unions
-        if self.total_steps % self.train_frequency == 0 and len(self.replay_buffer) >= min_buffer_size:  # type: ignore[arg-type]
-            # MED-13: Removed intrinsic_weight parameter - DAC already composes rewards before storage
-
-            if self.is_recurrent:
-                # Sequential LSTM training with target network for temporal dependencies
-                sequential_buffer = cast(SequentialReplayBuffer, self.replay_buffer)
-                batch = sequential_buffer.sample_sequences(
-                    batch_size=self.batch_size,
-                    seq_len=self.sequence_length,
-                )
-
-                seq_len = batch["observations"].shape[1]
-
-                # PASS 1: Q-predictions from the online network, hidden state threaded
-                # t -> t+1 through the sampled window (gradient flows through the unroll).
-                recurrent_network = cast(RecurrentTokenQNetwork, self.q_network)
-                q_values_online, online_final_hidden = self._unroll_recurrent(recurrent_network, batch["observations"])
-                q_pred_all = q_values_online.gather(2, batch["actions"].unsqueeze(2)).squeeze(2)
-
-                # PASS 2: Q-targets. The last index of a sampled window is a WINDOW
-                # boundary, not a terminal (WS-1(c)): it bootstraps from the stored
-                # successor next_observations[:, -1], evaluated under the hidden
-                # state accumulated over the window. A real terminal at the boundary
-                # is still zeroed by the (~dones) factor in the shared formula.
-                with torch.no_grad():
-                    boundary_next_obs = batch["next_observations"][:, -1, :]
-
-                    if self.use_double_dqn:
-                        # Boundary forward for the ONLINE network, immediately after
-                        # its unroll and under ITS final hidden state. Order is
-                        # load-bearing: moving this after the target unroll, or
-                        # crossing the two hidden states, silently evaluates the
-                        # successor under the wrong network's trajectory (plan H6;
-                        # the networks have different weights).
-                        q_online_boundary_sequence, _ = recurrent_network(boundary_next_obs.unsqueeze(1), online_final_hidden)
-                        q_online_boundary = q_online_boundary_sequence[:, 0, :]
-
-                    target_recurrent = cast(RecurrentTokenQNetwork, self.target_network)
-                    q_values_target, target_final_hidden = self._unroll_recurrent(target_recurrent, batch["observations"])
-                    # Boundary forward for the TARGET network, under its own final hidden state.
-                    q_target_boundary_sequence, _ = target_recurrent(boundary_next_obs.unsqueeze(1), target_final_hidden)
-                    q_target_boundary = q_target_boundary_sequence[:, 0, :]
-
-                    if self.use_double_dqn:
-                        # Double DQN: online network selects, target network evaluates.
-                        # Action selection reuses PASS 1's online unroll - a third
-                        # unroll would recompute the same trajectory.
-                        next_actions_all = q_values_online.argmax(2)
-
-                        q_target_list = []
-                        for t in range(seq_len):
-                            if t < seq_len - 1:
-                                # Use Q-values from t+1, evaluated at actions selected by online network
-                                next_actions = next_actions_all[:, t + 1]
-                                q_next = q_values_target[:, t + 1, :].gather(1, next_actions.unsqueeze(1)).squeeze(1)
-                            else:
-                                # Window boundary: successor evaluated at the online network's argmax
-                                boundary_actions = q_online_boundary.argmax(1)
-                                q_next = q_target_boundary.gather(1, boundary_actions.unsqueeze(1)).squeeze(1)
-                            q_target = batch["rewards"][:, t] + self.gamma * q_next * (~batch["dones"][:, t]).float()
-                            q_target_list.append(q_target)
-                    else:
-                        # Vanilla DQN: target network both selects and evaluates
-                        q_target_list = []
-                        for t in range(seq_len):
-                            if t < seq_len - 1:
-                                # Use Q-values from t+1 (computed with hidden state from t)
-                                q_next = q_values_target[:, t + 1, :].max(1)[0]
-                            else:
-                                # Window boundary: successor evaluated by the target network
-                                q_next = q_target_boundary.max(1)[0]
-                            q_target = batch["rewards"][:, t] + self.gamma * q_next * (~batch["dones"][:, t]).float()
-                            q_target_list.append(q_target)
-
-                # Compute loss across all timesteps with post-terminal masking (P2.2)
-                q_target_all = torch.stack(q_target_list, dim=1)  # [batch, seq_len]
-
-                # P2.2: Apply mask to prevent gradients from post-terminal garbage
-                # TASK-005 Phase 1: Use configured loss type (element-wise for masking)
-                # POP-003: Removed redundant None checks - brain_config is required in __init__
-                if self.brain_config.loss.type == "huber":
-                    losses = F.huber_loss(
-                        q_pred_all,
-                        q_target_all,
-                        reduction="none",
-                        delta=self.loss_delta,  # Already set in __init__ with proper type
-                    )
-                elif self.brain_config.loss.type == "smooth_l1":
-                    losses = F.smooth_l1_loss(q_pred_all, q_target_all, reduction="none")
-                elif self.brain_config.loss.type == "mse":
-                    losses = F.mse_loss(q_pred_all, q_target_all, reduction="none")
-                else:
-                    raise ValueError(f"Unsupported loss type: {self.brain_config.loss.type}. Must be one of {{'huber','smooth_l1','mse'}}.")
-                mask = batch["mask"].float()  # [batch, seq_len] - True for valid timesteps
-                masked_loss = (losses * mask).sum() / mask.sum().clamp_min(1)
-                loss: torch.Tensor = masked_loss
-
-                # Store training metrics
-                with torch.no_grad():
-                    # Compute metrics only on valid (masked) timesteps
-                    valid_errors = ((q_target_all - q_pred_all).abs() * mask).sum() / mask.sum().clamp_min(1)
-                    self.last_td_error = valid_errors.item()
-                    self.last_loss = loss.item()
-                    # Q-values mean across valid timesteps only
-                    valid_q_mean = (q_pred_all * mask).sum() / mask.sum().clamp_min(1)
-                    self.last_q_values_mean = valid_q_mean.item()
-                    self.last_training_step = self.total_steps
-
-                # Backprop and optimize
-                self.optimizer.zero_grad()
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(self.q_network.parameters(), max_norm=self.max_grad_norm)
-                self.optimizer.step()
-
-                # Step scheduler if present (TASK-005 Phase 2)
-                if self.scheduler is not None:
-                    self.scheduler.step()
-
-                # Log network statistics to TensorBoard (POP-002 DRY helper)
-                self._log_network_histograms()
-
-                # Update target network periodically
-                self.training_step_counter += 1
-                if self.training_step_counter % self.target_update_frequency == 0:
-                    self.target_network.load_state_dict(self.q_network.state_dict())
-
-                # NOTE (WS-1(b)): no rollout-memory reset here. Training uses hidden
-                # state local to _unroll_recurrent; the old post-training reset was
-                # the clobber that zeroed mid-episode rollout memory (measured:
-                # 207/936 mid-episode forwards received an exactly-zero hidden state).
-            else:
-                # Standard feedforward DQN training (with optional PER)
-                # TASK-005 Phase 3: handle the configured standard or prioritized replay.
-                if self.use_per:
-                    from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
-
-                    per_buffer = cast(PrioritizedReplayBuffer, self.replay_buffer)
-                    batch = per_buffer.sample(batch_size=self.batch_size)
-                    weights = batch["weights"]  # Importance sampling weights
-                    indices = cast(np.ndarray, batch["indices"])  # For priority updates
-                else:
-                    standard_buffer = cast(ReplayBuffer, self.replay_buffer)
-                    batch = standard_buffer.sample(batch_size=self.batch_size)  # MED-13: Removed intrinsic_weight
-                    weights = torch.ones(self.batch_size, device=self.device)  # Uniform weights
-
-                # Compute Q-predictions from online network
-                q_pred = self.q_network(batch["observations"]).gather(1, batch["actions"].unsqueeze(1)).squeeze()
-
-                # Compute Q-targets (vanilla DQN vs Double DQN)
-                with torch.no_grad():
-                    if self.use_double_dqn:
-                        # Double DQN: Use online network for action selection, target network for evaluation
-                        next_actions = self.q_network(batch["next_observations"]).argmax(1)
-                        q_next = self.target_network(batch["next_observations"]).gather(1, next_actions.unsqueeze(1)).squeeze()
-                    else:
-                        # Vanilla DQN: Use target network for both selection and evaluation
-                        q_next = self.target_network(batch["next_observations"]).max(1)[0]
-
-                    q_target = batch["rewards"] + self.gamma * q_next * (~batch["dones"]).float()
-
-                # TASK-005 Phase 3: Compute TD errors for PER priority updates
-                td_errors = (q_pred - q_target).abs()
-
-                # TASK-005 Phase 3: Weighted loss for importance sampling correction
-                if self.use_per:
-                    # PER: Apply importance sampling weights to loss
-                    # Use functional API with reduction='none' to get per-sample losses
-                    if self.loss_type == "mse":
-                        per_sample_loss = F.mse_loss(q_pred, q_target, reduction="none")
-                    elif self.loss_type == "huber":
-                        per_sample_loss = F.huber_loss(q_pred, q_target, reduction="none", delta=self.loss_delta)
-                    elif self.loss_type == "smooth_l1":
-                        per_sample_loss = F.smooth_l1_loss(q_pred, q_target, reduction="none")
-                    else:
-                        raise ValueError(f"Unsupported loss type for PER: {self.loss_type}")
-                    loss = (weights * per_sample_loss).mean()
-                else:
-                    # Standard: Use configured loss function
-                    loss = self.loss_fn(q_pred, q_target)
-
-                # Store training metrics
-                with torch.no_grad():
-                    self.last_td_error = (q_target - q_pred).abs().mean().item()
-                    self.last_loss = loss.item()
-                    self.last_q_values_mean = q_pred.mean().item()
-                    self.last_training_step = self.total_steps
-
-                self.optimizer.zero_grad()
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(self.q_network.parameters(), max_norm=self.max_grad_norm)
-                self.optimizer.step()
-
-                # Step scheduler if present (TASK-005 Phase 2)
-                if self.scheduler is not None:
-                    self.scheduler.step()
-
-                # TASK-005 Phase 3: Update priorities in PER buffer
-                if self.use_per:
-                    per_buffer.update_priorities(indices, td_errors)
-
-                    # Anneal beta toward 1.0 over training
-                    if per_buffer.beta_annealing:
-                        # Estimate total steps from constructor params (if available)
-                        if self.max_episodes is not None and self.max_steps_per_episode is not None:
-                            total_steps = self.max_episodes * self.max_steps_per_episode
-                            per_buffer.anneal_beta(total_steps, self.total_steps)
-                        elif not self._per_beta_warning_logged:
-                            # POP-006: Warn once if beta annealing is enabled but params are missing
-                            _logger.warning(
-                                "PER beta_annealing enabled but max_episodes/max_steps_per_episode not set. "
-                                "Beta will remain at initial value, which may reduce training efficiency. "
-                                "Set max_episodes and max_steps_per_episode in training.yaml to enable annealing."
-                            )
-                            self._per_beta_warning_logged = True
-
-                # Periodically sync target network for stability
-                self.training_step_counter += 1
-                if self.training_step_counter % self.target_update_frequency == 0:
-                    self.target_network.load_state_dict(self.q_network.state_dict())
-
-                # Log network statistics to TensorBoard (POP-002 DRY helper)
-                self._log_network_histograms()
+        self._vector_stage = "replay_admitted"
+        receipts = self.exploration.admit_and_service(context=context, stamp=handoff.stamp, accepted=handoff.accepted)
+        replacement = self._clock_ledger.advance(
+            predictor_admitted_rows=sum(receipt.admitted_rows for receipt in receipts),
+            predictor_consumed_minibatches=sum(receipt.optimizer_updates for receipt in receipts),
+            predictor_dropped_rows=sum(receipt.dropped_rows for receipt in receipts),
+        )
+        self._service_receipts = receipts
+        self._clock_ledger = replacement
+        self.last_rnd_loss = receipts[-1].last_loss if receipts else 0.0
+        self._vector_stage = "serviced"
+        # Preserve the existing advancement cut; allocate/validate before either publication.
+        replacement = self._clock_ledger.advance(vector_ticks=1, eligible_transitions=int(active_on_entry.sum().item()))
+        self.total_steps = record.vector_tick
+        self._clock_ledger = replacement
+        self._vector_stage = "advanced"
+        self._pace_replay()
+        if self.total_steps % self.learner_config.update.train_frequency == 0:
+            self._learn()
 
         # 10. Update current state
+        if not self._parent_reading_matches(prior) or self._prior_reading is not prior:
+            raise ValueError("A child callback changed the population predecessor")
+        assert self._initial_decision is not None
+        envs.validate_initial_participation(
+            accepted=self._accepted, participation=self._initial_decision.participation, predecessor=successor.observation
+        )
         self.current_obs = next_obs
 
         self.episode_step_counts += active_on_entry.long()
         new_completions = []
         for agent_idx in torch.nonzero(newly_terminal, as_tuple=False).flatten().tolist():
-            reason: CompletionReason = "retirement" if bool(newly_retired[agent_idx]) else "authored_terminal"
-            completion = self._finalize_episode(agent_idx, reason)
+            completion = self._finalize_episode(agent_idx, "authored_terminal")
             if completion is not None:
                 new_completions.append(completion)
         info["episode_completions"] = tuple(new_completions)
+        envs.validate_initial_participation(
+            accepted=self._accepted, participation=self._initial_decision.participation, predecessor=successor.observation
+        )
+        if not self._parent_reading_matches(successor):
+            raise ValueError("Population finalization changed the actual successor reading")
+        self._prior_reading = successor
 
         # 12. Construct BatchedAgentState
         # Note: rewards from environment already contain full DAC composition including intrinsic.
         # We do NOT add intrinsic_rewards again to avoid double-counting.
         # intrinsic_rewards is kept for logging/tracking purposes only.
-        total_rewards = rewards  # Already contains: extrinsic + intrinsic + shaping from DAC
+        total_rewards = rewards
 
         # 10. Construct and return batched agent state
         # Add Q-values to info for recording (clone to CPU to avoid GPU memory issues)
@@ -1115,7 +2343,7 @@ class VectorizedPopulation(PopulationManager):
         """
         agents = [self.runtime_registry.get_snapshot_for_agent(i).to_dict() for i in range(self.num_agents)]
         payload = {
-            "schema_version": "1.0.0",
+            "schema_version": TELEMETRY_SCHEMA_VERSION,
             "episode_index": int(episode_index) if episode_index is not None else None,
             "agents": agents,
         }
@@ -1123,6 +2351,9 @@ class VectorizedPopulation(PopulationManager):
 
     def update_curriculum_tracker(self, rewards: torch.Tensor, dones: torch.Tensor) -> None:
         """Update curriculum tracker with episode rewards/dones."""
+        self._require_operation_idle()
+        if self._failed_step or self._owned_reset_pending or self._vector_steps or self._pending_batch_commit is not None:
+            raise RuntimeError("Pending population work cannot update curriculum telemetry")
         if hasattr(self.curriculum, "tracker") and self.curriculum.tracker is not None:
             self.curriculum.tracker.update_step(rewards, dones)
 
@@ -1139,23 +2370,6 @@ class VectorizedPopulation(PopulationManager):
             "q_values_mean": self.last_q_values_mean,
             "training_step": self.last_training_step,
         }
-
-    def get_checkpoint(self) -> PopulationCheckpoint:
-        """
-        Return Pydantic checkpoint.
-
-        Returns:
-            PopulationCheckpoint DTO
-        """
-        return PopulationCheckpoint(
-            generation=0,
-            num_agents=self.num_agents,
-            agent_ids=self.agent_ids,
-            curriculum_states={"global": self.curriculum.checkpoint_state()},
-            exploration_states={"global": self.exploration.checkpoint_state()},
-            pareto_frontier=[],
-            metrics_summary={},
-        )
 
     def get_checkpoint_state(self) -> dict:
         """
@@ -1175,14 +2389,27 @@ class VectorizedPopulation(PopulationManager):
         Returns:
             Complete checkpoint state dictionary
         """
+        self._require_operation_idle()
+        if self._owned_reset_pending:
+            raise RuntimeError("An outstanding owned reset cannot export a checkpoint")
+        failed_diagnostic = self._failed_step and self._has_failed_step_diagnostic()
+        if self._failed_step and not failed_diagnostic:
+            raise RuntimeError("Failed reset or unclassified work cannot export a healthy checkpoint")
+        if self._step_active or self._pending_batch_commit is not None or (self._vector_steps and not self._failed_step):
+            raise RuntimeError("In-progress vector work cannot masquerade as a healthy checkpoint")
         bars_config = self.env.bars_config
-        return {
+        replay = self.replay_buffer.serialize()
+        state = {
             "version": POPULATION_CHECKPOINT_FORMAT_VERSION,
+            "clock_ledger": asdict(self.clock_ledger),
+            "vector_step_progress": self.vector_step_progress,
             "q_network": self.q_network.state_dict(),
             "optimizer": self.optimizer.state_dict(),
+            "optimizer_parameter_updates": list(self._optimizer_parameter_updates),
+            "optimizer_update_origin": copy.copy(self._optimizer_update_origin),
             "scheduler": self.scheduler.state_dict() if self.scheduler is not None else None,
             "total_steps": self.total_steps,
-            "exploration_state": self.exploration.checkpoint_state(),
+            "exploration_state": self._checkpoint_exploration_state(failed_diagnostic=failed_diagnostic),
             "universe_metadata": {
                 "meter_count": bars_config.meter_count,
                 "meter_names": bars_config.meter_names,
@@ -1193,9 +2420,28 @@ class VectorizedPopulation(PopulationManager):
             },
             "target_network": self.target_network.state_dict(),
             "training_step_counter": self.training_step_counter,
-            # All buffer types implement serialize(), but mypy doesn't infer it for unions.
-            "replay_buffer": self.replay_buffer.serialize(),  # type: ignore[union-attr]
+            "replay_buffer": replay,
         }
+        return state
+
+    def _checkpoint_exploration_state(self, *, failed_diagnostic: bool) -> dict[str, Any]:
+        if failed_diagnostic:
+            return cast(dict[str, Any], self.exploration.diagnostic_state())
+        return cast(dict[str, Any], self.exploration.checkpoint_state())
+
+    def _has_failed_step_diagnostic(self) -> bool:
+        progress = self._vector_step_progress
+        if not self._failed_step or not self._vector_steps or progress is None:
+            return False
+        record = next(iter(self._vector_steps.values()))
+        if (
+            progress["status"] == "failed"
+            and progress["last_reached_stage"] == self._vector_stage
+            and progress["vector_tick"] == record.vector_tick
+            and progress["accepted_identity"] == self._accepted_identity(record.accepted)
+        ):
+            return True
+        return False
 
     @staticmethod
     def _require_exact_mapping(label: str, incoming_state: object, expected_keys: frozenset[str]) -> Mapping[str, object]:
@@ -1210,7 +2456,7 @@ class VectorizedPopulation(PopulationManager):
 
     @staticmethod
     def _require_nonnegative_int(label: str, value: object) -> int:
-        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        if type(value) is not int or value < 0:
             raise ValueError(f"Population checkpoint {label} mismatch: expected a non-negative integer, got {value!r}.")
         return value
 
@@ -1375,7 +2621,20 @@ class VectorizedPopulation(PopulationManager):
                     )
                 if (value.is_floating_point() or value.is_complex()) and not torch.isfinite(value).all():
                     raise ValueError(f"Population checkpoint {value_label} contains non-finite values.")
+                if value_key in {"exp_avg_sq", "max_exp_avg_sq", "square_avg"}:
+                    if (cls._optimizer_moment_channels(value) < 0).any():
+                        raise ValueError(f"Population checkpoint {value_label} contains a negative squared-gradient moment.")
+            if "max_exp_avg_sq" in expected_state_keys:
+                maximum = cls._optimizer_moment_channels(parameter_state["max_exp_avg_sq"])
+                current = cls._optimizer_moment_channels(parameter_state["exp_avg_sq"])
+                if (maximum < current.to(device=maximum.device)).any():
+                    raise ValueError(f"Population checkpoint {label}.state[{saved_id!r}].max_exp_avg_sq is below exp_avg_sq.")
         return tuple(saved_learning_rates)
+
+    @staticmethod
+    def _optimizer_moment_channels(value: torch.Tensor) -> torch.Tensor:
+        # Torch updates real and imaginary channels of complex optimizer state independently.
+        return torch.view_as_real(value.resolve_conj()) if value.is_complex() else value
 
     @classmethod
     def _validate_exact_checkpoint_value(cls, label: str, incoming: object, current: object) -> None:
@@ -1487,89 +2746,41 @@ class VectorizedPopulation(PopulationManager):
                 )
 
     @classmethod
-    def _validate_rnd_exploration_state(cls, state: object, current: RNDExploration, label: str) -> None:
-        rnd_state = cls._require_exact_mapping(label, state, RND_EXPLORATION_STATE_KEYS)
-        obs_dim = cls._require_nonnegative_int(f"{label}.obs_dim", rnd_state["obs_dim"])
-        embed_dim = cls._require_nonnegative_int(f"{label}.embed_dim", rnd_state["embed_dim"])
-        if obs_dim != current.obs_dim:
-            raise ValueError(f"Population checkpoint {label}.obs_dim mismatch: checkpoint={obs_dim}, current={current.obs_dim}.")
-        if embed_dim != current.embed_dim:
-            raise ValueError(f"Population checkpoint {label}.embed_dim mismatch: checkpoint={embed_dim}, current={current.embed_dim}.")
-        for config_key in ("epsilon_min", "epsilon_decay"):
-            value = cls._require_finite_real(f"{label}.{config_key}", rnd_state[config_key])
-            current_value = float(getattr(current, config_key))
-            if value != current_value:
-                raise ValueError(f"Population checkpoint {label}.{config_key} mismatch: checkpoint={value}, current={current_value}.")
-        epsilon = cls._require_finite_real(f"{label}.epsilon", rnd_state["epsilon"])
-        if not float(current.epsilon_min) <= epsilon <= 1.0:
-            raise ValueError(f"Population checkpoint {label}.epsilon must be within [epsilon_min, 1.0]; got {epsilon}.")
-        cls._validate_network_checkpoint_state(
-            "exploration_state.fixed_network", rnd_state["fixed_network"], current.fixed_network.state_dict()
-        )
-        cls._validate_network_checkpoint_state(
-            "exploration_state.predictor_network", rnd_state["predictor_network"], current.predictor_network.state_dict()
-        )
-        cls._validate_optimizer_checkpoint_state(f"{label}.optimizer", rnd_state["optimizer"], current.optimizer)
-        cls._require_finite_real(f"{label}.reward_rms_mean", rnd_state["reward_rms_mean"])
-        reward_var = cls._require_finite_real(f"{label}.reward_rms_var", rnd_state["reward_rms_var"])
-        reward_count = cls._require_finite_real(f"{label}.reward_rms_count", rnd_state["reward_rms_count"])
-        if reward_var < 0.0 or reward_count <= 0.0:
-            raise ValueError(f"Population checkpoint {label} reward RMS variance/count must be non-negative/positive.")
+    def _validate_optimizer_update_history(
+        cls, checkpoint: Mapping[str, Any], *, optimizer: torch.optim.Optimizer, scheduler_initial_epoch: int | None
+    ) -> None:
+        """Correlate source-recorded gradient participation with actual lazy optimizer state."""
+        updates = cls._require_nonnegative_int("training_step_counter", checkpoint["training_step_counter"])
+        counts = checkpoint["optimizer_parameter_updates"]
+        groups, state = checkpoint["optimizer"]["param_groups"], checkpoint["optimizer"]["state"]
+        if type(counts) is not list or len(counts) != sum(len(group["params"]) for group in groups):
+            raise ValueError("Optimizer parameter update history must match the configured topology")
+        for count in counts:
+            cls._require_nonnegative_int("optimizer parameter updates", count)
+            if count > updates:
+                raise ValueError("Parameter updates exceed the learner update ledger")
+        if sum(counts) < updates:
+            raise ValueError("Successful learner updates require actual optimized parameter participation")
+        offset = 0
+        for group in groups:
+            keys = cls._optimizer_parameter_state_keys(optimizer, group)
+            for parameter_id in group["params"]:
+                count = counts[offset]
+                offset += 1
+                if keys and ((count > 0) != (parameter_id in state)):
+                    raise ValueError("Optimizer lazy state disagrees with recorded parameter participation")
+                if count > 0 and "step" in keys:
+                    # Actual scalar float32 +1 counters saturate at 2**24; this
+                    # is repeated-add evolution, not a one-shot cast of count.
+                    if float(state[parameter_id]["step"].item()) != min(count, 2**24):
+                        raise ValueError("Optimizer step disagrees with recorded parameter participation")
+        if checkpoint["scheduler"] is not None:
+            if scheduler_initial_epoch is None:
+                raise RuntimeError("Scheduler is missing its genuine constructor baseline")
+            if checkpoint["scheduler"]["last_epoch"] != scheduler_initial_epoch + updates:
+                raise ValueError("Scheduler epoch disagrees with the learner update ledger")
 
-    def _validate_exploration_checkpoint_state(self, incoming_state: object) -> None:
-        if isinstance(self.exploration, EpsilonGreedyExploration):
-            state = self._require_exact_mapping("exploration_state", incoming_state, EPSILON_EXPLORATION_STATE_KEYS)
-            epsilon = self._require_finite_real("exploration_state.epsilon", state["epsilon"])
-            if not float(self.exploration.epsilon_min) <= epsilon <= 1.0:
-                raise ValueError(f"Population checkpoint exploration_state.epsilon is outside the current range: {epsilon}.")
-            for config_key in ("epsilon_decay", "epsilon_min"):
-                value = self._require_finite_real(f"exploration_state.{config_key}", state[config_key])
-                current_value = float(getattr(self.exploration, config_key))
-                if value != current_value:
-                    raise ValueError(
-                        f"Population checkpoint exploration_state.{config_key} mismatch: " f"checkpoint={value}, current={current_value}."
-                    )
-            return
-
-        if isinstance(self.exploration, RNDExploration):
-            self._validate_rnd_exploration_state(incoming_state, self.exploration, "exploration_state")
-            return
-
-        if isinstance(self.exploration, AdaptiveIntrinsicExploration):
-            state = self._require_exact_mapping("exploration_state", incoming_state, ADAPTIVE_EXPLORATION_STATE_KEYS)
-            self._validate_rnd_exploration_state(state["rnd_state"], self.exploration.rnd, "exploration_state.rnd_state")
-            for config_key in (
-                "min_intrinsic_weight",
-                "variance_threshold",
-                "min_survival_fraction",
-                "max_episode_length",
-                "survival_window",
-                "decay_rate",
-            ):
-                incoming_value = state[config_key]
-                current_value = getattr(self.exploration, config_key)
-                if type(incoming_value) is not type(current_value) or incoming_value != current_value:
-                    raise ValueError(
-                        f"Population checkpoint exploration_state.{config_key} mismatch: "
-                        f"checkpoint={incoming_value!r}, current={current_value!r}."
-                    )
-                if isinstance(incoming_value, Real):
-                    self._require_finite_real(f"exploration_state.{config_key}", incoming_value)
-            current_weight = self._require_finite_real("exploration_state.current_intrinsic_weight", state["current_intrinsic_weight"])
-            if current_weight < float(self.exploration.min_intrinsic_weight):
-                raise ValueError("Population checkpoint exploration_state.current_intrinsic_weight is below the configured minimum.")
-            survival_history = state["survival_history"]
-            if not isinstance(survival_history, list) or len(survival_history) > self.exploration.survival_window:
-                raise ValueError("Population checkpoint exploration_state.survival_history has an invalid shape.")
-            for index, value in enumerate(survival_history):
-                self._require_finite_real(f"exploration_state.survival_history[{index}]", value)
-            return
-
-        raise ValueError(
-            "Population checkpoint exploration_state cannot be validated for unsupported strategy " f"{type(self.exploration).__name__}."
-        )
-
-    def _validate_checkpoint_state(self, checkpoint: Mapping[str, object]) -> Any:
+    def _validate_checkpoint_state(self, checkpoint: Mapping[str, object]) -> None:
         """
         Validate a complete population checkpoint without mutating runtime state.
 
@@ -1721,6 +2932,8 @@ class VectorizedPopulation(PopulationManager):
             if checkpoint[state_key] is None:
                 raise ValueError(f"Population checkpoint {state_key} must contain state, got null.")
 
+        replay_state = cast(Mapping[str, Any], checkpoint["replay_buffer"])
+        self._require_current_replay_format(replay_state)
         self._require_nonnegative_int("total_steps", checkpoint["total_steps"])
         self._require_nonnegative_int("training_step_counter", checkpoint["training_step_counter"])
         self._validate_network_checkpoint_state("q_network", checkpoint["q_network"], self.q_network.state_dict())
@@ -1733,115 +2946,656 @@ class VectorizedPopulation(PopulationManager):
         )
         if self.scheduler is not None:
             self._validate_scheduler_checkpoint_state("scheduler", scheduler_state, self.scheduler, optimizer_learning_rates)
+        self._validate_optimizer_update_history(checkpoint, optimizer=self.optimizer, scheduler_initial_epoch=self._scheduler_initial_epoch)
+
+    def _validate_checkpoint_replay(self, checkpoint: Mapping[str, Any], *, current_obs_dim: int) -> Any:
+        """Let the real replay owner validate under its own idle/device admission."""
         replay_state = cast(Mapping[str, Any], checkpoint["replay_buffer"])
+        self._require_current_replay_format(replay_state)
         validated_replay: Any = self.replay_buffer.validate_serialized(replay_state, expected_obs_dim=current_obs_dim)
-        self._validate_exploration_checkpoint_state(checkpoint["exploration_state"])
+        if self.use_per and not self.is_recurrent:
+            self._validate_per_configuration(replay_state)
+            replay = self.learner_config.replay
+            assert replay.type == "prioritized"
+            if self._replay_setup is not None and replay_state["sampling_mode"] != replay.sampling_mode:
+                raise ValueError("Restored flat replay sampler mode disagrees with the learner")
+        if self.is_recurrent and self.use_per:
+            ledger = checkpoint["clock_ledger"]
+            if not isinstance(ledger, Mapping) or replay_state["priority_state"]["completed_episodes"] != ledger.get(
+                "completed_batch_episodes"
+            ):
+                raise ValueError("Sequential replay beta clock must equal the restored completed batch episodes")
         return validated_replay
 
-    def validate_checkpoint_state(self, checkpoint: Mapping[str, object]) -> None:
-        """Validate the complete current population artifact without materializing replay storage."""
+    def _checkpoint_clocks(self, checkpoint: Mapping[str, Any], *, world_ids: tuple[str, ...]) -> tuple[ClockLedger, Any]:
+        raw = self._require_exact_mapping("clock_ledger", checkpoint["clock_ledger"], frozenset(asdict(ClockLedger())))
+        ledger = ClockLedger(**{key: self._require_nonnegative_int(f"clock_ledger.{key}", value) for key, value in raw.items()})
+        ledger.validate_settled(world_count=len(world_ids))
+        origin = checkpoint["optimizer_update_origin"]
+        prior_updates = 0
+        if origin is not None:
+            fields = self._require_exact_mapping("optimizer update origin", origin, frozenset({"curiosity_epoch", "lifetime_updates"}))
+            prior_updates = self._require_nonnegative_int("lifetime updates at transfer", fields["lifetime_updates"])
+            epoch = self._require_nonnegative_int("optimizer transfer epoch", fields["curiosity_epoch"])
+            bank = checkpoint["exploration_state"]["bank"]
+            if not isinstance(bank, Mapping):
+                raise ValueError("Learner optimizer origin requires the matching curiosity transfer epoch")
+            reset = bank.get("learning_reset_origin")
+            if (
+                not isinstance(reset, Mapping)
+                or not epoch
+                or epoch != bank["curiosity_epoch"]
+                or self._require_nonnegative_int("previous curiosity epoch", reset.get("previous_epoch")) + 1 != epoch
+            ):
+                raise ValueError("Learner optimizer origin requires the matching curiosity transfer epoch")
+            completion = bank["completion"]
+            if prior_updates != ledger.optimizer_updates and (
+                bank["bank_phase"] == "initial"
+                or (completion is not None and reset["boundary"] == completion["original_accepted_identity"])
+            ):
+                raise ValueError("Learner optimizer history changed at transfer boundary")
+        if (
+            ledger.vector_ticks != checkpoint["total_steps"]
+            or ledger.optimizer_updates != prior_updates + checkpoint["training_step_counter"]
+        ):
+            raise ValueError("Population counters disagree with the complete clock ledger")
+        progress = copy.deepcopy(checkpoint["vector_step_progress"])
+        if progress is None:
+            if any(asdict(ledger).values()):
+                raise ValueError("Only genuine fresh INITIAL has no vector progress")
+            return ledger, progress
+        record = self._require_exact_mapping(
+            "vector_step_progress", progress, frozenset({"vector_tick", "status", "last_reached_stage", "accepted_identity"})
+        )
+        if record["status"] != "completed" or record["last_reached_stage"] != "completed":
+            raise ValueError("Failed or in-progress work cannot enter a healthy native restore")
+        if type(record["vector_tick"]) is not int or record["vector_tick"] != ledger.vector_ticks or ledger.vector_ticks < 1:
+            raise ValueError("Completed progress must name the reached parent vector tick")
+        accepted = self._require_exact_mapping(
+            "accepted_identity", record["accepted_identity"], frozenset({"batch_episode", "world_ids", "world_episode_seqs"})
+        )
+        self._require_nonnegative_int("accepted batch", accepted["batch_episode"])
+        ids, seqs = cast(list[Any], accepted["world_ids"]), cast(list[Any], accepted["world_episode_seqs"])
+        if (
+            type(ids) is not list
+            or len(ids) != self.num_agents
+            or any(type(item) is not str for item in ids)
+            or len(set(ids)) != len(ids)
+            or set(ids) != set(world_ids)
+        ):
+            raise ValueError("Progress requires actual portable world membership")
+        if type(seqs) is not list or len(seqs) != self.num_agents or any(type(item) is not int or item < 1 for item in seqs):
+            raise ValueError("Progress requires actual positive accepted world sequences")
+        return ledger, progress
+
+    def validate_native_checkpoint_data(self, checkpoint: Mapping[str, Any], *, mode: str) -> None:
+        """Validate portable POP data without preparing a runtime/BANK installation.
+
+        This is not an ENV boundary attestation. Runtime native validation and
+        cross-owner history correlation remain the genuine composed restore's work.
+        """
+        self._require_operation_idle()
+        with process_rng_domain().admission(lineage=None):
+            world_ids = self.env.world_ids
+            with self._native_device_scope(checkpoint):
+                self._validate_native_population_fields(checkpoint, mode=mode, world_ids=world_ids)
+            self._validate_checkpoint_replay(checkpoint, current_obs_dim=self.env.observation_dim)
+
+    def _validate_native_population_fields(self, checkpoint: Mapping[str, Any], *, mode: str, world_ids: tuple[str, ...]) -> None:
+        if mode not in {"initial", "completed_boundary"}:
+            raise ValueError("Unsupported native population boundary mode")
         self._validate_checkpoint_state(checkpoint)
+        ledger, progress = self._checkpoint_clocks(checkpoint, world_ids=world_ids)
+        if (mode == "initial") != (progress is None):
+            raise ValueError("Native boundary kind disagrees with population progress")
+        runtime_state = checkpoint["exploration_state"]
+        if not isinstance(runtime_state, Mapping):
+            raise ValueError("Native population requires exploration runtime state")
+        cadence = self._require_exact_mapping("exploration cadence", runtime_state.get("cadence"), frozenset({"schema", "last_committed"}))
+        if cadence["schema"] != "parent-global-epsilon-cadence-v1":
+            raise ValueError("Unsupported native population cadence")
+        committed = cadence["last_committed"]
+        if mode == "initial":
+            if committed is not None:
+                raise ValueError("INITIAL cannot contain a committed batch")
+        else:
+            last = self._require_exact_mapping(
+                "last committed cadence",
+                committed,
+                frozenset({"batch_episode", "completion_content", "epsilon_before", "epsilon_after"}),
+            )
+            batch = self._require_nonnegative_int("last committed batch", last["batch_episode"])
+            if ledger.completed_batch_episodes < 1 or batch != progress["accepted_identity"]["batch_episode"]:
+                raise ValueError("Completed native cadence disagrees with population progress")
 
-    def load_checkpoint_state(self, checkpoint: Mapping[str, object]) -> None:
-        """Validate, then restore every field from the exact current payload."""
-        validated_replay = self._validate_checkpoint_state(checkpoint)
+    def capture_native_checkpoint_data(self, *, mode: str) -> dict[str, Any]:
+        """Own a snapshot independent of subsequent live tensor/optimizer updates."""
+        state = self.get_checkpoint_state()
+        with self._native_device_scope(state):
+            state = copy.deepcopy(state)
+        self.validate_native_checkpoint_data(state, mode=mode)
+        if not self._same_replay_state(state["exploration_state"]["cadence"], self._parent_cadence):
+            raise ValueError("Snapshot cadence differs from the actual population commitment")
+        return state
 
-        q_network_state = cast(Mapping[str, Any], checkpoint["q_network"])
-        target_network_state = cast(Mapping[str, Any], checkpoint["target_network"])
-        optimizer_state = dict(cast(Mapping[str, Any], checkpoint["optimizer"]))
-        raw_scheduler_state = checkpoint["scheduler"]
-        scheduler_state = None if raw_scheduler_state is None else dict(cast(Mapping[str, Any], raw_scheduler_state))
-        exploration_state = dict(cast(Mapping[str, Any], checkpoint["exploration_state"]))
-        total_steps = cast(int, checkpoint["total_steps"])
-        training_step_counter = cast(int, checkpoint["training_step_counter"])
-        # Build the only full restore allocation before applying any population field.
-        # The validation pass performs structure-only replay validation, so this
-        # candidate is neither duplicated nor discarded.
-        prepared_replay: Any = self.replay_buffer.materialize_validated(validated_replay)
+    def _native_owner_identities(self) -> tuple[object, ...]:
+        return (
+            self,
+            self.env,
+            self.exploration,
+            self.curriculum,
+            self.q_network,
+            self.target_network,
+            self.optimizer,
+            self.scheduler,
+            self.replay_buffer,
+            *self.q_network.parameters(),
+            *self.target_network.parameters(),
+            *(parameter for group in self.optimizer.param_groups for parameter in group["params"]),
+        )
 
-        # Restore every producer-owned field from the exact current payload.
-        self.q_network.load_state_dict(q_network_state)
-        self.optimizer.load_state_dict(optimizer_state)
-        if self.scheduler is not None:
-            assert scheduler_state is not None
-            self.scheduler.load_state_dict(scheduler_state)
-        self.total_steps = total_steps
-        self.target_network.load_state_dict(target_network_state)
-        self.training_step_counter = training_step_counter
-        self.replay_buffer.load_prepared(prepared_replay)
-        self.exploration.load_state(exploration_state)
+    def validate_native_restore_plan(self, *, plan: NativePopulationData, owner: object) -> None:
+        """Pure owner/data association check; C3 must separately authorize publication."""
+        if type(plan) is not NativePopulationData:
+            raise ValueError("Foreign native population data")
+        record = self._native_population_data.get(plan)
+        if record is None or record["pid"] != os.getpid() or record["thread"] != threading.get_ident():
+            raise ValueError("Foreign, consumed or cross-execution native population data")
+        current = self._native_owner_identities()
+        if len(current) != len(record["owners"]) or any(a is not b for a, b in zip(current, record["owners"], strict=True)):
+            raise ValueError("Native population receiving owners changed")
+        if not any(owner is candidate for candidate in (self, self.replay_buffer, self.curriculum, self.env)):
+            raise ValueError("Native data does not belong to this child owner")
+        if record["revision"] != self._checkpoint_revision:
+            raise ValueError("Stale native population data")
+        if (
+            self._failed_step
+            or self._owned_reset_pending
+            or self._vector_steps
+            or self._step_active
+            or self._accepted is not None
+            or self._pending_batch_commit is not None
+        ):
+            raise ValueError("Native population receiver is no longer healthy and fresh")
+
+    def native_replay_restore_state(self, *, plan: NativePopulationData) -> dict[str, Any]:
+        """Return owned transport for genuine replay staging, never install permission."""
+        self.validate_native_restore_plan(plan=plan, owner=self.replay_buffer)
+        return copy.deepcopy(self._native_population_data[plan]["checkpoint"]["replay_buffer"])
+
+    @contextmanager
+    def _native_device_scope(self, checkpoint: Mapping[str, Any]) -> Iterator[tuple[int, ...]]:
+        """Pin every source/destination tensor device before native data copying."""
+        devices: set[int] = set()
+        pending: list[object] = [checkpoint, self.q_network.state_dict(), self.target_network.state_dict(), self.optimizer.state_dict()]
+        pending.extend([self.current_epsilons, self.scheduler.state_dict() if self.scheduler is not None else None])
+        seen: set[int] = set()
+        while pending:
+            value = pending.pop()
+            if id(value) in seen:
+                continue
+            seen.add(id(value))
+            if isinstance(value, torch.Tensor) and value.device.type == "cuda":
+                if value.device.index is None:
+                    raise ValueError("Native tensor preparation requires indexed CUDA devices")
+                devices.add(value.device.index)
+            elif isinstance(value, Mapping):
+                pending.extend(value.values())
+            elif isinstance(value, (tuple, list)):
+                pending.extend(value)
+        inventory, domain = tuple(sorted(devices)), process_rng_domain()
+        with domain.admission(lineage=None) as gate:
+            for index in inventory:
+                gate.resolve_cuda(torch.device("cuda", index))
+            if self._native_participant is None:
+                self._native_participant = domain.register(
+                    owner=self, cuda_devices=inventory, entrypoints=frozenset({"prepare", "install"})
+                )
+            else:
+                gate.enroll(participant=self._native_participant, cuda_devices=inventory)
+            with domain.device_invocation(
+                participant=self._native_participant, operation_kind="prepare", lineage=None, cuda_devices=inventory
+            ):
+                yield inventory
+
+    def prepare_native_checkpoint_data(self, checkpoint: Mapping[str, Any], *, mode: str) -> NativePopulationData:
+        """Materialize owned data under genuine device preparation custody."""
+        with process_rng_domain().admission(lineage=None):
+            self._require_operation_idle()
+            if self.env.world_phase != "fresh-bound":
+                raise ValueError("Native data preparation requires the genuine fresh-bound receiver")
+            world_ids = self.env.world_ids
+            with self._native_device_scope(checkpoint) as inventory:
+                plan = self._prepare_native_checkpoint_data(checkpoint, mode=mode, world_ids=world_ids)
+                self._native_population_data[plan]["devices"] = inventory
+            try:
+                self._validate_checkpoint_replay(self._native_population_data[plan]["checkpoint"], current_obs_dim=self.env.observation_dim)
+            except BaseException:
+                del self._native_population_data[plan]
+                raise
+            _NATIVE_DATA_ISSUERS[plan] = weakref.ref(self)
+        return plan
+
+    def _prepare_native_checkpoint_data(
+        self, checkpoint: Mapping[str, Any], *, mode: str, world_ids: tuple[str, ...]
+    ) -> NativePopulationData:
+        """Stage native model data without replacing any bound owner or preparing BANK.
+
+        Replay still needs its own data staging; C3 correlation, world authority,
+        runtime installation and the fixed finalizer are deliberately separate.
+        """
+        self._require_operation_idle()
+        if (
+            self._accepted is not None
+            or self._failed_step
+            or self._owned_reset_pending
+            or self._vector_steps
+            or self._pending_batch_commit is not None
+        ):
+            raise ValueError("Native data preparation requires the genuine fresh-bound receiver")
+        revision, owners = self._checkpoint_revision, self._native_owner_identities()
+        owned = copy.deepcopy(checkpoint)
+        self._validate_native_population_fields(owned, mode=mode, world_ids=world_ids)
+        ledger, progress = self._checkpoint_clocks(owned, world_ids=world_ids)
+        q, target, optimizer, scheduler = copy.deepcopy((self.q_network, self.target_network, self.optimizer, self.scheduler))
+        q.load_state_dict(owned["q_network"])
+        target.load_state_dict(owned["target_network"])
+        optimizer.load_state_dict(owned["optimizer"])
+        if scheduler is not None:
+            scheduler.load_state_dict(owned["scheduler"])
+        # Rebind candidate optimizer payload to the EXISTING receiving Parameters.
+        # Nothing in this preparation changes the live optimizer or its groups.
+        parameters = {
+            staged: receiving
+            for staged_group, receiving_group in zip(optimizer.param_groups, self.optimizer.param_groups, strict=True)
+            for staged, receiving in zip(staged_group["params"], receiving_group["params"], strict=True)
+        }
+        optimizer_state = copy.copy(optimizer.state)
+        optimizer_state.clear()
+        for parameter, state in optimizer.state.items():
+            optimizer_state[parameters[parameter]] = state
+        optimizer_groups = [
+            dict(group, params=[parameters[parameter] for parameter in group["params"]]) for group in optimizer.param_groups
+        ]
+        epsilons = torch.full_like(self.current_epsilons, owned["exploration_state"]["selector"]["epsilon"])
+        plan = NativePopulationData()
+        self._native_population_data[plan] = {
+            "pid": os.getpid(),
+            "thread": threading.get_ident(),
+            "revision": revision,
+            "owners": owners,
+            "checkpoint": owned,
+            "replay_setup": (
+                self._restored_replay_setup(owned, ledger.vector_ticks) if self.use_per and not self.is_recurrent else self._replay_setup
+            ),
+            "mode": mode,
+            "ledger": ledger,
+            "progress": progress,
+            "q_state": q.state_dict(),
+            "target_state": target.state_dict(),
+            "optimizer_state": optimizer_state,
+            "optimizer_groups": optimizer_groups,
+            "parameter_updates": tuple(owned["optimizer_parameter_updates"]),
+            "scheduler_state": scheduler.state_dict() if scheduler is not None else None,
+            "copies": tuple(zip(self.q_network.state_dict(keep_vars=True).values(), q.state_dict().values(), strict=True))
+            + tuple(zip(self.target_network.state_dict(keep_vars=True).values(), target.state_dict().values(), strict=True)),
+            "epsilons": epsilons,
+            "epsilon_entries": tuple(epsilons.unbind()),
+            "published": False,
+        }
+        try:
+            self.validate_native_restore_plan(plan=plan, owner=self)
+        except BaseException:
+            del self._native_population_data[plan]
+            raise
+        return plan
+
+    @staticmethod
+    def native_exploration_restore_mode(*, state: Mapping[str, Any], boundary_mode: str) -> str:
+        """Correlate the child's saved phase with the parent's actual world boundary."""
+        if boundary_mode not in {"initial", "completed_boundary"}:
+            raise ValueError("Unknown native world boundary mode")
+        if not isinstance(state, Mapping) or "bank" not in state or not isinstance(state["bank"], Mapping):
+            raise ValueError("Native runtime requires a saved BANK")
+        bank = state["bank"]
+        if "bank_phase" not in bank:
+            raise ValueError("Native runtime requires a saved BANK phase")
+        phase = bank["bank_phase"]
+        if phase == boundary_mode:
+            return boundary_mode
+        raise ValueError("Native world boundary disagrees with saved BANK phase")
+
+    @contextmanager
+    def native_restore_cadence(self, *, plan: NativePopulationData, prepared: Any) -> Iterator[None]:
+        self._require_operation_idle()
+        self.validate_native_restore_plan(plan=plan, owner=self)
+        record = self._native_population_data[plan]
+        state = record["checkpoint"]["exploration_state"]
+        child_mode = self.native_exploration_restore_mode(state=state, boundary_mode=record["mode"])
+        self._preparing_checkpoint = state["cadence"], child_mode, prepared
+        try:
+            yield
+        finally:
+            self._preparing_checkpoint = None
+
+    def validate_native_parent_restore(self, *, plan: NativePopulationData, prepared: Any, curiosity_state: Any) -> None:
+        self.validate_native_restore_plan(plan=plan, owner=self)
+        record, world = self._native_population_data[plan], prepared.state
+        ledger, progress = record["ledger"], record["progress"]
+        expected = record["checkpoint"]["exploration_state"]
+        bank_history = expected["bank"]
+        if not self._same_replay_state(curiosity_state, bank_history):
+            raise ValueError("BANK restore differs from the owned native population plan")
+        self._validate_world_progress(world, ledger, progress, expected, mode=record["mode"])
+
+    def validate_observer_checkpoint(self, checkpoint: Mapping[str, Any], *, world: Mapping[str, Any]) -> None:
+        """Correlate a validated world snapshot with the saved learner without installing training state."""
+        if world["kind"] == "INITIAL":
+            mode = "initial"
+        elif world["kind"] == "COMPLETED":
+            mode = "completed_boundary"
+        else:
+            raise ValueError("Unknown observer checkpoint world kind")
+        self.validate_native_checkpoint_data(checkpoint, mode=mode)
+        exploration = checkpoint["exploration_state"]
+        self.exploration.validate_restore_data(
+            state=exploration, mode=self.native_exploration_restore_mode(state=exploration, boundary_mode=mode)
+        )
+        ledger, progress = self._checkpoint_clocks(checkpoint, world_ids=self.env.world_ids)
+        self._validate_world_progress(world, ledger, progress, exploration, mode=mode)
+
+    @staticmethod
+    def _validate_native_predictor_history(ledger: ClockLedger, bank: Mapping[str, Any]) -> None:
+        """Correlate the parent's lifetime receipt totals with the authenticated BANK history."""
+        from townlet.exploration.curiosity_checkpoint import native_ledger
+
+        strategy = bank["policy"]["authored_parameters"]["drive_intrinsic"]["strategy"]
+        keys = ("admitted_rows", "optimizer_updates", "dropped_rows")
+        totals = dict.fromkeys(keys, 0)
+
+        if strategy in ("rnd", "adaptive_rnd", "icm"):
+            if bank["descriptor"]["scope"] == "shared":
+                counters, _, _ = native_ledger(bank["shared_backend"]["native"], strategy)
+                totals = {key: counters[key] for key in keys}
+            else:
+                for world in bank["worlds"]:
+                    counters, _, _ = native_ledger(world["backend"]["backend"], strategy)
+                    for key in keys:
+                        totals[key] += counters[key]
+        if (
+            ledger.predictor_admitted_rows != totals["admitted_rows"]
+            or ledger.predictor_consumed_minibatches != totals["optimizer_updates"]
+            or ledger.predictor_dropped_rows != totals["dropped_rows"]
+        ):
+            raise ValueError("Native population predictor clocks disagree with BANK service history")
+
+    def _validate_world_progress(
+        self, world: Mapping[str, Any], ledger: ClockLedger, progress: Any, exploration: Mapping[str, Any], *, mode: str
+    ) -> None:
+        curiosity_state = exploration["bank"]
+        self._validate_native_predictor_history(ledger, curiosity_state)
+        serviced = sum(
+            self._require_nonnegative_int("world service position", record["cursor"]["cumulative_service_position"])
+            for record in curiosity_state["worlds"]
+        )
+        if serviced != ledger.eligible_transitions:
+            raise ValueError("Native eligible transitions disagree with actual BANK world service positions")
+        if world["next_batch_episode"] != ledger.completed_batch_episodes:
+            raise ValueError("World successor differs from actual completed population count")
+        if mode == "initial":
+            if world["kind"] != "INITIAL" or world["last_closed_episode"] is not None:
+                raise ValueError("INITIAL population requires INITIAL world history")
+        else:
+            last, cadence = world["last_closed_episode"], exploration["cadence"]["last_committed"]
+            if world["kind"] != "COMPLETED" or last is None:
+                raise ValueError("Completed population requires completed world history")
+            identity = {key: last[key] for key in ("batch_episode", "world_ids", "world_episode_seqs")}
+            if identity != progress["accepted_identity"] or last["batch_episode"] != cadence["batch_episode"]:
+                raise ValueError("Native vector progress/cadence disagree with the last closed world episode")
+            if not self._same_replay_state(last["completion_content"], cadence["completion_content"]):
+                raise ValueError("Native cadence differs from actual completed world content")
+
+    def install_native_model_data(self, *, plan: NativePopulationData, attempt: Any, restored: Any) -> None:
+        from townlet.environment.restore_attempt import validate_restore_finalizer
+
+        self.validate_native_restore_plan(plan=plan, owner=self)
+        validate_restore_finalizer(attempt=attempt, owner=self, restored=restored)
+        record, domain = self._native_population_data[plan], process_rng_domain()
+        if record["published"]:
+            raise ValueError("Native model data already published")
+        if self.exploration.epsilon != record["checkpoint"]["exploration_state"]["selector"]["epsilon"]:
+            raise ValueError("Installed runtime epsilon differs from the staged selection inputs")
+        with domain.admission(lineage=None):
+            with domain.device_invocation(
+                participant=self._native_participant, operation_kind="install", lineage=None, cuda_devices=record["devices"]
+            ) as operation:
+                self.validate_native_restore_plan(plan=plan, owner=self)
+                validate_restore_finalizer(attempt=attempt, owner=self, restored=restored)
+                try:
+                    with torch.no_grad():
+                        for receiving, incoming in record["copies"]:
+                            receiving.copy_(incoming)
+                    self.optimizer.state, self.optimizer.param_groups = record["optimizer_state"], record["optimizer_groups"]
+                    self._optimizer_parameter_updates = record["parameter_updates"]
+                    if self.scheduler is not None:
+                        self.scheduler.load_state_dict(record["scheduler_state"])
+                    self.current_epsilons = record["epsilons"]
+                    for index, epsilon in enumerate(record["epsilon_entries"]):
+                        self.runtime_registry.set_epsilon(agent_idx=index, epsilon=epsilon)
+                    self.total_steps = record["ledger"].vector_ticks
+                    self.training_step_counter = record["checkpoint"]["training_step_counter"]
+                    self._optimizer_update_origin = record["checkpoint"]["optimizer_update_origin"]
+                    self._clock_ledger, self._vector_step_progress = record["ledger"], record["progress"]
+                    self._parent_cadence = record["checkpoint"]["exploration_state"]["cadence"]
+                    self._replay_setup = record["replay_setup"]
+                    self._last_beta_tick, self._bound_replay, self._replay_was_loaded = self.total_steps, self.replay_buffer, True
+                    self._constructor_replay, self._constructor_replay_state, self._last_readiness = None, None, None
+                except BaseException as error:
+                    self._failed_step = True
+                    domain.poison(operation=operation, error=error)
+                    raise
+        record["published"] = True
+
+    def finish_native_checkpoint_data(self, *, plan: NativePopulationData, attempt: Any, restored: Any) -> None:
+        from townlet.environment.restore_attempt import validate_restore_finalizer
+
+        self.validate_native_restore_plan(plan=plan, owner=self)
+        validate_restore_finalizer(attempt=attempt, owner=self, restored=restored)
+        if not self._native_population_data[plan]["published"]:
+            raise ValueError("Native model publication has not completed")
+        self._flat_per_installation = self._flat_per_storage_identity(self.replay_buffer)
+        self._clock_ledger_restore_unavailable = False
+        self._checkpoint_revision += 1
+        del self._native_population_data[plan]
+        del _NATIVE_DATA_ISSUERS[plan]
 
     # ------------------------------------------------------------------ #
     # Cross-universe token-net load (token-obs unit 3 Task 9)
     # ------------------------------------------------------------------ #
     def load_token_network_cross_universe(self, source_q_network_state: dict[str, torch.Tensor]) -> TokenRosterReport:
-        """Load a token net trained on ANOTHER universe into this population (spec §4).
-
-        Per-type encoders and the aggregator transfer as feature extractors by
-        ModuleDict type key (intersection load, both directions reported loudly;
-        payload-schema mismatch refuses — `load_token_network_state_by_type`).
-        Because the source universe's rewards, optimizer moments and novelty
-        statistics do not describe THIS universe, a cross-universe load then:
-
-        - re-copies the target network from the freshly-loaded online network;
-        - resets the optimizer and LR schedule (fresh moments — stale Adam state
-          against re-initialized or re-purposed weights is silent corruption);
-        - resets RND state through its existing construction surface (a fresh
-          fixed/predictor pair and reward statistics; the epsilon schedule carries
-          over — it is exploration pacing, not novelty state).
-
-        This is the seam the Task-10 cut wires into the checkpoint-consumer paths;
-        nothing calls it in the live step path this task.
-        """
+        """Transfer the overlapping online weights and reset destination learning at a settled boundary."""
         if not self.is_token_native:
-            raise ValueError(
-                "load_token_network_cross_universe requires architecture.type='token_set' or 'recurrent'; "
-                f"this population runs {self.brain_config.architecture.type!r}."
+            raise ValueError("Cross-universe transfer requires brain.encoder.type=token_set")
+        return self.env.transfer_token_network(population=self, source_state=source_q_network_state)
+
+    def _transfer_at_boundary(self, boundary: TokenTransferBoundary, source_state: dict[str, torch.Tensor]) -> TokenRosterReport:
+        boundary.validate(role="population", owner=self)
+        self._require_operation_idle()
+        if self._failed_step or self._owned_reset_pending or self._pending_batch_commit is not None or self._vector_steps:
+            raise ValueError("Unfinished or failed population work cannot transfer")
+        self._step_active = True
+        try:
+            with self._native_device_scope(source_state) as devices:
+                candidate = copy.deepcopy(self.q_network)
+                report = load_token_network_state_by_type(candidate, source_state)
+                incoming = candidate.state_dict()
+                if any(not tensor.isfinite().all().item() for tensor in incoming.values()):
+                    raise ValueError("Nonfinite cross-universe weights")
+                copies = tuple(
+                    (tensor, incoming[name])
+                    for network in (self.q_network, self.target_network)
+                    for name, tensor in network.state_dict(keep_vars=True).items()
+                )
+                optimizer, scheduler = OptimizerFactory.build(config=self.learner_config.optimizer, parameters=candidate.parameters())
+                groups = [
+                    dict(fresh, params=list(live["params"]))
+                    for fresh, live in zip(optimizer.param_groups, self.optimizer.param_groups, strict=True)
+                ]
+                if (scheduler is None) != (self.scheduler is None):
+                    raise ValueError("Transfer scheduler disagrees with destination configuration")
+                if scheduler is None:
+                    scheduler_state = None
+                else:
+                    scheduler_state = scheduler.state_dict()
+                counts = tuple(0 for group in groups for _ in group["params"])
+                origin = dict(lifetime_updates=self.clock_ledger.optimizer_updates, curiosity_epoch=0)
+            epoch = self.exploration.reset_learning_for_transfer(boundary=boundary)
+            origin["curiosity_epoch"] = epoch
+            boundary.validate(role="population", owner=self)
+            domain = process_rng_domain()
+            with domain.device_invocation(
+                participant=self._native_participant, operation_kind="install", lineage=None, cuda_devices=devices
+            ):
+                with torch.no_grad():
+                    for receiving, value in copies:
+                        receiving.copy_(value)
+                    for parameter in self.q_network.parameters():
+                        parameter.grad = None
+                self.optimizer.state, self.optimizer.param_groups = optimizer.state, groups
+                if scheduler_state is not None:
+                    assert self.scheduler is not None
+                    self.scheduler.load_state_dict(scheduler_state)
+                self.target_network.eval()
+                self.training_step_counter = 0
+                self._optimizer_update_origin, self._optimizer_parameter_updates = origin, counts
+                self._checkpoint_revision += 1
+            return report
+        finally:
+            self._step_active = False
+
+    def apply_artifact_transfer(
+        self, source: TransferArtifact, *, parameter_policy: ParameterPolicy, state_policy: StatePolicy
+    ) -> TransferReport:
+        """Ask the owning world for a synchronous, settled artifact transfer."""
+        return self.env.transfer_artifact(population=self, source=source, parameter_policy=parameter_policy, state_policy=state_policy)
+
+    def _transfer_artifact_at_boundary(
+        self, boundary: TokenTransferBoundary, source: TransferArtifact, *, parameter_policy: ParameterPolicy, state_policy: StatePolicy
+    ) -> TransferReport:
+        boundary.validate(role="population", owner=self)
+        if not isinstance(source, TransferArtifact):
+            raise TypeError("Transfer requires a verified TransferArtifact")
+        if parameter_policy not in ("partial", "strict_complete") or state_policy not in ("fresh_target", "retain_compatible"):
+            raise ValueError("Unknown artifact transfer policy")
+        self._require_operation_idle()
+        if self._failed_step or self._owned_reset_pending or self._pending_batch_commit is not None or self._vector_steps:
+            raise ValueError("Unfinished or failed population work cannot transfer")
+        universe = self.env.universe
+        if self.env.level_name != universe.metadata.primary_level or self.brain_config != universe.brain:
+            raise ValueError("Receiving level or brain differs from the compiled transfer identity")
+        bank = self.exploration.checkpoint_state()["bank"]
+        policy = universe.exploration_policy_for_level(self.env.level_name)
+        if bank["policy"] != policy.to_dict():
+            raise ValueError("Receiving curiosity policy differs from the selected compiled runtime")
+        fresh = state_policy == "fresh_target"
+        kind = bank["descriptor"]["provider_kind"]
+        scope = bank["descriptor"]["scope"]
+        self._step_active = True
+        try:
+            with self._native_device_scope({}) as devices:
+                staged = prepare_transfer(source, universe, self.q_network, parameter_policy=parameter_policy)
+                incoming = dict(staged.online.named_parameters())
+                copies = []
+                for network in (self.q_network, self.target_network):
+                    parameters = dict(network.named_parameters())
+                    if parameters.keys() != incoming.keys():
+                        raise ValueError("Receiving parameter names differ from staged network")
+                    for name, receiving in parameters.items():
+                        value = incoming[name]
+                        if (receiving.shape, receiving.dtype, receiving.device) != (value.shape, value.dtype, value.device):
+                            raise ValueError(f"Receiving parameter geometry differs for {name}")
+                        copies.append((receiving, value))
+                if fresh:
+                    optimizer, scheduler = OptimizerFactory.build(
+                        config=self.learner_config.optimizer, parameters=staged.online.parameters()
+                    )
+                    groups = [
+                        dict(group, params=list(live["params"]))
+                        for group, live in zip(optimizer.param_groups, self.optimizer.param_groups, strict=True)
+                    ]
+                    if (scheduler is None) != (self.scheduler is None):
+                        raise ValueError("Transfer scheduler disagrees with destination configuration")
+                    if scheduler is None:
+                        scheduler_state = None
+                    else:
+                        scheduler_state = scheduler.state_dict()
+                    counts = tuple(0 for group in groups for _ in group["params"])
+                    if self.is_recurrent:
+                        hidden = cast(QNetwork, self.q_network).initial_hidden(self.num_agents, self.device)
+                        episodes = [self._new_episode_container() for _ in range(self.num_agents)]
+                    else:
+                        hidden = None
+                        episodes = []
+
+            if fresh:
+                epoch, retired = self.exploration.fresh_learning_for_transfer(boundary=boundary)
+            else:
+                boundary.begin_population_publication(owner=self)
+            boundary.validate(role="population", owner=self)
+            with process_rng_domain().device_invocation(
+                participant=self._native_participant, operation_kind="install", lineage=None, cuda_devices=devices
+            ):
+                if fresh:
+                    self.replay_buffer.clear()
+                    self._flat_per_installation = self._flat_per_storage_identity(self.replay_buffer)
+                    self._last_readiness = None
+                    self._clock_ledger = self._clock_ledger.advance(predictor_dropped_rows=retired)
+                    self.optimizer.state, self.optimizer.param_groups = optimizer.state, groups
+                    if self.scheduler is not None:
+                        assert scheduler_state is not None
+                        self.scheduler.load_state_dict(scheduler_state)
+                    self._optimizer_parameter_updates = counts
+                    self._optimizer_update_origin = {"lifetime_updates": self.clock_ledger.optimizer_updates, "curiosity_epoch": epoch}
+                    self.training_step_counter = self.last_training_step = 0
+                    self.last_td_error = self.last_loss = self.last_q_values_mean = self.last_rnd_loss = 0.0
+                    self.rollout_hidden, self.current_episodes = hidden, episodes
+                    self.last_selected_q_values = None
+                with torch.no_grad():
+                    for receiving, value in copies:
+                        receiving.copy_(value)
+                    for parameter in self.q_network.parameters():
+                        parameter.grad = None
+                self.target_network.eval()
+                self._checkpoint_revision += 1
+            state = [
+                StateDisposition("target_network", "recopied", "Copied staged online learned parameters."),
+                StateDisposition("online_and_target_buffers", "retained", "Both networks keep the receiving universe context."),
+                StateDisposition(
+                    "world_and_lifetime_clocks", "retained", "World progress and lifetime work remain chargeable to this receiver."
+                ),
+                StateDisposition("epsilon_and_cadence", "retained", "The receiving selector remains bound to its committed batch history."),
+                StateDisposition("process_rng", "retained", "Receiver RNG stays owned here. Fresh shared providers consume native draws."),
+                StateDisposition("gradients", "reset", "The next learner step computes gradients for the installed parameters."),
+            ]
+            for owner, detail in (
+                ("replay_and_readiness", "Replay contents and learner readiness"),
+                ("optimizer_and_scheduler", "Optimizer moments and scheduler progress"),
+                ("local_learner_clock", "Learner updates since the optimizer origin"),
+                ("rollout_and_hidden", "Recurrent fragments and per-lane rollout memory"),
+                ("provider_learning_and_annealing", f"{scope} {kind} learning and intrinsic scale"),
+                ("provider_tails", f"{scope} {kind} pending service"),
+            ):
+                state.append(StateDisposition(owner, "reset" if fresh else "retained", f"{detail} on the receiving owner."))
+            state.append(StateDisposition("replay_sampler", "retained", "Receiver sampling policy and lifetime PER beta schedule."))
+            return TransferReport(
+                source.provenance,
+                source.identity,
+                staged.target,
+                staged.heads,
+                staged.parameters,
+                parameter_policy,
+                state_policy,
+                tuple(state),
             )
-        report = load_token_network_state_by_type(self.q_network, source_q_network_state)
-
-        # Re-copy target from the loaded online net (never load the source's target).
-        self.target_network.load_state_dict(self.q_network.state_dict())
-        self.target_network.eval()
-        self.training_step_counter = 0
-
-        # Fresh optimizer + schedule over the loaded parameters.
-        self.optimizer, self.scheduler = OptimizerFactory.build(
-            config=self.brain_config.optimizer,
-            parameters=self.q_network.parameters(),
-        )
-
-        self._reset_rnd_state()
-        return report
-
-    def _reset_rnd_state(self) -> None:
-        """Reset RND novelty state via its existing construction surface.
-
-        `RNDExploration` exposes no in-place reset; a fresh instance built from the
-        live instance's own constructor parameters IS the reset surface.
-        """
-
-        def _fresh(rnd: RNDExploration) -> RNDExploration:
-            return RNDExploration(
-                obs_dim=rnd.obs_dim,
-                embed_dim=rnd.embed_dim,
-                learning_rate=float(rnd.optimizer.param_groups[0]["lr"]),
-                training_batch_size=rnd.training_batch_size,
-                epsilon_start=rnd.epsilon,
-                epsilon_min=rnd.epsilon_min,
-                epsilon_decay=rnd.epsilon_decay,
-                device=rnd.device,
-            )
-
-        exploration = self.exploration
-        if isinstance(exploration, RNDExploration):
-            fresh = _fresh(exploration)
-            self.exploration = fresh
-            self.env.set_exploration_module(fresh)
-        elif isinstance(exploration, AdaptiveIntrinsicExploration):
-            exploration.rnd = _fresh(exploration.rnd)
-            # Cross-universe load: the wrapper's annealing/survival statistics are
-            # source-universe data and must not steer the target universe (task-9
-            # review I1) — reset them alongside the inner RND.
-            exploration.current_intrinsic_weight = exploration.initial_intrinsic_weight
-            exploration.survival_history.clear()
+        finally:
+            self._step_active = False

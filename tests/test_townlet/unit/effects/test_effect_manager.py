@@ -2,18 +2,20 @@
 
 import pytest
 
+from tests.test_townlet._fixtures.lifecycle_programs import compile_effect_catalog
 from townlet.config.effects_config import CommandConfig, EffectDefinitionConfig, EffectsConfig, EffectScope, ReapplyPolicy
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import ActiveEffect, EffectManager
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.vfs.random_draws import VFSWorldContext
 
 
 def test_active_effect_initialization():
     """ActiveEffect stores lifecycle state."""
     effect = ActiveEffect(
         effect_id="regen",
-        instance_id=42,
+        instance_id=("agent-3", 42),
         target_entity_id=3,
         scope=EffectScope.AGENT,
         world=3,
@@ -26,7 +28,7 @@ def test_active_effect_initialization():
     )
 
     assert effect.effect_id == "regen"
-    assert effect.instance_id == 42
+    assert effect.instance_id == ("agent-3", 42)
     assert effect.target_entity_id == 3
     assert effect.intensity == 1.5
     assert effect.duration_remaining == 100
@@ -37,7 +39,7 @@ def test_active_effect_tracks_multiple_targets():
     """Multiple agents can have same effect type."""
     effect1 = ActiveEffect(
         effect_id="regen",
-        instance_id=1,
+        instance_id=("agent-0", 1),
         target_entity_id=0,
         scope=EffectScope.AGENT,
         world=0,
@@ -51,7 +53,7 @@ def test_active_effect_tracks_multiple_targets():
 
     effect2 = ActiveEffect(
         effect_id="regen",
-        instance_id=2,
+        instance_id=("agent-5", 2),
         target_entity_id=5,
         scope=EffectScope.AGENT,
         world=5,
@@ -88,12 +90,12 @@ def catalog_fixture():
             )
         ],
     )
-    return EffectCatalog.from_config(config)
+    return compile_effect_catalog(config)
 
 
 def test_spawn_effect_creates_active_instance(catalog_fixture):
     """EffectManager.spawn_effect() creates ActiveEffect."""
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
     effect = manager.spawn_effect(
         effect_id="regen",
@@ -107,7 +109,7 @@ def test_spawn_effect_creates_active_instance(catalog_fixture):
     assert effect.duration_total == 100
     assert effect.intensity == 1.0
     assert effect.spawn_step == 1000
-    assert effect.instance_id == 0  # First instance
+    assert effect.instance_id == (manager.world_ids[5], 0)  # First instance in world 5
 
     # Check stored in scoped collection
     assert 5 in manager.agent_effects
@@ -126,7 +128,7 @@ def test_spawn_effect_derives_scope_and_duration_only_from_catalog(catalog_fixtu
         on_despawn=[],
         on_interrupt=[],
     )
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
     effect = manager.spawn_effect("item_decay", 42, intensity=2.0, current_step=3, world=0)
 
@@ -138,7 +140,7 @@ def test_spawn_effect_derives_scope_and_duration_only_from_catalog(catalog_fixtu
 
 def test_spawn_effect_stack_policy_allows_multiple(catalog_fixture):
     """Stack policy allows multiple instances of same effect."""
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
     effect1 = manager.spawn_effect("regen", 3, 1.0, 100)
     effect2 = manager.spawn_effect("regen", 3, 1.5, 110)
@@ -153,7 +155,7 @@ def test_tick_updates_elapsed_and_remaining(catalog_fixture):
     """tick() advances lifecycle counters."""
     import torch
 
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     effect = manager.spawn_effect("regen", 1, 1.0, 500)
 
     # Initial state
@@ -172,7 +174,7 @@ def test_tick_despawns_expired_effects(catalog_fixture):
     """tick() removes effects when duration_remaining reaches 0."""
     import torch
 
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     catalog_fixture.effects["regen"].duration = 3
     _ = manager.spawn_effect("regen", 2, 1.0, 100)
 
@@ -218,6 +220,8 @@ def test_tick_and_natural_despawn_execute_for_all_effect_scopes():
         ),
         device="cpu",
         command_executor=executor,
+        world_ids=tuple(f"agent-{i}" for i in range(12)),
+        training_seed=16,
     )
     entity_ids = {
         EffectScope.GLOBAL: 10,
@@ -280,6 +284,8 @@ def test_item_scope_context_is_authoritative_across_spawn_merge_and_cancel():
             max_active_effects={"global": 0, "agent": 0, "item": 1, "affordance": 0},
         ),
         command_executor=executor,  # type: ignore[arg-type]
+        world_ids=tuple(f"agent-{i}" for i in range(8)),
+        training_seed=16,
     )
 
     active = manager.spawn_effect("item_effect", 42, 1.0, 0, bars={}, world=0)
@@ -297,7 +303,7 @@ def test_tick_handles_multiple_scopes(catalog_fixture):
     """tick() processes effects from all scopes."""
     import torch
 
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
     # Add a global effect to the catalog
     catalog_fixture.effects["day_cycle"] = catalog_fixture.effects["regen"].__class__(
@@ -383,7 +389,7 @@ def catalog_with_commands():
             ),
         ],
     )
-    return EffectCatalog.from_config(config)
+    return compile_effect_catalog(config)
 
 
 @pytest.fixture
@@ -396,7 +402,7 @@ def test_tick_executes_on_tick_commands(catalog_with_commands, mock_executor):
     """tick() executes on_tick commands for each active effect."""
     import torch
 
-    manager = EffectManager(catalog=catalog_with_commands, device="cpu")
+    manager = EffectManager(catalog=catalog_with_commands, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     manager.command_executor = mock_executor  # Inject mock
 
     _ = manager.spawn_effect("regen", 3, 1.0, 100)
@@ -413,7 +419,7 @@ def test_tick_executes_on_despawn_before_removal(catalog_with_commands, mock_exe
     """on_despawn commands execute before effect removed."""
     import torch
 
-    manager = EffectManager(catalog=catalog_with_commands, device="cpu")
+    manager = EffectManager(catalog=catalog_with_commands, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     manager.command_executor = mock_executor
 
     _ = manager.spawn_effect("buff", 5, 1.0, 200)
@@ -452,11 +458,13 @@ def test_spawn_effect_executes_on_spawn():
             )
         ],
     )
-    catalog = EffectCatalog.from_config(config)
+    catalog = compile_effect_catalog(config)
 
     # Create mock executor to track command execution
     mock_executor = MockCommandExecutor()
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=mock_executor)
+    manager = EffectManager(
+        catalog=catalog, device="cpu", command_executor=mock_executor, world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16
+    )
 
     # Spawn effect with bars and vfs_registry
     bars = {"health": torch.tensor([100.0, 95.0, 80.0])}
@@ -503,11 +511,13 @@ def test_spawn_effect_skips_on_spawn_without_bars():
             )
         ],
     )
-    catalog = EffectCatalog.from_config(config)
+    catalog = compile_effect_catalog(config)
 
     # Create mock executor
     mock_executor = MockCommandExecutor()
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=mock_executor)
+    manager = EffectManager(
+        catalog=catalog, device="cpu", command_executor=mock_executor, world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16
+    )
 
     # Spawn effect without bars (commands require bars to execute)
     effect = manager.spawn_effect(
@@ -573,7 +583,7 @@ def test_spawn_effect_item_scope(catalog_fixture):
         on_interrupt=[],
     )
 
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
     effect = manager.spawn_effect(
         effect_id="item_decay",
@@ -603,7 +613,7 @@ def test_spawn_effect_affordance_scope(catalog_fixture):
         on_interrupt=[],
     )
 
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
     effect = manager.spawn_effect(
         effect_id="depleted",
@@ -655,7 +665,7 @@ def test_get_all_active_effects_includes_all_scopes(catalog_fixture):
         on_interrupt=[],
     )
 
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
     # Spawn effects in different scopes
     global_eff = manager.spawn_effect("global_buff", 0, 1.0, 0, world=0)
@@ -679,7 +689,7 @@ def test_cancel_effect_agent_scope(catalog_fixture):
     """cancel_effect() removes agent-scoped effect."""
     import torch
 
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     effect = manager.spawn_effect("regen", 3, 1.0, 0)
 
     bars = {"health": torch.tensor([1.0] * 4)}
@@ -705,7 +715,7 @@ def test_cancel_effect_global_scope(catalog_fixture):
         on_interrupt=[],
     )
 
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     effect = manager.spawn_effect("global_buff", 0, 1.0, 0, world=0)
 
     bars = {"health": torch.tensor([1.0])}
@@ -731,7 +741,7 @@ def test_cancel_effect_item_scope(catalog_fixture):
         on_interrupt=[],
     )
 
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     effect = manager.spawn_effect("item_decay", 42, 1.0, 0, world=0)
 
     bars = {"health": torch.tensor([1.0])}
@@ -757,7 +767,7 @@ def test_cancel_effect_affordance_scope(catalog_fixture):
         on_interrupt=[],
     )
 
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     effect = manager.spawn_effect("depleted", 7, 1.0, 0, world=0)
 
     bars = {"health": torch.tensor([1.0])}
@@ -770,11 +780,11 @@ def test_cancel_effect_not_found_raises(catalog_fixture):
     """cancel_effect() raises when effect not found."""
     import torch
 
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
     bars = {"health": torch.tensor([1.0])}
     with pytest.raises(ValueError, match="not found"):
-        manager.cancel_effect(instance_id=99999, bars=bars, vfs_registry=None, current_step=10)
+        manager.cancel_effect(instance_id=("agent-0", 99999), bars=bars, vfs_registry=None, current_step=10)
 
 
 # --- Scheduler tests ---
@@ -783,7 +793,7 @@ def test_cancel_effect_not_found_raises(catalog_fixture):
 def _one_effect_per_scope_catalog() -> EffectCatalog:
     """Catalog with one effect per scope, each carrying non-empty exit hooks."""
     hook = [CommandConfig.model_validate({"modify": "bar.health", "value": "bar.health + 1.0"})]
-    return EffectCatalog.from_config(
+    return compile_effect_catalog(
         EffectsConfig(
             max_active_effects={"global": 8, "agent": 8, "item": 8, "affordance": 8},
             version="1.0",
@@ -810,17 +820,23 @@ def test_reset_clears_every_store_scheduler_and_counter():
     from unittest.mock import Mock
 
     executor = Mock(spec=CommandExecutor)
-    manager = EffectManager(catalog=_one_effect_per_scope_catalog(), device="cpu", command_executor=executor)
+    manager = EffectManager(
+        catalog=_one_effect_per_scope_catalog(),
+        device="cpu",
+        command_executor=executor,
+        world_ids=tuple(f"agent-{i}" for i in range(8)),
+        training_seed=16,
+    )
     for target, scope in enumerate(("global", "agent", "item", "affordance")):
         manager.spawn_effect(f"{scope}_probe", target, 1.0, current_step=0, world=target if scope == "agent" else 0)
     manager.tick(bars={}, vfs_registry=None, current_step=5)
     manager.scheduler.schedule(commands=[], delay_ticks=3, scope="agent", entity_id=1)
     manager.scheduler.schedule(commands=[], delay_ticks=7, scope=None, entity_id=None)
     assert len(manager.get_all_active_effects()) == 4
-    assert manager.next_instance_id == 4
+    assert manager.next_instance_ids == [3, 1, 0, 0, 0, 0, 0, 0]
     executor.reset_mock()
 
-    manager.reset()
+    manager.reset(VFSWorldContext(training_seed=16, world_ids=tuple(f"agent-{i}" for i in range(8)), world_episode_seqs=(1,) * 8))
 
     assert manager.global_effects == {}
     assert manager.agent_effects == {}
@@ -829,13 +845,13 @@ def test_reset_clears_every_store_scheduler_and_counter():
     assert manager.scheduler.pending == {}
     assert manager.scheduler.current_tick == 0
     assert manager.current_step == 0
-    assert manager.next_instance_id == 0
+    assert manager.next_instance_ids == [0] * 8
     # A hard clear: no on_despawn / on_interrupt runs into the next episode.
     executor.execute.assert_not_called()
     executor.preflight_commands.assert_not_called()
 
     respawned = manager.spawn_effect("agent_probe", 1, 1.0, current_step=0)
-    assert respawned.instance_id == 0
+    assert respawned.instance_id == ("agent-1", 0)
     assert respawned.elapsed_ticks == 0
     assert respawned.duration_remaining == respawned.duration_total == 10
     assert manager.get_all_active_effects() == [respawned]
@@ -843,12 +859,12 @@ def test_reset_clears_every_store_scheduler_and_counter():
 
 def test_reset_keeps_store_identities(catalog_fixture):
     """reset() clears in place; holders of the store objects see the cleared state."""
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     stores = (manager.global_effects, manager.agent_effects, manager.item_effects, manager.affordance_effects)
     pending = manager.scheduler.pending
     manager.spawn_effect("regen", 2, 1.0, current_step=0)
 
-    manager.reset()
+    manager.reset(VFSWorldContext(training_seed=16, world_ids=tuple(f"agent-{i}" for i in range(8)), world_episode_seqs=(1,) * 8))
 
     assert all(
         a is b for a, b in zip(stores, (manager.global_effects, manager.agent_effects, manager.item_effects, manager.affordance_effects))
@@ -859,7 +875,43 @@ def test_reset_keeps_store_identities(catalog_fixture):
 
 def test_cancel_scheduled_for_entity(catalog_fixture):
     """cancel_scheduled_for_entity() delegates to scheduler."""
-    manager = EffectManager(catalog=catalog_fixture, device="cpu")
+    manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
     # Should not raise
     manager.cancel_scheduled_for_entity(scope="agent", entity_id=5)
+
+
+def test_effect_rng_uses_run_seed_world_episode_and_exact_world_id(catalog_fixture):
+    import torch
+
+    def states(worlds, seed, ambient, sequences=((1, 1), (2, 2))):
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(ambient)
+            manager = EffectManager(catalog=catalog_fixture, world_ids=worlds, training_seed=seed)
+            result = []
+            for sequence in sequences:
+                manager.reset(VFSWorldContext(training_seed=seed, world_ids=worlds, world_episode_seqs=sequence))
+                row = worlds.index("λ")
+                g = manager.world_rng(row, torch.device("cpu"))
+                result.append((g.initial_seed(), torch.rand(4, generator=g).tolist()))
+                assert g is manager.world_rng(row, torch.device("cpu"))
+            manager.reset(VFSWorldContext(training_seed=seed, world_ids=worlds, world_episode_seqs=sequences[0]))
+            for invalid in (-1, 2, True):
+                with pytest.raises(ValueError, match="bound world"):
+                    manager.world_rng(invalid, torch.device("cpu"))
+            assert not manager.world_rngs
+            return result
+
+    base = states(("λ", "other"), 7, 8)
+    assert base[0] != base[1]
+    assert base == states(("other", "λ"), 7, 937)
+    assert base != states(("λ", "other"), 8, 8)
+    # The stream is keyed by the accepted episode sequence, not by how many resets this process has seen.
+    assert states(("λ", "other"), 7, 8, sequences=((2, 1),)) == base[1:]
+    manager = EffectManager(catalog=catalog_fixture, world_ids=("λ", "other"), training_seed=7)
+    for context in (
+        VFSWorldContext(training_seed=8, world_ids=("λ", "other"), world_episode_seqs=(1, 1)),
+        VFSWorldContext(training_seed=7, world_ids=("other", "λ"), world_episode_seqs=(1, 1)),
+    ):
+        with pytest.raises(ValueError, match="world context"):
+            manager.reset(context)

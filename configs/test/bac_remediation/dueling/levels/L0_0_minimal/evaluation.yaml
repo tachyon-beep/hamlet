@@ -1,0 +1,7 @@
+evaluation:
+  seed: 7
+  epsilon: 0.1
+  policy_mode: mc_dropout
+  reward_metric: total
+  curiosity_initialization: fresh
+  curiosity_update_policy: reward_statistics_only

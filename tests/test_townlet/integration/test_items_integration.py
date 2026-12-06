@@ -1,12 +1,24 @@
 """Integration tests for Items system in VectorizedHamletEnv."""
 
+import shutil
 from pathlib import Path
 
 import torch
+import yaml
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.declarations import DeclarationStore
+
+
+def _episode(universe, count=1):
+    return start_vector_action_episode(universe, level="L0_smoke", worlds=tuple(f"item-{i}" for i in range(count)))
+
+
+def _approach_item(env, step, item_type):
+    item = next(item for item in env.item_manager.items_in_world(0) if item.item_type == item_type)
+    walk_to_positions(env, step, torch.tensor([item.position], device=env.device))
+    return item
 
 
 def test_items_smoke_pack_compiles_required_declarations():
@@ -14,18 +26,18 @@ def test_items_smoke_pack_compiles_required_declarations():
     config_dir = Path("configs/test/items_smoke")
     declarations = DeclarationStore.discover(config_dir)
     for family in ("experiment", "stratum", "environment", "actions", "brain", "variables", "items"):
-        assert declarations.get(family, None) is not None, f"Missing pack-scope {family} declaration"
-    for family in ("curriculum", "bars", "affordances", "training", "drive", "items_appearance"):
-        assert declarations.get(family, "L0_smoke") is not None, f"Missing L0_smoke {family} declaration"
+        assert declarations.raw_decl(family, None) is not None, f"Missing pack-scope {family} declaration"
+    for family in ("curriculum", "bars", "affordances", "learner", "run", "evaluation", "drive", "items_appearance"):
+        assert declarations.raw_decl(family, "L0_smoke") is not None, f"Missing L0_smoke {family} declaration"
 
     universe = UniverseCompiler().compile(config_dir, primary_level="L0_smoke", use_cache=False)
     assert universe.items_catalog is not None
     assert {item.id for item in universe.items_catalog.item_types} == {"apple", "medkit", "coin"}
-    env = universe.create_environment(num_agents=1, level_name="L0_smoke", device="cpu")
-    observation = env.reset()
+    env, _ = _episode(universe)
+    observation = env._get_observations()
     assert torch.isfinite(observation).all()
     assert env.item_manager is not None
-    assert env.item_manager.catalog == universe.items_catalog
+    assert env.item_manager.catalog is universe.get_level("L0_smoke").interactions.items
     assert {item.item_type for item in env.item_manager.items_in_world(0)} == {"apple", "medkit"}
 
 
@@ -69,12 +81,7 @@ def test_item_actions_are_auto_registered():
     compiler = UniverseCompiler()
     universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
 
-    env = VectorizedHamletEnv(
-        universe=universe,
-        level_name="L0_smoke",
-        num_agents=1,
-        device="cpu",
-    )
+    env, step = _episode(universe, 1)
 
     action_names = {a.name for a in env.action_space.actions}
 
@@ -89,12 +96,7 @@ def test_env_with_items_initializes():
     compiler = UniverseCompiler()
     universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
 
-    env = VectorizedHamletEnv(
-        universe=universe,
-        level_name="L0_smoke",
-        num_agents=4,
-        device="cpu",
-    )
+    env, step = _episode(universe, 4)
 
     # Verify Items components exist
     assert env.item_manager is not None, "ItemManager not initialized"
@@ -106,44 +108,26 @@ def test_env_with_items_initializes():
     assert torch.all(env.item_inventory.slots == -1), "Inventory should start empty"
 
 
-def test_get_action_picks_up_item():
-    """GET action picks up item and executes on_pickup Effects."""
-    compiler = UniverseCompiler()
-    universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
-
-    env = VectorizedHamletEnv(
-        universe=universe,
-        level_name="L0_smoke",
-        num_agents=1,
-        device="cpu",
-    )
-
-    # Reset to initialize state
-    env.reset()
-
-    # Clear any items at target position to avoid collision with random spawns
-    target_pos = (2, 2)
-    for instance_id, existing_item in list(env.item_manager.worlds[0].active.items()):
-        if existing_item.position == target_pos:
-            env.item_manager.despawn_item(instance_id, current_tick=0)
-    # Clear cooldowns that may have been set by despawning
-    env.item_manager.worlds[0].cooldown_until.clear()
-
-    # Spawn coin at (2, 2) - has on_pickup: money +0.1 (10 out of max 100)
-    item = env.item_manager.spawn_item(0, "coin", position=target_pos, current_tick=0)
-    assert item is not None
+def test_get_action_picks_up_item(tmp_path):
+    """GET picks up a spawned coin and applies its money effect."""
+    pack = tmp_path / "coin-pack"
+    shutil.copytree(Path("configs/test/items_smoke"), pack)
+    path = pack / "levels/L0_smoke/items.yaml"
+    data = yaml.safe_load(path.read_text())
+    next(row for row in data["items_appearance"]["items"] if row["item_type"] == "coin")["spawn_count"] = 1
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    universe = UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
+    env, step = _episode(universe)
+    item = _approach_item(env, step, "coin")
 
     # Record initial money
     money_idx = env.meter_name_to_index["money"]
     initial_money = env.meters[0, money_idx].item()
 
-    # Move agent to (2, 2)
-    env.positions[0] = torch.tensor([2, 2], dtype=torch.long)
-
     # Execute GET action
     get_action = env.action_space.get_action_by_name("GET")
     actions = torch.tensor([get_action.id], dtype=torch.long)
-    env.step(actions)
+    step(actions)
 
     # Verify item picked up
     assert env.item_inventory.count_items(0) == 1
@@ -161,27 +145,11 @@ def test_use_slot_action_executes_effects():
     compiler = UniverseCompiler()
     universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
 
-    env = VectorizedHamletEnv(
-        universe=universe,
-        level_name="L0_smoke",
-        num_agents=1,
-        device="cpu",
-    )
+    env, step = _episode(universe, 1)
 
-    env.reset()
-
-    # Spawn apple and pick it up
-    target_pos = (0, 0)
-    for instance_id, existing_item in list(env.item_manager.worlds[0].active.items()):
-        if existing_item.position == target_pos:
-            env.item_manager.despawn_item(instance_id, current_tick=0)
-    env.item_manager.worlds[0].cooldown_until.clear()
-
-    apple = env.item_manager.spawn_item(0, "apple", position=target_pos, current_tick=0)
-    assert apple is not None
-    env.positions[0] = torch.tensor(target_pos, dtype=torch.long)
+    _approach_item(env, step, "apple")
     get_action = env.action_space.get_action_by_name("GET")
-    env.step(torch.tensor([get_action.id]))
+    step(torch.tensor([get_action.id]))
 
     # Record initial energy
     energy_idx = env.meter_name_to_index["energy"]
@@ -189,7 +157,7 @@ def test_use_slot_action_executes_effects():
 
     # Use apple (on_use: energy +0.3)
     use_action = env.action_space.get_action_by_name("USE_SLOT_0")
-    env.step(torch.tensor([use_action.id]))
+    step(torch.tensor([use_action.id]))
 
     # Verify energy increased (accounting for meter decay during step)
     # Apple adds +0.3, but energy also decays during the step
@@ -205,35 +173,19 @@ def test_drop_slot_action_spawns_item_in_world():
     compiler = UniverseCompiler()
     universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
 
-    env = VectorizedHamletEnv(
-        universe=universe,
-        level_name="L0_smoke",
-        num_agents=1,
-        device="cpu",
-    )
+    env, step = _episode(universe, 1)
 
-    env.reset()
-
-    pickup_pos = (0, 0)
-    # Ensure no other items occupy the pickup position
-    for instance_id, item in list(env.item_manager.worlds[0].active.items()):
-        if item.position == pickup_pos:
-            env.item_manager.worlds[0].active.pop(instance_id)
-
-    # Give agent apple in slot 0
-    apple = env.item_manager.spawn_item(0, "apple", position=(0, 0), current_tick=0)
-    apple_instance_id = apple.instance_id  # Track the specific apple we spawned
-    env.positions[0] = torch.tensor(pickup_pos, dtype=torch.long)
+    apple_instance_id = _approach_item(env, step, "apple").instance_id
     get_action = env.action_space.get_action_by_name("GET")
-    env.step(torch.tensor([get_action.id]))
+    step(torch.tensor([get_action.id]))
 
     # Verify in inventory
     assert env.item_inventory.count_items(0) == 1
 
     # Move to (4, 4) and drop
-    env.positions[0] = torch.tensor([4, 4], dtype=torch.long)
+    walk_to_positions(env, step, torch.tensor([[4, 4]], device=env.device))
     drop_action = env.action_space.get_action_by_name("DROP_SLOT_0")
-    env.step(torch.tensor([drop_action.id]))
+    step(torch.tensor([drop_action.id]))
 
     # Verify removed from inventory
     assert env.item_inventory.count_items(0) == 0
@@ -251,18 +203,12 @@ def test_automatic_item_spawning_at_reset():
     compiler = UniverseCompiler()
     universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
 
-    env = VectorizedHamletEnv(
-        universe=universe,
-        level_name="L0_smoke",
-        num_agents=1,
-        device="cpu",
-    )
+    env, step = _episode(universe, 1)
 
     # Reset should spawn items according to levels/L0_smoke/items.yaml
     # - 3 apples
     # - 1 medkit
     # (coin appearance present but spawn_count=0 for this fixture)
-    env.reset()
 
     # Count items by type
     active_items = list(env.item_manager.worlds[0].active.values())
@@ -283,23 +229,20 @@ def test_automatic_item_spawning_at_reset():
         assert 0 <= y < 7, f"Item y position {y} out of bounds"
 
 
-def test_periodic_item_respawning():
-    """Items respawn at configured intervals after despawning."""
-    compiler = UniverseCompiler()
-    universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
-
-    env = VectorizedHamletEnv(
-        universe=universe,
-        level_name="L0_smoke",
-        num_agents=1,
-        device="cpu",
-    )
-
-    # Reset spawns initial items (1 medkit with duration=100, periodic schedule=200)
-    env.reset()
-    # The world must stay live past the item's expiry: a done world's items are frozen (S1),
-    # and the pack's lifespan (100) would retire the agent first.
-    env.agent_lifespan = 10_000
+def test_periodic_item_respawning(tmp_path):
+    """A medkit expires in a live world and respawns after its configured period."""
+    pack = tmp_path / "long-lived-world"
+    shutil.copytree(Path("configs/test/items_smoke"), pack)
+    level = pack / "levels/L0_smoke"
+    training = yaml.safe_load((level / "curriculum.yaml").read_text())
+    training["curriculum"]["episode"]["time_limit"] = 400
+    (level / "curriculum.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
+    bars = yaml.safe_load((level / "bars.yaml").read_text())
+    for meter in bars["bars"]["meters"]:
+        meter["depletion"]["passive"] = 0.0
+    (level / "bars.yaml").write_text(yaml.safe_dump(bars, sort_keys=False))
+    universe = UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
+    env, step = _episode(universe)
 
     # Verify initial spawn (should have 1 medkit from appearance config)
     initial_medkits = [i for i in env.item_manager.worlds[0].active.values() if i.item_type == "medkit"]
@@ -310,8 +253,7 @@ def test_periodic_item_respawning():
     # Then respawn_timer = despawn_tick + schedule period = 101 + 200 = 301
     wait_action = env.action_space.get_action_by_name("WAIT")
     for _ in range(101):  # Wait for item to expire
-        env.meters.fill_(1.0)  # and keep its agent alive
-        env.step(torch.tensor([wait_action.id]))
+        step(torch.tensor([wait_action.id]))
 
     # Verify medkit despawned after duration expired
     remaining_medkits = [i for i in env.item_manager.worlds[0].active.values() if i.item_type == "medkit"]
@@ -322,8 +264,7 @@ def test_periodic_item_respawning():
 
     # Step until respawn_timer expires (200 more ticks to reach tick 301)
     for _ in range(200):
-        env.meters.fill_(1.0)  # and keep its agent alive
-        env.step(torch.tensor([wait_action.id]))
+        step(torch.tensor([wait_action.id]))
 
     # Verify medkit respawned after the schedule period elapsed
     respawned_medkits = [i for i in env.item_manager.worlds[0].active.values() if i.item_type == "medkit"]

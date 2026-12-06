@@ -1,23 +1,26 @@
 ---
 name: Feature request
-about: Something you want to express in a config pack and cannot
+about: Something you want to declare in a config pack and cannot
 title: ''
 labels: enhancement
 assignees: ''
 ---
 
-## What you want to author
+## What you want to declare in YAML
 
-The mechanic, observation, reward or experiment you are trying to build, in a sentence or two.
-
-## What stops you
-
-What you tried in config, and where it fails or needs Python. A snippet of the declaration you
-wish you could write is the most useful thing here.
+The declaration you wish you could write. A snippet is the most useful thing here.
 
 ```yaml
 # The config you would like to write
 ```
+
+## What it lets a designer express
+
+The mechanic, observation, reward or experiment this makes possible, in a sentence or two.
+
+## What stops you today
+
+What you tried in config, and where it fails or needs Python.
 
 ## Alternatives
 

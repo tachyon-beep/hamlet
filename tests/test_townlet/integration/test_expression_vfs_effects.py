@@ -7,13 +7,14 @@ Tests the expression evaluation pipeline:
 import pytest
 import torch
 
+from tests.test_townlet.helpers.expression import expression_context
 from townlet.effects.context import ExecutionContext as EffectsExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef, VariableScope
-from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.frame import Frame
 from townlet.world.expression.parser import ExpressionParser
 
 
@@ -55,9 +56,9 @@ class TestExpressionVFSEffectsFlow:
         ast = expression_parser.parse(expr_str)
 
         # Evaluate with context
-        context = ExecutionContext(bars={}, vfs={}, temporal={}, device=torch.device("cpu"))
-        evaluator = Evaluator(context)
-        result = evaluator.evaluate(ast)
+        context = expression_context(Frame(1, ()), bars={}, vfs={}, temporal={}, device=torch.device("cpu"))
+        evaluator = Evaluator(context.frame, context)
+        result = evaluator.settled(ast)
 
         # Verify result
         assert isinstance(result, torch.Tensor)
@@ -71,11 +72,11 @@ class TestExpressionVFSEffectsFlow:
 
         # Setup context with bars
         bars = {"energy": torch.tensor([0.5, 0.6])}
-        context = ExecutionContext(bars=bars, vfs={}, temporal={}, device=torch.device("cpu"))
+        context = expression_context(Frame(2, ()), bars=bars, vfs={}, temporal={}, device=torch.device("cpu"))
 
         # Evaluate (context indexes into the batch for us)
-        evaluator = Evaluator(context)
-        result = evaluator.evaluate(ast)
+        evaluator = Evaluator(context.frame, context)
+        result = evaluator.settled(ast)
 
         # Verify: Returns full tensor [0.7, 0.8]
         assert result[0].item() == pytest.approx(0.7)
@@ -92,11 +93,11 @@ class TestExpressionVFSEffectsFlow:
 
         # Setup context with vfs dict
         vfs_dict = {"computed_value": torch.tensor([1.0, 2.0])}
-        context = ExecutionContext(bars={}, vfs=vfs_dict, temporal={}, device=torch.device("cpu"))
+        context = expression_context(Frame(2, ()), bars={}, vfs=vfs_dict, temporal={}, device=torch.device("cpu"))
 
         # Evaluate
-        evaluator = Evaluator(context)
-        result = evaluator.evaluate(ast)
+        evaluator = Evaluator(context.frame, context)
+        result = evaluator.settled(ast)
 
         # Verify: [1.0, 2.0] * 2.0 = [2.0, 4.0]
         assert result[0].item() == pytest.approx(2.0)

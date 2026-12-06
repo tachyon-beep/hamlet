@@ -1,25 +1,16 @@
 """Actions-level configuration DTO.
 
-PARSE-TIME DTO: This module validates actions from training.yaml during compilation.
+PARSE-TIME DTO: This module validates the shared actions.yaml during compilation.
 For runtime action configuration used by the environment, see:
     townlet.environment.action_config
 
 This module defines the Pydantic DTO for actions.yaml files in the v2.1
 configuration system. An actions config defines substrate actions, custom
 actions, and action label presets.
-
-Example:
-    >>> config = ActionsConfig.from_yaml(Path("configs/default_curriculum/actions.yaml"))
-    >>> print(config.substrate_actions.inherit)
-    True
-    >>> print(len(config.custom_actions))
-    4
 """
 
-from pathlib import Path
 from typing import Literal
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from townlet.vfs.schema import WriteSpec
@@ -33,19 +24,13 @@ class StrictBaseModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class SubstrateActionsConfig(StrictBaseModel):
-    """Substrate actions configuration."""
-
-    inherit: bool = Field(..., description="Whether to inherit default substrate actions (movement, etc.)")
-
-
 class CustomActionConfig(StrictBaseModel):
     """Custom action definition."""
 
     # The runtime `ActionConfig` (environment/action_config.py) requires a nonempty name;
     # the authoring DTO enforces the same, so an empty name refuses at parse, not at env build.
     name: str = Field(..., min_length=1, description="Action name (e.g., 'REST', 'MEDITATE')")
-    description: str = Field(..., description="Human-readable description")
+    description: str = Field(..., description="Human-readable description", json_schema_extra={"identity": False})
     enabled_by_default: bool = Field(..., description="Whether this action is enabled by default")
     source_affordance: str | None = Field(
         default=None,
@@ -84,9 +69,10 @@ class ActionsConfigRoot(StrictBaseModel):
     """Root structure for actions.yaml file."""
 
     version: str = Field(..., description="Config schema version")
-    substrate_actions: SubstrateActionsConfig = Field(..., description="Substrate actions configuration")
-    custom_actions: list[CustomActionConfig] = Field(..., description="Custom action definitions")
-    labels: ActionLabelsConfig = Field(..., description="Action label configuration")
+    custom_actions: list[CustomActionConfig] = Field(
+        ..., description="Custom action definitions", json_schema_extra={"identity_named_members": "name"}
+    )
+    labels: ActionLabelsConfig = Field(..., description="Action label configuration", json_schema_extra={"identity": False})
 
 
 class ActionsConfig(StrictBaseModel):
@@ -96,21 +82,3 @@ class ActionsConfig(StrictBaseModel):
     """
 
     actions: ActionsConfigRoot = Field(..., description="Actions configuration")
-
-    @classmethod
-    def from_yaml(cls, path: Path) -> "ActionsConfig":
-        """Load actions configuration from YAML file.
-
-        Args:
-            path: Path to actions.yaml file
-
-        Returns:
-            ActionsConfig instance
-
-        Raises:
-            ValidationError: If YAML structure doesn't match schema
-            FileNotFoundError: If path doesn't exist
-        """
-        with open(path) as f:
-            data = yaml.safe_load(f)
-        return cls(**data)

@@ -1,0 +1,9 @@
+run:
+  identity:
+    seed: 42
+    worlds: 3
+    episodes: 5000
+  envelope:
+    checkpoint_interval: 500
+    recording: null
+    output_subdir: L5_multi_agent

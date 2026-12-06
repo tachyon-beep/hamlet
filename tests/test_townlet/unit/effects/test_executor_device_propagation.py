@@ -28,7 +28,7 @@ def test_executor_propagates_device_for_literals():
         value_ast=ast,
     )
 
-    ctx = ExecutionContext(bars=bars)
+    ctx = ExecutionContext(target_index=0, bars=bars)
     executor = CommandExecutor()
     executor.execute(cmd, ctx)
 

@@ -28,13 +28,13 @@ def test_execution_context_bar_access():
         bars=bar_storage,
         vfs_registry=None,
         self_index=None,
-        target_index=None,
+        target_index=0,
         effect_manager=DummyEffectManager(),
         item_manager=DummyItemManager(),
     )
 
     energy = context.get_path("bar.energy")
-    assert torch.equal(energy, torch.tensor([1.0, 0.5, 0.8]))
+    assert energy.item() == 1.0
 
 
 def test_execution_context_vfs_access():
@@ -69,19 +69,18 @@ def test_execution_context_vfs_access():
         bars=None,
         vfs_registry=registry,
         self_index=None,
-        target_index=None,
+        target_index=0,
         effect_manager=DummyEffectManager(),
         item_manager=DummyItemManager(),
     )
 
-    # No agent binding: the context is world-shared and reads every world's row.
     day_count = context.get_path("day_count")
-    assert torch.equal(day_count, torch.tensor([42.0, 7.0, 3.0]))
+    assert day_count.item() == 42.0
     # Bound to agent 1, the context reads its own world's row.
     assert torch.equal(context.copy(target_index=1).get_path("day_count"), torch.tensor(7.0))
 
     motivation = context.get_path("motivation")
-    assert torch.equal(motivation, torch.tensor([1.0, 0.8, 1.2]))
+    assert motivation.item() == 1.0
 
 
 def test_execution_context_target_prefix():
@@ -110,15 +109,15 @@ def test_execution_context_set_path():
         bars=bar_storage,
         vfs_registry=None,
         self_index=None,
-        target_index=None,
+        target_index=0,
         effect_manager=DummyEffectManager(),
         item_manager=DummyItemManager(),
     )
 
     # Mutate energy
-    context.set_path("bar.energy", torch.tensor([0.9, 0.4, 0.7]))
+    context.set_path("bar.energy", torch.tensor(0.9))
 
-    assert torch.equal(bar_storage["energy"], torch.tensor([0.9, 0.4, 0.7]))
+    assert torch.equal(bar_storage["energy"], torch.tensor([0.9, 0.5, 0.8]))
 
 
 # --- Self prefix tests ---

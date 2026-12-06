@@ -19,5 +19,3 @@ shaping: []
 composition:
   normalize: false
   clip: null
-  log_components: true
-  log_modifiers: false

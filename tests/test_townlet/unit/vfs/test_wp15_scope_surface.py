@@ -28,6 +28,7 @@ import torch
 import yaml
 from pydantic import ValidationError
 
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.config.transition_rules_config import TransitionRuleWriteConfig
 from townlet.config.variables_config import VariableDeclaration
 from townlet.universe.compiler import UniverseCompiler
@@ -153,7 +154,7 @@ def test_occupancy_claim_compositions_are_action_write_only(composition: str) ->
         "writes": [{"variable_id": "state", "expression": "1.0", "composition": composition}],
     }
     with pytest.raises(ValueError, match=f"composition '{composition}' is not one of"):
-        compile_vtc_transition_rules([rule], {"state": VTCWriteTarget(VariableScope.AGENT, "scalar", meter=False, expression=None)})
+        compile_vtc_transition_rules([rule], {"state": VTCWriteTarget(VariableScope.AGENT, "scalar", (), meter=False, expression=None)})
 
 
 def test_rule_composition_vocabulary_has_one_definition() -> None:
@@ -216,13 +217,11 @@ def test_l5_compiles_with_no_constant_exposed_variable() -> None:
     assert [variable.id for variable in exposed] == ["deficit_energy", "time_since_last_sleep"]
     assert level.token_spec.census["variable_element"] == len(exposed)
 
-    env = universe.create_environment(num_agents=2, level_name=L5_LEVEL, device="cpu")
-    env.reset()
+    env, step = start_named_action_episode(universe, level=L5_LEVEL, worlds=("first", "second"))
     energy_index = env.meter_name_to_index["energy"]
     seen: dict[str, set[float]] = {variable.id: set() for variable in exposed}
-    wait = torch.full((2,), env.action_dim - 1, dtype=torch.long)
     for _ in range(80):
-        _, _, dones, _ = env.step(wait)
+        dones = step("WAIT").dones
         energy = env.meters[:, energy_index]
         deficit = env.vfs_registry.get("deficit_energy", reader="engine")
         live = ~dones

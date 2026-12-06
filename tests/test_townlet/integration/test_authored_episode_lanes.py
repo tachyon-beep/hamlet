@@ -3,31 +3,34 @@
 import torch
 
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
-    EPISODE_LANE_CONFIG,
     UNEQUAL_ENDINGS,
-    build_authored_population,
+    build_authored_parent,
     controlled_action_schedule,
+    copy_authored_config,
     observe_environment_steps,
 )
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 
 
-def _population():
-    return build_authored_population(
-        EPISODE_LANE_CONFIG,
-        num_agents=2,
-        exploration=EpsilonGreedyExploration(epsilon=0.0, epsilon_decay=1.0, epsilon_min=0.0),
-    )
+def _population(tmp_path):
+    config = copy_authored_config(tmp_path / "pack", lifespan=10, num_agents=2)
+    parent = build_authored_parent(config, ("lane-A", "lane-B"))
+    parent.enter()
+    return parent.population
 
 
-def test_authored_pack_compiles() -> None:
-    population = _population()
+def test_authored_pack_compiles(tmp_path) -> None:
+    population = _population(tmp_path)
     env = population.env
-    assert env.universe.brain.architecture.type == "feedforward"
-    assert population.brain_config.architecture.feedforward.hidden_layers == [256, 128]
+    assert env.universe.brain.encoder.type == "flat_mlp"
+    assert population.brain_config.encoder.hidden == [256, 128]
     assert env.meters[:, env.meter_name_to_index["energy"]].tolist() == [1.0, 1.0]
     forwards = []
-    hook = population.q_network.register_forward_hook(lambda _module, _args, output: forwards.append(output.detach().clone()))
+
+    def observe_forward(_module, _args, output):
+        entry_eligible = (~env.dones & ~population.episode_completed).clone()
+        forwards.append((output.detach().clone(), entry_eligible))
+
+    hook = population.q_network.register_forward_hook(observe_forward)
     try:
         with controlled_action_schedule(population.exploration, env, UNEQUAL_ENDINGS) as selection, observe_environment_steps(env) as ticks:
             for _ in UNEQUAL_ENDINGS:
@@ -35,7 +38,11 @@ def test_authored_pack_compiles() -> None:
     finally:
         hook.remove()
     assert len(forwards) == len(selection.q_values) == 5
-    assert all(torch.equal(output, q_values) for output, q_values in zip(forwards, selection.q_values, strict=True))
+    for (output, entry_eligible), q_values, tick in zip(forwards, selection.q_values, ticks, strict=True):
+        assert output.shape == (env.num_agents, env.action_dim)
+        assert torch.isfinite(output).all()  # Full forwards retain the inactive lane's Q rows too.
+        assert torch.equal(entry_eligible, tick.active_before)
+        assert torch.equal(output[entry_eligible], q_values)
     assert torch.stack([item.active_before for item in ticks]).sum(dim=0).tolist() == [2, 5]
     assert torch.stack([item.new_done for item in ticks]).sum(dim=0).tolist() == [1, 1]
     assert ticks[1].new_done.tolist() == [True, False]
@@ -43,8 +50,8 @@ def test_authored_pack_compiles() -> None:
     assert env.global_tick == 5
 
 
-def test_authored_population_survival_reports_the_seven_actual_transitions() -> None:
-    population = _population()
+def test_authored_population_survival_reports_the_seven_actual_transitions(tmp_path) -> None:
+    population = _population(tmp_path)
     env = population.env
     with controlled_action_schedule(population.exploration, env, UNEQUAL_ENDINGS), observe_environment_steps(env) as ticks:
         for _ in UNEQUAL_ENDINGS:

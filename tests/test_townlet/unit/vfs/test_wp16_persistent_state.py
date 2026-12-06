@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 import torch
 
+from tests.test_townlet.helpers.registry_draws import registry_draws
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef
 
@@ -73,7 +74,7 @@ def test_restore_round_trips_into_a_fresh_registry_and_its_scope_arenas() -> Non
     offset, _ = target.scope_arenas["agent"].index["standing"]
     assert torch.equal(target.scope_arenas["agent"].tensor[:, offset], torch.tensor([1.0, 2.0, 3.0]))
     # Persistent state then survives an episode reset, as declared.
-    target.reset_episode_scoped()
+    target.reset_episode_scoped(registry_draws(target))
     assert torch.equal(target.get("standing", reader="engine"), torch.tensor([1.0, 2.0, 3.0]))
 
 

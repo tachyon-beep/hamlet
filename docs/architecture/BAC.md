@@ -32,108 +32,180 @@ only in archived documents — README states this plainly, and README is authori
 
 ## 2. What exists today
 
-Verified in `src/townlet/` on 2026-08-31. This is the **realized slice**: network, optimizer,
-loss, replay and Q-learning hyperparameters. README calls it "brain-as-code, layer 2" — see §3
-for the layer framing.
+BAC builds a Q-network from a wrapped pack `brain:` declaration. A level may
+replace the complete network. Missing slots and fields for unselected variants refuse at
+compile. The level's wrapped `learner:` declaration owns the algorithm,
+optimizer, loss, replay, update cadence and epsilon behaviour. `run:` defines
+the seed, roster cardinality, declared horizon and launch envelope.
+`evaluation:` defines held-out measurement. `curriculum:` owns the time limit,
+affordances and action selection, plus vision and clock controls.
 
 ### 2.1 The authoring surface
 
-`brain.yaml`, at the pack root, shared across a pack's levels (a level may override it —
-see §2.4). The DTO is `BrainConfig` in `src/townlet/config/brain_config.py`, with
-`ConfigDict(extra="forbid")` throughout: stray keys fail at parse time, and behavioral
-parameters carry no hidden defaults.
+The compiler registry (`universe/families.py`) declares schema, scope and
+identity rules for each family. The [brain](../config-schemas/brain.md),
+[learner](../config-schemas/learner.md), [run](../config-schemas/run.md) and
+[evaluation](../config-schemas/evaluation.md) references describe these
+declarations without relying on filename dispatch.
 
-Declared sub-configs, in source order:
+### 2.2 Brain slots
 
-| block | DTO | declares |
+Each brain declares one encoder, memory and head. The compiler validates the selected
+variant in each slot. `VectorizedPopulation._build_network` calls `NetworkFactory.build`
+for both the online and target `QNetwork`.
+
+| Slot | Variants | Responsibility |
 | --- | --- | --- |
-| `architecture` | `ArchitectureConfig` (+ `FeedforwardConfig`, `RecurrentConfig`/`LSTMConfig`, `DuelingConfig`/`DuelingStreamConfig`, `TokenSetConfig`/`SetAggregatorConfig`) | network family and its shape |
-| `optimizer` | `OptimizerConfig`, `ScheduleConfig` | optimizer type, learning rate, betas/eps, weight decay, LR schedule |
-| `loss` | `LossConfig` | loss function |
-| `q_learning` | `QLearningConfig` | gamma, target-update frequency, `use_double_dqn` |
-| `replay` | `ReplayConfig` | capacity, prioritized (PER) vs uniform |
+| `encoder` | `flat_mlp`, `token_set` | Map one compiled observation frame to features. |
+| `memory` | `none`, `lstm` | Pass features through directly or transform their sequence. |
+| `head` | `q`, `dueling_q` | Produce one value per compiled action, directly or via value and advantage streams. |
 
-Field-level reference: `docs/config-schemas/brain.md`. Do not restate it here.
+All eight combinations are valid. The memory slot selects the replay contract.
+Only `lstm` accepts sequential replay and a sequence length, independently of the encoder.
 
-### 2.2 Architecture selection
+### 2.3 Network inputs and parameter identity
 
-`ArchitectureConfig.type` is a **closed literal of four values**:
-`feedforward` | `recurrent` | `dueling` | `token_set`. A model validator enforces that the
-matching sub-config is present, so `type: recurrent` with no `recurrent:` block is a parse
-error rather than a runtime surprise.
+The flat encoder reads the compact observations by position. `TokenSetEncoder` reads the
+compiled `TokenSpec`, applies the explicit `encoder.row_encoder` to each type's rows, and
+pools with the declared aggregator. When memory is an LSTM, the network encodes a batch
+of frames before making one LSTM call over their sequence. The head evaluates each result.
 
-Selection is **not** in the DTO. It happens at
-`src/townlet/population/vectorized.py:405` — `VectorizedPopulation._build_network` — which
-dispatches on `arch.type` into `NetworkFactory` (`src/townlet/agent/network_factory.py`). The
-same helper builds both the online and the target network.
-
-| `type` | built by | produces |
-| --- | --- | --- |
-| `feedforward` | `NetworkFactory.build_feedforward` | an `nn.Sequential` MLP assembled from `hidden_layers` / `activation` / `dropout` / `layer_norm` |
-| `recurrent` | `NetworkFactory.build_recurrent` | `RecurrentTokenQNetwork` (shared token-set encoder + LSTM + Q-head) |
-| `dueling` | `NetworkFactory.build_dueling` | `DuelingQNetwork` |
-| `token_set` | `NetworkFactory.build_token_set` | `TokenSetQNetwork` |
-
-For `token_set` and `recurrent`, the factory passes the compiled `TokenSpec` directly. Both use
-`TokenSetEncoder`, whose per-type projections and declared set aggregator produce one pooled
-embedding per frame. `TokenSetQNetwork` sends that embedding directly to a Q-head;
-`RecurrentTokenQNetwork` encodes `[batch * sequence]` frames, makes one LSTM call over the pooled
-sequence, and applies its Q-head to each recurrent output. Flat and dueling networks are sized
-from the compiled flat observation width.
-
-### 2.3 The network classes, and which are reachable
-
-The network module exposes these relevant classes:
-
-| class | selectable from `brain.yaml`? |
-| --- | --- |
-| `SimpleQNetwork` | **No.** `type: feedforward` builds an equivalent `nn.Sequential` inline. |
-| `DuelingQNetwork` | Yes — `type: dueling`. |
-| `TokenSetEncoder` | **No.** Shared implementation used by both token-native Q-networks. |
-| `TokenSetQNetwork` | Yes — `type: token_set`. |
-| `RecurrentTokenQNetwork` | Yes — `type: recurrent`. |
-| `StructuredQNetwork` | **No.** It has no `ArchitectureConfig.type` authoring door. |
-
-`StructuredQNetwork` is production-dead: it has no authoring door, and the legacy grouped
-observation artifact its constructor expects no longer exists. It is not a current architecture.
-
-> **Never write an observation-dimension literal.** Layer shapes are read from
-> `src/townlet/agent/networks.py`; observation width comes only from the compiled artifact
-> (`token_spec.total_dims`; see `HLD.md` §5.3). The docstring example in
-> `network_factory.py:build_feedforward` contains stale dimension literals — treat it as an
-> illustration of the call shape, not as a fact about any pack.
+The observation width and token roster are compiler-owned. Static token context and scatter
+buffers are built from the target's `TokenSpec` and stay out of learned state. Linear row
+projections use `encoder.encoders.<type>.weight/bias`; interaction MLPs use Linear indices
+`0` and `2` under the same type prefix. Transfer matches token types by those parameter
+names. Only brains with a token-set encoder are eligible.
 
 ### 2.4 Provenance
 
-`brain_hash` is the SHA256 of the **primary level's effective brain config** — after
-`apply_training_overrides` — not of `brain.yaml`. It is level-scoped, exactly like `drive_hash`.
-`pack_brain_hash` is the pack-root brain's hash; **`pack_brain_hash != brain_hash` means this
-level declared its own `brain.yaml`**, and `CompiledUniverse` exposes that as an explicit
-lineage-fork predicate (`compiled.py:218`, PDR-0027).
-
-`brain_hash` is one of the eight hashes `assert_checkpoint_identity` hard-compares, so a
-checkpoint refuses to load into a universe whose effective brain differs. See `HLD.md` §5.2 and
-`docs/config-schemas/brain.md` §"Checkpoint Provenance:
-brain_hash".
+`brain_hash` covers the selected network only. The artifact records
+`pack_brain_hash` separately for network lineage. `learner_hash` covers how
+that network learns. `run_hash` covers only `run.identity`, and
+`curriculum_hash` covers the world settings. The seven pack and eight level
+resume hashes are enforced in `training/checkpoint_utils.py`. The roster and
+observation contracts are checked separately. The evaluation declaration and
+resolved protocol are stamped in reports, not used to gate training. Token
+transfer retains its token-type and encoder checks.
 
 ### 2.5 Runtime notes
 
-- LSTM hidden state resets at episode start, persists during rollout, and resets per transition
-  in batch training.
-- Gradient clipping is applied via `torch.nn.utils.clip_grad_norm_` at
-  `max_norm=self.max_grad_norm` (`population/vectorized.py:979,1057`). That threshold is a
-  **declared training hyperparameter**, `max_grad_norm` in `training.yaml`
-  (`config/training_v2_config.py:229`) — not a hardcoded engine constant. CLAUDE.md's "10.0"
-  is a pack value, not a framework fact.
-- On a recurrent architecture, `use_double_dqn: true` costs **one extra single-step forward
-  pass** per update, not a third unroll. Verified 2026-08-24 against
-  `population/vectorized.py:879-939`: both variants run two full sequence unrolls (online for
-  Q-predictions, target for Q-targets) plus a target boundary forward; Double DQN adds one
-  online boundary forward under the online net's final hidden state (`:896-904`), and action
-  selection deliberately **reuses PASS 1's online unroll** — the code comments "a third unroll
-  would recompute the same trajectory" (`:910-914`). `docs/config-schemas/training.md`
-  (archived 2026-08-24)'s "~50% overhead (3 forward passes vs 2)" and CLAUDE.md's "3 vs 2"
-  restatement do not match the current update path and overstate today's cost.
+`training/dqn_learner.py` handles the DQN update. The vectorized population
+owns rollout, transition admission and learner cadence. The DQN branch is the
+only learner algorithm. It may select vanilla or Double DQN targets.
+
+- Rollout hidden state persists until episode completion/reset. Replay training starts each
+  sampled unit at zero hidden state and carries a graph-connected online current-prefix through
+  its real observations. Target prefixes are separate and advance under no-grad. Each target
+  branch uses that row's exact stored successor and the after-current-prefix state without
+  advancing the current prefix. Padding is excluded. Double DQN uses one online successor forward
+  per length group under no-grad in eval mode. The batch includes the main unroll and a branch
+  for each stored successor that differs from the next observation
+  (`DQNLearner._recurrent_online_successors`).
+- Vanilla and Double DQN targets use recorded successor legality, rather than the current
+  environment's masks. Vanilla takes the legal target maximum; Double selects with legal online
+  Q and evaluates with target Q. Non-bootstrap successor values are exactly zero. With gamma
+  zero the target helper returns finite canonical rewards without reading Q entries for
+  successor selection; metadata validation and population network forwards still run. On
+  bootstrapped rows every legal selector entry and the selected target entry must be finite;
+  illegal or unused terminal nonfinite outputs do not enter target arithmetic
+  (`training/q_targets.py`, `training/dqn_learner.py`).
+- Scheduled learning requires retained eligible-transition warmup AND backend sampleability.
+  Authored `min_size` is positive and no greater than capacity; the explicit construction seam
+  accepts a nonnegative threshold. Batch size may exceed warmup. Recurrent warmup counts
+  retained transitions while sampling counts actual windows/contexts. Successive PER needs B
+  distinct units; replacement sampling, including uniform sequence windows, can draw B from fewer
+  positive-support units. Fixed-full windows must exist; pending episode collectors do not count
+  as retained replay. The population logs changed unready diagnostics. Backend cardinality and
+  archive semantics retain their separately verified replay-owner contracts
+  (`config/learner_config.py`, `training/replay_contract.py`).
+- Recurrent loss averages selected real rows within each unit, applies its detached returned
+  weight once, then averages units. Anchor prefixes remain context. Priority feedback uses
+  stable unit IDs and the loss mask. TD telemetry instead reports the unweighted mean absolute
+  residual over all sampled real rows: both detached operands are promoted to float64 before
+  subtraction; padding is excluded. Beta advances with completed batch episodes over the
+  declared `run.identity.episodes`. Scheduler and target-copy cadence advance with successful
+  optimizer updates. Gradient clipping uses the declared `learner.update.max_grad_norm`
+  in `training/dqn_learner.py`.
+- Full-N Q/mask/state transport remains the population invariant. Production rollout supplies
+  full-population Q; selection checks bool eligibility/mask geometry and device relative to that
+  Q tensor and refuses eligible rows without legal actions. For K>0 it calls the configured
+  provider once with aligned eligible Q/mask/state rows and epsilons, checks the returned
+  int64[K] shape/device, then scatters into full-N transport. K=0 skips the provider. Inactive
+  entries retain unmasked argmax and inactive recurrent hidden state is preserved
+  (`population/vectorized.py`).
+- `DemoRunner.run()` constructs the replay kind declared in `learner.replay`;
+  compilation enforces agreement with the brain and room for one whole flat vector tick.
+  Prioritized learner replay uses an owned NumPy generator. The separate flat PER
+  constructor still uses NumPy-global sampling for successive draws.
+- Curiosity configuration comes from the drive. Private providers keep lane-local state,
+  seeds and service clocks. Evaluation uses its declared protocol without modifying training.
+
+### Owned lane outcomes and global clocks
+
+`VectorizedPopulation` retains the existing `EpisodeCompletion`, `reset`, `step_population`
+and explicit-reason `flush_episode` APIs. Callers opt into complete owned envelopes by supplying
+actual identities for the world instances in current lane order:
+
+```python
+population.bind_episode_worlds(
+    world_ids=world_ids,
+    world_episode_seqs=world_episode_seqs,
+)
+population.begin_batch_episode(index=batch_index, planned_horizon=planned_horizon)
+population.reset()
+# Run the existing rollout; flush surviving lanes with an explicit stop reason.
+outcomes = population.completed_outcomes
+population.commit_episode_outcomes(outcomes)
+```
+
+These variables must come from the caller's real identity/episode declarations. World IDs
+are unique nonempty strings, episode sequences are explicit nonnegative integers, and each
+batch needs a fresh binding. Batch indices cannot be reused. No row index, global tick,
+configuration label or guessed sequence supplies missing world identity. Reset still refuses
+unfinished nonempty lanes; complete them through the existing finalizer before resetting.
+The ordinary runner has not adopted this binding/begin/commit protocol. Unbegun calls retain
+their original completion DTO behavior without claiming qualified new envelopes.
+
+`LaneOutcome` adds batch index/planned horizon, total/extrinsic/intrinsic/shaping reward sums,
+policy entropy and concrete world identity to the existing completion DTO. POP owns eligible
+lane accumulation and publishes each nonempty lane once through its guarded finalizer.
+An authored terminal and the cap/budget/shutdown/checkpoint cuts keep their explicit reason;
+a runner cut does not turn its actual nonterminal replay successor into a terminal row.
+Reaching `max_steps_per_episode` is such a cut (`cap`): ENV ends a world only on a declared
+terminal condition and pays only the declared drive, so the capped transition bootstraps from
+its stored successor and that successor's recorded legal-action mask.
+`completed_outcomes` returns only the current episode's events, with fresh owned CPU tensor
+readings on every exposure. Mutating a returned reading cannot rewrite canonical data or
+another sink's fresh reading. Publication-time fingerprints retain authority across accepted
+resets, so retained original envelopes can be committed later or partially; changed-content
+replay refuses. Reordered duplicate commitment is idempotent and adds no adaptive callback.
+A batch counter advances once after every lane is committed, independently of lane-event count.
+This identity/fingerprint history is in-memory; no bounded retirement or persistence protocol
+is claimed.
+
+`ClockLedger` is an immutable reading replaced by its population owner. `vector_ticks` uses
+the existing `total_steps` unit; `eligible_transitions` includes each actual entry-eligible
+terminal transition once; `optimizer_updates` counts successful Q steps, with skipped learning
+adding zero. `completed_batch_episodes` counts completed outcome commitments. Predictor row,
+minibatch and drop counters have separate units; they never substitute for Q updates. Train
+frequency remains vector-paced, PER beta is paced by completed batch episodes, target/LR schedules use successful Q updates, and
+warmup/capacity use retained transitions. Lane survival remains lane-local..
+
+Owned entropy freezes each lane's last eligible predecessor-Q signal before physics. For
+width A>1 it uses `p = softmax(Q)` and `-sum(p * log(p + 1e-10)) / log(A)` over every action
+column, without a legality mask or epsilon-policy mixture. Finite width1 input has deterministic
+entropy0. Eligible nonfinite Q refuses before physics; static curriculum does not create a
+zero fallback for invalid input. Inactive sibling ticks do not overwrite a completed lane's
+entropy.
+
+Native checkpoints persist the learning ledger and the world boundary. The latest verified
+checkpoint determines the next episode. The database frontier detects missing publications
+but cannot override a newer verified file. Resume restores the runtime boundary before
+truncating the metrics, recording and TensorBoard tails. Explicit rewind selects a
+verified sequence and removes newer publications. Every refusal (identity, missing or foreign
+publication, legacy event file, unwritable log, second writer) precedes the first sink change,
+and reopening a judged boundary (failed horizon, episode limit, step budget) writes nothing
+while still completing an interrupted frontier publication.
 
 ---
 
@@ -199,15 +271,16 @@ worth naming rather than a shortcut.
 ## 4. The bridge: token observations
 
 The current observation is a compact fixed-capacity serialization of typed tokens.
-`TokenSetQNetwork` consumes the compiled `TokenSpec`, expands one type at a time with static
-context at the network boundary, projects each type, and pools the mixed set with the declared
-`mean` or `attention` aggregator. `StructuredQNetwork` still has no authoring door (§2.3).
+`TokenSetEncoder` expands one type at a time with its compiled static context, applies the
+selected linear or interaction row encoder, and pools the mixed set with the declared
+`mean` or `attention` aggregator. The encoder's observation contract does not depend on
+memory or head.
 
 The **token-observation migration** that established this representation is specified in:
 `docs/design/2026-08-22-token-observation-representation-design.md` — approved
 (PDR-0114, with a no-tech-debt rider), units 1 and 2 banked (PDR-0115, PDR-0116). It defines a
 token type system, a compiled `TokenSpec` artifact, runtime encoding with an explicit visibility
-filter, network consumption, and the transfer/provenance/oracle consequences. Read the spec;
+filter, network consumption, and the transfer and provenance consequences. Read the spec;
 this document does not restate it.
 
 Two consequences matter for BAC:
@@ -233,7 +306,7 @@ merged by declared id rather than found at a mandated filename. See `UAC.md` §4
   stale) — the field-level reference for `brain.yaml`
 - **Source**: `src/townlet/config/brain_config.py` (DTOs), `src/townlet/agent/networks.py`
   (network classes), `src/townlet/agent/network_factory.py` (construction),
-  `src/townlet/population/vectorized.py:405` (selection)
+  `src/townlet/population/vectorized.py:876` (selection)
 - **Provenance**: `src/townlet/universe/compiled.py` (`brain_hash`, `pack_brain_hash`),
   `src/townlet/training/checkpoint_utils.py` (`assert_checkpoint_identity`)
 - **Token migration**: `docs/design/2026-08-22-token-observation-representation-design.md`

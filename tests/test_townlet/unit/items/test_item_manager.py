@@ -3,10 +3,10 @@
 import pytest
 import torch
 
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemsCatalogConfig
 from townlet.items.instance import ItemInstance
-from townlet.items.manager import ItemManager
 
 
 def test_item_instance_initialization():
@@ -93,15 +93,15 @@ def items_catalog():
 
 def test_item_manager_initialization(items_catalog):
     """ItemManager initializes with catalog and device."""
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=items_catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",
     )
 
-    assert manager.catalog == items_catalog
+    assert [item.id for item in manager.catalog.item_types] == [item.id for item in items_catalog.item_types]
     assert manager.items_per_world == 10
     assert manager.num_worlds == 1
     assert manager.next_instance_id == 0
@@ -110,9 +110,9 @@ def test_item_manager_initialization(items_catalog):
 
 def test_spawn_item_creates_instance(items_catalog):
     """spawn_item() creates ItemInstance and allocates VFS slot."""
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=items_catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",
@@ -140,9 +140,9 @@ def test_spawn_item_creates_instance(items_catalog):
 
 def test_spawn_item_respects_max_items(items_catalog):
     """spawn_item() enforces max_items limit."""
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=items_catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(),
         items_per_world=2,  # Only 2 items allowed
         device="cpu",
@@ -159,9 +159,9 @@ def test_spawn_item_respects_max_items(items_catalog):
 
 def test_lifecycle_despawn_on_expiration(items_catalog):
     """Items despawn when duration expires."""
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=items_catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",
@@ -191,9 +191,9 @@ def test_lifecycle_despawn_on_expiration(items_catalog):
 
 def test_permanent_items_never_expire(items_catalog):
     """Items with duration=None never despawn."""
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=items_catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",
@@ -214,9 +214,9 @@ def test_permanent_items_never_expire(items_catalog):
 
 def test_cooldown_prevents_immediate_respawn(items_catalog):
     """Despawned items respect cooldown period."""
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=items_catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",
@@ -245,9 +245,9 @@ def test_cooldown_prevents_immediate_respawn(items_catalog):
 
 def test_vfs_slot_reuse_after_despawn(items_catalog):
     """VFS slots are freed and reused after despawn."""
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=items_catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(),
         items_per_world=3,
         device="cpu",

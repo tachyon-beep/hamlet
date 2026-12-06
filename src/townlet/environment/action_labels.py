@@ -166,6 +166,15 @@ PRESET_LABELS: dict[str, ActionLabels] = {
 }
 
 
+def directional_preset_labels(preset: str) -> dict[int, str]:
+    """Project preset labels onto control directions. Grid UP decreases the Y coordinate."""
+    labels = PRESET_LABELS[preset].labels.copy()
+    if preset == "math":
+        up, down = CanonicalAction.MOVE_Y_POSITIVE, CanonicalAction.MOVE_Y_NEGATIVE
+        labels[up], labels[down] = labels[down], labels[up]
+    return labels
+
+
 def get_labels(
     preset: str | None = None,
     custom_labels: dict[int, str] | None = None,
@@ -187,7 +196,7 @@ def get_labels(
     Notes:
         - For N≥4 dimensions, all presets use dimension index notation (D0_NEG, D0_POS, etc.)
         - Custom labels can override default dimension labels for N≥4 substrates
-        - Action count for N-dimensional substrates: 2N + 2 (movement + INTERACT + WAIT)
+        - Action count for N-dimensional substrates: 2N + 1 (movement + INTERACT)
 
     Examples:
         >>> # Gaming labels for 2D substrate
@@ -215,14 +224,14 @@ def get_labels(
         >>> labels.get_label(14)  # INTERACT
         'INTERACT'
         >>> labels.get_action_count()
-        16
+        15
 
         >>> # 4D substrate with custom robotics labels
         >>> labels = get_labels(
         ...     custom_labels={
         ...         0: "TRANS_X_NEG", 1: "TRANS_Y_NEG", 2: "TRANS_Z_NEG", 3: "ROT_ROLL_NEG",
         ...         4: "TRANS_X_POS", 5: "TRANS_Y_POS", 6: "TRANS_Z_POS", 7: "ROT_ROLL_POS",
-        ...         8: "INTERACT", 9: "WAIT"
+        ...         8: "INTERACT"
         ...     },
         ...     substrate_position_dim=4
         ... )
@@ -247,7 +256,7 @@ def get_labels(
         if substrate_position_dim >= 4:
             all_labels = {}  # Empty dict triggers generated D{i}_NEG/D{i}_POS labels.
         else:
-            all_labels = base_labels.labels.copy()
+            all_labels = directional_preset_labels(preset)
     else:
         # At this point, custom_labels cannot be None due to validation above
         assert custom_labels is not None, "custom_labels must be provided when preset is None"
@@ -276,7 +285,7 @@ def _filter_labels_for_substrate(labels: dict[int, str], position_dim: int) -> d
     - 1D: MOVE_X_NEGATIVE (0), MOVE_X_POSITIVE (1), INTERACT (2), WAIT (3) → 4 actions
     - 2D: + MOVE_Y_NEGATIVE, MOVE_Y_POSITIVE → 6 actions
     - 3D: + MOVE_Z_POSITIVE, MOVE_Z_NEGATIVE → 8 actions
-    - N≥4: 2N movement actions + INTERACT + WAIT → 2N+2 actions
+    - N≥4: 2N movement actions + INTERACT → 2N+1 actions
 
     Note: Action indices are remapped for aspatial and 1D substrates.
     For N≥4, dimension index notation is used (D0_NEG, D0_POS, etc.).
@@ -319,11 +328,10 @@ def _filter_labels_for_substrate(labels: dict[int, str], position_dim: int) -> d
         }
     elif position_dim >= 4:
         # N-dimensional: Generate labels programmatically using dimension index notation
-        # Action space: 2N movement actions + INTERACT + WAIT
+        # Action space: 2N movement actions + INTERACT
         # Actions 0 to N-1: D{i}_NEG (negative direction per dimension)
         # Actions N to 2N-1: D{i}_POS (positive direction per dimension)
         # Action 2N: INTERACT
-        # Action 2N+1: WAIT
         #
         # Note: For N≥4, custom labels can override defaults, but preset labels
         # are ignored (no canonical "gaming" or "cardinal" directions exist in 4D+)
@@ -349,9 +357,7 @@ def _filter_labels_for_substrate(labels: dict[int, str], position_dim: int) -> d
 
         # Meta actions
         interact_idx = 2 * position_dim
-        wait_idx = 2 * position_dim + 1
         filtered[interact_idx] = labels.get(interact_idx, "INTERACT")
-        filtered[wait_idx] = labels.get(wait_idx, "WAIT")
 
         return filtered
     else:

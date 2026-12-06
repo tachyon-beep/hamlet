@@ -10,22 +10,17 @@ Coverage:
 - SequentialReplayBuffer: Episode storage, sequence sampling, temporal continuity
 - Post-terminal masking: Validity masks for recurrent training
 
-CRIT-07: Updated to use RewardTensor DTO for explicit reward composition semantics.
 """
+
+import re
 
 import pytest
 import torch
 
 from townlet.training.replay_buffer import ReplayBuffer
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
-from townlet.training.state import RewardTensor
 
 CPU = torch.device("cpu")
-
-
-def _make_reward_tensor(rewards: torch.Tensor) -> RewardTensor:
-    """Helper to create RewardTensor from reward values (DAC-composed totals)."""
-    return RewardTensor.from_dac(total=rewards)
 
 
 # =============================================================================
@@ -80,7 +75,7 @@ class TestReplayBufferStorage:
         """Buffer should store single transition correctly."""
         obs = torch.randn(1, 5)  # batch=1, obs_dim=5
         actions = torch.tensor([2])
-        rewards = _make_reward_tensor(torch.tensor([1.0]))  # CRIT-07: RewardTensor
+        rewards = torch.tensor([1.0])
         next_obs = torch.randn(1, 5)
         dones = torch.tensor([False])
 
@@ -99,7 +94,7 @@ class TestReplayBufferStorage:
         batch_size = 4
         obs = torch.randn(batch_size, 5)
         actions = torch.randint(0, 6, (batch_size,))
-        rewards = _make_reward_tensor(torch.randn(batch_size))  # CRIT-07: RewardTensor
+        rewards = torch.randn(batch_size)
         next_obs = torch.randn(batch_size, 5)
         dones = torch.rand(batch_size) > 0.5
 
@@ -116,7 +111,7 @@ class TestReplayBufferStorage:
 
         obs = torch.randn(2, 8)  # batch=2, obs_dim=8
         actions = torch.tensor([0, 1])
-        rewards = _make_reward_tensor(torch.tensor([1.0, 2.0]))  # CRIT-07: RewardTensor
+        rewards = torch.tensor([1.0, 2.0])
         next_obs = torch.randn(2, 8)
         dones = torch.tensor([False, True])
 
@@ -135,7 +130,7 @@ class TestReplayBufferStorage:
         obs = torch.tensor([[1.0, 2.0, 3.0]])
         actions = torch.tensor([2])
         reward_value = torch.tensor([10.0])
-        rewards = _make_reward_tensor(reward_value)  # CRIT-07: RewardTensor
+        rewards = reward_value
         next_obs = torch.tensor([[4.0, 5.0, 6.0]])
         dones = torch.tensor([True])
 
@@ -162,7 +157,7 @@ class TestReplayBufferCircularLogic:
         for i in range(5):
             obs = torch.tensor([[float(i)]])
             actions = torch.tensor([i])
-            rewards = _make_reward_tensor(torch.tensor([float(i)]))  # CRIT-07: RewardTensor
+            rewards = torch.tensor([float(i)])
             next_obs = torch.tensor([[float(i + 1)]])
             dones = torch.tensor([False])
 
@@ -179,7 +174,7 @@ class TestReplayBufferCircularLogic:
         for i in range(5):
             obs = torch.tensor([[float(i)]])
             actions = torch.tensor([i])
-            rewards = _make_reward_tensor(torch.tensor([float(i)]))  # CRIT-07: RewardTensor
+            rewards = torch.tensor([float(i)])
             next_obs = torch.tensor([[float(i + 1)]])
             dones = torch.tensor([False])
             small_buffer.push(obs, actions, rewards, next_obs, dones)
@@ -191,7 +186,7 @@ class TestReplayBufferCircularLogic:
         # Add one more transition (value 5) - should overwrite position 0
         obs = torch.tensor([[5.0]])
         actions = torch.tensor([5])
-        rewards = _make_reward_tensor(torch.tensor([5.0]))  # CRIT-07: RewardTensor
+        rewards = torch.tensor([5.0])
         next_obs = torch.tensor([[6.0]])
         dones = torch.tensor([True])
         small_buffer.push(obs, actions, rewards, next_obs, dones)
@@ -213,7 +208,7 @@ class TestReplayBufferCircularLogic:
         for i in range(15):
             obs = torch.tensor([[float(i)]])
             actions = torch.tensor([i % 6])  # Actions wrap
-            rewards = _make_reward_tensor(torch.tensor([float(i)]))  # CRIT-07: RewardTensor
+            rewards = torch.tensor([float(i)])
             next_obs = torch.tensor([[float(i + 1)]])
             dones = torch.tensor([i % 7 == 0])  # Some dones
             small_buffer.push(obs, actions, rewards, next_obs, dones)
@@ -243,7 +238,7 @@ class TestReplayBufferSampling:
             obs = torch.tensor([[float(i), float(i * 2)]])
             actions = torch.tensor([i % 6])
             # CRIT-07: Store pre-composed total reward (simulating DAC output)
-            rewards = _make_reward_tensor(torch.tensor([float(i)]))
+            rewards = torch.tensor([float(i)])
             next_obs = torch.tensor([[float(i + 1), float((i + 1) * 2)]])
             dones = torch.tensor([i == 19])  # Last one is done
             buffer.push(obs, actions, rewards, next_obs, dones)
@@ -252,7 +247,7 @@ class TestReplayBufferSampling:
 
     def test_sample_basic(self, filled_buffer):
         """Should sample correct batch size with correct shapes."""
-        batch = filled_buffer.sample(batch_size=8)
+        batch = filled_buffer.sample(batch_size=8, lineage=None)
 
         assert "observations" in batch
         assert "actions" in batch
@@ -278,21 +273,21 @@ class TestReplayBufferSampling:
         for i in range(3):
             obs = torch.tensor([[float(i)]])
             actions = torch.tensor([i])
-            rewards = _make_reward_tensor(torch.tensor([1.0]))  # CRIT-07: RewardTensor
+            rewards = torch.tensor([1.0])
             next_obs = torch.tensor([[float(i + 1)]])
             dones = torch.tensor([False])
             buffer.push(obs, actions, rewards, next_obs, dones)
 
         # Try to sample batch of 5
         with pytest.raises(ValueError, match="Buffer size.*<.*batch_size"):
-            buffer.sample(batch_size=5)
+            buffer.sample(batch_size=5, lineage=None)
 
     def test_rewards_returned_as_stored(self, filled_buffer):
         """CRIT-07/MED-13: Rewards should be returned as stored (DAC-composed totals).
 
         Rewards are pre-composed by DAC before storage.
         """
-        batch = filled_buffer.sample(batch_size=5)
+        batch = filled_buffer.sample(batch_size=5, lineage=None)
 
         # Rewards should be in stored range (0-19 from fixture)
         for reward in batch["rewards"]:
@@ -301,8 +296,8 @@ class TestReplayBufferSampling:
     def test_rewards_precomposed_by_dac(self, filled_buffer):
         """CRIT-07/MED-13: Rewards are pre-composed by DAC before storage."""
         # Sample multiple times - rewards should always be in stored range
-        batch_0 = filled_buffer.sample(batch_size=10)
-        batch_1 = filled_buffer.sample(batch_size=10)
+        batch_0 = filled_buffer.sample(batch_size=10, lineage=None)
+        batch_1 = filled_buffer.sample(batch_size=10, lineage=None)
 
         # Both should be in same range (0-19 from fixture)
         # Since rewards are pre-composed by DAC
@@ -313,8 +308,8 @@ class TestReplayBufferSampling:
 
     def test_sample_returns_different_batches(self, filled_buffer):
         """Multiple samples should return different batches (randomness)."""
-        batch1 = filled_buffer.sample(batch_size=5)
-        batch2 = filled_buffer.sample(batch_size=5)
+        batch1 = filled_buffer.sample(batch_size=5, lineage=None)
+        batch2 = filled_buffer.sample(batch_size=5, lineage=None)
 
         # With 20 transitions sampling 5, unlikely to get identical batches
         assert not torch.equal(batch1["observations"], batch2["observations"])
@@ -323,7 +318,7 @@ class TestReplayBufferSampling:
 
     def test_sample_full_buffer(self, filled_buffer):
         """Should be able to sample entire buffer (uses permutation)."""
-        batch = filled_buffer.sample(batch_size=20)
+        batch = filled_buffer.sample(batch_size=20, lineage=None)
 
         assert batch["observations"].shape == (20, 2)
         assert batch["actions"].shape == (20,)
@@ -345,7 +340,7 @@ class TestReplayBufferDeviceHandling:
 
         obs = torch.randn(2, 3)
         actions = torch.tensor([0, 1])
-        rewards = _make_reward_tensor(torch.tensor([1.0, 2.0]))  # CRIT-07: RewardTensor
+        rewards = torch.tensor([1.0, 2.0])
         next_obs = torch.randn(2, 3)
         dones = torch.tensor([False, True])
 
@@ -361,7 +356,7 @@ class TestReplayBufferDeviceHandling:
         # Create tensors on CPU
         obs = torch.randn(1, 3)
         actions = torch.tensor([0])
-        rewards = _make_reward_tensor(torch.tensor([1.0]))  # CRIT-07: RewardTensor
+        rewards = torch.tensor([1.0])
         next_obs = torch.randn(1, 3)
         dones = torch.tensor([False])
 
@@ -377,7 +372,7 @@ class TestReplayBufferDeviceHandling:
 
         obs = torch.randn(2, 3)
         actions = torch.tensor([0, 1])
-        rewards = _make_reward_tensor(torch.tensor([1.0, 2.0]))  # CRIT-07: RewardTensor
+        rewards = torch.tensor([1.0, 2.0])
         next_obs = torch.randn(2, 3)
         dones = torch.tensor([False, True])
 
@@ -395,12 +390,12 @@ class TestReplayBufferDeviceHandling:
         for i in range(5):
             obs = torch.tensor([[float(i)]])
             actions = torch.tensor([i])
-            rewards = _make_reward_tensor(torch.tensor([float(i)]))  # CRIT-07: RewardTensor
+            rewards = torch.tensor([float(i)])
             next_obs = torch.tensor([[float(i + 1)]])
             dones = torch.tensor([False])
             buffer.push(obs, actions, rewards, next_obs, dones)
 
-        batch = buffer.sample(batch_size=3)
+        batch = buffer.sample(batch_size=3, lineage=None)
 
         assert batch["observations"].device.type == "cuda"
         assert batch["actions"].device.type == "cuda"
@@ -417,7 +412,7 @@ class TestReplayBufferClearAPI:
         # Add some transitions
         for i in range(5):
             obs = torch.tensor([[float(i)]])
-            rewards = _make_reward_tensor(torch.tensor([1.0]))  # CRIT-07: RewardTensor
+            rewards = torch.tensor([1.0])
             buffer.push(obs, torch.tensor([i]), rewards, torch.tensor([[float(i + 1)]]), torch.tensor([False]))
 
         assert buffer.size == 5
@@ -436,7 +431,7 @@ class TestReplayBufferClearAPI:
 
         # Initialize storage
         obs = torch.randn(2, 5)
-        rewards = _make_reward_tensor(torch.tensor([1.0, 2.0]))  # CRIT-07: RewardTensor
+        rewards = torch.tensor([1.0, 2.0])
         buffer.push(obs, torch.tensor([0, 1]), rewards, torch.randn(2, 5), torch.tensor([False, True]))
 
         assert buffer.observations is not None
@@ -460,7 +455,7 @@ class TestReplayBufferClearAPI:
 
         # Add data and clear
         obs = torch.randn(3, 5)
-        rewards = _make_reward_tensor(torch.tensor([1.0, 2.0, 3.0]))  # CRIT-07: RewardTensor
+        rewards = torch.tensor([1.0, 2.0, 3.0])
         buffer.push(obs, torch.tensor([0, 1, 2]), rewards, torch.randn(3, 5), torch.tensor([False, False, True]))
         buffer.clear()
 
@@ -476,14 +471,14 @@ class TestReplayBufferClearAPI:
         # Fill buffer
         for i in range(5):
             obs = torch.tensor([[float(i)]])
-            rewards = _make_reward_tensor(torch.tensor([1.0]))  # CRIT-07: RewardTensor
+            rewards = torch.tensor([1.0])
             buffer.push(obs, torch.tensor([i]), rewards, torch.tensor([[float(i + 1)]]), torch.tensor([False]))
 
         buffer.clear()
 
         # Should be able to push again
         obs = torch.randn(2, 3)
-        rewards = _make_reward_tensor(torch.tensor([1.0, 2.0]))  # CRIT-07: RewardTensor
+        rewards = torch.tensor([1.0, 2.0])
         buffer.push(obs, torch.tensor([0, 1]), rewards, torch.randn(2, 3), torch.tensor([False, True]))
 
         assert buffer.size == 2
@@ -512,7 +507,7 @@ class TestReplayBufferStatsAPI:
 
         # Add 10 transitions with obs_dim=5
         obs = torch.randn(10, 5)
-        rewards = _make_reward_tensor(torch.randn(10))  # CRIT-07: RewardTensor
+        rewards = torch.randn(10)
         buffer.push(obs, torch.randint(0, 6, (10,)), rewards, torch.randn(10, 5), torch.rand(10) > 0.5)
 
         stats = buffer.stats()
@@ -529,7 +524,7 @@ class TestReplayBufferStatsAPI:
 
         # Fill to capacity
         obs = torch.randn(10, 5)
-        rewards = _make_reward_tensor(torch.randn(10))  # CRIT-07: RewardTensor
+        rewards = torch.randn(10)
         buffer.push(obs, torch.randint(0, 6, (10,)), rewards, torch.randn(10, 5), torch.rand(10) > 0.5)
 
         stats = buffer.stats()
@@ -547,23 +542,21 @@ class TestReplayBufferStatsAPI:
 
         # Add data (obs_dim=5)
         obs = torch.randn(5, 5)
-        rewards = _make_reward_tensor(torch.randn(5))  # CRIT-07: RewardTensor
+        rewards = torch.randn(5)
         buffer.push(obs, torch.randint(0, 6, (5,)), rewards, torch.randn(5, 5), torch.rand(5) > 0.5)
 
         stats = buffer.stats()
 
         # Calculate expected memory (all tensors preallocated to capacity)
         # observations: 10*5 floats, actions: 10 longs, etc.
-        # Version 3: rewards (total) + components (extrinsic, intrinsic, shaping)
+        # Current storage includes delivered rewards and explicit legality flags.
         expected_bytes = (
             10 * 5 * 4  # observations (float32)
             + 10 * 8  # actions (int64)
             + 10 * 4  # rewards (float32)
-            + 10 * 4  # rewards_extrinsic (float32)
-            + 10 * 4  # rewards_intrinsic (float32)
-            + 10 * 4  # rewards_shaping (float32)
             + 10 * 5 * 4  # next_observations (float32)
             + 10 * 1  # dones (bool)
+            + 10 * 1  # legality_recorded (bool)
         )
 
         assert stats["memory_bytes"] == expected_bytes
@@ -574,7 +567,7 @@ class TestReplayBufferStatsAPI:
         buffer = ReplayBuffer(capacity=10, device=torch.device("cuda"))
 
         obs = torch.randn(5, 3)
-        rewards = _make_reward_tensor(torch.randn(5))  # CRIT-07: RewardTensor
+        rewards = torch.randn(5)
         buffer.push(obs, torch.randint(0, 6, (5,)), rewards, torch.randn(5, 3), torch.rand(5) > 0.5)
 
         stats = buffer.stats()
@@ -587,7 +580,7 @@ class TestReplayBufferStatsAPI:
 
         # Fill buffer
         obs = torch.randn(5, 3)
-        rewards = _make_reward_tensor(torch.randn(5))  # CRIT-07: RewardTensor
+        rewards = torch.randn(5)
         buffer.push(obs, torch.randint(0, 6, (5,)), rewards, torch.randn(5, 3), torch.rand(5) > 0.5)
 
         buffer.clear()
@@ -609,7 +602,7 @@ class TestReplayBufferValidation:
         batch_size = 7
         obs = torch.randn(batch_size, 3)
         actions = torch.randint(0, 4, (batch_size,))
-        rewards = _make_reward_tensor(torch.randn(batch_size))  # CRIT-07: RewardTensor
+        rewards = torch.randn(batch_size)
         next_obs = torch.randn(batch_size, 3)
         dones = torch.rand(batch_size) > 0.5
 
@@ -623,7 +616,7 @@ class TestReplayBufferValidation:
         batch_size = 5
         obs = torch.randn(batch_size, 3)
         actions = torch.randint(0, 4, (batch_size,))
-        rewards = _make_reward_tensor(torch.randn(batch_size))  # CRIT-07: RewardTensor
+        rewards = torch.randn(batch_size)
         next_obs = torch.randn(batch_size, 3)
         dones = torch.rand(batch_size) > 0.5
 
@@ -644,7 +637,7 @@ class TestReplayBufferSerialization:
         # Add 5 transitions (no wraparound)
         for i in range(5):
             obs = torch.tensor([[float(i)]])
-            rewards = _make_reward_tensor(torch.tensor([float(i)]))  # CRIT-07: RewardTensor
+            rewards = torch.tensor([float(i)])
             buffer.push(obs, torch.tensor([i]), rewards, torch.tensor([[float(i + 1)]]), torch.tensor([i == 4]))
 
         state = buffer.serialize()
@@ -652,23 +645,26 @@ class TestReplayBufferSerialization:
         assert state["size"] == 5
         assert state["position"] == 5
         assert state["capacity"] == 10
-        assert state["format_version"] == 4
+        assert state["format_version"] == 8
         assert state["observations"].shape == (5, 1)
+        assert state["action_dim"] is None
+        assert state["legality_mode"] == "unconstrained"
+        assert state["next_action_masks"] is None
+        assert torch.equal(state["legality_recorded"], torch.zeros(5, dtype=torch.bool))
 
         # Check temporal order (should be 0, 1, 2, 3, 4)
         for i in range(5):
             assert state["observations"][i, 0] == float(i)
 
-    def test_serialize_after_wraparound_preserves_temporal_order(self):
-        """CRIT-02: Serialization after wraparound should maintain temporal order."""
+    def test_serialize_after_wraparound_preserves_physical_order(self):
+        """Serialization preserves the write cursor and physical slots."""
         buffer = ReplayBuffer(capacity=5, device=CPU)
 
         # Fill buffer and wrap around (add 8 transitions to capacity-5 buffer)
         # This means buffer will have: [5, 6, 7, 3, 4] at indices [0,1,2,3,4]
-        # Temporal order should be: 3, 4, 5, 6, 7 (oldest to newest)
         for i in range(8):
             obs = torch.tensor([[float(i)]])
-            rewards = _make_reward_tensor(torch.tensor([float(i)]))  # CRIT-07: RewardTensor
+            rewards = torch.tensor([float(i)])
             buffer.push(obs, torch.tensor([i % 4]), rewards, torch.tensor([[float(i + 1)]]), torch.tensor([False]))
 
         # HIGH-04: Position uses modulo, so after 8 pushes: 8 % 5 = 3
@@ -677,37 +673,39 @@ class TestReplayBufferSerialization:
 
         state = buffer.serialize()
 
-        # After serialization, data should be in temporal order (oldest first)
         assert state["size"] == 5
-        assert state["position"] == 0  # Canonical full-buffer cursor is in range.
+        assert state["position"] == 3
 
-        # Expected temporal order: 3, 4, 5, 6, 7
-        expected = [3.0, 4.0, 5.0, 6.0, 7.0]
-        for i, expected_val in enumerate(expected):
-            assert state["observations"][i, 0] == expected_val, f"Index {i}: expected {expected_val}, got {state['observations'][i, 0]}"
+        assert state["observations"][:, 0].tolist() == [5.0, 6.0, 7.0, 3.0, 4.0]
 
-    def test_serialize_deserialize_roundtrip_with_wraparound(self):
-        """Serialization and deserialization should preserve data after wraparound."""
-        buffer1 = ReplayBuffer(capacity=5, device=CPU)
+    @pytest.mark.parametrize("pushes", [4, 10, 13], ids=["partial", "aligned", "rotated"])
+    def test_restore_preserves_future_samples_and_pushes(self, pushes):
+        live = ReplayBuffer(capacity=5, device=CPU)
+        reopened = ReplayBuffer(capacity=5, device=CPU)
 
-        # Fill and wrap
-        for i in range(8):
+        def push(buffer, i):
             obs = torch.tensor([[float(i), float(i * 2)]])
-            rewards = _make_reward_tensor(torch.tensor([float(i)]))  # CRIT-07: RewardTensor
-            buffer1.push(obs, torch.tensor([i % 4]), rewards, torch.tensor([[float(i + 1), float((i + 1) * 2)]]), torch.tensor([i == 7]))
+            buffer.push_recorded(obs, torch.tensor([i % 2]), obs[:, 0], obs + 1, torch.tensor([False]), torch.tensor([[True, i % 2 == 0]]))
 
-        state = buffer1.serialize()
+        for i in range(pushes):
+            push(live, i)
+        reopened.load_from_serialized(live.serialize(), lineage=None)
 
-        # Create new buffer and restore
-        buffer2 = ReplayBuffer(capacity=5, device=CPU)
-        buffer2.load_from_serialized(state)
-
-        assert buffer2.size == 5
-        assert buffer2.position == 0
-
-        # Sample from restored buffer should work
-        batch = buffer2.sample(batch_size=3)
-        assert batch["observations"].shape == (3, 2)
+        with torch.random.fork_rng(devices=[]):
+            for i in range(pushes, pushes + 7):
+                rng = torch.random.get_rng_state()
+                expected = live.sample(batch_size=3, lineage=None)
+                torch.random.set_rng_state(rng)
+                actual = reopened.sample(batch_size=3, lineage=None)
+                for name in expected:
+                    assert torch.equal(expected[name], actual[name]), name
+                assert (reopened.size, reopened.position, reopened.has_wrapped) == (live.size, live.position, live.has_wrapped)
+                push(live, i)
+                push(reopened, i)
+                state = reopened.serialize()
+                for name, value in live.serialize().items():
+                    other = state[name]
+                    assert torch.equal(value, other) if isinstance(value, torch.Tensor) else value == other, name
 
     def test_serialize_empty_buffer(self):
         """Serialization should handle empty buffer."""
@@ -717,8 +715,12 @@ class TestReplayBufferSerialization:
 
         assert state["size"] == 0
         assert state["position"] == 0
-        assert state["format_version"] == 4
+        assert state["format_version"] == 8
         assert state["observations"] is None
+        assert state["action_dim"] is None
+        assert state["legality_mode"] == "unconstrained"
+        assert state["next_action_masks"] is None
+        assert state["legality_recorded"] is None
 
     def test_load_from_serialized_empty(self):
         """Loading empty serialized state should work."""
@@ -726,18 +728,18 @@ class TestReplayBufferSerialization:
 
         # Add some data first
         obs = torch.randn(3, 4)
-        rewards = _make_reward_tensor(torch.randn(3))  # CRIT-07: RewardTensor
+        rewards = torch.randn(3)
         buffer.push(obs, torch.randint(0, 4, (3,)), rewards, torch.randn(3, 4), torch.rand(3) > 0.5)
 
         empty_state = ReplayBuffer(capacity=10, device=CPU).serialize()
 
-        buffer.load_from_serialized(empty_state)
+        buffer.load_from_serialized(empty_state, lineage=None)
 
         assert buffer.size == 0
         assert buffer.position == 0
 
-    def test_load_previous_format_rejected(self):
-        """load_from_serialized rejects the immediately previous artifact."""
+    def test_load_format_version_3_rejected(self):
+        """load_from_serialized rejects the unsupported format-3 artifact."""
         buffer = ReplayBuffer(capacity=10, device=CPU)
 
         previous_state = {
@@ -753,8 +755,8 @@ class TestReplayBufferSerialization:
             "dones": torch.rand(5) > 0.5,
         }
 
-        with pytest.raises(ValueError, match="exact current format_version is 4"):
-            buffer.load_from_serialized(previous_state)
+        with pytest.raises(ValueError, match=r"^Cannot load replay buffer checkpoint with format_version 3$"):
+            buffer.load_from_serialized(previous_state, lineage=None)
 
 
 class TestCompactReplayCheckpointABI:
@@ -766,7 +768,7 @@ class TestCompactReplayCheckpointABI:
         buffer.push(
             observations,
             torch.zeros(1, dtype=torch.long),
-            _make_reward_tensor(torch.zeros(1, dtype=torch.float32)),
+            torch.zeros(1, dtype=torch.float32),
             observations.clone(),
             torch.zeros(1, dtype=torch.bool),
         )
@@ -784,7 +786,7 @@ class TestCompactReplayCheckpointABI:
     def test_serialized_state_has_exact_current_version_kind_and_keys(self):
         state = ReplayBuffer(capacity=10, device=CPU).serialize()
 
-        assert state["format_version"] == 4
+        assert state["format_version"] == 8
         assert state["replay_kind"] == "standard"
         assert set(state) == {
             "replay_kind",
@@ -795,21 +797,23 @@ class TestCompactReplayCheckpointABI:
             "observations",
             "actions",
             "rewards",
-            "rewards_extrinsic",
-            "rewards_intrinsic",
-            "rewards_shaping",
             "next_observations",
             "dones",
+            "action_dim",
+            "legality_mode",
+            "next_action_masks",
+            "legality_recorded",
         }
 
-    @pytest.mark.parametrize("invalid_version", (4.0, True))
+    @pytest.mark.parametrize("invalid_version", (8.0, True))
     def test_format_version_requires_an_exact_integer(self, invalid_version: object):
         buffer = ReplayBuffer(capacity=10, device=CPU)
         state = buffer.serialize()
         state["format_version"] = invalid_version
 
-        with pytest.raises(ValueError, match="exact current format_version is 4"):
-            buffer.load_from_serialized(state)
+        message = re.escape(f"Cannot load replay buffer checkpoint with format_version {invalid_version!r}")
+        with pytest.raises(ValueError, match=f"^{message}$"):
+            buffer.load_from_serialized(state, lineage=None)
 
     def test_structural_validation_does_not_materialize_restore_storage(self, monkeypatch):
         buffer = ReplayBuffer(capacity=10, device=CPU)
@@ -817,7 +821,7 @@ class TestCompactReplayCheckpointABI:
         buffer.push(
             observations,
             torch.zeros(1, dtype=torch.long),
-            _make_reward_tensor(torch.zeros(1, dtype=torch.float32)),
+            torch.zeros(1, dtype=torch.float32),
             observations.clone(),
             torch.zeros(1, dtype=torch.bool),
         )
@@ -839,24 +843,25 @@ class TestCompactReplayCheckpointABI:
         replay = ReplayBuffer(capacity=4, device=CPU)
 
         with pytest.raises(ValueError, match="payload must be a mapping"):
-            replay.load_from_serialized(None)
+            replay.load_from_serialized(None, lineage=None)
 
-    def test_immediately_previous_version_refuses_without_mutation(self):
+    @pytest.mark.parametrize("old_version", [3, 7])
+    def test_unsupported_format_version_refuses_without_mutation(self, old_version):
         buffer = ReplayBuffer(capacity=10, device=CPU)
         observations = torch.ones((1, 3), dtype=torch.float32)
         buffer.push(
             observations,
             torch.zeros(1, dtype=torch.long),
-            _make_reward_tensor(torch.ones(1, dtype=torch.float32)),
+            torch.ones(1, dtype=torch.float32),
             observations + 1,
             torch.zeros(1, dtype=torch.bool),
         )
         before = buffer.serialize()
         previous = dict(before)
-        previous["format_version"] = 3
+        previous["format_version"] = old_version
 
-        with pytest.raises(ValueError, match=r"format_version 3.*format_version is 4"):
-            buffer.load_from_serialized(previous)
+        with pytest.raises(ValueError, match=rf"^Cannot load replay buffer checkpoint with format_version {old_version}$"):
+            buffer.load_from_serialized(previous, lineage=None)
 
         after = buffer.serialize()
         assert before.keys() == after.keys()
@@ -879,7 +884,7 @@ class TestCompactReplayCheckpointABI:
         mutation(state)
 
         with pytest.raises(ValueError, match=message):
-            ReplayBuffer(capacity=10, device=CPU).load_from_serialized(state)
+            ReplayBuffer(capacity=10, device=CPU).load_from_serialized(state, lineage=None)
 
     @pytest.mark.parametrize(
         ("field", "replacement", "message"),
@@ -896,7 +901,7 @@ class TestCompactReplayCheckpointABI:
         source.push(
             observations,
             torch.zeros(2, dtype=torch.long),
-            _make_reward_tensor(torch.ones(2, dtype=torch.float32)),
+            torch.ones(2, dtype=torch.float32),
             observations + 1,
             torch.zeros(2, dtype=torch.bool),
         )
@@ -904,7 +909,7 @@ class TestCompactReplayCheckpointABI:
         state[field] = replacement(state[field])
 
         with pytest.raises(ValueError, match=message):
-            ReplayBuffer(capacity=10, device=CPU).load_from_serialized(state)
+            ReplayBuffer(capacity=10, device=CPU).load_from_serialized(state, lineage=None)
 
 
 class TestReplayBufferEdgeCases:
@@ -916,14 +921,14 @@ class TestReplayBufferEdgeCases:
 
         # Add first transition
         obs1 = torch.tensor([[1.0]])
-        rewards1 = _make_reward_tensor(torch.tensor([1.0]))  # CRIT-07: RewardTensor
+        rewards1 = torch.tensor([1.0])
         buffer.push(obs1, torch.tensor([0]), rewards1, torch.tensor([[2.0]]), torch.tensor([False]))
 
         assert len(buffer) == 1
 
         # Add second transition (should overwrite first)
         obs2 = torch.tensor([[3.0]])
-        rewards2 = _make_reward_tensor(torch.tensor([2.0]))  # CRIT-07: RewardTensor
+        rewards2 = torch.tensor([2.0])
         buffer.push(obs2, torch.tensor([1]), rewards2, torch.tensor([[4.0]]), torch.tensor([True]))
 
         assert len(buffer) == 1
@@ -941,7 +946,7 @@ class TestReplayBufferEdgeCases:
         batch_size = 256
         obs = torch.randn(batch_size, 10)
         actions = torch.randint(0, 6, (batch_size,))
-        rewards = _make_reward_tensor(torch.randn(batch_size))  # CRIT-07: RewardTensor
+        rewards = torch.randn(batch_size)
         next_obs = torch.randn(batch_size, 10)
         dones = torch.rand(batch_size) > 0.9
 
@@ -958,7 +963,7 @@ class TestReplayBufferEdgeCases:
         # First push with obs_dim=7
         obs = torch.randn(2, 7)
         actions = torch.tensor([0, 1])
-        rewards = _make_reward_tensor(torch.tensor([1.0, 2.0]))  # CRIT-07: RewardTensor
+        rewards = torch.tensor([1.0, 2.0])
         next_obs = torch.randn(2, 7)
         dones = torch.tensor([False, True])
 
@@ -995,8 +1000,9 @@ class TestSequentialReplayBufferInitialization:
         assert cpu_buffer.device.type == "cpu"
 
         if torch.cuda.is_available():
-            cuda_buffer = SequentialReplayBuffer(capacity=100, device=torch.device("cuda"))
-            assert cuda_buffer.device.type == "cuda"
+            device = torch.device("cuda", torch.cuda.current_device())
+            cuda_buffer = SequentialReplayBuffer(capacity=100, device=device)
+            assert cuda_buffer.device == device
 
 
 class TestEpisodeStorage:
@@ -1123,7 +1129,7 @@ class TestSequenceSampling:
         buffer.store_episode(episode)
 
         # Sample a sequence of length 5
-        batch = buffer.sample_sequences(batch_size=1, seq_len=5)
+        batch = buffer.sample_sequences(batch_size=1, seq_len=5, lineage=None)
 
         assert "observations" in batch
         assert batch["observations"].shape == (1, 5, 10)  # [batch, seq_len, obs_dim]
@@ -1148,7 +1154,7 @@ class TestSequenceSampling:
             buffer.store_episode(episode)
 
         # Sample batch of 4 sequences, each length 8
-        batch = buffer.sample_sequences(batch_size=4, seq_len=8)
+        batch = buffer.sample_sequences(batch_size=4, seq_len=8, lineage=None)
 
         assert batch["observations"].shape == (4, 8, 10)
         assert batch["actions"].shape == (4, 8)
@@ -1173,7 +1179,7 @@ class TestSequenceSampling:
 
         # Sample a sequence
         torch.manual_seed(42)  # For reproducibility
-        batch = buffer.sample_sequences(batch_size=1, seq_len=5)
+        batch = buffer.sample_sequences(batch_size=1, seq_len=5, lineage=None)
 
         # Observations should be consecutive (e.g., [3, 4, 5, 6, 7])
         obs_values = batch["observations"][0, :, 0]  # Get the sequence
@@ -1186,7 +1192,7 @@ class TestSequenceSampling:
 
         # Try to sample before storing any episodes
         with pytest.raises(ValueError, match="Cannot sample"):
-            buffer.sample_sequences(batch_size=1, seq_len=5)
+            buffer.sample_sequences(batch_size=1, seq_len=5, lineage=None)
 
         # Store short episode
         episode = {
@@ -1201,7 +1207,7 @@ class TestSequenceSampling:
 
         # Try to sample longer sequence than available
         with pytest.raises(ValueError, match="Cannot sample"):
-            buffer.sample_sequences(batch_size=1, seq_len=5)
+            buffer.sample_sequences(batch_size=1, seq_len=5, lineage=None)
 
 
 class TestEpisodeBoundaryHandling:
@@ -1235,7 +1241,7 @@ class TestEpisodeBoundaryHandling:
 
         # Sample many sequences to test boundary handling
         for _ in range(20):
-            batch = buffer.sample_sequences(batch_size=1, seq_len=5)
+            batch = buffer.sample_sequences(batch_size=1, seq_len=5, lineage=None)
             obs = batch["observations"][0, :, 0]  # [seq_len]
 
             # All observations should be same value (all 1s or all 2s, never mixed)
@@ -1260,26 +1266,27 @@ class TestSequentialDeviceHandling:
         episode["dones"][-1] = True
         buffer.store_episode(episode)
 
-        batch = buffer.sample_sequences(batch_size=1, seq_len=3)
+        batch = buffer.sample_sequences(batch_size=1, seq_len=3, lineage=None)
         assert batch["observations"].device.type == "cpu"
 
     @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA not available")
     def test_cuda_storage(self):
         """Buffer should support CUDA tensors."""
-        buffer = SequentialReplayBuffer(capacity=100, device=torch.device("cuda"))
+        device = torch.device("cuda", torch.cuda.current_device())
+        buffer = SequentialReplayBuffer(capacity=100, device=device)
 
         episode = {
-            "observations": torch.randn(5, 10, device="cuda"),
-            "next_observations": torch.randn(5, 10, device="cuda"),
-            "actions": torch.randint(0, 4, (5,), device="cuda"),
-            "rewards": torch.randn(5, device="cuda"),
-            "dones": torch.zeros(5, dtype=torch.bool, device="cuda"),
+            "observations": torch.randn(5, 10, device=device),
+            "next_observations": torch.randn(5, 10, device=device),
+            "actions": torch.randint(0, 4, (5,), device=device),
+            "rewards": torch.randn(5, device=device),
+            "dones": torch.zeros(5, dtype=torch.bool, device=device),
         }
         episode["dones"][-1] = True
         buffer.store_episode(episode)
 
-        batch = buffer.sample_sequences(batch_size=1, seq_len=3)
-        assert batch["observations"].device.type == "cuda"
+        batch = buffer.sample_sequences(batch_size=1, seq_len=3, lineage=None)
+        assert batch["observations"].device == device
 
 
 class TestSequentialRewardSupport:
@@ -1318,7 +1325,7 @@ class TestSequentialRewardSupport:
         buffer.store_episode(episode)
 
         # MED-13: Sample without intrinsic_weight (parameter removed)
-        batch = buffer.sample_sequences(batch_size=1, seq_len=5)
+        batch = buffer.sample_sequences(batch_size=1, seq_len=5, lineage=None)
 
         # Rewards should be in stored range
         assert "rewards" in batch
@@ -1341,8 +1348,8 @@ class TestSequentialRewardSupport:
         buffer.store_episode(episode)
 
         # Sample with different weights - should return same rewards
-        batch_0 = buffer.sample_sequences(batch_size=1, seq_len=5)
-        batch_1 = buffer.sample_sequences(batch_size=1, seq_len=5)
+        batch_0 = buffer.sample_sequences(batch_size=1, seq_len=5, lineage=None)
+        batch_1 = buffer.sample_sequences(batch_size=1, seq_len=5, lineage=None)
 
         # Both should have rewards = 5.0 (weights ignored)
         assert torch.allclose(batch_0["rewards"], torch.full((1, 5), 5.0))
@@ -1374,7 +1381,7 @@ class TestPostTerminalMasking:
         }
         buffer.store_episode(episode)
 
-        batch = buffer.sample_sequences(batch_size=2, seq_len=5)
+        batch = buffer.sample_sequences(batch_size=2, seq_len=5, lineage=None)
 
         assert "mask" in batch, "Sample should return mask field"
         assert batch["mask"].shape == (2, 5), f"Mask shape should be [batch, seq_len], got {batch['mask'].shape}"
@@ -1392,7 +1399,7 @@ class TestPostTerminalMasking:
         }
         buffer.store_episode(episode)
 
-        batch = buffer.sample_sequences(batch_size=4, seq_len=5)
+        batch = buffer.sample_sequences(batch_size=4, seq_len=5, lineage=None)
 
         # All masks should be True (no terminals)
         assert torch.all(batch["mask"]), "Mask should be all True when no terminal in sequence"
@@ -1411,7 +1418,7 @@ class TestPostTerminalMasking:
 
         # Sample sequence starting at index 0 (length 7)
         # Should have terminal at index 3
-        batch = buffer.sample_sequences(batch_size=1, seq_len=7)
+        batch = buffer.sample_sequences(batch_size=1, seq_len=7, lineage=None)
 
         mask = batch["mask"][0]  # First (only) sequence
         dones = batch["dones"][0]
@@ -1440,7 +1447,7 @@ class TestPostTerminalMasking:
         buffer.store_episode(episode)
 
         # Sample full episode
-        batch = buffer.sample_sequences(batch_size=1, seq_len=5)
+        batch = buffer.sample_sequences(batch_size=1, seq_len=5, lineage=None)
 
         mask = batch["mask"][0]
         dones = batch["dones"][0]
@@ -1485,7 +1492,7 @@ class TestPostTerminalMasking:
             buffer.store_episode(ep)
 
         # Sample batch
-        batch = buffer.sample_sequences(batch_size=8, seq_len=6)
+        batch = buffer.sample_sequences(batch_size=8, seq_len=6, lineage=None)
 
         # Check each sequence has valid mask
         for i in range(8):
@@ -1513,7 +1520,7 @@ class TestPostTerminalMasking:
         }
         buffer.store_episode(episode)
 
-        batch = buffer.sample_sequences(batch_size=16, seq_len=10)
+        batch = buffer.sample_sequences(batch_size=16, seq_len=10, lineage=None)
 
         assert batch["mask"].shape == (16, 10), f"Mask shape should be [16, 10], got {batch['mask'].shape}"
 
@@ -1528,7 +1535,7 @@ class TestPostTerminalMasking:
         }
         buffer.store_episode(episode)
 
-        batch = buffer.sample_sequences(batch_size=2, seq_len=8)
+        batch = buffer.sample_sequences(batch_size=2, seq_len=8, lineage=None)
 
         assert "mask" in batch, "Should have mask with DAC-composed rewards"
         assert batch["mask"].dtype == torch.bool, "Mask should be bool"
@@ -1555,7 +1562,7 @@ class TestMaskIntegrationWithLoss:
         buffer.store_episode(episode)
 
         # Sample sequence of length 10 starting at 0
-        batch = buffer.sample_sequences(batch_size=1, seq_len=10)
+        batch = buffer.sample_sequences(batch_size=1, seq_len=10, lineage=None)
 
         mask = batch["mask"][0]
         valid_count = mask.sum().item()
@@ -1574,7 +1581,7 @@ class TestMaskIntegrationWithLoss:
         }
         buffer.store_episode(episode)
 
-        batch = buffer.sample_sequences(batch_size=2, seq_len=8)
+        batch = buffer.sample_sequences(batch_size=2, seq_len=8, lineage=None)
 
         # Simulate loss computation
         fake_losses = torch.randn(2, 8, device=cpu_device)  # [batch, seq_len]

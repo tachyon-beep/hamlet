@@ -6,7 +6,7 @@ config that was never validated (a cue on a meter that does not exist, a bogus
 affordance category, an unread checkpoint retention count). They are deleted; an old
 pack that still declares one fails as an extra field at the line that declares it.
 ``RecordingConfig`` used to be ``extra="allow"``, so a typo'd recording key entered
-``training_hash``; it now refuses like every neighbour.
+``old training digest``; it now refuses like every neighbour.
 
 Built from ``configs/test/model_config_4meter`` (the ``dead_fields`` scratch pack of the
 2026-10-24 review, rebuilt against the current branch).
@@ -25,7 +25,8 @@ from townlet.universe.raw_configs_v21 import RawConfigsV21
 
 SOURCE_PACK = Path("configs/test/model_config_4meter")
 LEVEL = "L0_4meter"
-TRAINING = f"levels/{LEVEL}/training.yaml"
+RUN = f"levels/{LEVEL}/run.yaml"
+LEARNER = f"levels/{LEVEL}/learner.yaml"
 
 
 @dataclass(frozen=True)
@@ -57,13 +58,11 @@ DEAD_FIELDS = {
         ("  cues:", "    - name: x", "      trigger: {bar: NO_SUCH_METER, threshold: 0.1, direction: below}"),
         "cues",
     ),
-    "training.training_loop.evaluation": DeadField(
-        TRAINING, "  training_loop:", ("    evaluation:", "      interval: 999999", "      num_episodes: 1"), "training_loop.evaluation"
+    "learner.update.evaluation": DeadField(
+        LEARNER, "  update:", ("    evaluation:", "      interval: 999999", "      num_episodes: 1"), "update.evaluation"
     ),
-    "training.training_loop.checkpointing.keep_last": DeadField(
-        TRAINING, "    checkpointing:", ("      keep_last: 999999",), "training_loop.checkpointing.keep_last"
-    ),
-    "recording.typo_key": DeadField(TRAINING, "run_metadata:", (), "recording.typo_key_that_should_refuse"),
+    "run.envelope.keep_last": DeadField(RUN, "  envelope:", ("    keep_last: 999999",), "envelope.keep_last"),
+    "recording.typo_key": DeadField(RUN, "  envelope:", (), "envelope.recording.typo_key_that_should_refuse"),
 }
 
 
@@ -78,11 +77,21 @@ def _inject(pack: Path, dead: DeadField) -> range:
 
 
 def _append_recording_typo(pack: Path) -> range:
-    path = pack / TRAINING
-    lines = path.read_text().rstrip("\n").split("\n")
-    lines += ["recording:", "  enabled: false", "  typo_key_that_should_refuse: 1"]
+    path = pack / RUN
+    lines = path.read_text().splitlines()
+    anchor = lines.index("    recording: null")
+    patch = [
+        "    recording:",
+        "      enabled: false",
+        "      output_dir: recordings",
+        "      max_queue_size: 1000",
+        "      compression: lz4",
+        "      criteria: null",
+        "      typo_key_that_should_refuse: 1",
+    ]
+    lines[anchor : anchor + 1] = patch
     path.write_text("\n".join(lines) + "\n")
-    return range(len(lines), len(lines) + 1)
+    return range(anchor + len(patch), anchor + len(patch) + 1)
 
 
 @pytest.fixture

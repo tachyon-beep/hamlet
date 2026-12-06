@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import enum
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -29,7 +30,7 @@ class CommandType(enum.Enum):
     DELAY = "delay"
 
 
-@dataclass
+@dataclass(frozen=True)
 class CommandNode:
     """AST node for a single command.
 
@@ -70,44 +71,34 @@ class CommandNode:
     # if command fields
     condition_expr: str | None = None  # Boolean expression string
     condition_ast: Any | None = None  # ✅ Pre-compiled AST
-    then_commands: list[CommandNode] | None = None
-    else_commands: list[CommandNode] | None = None
+    then_commands: Sequence[CommandNode] = ()
+    else_commands: Sequence[CommandNode] = ()
 
     # for_each command fields
     collection: str | None = None  # Simple collection type ("nearby_agents", "all_agents")
     collection_expr: str | None = None  # Expression string (for complex expressions)
     collection_ast: Any | None = None  # ✅ Pre-compiled AST
     iterator: str | None = None  # Iterator variable name
-    body: list[CommandNode] | None = None  # Body commands
+    body: Sequence[CommandNode] = ()  # Body commands
 
     # switch command fields
     switch_expr: str | None = None
     switch_ast: Any | None = None
-    cases: list[tuple[str, list[CommandNode]]] | None = None
-    case_asts: list[tuple[Any, list[CommandNode]]] | None = None
-    default_commands: list[CommandNode] | None = None
+    cases: Sequence[tuple[str, Sequence[CommandNode]]] = ()
+    case_asts: Sequence[tuple[Any, Sequence[CommandNode]]] | None = None
+    default_commands: Sequence[CommandNode] = ()
 
     # parallel command fields
-    parallel_commands: list[CommandNode] | None = None
+    parallel_commands: Sequence[CommandNode] = ()
 
     # delay command fields
     delay_ticks_expr: str | None = None
     delay_ticks_ast: Any | None = None
-    delay_commands: list[CommandNode] | None = None
+    delay_commands: Sequence[CommandNode] = ()
 
     def __post_init__(self) -> None:
-        """Initialize empty lists for nested commands."""
-        if self.then_commands is None:
-            self.then_commands = []
-        if self.else_commands is None:
-            self.else_commands = []
-        if self.body is None:
-            self.body = []
-        if self.cases is None:
-            self.cases = []
-        if self.default_commands is None:
-            self.default_commands = []
-        if self.parallel_commands is None:
-            self.parallel_commands = []
-        if self.delay_commands is None:
-            self.delay_commands = []
+        for field in ("then_commands", "else_commands", "body", "default_commands", "parallel_commands", "delay_commands"):
+            object.__setattr__(self, field, tuple(getattr(self, field)))
+        object.__setattr__(self, "cases", tuple((when, tuple(body)) for when, body in self.cases))
+        if self.case_asts is not None:
+            object.__setattr__(self, "case_asts", tuple((when, tuple(body)) for when, body in self.case_asts))

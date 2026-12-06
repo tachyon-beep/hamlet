@@ -17,7 +17,7 @@ from pydantic import ValidationError
 
 from townlet.config.effects_config import CommandConfig
 from townlet.effects.schema import CommandNode, CommandType
-from townlet.universe.compiled import _serialize_command_node
+from townlet.universe.ast_codec import encode_commands
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -55,7 +55,7 @@ def test_an_authored_reduce_is_refused_at_parse_at_its_line(tmp_path: Path) -> N
     }
     budget = {"global": 0, "agent": 2, "item": 0, "affordance": 0}
     (pack / "effects.yaml").write_text(
-        yaml.safe_dump({"version": "1.0", "max_active_effects": budget, "effect_definitions": [effect]}, sort_keys=False)
+        yaml.safe_dump({"effects": {"version": "1.0", "max_active_effects": budget, "effect_definitions": [effect]}}, sort_keys=False)
     )
 
     with pytest.raises(CompilationError) as refusal:
@@ -67,5 +67,5 @@ def test_an_authored_reduce_is_refused_at_parse_at_its_line(tmp_path: Path) -> N
 
 
 def test_serialized_command_nodes_carry_no_reduce_keys() -> None:
-    payload = _serialize_command_node(CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="0.5"))
+    (payload,) = encode_commands((CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="0.5"),))
     assert not any(key.startswith("reduce") for key in payload)

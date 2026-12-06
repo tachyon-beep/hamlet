@@ -18,8 +18,11 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet._fixtures.declaration_docs import geometry_only_arena
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
 from tests.test_townlet.helpers.config_builder import copy_config_pack
-from tests.test_townlet.utils.builders import make_grid2d_substrate, make_vectorized_env_from_pack
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate, make_vectorized_env_from_pack
 from townlet.config.items_config import (
     ItemAppearanceRuleConfig,
     ItemInteractionsConfig,
@@ -38,8 +41,9 @@ from townlet.items.manager import ItemManager
 from townlet.substrate.continuous import ContinuousSubstrate
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
-from townlet.universe.validation.semantics import _validate_item_placements
+from townlet.universe.validation.semantics import validate_item_placements
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
+from townlet.vfs.random_draws import VFSWorldContext
 from townlet.vfs.registry import VariableRegistry
 from townlet.world.expression import ExpressionParser
 
@@ -91,14 +95,28 @@ def _registry(num_worlds: int, items_per_world: int) -> VariableRegistry:
 
 
 def _manager(*, num_worlds: int = 2, items_per_world: int = 4, registry: VariableRegistry | None = None, substrate=None, **catalog):
-    return ItemManager(
+    return make_item_manager(
         catalog=_catalog(**catalog),
         items_per_world=items_per_world,
-        num_worlds=num_worlds,
+        world_context=item_world_context(num_worlds),
         substrate=substrate if substrate is not None else make_grid2d_substrate(width=5, height=5),
         device=DEVICE,
         vfs_registry=registry,
     )
+
+
+def test_item_streams_use_each_worlds_own_episode_cursor() -> None:
+    manager = _manager()
+    starting = item_world_context(2, episode=7)
+    manager.reset_state(starting)
+    before = [rng.initial_seed() for rng in manager.world_rngs]
+    changed = VFSWorldContext(training_seed=starting.training_seed, world_ids=starting.world_ids, world_episode_seqs=(7, 9))
+    manager.reset_state(changed)
+    after = [rng.initial_seed() for rng in manager.world_rngs]
+    assert before[0] == after[0]
+    assert before[1] != after[1]
+    manager.reset_state(starting)
+    assert [rng.initial_seed() for rng in manager.world_rngs] == before
 
 
 def _handler(manager: ItemManager) -> tuple[ItemActionHandler, InventoryState]:
@@ -160,7 +178,7 @@ def test_world_0_picking_up_an_exclusive_item_leaves_world_1s_item_on_the_ground
 
 def test_every_world_spawns_its_own_level_start_items() -> None:
     env = make_vectorized_env_from_pack(ITEMS_SMOKE, level_name=LEVEL, num_agents=3, device=DEVICE)
-    env.reset()
+    start_manual_episode(env)
     per_world = [sorted(item.item_type for item in env.item_manager.items_in_world(world)) for world in range(3)]
     assert per_world[0] == ["apple", "apple", "apple", "medkit"]
     assert per_world[1] == per_world[0] and per_world[2] == per_world[0]
@@ -205,7 +223,9 @@ def test_respawn_timers_are_per_world() -> None:
 def test_cooldowns_are_per_world() -> None:
     catalog = _catalog()
     catalog.item_types[0].cooldown = 10
-    manager = ItemManager(catalog=catalog, items_per_world=4, num_worlds=2, substrate=make_grid2d_substrate(), device=DEVICE)
+    manager = make_item_manager(
+        catalog=catalog, items_per_world=4, world_context=item_world_context(2), substrate=make_grid2d_substrate(), device=DEVICE
+    )
     gem = manager.spawn_item(0, "gem", (0, 0), 0)
     assert gem is not None
     manager.despawn_item(gem.instance_id, current_tick=1)
@@ -284,7 +304,7 @@ def test_spawn_item_from_an_item_context_lands_in_that_items_world() -> None:
 
 def test_an_item_effect_in_world_0_never_touches_world_1(tmp_path: Path) -> None:
     env = make_vectorized_env_from_pack(ITEMS_SMOKE, level_name=LEVEL, num_agents=2, device=DEVICE)
-    env.reset()
+    _, step = start_manual_episode(env)
     medkits = [env.item_manager.spawn_item(world, "medkit", (4, 4), current_tick=0) for world in range(2)]
     assert all(medkit is not None for medkit in medkits)
     rows = [medkit.vfs_index for medkit in medkits]
@@ -299,7 +319,7 @@ def test_an_item_effect_in_world_0_never_touches_world_1(tmp_path: Path) -> None
         item_manager=env.item_manager,
     )
     wait = next(i for i, action in enumerate(env.action_space.actions) if action.name == "WAIT")
-    obs, *_ = env.step(torch.tensor([wait, wait]))
+    obs = step(torch.tensor([wait, wait])).observations
     after = [env.vfs_registry.read_item("medical", "condition", row, reader="engine") for row in rows]
     assert after[0] < durability[0]
     assert after[1] == pytest.approx(durability[1])
@@ -338,7 +358,7 @@ def _carry(env, item_type: str, world: int, position: tuple[int, int]):
 
 def test_a_carried_exclusive_item_has_a_token_and_a_state_row_at_its_holder() -> None:
     env = make_vectorized_env_from_pack(ITEMS_SMOKE, level_name=LEVEL, num_agents=2, device=DEVICE)
-    env.reset()
+    start_manual_episode(env)
     medkit = _carry(env, "medkit", world=0, position=(1, 1))
     assert medkit.instance_id in env.item_manager.worlds[0].held
     env.positions[0] = torch.tensor([3, 2], dtype=env.positions.dtype)  # the holder walks off
@@ -361,7 +381,7 @@ def test_a_carried_exclusive_item_has_a_token_and_a_state_row_at_its_holder() ->
 
 def test_a_shared_carried_item_reports_its_holders_position() -> None:
     env = make_vectorized_env_from_pack(ITEMS_SMOKE, level_name=LEVEL, num_agents=2, device=DEVICE)
-    env.reset()
+    start_manual_episode(env)
     for item_type in env.item_manager.catalog.item_types:
         item_type.exclusive = False
     coin = _carry(env, "coin", world=1, position=(0, 4))
@@ -386,7 +406,6 @@ def _continuous() -> ContinuousSubstrate:
         boundary="clamp",
         movement_delta=0.5,
         interaction_radius=0.75,
-        action_discretization={"num_directions": 8, "num_magnitudes": 3},
         distance_metric="euclidean",
     )
 
@@ -411,12 +430,12 @@ def test_items_spawn_and_are_picked_up_on_a_continuous_substrate() -> None:
 def _pack_with_apple_placement(tmp_path: Path, placement: dict) -> Path:
     pack = copy_config_pack(ITEMS_SMOKE, tmp_path, name="items_placement")
     items_path = pack / "levels" / LEVEL / "items.yaml"
-    data = yaml.safe_load(items_path.read_text())
+    data = yaml.safe_load(items_path.read_text())["items_appearance"]
     for rule in data["items"]:
         if rule["item_type"] == "apple":
             rule["placement"] = placement
             rule["spawn_count"] = 1
-    items_path.write_text(yaml.safe_dump(data, sort_keys=False))
+    items_path.write_text(yaml.safe_dump({"items_appearance": data}, sort_keys=False))
     return pack
 
 
@@ -436,7 +455,7 @@ def test_a_placement_cell_that_is_not_a_grid_cell_refuses_at_compile(tmp_path: P
 def test_a_fixed_cell_inside_the_grid_compiles_and_spawns_there_in_every_world(tmp_path: Path) -> None:
     pack = _pack_with_apple_placement(tmp_path, {"mode": "fixed", "fixed_positions": [[4, 3]]})
     env = make_vectorized_env_from_pack(pack, level_name=LEVEL, num_agents=2, device=DEVICE)
-    env.reset()
+    start_manual_episode(env)
     for world in range(2):
         apples = [item.position for item in env.item_manager.items_in_world(world) if item.item_type == "apple"]
         assert apples == [(4, 3)]
@@ -449,18 +468,38 @@ def test_a_grid_cell_placement_on_a_non_grid_substrate_refuses(substrate_type: s
     position initialization) places items on continuous and aspatial substrates."""
     placement = SpawnPlacementConfig(mode=mode, fixed_positions=[(0, 0)] if mode == "fixed" else None, grid_spacing=1)
     appearance = _appearance(spawn_count=1, placement=placement)
-    substrate = SimpleNamespace(type=substrate_type, grid=None, gridnd=None)
+    substrate = SimpleNamespace(type=substrate_type)
+    arena = None
+    if substrate_type != "aspatial":
+        rank = 4 if substrate_type == "continuousnd" else 2
+        arena = geometry_only_arena(bounds=[(0, 5)] * rank, boundary="clamp")
     raw = SimpleNamespace(
         stratum=SimpleNamespace(stratum=SimpleNamespace(substrate=substrate)),
-        levels={LEVEL: SimpleNamespace(items_appearance=appearance)},
+        levels={LEVEL: SimpleNamespace(arena=arena, items_appearance=appearance)},
     )
     errors = CompilationErrorCollector(stage="test")
-    _validate_item_placements(raw, Path("pack"), None, errors)
+    validate_item_placements(raw, Path("pack"), None, errors)
     with pytest.raises(CompilationError, match="ITEM-PLACEMENT-SUBSTRATE"):
         errors.check_and_raise()
 
     random_only = _appearance(spawn_count=1, placement=SpawnPlacementConfig(mode="random"))
     raw.levels[LEVEL].items_appearance = random_only
     errors = CompilationErrorCollector(stage="test")
-    _validate_item_placements(raw, Path("pack"), None, errors)
+    validate_item_placements(raw, Path("pack"), None, errors)
     errors.check_and_raise()
+
+
+@pytest.mark.parametrize(("mode", "reachable"), [("wrap", True), ("clamp", False)])
+def test_continuous_item_pickup_at_seam_is_world_local(mode, reachable):
+    space = ContinuousSubstrate(
+        dimensions=2, bounds=[(-5, 5), (0, 8)], boundary=mode, movement_delta=0.25, interaction_radius=0.5, distance_metric="euclidean"
+    )
+    manager = _manager(substrate=space)
+    handler, inventory = _handler(manager)
+    item = manager.spawn_item(0, "gem", (-4.75, 1.0), current_tick=0)
+    assert item is not None
+    position = torch.tensor([4.75, 1.0])
+    meters = torch.zeros((2, 0))
+    assert not handler.handle_get_action(1, position, current_tick=0, meters=meters)
+    assert handler.handle_get_action(0, position, current_tick=0, meters=meters) == reachable
+    assert inventory.get_item(0, 0) == (item.instance_id if reachable else None)

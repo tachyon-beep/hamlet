@@ -12,7 +12,6 @@ def test_action_config_basic():
         name="UP",
         type="movement",
         delta=[0, -1],
-        teleport_to=None,
         costs={"energy": 0.005},
         effects={},
         enabled=True,
@@ -37,7 +36,6 @@ def test_action_config_disabled():
         name="REST",
         type="passive",
         delta=None,
-        teleport_to=None,
         costs={"energy": -0.002},
         effects={},
         enabled=False,  # Disabled in L0, enabled in L1
@@ -57,7 +55,6 @@ def test_action_config_default_enabled():
         name="UP",
         type="movement",
         delta=[0, -1],
-        teleport_to=None,
         costs={},
         effects={},
         enabled=True,
@@ -70,15 +67,14 @@ def test_action_config_default_enabled():
     assert action.enabled is True
 
 
-def test_movement_action_requires_delta_or_teleport():
-    """Movement action must have delta or teleport_to."""
+def test_movement_action_requires_delta():
+    """Movement action must have delta."""
     # Valid: has delta
     ActionConfig(
         id=0,
         name="UP",
         type="movement",
         delta=[0, -1],
-        teleport_to=None,
         costs={},
         effects={},
         enabled=True,
@@ -88,30 +84,13 @@ def test_movement_action_requires_delta_or_teleport():
         source_affordance=None,
     )
 
-    # Valid: has teleport_to
-    ActionConfig(
-        id=1,
-        name="TELEPORT",
-        type="movement",
-        delta=None,
-        teleport_to=[0, 0],
-        costs={},
-        effects={},
-        enabled=True,
-        description="Teleport",
-        icon=None,
-        source="custom",
-        source_affordance=None,
-    )
-
-    # Invalid: has neither
-    with pytest.raises(ValueError, match="must define delta or teleport_to"):
+    # Invalid: missing delta
+    with pytest.raises(ValueError, match="must define delta"):
         ActionConfig(
             id=2,
             name="INVALID",
             type="movement",
             delta=None,
-            teleport_to=None,
             costs={},
             effects={},
             enabled=True,
@@ -130,7 +109,6 @@ def test_non_movement_cannot_have_delta():
             name="INTERACT",
             type="interaction",
             delta=[0, 0],
-            teleport_to=None,
             costs={},
             effects={},
             enabled=True,
@@ -148,7 +126,6 @@ def test_negative_costs_allowed():
         name="REST",
         type="passive",
         delta=None,
-        teleport_to=None,
         costs={"energy": -0.002, "mood": -0.01},  # Restores meters
         effects={},
         enabled=True,

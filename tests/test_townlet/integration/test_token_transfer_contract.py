@@ -22,9 +22,11 @@ from pathlib import Path
 import pytest
 import torch
 
+from tests.test_townlet._fixtures.brain_configs import flat_brain
+from tests.test_townlet._fixtures.declaration_docs import yaml_document
 from townlet.agent.network_factory import NetworkFactory
-from townlet.agent.networks import TokenSetQNetwork
-from townlet.config.brain_config import load_brain_config
+from townlet.agent.networks import QNetwork
+from townlet.config.brain_config import BrainConfig
 from townlet.training.checkpoint_utils import (
     assert_checkpoint_layout_hash,
     assert_checkpoint_token_type_schema_hash,
@@ -49,13 +51,14 @@ def _level(universe):
     return universe.get_level(universe.metadata.primary_level)
 
 
-def build_net(pack: str, universes) -> TokenSetQNetwork:
-    brain = load_brain_config(PACKS[pack])
-    assert brain.architecture.type == "token_set", f"fixture pack {pack} must drive token_set"
-    assert brain.architecture.token_set is not None
+def build_net(pack: str, universes) -> QNetwork:
+    brain = BrainConfig.model_validate(yaml_document(PACKS[pack] / "brain.yaml")["brain"])
+    assert brain.encoder.type == "token_set", f"fixture pack {pack} must drive token_set"
+
     universe = universes[pack]
-    return NetworkFactory.build_token_set(
-        config=brain.architecture.token_set,
+    return NetworkFactory.build(
+        brain,
+        obs_dim=_level(universe).token_spec.total_dims,
         action_dim=universe.metadata.action_count,
         token_spec=_level(universe).token_spec,
     )
@@ -150,30 +153,35 @@ class TestTransferContract:
         """The flat view is a supported second, universe-bound ABI (spec §4): the same
         serialization reads as a flat vector for the vector networks, guarded by the
         layout-hash gate (tested above/in the unit gates), not by the type schema."""
-        from townlet.config.brain_config import DuelingConfig, DuelingStreamConfig, FeedforwardConfig
 
         universe = universes["a"]
         flat_dim = _level(universe).token_spec.total_dims
         obs = make_obs(universe, batch_size=3, seed=9)
 
-        feedforward = NetworkFactory.build_feedforward(
-            config=FeedforwardConfig(hidden_layers=[32, 16], activation="relu", dropout=0.0, layer_norm=True),
+        feedforward = NetworkFactory.build(
+            flat_brain(hidden=[32, 16], activation="relu", dropout=0.0, layer_norm=True),
             obs_dim=flat_dim,
             action_dim=universe.metadata.action_count,
+            token_spec=None,
         )
         assert feedforward(obs).shape == (3, universe.metadata.action_count)
 
-        dueling = NetworkFactory.build_dueling(
-            config=DuelingConfig(
-                shared_layers=[32],
-                value_stream=DuelingStreamConfig(hidden_layers=[16], activation="relu"),
-                advantage_stream=DuelingStreamConfig(hidden_layers=[16], activation="relu"),
+        dueling = NetworkFactory.build(
+            flat_brain(
+                hidden=[32],
                 activation="relu",
                 dropout=0.0,
                 layer_norm=True,
+                head={
+                    "type": "dueling_q",
+                    "value_stream": {"hidden": [16], "activation": "relu"},
+                    "advantage_stream": {"hidden": [16], "activation": "relu"},
+                    "layer_norm": True,
+                },
             ),
             obs_dim=flat_dim,
             action_dim=universe.metadata.action_count,
+            token_spec=None,
         )
         q_values = dueling(obs)
         assert q_values.shape == (3, universe.metadata.action_count)

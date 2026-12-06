@@ -22,9 +22,12 @@ import pytest
 import torch
 import yaml
 
-from townlet.agent.networks import RecurrentTokenQNetwork
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
+from townlet.training import dqn_learner
 from townlet.training.replay_buffer import ReplayBuffer
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 
@@ -32,38 +35,24 @@ PACK = Path("configs") / "test" / "model_config"
 LEVEL = "L0_test"
 
 RECURRENT_BRAIN = """
-version: "1.0"
-description: "Recurrent brain (LSTM) for bootstrap pinning test"
-architecture:
-  type: recurrent
-  recurrent:
+brain:
+  description: "Recurrent brain (LSTM) for bootstrap pinning test"
+  encoder:
+    type: token_set
+    row_encoder:
+      mode: linear
     token_embed_dim: 32
     aggregator:
       type: mean
-    lstm:
-      hidden_size: 64
-      num_layers: 1
-      dropout: 0.0
-    q_head_hidden_dim: 64
-optimizer:
-  type: adam
-  learning_rate: 0.0003
-  adam_beta1: 0.9
-  adam_beta2: 0.999
-  adam_eps: 1.0e-8
-  weight_decay: 0.0
-  schedule:
-    type: constant
-loss:
-  type: huber
-  huber_delta: 1.0
-q_learning:
-  gamma: {gamma}
-  use_double_dqn: {double}
-  target_update_frequency: 100000
-replay:
-  capacity: 5000
-  prioritized: false
+  memory:
+    type: lstm
+    hidden_size: 64
+    num_layers: 1
+    dropout: 0.0
+  head:
+    type: q
+    hidden:
+    - 64
 """
 
 
@@ -83,7 +72,7 @@ def _make_pack(
     shutil.rmtree(dest / ".compiled", ignore_errors=True)
 
     if recurrent:
-        (dest / "brain.yaml").write_text(RECURRENT_BRAIN.format(gamma=gamma, double=str(double).lower()))
+        (dest / "brain.yaml").write_text(RECURRENT_BRAIN)
 
     level = dest / "levels" / LEVEL
 
@@ -92,22 +81,18 @@ def _make_pack(
     curriculum["curriculum"]["vision_range"] = 0.5
     (level / "curriculum.yaml").write_text(yaml.safe_dump(curriculum, sort_keys=False))
 
-    training = yaml.safe_load((level / "training.yaml").read_text())
-    block = training["training"]
-    # apply_training_overrides() lets the level file win over brain.yaml: set both.
-    block["q_learning"]["gamma"] = gamma
-    block["q_learning"]["use_double_dqn"] = double
-    block["q_learning"]["target_update_frequency"] = 100000
-    block["population"]["size"] = 4
-    block["replay_buffer"]["batch_size"] = 8
-    block["replay_buffer"]["min_size"] = 8
-    loop = block["training_loop"]
-    loop["sequence_length"] = seq_len
-    loop["max_steps_per_episode"] = 30
-    loop["train_frequency"] = 4
-    loop["max_episodes"] = 12
-    loop["checkpointing"]["interval"] = 1_000_000
-    (level / "training.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
+    if recurrent:
+        author_recurrent_pack(dest, length=seq_len, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
+    documents = read_level_documents(level)
+    learner = documents["learner"]
+    learner["algorithm"].update(gamma=gamma, double=double, target_sync_updates=100000)
+    learner["loss"] = {"type": "huber", "huber_delta": 1.0}
+    learner["replay"].update(batch_size=8, min_size=8)
+    learner["update"]["train_frequency"] = 4
+    documents["run"]["identity"].update(worlds=4, episodes=12)
+    documents["run"]["envelope"]["checkpoint_interval"] = 1_000_000
+    documents["curriculum"]["episode"]["time_limit"] = 30
+    write_level_documents(level, documents)
     return dest
 
 
@@ -134,6 +119,7 @@ def _closed_form_boundary_target(
     `boundary_hidden` selects WHICH hidden state conditions the successor forward:
       - "threaded": the hidden state after unrolling the window - the only choice
         consistent with the interior arm, which evaluates Q(o_{t+1} | h_t).
+      - "crossed": online/target hidden trajectories exchanged (negative control).
       - "zero": a fresh zero hidden state - the plausible-but-wrong implementation.
         Used only as a negative control to prove the "threaded" assertion has teeth.
 
@@ -143,26 +129,38 @@ def _closed_form_boundary_target(
     """
     online = population.q_network
     target_net = population.target_network
-    batch_size = batch["observations"].shape[0]
-    boundary_next_obs = batch["next_observations"][:, -1, :]
-    with torch.no_grad():
-        _, target_hidden = _unroll(target_net, batch["observations"], population.device)
-        if boundary_hidden == "zero":
-            target_hidden = target_net.initial_hidden(batch_size, population.device)
-        q_target_sequence, _ = target_net(boundary_next_obs.unsqueeze(1), target_hidden)
-        q_target_next = q_target_sequence[:, 0, :]
-
-        if population.use_double_dqn:
-            _, online_hidden = _unroll(online, batch["observations"], population.device)
+    expected = []
+    for row, length in enumerate(batch["lengths"].tolist()):
+        observations = batch["observations"][row : row + 1, :length]
+        successor = batch["next_observations"][row : row + 1, length - 1 : length]
+        with torch.no_grad():
+            _, target_hidden = _unroll(target_net, observations, population.device)
+            _, online_hidden = _unroll(online, observations, population.device)
             if boundary_hidden == "zero":
-                online_hidden = online.initial_hidden(batch_size, population.device)
-            q_online_sequence, _ = online(boundary_next_obs.unsqueeze(1), online_hidden)
-            q_online_next = q_online_sequence[:, 0, :]
-            actions = q_online_next.argmax(1)
-            q_next = q_target_next.gather(1, actions.unsqueeze(1)).squeeze(1)
-        else:
-            q_next = q_target_next.max(1)[0]
-    return batch["rewards"][:, -1] + gamma * q_next * (~batch["dones"][:, -1]).float()
+                target_hidden = target_net.initial_hidden(1, population.device)
+                online_hidden = online.initial_hidden(1, population.device)
+            elif boundary_hidden == "crossed":
+                target_hidden, online_hidden = online_hidden, target_hidden
+            target_values, _ = target_net(successor, target_hidden)
+            legal = batch["next_action_masks"][row, length - 1]
+            reward = batch["rewards"][row, length - 1]
+            if bool(batch["dones"][row, length - 1]) or gamma == 0.0:
+                expected.append(reward)
+                continue
+            assert bool(legal.any()), "nonterminal successor has no captured legal action"
+            if population.learner_config.algorithm.double:
+                online_values, _ = online(successor, online_hidden)
+                action = online_values[0, 0].masked_fill(~legal, -torch.inf).argmax()
+                value = target_values[0, 0, action]
+            else:
+                value = target_values[0, 0].masked_fill(~legal, -torch.inf).max()
+            expected.append(reward + gamma * value)
+    return torch.stack(expected)
+
+
+def _boundary(batch, values):
+    rows = torch.arange(len(batch["lengths"]), device=values.device)
+    return values[rows, batch["lengths"] - 1]
 
 
 def _run(pack: Path, out: Path, monkeypatch: pytest.MonkeyPatch, *, episodes: int = 12, gammas: tuple[float, ...] = ()):
@@ -174,29 +172,43 @@ def _run(pack: Path, out: Path, monkeypatch: pytest.MonkeyPatch, *, episodes: in
     The closed forms are evaluated *at the moment of the update*: computing them
     afterwards would use post-training weights and prove nothing.
     """
-    import townlet.population.vectorized as vec_mod
 
     captured: dict[str, object] = {}
     batches: list[dict[str, torch.Tensor]] = []
     targets: list[torch.Tensor] = []
     expectations: list[dict[object, torch.Tensor]] = []
 
-    original_init = VectorizedPopulation.__init__
+    original_init = VectorizedPopulation._initialize
 
     def init_spy(self, *args, **kwargs):
         original_init(self, *args, **kwargs)
         captured["population"] = self
+        captured["optimizer_steps"] = 0
+        captured["initial_parameters"] = [parameter.detach().clone() for parameter in self.q_network.parameters()]
+        original_step = self.optimizer.step
 
-    monkeypatch.setattr(VectorizedPopulation, "__init__", init_spy)
+        def optimizer_step(*step_args, **step_kwargs):
+            result = original_step(*step_args, **step_kwargs)
+            captured["optimizer_steps"] += 1
+            return result
 
-    original_sample = SequentialReplayBuffer.sample_sequences
+        monkeypatch.setattr(self.optimizer, "step", optimizer_step)
 
-    def sample_spy(self, batch_size, seq_len):
-        batch = original_sample(self, batch_size, seq_len)
-        batches.append({key: value.detach().clone() for key, value in batch.items()})
+    monkeypatch.setattr(VectorizedPopulation, "_initialize", init_spy)
+
+    original_sample = SequentialReplayBuffer.sample_batch
+
+    def sample_spy(self, request, *, lineage):
+        batch = original_sample(self, request, lineage=lineage)
+        batches.append(
+            {
+                key: getattr(batch, key).detach().clone()
+                for key in ("observations", "actions", "rewards", "dones", "next_observations", "next_action_masks", "lengths", "loss_mask")
+            }
+        )
         return batch
 
-    monkeypatch.setattr(SequentialReplayBuffer, "sample_sequences", sample_spy)
+    monkeypatch.setattr(SequentialReplayBuffer, "sample_batch", sample_spy)
 
     class LossSpy:
         """Record-only proxy: forwards every call to torch.nn.functional untouched."""
@@ -210,8 +222,10 @@ def _run(pack: Path, out: Path, monkeypatch: pytest.MonkeyPatch, *, episodes: in
                 return func
 
             def wrapped(pred, target, *args, **kwargs):
-                if pred.dim() == 2:
-                    targets.append(target.detach().clone())
+                if batches and len(targets) < len(batches):
+                    full_target = torch.zeros_like(batches[-1]["rewards"])
+                    full_target[batches[-1]["loss_mask"]] = target.detach()
+                    targets.append(full_target)
                     population = captured["population"]
                     batch = batches[-1]
                     if gammas and "next_observations" in batch:
@@ -219,6 +233,7 @@ def _run(pack: Path, out: Path, monkeypatch: pytest.MonkeyPatch, *, episodes: in
                             gamma: _closed_form_boundary_target(population, batch, gamma) for gamma in gammas
                         }
                         exp["zero"] = _closed_form_boundary_target(population, batch, gammas[0], boundary_hidden="zero")
+                        exp["crossed"] = _closed_form_boundary_target(population, batch, gammas[0], boundary_hidden="crossed")
                         expectations.append(exp)
                     else:
                         expectations.append({})
@@ -226,9 +241,10 @@ def _run(pack: Path, out: Path, monkeypatch: pytest.MonkeyPatch, *, episodes: in
 
             return wrapped
 
-    monkeypatch.setattr(vec_mod, "F", LossSpy(vec_mod.F))
+    monkeypatch.setattr(dqn_learner, "F", LossSpy(dqn_learner.F))
 
     runner = DemoRunner(
+        world_roster=WorldRosterDeclaration(tuple(f"recurrent-{i}" for i in range(4))),
         config_dir=pack,
         db_path=out / "demo.db",
         checkpoint_dir=out / "checkpoints",
@@ -238,22 +254,28 @@ def _run(pack: Path, out: Path, monkeypatch: pytest.MonkeyPatch, *, episodes: in
     runner.run()
 
     population = captured["population"]
+    if batches:
+        assert captured["optimizer_steps"] == len(batches) == population.training_step_counter
+        assert any(
+            not torch.equal(before, after)
+            for before, after in zip(captured["initial_parameters"], population.q_network.parameters(), strict=True)
+        ), "real optimizer updates did not change online parameters"
     return population, list(zip(batches, targets, expectations, strict=True))
 
 
-def test_recurrent_architecture_is_selected_by_brain_yaml(tmp_path, monkeypatch):
-    """architecture.type in brain.yaml must change the runtime, not just the config."""
+def test_lstm_memory_is_selected_by_brain_yaml(tmp_path, monkeypatch):
+    """memory.type in brain.yaml must change the runtime, not just the config."""
     recurrent_pack = _make_pack(tmp_path, "recurrent", recurrent=True, gamma=0.99)
     feedforward_pack = _make_pack(tmp_path, "feedforward", recurrent=False, gamma=0.99)
 
     recurrent_pop, _ = _run(recurrent_pack, tmp_path / "out-recurrent", monkeypatch, episodes=4)
     assert recurrent_pop.is_recurrent is True
-    assert isinstance(recurrent_pop.q_network, RecurrentTokenQNetwork)
+    assert recurrent_pop.q_network.lstm is not None
     assert isinstance(recurrent_pop.replay_buffer, SequentialReplayBuffer)
 
     feedforward_pop, _ = _run(feedforward_pack, tmp_path / "out-feedforward", monkeypatch, episodes=4)
     assert feedforward_pop.is_recurrent is False
-    assert not isinstance(feedforward_pop.q_network, RecurrentTokenQNetwork)
+    assert feedforward_pop.q_network.lstm is None
     assert isinstance(feedforward_pop.replay_buffer, ReplayBuffer)
 
 
@@ -277,16 +299,16 @@ def test_subsequence_boundary_bootstraps_with_gamma_from_yaml(tmp_path, monkeypa
     population, updates = _run(pack, tmp_path / "out", monkeypatch, gammas=(gamma, other_gamma))
 
     assert updates, "no recurrent training update happened - test would pass vacuously"
-    assert population.gamma == pytest.approx(gamma), "gamma did not reach the runtime"
-    assert population.use_double_dqn is double, "use_double_dqn did not reach the runtime"
+    assert population.learner_config.algorithm.gamma == pytest.approx(gamma), "gamma did not reach the runtime"
+    assert population.learner_config.algorithm.double is double, "use_double_dqn did not reach the runtime"
 
     non_terminal = 0
     collapsed = 0
     for batch, q_target, _ in updates:
-        # mask[:, -1] excludes rows whose boundary is post-terminal garbage.
-        alive = (~batch["dones"][:, -1]) & batch["mask"][:, -1]
+        # Only each row's final real objective coordinate is a window boundary.
+        alive = (~_boundary(batch, batch["dones"])) & _boundary(batch, batch["loss_mask"])
         non_terminal += int(alive.sum())
-        collapsed += int((torch.eq(q_target[:, -1], batch["rewards"][:, -1]) & alive).sum())
+        collapsed += int((torch.eq(_boundary(batch, q_target), _boundary(batch, batch["rewards"])) & alive).sum())
 
     assert non_terminal > 0, "every sampled window ended on a real terminal - inconclusive"
     assert collapsed == 0, (
@@ -297,16 +319,19 @@ def test_subsequence_boundary_bootstraps_with_gamma_from_yaml(tmp_path, monkeypa
     max_deviation = 0.0
     min_other_gap = float("inf")
     min_zero_gap = float("inf")
+    max_cross_gap = 0.0
     for batch, q_target, expectations in updates:
         assert "next_observations" in batch, "sampled sequences must carry the successor observation"
-        alive = (~batch["dones"][:, -1]) & batch["mask"][:, -1]
-        boundary = q_target[:, -1]
+        alive = (~_boundary(batch, batch["dones"])) & _boundary(batch, batch["loss_mask"])
+        boundary = _boundary(batch, q_target)
         expected = expectations[gamma]
         wrong_gamma = expectations[other_gamma]
         wrong_hidden = expectations["zero"]
+        wrong_cross = expectations["crossed"]
         max_deviation = max(max_deviation, float((boundary - expected).abs().max()))
         if bool(alive.any()):
             min_other_gap = min(min_other_gap, float((expected[alive] - wrong_gamma[alive]).abs().max()))
+            max_cross_gap = max(max_cross_gap, float((expected[alive] - wrong_cross[alive]).abs().max()))
             min_zero_gap = min(min_zero_gap, float((expected[alive] - wrong_hidden[alive]).abs().max()))
 
     # Pins WHICH successor and WHICH hidden state the bootstrap uses, not merely that
@@ -316,4 +341,5 @@ def test_subsequence_boundary_bootstraps_with_gamma_from_yaml(tmp_path, monkeypa
     assert min_zero_gap > 1e-6, (
         "threaded-hidden and zero-hidden closed forms are indistinguishable - the " "hidden-state half of the assertion is vacuous"
     )
+    assert max_cross_gap > 1e-6, "own-hidden and crossed-hidden targets are indistinguishable"
     print(f"[measured] max_deviation={max_deviation:.3e} min_other_gap={min_other_gap:.3e} min_zero_gap={min_zero_gap:.3e}")

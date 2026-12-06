@@ -12,23 +12,28 @@ A short description, and what you expected instead.
 
 ## How to reproduce
 
-The smallest config pack and the exact command that show the problem, for example:
+- Config pack directory (for example `configs/default_curriculum`):
+- Level (for example `L1_full_observability`):
+- Exact command:
 
 ```bash
 uv run python -m townlet.universe validate configs/<pack> --primary-level <level>
 ```
 
-Attach or paste the pack if it is not one of the shipped ones.
+If the pack is not one of the shipped ones, attach it or paste the smallest version that still
+shows the problem.
 
 ## Output
 
+The full output, including the complete traceback.
+
 ```text
-Full error message or traceback
 ```
 
 ## Environment
 
-- Commit: (`git rev-parse --short HEAD`)
+- Commit (`git rev-parse --short HEAD`):
 - OS:
-- Python:
-- PyTorch and CUDA (or "CPU only"):
+- Python version:
+- GPU or CPU (GPU model and CUDA version, or "CPU only"):
+- PyTorch version:

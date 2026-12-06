@@ -9,6 +9,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -59,7 +60,7 @@ def _write_transition_rule(config_dir: Path, *, variable_id: str = "reputation",
             }
         ],
     }
-    (config_dir / "transition_rules.yaml").write_text(yaml.safe_dump(payload, sort_keys=False))
+    (config_dir / "transition_rules.yaml").write_text(yaml.safe_dump({"transition_rules": payload}, sort_keys=False))
 
 
 def test_transition_rules_are_config_driven_runtime_transitions(tmp_path: Path) -> None:
@@ -78,16 +79,16 @@ def test_transition_rules_are_config_driven_runtime_transitions(tmp_path: Path) 
     assert len(baseline_level.transition_schedule.transition_rule_program.rules) == 0
     assert len(social_level.transition_schedule.transition_rule_program.rules) == 1
 
-    baseline_env = baseline.create_environment(num_agents=3, level_name=LEVEL_NAME, device="cpu")
-    social_env = social.create_environment(num_agents=3, level_name=LEVEL_NAME, device="cpu")
+    worlds = ("north", "central", "south")
+    baseline_env, base_step = start_named_action_episode(baseline, level=LEVEL_NAME, worlds=worlds)
+    social_env, social_step = start_named_action_episode(social, level=LEVEL_NAME, worlds=worlds)
 
     assert baseline_env.__class__ is social_env.__class__
     assert torch.allclose(baseline_env.vfs_registry.get("reputation", reader="engine"), torch.full((3,), 0.5))
     assert torch.allclose(social_env.vfs_registry.get("reputation", reader="engine"), torch.full((3,), 0.5))
 
-    actions = torch.zeros(3, dtype=torch.long)
-    baseline_env.step(actions)
-    social_env.step(actions)
+    base_step("WAIT")
+    social_step("WAIT")
 
     assert torch.allclose(baseline_env.vfs_registry.get("reputation", reader="engine"), torch.full((3,), 0.5))
     assert torch.allclose(social_env.vfs_registry.get("reputation", reader="engine"), torch.full((3,), 0.6))
@@ -117,7 +118,7 @@ def test_transition_rules_typo_key_fails_at_load_not_silently(tmp_path: Path) ->
             }
         ],
     }
-    (config_dir / "transition_rules.yaml").write_text(yaml.safe_dump(payload, sort_keys=False))
+    (config_dir / "transition_rules.yaml").write_text(yaml.safe_dump({"transition_rules": payload}, sort_keys=False))
 
     with pytest.raises(Exception, match="condtion"):
         UniverseCompiler().compile(config_dir, primary_level=LEVEL_NAME, use_cache=False)

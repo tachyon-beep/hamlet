@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
-from townlet.demo.database import DemoDatabase
+from townlet.demo.database import DEMO_SCHEMA_VERSION, DemoDatabase, inspect_existing_demo_schema
 
 
 def family_bytes(path: Path) -> dict[str, bytes | None]:
@@ -17,11 +17,40 @@ def family_bytes(path: Path) -> dict[str, bytes | None]:
     }
 
 
+def test_all_sqlite_writers_use_wal_and_normal_sync(tmp_path: Path) -> None:
+    path = tmp_path / "metrics.db"
+
+    def check_writer(connection: sqlite3.Connection) -> None:
+        assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert connection.execute("PRAGMA synchronous").fetchone()[0] == 1  # NORMAL
+
+    for reopening in (False, True):
+        db = DemoDatabase(path)
+        try:
+            assert (db._index_conn is not None) == reopening
+            assert db._episode_conn is not None and db._status_conn is not None
+            publisher = db._status_conn
+            for writer in (db.conn, db._episode_conn, db._ensure_recording_index()):
+                check_writer(writer)
+            write_system_state = db._write_system_state
+
+            def checked_write(connection: sqlite3.Connection, key: str, value: str) -> None:
+                assert connection is publisher
+                check_writer(connection)
+                write_system_state(connection, key, value)
+
+            with patch.object(db, "_write_system_state", side_effect=checked_write) as write:
+                db.close_training(status="completed")
+                write.assert_called_once()
+        finally:
+            db.close()
+
+
 def test_fresh_schema_stamps_accounting_columns_and_roundtrips_truthful_units(tmp_path: Path) -> None:
     path = tmp_path / "fresh.db"
     db = DemoDatabase(path)
     try:
-        assert db.conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert db.conn.execute("PRAGMA user_version").fetchone()[0] == DEMO_SCHEMA_VERSION
         episode_columns = {row[1]: row for row in db.conn.execute("PRAGMA table_xinfo(episodes)")}
         recording_columns = {row[1]: row for row in db.conn.execute("PRAGMA table_xinfo(episode_recordings)")}
         for name, declared in (
@@ -39,11 +68,14 @@ def test_fresh_schema_stamps_accounting_columns_and_roundtrips_truthful_units(tm
             survival_time=2,
             batch_episode_steps=5,
             live_agent_transitions=7,
+            terminal_id="test_terminal",
+            terminal_outcome="failure",
             completion_reason="authored_terminal",
             total_reward=1.0,
             extrinsic_reward=0.5,
             intrinsic_reward=0.3,
             shaping_reward=0.2,
+            composition_reward=0.0,
             intrinsic_weight=0.1,
             curriculum_stage=1,
             epsilon=0.0,
@@ -79,7 +111,7 @@ def test_refusal_preserves_original_family_before_any_original_sqlite_open(tmp_p
             )
             connection.execute("INSERT INTO episodes VALUES (7, 1.0, 'retained', 1.0, 1.0, 0.0, 0.0, 1, 0.0, 'schema')")
             if control == "malformed_current":
-                connection.execute("PRAGMA user_version=1")
+                connection.execute(f"PRAGMA user_version={DEMO_SCHEMA_VERSION}")
         connection.close()
         if control.startswith("orphan_"):
             Path(str(path) + "-" + control.removeprefix("orphan_")).write_bytes(b"")
@@ -94,7 +126,7 @@ def test_refusal_preserves_original_family_before_any_original_sqlite_open(tmp_p
 
     with patch("sqlite3.connect", side_effect=observe_connect):
         with pytest.raises(ValueError):
-            DemoDatabase(path)
+            inspect_existing_demo_schema(path, _EXPECTED_COLUMNS, exclusive_custody=True)
     assert original_opens == []
     assert family_bytes(path) == before
 
@@ -108,10 +140,13 @@ _SUPPORTED_COLUMNS = {
         ("batch_episode_steps", "INTEGER NOT NULL"),
         ("live_agent_transitions", "INTEGER NOT NULL"),
         ("completion_reason", "TEXT NOT NULL"),
+        ("terminal_id", "TEXT"),
+        ("terminal_outcome", "TEXT"),
         ("total_reward", "REAL NOT NULL"),
         ("extrinsic_reward", "REAL NOT NULL"),
         ("intrinsic_reward", "REAL NOT NULL"),
         ("shaping_reward", "REAL NOT NULL"),
+        ("composition_reward", "REAL NOT NULL"),
         ("intrinsic_weight", "REAL NOT NULL"),
         ("curriculum_stage", "INTEGER NOT NULL"),
         ("epsilon", "REAL NOT NULL"),
@@ -137,10 +172,13 @@ _SUPPORTED_COLUMNS = {
         ("timestamp", "REAL NOT NULL"),
         ("survival_steps", "INTEGER NOT NULL"),
         ("completion_reason", "TEXT NOT NULL"),
+        ("terminal_id", "TEXT"),
+        ("terminal_outcome", "TEXT"),
         ("total_reward", "REAL NOT NULL"),
         ("extrinsic_reward", "REAL NOT NULL"),
         ("intrinsic_reward", "REAL NOT NULL"),
         ("shaping_reward", "REAL NOT NULL"),
+        ("composition_reward", "REAL NOT NULL"),
         ("curriculum_stage", "INTEGER NOT NULL"),
         ("epsilon", "REAL NOT NULL"),
         ("intrinsic_weight", "REAL NOT NULL"),
@@ -186,7 +224,7 @@ def _make_closed_supported_database(path: Path, *, changed_table: str | None, de
                 elif defect == "missing_column":
                     declarations.pop()
             connection.execute(f'CREATE TABLE "{table}" ({", ".join(declarations)})')
-        connection.execute("PRAGMA user_version=1")
+        connection.execute(f"PRAGMA user_version={DEMO_SCHEMA_VERSION}")
         connection.commit()
     finally:
         connection.close()
@@ -205,7 +243,7 @@ def _assert_refusal_without_original_open(path: Path) -> None:
 
     with patch("sqlite3.connect", side_effect=observe_connect):
         with pytest.raises(ValueError):
-            DemoDatabase(path)
+            inspect_existing_demo_schema(path, _EXPECTED_COLUMNS, exclusive_custody=True)
     assert original_opens == []
     assert family_bytes(path) == before
 
@@ -270,7 +308,7 @@ def test_detected_external_change_refuses_real_open_and_preserves_injected_state
         elif not injected:
             if injection == "main":
                 data = bytearray(path.read_bytes())
-                data[60:64] = (2).to_bytes(4, "big")
+                data[60:64] = (DEMO_SCHEMA_VERSION + 1).to_bytes(4, "big")
                 path.write_bytes(data)
             else:
                 Path(str(path) + "-wal").write_bytes(b"external writer")
@@ -279,7 +317,7 @@ def test_detected_external_change_refuses_real_open_and_preserves_injected_state
 
     with patch("sqlite3.connect", side_effect=inject_at_private_validation):
         with pytest.raises(ValueError, match="changed"):
-            DemoDatabase(path)
+            inspect_existing_demo_schema(path, _EXPECTED_COLUMNS, exclusive_custody=True)
     assert injected, "Control must reach private validation and actually inject a source change"
     assert original_opens == []
     assert family_bytes(path) == injected[0]
@@ -303,7 +341,7 @@ def test_nonempty_unsupported_artifacts_never_become_fresh_databases(tmp_path: P
         path.write_bytes(data)
     elif control == "wrong_version":
         data = bytearray(path.read_bytes())
-        data[60:64] = (2).to_bytes(4, "big")
+        data[60:64] = (DEMO_SCHEMA_VERSION + 1).to_bytes(4, "big")
         path.write_bytes(data)
     else:
         connection = sqlite3.connect(path)
@@ -313,13 +351,15 @@ def test_nonempty_unsupported_artifacts_never_become_fresh_databases(tmp_path: P
         finally:
             connection.close()
     _assert_refusal_without_original_open(path)
+    with pytest.raises(ValueError):
+        DemoDatabase(path)
 
 
 def test_closed_companion_free_current_wal_file_reopens(tmp_path: Path) -> None:
     path = tmp_path / "current.db"
     _make_closed_supported_database(path, changed_table=None, defect=None)
     with DemoDatabase(path) as db:
-        assert db.conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert db.conn.execute("PRAGMA user_version").fetchone()[0] == DEMO_SCHEMA_VERSION
         assert db.conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
         db.set_system_state("reopened", "current companion-free file")
     assert family_bytes(path)["-wal"] is None
@@ -331,4 +371,31 @@ def test_zero_byte_companion_free_file_is_fresh(tmp_path: Path) -> None:
     path = tmp_path / "empty.db"
     path.touch()
     with DemoDatabase(path) as db:
-        assert db.conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert db.conn.execute("PRAGMA user_version").fetchone()[0] == DEMO_SCHEMA_VERSION
+
+
+def test_episode_database_refuses_a_wrong_residual_at_cancellation_scale(tmp_path: Path) -> None:
+    data = dict(
+        episode_id=0,
+        timestamp=1.0,
+        survival_time=1,
+        batch_episode_steps=1,
+        live_agent_transitions=1,
+        completion_reason="cap",
+        terminal_id=None,
+        terminal_outcome=None,
+        total_reward=0.0,
+        extrinsic_reward=float(2**60),
+        intrinsic_reward=1.0,
+        shaping_reward=float(-(2**60)),
+        intrinsic_weight=1.0,
+        curriculum_stage=1,
+        epsilon=0.0,
+        observation_schema_hash="schema",
+    )
+    with DemoDatabase(tmp_path / "episodes.db") as db:
+        with pytest.raises(ValueError, match="composition"):
+            db.insert_episode(composition_reward=0.0, **data)
+        assert not db.get_latest_episodes()
+        db.insert_episode(composition_reward=-1.0, **data)
+        assert db.get_latest_episodes()[0]["composition_reward"] == -1.0

@@ -1,11 +1,24 @@
 """Test recording system handles substrate positions."""
 
+import queue
 import tempfile
 from pathlib import Path
 
 import torch
 
+from tests.test_townlet.utils.recording_config import recording_config
 from townlet.recording.recorder import EpisodeRecorder
+
+
+def _stop_writer_for_queue_inspection(recorder):
+    """Give the test sole ownership of queue entries before capture begins."""
+    recorder.writer.stop()
+    recorder.writer_thread.join(timeout=1.0)
+    assert not recorder.writer_thread.is_alive()
+    assert recorder.writer.running is False
+    assert recorder.queue.unfinished_tasks == 0
+    # Capture into a private queue after the real consumer has closed its own.
+    recorder.queue = queue.Queue(maxsize=recorder.queue.maxsize)
 
 
 def test_recording_handles_2d_positions():
@@ -13,7 +26,7 @@ def test_recording_handles_2d_positions():
     from townlet.recording.data_structures import RecordedStep
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        config = {"max_queue_size": 100}
+        config = recording_config(max_queue_size=100)
 
         recorder = EpisodeRecorder(
             config=config,
@@ -21,6 +34,7 @@ def test_recording_handles_2d_positions():
             database=None,
             curriculum=None,
         )
+        _stop_writer_for_queue_inspection(recorder)
 
         # Record step with 2D position
         positions = torch.tensor([3, 4], dtype=torch.long)  # [2] for single agent
@@ -38,13 +52,21 @@ def test_recording_handles_2d_positions():
             q_values=None,
             extrinsic_reward=1.0,
             shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         # Verify position was converted to tuple correctly
         assert recorder.queue.qsize() == 1
-        item = recorder.queue.get_nowait()
+        capture = recorder.queue.get_nowait()
+        recorder.queue.task_done()
+        assert capture.sequence == 0
+        assert capture.ticket is None
+        item = capture.frame
         assert isinstance(item, RecordedStep)
         assert item.position == (3, 4)  # 2D tuple
+        assert item.meters == tuple(meters.tolist())
+        assert recorder.shutdown() == ()
+        assert recorder.queue.unfinished_tasks == 0
 
 
 def test_recording_affordance_layout_variable_dims():
@@ -79,7 +101,7 @@ def test_recording_handles_aspatial_positions():
     from townlet.recording.data_structures import RecordedStep
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        config = {"max_queue_size": 100}
+        config = recording_config(max_queue_size=100)
 
         recorder = EpisodeRecorder(
             config=config,
@@ -87,6 +109,7 @@ def test_recording_handles_aspatial_positions():
             database=None,
             curriculum=None,
         )
+        _stop_writer_for_queue_inspection(recorder)
 
         # Record step with aspatial position (empty tuple)
         positions = torch.tensor([], dtype=torch.long)  # Empty position
@@ -104,10 +127,18 @@ def test_recording_handles_aspatial_positions():
             q_values=None,
             extrinsic_reward=1.0,
             shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         # Verify position was converted to empty tuple correctly
         assert recorder.queue.qsize() == 1
-        item = recorder.queue.get_nowait()
+        capture = recorder.queue.get_nowait()
+        recorder.queue.task_done()
+        assert capture.sequence == 0
+        assert capture.ticket is None
+        item = capture.frame
         assert isinstance(item, RecordedStep)
         assert item.position == ()  # Empty tuple for aspatial
+        assert item.meters == tuple(meters.tolist())
+        assert recorder.shutdown() == ()
+        assert recorder.queue.unfinished_tasks == 0

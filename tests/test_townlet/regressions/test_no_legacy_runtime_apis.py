@@ -4,19 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 import torch
+from pydantic import ValidationError
 
-from townlet.config.actions_config import (
-    ActionLabelsConfig,
-    ActionsConfig,
-    ActionsConfigRoot,
-    SubstrateActionsConfig,
-)
-from townlet.config.stratum_config import AspatialConfig, SubstrateConfig
-from townlet.curriculum.adversarial import AdversarialCurriculum
+from townlet.config.actions_config import ActionsConfig
 from townlet.curriculum.static import StaticCurriculum
 from townlet.environment import action_builder, action_config
 from townlet.environment.dac_engine import DACEngine
-from townlet.environment.substrate_action_validator import SubstrateActionValidator
 from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.symbol_table import UniverseSymbolTable
 from townlet.universe.validation.references import validate_dac_references
@@ -28,19 +21,18 @@ def test_legacy_global_actions_apis_are_deleted() -> None:
     assert not hasattr(action_config, "load_global_actions_config")
 
 
-def test_substrate_validator_accepts_only_canonical_actions_wrapper() -> None:
-    substrate = SubstrateConfig(type="aspatial", aspatial=AspatialConfig())
-    root = ActionsConfigRoot(
-        version="2.1",
-        substrate_actions=SubstrateActionsConfig(inherit=True),
-        custom_actions=[],
-        labels=ActionLabelsConfig(preset="gaming"),
-    )
-    actions = ActionsConfig(actions=root)
-
-    SubstrateActionValidator(substrate, actions)
-    with pytest.raises(TypeError, match="ActionsConfig"):
-        SubstrateActionValidator(substrate, root)  # type: ignore[arg-type]
+def test_actions_refuse_removed_substrate_inheritance_switch() -> None:
+    with pytest.raises(ValidationError, match="substrate_actions"):
+        ActionsConfig.model_validate(
+            {
+                "actions": {
+                    "version": "1.0",
+                    "substrate_actions": {"inherit": False},
+                    "custom_actions": [],
+                    "labels": {"preset": "gaming"},
+                }
+            }
+        )
 
 
 def _uninitialized_dac_engine() -> DACEngine:
@@ -68,16 +60,19 @@ def test_dac_shaping_refuses_removed_reward_field_aliases(legacy_bonus: SimpleNa
 def test_dac_reference_validation_refuses_removed_target_alias() -> None:
     config = SimpleNamespace(
         modifiers={},
-        extrinsic=SimpleNamespace(bars=[], bar_bonuses=[], variable_bonuses=[]),
+        extrinsic=SimpleNamespace(type="constant_base_with_shaped_bonus", bars=[], bar_bonuses=[], variable_bonuses=[]),
         shaping=[SimpleNamespace(type="approach_reward", target="MISSING")],
     )
 
-    with pytest.raises(AttributeError):
+    with pytest.raises(AttributeError, match="target_affordance"):
         validate_dac_references(  # type: ignore[arg-type]
             config,
             UniverseSymbolTable(),
             CompilationErrorCollector(),
             drive_location="drive.yaml",
+            deployed_affordances=frozenset(),
+            day_length=None,
+            aspatial=False,
         )
 
 
@@ -93,8 +88,7 @@ def test_dead_error_collector_alias_is_deleted() -> None:
     assert not hasattr(CompilationErrorCollector, "add_error")
 
 
-@pytest.mark.parametrize("curriculum_type", [StaticCurriculum, AdversarialCurriculum])
-def test_curriculum_exposes_only_canonical_checkpoint_api(curriculum_type: type[object]) -> None:
-    assert not hasattr(curriculum_type, "state_dict")
-    assert not hasattr(curriculum_type, "load_state_dict")
-    assert not hasattr(curriculum_type, "load_checkpoint_state")
+def test_curriculum_exposes_only_canonical_checkpoint_api() -> None:
+    assert not hasattr(StaticCurriculum, "state_dict")
+    assert not hasattr(StaticCurriculum, "load_state_dict")
+    assert not hasattr(StaticCurriculum, "load_checkpoint_state")

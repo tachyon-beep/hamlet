@@ -1,0 +1,13 @@
+arena:
+  blocked: []
+  axes: [{size: 8, boundary: clamp}, {size: 8, boundary: clamp}]
+  zones: {}
+  placement:
+    resample: every_episode
+    affordances:
+      Bed: {type: fixed, at: [1, 1]}
+      Hospital: {type: fixed, at: [2, 2]}
+      Job: {type: fixed, at: [3, 3]}
+      Bar: {type: fixed, at: [4, 4]}
+      Park: {type: fixed, at: [5, 5]}
+  spawn: {type: random, zone: null, avoid_affordances: false}

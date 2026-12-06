@@ -7,172 +7,67 @@ Task 1.6: Top-level DAC config tests.
 """
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
-# Note: Import will fail until we create drive_as_code.py
-# This is expected TDD behavior - tests first, implementation second
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from townlet.config.drive_as_code import (
+    AdaptiveAnnealingConfig,
     ApproachRewardConfig,
     BarBonusConfig,
+    ClipConfig,
     CompletionBonusConfig,
     CompositionConfig,
+    ConstantBaseExtrinsicConfig,
+    DiversityBonusConfig,
     DriveAsCodeConfig,
     ExtrinsicStrategyConfig,
     IntrinsicStrategyConfig,
     ModifierConfig,
+    MultiplicativeExtrinsicConfig,
     RangeConfig,
+    RndProviderConfig,
+    StreakBonusConfig,
+    TimeRange,
     VFSVariableBonusConfig,
 )
 
 
-class TestIntrinsicStrategyConfigDTO:
-    """Test IntrinsicStrategyConfig validation and structure."""
+@pytest.mark.parametrize(
+    ("model", "values"),
+    [
+        (RndProviderConfig, {"feature_dim": 128, "learning_rate": 0.001, "predictor_batch_size": 32}),
+        (
+            AdaptiveAnnealingConfig,
+            {"threshold": 100.0, "decay_rate": 0.99, "min_weight": 0.01, "min_survival_fraction": 0.4, "survival_window": 10},
+        ),
+    ],
+)
+def test_provider_block_requires_every_field(model, values):
+    assert model.model_validate(values).model_dump() == values
+    for missing in values:
+        with pytest.raises(ValidationError, match=missing):
+            model.model_validate({key: value for key, value in values.items() if key != missing})
 
-    def test_valid_rnd_strategy(self):
-        """Test valid RND strategy configuration."""
-        config = IntrinsicStrategyConfig(
-            strategy="rnd",
-            base_weight=0.1,
-            apply_modifiers=[],
-            rnd_config={"feature_dim": 128, "learning_rate": 0.001},
-        )
 
-        assert config.strategy == "rnd"
-        assert config.base_weight == 0.1
-        assert config.apply_modifiers == []
-        assert config.rnd_config == {"feature_dim": 128, "learning_rate": 0.001}
-        assert config.icm_config is None
-        assert config.count_config is None
-        assert config.adaptive_config is None
+@pytest.mark.parametrize(
+    ("model", "field", "other_fields"),
+    [
+        (StreakBonusConfig, "min_streak", {"type": "streak_bonus", "affordance": "EAT", "weight": 1.0}),
+        (DiversityBonusConfig, "min_unique_affordances", {"type": "diversity_bonus", "weight": 1.0}),
+        (TimeRange, "start_hour", {"end_hour": 0, "affordance": "EAT", "multiplier": 1.0}),
+        (TimeRange, "end_hour", {"start_hour": 0, "affordance": "EAT", "multiplier": 1.0}),
+    ],
+)
+def test_drive_tensor_scalar_cannot_exceed_signed_int64(model, field, other_fields):
+    assert getattr(model.model_validate({**other_fields, field: 2**63 - 1}), field) == 2**63 - 1
+    with pytest.raises(ValidationError, match=field):
+        model.model_validate({**other_fields, field: 2**200})
 
-    def test_valid_icm_strategy(self):
-        """Test valid ICM strategy configuration."""
-        config = IntrinsicStrategyConfig(
-            strategy="icm",
-            base_weight=0.05,
-            apply_modifiers=["energy_crisis"],
-            icm_config={"feature_dim": 64},
-        )
 
-        assert config.strategy == "icm"
-        assert config.base_weight == 0.05
-        assert config.apply_modifiers == ["energy_crisis"]
-        assert config.icm_config == {"feature_dim": 64}
-        assert config.rnd_config is None
-
-    def test_valid_count_based_strategy(self):
-        """Test valid count-based strategy configuration."""
-        config = IntrinsicStrategyConfig(
-            strategy="count_based",
-            base_weight=0.2,
-            apply_modifiers=[],
-            count_config={"decay_rate": 0.99},
-        )
-
-        assert config.strategy == "count_based"
-        assert config.count_config == {"decay_rate": 0.99}
-
-    def test_valid_adaptive_rnd_strategy(self):
-        """Test valid adaptive RND strategy configuration."""
-        config = IntrinsicStrategyConfig(
-            strategy="adaptive_rnd",
-            base_weight=0.15,
-            apply_modifiers=["temporal_decay"],
-            adaptive_config={"threshold": 100.0, "min_weight": 0.01},
-        )
-
-        assert config.strategy == "adaptive_rnd"
-        assert config.adaptive_config == {"threshold": 100.0, "min_weight": 0.01}
-
-    def test_valid_none_strategy(self):
-        """Test valid 'none' strategy (no intrinsic rewards)."""
-        config = IntrinsicStrategyConfig(
-            strategy="none",
-            base_weight=0.0,
-            apply_modifiers=[],
-        )
-
-        assert config.strategy == "none"
-        assert config.base_weight == 0.0
-        assert config.rnd_config is None
-        assert config.icm_config is None
-        assert config.count_config is None
-        assert config.adaptive_config is None
-
-    def test_base_weight_must_be_in_range_0_to_1(self):
-        """Test that base_weight must be between 0.0 and 1.0."""
-        # Valid boundary cases
-        config_zero = IntrinsicStrategyConfig(strategy="rnd", base_weight=0.0, apply_modifiers=[])
-        assert config_zero.base_weight == 0.0
-
-        config_one = IntrinsicStrategyConfig(strategy="rnd", base_weight=1.0, apply_modifiers=[])
-        assert config_one.base_weight == 1.0
-
-        # Invalid: below 0
-        with pytest.raises(ValidationError) as exc_info:
-            IntrinsicStrategyConfig(strategy="rnd", base_weight=-0.1, apply_modifiers=[])
-        assert "base_weight" in str(exc_info.value)
-
-        # Invalid: above 1
-        with pytest.raises(ValidationError) as exc_info:
-            IntrinsicStrategyConfig(strategy="rnd", base_weight=1.5, apply_modifiers=[])
-        assert "base_weight" in str(exc_info.value)
-
-    def test_invalid_strategy_type(self):
-        """Test that invalid strategy types are rejected."""
-        with pytest.raises(ValidationError) as exc_info:
-            IntrinsicStrategyConfig(
-                strategy="invalid_strategy",
-                base_weight=0.1,
-                apply_modifiers=[],
-            )
-        assert "strategy" in str(exc_info.value)
-
-    def test_apply_modifiers_defaults_to_empty_list(self):
-        """Test that apply_modifiers defaults to empty list if not provided."""
-        config = IntrinsicStrategyConfig(strategy="rnd", base_weight=0.1)
-
-        assert config.apply_modifiers == []
-
-    def test_strategy_specific_configs_are_optional(self):
-        """Test that strategy-specific configs are optional (can be None)."""
-        config = IntrinsicStrategyConfig(
-            strategy="rnd",
-            base_weight=0.1,
-            apply_modifiers=[],
-            # Not providing rnd_config - should be None
-        )
-
-        assert config.rnd_config is None
-        assert config.icm_config is None
-        assert config.count_config is None
-        assert config.adaptive_config is None
-
-    def test_extra_fields_forbidden(self):
-        """Test that extra fields are rejected (extra='forbid')."""
-        with pytest.raises(ValidationError) as exc_info:
-            IntrinsicStrategyConfig(
-                strategy="rnd",
-                base_weight=0.1,
-                apply_modifiers=[],
-                extra_field="not_allowed",  # This should fail
-            )
-        assert "extra_field" in str(exc_info.value)
-
-    def test_multiple_modifiers_allowed(self):
-        """Test that apply_modifiers can contain multiple modifier names."""
-        config = IntrinsicStrategyConfig(
-            strategy="rnd",
-            base_weight=0.1,
-            apply_modifiers=["energy_crisis", "temporal_decay", "health_crisis"],
-        )
-
-        assert len(config.apply_modifiers) == 3
-        assert config.apply_modifiers == [
-            "energy_crisis",
-            "temporal_decay",
-            "health_crisis",
-        ]
+@pytest.mark.parametrize("strategy", ["none", "rnd", "adaptive_rnd", "count_based", "icm"])
+def test_selected_intrinsic_declaration_round_trips(strategy):
+    original = declare_intrinsic(strategy, scope="shared")
+    assert TypeAdapter(IntrinsicStrategyConfig).validate_python(original.model_dump()) == original
 
 
 class TestApproachRewardConfig:
@@ -235,20 +130,30 @@ class TestVFSVariableBonusConfig:
 class TestCompositionConfig:
     """Test CompositionConfig validation."""
 
-    def test_default_composition(self):
-        """Default composition configuration."""
-        config = CompositionConfig()
-        assert config.normalize is False
-        assert config.clip is None
-        assert config.log_components is True
-        assert config.log_modifiers is True
+    def test_both_steps_are_required_fields(self):
+        with pytest.raises(ValidationError, match="normalize"):
+            CompositionConfig(clip=None)
+        with pytest.raises(ValidationError, match="clip"):
+            CompositionConfig(normalize=False)
 
     def test_with_clipping(self):
-        """Composition with clipping."""
-        config = CompositionConfig(
-            clip={"min": -10.0, "max": 100.0},
-        )
-        assert config.clip == {"min": -10.0, "max": 100.0}
+        config = CompositionConfig(normalize=False, clip={"min": -10.0, "max": 100.0})
+        assert config.clip == ClipConfig(min=-10.0, max=100.0)
+
+    @pytest.mark.parametrize(
+        "clip", [{"min": 1.0, "max": 1.0}, {"min": 2.0, "max": 1.0}, {"min": 0.0}, {"min": 0.0, "max": 1.0, "mid": 0.5}]
+    )
+    def test_clip_must_be_a_nonempty_interval_of_min_and_max(self, clip):
+        with pytest.raises(ValidationError):
+            CompositionConfig(normalize=False, clip=clip)
+
+    @pytest.mark.parametrize("flag", ["log_components", "log_modifiers"])
+    def test_logging_flags_are_gone(self, flag):
+        with pytest.raises(ValidationError, match=flag):
+            CompositionConfig(normalize=False, clip=None, **{flag: True})
+
+
+IDENTITY = CompositionConfig(normalize=False, clip=None)
 
 
 class TestDriveAsCodeConfig:
@@ -257,27 +162,17 @@ class TestDriveAsCodeConfig:
     def test_minimal_valid_config(self):
         """Minimal valid DAC configuration."""
         config = DriveAsCodeConfig(
-            version="1.0",
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
-                type="multiplicative",
-                base=1.0,
-                bars=["energy", "health"],
-            ),
-            intrinsic=IntrinsicStrategyConfig(
-                strategy="rnd",
-                base_weight=0.100,
-            ),
+            extrinsic=MultiplicativeExtrinsicConfig(type="multiplicative", base=1.0, bars=["energy", "health"], apply_modifiers=[]),
+            intrinsic=declare_intrinsic("rnd", scope="shared"),
             shaping=[],
-            composition=CompositionConfig(),
+            composition=IDENTITY,
         )
-        assert config.version == "1.0"
         assert len(config.modifiers) == 0
 
     def test_full_config_with_modifiers(self):
         """Full configuration with modifiers and shaping."""
         config = DriveAsCodeConfig(
-            version="1.0",
             modifiers={
                 "energy_crisis": ModifierConfig(
                     bar="energy",
@@ -287,27 +182,18 @@ class TestDriveAsCodeConfig:
                     ],
                 ),
             },
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=ConstantBaseExtrinsicConfig(
                 type="constant_base_with_shaped_bonus",
                 base_reward=1.0,
-                bar_bonuses=[
-                    BarBonusConfig(bar="energy", center=0.5, scale=0.5),
-                ],
+                bar_bonuses=[BarBonusConfig(bar="energy", center=0.5, scale=0.5)],
+                variable_bonuses=[],
+                apply_modifiers=[],
             ),
-            intrinsic=IntrinsicStrategyConfig(
-                strategy="rnd",
-                base_weight=0.100,
-                apply_modifiers=["energy_crisis"],
-            ),
+            intrinsic=declare_intrinsic("rnd", scope="shared", apply_modifiers=("energy_crisis",)),
             shaping=[
-                ApproachRewardConfig(
-                    type="approach_reward",
-                    weight=1.0,
-                    target_affordance="Bed",
-                    max_distance=10.0,
-                ),
+                ApproachRewardConfig(type="approach_reward", weight=1.0, target_affordance="Bed", max_distance=10.0),
             ],
-            composition=CompositionConfig(log_components=True),
+            composition=IDENTITY,
         )
         assert len(config.modifiers) == 1
         assert "energy_crisis" in config.modifiers
@@ -317,16 +203,92 @@ class TestDriveAsCodeConfig:
         """DAC config validates that referenced modifiers exist."""
         with pytest.raises(ValidationError, match="undefined modifier"):
             DriveAsCodeConfig(
-                version="1.0",
                 modifiers={},  # No modifiers defined!
-                extrinsic=ExtrinsicStrategyConfig(
-                    type="multiplicative",
-                    base=1.0,
-                    bars=["energy"],
-                ),
-                intrinsic=IntrinsicStrategyConfig(
-                    strategy="rnd",
-                    base_weight=0.100,
-                    apply_modifiers=["nonexistent_modifier"],  # References undefined modifier!
-                ),
+                extrinsic=MultiplicativeExtrinsicConfig(type="multiplicative", base=1.0, bars=["energy"], apply_modifiers=[]),
+                intrinsic=declare_intrinsic("rnd", scope="shared", apply_modifiers=("nonexistent_modifier",)),
+                shaping=[],
+                composition=IDENTITY,
             )
+
+    @pytest.mark.parametrize("section", ["modifiers", "shaping", "composition"])
+    def test_every_section_is_required(self, section):
+        document = {
+            "modifiers": {},
+            "extrinsic": {"type": "multiplicative", "base": 1.0, "bars": ["energy"], "apply_modifiers": []},
+            "intrinsic": {"strategy": "none"},
+            "shaping": [],
+            "composition": {"normalize": False, "clip": None},
+        }
+        del document[section]
+        with pytest.raises(ValidationError, match=section):
+            DriveAsCodeConfig.model_validate(document)
+
+
+EXTRINSIC = TypeAdapter(ExtrinsicStrategyConfig)
+
+
+def _strategy(strategy: str, **fields):
+    return {"type": strategy, "apply_modifiers": [], **fields}
+
+
+class TestExtrinsicStrategyUnion:
+    """One model per strategy: each accepts only the fields its formula reads."""
+
+    @pytest.mark.parametrize(
+        "document",
+        [
+            _strategy("multiplicative", base=1.0, bars=["energy"]),
+            _strategy("constant_base_with_shaped_bonus", base_reward=0.0, bar_bonuses=[], variable_bonuses=[]),
+            _strategy("additive_unweighted", base=0.0, bars=["energy"]),
+            _strategy("weighted_sum", base=0.0, bar_bonuses=[{"bar": "energy", "scale": -2.0}]),
+            _strategy("polynomial", base=0.0, bar_bonuses=[{"bar": "energy", "center": 2.0, "scale": 1.0}]),
+            _strategy("threshold_based", base=0.0, bar_bonuses=[{"bar": "energy", "center": 0.8, "scale": 5.0}]),
+            _strategy("aggregation", base=0.0, bars=["energy", "health"]),
+            _strategy("vfs_variable", variable="custom_reward"),
+        ],
+        ids=lambda document: document["type"],
+    )
+    def test_documented_form_validates(self, document):
+        assert EXTRINSIC.validate_python(document).type == document["type"]
+
+    @pytest.mark.parametrize(
+        ("document", "refused"),
+        [
+            (_strategy("multiplicative", bars=["energy"]), "base"),
+            (_strategy("constant_base_with_shaped_bonus", bar_bonuses=[], variable_bonuses=[]), "base_reward"),
+            (_strategy("additive_unweighted", base_reward=1.0, bars=["energy"]), "base_reward"),
+            (_strategy("aggregation", base=1.0, bars=[]), "bars"),
+            ({"type": "multiplicative", "base": 1.0, "bars": ["energy"]}, "apply_modifiers"),
+            (_strategy("weighted_sum", base=0.0, bar_bonuses=[{"bar": "energy", "center": 0.0, "scale": 1.0}]), "center"),
+            (_strategy("polynomial", base=0.0, bar_bonuses=[{"bar": "energy", "center": -1.0, "scale": 1.0}]), "center"),
+            (_strategy("threshold_based", base=0.0, bar_bonuses=[{"bar": "energy", "center": 1.5, "scale": 1.0}]), "center"),
+            (_strategy("aggregation", base=0.0, bars=["energy"], operation="max"), "operation"),
+            (_strategy("vfs_variable", variable="x", base=0.0), "base"),
+            (_strategy("vfs_variable"), "variable"),
+            (_strategy("hybrid", base=0.0, bar_bonuses=[]), "hybrid"),
+        ],
+    )
+    def test_field_the_strategy_does_not_read_or_lacks_is_refused(self, document, refused):
+        with pytest.raises(ValidationError, match=refused):
+            EXTRINSIC.validate_python(document)
+
+
+def test_count_provider_options_are_not_limited_by_reward_arithmetic():
+    drive = DriveAsCodeConfig.model_validate(
+        {
+            "modifiers": {},
+            "extrinsic": _strategy("multiplicative", base=1.0, bars=["energy"]),
+            "intrinsic": {
+                "strategy": "count_based",
+                "scope": "shared",
+                "initial_weight": 0.4,
+                "base_weight": 0.1,
+                "apply_modifiers": [],
+                "count_config": {"quantization_width": 1e40, "max_entries": 10**40},
+            },
+            "shaping": [],
+            "composition": {"normalize": False, "clip": None},
+        }
+    )
+    assert drive.intrinsic.count_config.quantization_width == 1e40
+    assert drive.intrinsic.count_config.max_entries == 10**40

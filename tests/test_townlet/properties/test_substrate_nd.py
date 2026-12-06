@@ -23,8 +23,10 @@ def test_distance_symmetric_gridnd(dimensions, size, metric):
     """PROPERTY: Distance is symmetric d(a,b) == d(b,a) for all N."""
     substrate = GridNDSubstrate(
         dimension_sizes=[size] * dimensions,
-        boundary="clamp",
+        boundaries=("clamp",) * len([size] * dimensions),
         distance_metric=metric,
+        topology="hypercube",
+        blocked=(),
     )
 
     # Two random positions
@@ -51,8 +53,10 @@ def test_boundary_idempotence_gridnd(dimensions, size, boundary_mode):
     """PROPERTY: boundary(boundary(x)) == boundary(x)."""
     substrate = GridNDSubstrate(
         dimension_sizes=[size] * dimensions,
-        boundary=boundary_mode,
+        boundaries=(boundary_mode,) * len([size] * dimensions),
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     # Out-of-bounds position
@@ -80,8 +84,10 @@ def test_movement_reversible_gridnd(dimensions, size):
     """PROPERTY: move + reverse = identity (for wrap boundary)."""
     substrate = GridNDSubstrate(
         dimension_sizes=[size] * dimensions,
-        boundary="wrap",
+        boundaries=("wrap",) * len([size] * dimensions),
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     # Interior position

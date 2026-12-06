@@ -1,6 +1,6 @@
 # No-Defaults Linter
 
-Enforces the "no default variables unless whitelisted" rule for HAMLET's UNIVERSE_AS_CODE philosophy.
+Enforces Townlet's rule that behavioural parameters have no code defaults unless whitelisted.
 
 ## Philosophy
 
@@ -240,6 +240,5 @@ If the linter detects something that shouldn't be flagged:
 
 ## Related Documentation
 
-- **TASK-003**: UAC Contracts - Core DTOs (no-defaults principle)
-- **TASK-004A**: Universe Compiler Implementation
-- **docs/architecture/UNIVERSE_AS_CODE.md**: Design philosophy
+- [Universe as code](../docs/architecture/UAC.md): the declarative design the rule protects
+- [Compiler](../docs/architecture/COMPILER.md): where config DTOs are parsed and validated

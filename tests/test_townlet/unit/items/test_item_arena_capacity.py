@@ -17,8 +17,8 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.config.items_config import ItemsCatalogConfig
-from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
@@ -51,8 +51,7 @@ def test_items_on_the_ground_with_no_inventory_compile_and_spawn(tmp_path: Path)
     assert compiled.items_hash is not None
     assert compiled.get_level(LEVEL).items_appearance is not None
 
-    env = VectorizedHamletEnv.from_universe(compiled, level_name=LEVEL, num_agents=2, device="cpu")
-    env.reset()
+    env, step = start_vector_action_episode(compiled, level=LEVEL, worlds=("a", "b"))
     assert env.item_manager is not None
     assert Counter(item.item_type for item in env.item_manager.worlds[0].active.values()) == Counter({"apple": 3, "medkit": 1})
 

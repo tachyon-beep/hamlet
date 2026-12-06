@@ -19,6 +19,7 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
@@ -51,9 +52,11 @@ def _pack(tmp_path: Path, *, sleep_on_start: list[dict] | None = None, effects: 
         _write_yaml(
             pack / "effects.yaml",
             {
-                "version": "1.0",
-                "max_active_effects": {"global": 1, "agent": 1, "item": 1, "affordance": 1},
-                "effect_definitions": effects,
+                "effects": {
+                    "version": "1.0",
+                    "max_active_effects": {"global": 1, "agent": 1, "item": 1, "affordance": 1},
+                    "effect_definitions": effects,
+                }
             },
         )
     return pack
@@ -75,10 +78,10 @@ def _effect(scope: str, on_tick: list[dict]) -> dict:
 
 def _env(pack: Path, num_agents: int):
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    env = universe.create_environment(num_agents=num_agents, level_name=LEVEL, device="cpu")
-    env.reset()
-    env.positions[:] = env.affordances["SLEEP"].to(env.positions.dtype)
-    return env
+    worlds = tuple(f"effect-world-{i}" for i in range(num_agents))
+    env, step = start_vector_action_episode(universe, level=LEVEL, worlds=worlds)
+    walk_to_affordances(env, step, ("SLEEP",) * num_agents)
+    return env, step
 
 
 def _public_state(env) -> list[float]:
@@ -89,20 +92,20 @@ BARE_INCREMENT = [{"modify": "public_state", "value": "public_state + 5.0"}]
 
 
 def test_bare_write_lands_on_the_interacting_agent_only(tmp_path: Path) -> None:
-    env = _env(_pack(tmp_path, sleep_on_start=BARE_INCREMENT), num_agents=2)
-    env.step(torch.tensor([env.action_ids["INTERACT"], env.action_ids["WAIT"]]))
+    env, step = _env(_pack(tmp_path, sleep_on_start=BARE_INCREMENT), num_agents=2)
+    step(torch.tensor([env.action_ids["INTERACT"], env.action_ids["WAIT"]]))
     assert _public_state(env) == [5.0, 0.0]
 
 
 def test_two_interactors_each_get_their_own_row(tmp_path: Path) -> None:
-    env = _env(_pack(tmp_path, sleep_on_start=BARE_INCREMENT), num_agents=2)
-    env.step(torch.full((2,), env.action_ids["INTERACT"]))
+    env, step = _env(_pack(tmp_path, sleep_on_start=BARE_INCREMENT), num_agents=2)
+    step(torch.full((2,), env.action_ids["INTERACT"]))
     assert _public_state(env) == [5.0, 5.0]
 
 
 def test_the_second_interactor_alone_writes_only_its_row(tmp_path: Path) -> None:
-    env = _env(_pack(tmp_path, sleep_on_start=BARE_INCREMENT), num_agents=2)
-    env.step(torch.tensor([env.action_ids["WAIT"], env.action_ids["INTERACT"]]))
+    env, step = _env(_pack(tmp_path, sleep_on_start=BARE_INCREMENT), num_agents=2)
+    step(torch.tensor([env.action_ids["WAIT"], env.action_ids["INTERACT"]]))
     assert _public_state(env) == [0.0, 5.0]
 
 
@@ -124,11 +127,11 @@ def test_global_bare_write_lands_in_each_interactors_own_world(tmp_path: Path) -
         }
     )
     _write_yaml(variables, payload)
-    env = _env(pack, num_agents=2)
-    env.step(torch.full((2,), env.action_ids["INTERACT"]))
+    env, step = _env(pack, num_agents=2)
+    step(torch.full((2,), env.action_ids["INTERACT"]))
     # One row per world (S1): each interactor counts in its own world, never in the other's.
     assert env.vfs_registry.get("gcount", reader="engine").tolist() == [1.0, 1.0]
-    env.step(torch.tensor([env.action_ids["WAIT"], env.action_ids["INTERACT"]]))
+    step(torch.tensor([env.action_ids["WAIT"], env.action_ids["INTERACT"]]))
     assert env.vfs_registry.get("gcount", reader="engine").tolist() == [1.0, 2.0]
 
 
@@ -211,7 +214,7 @@ def _registry() -> VariableRegistry:
 def test_runtime_bare_agent_write_with_target_writes_that_row() -> None:
     registry = _registry()
     node = _modify("mood", "mood + 1.5")
-    command_compiler({"mood": "float"}).compile_command(node)
+    node = command_compiler({"mood": "float"}).compile_command(node)
     CommandExecutor().execute(node, ExecutionContext(vfs_registry=registry, target_index=2))
     assert registry.get("mood", reader="engine").tolist() == [0.0, 0.0, 1.5]
 
@@ -219,7 +222,7 @@ def test_runtime_bare_agent_write_with_target_writes_that_row() -> None:
 def test_runtime_bare_agent_write_from_a_world_bound_effect_writes_its_worlds_agent() -> None:
     registry = _registry()
     node = _modify("mood", "mood + 1.0")
-    command_compiler({"mood": "float"}).compile_command(node)
+    node = command_compiler({"mood": "float"}).compile_command(node)
 
     class _Effect:
         world = 1

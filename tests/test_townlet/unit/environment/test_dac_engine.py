@@ -1,10 +1,16 @@
 """Tests for DAC Engine."""
 
+from typing import Any
+
 import pytest
 import torch
+from pydantic import TypeAdapter
 
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet.utils.builders import make_grid2d_substrate
 from townlet.config.drive_as_code import (
     BarBonusConfig,
+    CompositionConfig,
     DriveAsCodeConfig,
     ExtrinsicStrategyConfig,
     IntrinsicStrategyConfig,
@@ -15,6 +21,28 @@ from townlet.config.drive_as_code import (
 from townlet.environment.dac_engine import DACEngine
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef
+from townlet.world.affordance_layout import AffordanceLayout
+
+
+def _extrinsic(**fields: Any):
+    """An extrinsic strategy with the lists a test does not exercise declared empty."""
+    fields.setdefault("apply_modifiers", [])
+    if fields["type"] == "constant_base_with_shaped_bonus":
+        fields.setdefault("bar_bonuses", [])
+        fields.setdefault("variable_bonuses", [])
+    return TypeAdapter(ExtrinsicStrategyConfig).validate_python(fields)
+
+
+def _intrinsic(**fields: Any) -> IntrinsicStrategyConfig:
+    return declare_intrinsic(fields.pop("strategy"), scope="shared", **fields)
+
+
+def _drive(**fields: Any) -> DriveAsCodeConfig:
+    """A drive whose unexercised sections are declared empty and whose composition is the identity."""
+    fields.setdefault("modifiers", {})
+    fields.setdefault("shaping", [])
+    fields.setdefault("composition", CompositionConfig(normalize=False, clip=None))
+    return DriveAsCodeConfig(**fields)
 
 
 @pytest.fixture
@@ -55,15 +83,14 @@ class TestDACEngineInit:
         )
 
         # Create minimal DAC config
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=1.0,
                 bars=["energy"],
             ),
-            intrinsic=IntrinsicStrategyConfig(
+            intrinsic=_intrinsic(
                 strategy="none",
                 base_weight=0.0,
             ),
@@ -71,6 +98,7 @@ class TestDACEngineInit:
 
         # Initialize engine
         engine = DACEngine(
+            level_name="test",
             dac_config=dac_config,
             vfs_registry=vfs_registry,
             device=device,
@@ -104,22 +132,21 @@ class TestDACEngineInit:
         )
 
         # Config references "health" bar, but bar_index_map only has "energy"
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=1.0,
                 bars=["energy", "health"],  # health not in bar_index_map
             ),
-            intrinsic=IntrinsicStrategyConfig(
+            intrinsic=_intrinsic(
                 strategy="none",
                 base_weight=0.0,
             ),
         )
 
         bar_index_map = {"energy": 0}  # Only energy defined
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map, level_name="test")
 
         # Create dummy meters
         meters = torch.tensor([[1.0], [0.8], [0.5], [0.0]], device=device)
@@ -156,8 +183,7 @@ class TestModifierCompilation:
         )
 
         # DAC with energy crisis modifier
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={
                 "energy_crisis": ModifierConfig(
                     bar="energy",
@@ -167,11 +193,11 @@ class TestModifierCompilation:
                     ],
                 ),
             },
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", base=1.0, bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Verify modifier was compiled
         assert "energy_crisis" in engine.modifiers
@@ -198,8 +224,7 @@ class TestModifierCompilation:
             device=device,
         )
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={
                 "energy_crisis": ModifierConfig(
                     bar="energy",
@@ -209,11 +234,11 @@ class TestModifierCompilation:
                     ],
                 ),
             },
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", base=1.0, bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Create meter values with 2 agents in crisis (< 0.3), 2 normal (>= 0.3)
         meters = torch.tensor([[0.1], [0.2], [0.5], [0.8]], device=device)  # [4, 1] energy only
@@ -246,8 +271,7 @@ class TestModifierCompilation:
             device=device,
         )
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={
                 "energy_crisis": ModifierConfig(
                     bar="energy",
@@ -257,11 +281,11 @@ class TestModifierCompilation:
                     ],
                 ),
             },
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", base=1.0, bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # All agents in normal range
         meters = torch.tensor([[0.4], [0.6], [0.8], [1.0]], device=device)
@@ -293,8 +317,7 @@ class TestModifierCompilation:
             device=device,
         )
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={
                 "social_boost": ModifierConfig(
                     variable="social_score",  # VFS variable, not bar
@@ -304,11 +327,11 @@ class TestModifierCompilation:
                     ],
                 ),
             },
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", base=1.0, bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         assert "social_boost" in engine.modifiers
         assert callable(engine.modifiers["social_boost"])
@@ -342,8 +365,7 @@ class TestModifierCompilation:
         )
 
         # Config referencing non-existent VFS variable in modifier
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={
                 "missing_var_modifier": ModifierConfig(
                     variable="nonexistent_social_score",  # This variable doesn't exist
@@ -353,11 +375,11 @@ class TestModifierCompilation:
                     ],
                 ),
             },
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", base=1.0, bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Create dummy meters
         meters = torch.tensor([[1.0], [0.8], [0.5], [0.0]], device=device)
@@ -399,18 +421,17 @@ class TestExtrinsicStrategies:
             device=device,
         )
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=2.0,
                 bars=["energy"],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Create meter values: [0.5, 0.8, 1.0, 0.0]
         meters = torch.tensor([[0.5], [0.8], [1.0], [0.0]], device=device)
@@ -445,18 +466,17 @@ class TestExtrinsicStrategies:
             device=device,
         )
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=1.0,
                 bars=["energy", "health"],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # meters: [energy, health]
         meters = torch.tensor([[0.5, 0.8], [1.0, 1.0], [0.2, 0.5], [0.0, 1.0]], device=device)
@@ -489,21 +509,19 @@ class TestExtrinsicStrategies:
             device=device,
         )
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="constant_base_with_shaped_bonus",
                 base_reward=1.0,
-                bars=["energy"],  # Define meter ordering
                 bar_bonuses=[
                     BarBonusConfig(bar="energy", center=0.5, scale=0.5),
                 ],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Energy values: [0.0, 0.5, 1.0, 0.25]
         meters = torch.tensor([[0.0], [0.5], [1.0], [0.25]], device=device)
@@ -550,13 +568,11 @@ class TestExtrinsicStrategies:
         # Set custom_score values
         vfs_registry.set("custom_score", torch.tensor([0.1, 0.2, 0.3, 0.4], device=device), writer="engine")
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="constant_base_with_shaped_bonus",
                 base_reward=2.0,
-                bars=["energy", "health"],  # Define meter ordering
                 bar_bonuses=[
                     BarBonusConfig(bar="energy", center=0.5, scale=0.5),
                     BarBonusConfig(bar="health", center=0.5, scale=0.3),
@@ -565,10 +581,10 @@ class TestExtrinsicStrategies:
                     VariableBonusConfig(variable="custom_score", weight=2.0),
                 ],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # meters: [energy, health]
         meters = torch.tensor([[0.5, 0.5], [0.8, 0.6], [0.2, 0.4], [1.0, 1.0]], device=device)
@@ -605,18 +621,17 @@ class TestExtrinsicStrategies:
             device=device,
         )
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="additive_unweighted",
                 base=0.5,
                 bars=["energy", "health"],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # meters: [energy, health]
         meters = torch.tensor([[0.2, 0.3], [0.5, 0.5], [0.8, 0.9], [0.0, 0.0]], device=device)
@@ -652,21 +667,20 @@ class TestExtrinsicStrategies:
 
         # For this test, assume weighted_sum uses bar_bonuses with weights
         # (simplified version without sources field for now)
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="weighted_sum",
                 base=0.0,
                 bar_bonuses=[
-                    BarBonusConfig(bar="energy", center=0.0, scale=2.0),  # weight=2.0
-                    BarBonusConfig(bar="health", center=0.0, scale=1.5),  # weight=1.5
+                    dict(bar="energy", scale=2.0),  # weight=2.0
+                    dict(bar="health", scale=1.5),  # weight=1.5
                 ],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # meters: [energy, health]
         meters = torch.tensor([[0.5, 0.4], [1.0, 1.0], [0.2, 0.8], [0.0, 0.5]], device=device)
@@ -702,21 +716,20 @@ class TestExtrinsicStrategies:
 
         # Using bar_bonuses: scale=weight, center=exponent
         # Note: center must be in [0.0, 1.0] due to BarBonusConfig constraints
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="polynomial",
                 base=0.0,
                 bar_bonuses=[
-                    BarBonusConfig(bar="energy", center=0.5, scale=2.0),  # 2.0 * energy^0.5
-                    BarBonusConfig(bar="health", center=1.0, scale=1.5),  # 1.5 * health^1.0
+                    dict(bar="energy", center=0.5, scale=2.0),  # 2.0 * energy^0.5
+                    dict(bar="health", center=1.0, scale=1.5),  # 1.5 * health^1.0
                 ],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # meters: [energy, health]
         meters = torch.tensor([[0.25, 0.4], [1.0, 1.0], [0.64, 0.9], [0.0, 0.5]], device=device)
@@ -759,17 +772,16 @@ class TestExtrinsicStrategies:
         )
 
         # Test multiplicative strategy
-        dac_multiplicative = DriveAsCodeConfig(
-            version="1.0",
+        dac_multiplicative = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=2.0,
                 bars=["energy"],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
-        engine = DACEngine(dac_multiplicative, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_multiplicative, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Agents 0,1 alive with high energy, agents 2,3 dead with high energy
         meters = torch.tensor([[1.0], [0.8], [1.0], [0.9]], device=device)
@@ -783,17 +795,16 @@ class TestExtrinsicStrategies:
         assert rewards[3] == 0.0  # Dead agent (should be 0.0 despite energy=0.9)
 
         # Test constant_base_with_shaped_bonus strategy
-        dac_constant = DriveAsCodeConfig(
-            version="1.0",
+        dac_constant = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="constant_base_with_shaped_bonus",
                 base_reward=1.0,
                 bar_bonuses=[BarBonusConfig(bar="energy", center=0.5, scale=0.5)],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
-        engine = DACEngine(dac_constant, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_constant, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
         rewards = engine.extrinsic_fn(meters, dones)
 
         assert rewards[0] > 0.0
@@ -802,17 +813,16 @@ class TestExtrinsicStrategies:
         assert rewards[3] == 0.0
 
         # Test additive_unweighted strategy
-        dac_additive = DriveAsCodeConfig(
-            version="1.0",
+        dac_additive = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="additive_unweighted",
                 base=0.5,
                 bars=["energy"],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
-        engine = DACEngine(dac_additive, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_additive, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
         rewards = engine.extrinsic_fn(meters, dones)
 
         assert rewards[0] > 0.0
@@ -821,17 +831,16 @@ class TestExtrinsicStrategies:
         assert rewards[3] == 0.0
 
         # Test weighted_sum strategy
-        dac_weighted = DriveAsCodeConfig(
-            version="1.0",
+        dac_weighted = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="weighted_sum",
                 base=0.0,
-                bar_bonuses=[BarBonusConfig(bar="energy", center=0.0, scale=2.0)],
+                bar_bonuses=[dict(bar="energy", scale=2.0)],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
-        engine = DACEngine(dac_weighted, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_weighted, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
         rewards = engine.extrinsic_fn(meters, dones)
 
         assert rewards[0] > 0.0
@@ -840,17 +849,16 @@ class TestExtrinsicStrategies:
         assert rewards[3] == 0.0
 
         # Test polynomial strategy
-        dac_polynomial = DriveAsCodeConfig(
-            version="1.0",
+        dac_polynomial = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="polynomial",
                 base=0.0,
-                bar_bonuses=[BarBonusConfig(bar="energy", center=0.5, scale=2.0)],
+                bar_bonuses=[dict(bar="energy", center=0.5, scale=2.0)],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
-        engine = DACEngine(dac_polynomial, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_polynomial, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
         rewards = engine.extrinsic_fn(meters, dones)
 
         assert rewards[0] > 0.0
@@ -880,20 +888,19 @@ class TestExtrinsicStrategies:
         )
 
         # Threshold at 0.5: give bonus=1.0 if energy >= 0.5, else bonus=0.0
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="threshold_based",
                 base=0.5,
                 bar_bonuses=[
-                    BarBonusConfig(bar="energy", center=0.5, scale=1.0),  # threshold=0.5, bonus=1.0
+                    dict(bar="energy", center=0.5, scale=1.0),  # threshold=0.5, bonus=1.0
                 ],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Energy values: [0.2, 0.5, 0.8, 1.0]
         meters = torch.tensor([[0.2], [0.5], [0.8], [1.0]], device=device)
@@ -929,18 +936,17 @@ class TestExtrinsicStrategies:
 
         # For this simplified version, assume aggregation always uses min()
         # A more complete implementation would have an 'operation' field
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="aggregation",
                 base=0.5,
                 bars=["energy", "health"],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # meters: [energy, health]
         meters = torch.tensor([[0.3, 0.8], [0.5, 0.4], [0.9, 0.7], [0.2, 0.1]], device=device)
@@ -955,7 +961,7 @@ class TestExtrinsicStrategies:
         assert torch.allclose(extrinsic, expected)
 
     def test_vfs_variable_strategy(self, bar_index_map_dual):
-        """VFS variable: reward = vfs[variable] * weight (escape hatch)"""
+        """VFS variable: reward = vfs[variable] (escape hatch)"""
         device = torch.device("cpu")
         num_agents = 4
 
@@ -987,21 +993,13 @@ class TestExtrinsicStrategies:
         # Set custom reward values in VFS
         vfs_registry.set("custom_reward", torch.tensor([0.5, 1.0, 1.5, 2.0], device=device), writer="engine")
 
-        # Use variable_bonuses for weight and variable
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
-                type="vfs_variable",
-                base=0.0,
-                variable_bonuses=[
-                    VariableBonusConfig(variable="custom_reward", weight=2.0),
-                ],
-            ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="vfs_variable", variable="custom_reward"),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Meters not used for vfs_variable strategy
         meters = torch.tensor([[1.0], [1.0], [1.0], [1.0]], device=device)
@@ -1009,58 +1007,9 @@ class TestExtrinsicStrategies:
 
         extrinsic = engine.extrinsic_fn(meters, dones)
 
-        # Expected: weight * custom_reward = 2.0 * [0.5, 1.0, 1.5, 2.0]
-        expected = torch.tensor([1.0, 2.0, 3.0, 4.0], device=device)
+        # Expected: the variable itself
+        expected = torch.tensor([0.5, 1.0, 1.5, 2.0], device=device)
         assert torch.allclose(extrinsic, expected)
-
-    def test_hybrid_strategy(self, bar_index_map_dual):
-        """Hybrid: combine multiple approaches (simplified as weighted bars)"""
-        device = torch.device("cpu")
-        num_agents = 4
-
-        vfs_registry = VariableRegistry(
-            variables=[
-                VariableDef(
-                    id="energy",
-                    scope="agent",
-                    type="scalar",
-                    default=1.0,
-                    readable_by=["agent", "engine"],
-                    writable_by=["engine"],
-                    lifetime="episode",
-                )
-            ],
-            num_agents=num_agents,
-            device=device,
-        )
-
-        # Simplified hybrid: combines multiple weighted bars
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
-            modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
-                type="hybrid",
-                base=1.0,
-                bar_bonuses=[
-                    BarBonusConfig(bar="energy", center=0.0, scale=1.5),  # Linear term
-                    BarBonusConfig(bar="health", center=0.5, scale=0.5),  # Shaped term
-                ],
-            ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
-        )
-
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
-
-        # meters: [energy, health]
-        meters = torch.tensor([[0.5, 0.5], [0.8, 0.6], [0.2, 0.4], [1.0, 1.0]], device=device)
-        dones = torch.tensor([False, False, False, False], device=device)
-
-        extrinsic = engine.extrinsic_fn(meters, dones)
-
-        # Expected: base + 1.5*energy + 0.5*(health-0.5)
-        # [1.0 + 1.5*0.5 + 0.5*(0.5-0.5), 1.0 + 1.5*0.8 + 0.5*(0.6-0.5), ...]
-        expected = torch.tensor([1.75, 2.25, 1.25, 2.75], device=device)
-        assert torch.allclose(extrinsic, expected, atol=1e-5)
 
 
 class TestShapingBonuses:
@@ -1089,10 +1038,10 @@ class TestShapingBonuses:
             device=device,
         )
 
-        dac_config = DriveAsCodeConfig(
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
             shaping=[
                 ApproachRewardConfig(
                     type="approach_reward",
@@ -1103,16 +1052,20 @@ class TestShapingBonuses:
             ],
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Agent 0: distance=2, Agent 1: distance=5, Agent 2: distance≈19 (far/clamped)
         agent_positions = torch.tensor([[1.0, 1.0], [8.0, 1.0], [20.0, 20.0]], device=device)
-        affordance_positions = {"Bed": torch.tensor([3.0, 1.0], device=device)}
+        affordance_layout = AffordanceLayout(torch.tensor([[[3.0, 1.0]]], device=device).expand(num_agents, -1, -1), {"Bed": 0})
 
         # Calculate shaping bonuses
         bonuses = torch.zeros(num_agents, device=device)
         for shaping_fn in engine.shaping_fns:
-            bonuses += shaping_fn(agent_positions=agent_positions, affordance_positions=affordance_positions)
+            bonuses += shaping_fn(
+                agent_positions=agent_positions,
+                affordance_layout=affordance_layout,
+                substrate=make_grid2d_substrate(distance_metric="euclidean"),
+            )
 
         # Agent 0: distance=2 → bonus = 0.5 * (1 - 2/10) = 0.4
         # Agent 1: distance=5 → bonus = 0.5 * (1 - 5/10) = 0.25
@@ -1144,10 +1097,10 @@ class TestShapingBonuses:
             device=device,
         )
 
-        dac_config = DriveAsCodeConfig(
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 CompletionBonusConfig(
                     type="completion_bonus",
@@ -1157,15 +1110,15 @@ class TestShapingBonuses:
             ],
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Agent 0: completed Bed, Agent 1: completed Fridge, Agent 2: no completion, Agent 3: completed Bed
-        last_action_affordance = ["Bed", "Fridge", None, "Bed"]
+        completed = {0: "Bed", 1: "Fridge", 3: "Bed"}
 
         # Calculate shaping bonuses
         bonuses = torch.zeros(num_agents, device=device)
         for shaping_fn in engine.shaping_fns:
-            bonuses += shaping_fn(last_action_affordance=last_action_affordance)
+            bonuses += shaping_fn(completed_interactions=completed)
 
         # Agent 0: completed Bed → bonus = 1.0
         # Agent 1: completed Fridge (not target) → bonus = 0.0
@@ -1199,10 +1152,10 @@ class TestShapingBonuses:
             device=device,
         )
 
-        dac_config = DriveAsCodeConfig(
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 EfficiencyBonusConfig(
                     type="efficiency_bonus",
@@ -1213,7 +1166,7 @@ class TestShapingBonuses:
             ],
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Agent 0: energy=0.9 (above), Agent 1: energy=0.7 (at threshold), Agent 2: energy=0.5 (below), Agent 3: energy=0.0 (below)
         meters = torch.tensor([[0.9], [0.7], [0.5], [0.0]], device=device)
@@ -1255,10 +1208,10 @@ class TestShapingBonuses:
             device=device,
         )
 
-        dac_config = DriveAsCodeConfig(
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy", "health"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy", "health"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 StateAchievementConfig(
                     type="state_achievement",
@@ -1271,7 +1224,7 @@ class TestShapingBonuses:
             ],
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Agent 0: both above thresholds, Agent 1: energy low, Agent 2: health low, Agent 3: both low
         meters = torch.tensor(
@@ -1302,10 +1255,10 @@ class TestShapingBonuses:
         """streak_bonus rewards consecutive uses of affordance."""
         from townlet.config.drive_as_code import StreakBonusConfig
 
-        dac_config = DriveAsCodeConfig(
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
             shaping=[
                 StreakBonusConfig(
                     type="streak_bonus",
@@ -1333,7 +1286,7 @@ class TestShapingBonuses:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Agent 0: streak=5 (exceeds min), Agent 1: streak=3 (meets min),
         # Agent 2: streak=2 (below min), Agent 3: streak=0 (no streak)
@@ -1355,10 +1308,10 @@ class TestShapingBonuses:
         """diversity_bonus rewards using many different affordances."""
         from townlet.config.drive_as_code import DiversityBonusConfig
 
-        dac_config = DriveAsCodeConfig(
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
             shaping=[
                 DiversityBonusConfig(
                     type="diversity_bonus",
@@ -1385,7 +1338,7 @@ class TestShapingBonuses:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Agent 0: 5 unique (exceeds), Agent 1: 3 unique (meets),
         # Agent 2: 2 unique (below), Agent 3: 0 unique (none)
@@ -1404,10 +1357,10 @@ class TestShapingBonuses:
         """timing_bonus rewards using affordance during specific time windows."""
         from townlet.config.drive_as_code import TimeRange, TimingBonusConfig
 
-        dac_config = DriveAsCodeConfig(
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
             shaping=[
                 TimingBonusConfig(
                     type="timing_bonus",
@@ -1437,7 +1390,7 @@ class TestShapingBonuses:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Agent 0: hour=23, last_action=Bed (in range 22-6, matches) → bonus = 1.0 * 2.0
         # Agent 1: hour=12, last_action=Fridge (in range 12-13, matches) → bonus = 1.0 * 1.5
@@ -1461,10 +1414,10 @@ class TestShapingBonuses:
         """economic_efficiency rewards maintaining money above threshold."""
         from townlet.config.drive_as_code import EconomicEfficiencyConfig
 
-        dac_config = DriveAsCodeConfig(
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy", "money"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy", "money"]),
+            intrinsic=_intrinsic(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
             shaping=[
                 EconomicEfficiencyConfig(
                     type="economic_efficiency",
@@ -1494,7 +1447,7 @@ class TestShapingBonuses:
         )
         # This test uses energy and money bars
         bar_index_map = {"energy": 0, "money": 1}
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map, level_name="test")
 
         # Agent 0: money=0.8 (above), Agent 1: money=0.5 (at threshold),
         # Agent 2: money=0.3 (below), Agent 3: money=0.0 (below)
@@ -1521,10 +1474,10 @@ class TestShapingBonuses:
         """balance_bonus rewards keeping multiple bars balanced."""
         from townlet.config.drive_as_code import BalanceBonusConfig
 
-        dac_config = DriveAsCodeConfig(
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy", "health"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy", "health"]),
+            intrinsic=_intrinsic(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
             shaping=[
                 BalanceBonusConfig(
                     type="balance_bonus",
@@ -1552,7 +1505,7 @@ class TestShapingBonuses:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Agent 0: perfect balance (0.5, 0.5) → imbalance=0.0
         # Agent 1: slight imbalance (0.6, 0.5) → imbalance=0.1 (within threshold)
@@ -1581,10 +1534,10 @@ class TestShapingBonuses:
         """crisis_avoidance rewards staying above crisis threshold."""
         from townlet.config.drive_as_code import CrisisAvoidanceConfig
 
-        dac_config = DriveAsCodeConfig(
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
             shaping=[
                 CrisisAvoidanceConfig(
                     type="crisis_avoidance",
@@ -1612,7 +1565,7 @@ class TestShapingBonuses:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Agent 0: energy=0.8 (well above crisis) → bonus
         # Agent 1: energy=0.4 (above crisis) → bonus
@@ -1635,10 +1588,10 @@ class TestShapingBonuses:
         """vfs_variable bonus uses VFS variable value as bonus."""
         from townlet.config.drive_as_code import VFSVariableBonusConfig
 
-        dac_config = DriveAsCodeConfig(
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="rnd", base_weight=0.1, apply_modifiers=[]),
             shaping=[
                 VFSVariableBonusConfig(
                     type="vfs_variable",
@@ -1678,7 +1631,7 @@ class TestShapingBonuses:
         # Register VFS variable with different values per agent
         vfs_registry.set("custom_bonus", torch.tensor([1.0, 0.5, 0.0, -0.5], device=device), writer="engine")
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Call bonus (no kwargs needed - reads from VFS)
         bonuses = engine.shaping_fns[0]()
@@ -1701,11 +1654,10 @@ class TestShapingBonusEdgeCases:
         """approach_reward returns zeros when target affordance not in positions."""
         from townlet.config.drive_as_code import ApproachRewardConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 ApproachRewardConfig(
                     type="approach_reward",
@@ -1733,30 +1685,31 @@ class TestShapingBonusEdgeCases:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
-        # Agent positions provided, but affordance_positions does NOT include "Bed"
+        # Agent positions provided, but affordance_layout does NOT include "Bed"
         agent_positions = torch.tensor([[1.0, 1.0], [3.0, 3.0], [5.0, 5.0]], device=device)
-        affordance_positions = {"Fridge": torch.tensor([10.0, 10.0], device=device)}  # No "Bed"
+        affordance_layout = AffordanceLayout(
+            torch.tensor([[[10.0, 10.0]]], device=device).expand(num_agents, -1, -1), {"Fridge": 0}
+        )  # No "Bed"
 
-        # Call the compiled shaping function directly
-        bonuses = engine.shaping_fns[0](
-            agent_positions=agent_positions,
-            affordance_positions=affordance_positions,
-        )
+        # The compiler refuses an undeployed approach target, so the engine does not
+        # pay a silent zero for one: a missing position is an error.
+        with pytest.raises(KeyError, match="Bed"):
+            engine.shaping_fns[0](
+                agent_positions=agent_positions,
+                affordance_layout=affordance_layout,
+                substrate=make_grid2d_substrate(distance_metric="euclidean"),
+            )
 
-        # Should return zeros for all agents (affordance not found)
-        assert torch.allclose(bonuses, torch.zeros(num_agents, device=device))
-
-    def test_completion_bonus_missing_kwarg(self, bar_index_map_single):
-        """completion_bonus returns zeros when last_action_affordance missing."""
+    def test_completion_bonus_without_completions(self, bar_index_map_single):
+        """An empty completion event set pays zero."""
         from townlet.config.drive_as_code import CompletionBonusConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 CompletionBonusConfig(
                     type="completion_bonus",
@@ -1783,23 +1736,19 @@ class TestShapingBonusEdgeCases:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
-        # Call without providing last_action_affordance kwarg
-        bonuses = engine.shaping_fns[0]()
-
-        # Should return zeros (kwarg missing)
+        bonuses = engine.shaping_fns[0](completed_interactions={})
         assert torch.allclose(bonuses, torch.zeros(num_agents, device=device))
 
     def test_efficiency_bonus_missing_kwarg(self, bar_index_map_single):
         """efficiency_bonus returns zeros when meters missing."""
         from townlet.config.drive_as_code import EfficiencyBonusConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 EfficiencyBonusConfig(
                     type="efficiency_bonus",
@@ -1827,7 +1776,7 @@ class TestShapingBonusEdgeCases:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Call without providing meters kwarg
         bonuses = engine.shaping_fns[0]()
@@ -1839,11 +1788,10 @@ class TestShapingBonusEdgeCases:
         """state_achievement returns zeros when meters missing."""
         from townlet.config.drive_as_code import BarCondition, StateAchievementConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 StateAchievementConfig(
                     type="state_achievement",
@@ -1872,7 +1820,7 @@ class TestShapingBonusEdgeCases:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Call without providing meters kwarg
         bonuses = engine.shaping_fns[0]()
@@ -1884,11 +1832,10 @@ class TestShapingBonusEdgeCases:
         """streak_bonus returns zeros when affordance_streak missing."""
         from townlet.config.drive_as_code import StreakBonusConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 StreakBonusConfig(
                     type="streak_bonus",
@@ -1916,7 +1863,7 @@ class TestShapingBonusEdgeCases:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Call without providing affordance_streak kwarg
         bonuses = engine.shaping_fns[0]()
@@ -1928,11 +1875,10 @@ class TestShapingBonusEdgeCases:
         """streak_bonus returns zeros when target affordance not in streak dict."""
         from townlet.config.drive_as_code import StreakBonusConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 StreakBonusConfig(
                     type="streak_bonus",
@@ -1960,7 +1906,7 @@ class TestShapingBonusEdgeCases:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Provide affordance_streak dict but without "Bed"
         affordance_streak = {"Fridge": torch.tensor([5, 5, 5], device=device)}
@@ -1974,11 +1920,10 @@ class TestShapingBonusEdgeCases:
         """diversity_bonus returns zeros when unique_affordances_used missing."""
         from townlet.config.drive_as_code import DiversityBonusConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 DiversityBonusConfig(
                     type="diversity_bonus",
@@ -2005,7 +1950,7 @@ class TestShapingBonusEdgeCases:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Call without providing unique_affordances_used kwarg
         bonuses = engine.shaping_fns[0]()
@@ -2017,11 +1962,10 @@ class TestShapingBonusEdgeCases:
         """timing_bonus returns zeros when current_hour or last_action_affordance missing."""
         from townlet.config.drive_as_code import TimeRange, TimingBonusConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 TimingBonusConfig(
                     type="timing_bonus",
@@ -2050,31 +1994,25 @@ class TestShapingBonusEdgeCases:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
-        # Call without providing any kwargs
-        bonuses = engine.shaping_fns[0]()
-        assert torch.allclose(bonuses, torch.zeros(num_agents, device=device))
-
-        # Call with only current_hour (missing last_action_affordance)
-        current_hour = torch.tensor([23, 12, 10], device=device)
-        bonuses = engine.shaping_fns[0](current_hour=current_hour)
-        assert torch.allclose(bonuses, torch.zeros(num_agents, device=device))
-
-        # Call with only last_action_affordance (missing current_hour)
-        last_action_affordance = ["Bed", "Bed", "Bed"]
-        bonuses = engine.shaping_fns[0](last_action_affordance=last_action_affordance)
-        assert torch.allclose(bonuses, torch.zeros(num_agents, device=device))
+        # The compiler refuses a timing bonus on a level without a clock, so the engine
+        # does not pay a silent zero when the hour is missing.
+        with pytest.raises(KeyError, match="current_hour"):
+            engine.shaping_fns[0]()
+        with pytest.raises(KeyError, match="last_action_affordance"):
+            engine.shaping_fns[0](current_hour=torch.tensor([23, 12, 10], device=device))
+        with pytest.raises(KeyError, match="current_hour"):
+            engine.shaping_fns[0](last_action_affordance=["Bed", "Bed", "Bed"])
 
     def test_economic_efficiency_missing_kwarg(self, bar_index_map_dual):
         """economic_efficiency returns zeros when meters missing."""
         from townlet.config.drive_as_code import EconomicEfficiencyConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy", "money"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy", "money"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 EconomicEfficiencyConfig(
                     type="economic_efficiency",
@@ -2102,7 +2040,7 @@ class TestShapingBonusEdgeCases:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Call without providing meters kwarg
         bonuses = engine.shaping_fns[0]()
@@ -2114,11 +2052,10 @@ class TestShapingBonusEdgeCases:
         """balance_bonus returns zeros when meters missing."""
         from townlet.config.drive_as_code import BalanceBonusConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy", "health"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy", "health"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 BalanceBonusConfig(
                     type="balance_bonus",
@@ -2146,7 +2083,7 @@ class TestShapingBonusEdgeCases:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Call without providing meters kwarg
         bonuses = engine.shaping_fns[0]()
@@ -2158,11 +2095,10 @@ class TestShapingBonusEdgeCases:
         """crisis_avoidance returns zeros when meters missing."""
         from townlet.config.drive_as_code import CrisisAvoidanceConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 CrisisAvoidanceConfig(
                     type="crisis_avoidance",
@@ -2190,7 +2126,7 @@ class TestShapingBonusEdgeCases:
             num_agents=num_agents,
             device=device,
         )
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Call without providing meters kwarg
         bonuses = engine.shaping_fns[0]()
@@ -2204,11 +2140,10 @@ class TestShapingBonusEdgeCases:
 
         from townlet.config.drive_as_code import VFSVariableBonusConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(type="multiplicative", bars=["energy"]),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            extrinsic=_extrinsic(type="multiplicative", base=1.0, bars=["energy"]),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 VFSVariableBonusConfig(
                     type="vfs_variable",
@@ -2237,7 +2172,7 @@ class TestShapingBonusEdgeCases:
         )
         # Don't register the variable
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Should raise KeyError when trying to read missing variable
         with pytest.raises(KeyError, match="nonexistent_var"):
@@ -2257,8 +2192,7 @@ class TestCalculateRewards:
         # - Modifier: "low_energy" suppresses intrinsic when energy < 0.5
         # - Shaping: efficiency_bonus (energy >= 0.7 → +2.0)
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={
                 "low_energy": ModifierConfig(
                     bar="energy",
@@ -2268,12 +2202,12 @@ class TestCalculateRewards:
                     ],
                 ),
             },
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=1.0,
                 bars=["energy"],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="rnd", base_weight=0.1, apply_modifiers=["low_energy"]),
+            intrinsic=_intrinsic(strategy="rnd", base_weight=0.1, apply_modifiers=["low_energy"]),
             shaping=[
                 EfficiencyBonusConfig(
                     type="efficiency_bonus",
@@ -2302,7 +2236,7 @@ class TestCalculateRewards:
             device=device,
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Test scenarios (after bug fixes):
         # Agent 0: energy=0.8 → extrinsic=0.8, intrinsic=(1.0*0.1)×1.0=0.1, shaping=2.0 → total=2.9
@@ -2318,13 +2252,16 @@ class TestCalculateRewards:
 
         total_rewards, intrinsic_weights, components = engine.calculate_rewards(
             step_counts=step_counts,
+            terminal_reward=torch.zeros_like(dones, dtype=torch.float32),
+            terminal_fired=torch.zeros_like(dones),
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Verify extrinsic (dead agents get 0.0)
-        assert torch.allclose(components["extrinsic"], torch.tensor([0.8, 0.6, 0.3, 0.0], device=device))
+        assert torch.allclose(components["extrinsic"], torch.tensor([0.8, 0.6, 0.3, 0.0], device=device).double())
 
         # Verify intrinsic (base_weight applied, modifiers applied, dead agents get 0.0)
         # intrinsic = intrinsic_raw * base_weight * modifier_weight
@@ -2332,10 +2269,10 @@ class TestCalculateRewards:
         # Agent 1: 1.0 * 0.1 * 1.0 = 0.1
         # Agent 2: 1.0 * 0.1 * 0.5 = 0.05
         # Agent 3: masked to 0.0 (dead)
-        assert torch.allclose(components["intrinsic"], torch.tensor([0.1, 0.1, 0.05, 0.0], device=device))
+        assert torch.allclose(components["intrinsic"], torch.tensor([0.1, 0.1, 0.05, 0.0], device=device).double())
 
         # Verify shaping (dead agents get 0.0)
-        assert torch.allclose(components["shaping"], torch.tensor([2.0, 0.0, 0.0, 0.0], device=device))
+        assert torch.allclose(components["shaping"], torch.tensor([2.0, 0.0, 0.0, 0.0], device=device).double())
 
         # Verify total
         expected_total = torch.tensor([2.9, 0.7, 0.35, 0.0], device=device)
@@ -2349,8 +2286,7 @@ class TestCalculateRewards:
         """calculate_rewards integrates all DAC components."""
         from townlet.config.drive_as_code import CompletionBonusConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={
                 "health_crisis": ModifierConfig(
                     bar="health",
@@ -2360,12 +2296,12 @@ class TestCalculateRewards:
                     ],
                 ),
             },
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=1.0,
                 bars=["energy", "health"],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="rnd", base_weight=0.1, apply_modifiers=["health_crisis"]),
+            intrinsic=_intrinsic(strategy="rnd", base_weight=0.1, apply_modifiers=["health_crisis"]),
             shaping=[
                 CompletionBonusConfig(
                     type="completion_bonus",
@@ -2402,7 +2338,7 @@ class TestCalculateRewards:
             device=device,
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         meters = torch.tensor([[1.0, 1.0], [0.5, 0.5], [0.8, 0.2]], device=device)
         dones = torch.tensor([False, False, False], device=device)
@@ -2410,14 +2346,17 @@ class TestCalculateRewards:
         step_counts = torch.tensor([5, 5, 5], device=device)
 
         # Agent 0 just used Bed, agent 1 just used Fridge, agent 2 did nothing
-        last_action_affordance = ["Bed", "Fridge", None]
+        completed = {0: "Bed", 1: "Fridge"}
 
         total_rewards, intrinsic_weights, components = engine.calculate_rewards(
             step_counts=step_counts,
+            terminal_reward=torch.zeros_like(dones, dtype=torch.float32),
+            terminal_fired=torch.zeros_like(dones),
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
-            last_action_affordance=last_action_affordance,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
+            completed_interactions=completed,
         )
 
         # After bug fixes (base_weight now applied):
@@ -2431,8 +2370,7 @@ class TestCalculateRewards:
 
     def test_components_includes_intrinsic_raw(self, bar_index_map_dual):
         """Components dict includes intrinsic_raw (before modifiers, after base_weight)."""
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={
                 "energy_crisis": ModifierConfig(
                     bar="energy",
@@ -2442,12 +2380,12 @@ class TestCalculateRewards:
                     ],
                 ),
             },
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=1.0,
                 bars=["energy", "health"],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="rnd", base_weight=0.5, apply_modifiers=["energy_crisis"]),
+            intrinsic=_intrinsic(strategy="rnd", base_weight=0.5, apply_modifiers=["energy_crisis"]),
         )
 
         device = torch.device("cpu")
@@ -2477,7 +2415,7 @@ class TestCalculateRewards:
             device=device,
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Test scenarios:
         # Agent 0: energy=1.0 (normal), health=1.0 → modifier=1.0
@@ -2490,9 +2428,12 @@ class TestCalculateRewards:
 
         total_rewards, intrinsic_weights, components = engine.calculate_rewards(
             step_counts=step_counts,
+            terminal_reward=torch.zeros_like(dones, dtype=torch.float32),
+            terminal_fired=torch.zeros_like(dones),
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Verify components dict contains intrinsic_raw
@@ -2512,7 +2453,7 @@ class TestCalculateRewards:
         # Agent 1: 1.5 * 1.0 = 1.5
         # Agent 2: 2.0 * 0.0 = 0.0 (crisis suppression)
         expected_intrinsic = torch.tensor([1.0, 1.5, 0.0], device=device)
-        assert torch.allclose(components["intrinsic"], expected_intrinsic), "intrinsic should be intrinsic_raw * modifier"
+        assert torch.allclose(components["intrinsic"], expected_intrinsic.double()), "intrinsic should be intrinsic_raw * modifier"
 
         # Verify intrinsic_weights (modifier values)
         expected_weights = torch.tensor([1.0, 1.0, 0.0], device=device)
@@ -2520,15 +2461,14 @@ class TestCalculateRewards:
 
     def test_calculate_rewards_no_intrinsic(self, bar_index_map_single):
         """calculate_rewards works when intrinsic_raw is zeros."""
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=2.0,
                 bars=["energy"],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
         device = torch.device("cpu")
@@ -2549,7 +2489,7 @@ class TestCalculateRewards:
             device=device,
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         meters = torch.tensor([[1.0], [0.5]], device=device)
         dones = torch.tensor([False, False], device=device)
@@ -2558,28 +2498,30 @@ class TestCalculateRewards:
 
         total_rewards, intrinsic_weights, components = engine.calculate_rewards(
             step_counts=step_counts,
+            terminal_reward=torch.zeros_like(dones, dtype=torch.float32),
+            terminal_fired=torch.zeros_like(dones),
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Should have only extrinsic rewards
         assert torch.allclose(total_rewards, torch.tensor([2.0, 1.0], device=device))
-        assert torch.allclose(components["intrinsic"], torch.tensor([0.0, 0.0], device=device))
+        assert torch.allclose(components["intrinsic"], torch.tensor([0.0, 0.0], device=device).double())
 
     def test_calculate_rewards_kwargs_propagation(self, bar_index_map_dual):
         """calculate_rewards passes kwargs to shaping bonuses."""
         from townlet.config.drive_as_code import ApproachRewardConfig
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=1.0,
                 bars=["energy", "health"],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
             shaping=[
                 ApproachRewardConfig(
                     type="approach_reward",
@@ -2617,7 +2559,7 @@ class TestCalculateRewards:
             device=device,
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         meters = torch.tensor([[1.0, 1.0], [1.0, 1.0]], device=device)
         dones = torch.tensor([False, False], device=device)
@@ -2626,22 +2568,26 @@ class TestCalculateRewards:
 
         # Agent 0 at distance 2.0 from Bed, Agent 1 at distance 4.0
         agent_positions = torch.tensor([[0.0, 0.0], [3.0, 0.0]], device=device)
-        affordance_positions = {"Bed": torch.tensor([0.0, 2.0], device=device)}
+        affordance_layout = AffordanceLayout(torch.tensor([[[0.0, 2.0]]], device=device).expand(num_agents, -1, -1), {"Bed": 0})
 
         total_rewards, intrinsic_weights, components = engine.calculate_rewards(
             step_counts=step_counts,
+            terminal_reward=torch.zeros_like(dones, dtype=torch.float32),
+            terminal_fired=torch.zeros_like(dones),
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
             agent_positions=agent_positions,
-            affordance_positions=affordance_positions,
+            affordance_layout=affordance_layout,
+            substrate=make_grid2d_substrate(distance_metric="euclidean"),
         )
 
         # Shaping bonus should be computed based on Euclidean distance
         # Agent 0: distance=sqrt((0-0)^2 + (0-2)^2) = 2.0, bonus = 1.0 * (1 - 2.0/5.0) = 0.6
         # Agent 1: distance=sqrt((3-0)^2 + (0-2)^2) = sqrt(13) ≈ 3.606, bonus = 1.0 * (1 - 3.606/5.0) ≈ 0.2789
-        assert torch.allclose(components["shaping"][0], torch.tensor(0.6, device=device))
-        assert torch.allclose(components["shaping"][1], torch.tensor(1.0 * (1.0 - 3.606 / 5.0), device=device), atol=1e-3)
+        assert torch.allclose(components["shaping"][0], torch.tensor(0.6, device=device).double())
+        assert torch.allclose(components["shaping"][1], torch.tensor(1.0 * (1.0 - 3.606 / 5.0), device=device).double(), atol=1e-3)
 
 
 class TestDACEngineBugFixes:
@@ -2679,15 +2625,14 @@ class TestDACEngineBugFixes:
         )
 
         # Create DAC config with intrinsic and shaping
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=1.0,
                 bars=["energy", "health"],
             ),
-            intrinsic=IntrinsicStrategyConfig(
+            intrinsic=_intrinsic(
                 strategy="rnd",
                 base_weight=0.5,
                 apply_modifiers=[],
@@ -2702,7 +2647,7 @@ class TestDACEngineBugFixes:
             ],
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         # Test scenario: 2 alive agents, 2 dead agents
         meters = torch.tensor(
@@ -2720,9 +2665,12 @@ class TestDACEngineBugFixes:
 
         total_rewards, intrinsic_weights, components = engine.calculate_rewards(
             step_counts=step_counts,
+            terminal_reward=torch.zeros_like(dones, dtype=torch.float32),
+            terminal_fired=torch.zeros_like(dones),
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Dead agents (indices 1, 3) must have 0.0 for intrinsic rewards
@@ -2768,22 +2716,21 @@ class TestDACEngineBugFixes:
         )
 
         # Test with base_weight=0.3 and NO modifiers
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=1.0,
                 bars=["energy"],
             ),
-            intrinsic=IntrinsicStrategyConfig(
+            intrinsic=_intrinsic(
                 strategy="rnd",
                 base_weight=0.3,  # This should multiply intrinsic_raw
                 apply_modifiers=[],
             ),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         meters = torch.tensor([[1.0], [1.0]], device=device)
         dones = torch.tensor([False, False], device=device)
@@ -2792,19 +2739,22 @@ class TestDACEngineBugFixes:
 
         total_rewards, intrinsic_weights, components = engine.calculate_rewards(
             step_counts=step_counts,
+            terminal_reward=torch.zeros_like(dones, dtype=torch.float32),
+            terminal_fired=torch.zeros_like(dones),
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Expected: intrinsic = intrinsic_raw * base_weight
         # Agent 0: 1.0 * 0.3 = 0.3
         # Agent 1: 2.0 * 0.3 = 0.6
         assert torch.allclose(
-            components["intrinsic"][0], torch.tensor(0.3, device=device)
+            components["intrinsic"][0], torch.tensor(0.3, device=device, dtype=torch.float64)
         ), f"Agent 0: expected 0.3, got {components['intrinsic'][0]}"
         assert torch.allclose(
-            components["intrinsic"][1], torch.tensor(0.6, device=device)
+            components["intrinsic"][1], torch.tensor(0.6, device=device, dtype=torch.float64)
         ), f"Agent 1: expected 0.6, got {components['intrinsic'][1]}"
 
     def test_intrinsic_apply_modifiers_honored(self, bar_index_map_single):
@@ -2831,8 +2781,7 @@ class TestDACEngineBugFixes:
 
         # Create two modifiers: modifier_a (2x) and modifier_b (3x)
         # But only apply modifier_a to intrinsic
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={
                 "modifier_a": ModifierConfig(
                     bar="energy",
@@ -2847,19 +2796,19 @@ class TestDACEngineBugFixes:
                     ],
                 ),
             },
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=1.0,
                 bars=["energy"],
             ),
-            intrinsic=IntrinsicStrategyConfig(
+            intrinsic=_intrinsic(
                 strategy="rnd",
                 base_weight=1.0,
                 apply_modifiers=["modifier_a"],  # Only apply modifier_a (NOT modifier_b)
             ),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         meters = torch.tensor([[0.5], [0.5]], device=device)
         dones = torch.tensor([False, False], device=device)
@@ -2868,19 +2817,22 @@ class TestDACEngineBugFixes:
 
         total_rewards, intrinsic_weights, components = engine.calculate_rewards(
             step_counts=step_counts,
+            terminal_reward=torch.zeros_like(dones, dtype=torch.float32),
+            terminal_fired=torch.zeros_like(dones),
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Expected: intrinsic = intrinsic_raw * base_weight * modifier_a
         # Should be: 1.0 * 1.0 * 2.0 = 2.0
         # Should NOT be: 1.0 * 1.0 * 2.0 * 3.0 = 6.0 (if all modifiers applied)
         assert torch.allclose(
-            components["intrinsic"][0], torch.tensor(2.0, device=device)
+            components["intrinsic"][0], torch.tensor(2.0, device=device, dtype=torch.float64)
         ), f"Agent 0: expected 2.0, got {components['intrinsic'][0]} (if 6.0, all modifiers applied incorrectly)"
         assert torch.allclose(
-            components["intrinsic"][1], torch.tensor(2.0, device=device)
+            components["intrinsic"][1], torch.tensor(2.0, device=device, dtype=torch.float64)
         ), f"Agent 1: expected 2.0, got {components['intrinsic'][1]}"
 
     def test_extrinsic_apply_modifiers_honored(self, bar_index_map_dual):
@@ -2915,8 +2867,7 @@ class TestDACEngineBugFixes:
         )
 
         # Create a modifier that applies 2x multiplier
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={
                 "double_modifier": ModifierConfig(
                     bar="energy",
@@ -2925,19 +2876,19 @@ class TestDACEngineBugFixes:
                     ],
                 ),
             },
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=1.0,
                 bars=["energy", "health"],
                 apply_modifiers=["double_modifier"],  # Apply modifier to extrinsic
             ),
-            intrinsic=IntrinsicStrategyConfig(
+            intrinsic=_intrinsic(
                 strategy="none",
                 base_weight=0.0,
             ),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         meters = torch.tensor([[0.5, 0.4], [0.6, 0.3]], device=device)
         dones = torch.tensor([False, False], device=device)
@@ -2946,9 +2897,12 @@ class TestDACEngineBugFixes:
 
         total_rewards, intrinsic_weights, components = engine.calculate_rewards(
             step_counts=step_counts,
+            terminal_reward=torch.zeros_like(dones, dtype=torch.float32),
+            terminal_fired=torch.zeros_like(dones),
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Expected: extrinsic = (base * energy * health) * modifier
@@ -2956,15 +2910,14 @@ class TestDACEngineBugFixes:
         # Agent 1: (1.0 * 0.6 * 0.3) * 2.0 = 0.18 * 2.0 = 0.36
         # Without modifier bug fix, would be: 0.2 and 0.18
         assert torch.allclose(
-            components["extrinsic"][0], torch.tensor(0.4, device=device)
+            components["extrinsic"][0], torch.tensor(0.4, device=device, dtype=torch.float64)
         ), f"Agent 0: expected 0.4, got {components['extrinsic'][0]} (if 0.2, modifier not applied)"
         assert torch.allclose(
-            components["extrinsic"][1], torch.tensor(0.36, device=device)
+            components["extrinsic"][1], torch.tensor(0.36, device=device, dtype=torch.float64)
         ), f"Agent 1: expected 0.36, got {components['extrinsic'][1]}"
 
         # Test another strategy: additive_unweighted
-        dac_config_additive = DriveAsCodeConfig(
-            version="1.0",
+        dac_config_additive = _drive(
             modifiers={
                 "double_modifier": ModifierConfig(
                     bar="energy",
@@ -2973,35 +2926,38 @@ class TestDACEngineBugFixes:
                     ],
                 ),
             },
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="additive_unweighted",
                 base=0.0,
                 bars=["energy", "health"],
                 apply_modifiers=["double_modifier"],
             ),
-            intrinsic=IntrinsicStrategyConfig(
+            intrinsic=_intrinsic(
                 strategy="none",
                 base_weight=0.0,
             ),
         )
 
-        engine_additive = DACEngine(dac_config_additive, vfs_registry, device, num_agents, bar_index_map_dual)
+        engine_additive = DACEngine(dac_config_additive, vfs_registry, device, num_agents, bar_index_map_dual, level_name="test")
 
         total_rewards_add, _, components_add = engine_additive.calculate_rewards(
             step_counts=step_counts,
+            terminal_reward=torch.zeros_like(dones, dtype=torch.float32),
+            terminal_fired=torch.zeros_like(dones),
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
 
         # Expected: extrinsic = (base + energy + health) * modifier
         # Agent 0: (0.0 + 0.5 + 0.4) * 2.0 = 0.9 * 2.0 = 1.8
         # Agent 1: (0.0 + 0.6 + 0.3) * 2.0 = 0.9 * 2.0 = 1.8
         assert torch.allclose(
-            components_add["extrinsic"][0], torch.tensor(1.8, device=device)
+            components_add["extrinsic"][0], torch.tensor(1.8, device=device, dtype=torch.float64)
         ), f"Additive Agent 0: expected 1.8, got {components_add['extrinsic'][0]} (if 0.9, modifier not applied)"
         assert torch.allclose(
-            components_add["extrinsic"][1], torch.tensor(1.8, device=device)
+            components_add["extrinsic"][1], torch.tensor(1.8, device=device, dtype=torch.float64)
         ), f"Additive Agent 1: expected 1.8, got {components_add['extrinsic'][1]}"
 
 
@@ -3029,18 +2985,17 @@ class TestDeviceMismatch:
             device=device,
         )
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=1.0,
                 bars=["energy"],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Create inputs - all correct except meters
         step_counts = torch.zeros(num_agents, device=device)
@@ -3055,9 +3010,12 @@ class TestDeviceMismatch:
         # Test passes normally when all on same device
         total, weights, components = engine.calculate_rewards(
             step_counts=step_counts,
+            terminal_reward=torch.zeros_like(dones, dtype=torch.float32),
+            terminal_fired=torch.zeros_like(dones),
             dones=dones,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
+            runtime_intrinsic_scale=torch.ones_like(intrinsic_raw),
         )
         assert total.device == device
 
@@ -3087,18 +3045,17 @@ class TestDeviceMismatch:
             device=device,
         )
 
-        dac_config = DriveAsCodeConfig(
-            version="1.0",
+        dac_config = _drive(
             modifiers={},
-            extrinsic=ExtrinsicStrategyConfig(
+            extrinsic=_extrinsic(
                 type="multiplicative",
                 base=1.0,
                 bars=["energy"],
             ),
-            intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0),
+            intrinsic=_intrinsic(strategy="none", base_weight=0.0),
         )
 
-        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single)
+        engine = DACEngine(dac_config, vfs_registry, device, num_agents, bar_index_map_single, level_name="test")
 
         # Verify the engine has device attribute properly set
         assert engine.device == device, "DACEngine should store device"

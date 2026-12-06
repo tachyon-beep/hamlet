@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 import torch
 
-from townlet.config.affordances_v2_config import AffordancesV2Config, load_affordances_v2_config
-from townlet.config.bars_v2_config import BarsV2Config, load_bars_v2_config
+from tests.test_townlet._fixtures.declaration_docs import yaml_document
+from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.bars_v2_config import BarsV2Config
 from townlet.vfs.vtc import compile_vtc_modulations, compile_vtc_passive_depletions, compile_vtc_threshold_cascades
 
 LEVEL_NAMES = (
@@ -30,19 +31,17 @@ def _sample_bar_state(bars: BarsV2Config) -> dict[str, torch.Tensor]:
     return {meter.name: torch.roll(SAMPLE_BAR_VALUES, shifts=index).clone() for index, meter in enumerate(bars.meters)}
 
 
-def _legacy_decay_and_cascades(
+def _expected_meter_dynamics(
     bars: BarsV2Config,
     bars_state: dict[str, torch.Tensor],
-    *,
-    depletion_multiplier: float,
 ) -> dict[str, torch.Tensor]:
     updated = {name: value.clone() for name, value in bars_state.items()}
 
     for meter in bars.meters:
         updated[meter.name] = torch.clamp(
-            updated[meter.name] - (float(meter.depletion.passive) * depletion_multiplier),
-            min=0.0,
-            max=1.0,
+            updated[meter.name] - meter.depletion.passive + meter.recovery.natural,
+            min=meter.bounds.min,
+            max=meter.bounds.max,
         )
 
     phase_snapshot = {name: value.clone() for name, value in updated.items()}
@@ -58,7 +57,8 @@ def _legacy_decay_and_cascades(
                 -strength * ((threshold - source) / threshold),
                 torch.zeros_like(source),
             )
-        updated[cascade.target] = torch.clamp(updated[cascade.target] + delta, min=0.0, max=1.0)
+        bounds = next(meter.bounds for meter in bars.meters if meter.name == cascade.target)
+        updated[cascade.target] = torch.clamp(updated[cascade.target] + delta, min=bounds.min, max=bounds.max)
 
     return updated
 
@@ -92,10 +92,9 @@ def _legacy_affordance_multiplier(
 
 
 @pytest.mark.parametrize("level_name", LEVEL_NAMES)
-@pytest.mark.parametrize("depletion_multiplier", (1.0, 1.75))
-def test_vtc_decay_and_cascades_match_legacy_formulas(level_name: str, depletion_multiplier: float) -> None:
-    """VTC passive depletion plus cascades should match the old per-level formulas."""
-    bars = load_bars_v2_config(_level_dir(level_name))
+def test_vtc_passive_dynamics_match_authored_rates_and_bounds(level_name: str) -> None:
+    """Compare the compiled program with the per-level recovery, drain and cascade arithmetic."""
+    bars = BarsV2Config.model_validate(yaml_document(_level_dir(level_name) / "bars.yaml")["bars"])
     initial = _sample_bar_state(bars)
     active_mask = torch.ones(SAMPLE_BAR_VALUES.shape, dtype=torch.bool)
 
@@ -103,14 +102,13 @@ def test_vtc_decay_and_cascades_match_legacy_formulas(level_name: str, depletion
         bars_state=initial,
         active_mask=active_mask,
         device=torch.device("cpu"),
-        depletion_multiplier=depletion_multiplier,
     )
     actual = compile_vtc_threshold_cascades(bars.cascades, bars.meters).apply(
         bars_state=depleted,
         active_mask=active_mask,
         device=torch.device("cpu"),
     )
-    expected = _legacy_decay_and_cascades(bars, initial, depletion_multiplier=depletion_multiplier)
+    expected = _expected_meter_dynamics(bars, initial)
 
     for meter in bars.meters:
         assert torch.allclose(actual[meter.name], expected[meter.name], atol=1e-6), f"{level_name} {meter.name}"
@@ -119,8 +117,8 @@ def test_vtc_decay_and_cascades_match_legacy_formulas(level_name: str, depletion
 @pytest.mark.parametrize("level_name", LEVEL_NAMES)
 def test_vtc_modulations_match_legacy_linear_multiplier_formula(level_name: str) -> None:
     """VTC affordance modulations should match the legacy linear multiplier formula."""
-    bars = load_bars_v2_config(_level_dir(level_name))
-    affordances = load_affordances_v2_config(_level_dir(level_name))
+    bars = BarsV2Config.model_validate(yaml_document(_level_dir(level_name) / "bars.yaml")["bars"])
+    affordances = AffordancesV2Config.model_validate(yaml_document(_level_dir(level_name) / "affordances.yaml")["affordances"])
     bars_state = _sample_bar_state(bars)
     active_mask = torch.tensor([True, True, False, True, False, True, True])
     program = compile_vtc_modulations(affordances.modulations)

@@ -11,7 +11,7 @@ from townlet.substrate.grid3d import Grid3DSubstrate
 
 
 class TestActionSpaceDynamicSizing:
-    """Test that VectorizedHamletEnv uses substrate.action_space_size."""
+    """Test that VectorizedHamletEnv uses len(substrate.get_default_actions())."""
 
     @pytest.fixture
     def minimal_config(self):
@@ -22,25 +22,27 @@ class TestActionSpaceDynamicSizing:
 
     def test_env_respects_grid2d_action_space(self, minimal_config):
         """Environment action_dim matches Grid2D substrate."""
-        substrate = Grid2DSubstrate(8, 8, "clamp", "manhattan")
+        substrate = Grid2DSubstrate(8, 8, ("clamp",) * 2, "manhattan", topology="square", enable_diagonals=True, blocked=())
 
         # Create environment (would need full config in real test)
         # env = <vectorized environment instantiated via fixtures>
 
         # Verify action dimension matches substrate
-        # assert env.action_dim == substrate.action_space_size
+        # assert env.action_dim == len(substrate.get_default_actions())
         # assert env.action_dim == 10
 
         # Placeholder for now - actual test will be in integration tests
         # 4 cardinal + 4 diagonals + INTERACT + WAIT
         # 4 cardinal + 4 diagonals + INTERACT (WAIT now comes from custom actions)
-        assert substrate.action_space_size == 9
+        assert len(substrate.get_default_actions()) == 9
 
     def test_env_respects_grid3d_action_space(self):
         """Environment action_dim matches Grid3D substrate."""
-        substrate = Grid3DSubstrate(8, 8, 3, "clamp")
+        substrate = Grid3DSubstrate(
+            8, 8, 3, ("clamp",) * 3, distance_metric="manhattan", topology="cubic", enable_diagonals=True, blocked=()
+        )
         # 4 cardinal (XY) + 4 diagonals (XY) + 2 vertical (±Z) + INTERACT (WAIT now custom)
-        assert substrate.action_space_size == 11
+        assert len(substrate.get_default_actions()) == 11
 
     def test_env_respects_continuous_action_spaces(self):
         """Environment action_dim matches Continuous substrates."""
@@ -50,7 +52,6 @@ class TestActionSpaceDynamicSizing:
             boundary="clamp",
             movement_delta=0.5,
             interaction_radius=1.0,
-            action_discretization={"num_directions": 8, "num_magnitudes": 3},
             distance_metric="euclidean",
         )
         c2d = Continuous2DSubstrate(
@@ -74,21 +75,20 @@ class TestActionSpaceDynamicSizing:
             boundary="clamp",
             movement_delta=0.5,
             interaction_radius=1.0,
-            action_discretization={"num_directions": 8, "num_magnitudes": 3},
             distance_metric="euclidean",
         )
 
-        assert c1d.action_space_size == 3
+        assert len(c1d.get_default_actions()) == 3
         # Continuous2D uses discretized actions: movements + INTERACT (STOP is custom-only)
         expected_2d = 8 * (3 - 1) + 1
-        assert c2d.action_space_size == expected_2d
+        assert len(c2d.get_default_actions()) == expected_2d
         # Continuous3D retains canonical moves + INTERACT
-        assert c3d.action_space_size == 7
+        assert len(c3d.get_default_actions()) == 7
 
     def test_env_respects_aspatial_action_space(self):
         """Environment action_dim matches Aspatial substrate."""
         substrate = AspatialSubstrate()
-        assert substrate.action_space_size == 1
+        assert len(substrate.get_default_actions()) == 1
 
 
 class TestEnvironmentActionSpace:
@@ -113,6 +113,6 @@ class TestEnvironmentActionSpace:
         assert env.action_space.action_dim == expected_action_dim, f"Composed action_space must match compiled metadata for {config_dir}"
 
         # Substrate portion of the action space should align with substrate definition.
-        assert (
-            env.action_space.substrate_action_count == env.substrate.action_space_size
-        ), "Substrate action slice must reflect substrate.action_space_size"
+        assert env.action_space.substrate_action_count == len(
+            env.substrate.get_default_actions()
+        ), "Substrate action slice must reflect len(substrate.get_default_actions())"

@@ -1,0 +1,8 @@
+arena:
+  blocked: []
+  axes: [{size: 5, boundary: clamp}, {size: 5, boundary: clamp}, {size: 5, boundary: clamp}, {size: 5, boundary: clamp}]
+  zones: {}
+  placement:
+    resample: every_episode
+    affordances: {}
+  spawn: {type: random, zone: null, avoid_affordances: false}

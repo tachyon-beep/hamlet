@@ -30,6 +30,7 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -58,7 +59,7 @@ def _pack(tmp_path: Path, effect: dict, *, metric: str | None = None) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
     effects = {"version": "1.0", "effect_definitions": [effect], "max_active_effects": BUDGET}
-    (pack / "effects.yaml").write_text(yaml.safe_dump(effects, sort_keys=False))
+    (pack / "effects.yaml").write_text(yaml.safe_dump({"effects": effects}, sort_keys=False))
     if metric is not None:
         stratum = yaml.safe_load((pack / "stratum.yaml").read_text())
         stratum["stratum"]["substrate"]["grid"]["distance_metric"] = metric
@@ -68,9 +69,7 @@ def _pack(tmp_path: Path, effect: dict, *, metric: str | None = None) -> Path:
 
 def _env(pack: Path, num_agents: int):
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    env = universe.create_environment(num_agents=num_agents, level_name=LEVEL, device="cpu")
-    env.reset()
-    return env
+    return start_vector_action_episode(universe, level=LEVEL, worlds=tuple(f"effect-world-{i}" for i in range(num_agents)))
 
 
 def _spawn(env, effect_id: str, target: int = 0, *, world: int | None = None) -> None:
@@ -92,12 +91,8 @@ def _spawn_in_every_world(env, effect_id: str) -> None:
         _spawn(env, effect_id, agent)
 
 
-def _wait(env) -> None:
-    env.step(torch.full((env.num_agents,), env.action_dim - 1, dtype=torch.long))
-
-
-def _place(env, positions: list[list[int]]) -> None:
-    env.positions.copy_(torch.tensor(positions, dtype=env.positions.dtype, device=env.positions.device))
+def _wait(env, step):
+    step(torch.full((env.num_agents,), env.action_ids["WAIT"], dtype=torch.long))
 
 
 # -- probe_a.py C: time -------------------------------------------------------------------
@@ -106,12 +101,12 @@ def _place(env, positions: list[list[int]]) -> None:
 def test_tick_compiles_in_an_effect_and_reads_the_engine_tick(tmp_path: Path) -> None:
     """A global effect copies the engine tick into a global variable every tick."""
     pack = _pack(tmp_path, _effect("clock", scope="global", on_tick=[{"modify": "day_count", "value": "tick"}]))
-    env = _env(pack, num_agents=2)
+    env, step = _env(pack, num_agents=2)
     _spawn(env, "clock", world=0)
 
     for _ in range(3):
         ticks_at_effect = env.global_tick
-        _wait(env)
+        _wait(env, step)
 
     # A global-scope effect lives in the world that spawned it (S1): world 1 is untouched.
     assert env.vfs_registry.get("day_count", reader="engine").tolist() == pytest.approx([float(ticks_at_effect), 0.0])
@@ -126,13 +121,13 @@ def test_distance_to_affordance_evaluates_per_agent_in_an_effect(tmp_path: Path)
     effect = _effect(
         "pull", scope="agent", on_tick=[{"modify": "bar.health", "value": 'bar.health - 0.01 * distance_to_affordance("FOOD")'}]
     )
-    env = _env(_pack(tmp_path, effect), num_agents=3)
-    _place(env, [[0, 0], [3, 3], [1, 3]])
+    env, step = _env(_pack(tmp_path, effect), num_agents=3)
+    walk_to_positions(env, step, torch.tensor([[0, 0], [3, 3], [1, 3]], dtype=env.positions.dtype))
     health = env.meter_name_to_index["health"]
     _spawn_in_every_world(env, "pull")
 
     before = env.meters[:, health].clone()
-    _wait(env)
+    _wait(env, step)
     loss = before - env.meters[:, health]
 
     assert (loss[0] - loss[1]).item() == pytest.approx(0.06, abs=1e-5)
@@ -145,13 +140,13 @@ def test_in_range_evaluates_in_an_effect(tmp_path: Path) -> None:
         scope="agent",
         on_tick=[{"modify": "bar.health", "value": 'bar.health - (if in_range("FOOD", 2.0) then 0.1 else 0.0)'}],
     )
-    env = _env(_pack(tmp_path, effect), num_agents=2)
-    _place(env, [[0, 0], [3, 2]])
+    env, step = _env(_pack(tmp_path, effect), num_agents=2)
+    walk_to_positions(env, step, torch.tensor([[0, 0], [3, 2]], dtype=env.positions.dtype))
     health = env.meter_name_to_index["health"]
     _spawn_in_every_world(env, "near_food")
 
     before = env.meters[:, health].clone()
-    _wait(env)
+    _wait(env, step)
     loss = before - env.meters[:, health]
 
     assert (loss[1] - loss[0]).item() == pytest.approx(0.1, abs=1e-5)

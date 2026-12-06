@@ -1,26 +1,23 @@
 #!/usr/bin/env python3
-"""
-Unified Demo Server Entry Point
+"""Train on one level of a config pack and serve the live viewer's WebSocket backend.
 
-Single-command interface for running Hamlet training, inference, and frontend together.
-
-Usage (v2.1 hierarchical configs):
-    python run_demo.py --config configs/default_curriculum --level L1_full_observability --episodes 10000
-
-Author: Hamlet Project
-Date: November 2, 2025
+Usage:
+    python scripts/run_demo.py --world-roster world-roster.json --config configs/default_curriculum \
+        --level L1_full_observability --episodes 10000 --inference-port 8766
 """
 
 import argparse
+import json
 import logging
 import signal
 import sys
 from pathlib import Path
 
 # Add src to path for imports
-sys.path.insert(0, str(Path(__file__).parent / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from townlet.config.training_v2_config import load_training_v2_config
+from townlet.config.resolved_launch import resolve_launch
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.unified_server import UnifiedServer
 
 # Configure logging
@@ -31,24 +28,21 @@ logger = logging.getLogger(__name__)
 def parse_args() -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(
-        description="Unified Hamlet Demo Server - Training, Inference, and Visualization",
+        description="Townlet training with a live inference server for the viewer",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
   # Start training + inference (then run frontend separately) for a given level
-  python run_demo.py --config configs/default_curriculum --level L1_full_observability --episodes 10000 --inference-port 8766
+  python run_demo.py --world-roster world-roster.json --config configs/default_curriculum \\
+      --level L1_full_observability --episodes 10000 --inference-port 8766
   # In another terminal: cd frontend && npm run dev
 
   # Resume from checkpoint
-  python run_demo.py --config configs/default_curriculum --level L1_full_observability \\
-      --checkpoint-dir runs/L1_full_observability/2025-11-02_123456/checkpoints --inference-port 8766
-
-  # Start a fresh branch when that checkpoint's VFS ABI no longer matches
-  python run_demo.py --config configs/default_curriculum --level L1_full_observability \\
-      --checkpoint-dir runs/L1_full_observability/2025-11-02_123456/checkpoints --inference-port 8766 --force-new-vfs
+  python run_demo.py --world-roster world-roster.json --config configs/default_curriculum --level L1_full_observability \\
+      --checkpoint-dir "$CHECKPOINT_ROOT" --metrics-db "$METRICS_DB" --inference-port 8766
 
   # Custom inference port
-  python run_demo.py --config configs/default_curriculum --level L1_full_observability \\
+  python run_demo.py --world-roster world-roster.json --config configs/default_curriculum --level L1_full_observability \\
       --episodes 5000 --inference-port 8800
 
 Note:
@@ -59,10 +53,16 @@ Note:
 
     # Required arguments
     parser.add_argument(
+        "--world-roster",
+        type=Path,
+        required=True,
+        help="Authored world-roster-v1 JSON declaration for the selected training run",
+    )
+    parser.add_argument(
         "--config",
         type=str,
         required=True,
-        help="Path to v2.1 experiment directory (e.g., configs/default_curriculum)",
+        help="Config pack directory (e.g., configs/default_curriculum)",
     )
 
     parser.add_argument(
@@ -92,13 +92,13 @@ Note:
         help="Port for inference WebSocket server",
     )
 
-    parser.add_argument("--debug", action="store_true", help="Enable debug-level logging for troubleshooting")
-
+    parser.add_argument("--metrics-db", type=Path, help="Metrics database selecting the run within the checkpoint root")
     parser.add_argument(
-        "--force-new-vfs",
-        action="store_true",
-        help="Start a fresh run branch instead of resuming when checkpoint vfs_hash differs from the current VFS ABI",
+        "--rewind-to-sequence",
+        type=int,
+        help="Resume from this verified checkpoint sequence and discard later checkpoints and outputs",
     )
+    parser.add_argument("--debug", action="store_true", help="Enable debug-level logging for troubleshooting")
 
     return parser.parse_args()
 
@@ -112,51 +112,24 @@ def main():
         logging.getLogger().setLevel(logging.DEBUG)
         logger.debug("Debug logging enabled")
 
-    # Determine experiment root and per-level training config path.
-    # Accept both experiment-root and direct level paths for convenience.
-    raw_path = Path(args.config)
-    if not raw_path.is_dir():
-        logger.error(f"Config path '{raw_path}' is not a directory")
+    # The compiler owns declaration transport and located selection diagnostics.
+    try:
+        world_roster = WorldRosterDeclaration.from_dict(json.loads(args.world_roster.read_bytes()))
+        resolved = resolve_launch(Path(args.config), level_name=args.level)
+    except Exception as error:
+        logger.error("Failed to resolve launch: %s", error)
+        if args.debug:
+            logger.exception("Full traceback:")
         sys.exit(1)
 
-    level_name = args.level
-
-    # Heuristic: if user passed a level directory (…/levels/<level_name>), normalize to experiment root.
-    if raw_path.parent.name == "levels" and (raw_path.parent.parent / "experiment.yaml").exists():
-        experiment_root = raw_path.parent.parent
-        logger.info(
-            "Interpreting --config=%s as level directory; using experiment root %s and level '%s'",
-            raw_path,
-            experiment_root,
-            level_name,
-        )
-    else:
-        experiment_root = raw_path
-
-    if not (experiment_root / "experiment.yaml").exists():
-        logger.error(
-            "Experiment root '%s' does not contain experiment.yaml. "
-            "Pass the v2.1 experiment directory (e.g., configs/default_curriculum).",
-            experiment_root,
-        )
-        sys.exit(1)
-
-    config_dir = experiment_root
-    config_file = experiment_root / "levels" / level_name / "training.yaml"
-    if not config_file.exists():
-        logger.error(f"Training config not found for level '{level_name}': {config_file}")
-        sys.exit(1)
-
-    # Read total_episodes from config if not provided via CLI
+    config_dir = resolved.root
+    level_name = resolved.level_name
+    run_origin = resolved.declaration_origins[f"levels/{level_name}/run"]
+    authored_episodes = resolved.compiled.get_level(resolved.level_name).run.identity.episodes
+    # Preserve the explicit runtime request without changing the authored DTO.
     total_episodes = args.episodes
     if total_episodes is None:
-        try:
-            training_cfg = load_training_v2_config(config_file.parent)
-            total_episodes = training_cfg.training_loop.max_episodes
-            logger.debug(f"Read max_episodes={total_episodes} from training.training_loop.max_episodes")
-        except Exception as e:
-            logger.error(f"Failed to read max_episodes from config (v2.1 schema required): {e}")
-            sys.exit(1)
+        total_episodes = authored_episodes
 
     # Print startup banner
     logger.info("=" * 60)
@@ -164,11 +137,12 @@ def main():
     logger.info("=" * 60)
     logger.info(f"Experiment Root: {config_dir}")
     logger.info(f"Level: {level_name}")
-    logger.info(f"Training Config: {config_file}")
+    logger.info("Run declaration: %s", run_origin)
+    logger.info("Authored Episodes: %s", authored_episodes)
     if args.episodes is not None:
         logger.info(f"Episodes: {total_episodes} (from --episodes flag)")
     else:
-        logger.info(f"Episodes: {total_episodes} (from training config)")
+        logger.info(f"Episodes: {total_episodes} (from run.identity.episodes)")
     if args.checkpoint_dir:
         logger.info(f"Checkpoint Dir: {args.checkpoint_dir}")
     else:
@@ -185,7 +159,9 @@ def main():
             checkpoint_dir=args.checkpoint_dir,
             inference_port=args.inference_port,
             level_name=level_name,
-            force_new_vfs=args.force_new_vfs,
+            world_roster=world_roster,
+            metrics_db=args.metrics_db,
+            rewind_to_sequence=args.rewind_to_sequence,
         )
     except Exception as e:
         logger.error(f"Failed to create UnifiedServer: {e}")

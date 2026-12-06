@@ -208,7 +208,7 @@ class EffectAdmissionSnapshot:
     item_effects: _ListMappingState[int, ActiveEffect]
     affordance_effects: _ListMappingState[tuple[int, int], ActiveEffect]
     effect_values: list[tuple[ActiveEffect, dict[str, Any]]]
-    next_instance_id: int
+    next_instance_ids: list[int]
     current_step: int
     scheduler: Scheduler
     pending: _ListMappingState[int, ScheduledItem]
@@ -238,7 +238,7 @@ class EffectAdmissionSnapshot:
             item_effects=_ListMappingState.capture(manager.item_effects),
             affordance_effects=_ListMappingState.capture(manager.affordance_effects),
             effect_values=[(effect, {field.name: getattr(effect, field.name) for field in fields(effect)}) for effect in effects],
-            next_instance_id=manager.next_instance_id,
+            next_instance_ids=manager.next_instance_ids.copy(),
             current_step=manager.current_step,
             scheduler=manager.scheduler,
             pending=_ListMappingState.capture(manager.scheduler.pending),
@@ -272,7 +272,7 @@ class EffectAdmissionSnapshot:
         self.item_effects.restore()
         self.manager.affordance_effects = self.affordance_effects.mapping
         self.affordance_effects.restore()
-        self.manager.next_instance_id = self.next_instance_id
+        self.manager.next_instance_ids[:] = self.next_instance_ids
         self.manager.current_step = self.current_step
         self.manager.scheduler = self.scheduler
         self.scheduler.pending = self.pending.mapping

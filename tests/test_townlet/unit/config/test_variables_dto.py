@@ -107,6 +107,28 @@ def test_random_initializer_parameters_refuse_before_allocation(mode, params):
         VariableDeclaration.model_validate(payload)
 
 
+def _reset_compiled_env(compiled, level_name, world_ids):
+    from townlet.config.world_roster import WorldRosterDeclaration
+
+    env = compiled.create_environment(
+        num_agents=len(world_ids),
+        level_name=level_name,
+        device="cpu",
+        world_roster=WorldRosterDeclaration(world_ids),
+        training_seed=compiled.get_level(level_name).run.identity.seed,
+        lane_world_ids=world_ids,
+    )
+    owner = object()
+    role_owners = dict.fromkeys(
+        ("population", "curriculum", "exploration", "network", "optimizer", "scheduler", "replay", "selection", "curiosity"),
+        owner,
+    )
+    authority = env.bind_boundary_authority(owner=owner, role_owners=role_owners)
+    release = env.install_boundary_release(authority.bootstrap())
+    env.reset(reservation=env.prepare_episode(batch_episode=0, release=release))
+    return env
+
+
 def test_item_reference_null_initializes_actual_arena_as_unbound(tmp_path):
     import shutil
 
@@ -123,8 +145,7 @@ def test_item_reference_null_initializes_actual_arena_as_unbound(tmp_path):
     path.write_text(yaml.safe_dump(payload))
     compiled = UniverseCompiler().compile(directory, primary_level="L0_smoke", use_cache=False)
     for universe in (compiled, CompiledUniverse.from_dict(compiled.to_dict())):
-        env = universe.create_environment(num_agents=1, level_name="L0_smoke", device="cpu")
-        env.reset()
+        env = _reset_compiled_env(universe, "L0_smoke", ("unbound-item",))
         item = env.item_manager.spawn_item(0, item_type="apple", position=(0, 0), current_tick=0)
         assert item is not None
         assert env.vfs_registry.read_item("food", "claimant", item.vfs_index, reader="engine") == -1
@@ -175,8 +196,7 @@ def test_float_vector_exposure_preserves_actual_declared_element_axes(tmp_path, 
     compiled = UniverseCompiler().compile(directory, primary_level="L0_simple", use_cache=False)
     descriptor = next(v for v in compiled.get_level("L0_simple").vfs_variables if v.id == "state")
     assert variable_element_shape(descriptor) == (width,)
-    env = compiled.create_environment(num_agents=2, level_name="L0_simple", device="cpu")
-    env.reset()
+    env = _reset_compiled_env(compiled, "L0_simple", ("vector-first", "vector-second"))
     assert env.vfs_registry.get("state", reader="engine").shape == (2, width)
 
 

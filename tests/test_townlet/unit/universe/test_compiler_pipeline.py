@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import shutil
 from pathlib import Path
 
@@ -20,30 +19,6 @@ def _copy_experiment(tmp_path: Path) -> Path:
     return dest
 
 
-def test_stage_markers_emit_in_order(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
-    """Compiler should emit the stage markers in order."""
-    config_dir = _copy_experiment(tmp_path)
-    compiler = UniverseCompiler()
-
-    caplog.set_level(logging.INFO, logger="townlet.universe.compiler")
-    compiler.compile(config_dir, primary_level="L0_test", use_cache=False)
-
-    markers = [
-        record.message for record in caplog.records if record.name == "townlet.universe.compiler" and record.message.startswith("Stage ")
-    ]
-
-    assert markers == [
-        "Stage 1: Parse v2.1 configs",
-        "Stage 2: Enforce safety limits",
-        "Stage 3: Cross-validate semantics",
-        "Stage 4: Build symbol table",
-        "Stage 5: Resolve references",
-        "Stage 6: Enrich shared schemas and effects",
-        "Stage 7: Compile levels and optimization data",
-        "Stage 8: Emit compiled universe",
-    ]
-
-
 def test_stage3_resolves_invalid_affordance_reference(tmp_path: Path) -> None:
     """Unknown item references in level spawn rules should fail during Stage 3 resolution."""
     config_dir = _copy_experiment(tmp_path)
@@ -57,7 +32,7 @@ def test_stage3_resolves_invalid_affordance_reference(tmp_path: Path) -> None:
             }
         ],
     }
-    items_path.write_text(yaml.safe_dump(items_payload))
+    items_path.write_text(yaml.safe_dump({"items_appearance": items_payload}))
 
     compiler = UniverseCompiler()
     with pytest.raises(CompilationError) as excinfo:

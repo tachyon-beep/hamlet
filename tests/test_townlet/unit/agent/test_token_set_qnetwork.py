@@ -1,4 +1,4 @@
-"""TokenSetQNetwork — the token-native Q-network (token-obs spec §4; unit 3 Task 9).
+"""QNetwork — the token-native Q-network (token-obs spec §4; unit 3 Task 9).
 
 Pins the load-bearing contracts:
 - per-type projection encoders in an ``nn.ModuleDict`` keyed by token type NAME;
@@ -19,9 +19,10 @@ import torch
 import torch.nn as nn
 from torch.nn.attention import SDPBackend
 
+from tests.test_townlet._fixtures.brain_configs import token_brain
 from townlet.agent.network_factory import NetworkFactory
-from townlet.agent.networks import TokenSetQNetwork
-from townlet.config.brain_config import SetAggregatorConfig, TokenSetConfig
+from townlet.agent.networks import QNetwork
+from townlet.config.brain_config import TokenSetConfig
 from townlet.universe.dto.token_spec import (
     PAYLOAD_SCHEMAS,
     TOKEN_TRANSPORT_VERSION,
@@ -63,15 +64,13 @@ def make_spec(*, meters: int = 3, affordances: int = 2, items: int = 2) -> Token
     )
 
 
-def make_network(spec: TokenSpec, *, aggregator: str = "mean", num_heads: int | None = None) -> TokenSetQNetwork:
-    return TokenSetQNetwork(
-        token_spec=spec,
-        action_dim=5,
-        token_embed_dim=16,
-        q_head_hidden_dim=32,
-        aggregator_type=aggregator,
-        num_heads=num_heads,
+def make_network(spec: TokenSpec, *, aggregator: str = "mean", num_heads: int | None = None) -> QNetwork:
+    config = token_brain(
+        embed_dim=16,
+        head_width=32,
+        aggregator={"type": aggregator, "num_heads": num_heads} if aggregator == "attention" else {"type": aggregator},
     )
+    return NetworkFactory.build(config, obs_dim=spec.total_dims, action_dim=5, token_spec=spec)
 
 
 def row_layout_slices(spec: TokenSpec) -> dict[tuple[str, int], tuple[int, int]]:
@@ -130,22 +129,6 @@ class TestConstruction:
         )
         with pytest.raises(ValueError, match="capacity > 0"):
             make_network(empty)
-
-    def test_attention_requires_num_heads(self):
-        with pytest.raises(ValueError, match="requires num_heads"):
-            make_network(make_spec(), aggregator="attention")
-
-    def test_mean_takes_no_num_heads(self):
-        with pytest.raises(ValueError, match="takes no num_heads"):
-            make_network(make_spec(), aggregator="mean", num_heads=2)
-
-    def test_unknown_aggregator_refuses(self):
-        with pytest.raises(ValueError, match="Unknown aggregator_type"):
-            make_network(make_spec(), aggregator="max")
-
-    def test_attention_head_divisibility(self):
-        with pytest.raises(ValueError, match="divisible"):
-            make_network(make_spec(), aggregator="attention", num_heads=3)
 
     def test_no_multihead_attention_module_anywhere(self):
         net = make_network(make_spec(), aggregator="attention", num_heads=4)
@@ -275,62 +258,27 @@ class TestForward:
 
 
 class TestTokenSetConfig:
-    def test_aggregator_declaration_validates_attention_heads(self):
-        with pytest.raises(Exception, match="num_heads"):
-            SetAggregatorConfig(type="attention")
+    @pytest.mark.parametrize("aggregator", [{"type": "attention"}, {"type": "mean", "num_heads": 2}])
+    def test_aggregator_declaration_requires_only_selected_fields(self, aggregator):
+        with pytest.raises(ValueError, match="num_heads"):
+            TokenSetConfig(type="token_set", row_encoder={"mode": "linear"}, token_embed_dim=16, aggregator=aggregator)
 
-        with pytest.raises(Exception, match="num_heads"):
-            SetAggregatorConfig(type="mean", num_heads=2)
+    def test_unknown_aggregator_refuses(self):
+        with pytest.raises(ValueError, match="aggregator"):
+            TokenSetConfig(type="token_set", row_encoder={"mode": "linear"}, token_embed_dim=16, aggregator={"type": "max"})
 
     def test_all_fields_required(self):
-        with pytest.raises(Exception, match="token_embed_dim"):
-            TokenSetConfig(q_head_hidden_dim=32, aggregator=SetAggregatorConfig(type="mean"))
+        with pytest.raises(ValueError, match="token_embed_dim"):
+            TokenSetConfig(type="token_set", row_encoder={"mode": "linear"}, aggregator={"type": "mean"})
 
     def test_attention_geometry_validated_at_config(self):
         with pytest.raises(ValueError, match="divisible"):
             TokenSetConfig(
+                type="token_set",
+                row_encoder={"mode": "linear"},
                 token_embed_dim=16,
-                q_head_hidden_dim=32,
-                aggregator=SetAggregatorConfig(type="attention", num_heads=3),
+                aggregator={"type": "attention", "num_heads": 3},
             )
-
-    def test_architecture_type_requires_block(self):
-        from townlet.config.brain_config import ArchitectureConfig
-
-        with pytest.raises(ValueError, match="requires token_set config"):
-            ArchitectureConfig(type="token_set")
-
-    def test_architecture_dump_has_only_current_fields(self):
-        """The pre-release ABI has one exact current shape, with no legacy omission."""
-        from townlet.config.brain_config import ArchitectureConfig, FeedforwardConfig
-
-        flat = ArchitectureConfig(
-            type="feedforward",
-            feedforward=FeedforwardConfig(hidden_layers=[8], activation="relu", dropout=0.0, layer_norm=False),
-        )
-        dump = flat.model_dump()
-        assert dump["token_set"] is None
-        assert set(dump) == {"type", "feedforward", "recurrent", "dueling", "token_set"}
-
-        token = ArchitectureConfig(
-            type="token_set",
-            token_set=TokenSetConfig(
-                token_embed_dim=16,
-                q_head_hidden_dim=32,
-                aggregator=SetAggregatorConfig(type="mean"),
-            ),
-        )
-        assert token.model_dump()["token_set"]["token_embed_dim"] == 16
-
-    def test_legacy_set_encoder_architecture_is_not_in_the_schema(self):
-        from pydantic import ValidationError
-
-        from townlet.config import brain_config
-        from townlet.config.brain_config import ArchitectureConfig
-
-        assert not hasattr(brain_config, "SetEncoderConfig")
-        with pytest.raises(ValidationError, match="type"):
-            ArchitectureConfig(type="set_encoder")
 
     def test_legacy_set_encoder_network_is_deleted(self):
         import townlet.agent.networks as networks
@@ -342,21 +290,6 @@ class TestTokenSetConfig:
 
         for name in ("DynamicNeedTokenLayout", "dynamic_need_token_layout"):
             assert not hasattr(vfs, name)
-
-
-class TestFactory:
-    def test_build_token_set(self):
-        spec = make_spec()
-        config = TokenSetConfig(
-            token_embed_dim=16,
-            q_head_hidden_dim=32,
-            aggregator=SetAggregatorConfig(type="attention", num_heads=4),
-        )
-        net = NetworkFactory.build_token_set(config, action_dim=6, token_spec=spec)
-        assert isinstance(net, TokenSetQNetwork)
-        assert net.token_type_names == ("self", "meter", "affordance", "item")
-        obs = make_obs(spec, 2, present=present_rows(spec))
-        assert net(obs).shape == (2, 6)
 
 
 class TestReviewRound1Pins:

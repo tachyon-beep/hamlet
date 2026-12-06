@@ -541,7 +541,10 @@ def test_agent_expression_over_a_global_tensor_refuses_at_compile():
 def test_global_expression_reading_agent_state_refuses_as_scope_widening():
     with pytest.raises(
         TypeCheckError,
-        match=r"Variable 'gb' is global-scope but its expression reads agent-scope variable\(s\) \['public_state'\]",
+        match=(
+            r"^gb: .*'public_state' names the variable 'public_state', declared scope 'agent'; "
+            r"a global expression cannot widen to per-agent state"
+        ),
     ):
         VFSProfileCompiler().compile_profile(
             [_declaration("gb", scope="global", expression="public_state * 2.0")],

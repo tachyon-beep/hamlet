@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
@@ -43,8 +44,8 @@ def test_item_free_pack_supports_absent_optional_item_catalog(config_dir: Path) 
     compiled = UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
 
     assert compiled.items_catalog is None
-    env = compiled.create_environment(level_name="L0_test", num_agents=1, device="cpu")
-    observation = env.reset()
+    env = create_world_environment(compiled, level="L0_test", worlds=("item-free",), device="cpu")
+    observation, _ = start_manual_episode(env)
     assert observation.shape == (1, env.observation_dim)
     assert env.item_manager is None
 

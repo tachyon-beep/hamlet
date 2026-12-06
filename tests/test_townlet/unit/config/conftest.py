@@ -25,7 +25,7 @@ def temp_config_dir(tmp_path: Path) -> Path:
 
     Usage:
         def test_something(temp_config_dir):
-            yaml_path = temp_config_dir / "training.yaml"
+            yaml_path = temp_config_dir / "learner.yaml"
             # Test logic
     """
     return tmp_path

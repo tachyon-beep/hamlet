@@ -17,33 +17,22 @@ substrate's `visible()` method for every observation tick.
 | Aspatial | Pass-all | No radius; every entity is visible | Width-zero deltas |
 
 Every spatial substrate combines per-axis deltas with its declared distance metric. `wrap`
-uses the toroidal shortest path; clamp, bounce and sticky use ordinary in-bounds deltas.
+uses the toroidal shortest path on that axis; clamp, bounce and sticky use ordinary in-bounds deltas.
 
 ## Configuration
 
-The stratum declares which vision modes its levels may select:
-
-```yaml
-stratum:
-  version: "1.0"
-  # substrate block omitted
-  vision_support: both
-  temporal_support: disabled
-```
+Every substrate supports both vision modes. Aspatial worlds have no spatial
+visibility filter.
 
 The level selects partial visibility and supplies the required normalized range:
 
 ```yaml
 curriculum:
-  version: "1.0"
   active_vision: partial
   vision_range: 0.5
   active_temporal: false
   day_length: null
 ```
-
-`stratum.vision_support` must admit `curriculum.active_vision`. The compiler reports
-`VISION_INCOMPATIBLE` when the declarations disagree.
 
 At runtime:
 
@@ -57,28 +46,25 @@ At runtime:
 
 ## Network choice
 
-Partial visibility does not impose a network type. `feedforward`, `dueling`, and `token_set`
-consume one observation frame and carry no memory. Use the token-native recurrent architecture
-when the policy must integrate information over time:
+Partial visibility does not constrain the brain slots. Choose `memory.type: lstm` if
+the policy needs to integrate information over time. This example uses token-set
+encoding, but the LSTM also works with a flat encoder.
 
 ```yaml
-architecture:
-  type: recurrent
-  recurrent:
+brain:
+  description: Token-set policy with LSTM memory
+  encoder:
+    type: token_set
+    row_encoder: {mode: linear}
     token_embed_dim: 128
-    q_head_hidden_dim: 128
-    aggregator:
-      type: attention
-      num_heads: 4
-    lstm:
-      hidden_size: 128
-      num_layers: 1
-      dropout: 0.0
+    aggregator: {type: attention, num_heads: 4}
+  memory: {type: lstm, hidden_size: 128, num_layers: 1, dropout: 0.0}
+  head: {type: q, hidden: [128]}
 ```
 
-`RecurrentTokenQNetwork` applies the shared token-set encoder to every frame, runs one LSTM call
-over the pooled sequence, and applies its Q-head to every recurrent output. The `mean` aggregator
-is also valid; it takes no `num_heads` key.
+An LSTM requires sequential replay and a positive `learner.update.sequence_length`.
+The encoder processes each frame before the LSTM reads the sequence. The head
+produces Q-values for each output frame.
 
 ## Authoritative implementation surfaces
 

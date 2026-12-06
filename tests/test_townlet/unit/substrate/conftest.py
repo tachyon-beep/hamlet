@@ -21,9 +21,11 @@ def grid2d_diagonals():
     return Grid2DSubstrate(
         width=8,
         height=8,
-        boundary="clamp",
+        boundaries=("clamp",) * 2,
         distance_metric="manhattan",
         enable_diagonals=True,
+        topology="square",
+        blocked=(),
     )
 
 
@@ -33,9 +35,11 @@ def grid3d_diagonals():
         width=8,
         height=8,
         depth=3,
-        boundary="clamp",
+        boundaries=("clamp",) * 3,
         distance_metric="manhattan",
         enable_diagonals=True,
+        topology="cubic",
+        blocked=(),
     )
 
 
@@ -43,10 +47,11 @@ def grid3d_diagonals():
 def gridnd_no_diagonals():
     return GridNDSubstrate(
         dimension_sizes=[8, 8, 8, 8],
-        boundary="clamp",
+        boundaries=("clamp",) * 4,
         distance_metric="manhattan",
         topology="hypercube",
         enable_diagonals=False,
+        blocked=(),
     )
 
 
@@ -59,7 +64,6 @@ def cont1d(action_disc):
         movement_delta=0.5,
         interaction_radius=1.0,
         distance_metric="euclidean",
-        action_discretization=action_disc,
     )
 
 
@@ -91,7 +95,6 @@ def cont3d(action_disc):
         movement_delta=0.5,
         interaction_radius=1.0,
         distance_metric="euclidean",
-        action_discretization=action_disc,
     )
 
 

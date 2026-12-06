@@ -11,12 +11,11 @@ Note: ObservationBuilder was removed in VFS integration.
 
 import torch
 
+from tests.test_townlet._fixtures.declaration_docs import geometry_only_arena
 from townlet.config.stratum_config import SubstrateConfig
 from townlet.substrate.continuousnd import ContinuousNDSubstrate
 from townlet.substrate.factory import SubstrateFactory
 from townlet.substrate.gridnd import GridNDSubstrate
-
-BASE_ACTION_DISC = {"num_directions": 8, "num_magnitudes": 3}
 
 
 class TestNDSubstrateInteroperability:
@@ -26,8 +25,10 @@ class TestNDSubstrateInteroperability:
         """Test GridND with multiple affordances at different positions."""
         substrate = GridNDSubstrate(
             dimension_sizes=[6, 6, 6, 6],
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         affordances = {
@@ -102,12 +103,14 @@ class TestNDSubstrateInteroperability:
         """Test GridND handles batch operations correctly."""
         substrate = GridNDSubstrate(
             dimension_sizes=[5, 5, 5, 5],
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         # Batch of 10 agent positions
-        positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=None)
+        positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=torch.Generator())
 
         assert positions.shape == (10, 4)
         assert positions.dtype == torch.long
@@ -131,7 +134,7 @@ class TestNDSubstrateInteroperability:
         )
 
         # Batch of 10 agent positions
-        positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=None)
+        positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=torch.Generator())
 
         assert positions.shape == (10, 4)
         assert positions.dtype == torch.float32
@@ -150,18 +153,24 @@ class TestNDSubstrateInteroperability:
         substrates = {
             "manhattan": GridNDSubstrate(
                 dimension_sizes=dimension_sizes,
-                boundary="clamp",
+                boundaries=("clamp",) * len(dimension_sizes),
                 distance_metric="manhattan",
+                topology="hypercube",
+                blocked=(),
             ),
             "euclidean": GridNDSubstrate(
                 dimension_sizes=dimension_sizes,
-                boundary="clamp",
+                boundaries=("clamp",) * len(dimension_sizes),
                 distance_metric="euclidean",
+                topology="hypercube",
+                blocked=(),
             ),
             "chebyshev": GridNDSubstrate(
                 dimension_sizes=dimension_sizes,
-                boundary="clamp",
+                boundaries=("clamp",) * len(dimension_sizes),
                 distance_metric="chebyshev",
+                topology="hypercube",
+                blocked=(),
             ),
         }
 
@@ -227,43 +236,29 @@ class TestNDSubstrateConfigRoundtrip:
 
     def test_gridnd_yaml_config_roundtrip(self):
         """Test creating GridND from config dict simulates YAML loading."""
-        config_dict = {
-            "type": "gridnd",
-            "gridnd": {
-                "dimension_sizes": [6, 7, 8, 9],
-                "boundary": "wrap",
-                "distance_metric": "euclidean",
-                "topology": "hypercube",
-            },
-        }
+        config_dict = {"type": "gridnd", "gridnd": {"distance_metric": "euclidean", "topology": "hypercube", "rank": 4}}
+        arena = geometry_only_arena(axes=[{"size": size, "boundary": "wrap"} for size in [6, 7, 8, 9]])
 
         # Create substrate from config
         config = SubstrateConfig(**config_dict)
-        substrate = SubstrateFactory.build(config, torch.device("cpu"))
+        substrate = SubstrateFactory.build(config, arena)
 
         # Verify all properties preserved
         assert substrate.dimension_sizes == [6, 7, 8, 9]
-        assert substrate.boundary == "wrap"
+        assert substrate.boundaries == ("wrap",) * 4
         assert substrate.distance_metric == "euclidean"
 
     def test_continuousnd_yaml_config_roundtrip(self):
         """Test creating ContinuousND from config dict simulates YAML loading."""
         config_dict = {
             "type": "continuousnd",
-            "continuous": {
-                "dimensions": 4,
-                "bounds": [(0.0, 100.0), (-50.0, 50.0), (10.0, 20.0), (-10.0, 30.0)],
-                "boundary": "bounce",
-                "movement_delta": 2.0,
-                "interaction_radius": 3.5,
-                "distance_metric": "chebyshev",
-                "action_discretization": BASE_ACTION_DISC,
-            },
+            "continuous": {"dimensions": 4, "movement_delta": 2.0, "interaction_radius": 3.5, "distance_metric": "chebyshev"},
         }
+        arena = geometry_only_arena(bounds=[(0.0, 100.0), (-50.0, 50.0), (10.0, 20.0), (-10.0, 30.0)], boundary="bounce")
 
         # Create substrate from config
         config = SubstrateConfig(**config_dict)
-        substrate = SubstrateFactory.build(config, torch.device("cpu"))
+        substrate = SubstrateFactory.build(config, arena)
 
         # Verify all properties preserved
         assert substrate.bounds == [(0.0, 100.0), (-50.0, 50.0), (10.0, 20.0), (-10.0, 30.0)]

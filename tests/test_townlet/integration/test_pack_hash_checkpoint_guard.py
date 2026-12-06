@@ -1,19 +1,4 @@
-"""The five pack-scope content hashes are stamped AND compared (hamlet-2dde1015fe, F2).
-
-`experiment_hash`, `stratum_hash`, `environment_hash`, `actions_hash` and `items_hash` were
-computed, serialized and required on load since the compiler was written — and compared
-against a checkpoint by nobody. Grid geometry is pack scope and no level can override it, so
-a `stratum.yaml` edit such as `boundary: clamp -> wrap` moved NO level hash, no token layout
-and no action count: `assert_checkpoint_identity(clamp-world checkpoint, wrap-world universe)`
-returned True and a policy whose wall behaviour was learned on clamp resumed into wrap with
-no signal at all.
-
-This is the review's `gate_cov.py` as a test. Each case is one edit to a scratch copy of a
-shipped pack; the legs are: **mover** (the named pack hash moves and reaches the checkpoint)
-→ **narrowness** (for the two stratum edits, it is the ONLY compared field that moves — the
-sharper half of the finding) → **negative control** (the unedited pack resumes) → **guard**
-(the edited universe is refused through the composed gate, by name).
-"""
+"""The five pack-scope content hashes are stamped AND compared."""
 
 from __future__ import annotations
 
@@ -47,7 +32,9 @@ COMPARED = frozenset(
         "curriculum_hash",
         "bars_hash",
         "affordances_hash",
-        "training_hash",
+        "items_appearance_hash",
+        "learner_hash",
+        "run_hash",
         "primary_level",
         *PACK_HASH_KEYS,
     }
@@ -72,7 +59,6 @@ SIMPLE = REPO / "configs" / "simple"
 ITEMS_SMOKE = REPO / "configs" / "test" / "items_smoke"
 
 EDITS = (
-    Edit("stratum_boundary_clamp_to_wrap", SIMPLE, "L0_simple", "stratum.yaml", "boundary: clamp", "boundary: wrap", "stratum_hash", True),
     Edit(
         "stratum_metric_manhattan_to_chebyshev",
         SIMPLE,
@@ -112,16 +98,6 @@ EDITS = (
         "      range_type:\n        kind: binary\n        threshold: 0.5\n",
         "environment_hash",
         False,
-    ),
-    Edit(
-        "experiment_name_changed",
-        SIMPLE,
-        "L0_simple",
-        "experiment.yaml",
-        'experiment_name: "Simple"',
-        'experiment_name: "Simple (renamed)"',
-        "experiment_hash",
-        True,
     ),
     Edit("items_medkit_duration_changed", ITEMS_SMOKE, "L0_smoke", "items.yaml", "duration: 100", "duration: 200", "items_hash", False),
 )
@@ -176,10 +152,27 @@ def test_pack_edit_moves_a_compared_hash_and_refuses_resume(tmp_path: Path, edit
         assert moved == {edit.mover}, f"edit is no longer narrow: moved={sorted(moved)}"
 
     # LEG 3 — negative control: the unedited pack resumes.
-    assert assert_checkpoint_identity(base_checkpoint, base, force_new_vfs=False) is True
+    assert assert_checkpoint_identity(base_checkpoint, base) is True
 
     # LEG 4 — guard: the edited universe is refused through the composed gate. A narrow
     # edit is refused by the pack-hash leg itself, by name.
     expected = f"{edit.mover} mismatch" if edit.only_mover else "mismatch"
     with pytest.raises(ValueError, match=expected):
-        assert_checkpoint_identity(base_checkpoint, mutated, force_new_vfs=False)
+        assert_checkpoint_identity(base_checkpoint, mutated)
+
+
+def test_experiment_rename_is_stamped_without_gating_resume_or_world_identity(tmp_path: Path) -> None:
+    base_pack = _pack(tmp_path, SIMPLE, "base")
+    renamed_pack = _pack(tmp_path, SIMPLE, "renamed")
+    experiment = renamed_pack / "experiment.yaml"
+    before = experiment.read_text()
+    after = before.replace('experiment_name: "Simple"', 'experiment_name: "Simple (renamed)"')
+    assert after != before
+    experiment.write_text(after)
+    level = "L0_simple"
+    base = _compile(base_pack, level)
+    renamed = _compile(renamed_pack, level)
+    assert base.experiment_hash != renamed.experiment_hash
+    assert _stamped(renamed)["experiment_hash"] == renamed.experiment_hash
+    assert assert_checkpoint_identity(_stamped(base), renamed)
+    assert base.resume_hash_for_level(level) == renamed.resume_hash_for_level(level)

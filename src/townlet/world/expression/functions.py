@@ -9,12 +9,10 @@ the declared return type, the evaluated dtype and the documented table cannot dr
 apart independently; ``tests/test_townlet/unit/world/expression/
 test_function_registry_agreement.py`` holds the first two to each other.
 
-Shape contract: a scalar-typed result (``int``, ``float``, ``bool``) carries the batch
-axis of its per-agent inputs, ``[batch]``; a vector-typed result (``vec2f``, ``vec3f``,
-``vecNf``) carries it in front of the vector axis, ``[batch, D]``. No function collapses
-or indexes the batch axis: the batch is independent worlds (S1), so ``gather`` and
-``scatter`` index a vector's element axis, never another row. A literal has no batch axis, so a result built only from literals is
-unbatched: ``one_hot(2, 3)`` is ``[3]``, ``one_hot(bar.slot, 3)`` is ``[batch, 3]``.
+Shape contract: inputs have the Frame's leading world and row axes, even for
+literal arguments. Scalar values have no element axis. Vectors and tensors append
+their declared element axes. A function may index or reduce elements only within
+one frame lane; it never indexes or reduces the world axis.
 
 Vector widths: ``vec2*`` and ``vec3*`` carry their width in the type, so a pair of
 mismatched widths is refused at type check; ``vecN*`` and ``tensor2d`` do not, so their
@@ -31,14 +29,19 @@ axes by ``shape`` alone; there is no hand-kept list of admitted functions anywhe
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+import operator
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import reduce
 from typing import TYPE_CHECKING, Any, cast
 
 import torch
 
+from townlet.world.expression.ast_nodes import ASTNode, Constant, OperatorType, PathAccess, UnaryOp, Variable
+from townlet.world.expression.domain import KernelResult, Typed, select_poison, union_poison
+
 if TYPE_CHECKING:  # pragma: no cover
-    from townlet.world.expression.ast_nodes import ASTNode
+    from townlet.vfs.namespace import Symbol
     from townlet.world.expression.context import ExecutionContext
     from townlet.world.expression.history import TemporalHistory
 
@@ -83,6 +86,19 @@ SHAPES = frozenset({SHAPE_POINTWISE, SHAPE_AGENT_ROWS, SHAPE_DRAW})
 
 
 @dataclass(frozen=True)
+class FunctionFacts:
+    """World facts that let a function prove more than argument types alone."""
+
+    aspatial: bool
+    affordances: frozenset[str]
+    deployed: Mapping[str, frozenset[str]]
+    widths: Mapping[str, int]
+
+
+LiteralRule = Callable[[str, tuple[ASTNode, ...], FunctionFacts | None, Mapping[str, "Symbol"]], list[tuple[str | None, str]]]
+
+
+@dataclass(frozen=True)
 class FunctionSpec:
     """One expression function: its documented contract and its two implementations."""
 
@@ -97,7 +113,206 @@ class FunctionSpec:
     max_args: int | None
     return_type: Callable[[list[str]], str]
     validate_args: Callable[[list[str]], None]
-    eval_fn: Callable[[list[Any], ExecutionContext, list[ASTNode]], torch.Tensor | Any]
+    eval_fn: Callable[[list[Typed], ExecutionContext, tuple[ASTNode, ...]], torch.Tensor | KernelResult]
+    literal_rules: tuple[LiteralRule, ...]
+
+
+def _number_literal(node: ASTNode) -> int | float | None:
+    if isinstance(node, Constant) and type(node.value) in {int, float}:
+        return cast(int | float, node.value)
+    if isinstance(node, UnaryOp) and node.op == OperatorType.SUB:
+        operand = _number_literal(node.operand)
+        return None if operand is None else -operand
+    return None
+
+
+def _literal_int_at(index: int, label: str) -> LiteralRule:
+    """Declare a site-independent proof for an argument consumed as a Python integer."""
+
+    def check(
+        name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+    ) -> list[tuple[str | None, str]]:
+        if index < len(args) and type(_number_literal(args[index])) is not int:
+            return [(None, f"Function '{name}' takes its {label} as an integer literal.")]
+        return []
+
+    return check
+
+
+def _one_hot_classes(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    if len(args) == 2:
+        width = _number_literal(args[1])
+        if type(width) is not int or width < 2:
+            return [(None, f"Function '{name}' classes must be an integer literal >= 2.")]
+    return []
+
+
+def _width(node: ASTNode, facts: FunctionFacts | None, symbols: Mapping[str, Symbol]) -> int | None:
+    if isinstance(node, Variable):
+        spelling = node.name
+    elif isinstance(node, PathAccess):
+        spelling = ".".join(node.segments)
+    else:
+        return None
+    symbol = symbols.get(spelling)
+    if symbol is None:
+        return None
+    physical = _static_vector_width(symbol.type)
+    return physical if physical is not None or facts is None else facts.widths.get(spelling)
+
+
+def _same_width(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    if len(args) >= 2:
+        left, right = (_width(node, facts, symbols) for node in args[:2])
+        if left is not None and right is not None and left != right:
+            return [
+                ("EXPRESSION-VECTOR-WIDTH", f"calls {name}() on vectors of declared widths {left} and {right}; '{name}' needs one width.")
+            ]
+    return []
+
+
+def _element_index(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    if len(args) >= 2:
+        width = _width(args[0], facts, symbols)
+        index = _number_literal(args[1])
+        if width is not None and type(index) is int and not 0 <= index < width:
+            return [
+                ("EXPRESSION-INDEX-RANGE", f"calls {name}() with index {index} into declared width {width}: an index is 0 to {width - 1}.")
+            ]
+    return []
+
+
+def _uniform_bounds(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    if len(args) == 2:
+        low, high = map(_number_literal, args)
+        if low is not None and high is not None and low > high:
+            return [
+                (
+                    "EXPRESSION-DRAW-RANGE",
+                    f"calls {name}({low:g}, {high:g}), but a uniform draw is over [low, high) and {low:g} > {high:g}: "
+                    "the range is empty. Write the lower bound first.",
+                )
+            ]
+    return []
+
+
+def _std(name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]) -> list[tuple[str | None, str]]:
+    if len(args) == 2:
+        std = _number_literal(args[1])
+        if std is not None and std < 0:
+            return [
+                (
+                    "EXPRESSION-DRAW-RANGE",
+                    f"calls {name}(..., {std:g}), but a standard deviation is not negative. Write a non-negative std.",
+                )
+            ]
+    return []
+
+
+def _affordance_id(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    if not args or (facts is not None and facts.aspatial):
+        return []
+    target = args[0]
+    if not isinstance(target, Constant) or not isinstance(target.value, str):
+        hint = ""
+        if isinstance(target, Variable):
+            hint = f' Quote it: {name}("{target.name}").'
+        return [("EXPRESSION-AFFORDANCE-UNQUOTED", f"Function '{name}' takes an affordance name as a string literal.{hint}")]
+    if facts is None:
+        return []
+    if target.value not in facts.affordances:
+        return [
+            (
+                "EXPRESSION-AFFORDANCE-UNKNOWN",
+                f"calls {name}({target.value!r}), but no affordance is named '{target.value}'. "
+                f"Declared affordances: {sorted(facts.affordances)}.",
+            )
+        ]
+    remedy = "Deploy it in every level"
+    if len(facts.deployed) == 1:
+        remedy = "Deploy it in this level"
+    return [
+        (
+            "EXPRESSION-AFFORDANCE-UNDEPLOYED",
+            f"calls {name}({target.value!r}), but level '{level}' does not deploy '{target.value}' (training.enabled_affordances), "
+            f"so it has no position there and the call would read infinity, false or a zero vector. {remedy}, or read a deployed one.",
+        )
+        for level, deployed in sorted(facts.deployed.items())
+        if target.value not in deployed
+    ]
+
+
+def _metric_at(index: int) -> LiteralRule:
+    def check(
+        name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+    ) -> list[tuple[str | None, str]]:
+        if index < len(args):
+            metric = args[index]
+            if (
+                not isinstance(metric, Constant)
+                or not isinstance(metric.value, str)
+                or metric.value.lower() not in {"manhattan", "euclidean"}
+            ):
+                return [(None, f"Function '{name}' metric must be a string literal 'manhattan' or 'euclidean'.")]
+        return []
+
+    return check
+
+
+def _history_read(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    from townlet.world.expression.history import history_key
+
+    if args and history_key(args[0]) is None:
+        return [
+            (
+                None,
+                f"Function '{name}' reads the history of a named value, but its first argument is a computed expression. "
+                "Declare that expression as its own variable.",
+            )
+        ]
+    return []
+
+
+def _history_window(label: str) -> LiteralRule:
+    def check(
+        name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+    ) -> list[tuple[str | None, str]]:
+        from townlet.world.expression.history import MAX_WINDOW_SIZE
+
+        if len(args) >= 2:
+            argument = args[1]
+            if not isinstance(argument, Constant) or type(argument.value) is not int:
+                return [(None, f"Function '{name}' takes its {label} as an integer literal; got a computed value")]
+            value = argument.value
+            if not 1 <= value <= MAX_WINDOW_SIZE:
+                return [(None, f"Function '{name}' {label} must be in 1..{MAX_WINDOW_SIZE}; got {value}")]
+        return []
+
+    return check
+
+
+def _history_alpha(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    if len(args) >= 2:
+        alpha = _number_literal(args[1])
+        if alpha is None:
+            return [(None, f"Function '{name}' takes its smoothing alpha as a numeric literal; got a computed value")]
+        if not 0.0 < alpha <= 1.0:
+            return [(None, f"Function '{name}' alpha must be in (0, 1]; got {alpha}")]
+    return []
 
 
 # --- Argument validation -----------------------------------------------------------
@@ -127,7 +342,10 @@ def _ensure_string_arg(name: str, arg: str, position: int) -> None:
 
 def _ensure_int(name: str, arg: str) -> None:
     if arg != "int":
-        raise ValueError(f"Function '{name}' requires integer argument, got {arg}")
+        raise ValueError(
+            f"Function '{name}' requires integer argument, got {arg}. Use a literal, argmax/argmin/count_where/nearest, "
+            "agent_id, or an element of an int vector."
+        )
 
 
 def _ensure_bool_arg(name: str, arg: str, position: int) -> None:
@@ -230,14 +448,14 @@ def branch_type(left: str, right: str) -> str | None:
 
 
 def _ensure_branches(name: str, left: str, right: str) -> None:
-    if branch_type(left, right) is None:
+    if left == "str" or right == "str" or branch_type(left, right) is None:
         raise ValueError(
             f"Function '{name}' requires matching branch types, numeric promotion, or a reference and its int null; got {left} and {right}"
         )
 
 
 def _ensure_matching_or_numeric(name: str, left: str, right: str) -> None:
-    if left == right:
+    if left == right and left != "str":
         return
     if left in Numeric and right in Numeric:
         return
@@ -314,12 +532,13 @@ def _return_float_vector(args: list[str]) -> str:
 
 
 def _stack_args(args: list[torch.Tensor]) -> torch.Tensor:
-    """Stack the arguments on a new leading axis, broadcasting scalars against per-agent inputs."""
-    return torch.stack(torch.broadcast_tensors(*args), dim=0)
+    """Stack explicitly broadcast frame axes, then reduce on the argument axis."""
+    return torch.stack(torch.broadcast_tensors(*args), dim=-1)
 
 
-def _stack_float(args: list[torch.Tensor]) -> torch.Tensor:
-    return _stack_args(args).to(dtype=torch.float32)
+def _fold_float(args: list[torch.Tensor], op: Callable[[torch.Tensor, torch.Tensor], torch.Tensor]) -> torch.Tensor:
+    first, *rest = (arg.to(torch.float32) for arg in args)
+    return reduce(op, rest, first)
 
 
 def _promote_pair(left: torch.Tensor, right: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -333,11 +552,8 @@ def _check_vector_widths(name: str, left: torch.Tensor, right: torch.Tensor) -> 
         raise ValueError(f"Function '{name}' requires vectors of one width, got widths {left.shape[-1]} and {right.shape[-1]}")
 
 
-def _broadcast_bool_mask(mask: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-    broadcast = mask.to(device=target.device, dtype=torch.bool)
-    while broadcast.dim() < target.dim():
-        broadcast = broadcast.unsqueeze(-1)
-    return broadcast
+def _broadcast_bool_mask(mask: torch.Tensor, rank: int) -> torch.Tensor:
+    return mask.reshape(*mask.shape, *(1,) * rank)
 
 
 def _scalar_int(arg: torch.Tensor, name: str) -> int:
@@ -352,7 +568,7 @@ def _scalar_float(arg: torch.Tensor, name: str) -> float:
     return float(arg.item())
 
 
-def _history_key(name: str, arg_nodes: list[ASTNode]) -> str:
+def _history_key(name: str, arg_nodes: tuple[ASTNode, ...]) -> str:
     from townlet.world.expression.history import history_key
 
     if not arg_nodes:
@@ -376,8 +592,8 @@ def _require_positions(context: ExecutionContext) -> torch.Tensor:
 
 
 def _affordance_position(context: ExecutionContext, name: str) -> torch.Tensor | None:
-    positions = context.affordance_positions or {}
-    return positions.get(name)
+    layout = context.affordance_layout
+    return None if layout is None else layout.get(name)
 
 
 def _string_arg(value: Any) -> str:
@@ -479,105 +695,142 @@ def _eval_perlin(name: str, args: list[Any]) -> torch.Tensor:
 # --- Evaluation functions -------------------------------------------------------------
 
 
-def _eval_max(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_max(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     return torch.max(cast(torch.Tensor, args[0]), cast(torch.Tensor, args[1]))
 
 
-def _eval_min(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_min(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     return torch.min(cast(torch.Tensor, args[0]), cast(torch.Tensor, args[1]))
 
 
-def _eval_abs(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_abs(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     return torch.abs(args[0])
 
 
-def _eval_clamp(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_clamp(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     return torch.clamp(args[0], min=args[1], max=args[2])
 
 
-def _eval_clamp01(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_clamp01(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     return torch.clamp(cast(torch.Tensor, args[0]).to(dtype=torch.float32), min=0.0, max=1.0)
 
 
-def _eval_sigmoid(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_sigmoid(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     return torch.sigmoid(cast(torch.Tensor, args[0]).to(dtype=torch.float32))
 
 
-def _eval_tanh(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_tanh(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     return torch.tanh(cast(torch.Tensor, args[0]).to(dtype=torch.float32))
 
 
-def _eval_smoothstep(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_smoothstep(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     edge0, edge1, x = (cast(torch.Tensor, arg).to(dtype=torch.float32) for arg in args)
     t = torch.clamp((x - edge0) / (edge1 - edge0 + 1e-8), 0.0, 1.0)
     return t * t * (3 - 2 * t)
 
 
-def _eval_mean(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    return torch.mean(_stack_float(args), dim=0)
+def _eval_mean(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
+    return _fold_float(args, operator.add) / len(args)
 
 
-def _eval_variance(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    return torch.var(_stack_float(args), dim=0, unbiased=False)
+def _eval_variance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
+    mean = _fold_float(args, operator.add) / len(args)
+    return _fold_float([(arg.to(torch.float32) - mean).square() for arg in args], operator.add) / len(args)
 
 
-def _eval_sum(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    return torch.sum(_stack_float(args), dim=0)
+def _eval_sum(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
+    return _fold_float(args, operator.add)
 
 
-def _eval_product(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    return torch.prod(_stack_float(args), dim=0)
+def _eval_product(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
+    return _fold_float(args, operator.mul)
 
 
-def _eval_min_all(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    return torch.min(_stack_args(args), dim=0).values
+def _eval_min_all(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
+    return torch.min(_stack_args(args), dim=-1).values
 
 
-def _eval_max_all(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    return torch.max(_stack_args(args), dim=0).values
+def _eval_max_all(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
+    return torch.max(_stack_args(args), dim=-1).values
 
 
-def _eval_count_where(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    return torch.sum(_stack_args(args).to(dtype=torch.int64), dim=0)
+def _eval_count_where(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
+    return torch.sum(_stack_args(args).to(dtype=torch.int64), dim=-1)
 
 
-def _eval_argmin(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    return torch.argmin(_stack_args(args), dim=0)
+def _eval_argmin(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
+    return torch.argmin(_stack_args(args), dim=-1)
 
 
-def _eval_argmax(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    return torch.argmax(_stack_args(args), dim=0)
+def _eval_argmax(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
+    return torch.argmax(_stack_args(args), dim=-1)
 
 
-def _eval_threshold(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_threshold(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     value, low, high = args
     return torch.where(value >= high, torch.ones_like(value, dtype=torch.bool), value > low)
 
 
-def _eval_all(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    return torch.all(_stack_args(args).bool(), dim=0)
+def _eval_all(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
+    return torch.all(_stack_args(args).bool(), dim=-1)
 
 
-def _eval_any(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    return torch.any(_stack_args(args).bool(), dim=0)
+def _eval_any(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
+    return torch.any(_stack_args(args).bool(), dim=-1)
 
 
-def _eval_where(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_where(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    args: list[Any] = [operand.value for operand in operands]
     condition, if_true, if_false = args
-    return torch.where(_broadcast_bool_mask(condition, if_true), if_true, if_false)
+    return KernelResult(
+        torch.where(_broadcast_bool_mask(condition, operands[1].rank), if_true, if_false),
+        select_poison(operands[0], operands[1].poison, operands[2].poison),
+    )
 
 
-def _eval_masked_add(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_masked_add(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    args: list[Any] = [operand.value for operand in operands]
     value, delta, mask = _promote_pair(args[0], args[1]) + (args[2],)
-    return torch.where(_broadcast_bool_mask(mask, value), value + delta, value)
+    return KernelResult(
+        torch.where(_broadcast_bool_mask(mask, operands[0].rank), value + delta, value),
+        union_poison((operands[0].poison, select_poison(operands[2], operands[1].poison, None))),
+    )
 
 
-def _eval_masked_set(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_masked_set(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    args: list[Any] = [operand.value for operand in operands]
     value, replacement, mask = _promote_pair(args[0], args[1]) + (args[2],)
-    return torch.where(_broadcast_bool_mask(mask, value), replacement, value)
+    return KernelResult(
+        torch.where(_broadcast_bool_mask(mask, operands[0].rank), replacement, value),
+        select_poison(operands[2], operands[1].poison, operands[0].poison),
+    )
 
 
-def _element_broadcast(values: torch.Tensor, indices: torch.Tensor, name: str) -> tuple[torch.Tensor, torch.Tensor]:
+def _domain(value: torch.Tensor, operands: list[Typed], invalid: torch.Tensor) -> KernelResult:
+    return KernelResult(value, union_poison((union_poison(arg.poison for arg in operands), invalid)))
+
+
+def _element_broadcast(values: torch.Tensor, indices: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """`values` ``[..., D]`` and integer `indices` ``[...]`` broadcast to one leading shape.
 
     The index addresses the element axis (the last) inside each row; it never addresses
@@ -585,35 +838,41 @@ def _element_broadcast(values: torch.Tensor, indices: torch.Tensor, name: str) -
     """
     width = int(values.shape[-1])
     indices = indices.to(device=values.device, dtype=torch.long)
-    if bool(((indices < 0) | (indices >= width)).any()):
-        raise ValueError(f"Function '{name}' index is outside the element axis [0, {width})")
+    invalid = (indices < 0) | (indices >= width)
+    indices = indices.clamp(0, width - 1)
     leading = torch.broadcast_shapes(values.shape[:-1], indices.shape)
-    return values.expand(*leading, width), indices.expand(leading)
+    return values.expand(*leading, width), indices.expand(leading), invalid
 
 
-def _eval_gather(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    values, indices = _element_broadcast(cast(torch.Tensor, args[0]), cast(torch.Tensor, args[1]), "gather")
-    return torch.gather(values, -1, indices.unsqueeze(-1)).squeeze(-1)
+def _eval_gather(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    args: list[Any] = [operand.value for operand in operands]
+    values, indices, invalid = _element_broadcast(cast(torch.Tensor, args[0]), cast(torch.Tensor, args[1]))
+    return _domain(torch.gather(values, -1, indices.unsqueeze(-1)).squeeze(-1), operands, invalid)
 
 
-def _eval_scatter(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_scatter(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    args: list[Any] = [operand.value for operand in operands]
     base = cast(torch.Tensor, args[0])
     update = cast(torch.Tensor, args[2]).to(device=base.device, dtype=base.dtype)
     leading = torch.broadcast_shapes(base.shape[:-1], cast(torch.Tensor, args[1]).shape, update.shape)
-    values, indices = _element_broadcast(base.expand(*leading, base.shape[-1]), cast(torch.Tensor, args[1]), "scatter")
+    values, indices, invalid = _element_broadcast(base.expand(*leading, base.shape[-1]), cast(torch.Tensor, args[1]))
     mask = torch.nn.functional.one_hot(indices, num_classes=int(values.shape[-1])).bool()
-    return torch.where(mask, update.expand(leading).unsqueeze(-1), values)
+    return _domain(torch.where(mask, update.expand(leading).unsqueeze(-1), values), operands, invalid)
 
 
-def _eval_one_hot(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_one_hot(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    args: list[Any] = [operand.value for operand in operands]
     indices, class_count = args
     classes = _scalar_int(class_count, "one_hot")
     if classes < 2:
         raise ValueError("Function 'one_hot' requires at least 2 classes")
-    return torch.nn.functional.one_hot(indices.to(dtype=torch.long), num_classes=classes).to(device=indices.device, dtype=torch.float32)
+    invalid = (indices < 0) | (indices >= classes)
+    safe = indices.to(dtype=torch.long).clamp(0, classes - 1)
+    return _domain(torch.nn.functional.one_hot(safe, num_classes=classes).to(torch.float32), operands, invalid)
 
 
-def _eval_normalize(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_normalize(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     vector = cast(torch.Tensor, args[0]).to(dtype=torch.float32)
     norm = torch.clamp(vector.pow(2).sum(dim=-1, keepdim=True).sqrt(), min=1e-8)
     return vector / norm
@@ -628,52 +887,60 @@ def _draw(name: str, kind: str, like: torch.Tensor, context: ExecutionContext) -
     position, so world ``w``'s draws depend neither on the batch size nor on any other
     world (S1), and a literal-only call still draws once per element of the context
     (per world, per agent row, per ``[world, affordance]`` row). A command pipeline is
-    bound to one world and carries that world's generator as ``context.rng``; a context
-    bound to no world carries neither and draws from torch's global stream, which only
-    direct engine or test callers build.
+    bound to one world and carries that world's generator as ``context.rng``. A context
+    carrying neither is refused: there is no ambient stream to fall back on (S1).
     """
     if context.draws is not None:
         if kind == "uniform":
             return context.draws.uniform(name, like)
         return context.draws.normal(name, like)
+    if context.rng is None:
+        raise RuntimeError(f"Engine defect: function '{name}' draws in a context with neither identity draws nor a world stream")
     if kind == "uniform":
         return torch.rand(like.shape, device=like.device, generator=context.rng)
     return torch.randn(like.shape, device=like.device, generator=context.rng)
 
 
-def _eval_normal_dist(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_normal_dist(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
+    like = torch.zeros(context.frame.shape, device=context.device)
     if not args:
-        return _draw("normal_dist", "normal", torch.zeros((), device=context.device), context)
+        return _draw("normal_dist", "normal", like, context)
     mean = cast(torch.Tensor, args[0]).to(dtype=torch.float32)
     if len(args) == 1:
-        return _draw("normal_dist", "normal", mean, context) + mean
+        return _draw("normal_dist", "normal", like, context) + mean
     std = cast(torch.Tensor, args[1]).to(device=mean.device, dtype=torch.float32)
-    like = torch.zeros(torch.broadcast_shapes(mean.shape, std.shape), device=mean.device)
     return _draw("normal_dist", "normal", like, context) * std + mean
 
 
-def _eval_uniform(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_uniform(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
+    like = torch.zeros(context.frame.shape, device=context.device)
     if not args:
-        return _draw("uniform", "uniform", torch.zeros((), device=context.device), context)
+        return _draw("uniform", "uniform", like, context)
     low = cast(torch.Tensor, args[0]).to(dtype=torch.float32)
     if len(args) == 1:
-        return _draw("uniform", "uniform", low, context)
+        return _draw("uniform", "uniform", like, context)
     high = cast(torch.Tensor, args[1]).to(device=low.device, dtype=torch.float32)
-    return (
-        _draw("uniform", "uniform", torch.zeros(torch.broadcast_shapes(low.shape, high.shape), device=low.device), context) * (high - low)
-        + low
-    )
+    draw = _draw("uniform", "uniform", like, context)
+    # Float32 endpoints can span more than float32 can represent as a difference.
+    sample = torch.lerp(low.double(), high.double(), draw.double()).float()
+    # Narrowing can round an interior sample onto the exclusive endpoint.
+    return torch.where(sample == high, torch.nextafter(high, low), sample)
 
 
-def _eval_perlin_noise(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_perlin_noise(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     return _eval_perlin("perlin_noise", args)
 
 
-def _eval_simplex_noise(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_simplex_noise(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     return _eval_perlin("simplex_noise", args)
 
 
-def _eval_time_in_window(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_time_in_window(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     time_value = args[0]
     period = torch.tensor(24.0, device=time_value.device, dtype=time_value.dtype)
     hour = torch.remainder(time_value, period)
@@ -691,31 +958,37 @@ def _eval_time_in_window(args: list[Any], context: ExecutionContext, arg_nodes: 
     )
 
 
-def _phase_radians(value: torch.Tensor, period: torch.Tensor, name: str) -> torch.Tensor:
+def _phase_radians(value: torch.Tensor, period: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     period = period.to(device=value.device, dtype=torch.float32)
-    if (period <= 0).any():
-        raise ValueError(f"Function '{name}' period must be > 0")
-    return value.to(dtype=torch.float32) * (2.0 * math.pi) / period
+    invalid = period <= 0
+    return value.to(dtype=torch.float32) * (2.0 * math.pi) / torch.where(invalid, 1.0, period), invalid
 
 
-def _eval_phase_sin(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    return torch.sin(_phase_radians(args[0], args[1], "phase_sin"))
+def _eval_phase_sin(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    args: list[Any] = [operand.value for operand in operands]
+    radians, invalid = _phase_radians(args[0], args[1])
+    return _domain(torch.sin(radians), operands, invalid)
 
 
-def _eval_phase_cos(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
-    return torch.cos(_phase_radians(args[0], args[1], "phase_cos"))
+def _eval_phase_cos(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    args: list[Any] = [operand.value for operand in operands]
+    radians, invalid = _phase_radians(args[0], args[1])
+    return _domain(torch.cos(radians), operands, invalid)
 
 
-def _eval_lag(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_lag(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     return _get_history(context).lag(_history_key("lag", arg_nodes), _scalar_int(args[1], "lag"))
 
 
-def _eval_delta(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_delta(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     current = cast(torch.Tensor, args[0])
     return current - _get_history(context).lag(_history_key("delta", arg_nodes), 1).to(current.dtype)
 
 
-def _eval_moving_average(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_moving_average(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     current = cast(torch.Tensor, args[0]).to(dtype=torch.float32)
     key = _history_key("moving_average", arg_nodes)
     window = _scalar_int(args[1], "moving_average")
@@ -726,86 +999,91 @@ def _eval_moving_average(args: list[Any], context: ExecutionContext, arg_nodes: 
     return total / float(window)
 
 
-def _eval_ema(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_ema(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     return _get_history(context).ema(_history_key("ema", arg_nodes), _scalar_float(args[1], "ema"), cast(torch.Tensor, args[0]))
 
 
-def _eval_rate_of_change(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_rate_of_change(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     window = _scalar_int(args[1], "rate_of_change")
     lagged = _get_history(context).lag(_history_key("rate_of_change", arg_nodes), window)
     return (cast(torch.Tensor, args[0]).to(torch.float32) - lagged.to(torch.float32)) / float(window)
 
 
-def _eval_rising_edge(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_rising_edge(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     previous = _get_history(context).lag(_history_key("rising_edge", arg_nodes), 1).to(torch.bool)
     return torch.logical_and(cast(torch.Tensor, args[0]), torch.logical_not(previous))
 
 
-def _eval_falling_edge(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_falling_edge(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     previous = _get_history(context).lag(_history_key("falling_edge", arg_nodes), 1).to(torch.bool)
     return torch.logical_and(torch.logical_not(cast(torch.Tensor, args[0])), previous)
 
 
-def _eval_distance(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_distance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     return _distance_between("distance", args[0], args[1], _metric_from_args("distance", args[2:], "euclidean"))
 
 
-def _eval_manhattan_distance(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_manhattan_distance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     return _distance_between("manhattan_distance", args[0], args[1], "manhattan")
 
 
-def _eval_within_radius(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_within_radius(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     distance = _distance_between("within_radius", args[0], args[1], _metric_from_args("within_radius", args[3:], "euclidean"))
     radius = cast(torch.Tensor, args[2]).to(device=distance.device, dtype=distance.dtype)
     return distance <= radius
 
 
-def _eval_nearest(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_nearest(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     points = cast(torch.Tensor, args[0])
     candidates = _as_float_vector(cast(torch.Tensor, args[1]), points.device)
     # Candidates are [..., K, D] with the point's leading (per-world) axes: each point
     # chooses among its own world's rows only.
-    if candidates.dim() != points.dim() + 1 or candidates.shape[: points.dim() - 1] != points.shape[:-1]:
-        raise ValueError(
-            f"Function 'nearest' needs candidates shaped [..., K, D] with the point's leading axes "
-            f"{tuple(points.shape[:-1])}, got {tuple(candidates.shape)}: candidates are per world, never the batch's rows"
-        )
     _check_vector_widths("nearest", points, candidates)
     diff = _as_float_vector(points, points.device).unsqueeze(-2) - candidates
     distances = _reduce_vector(diff, _metric_from_args("nearest", args[2:], "euclidean"))
     return torch.argmin(distances, dim=-1)
 
 
-def _eval_distance_to_affordance(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_distance_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     agent_positions = _require_positions(context)
     target = _affordance_position(context, _string_arg(args[0]))
     metric = _metric_from_args("distance_to_affordance", args[1:], "manhattan")
     if target is None:
-        return torch.full((agent_positions.shape[0],), float("inf"), device=agent_positions.device)
+        return torch.full(context.frame.shape, float("inf"), device=agent_positions.device)
     return _distance_to_target(agent_positions, target, metric)
 
 
-def _eval_in_range(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_in_range(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    args: list[Any] = [operand.value for operand in operands]
     agent_positions = _require_positions(context)
     target = _affordance_position(context, _string_arg(args[0]))
-    radius = _scalar_float(args[1], "in_range")
-    if radius < 0:
-        raise ValueError("in_range radius must be >= 0")
+    radius = cast(torch.Tensor, args[1])
+    invalid = radius < 0
     metric = _metric_from_args("in_range", args[2:], "manhattan")
     if target is None:
-        distance = torch.full((agent_positions.shape[0],), float("inf"), device=agent_positions.device)
+        distance = torch.full(context.frame.shape, float("inf"), device=agent_positions.device)
     else:
         distance = _distance_to_target(agent_positions, target, metric)
-    return distance <= radius
+    return _domain(distance <= torch.where(invalid, 0.0, radius), operands, invalid)
 
 
-def _eval_direction_to_affordance(args: list[Any], context: ExecutionContext, arg_nodes: list[ASTNode]) -> torch.Tensor:
+def _eval_direction_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    args: list[Any] = [operand.value for operand in operands]
     agent_positions = _require_positions(context)
     target = _affordance_position(context, _string_arg(args[0]))
     metric = _metric_from_args("direction_to_affordance", args[1:], "manhattan")
     if target is None:
         return torch.zeros_like(agent_positions, dtype=torch.float32)
-    vector = _as_float_vector(target, agent_positions.device).unsqueeze(0) - _as_float_vector(agent_positions, agent_positions.device)
+    vector = _as_float_vector(target, agent_positions.device) - _as_float_vector(agent_positions, agent_positions.device)
     norm = _distance_to_target(agent_positions, target, metric).unsqueeze(-1)
     return torch.where(norm > 0, vector / norm, torch.zeros_like(vector))
 
@@ -834,7 +1112,8 @@ def _numeric_spec(
     family: str,
     arity: int,
     return_type: Callable[[list[str]], str],
-    eval_fn: Callable[[list[Any], ExecutionContext, list[ASTNode]], torch.Tensor | Any],
+    eval_fn: Callable[[list[Typed], ExecutionContext, tuple[ASTNode, ...]], torch.Tensor | KernelResult],
+    literal_rules: tuple[LiteralRule, ...],
 ) -> FunctionSpec:
     """A fixed-arity function over numeric scalars."""
     return FunctionSpec(
@@ -852,6 +1131,7 @@ def _numeric_spec(
             lambda: _ensure_arg_count(name, args, arity, arity), lambda: _ensure_all_numeric(name, args)
         ),
         eval_fn=eval_fn,
+        literal_rules=literal_rules,
     )
 
 
@@ -864,7 +1144,8 @@ def _variadic_spec(
     family: str,
     return_type: Callable[[list[str]], str],
     element_check: Callable[[str, list[str]], None],
-    eval_fn: Callable[[list[Any], ExecutionContext, list[ASTNode]], torch.Tensor | Any],
+    eval_fn: Callable[[list[Typed], ExecutionContext, tuple[ASTNode, ...]], torch.Tensor | KernelResult],
+    literal_rules: tuple[LiteralRule, ...],
 ) -> FunctionSpec:
     """A function over one or more arguments of one type family, reduced across the arguments."""
     return FunctionSpec(
@@ -880,6 +1161,7 @@ def _variadic_spec(
         return_type=return_type,
         validate_args=lambda args: _run_validators(lambda: _ensure_arg_count(name, args, 1, None), lambda: element_check(name, args)),
         eval_fn=eval_fn,
+        literal_rules=literal_rules,
     )
 
 
@@ -896,6 +1178,7 @@ _register(
         arity=2,
         return_type=_return_numeric,
         eval_fn=_eval_max,
+        literal_rules=(),
     )
 )
 _register(
@@ -908,6 +1191,7 @@ _register(
         arity=2,
         return_type=_return_numeric,
         eval_fn=_eval_min,
+        literal_rules=(),
     )
 )
 _register(
@@ -920,6 +1204,7 @@ _register(
         arity=1,
         return_type=_return_numeric,
         eval_fn=_eval_abs,
+        literal_rules=(),
     )
 )
 _register(
@@ -932,6 +1217,7 @@ _register(
         arity=3,
         return_type=_return_numeric,
         eval_fn=_eval_clamp,
+        literal_rules=(),
     )
 )
 _register(
@@ -944,6 +1230,7 @@ _register(
         arity=1,
         return_type=_return_float,
         eval_fn=_eval_clamp01,
+        literal_rules=(),
     )
 )
 _register(
@@ -956,6 +1243,7 @@ _register(
         arity=1,
         return_type=_return_float,
         eval_fn=_eval_sigmoid,
+        literal_rules=(),
     )
 )
 _register(
@@ -968,6 +1256,7 @@ _register(
         arity=1,
         return_type=_return_float,
         eval_fn=_eval_tanh,
+        literal_rules=(),
     )
 )
 _register(
@@ -980,6 +1269,7 @@ _register(
         arity=3,
         return_type=_return_float,
         eval_fn=_eval_smoothstep,
+        literal_rules=(),
     )
 )
 _register(
@@ -992,6 +1282,7 @@ _register(
         arity=3,
         return_type=_return_bool,
         eval_fn=_eval_threshold,
+        literal_rules=(),
     )
 )
 
@@ -1006,6 +1297,7 @@ _register(
         return_type=_return_float,
         element_check=_ensure_all_numeric,
         eval_fn=_eval_mean,
+        literal_rules=(),
     )
 )
 _register(
@@ -1018,6 +1310,7 @@ _register(
         return_type=_return_float,
         element_check=_ensure_all_numeric,
         eval_fn=_eval_variance,
+        literal_rules=(),
     )
 )
 _register(
@@ -1030,6 +1323,7 @@ _register(
         return_type=_return_float,
         element_check=_ensure_all_numeric,
         eval_fn=_eval_sum,
+        literal_rules=(),
     )
 )
 _register(
@@ -1042,6 +1336,7 @@ _register(
         return_type=_return_float,
         element_check=_ensure_all_numeric,
         eval_fn=_eval_product,
+        literal_rules=(),
     )
 )
 _register(
@@ -1054,6 +1349,7 @@ _register(
         return_type=_return_numeric,
         element_check=_ensure_all_numeric,
         eval_fn=_eval_min_all,
+        literal_rules=(),
     )
 )
 _register(
@@ -1066,6 +1362,7 @@ _register(
         return_type=_return_numeric,
         element_check=_ensure_all_numeric,
         eval_fn=_eval_max_all,
+        literal_rules=(),
     )
 )
 _register(
@@ -1078,6 +1375,7 @@ _register(
         return_type=_return_int,
         element_check=_ensure_all_numeric,
         eval_fn=_eval_argmin,
+        literal_rules=(),
     )
 )
 _register(
@@ -1090,6 +1388,7 @@ _register(
         return_type=_return_int,
         element_check=_ensure_all_numeric,
         eval_fn=_eval_argmax,
+        literal_rules=(),
     )
 )
 _register(
@@ -1102,6 +1401,7 @@ _register(
         return_type=_return_int,
         element_check=_ensure_all_bool,
         eval_fn=_eval_count_where,
+        literal_rules=(),
     )
 )
 
@@ -1116,6 +1416,7 @@ _register(
         return_type=_return_bool,
         element_check=_ensure_all_bool,
         eval_fn=_eval_all,
+        literal_rules=(),
     )
 )
 _register(
@@ -1128,6 +1429,7 @@ _register(
         return_type=_return_bool,
         element_check=_ensure_all_bool,
         eval_fn=_eval_any,
+        literal_rules=(),
     )
 )
 _register(
@@ -1148,6 +1450,7 @@ _register(
             lambda: _ensure_branches("where", args[1], args[2]),
         ),
         eval_fn=_eval_where,
+        literal_rules=(),
     )
 )
 _register(
@@ -1168,6 +1471,7 @@ _register(
             lambda: _ensure_bool_arg("masked_add", args[2], 3),
         ),
         eval_fn=_eval_masked_add,
+        literal_rules=(),
     )
 )
 _register(
@@ -1188,13 +1492,14 @@ _register(
             lambda: _ensure_bool_arg("masked_set", args[2], 3),
         ),
         eval_fn=_eval_masked_set,
+        literal_rules=(),
     )
 )
 _register(
     FunctionSpec(
         name="gather",
         signature="gather(values, index)",
-        summary="`values[index]`: one element of a vector (or tensor1d) inside the reading world's value.",
+        summary="Select one element of a vector (or tensor1d) inside the reading world's value.",
         returns="the element type of `values` (int for vec2i/vec3i/vecNi, else float)",
         family=FAMILY_LOGIC,
         requires=(),
@@ -1208,6 +1513,7 @@ _register(
             lambda: _ensure_int("gather", args[1]),
         ),
         eval_fn=_eval_gather,
+        literal_rules=(_element_index,),
     )
 )
 _register(
@@ -1229,13 +1535,14 @@ _register(
             lambda: _ensure_element_update("scatter", args[0], args[2]),
         ),
         eval_fn=_eval_scatter,
+        literal_rules=(_element_index,),
     )
 )
 _register(
     FunctionSpec(
         name="one_hot",
         signature="one_hot(index, classes)",
-        summary="One-hot vector of width `classes` (a literal >= 2) with a 1.0 at `index`.",
+        summary="One-hot vector of width `classes` (an integer literal >= 2) with a 1.0 at `index`.",
         returns="vecNf of width `classes`",
         family=FAMILY_LOGIC,
         requires=(),
@@ -1249,6 +1556,7 @@ _register(
             lambda: _ensure_int("one_hot", args[1]),
         ),
         eval_fn=_eval_one_hot,
+        literal_rules=(_one_hot_classes,),
     )
 )
 
@@ -1269,6 +1577,7 @@ _register(
             lambda: _ensure_arg_count("normal_dist", args, 0, 2), lambda: _ensure_all_numeric("normal_dist", args)
         ),
         eval_fn=_eval_normal_dist,
+        literal_rules=(_std,),
     )
 )
 _register(
@@ -1289,13 +1598,14 @@ _register(
             lambda: _ensure_arg_count("uniform", args, 0, 2), lambda: _ensure_all_numeric("uniform", args)
         ),
         eval_fn=_eval_uniform,
+        literal_rules=(_uniform_bounds,),
     )
 )
 _register(
     FunctionSpec(
         name="perlin_noise",
         signature="perlin_noise(x[, y[, seed]])",
-        summary="Deterministic 2-D Perlin gradient noise at `(x, y)`.",
+        summary="Deterministic 2-D Perlin gradient noise at `(x, y)`. An explicit seed must be an integer literal.",
         returns="float",
         family=FAMILY_SAMPLING,
         requires=(),
@@ -1307,13 +1617,16 @@ _register(
             lambda: _ensure_arg_count("perlin_noise", args, 1, 3), lambda: _ensure_all_numeric("perlin_noise", args)
         ),
         eval_fn=_eval_perlin_noise,
+        literal_rules=(_literal_int_at(2, "seed"),),
     )
 )
 _register(
     FunctionSpec(
         name="simplex_noise",
         signature="simplex_noise(x[, y[, seed]])",
-        summary="Alias of `perlin_noise`: the same gradient-noise field, not a simplex lattice.",
+        summary=(
+            "Alias of `perlin_noise`: the same gradient-noise field, not a simplex lattice. " "An explicit seed must be an integer literal."
+        ),
         returns="float",
         family=FAMILY_SAMPLING,
         requires=(),
@@ -1325,6 +1638,7 @@ _register(
             lambda: _ensure_arg_count("simplex_noise", args, 1, 3), lambda: _ensure_all_numeric("simplex_noise", args)
         ),
         eval_fn=_eval_simplex_noise,
+        literal_rules=(_literal_int_at(2, "seed"),),
     )
 )
 
@@ -1339,6 +1653,7 @@ _register(
         arity=3,
         return_type=_return_bool,
         eval_fn=_eval_time_in_window,
+        literal_rules=(),
     )
 )
 _register(
@@ -1351,6 +1666,7 @@ _register(
         arity=2,
         return_type=_return_float,
         eval_fn=_eval_phase_sin,
+        literal_rules=(),
     )
 )
 _register(
@@ -1363,6 +1679,7 @@ _register(
         arity=2,
         return_type=_return_float,
         eval_fn=_eval_phase_cos,
+        literal_rules=(),
     )
 )
 _register(
@@ -1384,6 +1701,7 @@ _register(
             lambda: _ensure_arg_count("lag", args, 2, 2), lambda: _ensure_all_numeric("lag", [args[0]]), lambda: _ensure_int("lag", args[1])
         ),
         eval_fn=_eval_lag,
+        literal_rules=(_history_read, _history_window("depth n")),
     )
 )
 _register(
@@ -1402,6 +1720,7 @@ _register(
             lambda: _ensure_arg_count("delta", args, 1, 1), lambda: _ensure_all_numeric("delta", args)
         ),
         eval_fn=_eval_delta,
+        literal_rules=(_history_read,),
     )
 )
 _register(
@@ -1422,6 +1741,7 @@ _register(
             lambda: _ensure_int("moving_average", args[1]),
         ),
         eval_fn=_eval_moving_average,
+        literal_rules=(_history_read, _history_window("window")),
     )
 )
 _register(
@@ -1442,6 +1762,7 @@ _register(
             lambda: _ensure_all_numeric("ema", [args[1]]),
         ),
         eval_fn=_eval_ema,
+        literal_rules=(_history_read, _history_alpha),
     )
 )
 _register(
@@ -1462,6 +1783,7 @@ _register(
             lambda: _ensure_int("rate_of_change", args[1]),
         ),
         eval_fn=_eval_rate_of_change,
+        literal_rules=(_history_read, _history_window("window")),
     )
 )
 _register(
@@ -1480,6 +1802,7 @@ _register(
             lambda: _ensure_arg_count("rising_edge", args, 1, 1), lambda: _ensure_all_bool("rising_edge", args)
         ),
         eval_fn=_eval_rising_edge,
+        literal_rules=(_history_read,),
     )
 )
 _register(
@@ -1498,6 +1821,7 @@ _register(
             lambda: _ensure_arg_count("falling_edge", args, 1, 1), lambda: _ensure_all_bool("falling_edge", args)
         ),
         eval_fn=_eval_falling_edge,
+        literal_rules=(_history_read,),
     )
 )
 
@@ -1506,7 +1830,7 @@ _register(
     FunctionSpec(
         name="distance",
         signature='distance(a, b[, "manhattan" | "euclidean"])',
-        summary="Distance between two vector variables of one width, measured in float (default euclidean).",
+        summary="Distance between two vector variables of one width. The optional metric is a string literal (default euclidean).",
         returns="float",
         family=FAMILY_SPATIAL,
         requires=(),
@@ -1522,6 +1846,7 @@ _register(
             lambda: _ensure_optional_string_arg("distance", args, 2),
         ),
         eval_fn=_eval_distance,
+        literal_rules=(_same_width, _metric_at(2)),
     )
 )
 _register(
@@ -1543,13 +1868,14 @@ _register(
             lambda: _ensure_same_vector_width("manhattan_distance", args[0], args[1]),
         ),
         eval_fn=_eval_manhattan_distance,
+        literal_rules=(_same_width,),
     )
 )
 _register(
     FunctionSpec(
         name="within_radius",
         signature='within_radius(a, b, radius[, "manhattan" | "euclidean"])',
-        summary="True when `distance(a, b)` is at most `radius`.",
+        summary="True when `distance(a, b)` is at most `radius`. The optional metric is a string literal.",
         returns="bool",
         family=FAMILY_SPATIAL,
         requires=(),
@@ -1566,13 +1892,14 @@ _register(
             lambda: _ensure_optional_string_arg("within_radius", args, 3),
         ),
         eval_fn=_eval_within_radius,
+        literal_rules=(_same_width, _metric_at(3)),
     )
 )
 _register(
     FunctionSpec(
         name="nearest",
         signature='nearest(point, candidates[, "manhattan" | "euclidean"])',
-        summary="Row index of the candidate nearest to `point`; `candidates` is a tensor2d of rows in the point's world.",
+        summary="Row index of the candidate nearest to `point` in its world's tensor2d. The optional metric is a string literal.",
         returns="int",
         family=FAMILY_SPATIAL,
         requires=(),
@@ -1588,6 +1915,7 @@ _register(
             lambda: _ensure_optional_string_arg("nearest", args, 2),
         ),
         eval_fn=_eval_nearest,
+        literal_rules=(_same_width, _metric_at(2)),
     )
 )
 _register(
@@ -1607,6 +1935,7 @@ _register(
             lambda: _ensure_vector_arg("normalize", args[0], 1),
         ),
         eval_fn=_eval_normalize,
+        literal_rules=(),
     )
 )
 
@@ -1632,6 +1961,7 @@ _register(
             lambda: _ensure_optional_string_arg("distance_to_affordance", args, 1),
         ),
         eval_fn=_eval_distance_to_affordance,
+        literal_rules=(_affordance_id, _metric_at(1)),
     )
 )
 _register(
@@ -1653,6 +1983,7 @@ _register(
             lambda: _ensure_optional_string_arg("in_range", args, 2),
         ),
         eval_fn=_eval_in_range,
+        literal_rules=(_affordance_id, _metric_at(2)),
     )
 )
 _register(
@@ -1673,6 +2004,7 @@ _register(
             lambda: _ensure_optional_string_arg("direction_to_affordance", args, 1),
         ),
         eval_fn=_eval_direction_to_affordance,
+        literal_rules=(_affordance_id, _metric_at(1)),
     )
 )
 

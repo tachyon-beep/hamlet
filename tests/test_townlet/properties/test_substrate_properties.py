@@ -19,6 +19,7 @@ import yaml
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 from townlet.substrate.aspatial import AspatialSubstrate
 from townlet.substrate.grid2d import Grid2DSubstrate
@@ -37,11 +38,19 @@ from townlet.substrate.grid2d import Grid2DSubstrate
 @settings(max_examples=50)
 def test_property_position_bounds_grid2d(width, height, x, y):
     """Positions should be within grid bounds after initialization."""
-    substrate = Grid2DSubstrate(width=width, height=height, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=width,
+        height=height,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     # Initialize positions and verify they're within bounds
     device = torch.device("cpu")
-    positions = substrate.initialize_positions(num_agents=1, device=device, generator=None)
+    positions = substrate.initialize_positions(num_agents=1, device=device, generator=torch.Generator())
 
     assert 0 <= positions[0, 0] < width, f"X position {positions[0, 0]} out of bounds [0, {width})"
     assert 0 <= positions[0, 1] < height, f"Y position {positions[0, 1]} out of bounds [0, {height})"
@@ -58,7 +67,15 @@ def test_property_position_bounds_grid2d(width, height, x, y):
 @settings(max_examples=50)
 def test_property_distance_symmetry_grid2d(width, height, x1, y1, x2, y2):
     """Distance from A to B should equal distance from B to A (symmetry)."""
-    substrate = Grid2DSubstrate(width=width, height=height, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=width,
+        height=height,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     # Clamp positions to grid bounds
     x1, y1 = min(x1, width - 1), min(y1, height - 1)
@@ -84,7 +101,15 @@ def test_property_distance_symmetry_grid2d(width, height, x1, y1, x2, y2):
 @settings(max_examples=50)
 def test_property_movement_stays_in_bounds_grid2d(width, height, x, y, dx, dy):
     """Moving from valid position with clamping should stay in bounds."""
-    substrate = Grid2DSubstrate(width=width, height=height, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=width,
+        height=height,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     # Clamp start position to grid
     x, y = min(x, width - 1), min(y, height - 1)
@@ -106,7 +131,15 @@ def test_property_movement_stays_in_bounds_grid2d(width, height, x, y, dx, dy):
 @settings(max_examples=20)
 def test_property_get_all_positions_count_grid2d(width, height):
     """get_all_positions() should return exactly width × height positions."""
-    substrate = Grid2DSubstrate(width=width, height=height, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=width,
+        height=height,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     positions = substrate.get_all_positions()
 
@@ -160,13 +193,11 @@ def test_property_obs_dim_matches_substrate_grid2d(grid_size, num_agents, test_c
         temp_pack = Path(tmpdir) / "pack"
         shutil.copytree(test_config_pack_path, temp_pack)
 
-        # Update stratum.yaml substrate grid size (v2.1 pack embeds substrate in stratum)
-        stratum_path = temp_pack / "stratum.yaml"
-        stratum_data = yaml.safe_load(stratum_path.read_text())
-        stratum_grid = stratum_data["stratum"]["substrate"]["grid"]
-        stratum_grid["width"] = grid_size
-        stratum_grid["height"] = grid_size
-        stratum_path.write_text(yaml.safe_dump(stratum_data, sort_keys=False))
+        arena_path = temp_pack / "levels" / "L0_test" / "arena.yaml"
+        arena_data = yaml.safe_load(arena_path.read_text())
+        for axis in arena_data["arena"]["axes"]:
+            axis["size"] = grid_size
+        arena_path.write_text(yaml.safe_dump(arena_data, sort_keys=False))
 
         # Vision belongs to the curriculum declaration; 1.0 is the full normalized range.
         curriculum_path = temp_pack / "levels" / "L0_test" / "curriculum.yaml"
@@ -196,7 +227,7 @@ def test_property_obs_dim_matches_substrate_grid2d(grid_size, num_agents, test_c
             device=cpu_device,
         )
 
-    obs = env.reset()
+    obs, _ = start_manual_episode(env)
 
     assert env.vision_range == 1.0
     assert env.substrate.width == env.substrate.height == grid_size
@@ -210,7 +241,7 @@ def test_property_obs_dim_matches_substrate_grid2d(grid_size, num_agents, test_c
 
 def test_property_obs_dim_aspatial(aspatial_env):
     """Aspatial observation should have no grid dimension."""
-    obs = aspatial_env.reset()
+    obs, _ = start_manual_episode(aspatial_env)
 
     expected_dim = aspatial_env.metadata.observation_dim
     assert aspatial_env.observation_dim == expected_dim

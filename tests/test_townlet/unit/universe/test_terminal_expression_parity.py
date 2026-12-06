@@ -1,0 +1,155 @@
+"""Bind generated cases at both terminal sites and compare each world alone."""
+
+from dataclasses import replace
+from itertools import product
+from pathlib import Path
+
+import pytest
+import torch
+
+from tests.test_townlet.helpers.expression import expression_context
+from townlet.config.drive_as_code import TerminalRewardConfig
+from townlet.config.terminals_config import TerminalConditionsConfig, TerminalConfig, TerminalsConfig
+from townlet.config.variables_config import VariableDeclaration
+from townlet.universe.compilers.expressions import resolve_expressions
+from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.vfs.namespace import TERMINAL_PREDICATE
+from townlet.world.expression.ast_nodes import OperatorType
+from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.frame import Frame
+from townlet.world.expression.functions import FUNCTION_SPECS, VectorTypes
+from townlet.world.expression.parser import ExpressionParser
+
+_LEVEL = "L0_goal"
+_SAMPLES = {
+    "float": ("progress", "1.5", "bar.fuel"),
+    "bool": ("progress > 0.0", "true", "bar.fuel > 2.0"),
+    "int": ("argmax(progress, 1.5)", "1", "2"),
+    "str": ('"euclidean"',),
+    "vecNf": ("payload", "one_hot(1, width)"),
+    "vecNi": ("indices",),
+    "tensor1d": ("weights",),
+    "tensor2d": ("candidates",),
+}
+
+
+def _function_cases():
+    """Derive cases from the signatures and the same literal rules as the checker."""
+    parser = ExpressionParser()
+    for spec in FUNCTION_SPECS.values():
+        if not set(spec.requires) <= TERMINAL_PREDICATE.carries:
+            continue
+        max_arity = spec.max_args if spec.max_args is not None else spec.min_args + 2
+        for arity in range(spec.min_args, max_arity + 1):
+            for kinds in product(_SAMPLES, repeat=arity):
+                try:
+                    spec.validate_args(list(kinds))
+                except ValueError:
+                    continue
+                args = [_SAMPLES[k][i % len(_SAMPLES[k])] for i, k in enumerate(kinds)]
+                nodes = tuple(parser.parse(arg.replace("width", "2")) for arg in args)
+                if any(rule(spec.name, nodes, None, {}) for rule in spec.literal_rules):
+                    continue
+                kind = spec.return_type(list(kinds))
+                expression = f"{spec.name}({', '.join(args)})"
+                if kind in VectorTypes | {"tensor1d"}:
+                    expression = f"gather({expression}, 0)"
+                elif kind == "tensor2d":
+                    expression = f"nearest(payload, {expression})"
+                yield pytest.param(expression, kind == "bool", id=f"{spec.name}-{arity}-{'-'.join(kinds)}")
+
+
+def _operator_cases():
+    for op in OperatorType:
+        if op is OperatorType.NOT:
+            yield pytest.param("not (progress > 0.0)", True, id="not")
+        elif op in {OperatorType.AND, OperatorType.OR}:
+            yield pytest.param(f"(progress > 0.0) {op.value} (bar.fuel > 2.0)", True, id=op.name)
+        else:
+            is_comparison = op in {OperatorType.EQ, OperatorType.NEQ, OperatorType.GT, OperatorType.LT, OperatorType.GTE, OperatorType.LTE}
+            yield pytest.param(f"progress {op.value} 1.25", is_comparison, id=op.name)
+    yield pytest.param("-progress", False, id="negation")
+    yield pytest.param("if progress > 0.0 then bar.fuel else 2.0", False, id="if")
+    yield pytest.param("gather(if progress > 0.0 then one_hot(0, width) else one_hot(1, width), 0)", False, id="vector-if")
+
+
+@pytest.fixture(scope="module")
+def terminal_pack():
+    return RawConfigsV21.from_experiment_dir(Path("configs/test/terminal_goal"))
+
+
+@pytest.mark.parametrize("expression,boolean", [*_operator_cases(), *_function_cases()])
+@pytest.mark.parametrize("worlds", [2, 3])
+def test_terminal_expression_batch_matches_single_world(terminal_pack, expression, boolean, worlds):
+    # Bind each case through both production sites. Evaluate the native result at its
+    # primary site so differences are not hidden by the terminal winner or a comparison.
+    expression = expression.replace("width", str(worlds))
+    predicate = f"({expression}) or (progress > 100.0)" if boolean else f"({expression}) > progress"
+    reward = f"if ({expression}) then 1 else 0" if boolean else expression
+    level = terminal_pack.levels[_LEVEL]
+    level = replace(
+        level,
+        family_values={
+            **level.family_values,
+            "terminals": TerminalsConfig(
+                terminals=TerminalConditionsConfig(conditions=[TerminalConfig(id="goal", when=predicate, outcome="success")])
+            ),
+            "drive": level.drive.model_copy(update={"terminal_rewards": [TerminalRewardConfig(terminal="goal", value=reward)]}),
+        },
+    )
+    new_variables = [
+        VariableDeclaration(
+            id=name,
+            scope="global",
+            type=kind,
+            lifetime="episode",
+            semantic_type="custom",
+            readable_by=["engine"],
+            writable_by=["engine"],
+            exposed_to=[],
+            initial_value=values,
+            **shape,
+        )
+        for name, kind, values, shape in (
+            ("payload", "vecNf", [0.0] * worlds, {"dims": worlds}),
+            ("indices", "vecNi", [0] * worlds, {"dims": worlds}),
+            ("weights", "tensor1d", [1.0] * worlds, {"shape": [worlds]}),
+            ("candidates", "tensor2d", [[0.0] * worlds] * 2, {"shape": [2, worlds]}),
+        )
+    ]
+    variables = terminal_pack.variables.model_copy(update={"declarations": [*terminal_pack.variables.declarations, *new_variables]})
+    raw = replace(terminal_pack, levels={_LEVEL: level}, family_values={**terminal_pack.family_values, "variables": variables})
+    sites = resolve_expressions(raw, raw.source_map, _LEVEL).levels[_LEVEL]
+    progress = torch.tensor([-0.25, 1.25, 2.125])[:worlds]
+    fuel = torch.tensor([4.0, 0.5, 2.0])[:worlds]
+
+    world_rows = torch.arange(worlds)[:, None]
+    values = {
+        "progress": progress,
+        "payload": world_rows.float() + torch.arange(worlds) * -0.5,
+        "indices": (world_rows + torch.arange(worlds)) % worlds,
+        "weights": torch.arange(worlds).float() - world_rows,
+        "candidates": (world_rows.float() + torch.arange(worlds)).unsqueeze(1).expand(-1, 2, -1),
+    }
+    schema = {v.id: v.type for v in new_variables}
+
+    def evaluate(selection, ast):
+        frame = Frame(len(progress[selection]), ())
+        context = expression_context(
+            frame,
+            vfs={name: value[selection] for name, value in values.items()},
+            bars={"fuel": fuel[selection]},
+            temporal={},
+            schema=schema,
+        )
+        return Evaluator(frame, context).settled(ast)
+
+    for key in (f"levels/{_LEVEL}/terminals:conditions[0].when", f"levels/{_LEVEL}/drive:terminal_rewards[0].value"):
+        ast = sites[key].ast
+        alone = torch.cat([evaluate(slice(i, i + 1), ast) for i in range(worlds)])
+        batch = evaluate(slice(None), ast)
+        assert batch.shape == (worlds,)
+        torch.testing.assert_close(batch, alone, rtol=0, atol=0, equal_nan=True)
+        if batch.is_floating_point():
+            keep = ~batch.isnan()
+            assert torch.equal(batch[keep].view(torch.uint8), alone[keep].view(torch.uint8))

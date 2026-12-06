@@ -10,11 +10,11 @@ PACK = Path("configs/test/token_set_smoke")
 LEVEL = "L0_test"
 
 
-def test_pack_drives_the_token_set_architecture() -> None:
+def test_pack_drives_the_token_set_encoder() -> None:
     universe = UniverseCompiler().compile(PACK, primary_level=LEVEL, use_cache=False)
 
-    assert universe.brain.architecture.type == "token_set"
-    token_set = universe.brain.architecture.token_set
+    assert universe.brain.encoder.type == "token_set"
+    token_set = universe.brain.encoder
     assert token_set is not None
     # The roster is COMPILED, never authored: nothing in the brain names a token type
     # or a capacity.
@@ -27,7 +27,7 @@ def test_pack_drives_the_token_set_architecture() -> None:
 
 def test_pack_declares_the_mean_aggregator() -> None:
     universe = UniverseCompiler().compile(PACK, primary_level=LEVEL, use_cache=False)
-    token_set = universe.brain.architecture.token_set
+    token_set = universe.brain.encoder
     assert token_set is not None and token_set.aggregator.type == "mean"
 
 
@@ -38,7 +38,7 @@ def test_attention_level_overrides_the_aggregator_and_forks_the_brain() -> None:
     mean_universe = compiler.compile(PACK, primary_level=LEVEL, use_cache=False)
     attention_universe = compiler.compile(PACK, primary_level="L1_attention", use_cache=False)
 
-    token_set = attention_universe.brain.architecture.token_set
+    token_set = attention_universe.brain.encoder
     assert token_set is not None
     assert token_set.aggregator.type == "attention"
     assert token_set.aggregator.num_heads == 4

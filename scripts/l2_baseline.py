@@ -1,24 +1,16 @@
 #!/usr/bin/env python3
-"""L2 pre-raster baseline harness (token-obs unit 3, hamlet-fa6bb6da4a).
+"""L2 feedforward training baseline harness.
 
-Freezes the shipped-L2 feedforward training baseline BEFORE the token cut kills the
-raster observation path (spec §6 unit 3). Reversal trigger 1 reads this baseline
-forever: token networks must reach >= 80% of its final greedy survival within the
-same env-step budget (seed-level IQM).
-
-Phase-0 constraint: src/townlet/ is FROZEN. This script only drives shipped code.
-The greedy evaluation it performs does not exist in the engine — the `evaluation:`
-training.yaml block is declared-but-inert (zero runtime consumers, verified
-2026-08-24) — so the measurement lives here, outside the engine.
+Trains the shipped L2 level headlessly at a chosen seed and extracts survival curves, so
+later observation or network changes can be compared against a fixed, reproducible
+baseline at the same env-step budget. It only drives shipped code. Greedy evaluation of
+any brain family is scripts/evaluate_policy.py.
 
 Subcommands:
-  train  --seed N --episodes E [--run-root runs/l2_baseline]
+  train  --seed N --episodes E --world-roster <json> [--run-root runs/l2_baseline]
          Copy configs/default_curriculum with ONLY the L2 seed rewritten; run
          DemoRunner headlessly to E episodes. Refuses on a dirty src/townlet or a
          HEAD that differs from an existing run-root pin.
-  eval   --run-dir <dir> [--episodes 100] [--eval-seed 12345]
-         Greedy rollouts (argmax over masked Q, epsilon 0) from the run's latest
-         checkpoint. Writes <run-dir>/greedy_eval.json.
   curves --run-dir <dir>
          Per-episode survival series (slot 0, from the run DB) plus cumulative
          per-agent env-step accounting (all agents, from TensorBoard events).
@@ -39,11 +31,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PACK = REPO_ROOT / "configs" / "default_curriculum"
 LEVEL = "L2_partial_observability"
-MAX_STEPS_PER_EPISODE = 1000  # shipped L2 training_loop.max_steps_per_episode
 
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from townlet.training.episode_accounting import read_episode_accounting  # noqa: E402
+from townlet.config.world_roster import WorldRosterDeclaration  # noqa: E402
+from townlet.training.episode_accounting import read_run_accounting, verified_checkpoint_counters  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Pure functions (unit-tested in tests/test_townlet/unit/scripts/)
@@ -52,11 +44,11 @@ from townlet.training.episode_accounting import read_episode_accounting  # noqa:
 
 def rewrite_seed(pack_src: Path, pack_dst: Path, seed: int, level: str = LEVEL) -> str:
     """Copy a config pack, rewriting exactly the one `seed:` line of the level's
-    training.yaml. Returns the unified diff of that file. Raises ValueError unless
+    run.yaml. Returns the unified diff of that file. Raises ValueError unless
     exactly one seed line was found (a silent zero-rewrite would freeze the wrong
     baseline)."""
     shutil.copytree(pack_src, pack_dst)
-    cfg = pack_dst / "levels" / level / "training.yaml"
+    cfg = pack_dst / "levels" / level / "run.yaml"
     old_lines = cfg.read_text().splitlines(keepends=True)
     seed_re = re.compile(r"^(\s*)seed:\s*\S+\s*$")
     new_lines: list[str] = []
@@ -99,6 +91,7 @@ def _git(*args: str) -> str:
 
 
 def cmd_train(args: argparse.Namespace) -> None:
+    roster = WorldRosterDeclaration.from_dict(json.loads(Path(args.world_roster).read_bytes()))
     dirty = _git("status", "--porcelain", "src/townlet")
     if dirty:
         raise SystemExit(f"src/townlet is dirty — the baseline must run on committed code:\n{dirty}")
@@ -126,7 +119,19 @@ def cmd_train(args: argparse.Namespace) -> None:
 
     diff = rewrite_seed(PACK, run_dir / "pack", seed=args.seed)
     (run_dir / "pack.diff").write_text(diff)
-    (run_dir / "meta.json").write_text(json.dumps({"seed": args.seed, "episodes": args.episodes, "pin": head, "level": LEVEL}, indent=2))
+    (run_dir / "meta.json").write_text(
+        json.dumps(
+            {
+                "seed": args.seed,
+                "episodes": args.episodes,
+                "pin": head,
+                "level": LEVEL,
+                "world_roster": roster.to_dict(),
+                "world_roster_manifest_digest": roster.manifest_digest,
+            },
+            indent=2,
+        )
+    )
 
     from townlet.demo.runner import DemoRunner
 
@@ -136,93 +141,10 @@ def cmd_train(args: argparse.Namespace) -> None:
         checkpoint_dir=run_dir / "checkpoints",
         max_episodes=args.episodes,
         level_name=LEVEL,
+        world_roster=roster,
     ) as runner:
         runner.run()
     print(f"[l2_baseline] seed {args.seed}: trained to {args.episodes} episodes in {run_dir}")
-
-
-# ---------------------------------------------------------------------------
-# eval
-# ---------------------------------------------------------------------------
-
-
-def cmd_eval(args: argparse.Namespace) -> None:
-    import torch
-
-    from townlet.demo.runner import DemoRunner
-    from townlet.determinism import seed_all
-
-    run_dir = Path(args.run_dir)
-    meta = json.loads((run_dir / "meta.json").read_text())
-
-    with DemoRunner(
-        config_dir=run_dir / "pack",
-        db_path=run_dir / "demo.db",
-        checkpoint_dir=run_dir / "checkpoints",
-        max_episodes=meta["episodes"],
-        level_name=LEVEL,
-    ) as runner:
-        # run() builds env/population, load_checkpoint() restores the trained
-        # weights, and the pre-loop shutdown check returns before any training
-        # step — the shipped early-exit, not a private API.
-        runner.should_shutdown = True
-        runner.run()
-        env = runner.env
-        population = runner.population
-        assert env is not None and population is not None
-        if runner.current_episode == 0:
-            raise SystemExit(f"no checkpoint restored from {run_dir / 'checkpoints'}")
-
-        q_network = population.q_network
-        q_network.eval()
-        seed_all(args.eval_seed)
-
-        num_agents = env.num_agents
-        episodes: list[dict[str, int | list[int]]] = []
-        for ep in range(args.episodes):
-            obs = env.reset()
-            alive = torch.ones(num_agents, dtype=torch.bool)
-            steps = torch.zeros(num_agents, dtype=torch.long)
-            for _t in range(MAX_STEPS_PER_EPISODE):
-                with torch.no_grad():
-                    q = q_network(obs)
-                masks = env.get_action_masks()
-                if masks.dtype != torch.bool:
-                    masks = masks > 0.5
-                q = q.masked_fill(~masks, float("-inf"))
-                actions = q.argmax(dim=-1)
-                obs, _rewards, dones, _info = env.step(actions)
-                steps += alive.long()
-                alive &= ~dones.detach().cpu().bool()
-                if not alive.any():
-                    break
-            episodes.append({"episode": ep, "survival_steps": steps.tolist()})
-
-        flat: list[int] = []
-        for e in episodes:
-            ss = e["survival_steps"]
-            assert isinstance(ss, list)
-            flat.extend(ss)
-        result = {
-            "run_dir": str(run_dir),
-            "checkpoint_episode": runner.current_episode,
-            "train_seed": meta["seed"],
-            "eval_seed": args.eval_seed,
-            "eval_episodes": args.episodes,
-            "num_agents": num_agents,
-            "episode_cap": MAX_STEPS_PER_EPISODE,
-            "protocol": (
-                "greedy: argmax over action-masked Q, epsilon 0, no learning; "
-                "survival = env.step calls an agent was alive entering, capped; "
-                "agents stay dead until the batch episode ends"
-            ),
-            "mean_survival": sum(flat) / len(flat),
-            "median_survival": sorted(flat)[len(flat) // 2],
-            "episodes": episodes,
-        }
-    out = run_dir / "greedy_eval.json"
-    out.write_text(json.dumps(result, indent=2))
-    print(f"[l2_baseline] greedy eval: mean {result['mean_survival']:.1f} median {result['median_survival']} -> {out}")
 
 
 # ---------------------------------------------------------------------------
@@ -232,19 +154,28 @@ def cmd_eval(args: argparse.Namespace) -> None:
 
 def cmd_curves(args: argparse.Namespace) -> None:
     run_dir = Path(args.run_dir)
-    rows = read_episode_accounting(run_dir)
     out = run_dir / "curves.csv"
-    cumulative = 0
-    with out.open("w") as f:
-        f.write(
-            "episode,survival_steps_agent0,batch_episode_steps,live_agent_transitions,total_live_agent_transitions_cumulative,epsilon,intrinsic_weight\n"
-        )
+    with read_run_accounting(run_dir) as (run, rows), verified_checkpoint_counters(run_dir, run, rows) as counters:
+        cumulative = 0
+        lines = [
+            "episode,survival_steps_agent0,batch_episode_steps,live_agent_transitions,"
+            "total_live_agent_transitions_cumulative,epsilon,intrinsic_weight\n"
+        ]
         for row in rows:
             cumulative += row.live_agent_transitions
-            f.write(
+            lines.append(
                 f"{row.episode_id},{row.survival_steps_agent0},{row.batch_episode_steps},{row.live_agent_transitions},"
                 f"{cumulative},{row.epsilon:.6f},{row.intrinsic_weight:.6f}\n"
             )
+        meta = run_dir / "meta.json"
+        content = meta.read_bytes() if meta.is_file() else None
+        if content is not None and "realized_live_agent_steps" in (metadata := json.loads(content)):
+            realized = metadata["realized_live_agent_steps"]
+            if type(realized) is not int or realized != cumulative or (counters and counters[-1][1] != realized):
+                raise ValueError("meta.json realized_live_agent_steps disagrees with selected episode accounting")
+        if (meta.read_bytes() if meta.is_file() else None) != content:
+            raise ValueError("meta.json changed during export")
+    out.write_text("".join(lines))
     print(f"[l2_baseline] curves: {len(rows)} episodes, {cumulative} live-agent transitions -> {out}")
 
 
@@ -258,14 +189,9 @@ def main() -> None:
     p_train = sub.add_parser("train", help="train one baseline seed headlessly")
     p_train.add_argument("--seed", type=int, required=True)
     p_train.add_argument("--episodes", type=int, required=True)
+    p_train.add_argument("--world-roster", type=Path, required=True, help="explicit world-roster-v1 JSON declaration")
     p_train.add_argument("--run-root", type=str, default="runs/l2_baseline")
     p_train.set_defaults(fn=cmd_train)
-
-    p_eval = sub.add_parser("eval", help="greedy evaluation from the run's latest checkpoint")
-    p_eval.add_argument("--run-dir", type=str, required=True)
-    p_eval.add_argument("--episodes", type=int, default=100)
-    p_eval.add_argument("--eval-seed", type=int, default=12345)
-    p_eval.set_defaults(fn=cmd_eval)
 
     p_curves = sub.add_parser("curves", help="extract per-episode curves + env-step accounting")
     p_curves.add_argument("--run-dir", type=str, required=True)

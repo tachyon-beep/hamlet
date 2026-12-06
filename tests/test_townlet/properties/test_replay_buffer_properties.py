@@ -15,17 +15,10 @@ from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
 from townlet.training.replay_buffer import ReplayBuffer
-from townlet.training.state import RewardTensor
 
 
-def _split_rewards(extrinsic: torch.Tensor, intrinsic: torch.Tensor, intrinsic_weight: float = 1.0) -> RewardTensor:
-    return RewardTensor(
-        total=extrinsic + intrinsic * intrinsic_weight,
-        extrinsic=extrinsic,
-        intrinsic=intrinsic,
-        shaping=None,
-        is_composed=False,
-    )
+def _split_rewards(extrinsic: torch.Tensor, intrinsic: torch.Tensor, intrinsic_weight: float = 1.0) -> torch.Tensor:
+    return extrinsic + intrinsic * intrinsic_weight
 
 
 class TestReplayBufferCapacityProperties:
@@ -157,7 +150,7 @@ class TestReplayBufferSamplingProperties:
             transitions_pushed += batch
 
         # Sample batch
-        batch = buffer.sample(batch_size=sample_batch_size)
+        batch = buffer.sample(batch_size=sample_batch_size, lineage=None)
 
         # PROPERTY: Correct shapes
         assert batch["observations"].shape == (sample_batch_size, obs_dim)
@@ -179,12 +172,8 @@ class TestReplayBufferSamplingProperties:
         intrinsic_weight=st.floats(min_value=0.0, max_value=10.0),
     )
     @settings(max_examples=30)
-    def test_reward_combination_is_correct(self, intrinsic_weight):
-        """Property: RewardTensor correctly computes total from components.
-
-        The RewardTensor DTO should correctly combine extrinsic and intrinsic rewards
-        using the provided weight, for any valid weight value.
-        """
+    def test_sampling_preserves_delivered_reward(self, intrinsic_weight):
+        """Sampling preserves a precomputed delivered reward for every weight."""
         buffer = ReplayBuffer(capacity=100, device=torch.device("cpu"))
 
         # Push transitions with known reward values
@@ -200,13 +189,12 @@ class TestReplayBufferSamplingProperties:
         next_obs = torch.randn(num_transitions, obs_dim)
         dones = torch.zeros(num_transitions, dtype=torch.bool)
 
-        # CRIT-07: Compute rewards using RewardTensor
         rewards = _split_rewards(extrinsic=extrinsic_values, intrinsic=intrinsic_values, intrinsic_weight=intrinsic_weight)
 
         buffer.push(obs, actions, rewards, next_obs, dones)
 
         # Sample all transitions
-        batch = buffer.sample(batch_size=num_transitions)
+        batch = buffer.sample(batch_size=num_transitions, lineage=None)
 
         # Compute expected rewards for verification
         # Since we know extrinsic ∈ [0, 49] and intrinsic = 2.0
@@ -254,7 +242,7 @@ class TestReplayBufferSamplingProperties:
             elif operation == "sample":
                 # Only sample if buffer has enough data
                 if len(buffer) >= count:
-                    batch = buffer.sample(batch_size=count)
+                    batch = buffer.sample(batch_size=count, lineage=None)
 
                     # PROPERTY: Sampled batch has correct size
                     assert batch["observations"].shape[0] == count
@@ -296,10 +284,15 @@ class TestReplayBufferSerializationProperties:
 
         # Serialize
         state = buffer.serialize()
+        assert state["format_version"] == 8
+        assert state["action_dim"] is None
+        assert state["legality_mode"] == "unconstrained"
+        assert state["next_action_masks"] is None
+        assert torch.equal(state["legality_recorded"], torch.zeros(num_to_push, dtype=torch.bool))
 
         # Create new buffer and deserialize
         new_buffer = ReplayBuffer(capacity=capacity, device=torch.device("cpu"))
-        new_buffer.load_from_serialized(state)
+        new_buffer.load_from_serialized(state, lineage=None)
 
         # PROPERTY: Buffer size is preserved
         assert len(new_buffer) == len(buffer)
@@ -312,3 +305,9 @@ class TestReplayBufferSerializationProperties:
             assert torch.allclose(new_buffer.observations[: new_buffer.size], buffer.observations[: buffer.size])
             assert torch.equal(new_buffer.actions[: new_buffer.size], buffer.actions[: buffer.size])
             assert torch.allclose(new_buffer.rewards[: new_buffer.size], buffer.rewards[: buffer.size])
+            assert torch.allclose(new_buffer.next_observations[: new_buffer.size], buffer.next_observations[: buffer.size])
+            assert torch.equal(new_buffer.dones[: new_buffer.size], buffer.dones[: buffer.size])
+            assert torch.equal(new_buffer.legality_recorded[: new_buffer.size], buffer.legality_recorded[: buffer.size])
+            assert new_buffer.action_dim is None
+            assert new_buffer.legality_mode == "unconstrained"
+            assert new_buffer.next_action_masks is None

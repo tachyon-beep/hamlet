@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import shutil
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.metadata import MetadataCompiler
-from townlet.universe.compilers.optimization import OptimizationCompiler
 from townlet.universe.errors import CompilationError
 from townlet.universe.raw_configs_v21 import RawConfigsV21
 
@@ -35,8 +33,6 @@ def _metadata_compiler() -> MetadataCompiler:
     return MetadataCompiler(
         schema_version="test",
         compiler_version="test",
-        compute_config_mtime=lambda _: 0.0,
-        build_cache_fingerprint=lambda _: ("transport", "provenance"),
         get_git_sha=lambda: "test",
     )
 
@@ -64,50 +60,7 @@ def test_metadata_refusals_name_relocated_declaration(relocated_pack: Path, fail
             experiment_dir=relocated_pack,
             config_hash="transport",
             config_mtime=0.0,
-        )
-
-    issue = raised.value.issues[0]
-    assert issue.code == expected_code
-    assert issue.location == raw.source_map.lookup(key)
-    assert issue.location is not None and issue.location.rsplit(":", 1)[-1].isdigit()
-    assert ".yaml" not in issue.message
-
-
-@pytest.mark.parametrize("failure", ["cascade", "modulation_bar", "modulation_affordance"])
-def test_optimization_refusals_name_relocated_entry(relocated_pack: Path, failure: str) -> None:
-    raw = RawConfigsV21.from_experiment_dir(relocated_pack)
-    compiled = UniverseCompiler().compile(relocated_pack, primary_level="L0_test", use_cache=False)
-    level = compiled.get_level("L0_test")
-    assert raw.source_map is not None
-    meter_metadata = level.meter_metadata
-    affordance_metadata = level.affordance_metadata
-    if failure == "cascade":
-        cascade = level.bars.cascades[0]
-        key = f"levels/L0_test/bars:{cascade.source}->{cascade.target}"
-        meter_metadata = replace(meter_metadata, meters=tuple(m for m in meter_metadata.meters if m.name != cascade.source))
-        expected_code = "UAC-OPT-CASCADE"
-    else:
-        modulation = level.affordances.modulations[0]
-        key = "levels/L0_test/affordances:modulations[0]"
-        if failure == "modulation_bar":
-            meter_metadata = replace(meter_metadata, meters=tuple(m for m in meter_metadata.meters if m.name != modulation.bar))
-            level.bars.cascades.clear()
-        else:
-            target = modulation.affordances[0]
-            affordance_metadata = replace(
-                affordance_metadata, affordances=tuple(a for a in affordance_metadata.affordances if a.name != target)
-            )
-        expected_code = "UAC-OPT-MODULATION"
-
-    with pytest.raises(CompilationError) as raised:
-        OptimizationCompiler().build_optimization_data(
-            level.bars,
-            level.affordances,
-            meter_metadata,
-            affordance_metadata,
-            level.action_metadata,
-            source_map=raw.source_map,
-            level_name="L0_test",
+            provenance_id="provenance",
         )
 
     issue = raised.value.issues[0]

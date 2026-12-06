@@ -35,7 +35,7 @@ on whether `WAIT` is a substrate action, whether walls are masked, and whether
 ## Gaps
 
 Full defect sites, reproductions and refutations: `review-2026-10-24/findings_strata.md`
-(F-numbers) and filigree ids.
+(F-numbers) and issue ids.
 
 | id | sev | gap | source |
 |---|---|---|---|

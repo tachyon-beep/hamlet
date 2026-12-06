@@ -12,9 +12,21 @@ Task 1.5: Shaping Bonus DTOs - ApproachRewardConfig, CompletionBonusConfig, VFSV
 Task 1.6: Top-level DAC Config - CompositionConfig, DriveAsCodeConfig.
 """
 
-from typing import Any, Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+
+_REWARD_CONSTANT_MAX = 2**24
+_TENSOR_INT_MAX = 2**63 - 1
+
+
+def _validate_reward_constant(value: float) -> float:
+    if not -_REWARD_CONSTANT_MAX <= value <= _REWARD_CONSTANT_MAX:
+        raise ValueError(f"Reward arithmetic requires magnitude <= {_REWARD_CONSTANT_MAX:,} (2**24) to limit float32 overflow risk")
+    return value
+
+
+RewardConstant = Annotated[float, AfterValidator(_validate_reward_constant)]
 
 
 class RangeConfig(BaseModel):
@@ -32,12 +44,12 @@ class RangeConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     name: str = Field(min_length=1, description="Human-readable range name")
     min: float = Field(description="Range minimum (inclusive)")
     max: float = Field(description="Range maximum (exclusive for all but last)")
-    multiplier: float = Field(description="Multiplier to apply when value in this range")
+    multiplier: RewardConstant = Field(description="Multiplier to apply when value in this range")
 
     @model_validator(mode="after")
     def validate_range_bounds(self) -> "RangeConfig":
@@ -64,7 +76,7 @@ class ModifierConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     # Source (exactly one required)
     bar: str | None = Field(default=None, description="Bar name to monitor")
@@ -125,11 +137,11 @@ class BarBonusConfig(BaseModel):
         # energy=0.0 → bonus = 0.5 * (0.0 - 0.5) = -0.25
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     bar: str = Field(description="Bar name")
-    center: float = Field(ge=0.0, le=1.0, description="Neutral point (no bonus/penalty)")
-    scale: float = Field(gt=0.0, description="Magnitude of bonus/penalty")
+    center: RewardConstant = Field(ge=0.0, le=1.0, description="Neutral point (no bonus/penalty)")
+    scale: RewardConstant = Field(gt=0.0, description="Magnitude of bonus/penalty")
 
 
 class VariableBonusConfig(BaseModel):
@@ -145,103 +157,200 @@ class VariableBonusConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     variable: str = Field(description="VFS variable name")
-    weight: float = Field(description="Weight (can be negative for penalties)")
+    weight: RewardConstant = Field(description="Weight (can be negative for penalties)")
 
 
-class ExtrinsicStrategyConfig(BaseModel):
-    """Configuration for extrinsic reward strategies.
+class WeightedBarConfig(BaseModel):
+    """One term of ``weighted_sum``: ``scale * bar``."""
 
-    Supports 9 strategy types:
-    - multiplicative: reward = base * bar1 * bar2 * ...
-    - constant_base_with_shaped_bonus: reward = base + sum(bar_bonuses) + sum(variable_bonuses)
-    - additive_unweighted: reward = base + sum(bars)
-    - weighted_sum: reward = sum(weight_i * source_i)
-    - polynomial: reward = sum(weight_i * source_i^exponent_i)
-    - threshold_based: reward = sum(threshold bonuses/penalties)
-    - aggregation: reward = base + op(bars) where op ∈ {min, max, mean, product}
-    - vfs_variable: reward = variable (delegate to VFS)
-    - hybrid: reward = weighted combination of multiple strategies
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    Example:
-        >>> strategy = ExtrinsicStrategyConfig(
-        ...     type="constant_base_with_shaped_bonus",
-        ...     base_reward=1.0,
-        ...     bar_bonuses=[
-        ...         BarBonusConfig(bar="energy", center=0.5, scale=0.5),
-        ...     ],
-        ... )
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    type: Literal[
-        "multiplicative",
-        "constant_base_with_shaped_bonus",
-        "additive_unweighted",
-        "weighted_sum",
-        "polynomial",
-        "threshold_based",
-        "aggregation",
-        "vfs_variable",
-        "hybrid",
-    ] = Field(description="Strategy type")
-
-    # constant_base_with_shaped_bonus fields
-    base_reward: float | None = Field(default=None, description="Base survival reward")
-    bar_bonuses: list[BarBonusConfig] = Field(default_factory=list, description="Bar-based bonuses")
-    variable_bonuses: list[VariableBonusConfig] = Field(default_factory=list, description="VFS variable bonuses")
-
-    # multiplicative / additive_unweighted fields
-    base: float | None = Field(default=None, description="Base value")
-    bars: list[str] = Field(default_factory=list, description="Bar names")
-
-    # vfs_variable fields
-    variable: str | None = Field(default=None, description="VFS variable name")
-
-    # Modifier application (optional)
-    apply_modifiers: list[str] = Field(default_factory=list, description="Modifier names to apply to extrinsic rewards")
+    bar: str = Field(description="Bar name")
+    scale: RewardConstant = Field(description="Weight of the bar (negative for a penalty)")
 
 
-class IntrinsicStrategyConfig(BaseModel):
-    """Configuration for intrinsic curiosity rewards.
+class PolynomialBarConfig(BaseModel):
+    """One term of ``polynomial``: ``scale * bar ** center``."""
 
-    Supports five strategy types:
-    - rnd: Random Network Distillation (novelty-seeking)
-    - icm: Intrinsic Curiosity Module (prediction error)
-    - count_based: State visitation counts
-    - adaptive_rnd: RND with performance-based annealing
-    - none: No intrinsic rewards (pure extrinsic)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    Modifiers can be applied to adjust intrinsic weight contextually
-    (e.g., crisis suppression when resources are low).
+    bar: str = Field(description="Bar name")
+    center: RewardConstant = Field(ge=0.0, description="Exponent")
+    scale: RewardConstant = Field(description="Weight of the term (negative for a penalty)")
 
-    Example:
-        ```yaml
-        intrinsic:
-          strategy: rnd
-          base_weight: 0.1
-          apply_modifiers: [energy_crisis]
-          rnd_config:
-            feature_dim: 128
-            learning_rate: 0.001
-        ```
-    """
 
-    model_config = ConfigDict(extra="forbid")
+class ThresholdBarConfig(BaseModel):
+    """One term of ``threshold_based``: ``scale`` while ``bar >= center``."""
 
-    # Required fields
-    strategy: Literal["rnd", "icm", "count_based", "adaptive_rnd", "none"]
-    base_weight: float = Field(ge=0.0, le=1.0)
-    apply_modifiers: list[str] = Field(default_factory=list)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    # Optional strategy-specific configurations
-    rnd_config: dict[str, Any] | None = None
-    icm_config: dict[str, Any] | None = None
-    count_config: dict[str, Any] | None = None
-    adaptive_config: dict[str, Any] | None = None
+    bar: str = Field(description="Bar name")
+    center: RewardConstant = Field(ge=0.0, le=1.0, description="Threshold on the bar's fraction of its range")
+    scale: RewardConstant = Field(description="Amount added while the bar is at or above the threshold (negative for a penalty)")
+
+
+class ExtrinsicStrategyBase(BaseModel):
+    """What every extrinsic strategy declares besides its own formula."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    apply_modifiers: list[str] = Field(description="Modifier names whose multipliers scale the extrinsic reward")
+
+
+class MultiplicativeExtrinsicConfig(ExtrinsicStrategyBase):
+    """``reward = base * bar1 * bar2 * ...``"""
+
+    type: Literal["multiplicative"]
+    base: RewardConstant = Field(description="Multiplicative base")
+    bars: list[str] = Field(description="Bars to multiply")
+
+
+class ConstantBaseExtrinsicConfig(ExtrinsicStrategyBase):
+    """``reward = base_reward + sum(scale * (bar - center)) + sum(weight * variable)``"""
+
+    type: Literal["constant_base_with_shaped_bonus"]
+    base_reward: RewardConstant = Field(description="Constant survival reward")
+    bar_bonuses: list[BarBonusConfig] = Field(description="Bar-based bonuses")
+    variable_bonuses: list[VariableBonusConfig] = Field(description="VFS variable bonuses")
+
+
+class AdditiveUnweightedExtrinsicConfig(ExtrinsicStrategyBase):
+    """``reward = base + sum(bars)``"""
+
+    type: Literal["additive_unweighted"]
+    base: RewardConstant = Field(description="Additive base")
+    bars: list[str] = Field(description="Bars to sum")
+
+
+class WeightedSumExtrinsicConfig(ExtrinsicStrategyBase):
+    """``reward = base + sum(scale_i * bar_i)``"""
+
+    type: Literal["weighted_sum"]
+    base: RewardConstant = Field(description="Additive base")
+    bar_bonuses: list[WeightedBarConfig] = Field(description="Weighted bars")
+
+
+class PolynomialExtrinsicConfig(ExtrinsicStrategyBase):
+    """``reward = base + sum(scale_i * bar_i ** center_i)``"""
+
+    type: Literal["polynomial"]
+    base: RewardConstant = Field(description="Additive base")
+    bar_bonuses: list[PolynomialBarConfig] = Field(description="Polynomial terms")
+
+
+class ThresholdExtrinsicConfig(ExtrinsicStrategyBase):
+    """``reward = base + sum(scale_i where bar_i >= center_i)``"""
+
+    type: Literal["threshold_based"]
+    base: RewardConstant = Field(description="Additive base")
+    bar_bonuses: list[ThresholdBarConfig] = Field(description="Threshold terms")
+
+
+class AggregationExtrinsicConfig(ExtrinsicStrategyBase):
+    """``reward = base + min(bars)``"""
+
+    type: Literal["aggregation"]
+    base: RewardConstant = Field(description="Additive base")
+    bars: list[str] = Field(min_length=1, description="Bars whose minimum is rewarded")
+
+
+class VfsVariableExtrinsicConfig(ExtrinsicStrategyBase):
+    """``reward = variable``: the reward is computed by a declared variable's expression."""
+
+    type: Literal["vfs_variable"]
+    variable: str = Field(description="Global or agent scalar/bool variable holding the reward")
+
+
+ExtrinsicStrategyConfig = Annotated[
+    MultiplicativeExtrinsicConfig
+    | ConstantBaseExtrinsicConfig
+    | AdditiveUnweightedExtrinsicConfig
+    | WeightedSumExtrinsicConfig
+    | PolynomialExtrinsicConfig
+    | ThresholdExtrinsicConfig
+    | AggregationExtrinsicConfig
+    | VfsVariableExtrinsicConfig,
+    Field(discriminator="type"),
+]
+"""One model per extrinsic strategy, selected by ``type``. Each accepts only the fields its
+formula reads, so a field of another strategy is refused instead of ignored."""
+
+
+class IntrinsicConfigModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False, strict=True)
+
+
+class RndProviderConfig(IntrinsicConfigModel):
+    feature_dim: Annotated[int, Field(gt=0)]
+    learning_rate: Annotated[float, Field(gt=0)]
+    predictor_batch_size: Annotated[int, Field(gt=0)]
+
+
+class AdaptiveAnnealingConfig(IntrinsicConfigModel):
+    threshold: Annotated[float, Field(gt=0)]
+    decay_rate: Annotated[float, Field(gt=0, lt=1)]
+    min_weight: Annotated[float, Field(ge=0, le=1)]
+    min_survival_fraction: Annotated[float, Field(gt=0, lt=1)]
+    survival_window: Annotated[int, Field(ge=2)]
+
+
+class IcmProviderConfig(IntrinsicConfigModel):
+    feature_dim: Annotated[int, Field(gt=0)]
+    hidden_dim: Annotated[int, Field(gt=0)]
+    learning_rate: Annotated[float, Field(gt=0)]
+    inverse_weight: Annotated[float, Field(ge=0)]
+    forward_weight: Annotated[float, Field(ge=0)]
+    predictor_batch_size: Annotated[int, Field(gt=0)]
+
+
+class CountProviderConfig(IntrinsicConfigModel):
+    quantization_width: Annotated[float, Field(gt=0)]
+    max_entries: Annotated[int, Field(gt=0)]
+
+
+class NoIntrinsicConfig(IntrinsicConfigModel):
+    strategy: Literal["none"]
+
+
+CuriosityScope = Literal["shared", "per_world"]
+
+
+class CuriosityConfig(IntrinsicConfigModel):
+    base_weight: RewardConstant = Field(ge=0, le=1)
+    apply_modifiers: list[str]
+    scope: CuriosityScope
+    initial_weight: Annotated[float, Field(ge=0)]
+
+
+class RndIntrinsicConfig(CuriosityConfig):
+    strategy: Literal["rnd"]
+    rnd_config: RndProviderConfig
+
+
+class AdaptiveRndIntrinsicConfig(CuriosityConfig):
+    strategy: Literal["adaptive_rnd"]
+    rnd_config: RndProviderConfig
+    adaptive_config: AdaptiveAnnealingConfig
+
+
+class IcmIntrinsicConfig(CuriosityConfig):
+    strategy: Literal["icm"]
+    icm_config: IcmProviderConfig
+
+
+class CountIntrinsicConfig(CuriosityConfig):
+    strategy: Literal["count_based"]
+    count_config: CountProviderConfig
+
+
+IntrinsicStrategyConfig = Annotated[
+    NoIntrinsicConfig | RndIntrinsicConfig | AdaptiveRndIntrinsicConfig | IcmIntrinsicConfig | CountIntrinsicConfig,
+    Field(discriminator="strategy"),
+]
+INTRINSIC_CONFIG_ADAPTER: TypeAdapter[IntrinsicStrategyConfig] = TypeAdapter(IntrinsicStrategyConfig)
 
 
 class ApproachRewardConfig(BaseModel):
@@ -258,12 +367,12 @@ class ApproachRewardConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     type: Literal["approach_reward"]
-    weight: float = Field(gt=0.0, description="Bonus weight/magnitude")
+    weight: RewardConstant = Field(gt=0.0, description="Bonus weight/magnitude")
     target_affordance: str = Field(description="Affordance to approach")
-    max_distance: float = Field(gt=0.0, description="Maximum distance for bonus (beyond this, bonus=0)")
+    max_distance: RewardConstant = Field(gt=0.0, description="Maximum distance for bonus (beyond this, bonus=0)")
 
 
 class CompletionBonusConfig(BaseModel):
@@ -279,10 +388,10 @@ class CompletionBonusConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     type: Literal["completion_bonus"]
-    weight: float = Field(gt=0.0, description="Bonus magnitude")
+    weight: RewardConstant = Field(gt=0.0, description="Bonus magnitude")
     affordance: str = Field(description="Affordance to reward completion for")
 
 
@@ -300,10 +409,10 @@ class EfficiencyBonusConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     type: Literal["efficiency_bonus"]
-    weight: float = Field(gt=0.0, description="Bonus magnitude")
+    weight: RewardConstant = Field(gt=0.0, description="Bonus magnitude")
     bar: str = Field(description="Bar to monitor")
     threshold: float = Field(ge=0.0, le=1.0, description="Minimum value for bonus")
 
@@ -315,7 +424,7 @@ class BarCondition(BaseModel):
         >>> cond = BarCondition(bar="energy", min_value=0.8)
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     bar: str = Field(description="Bar name")
     min_value: float = Field(ge=0.0, le=1.0, description="Minimum required value")
@@ -337,10 +446,10 @@ class StateAchievementConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     type: Literal["state_achievement"]
-    weight: float = Field(gt=0.0, description="Bonus magnitude")
+    weight: RewardConstant = Field(gt=0.0, description="Bonus magnitude")
     conditions: list[BarCondition] = Field(min_length=1, description="All conditions must be met")
 
 
@@ -357,11 +466,11 @@ class VFSVariableBonusConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     type: Literal["vfs_variable"]
     variable: str = Field(description="VFS variable name")
-    weight: float = Field(description="Weight to apply")
+    weight: RewardConstant = Field(description="Weight to apply")
 
 
 class StreakBonusConfig(BaseModel):
@@ -378,12 +487,12 @@ class StreakBonusConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     type: Literal["streak_bonus"]
-    weight: float = Field(gt=0.0, description="Bonus magnitude")
+    weight: RewardConstant = Field(gt=0.0, description="Bonus magnitude")
     affordance: str = Field(description="Target affordance to track")
-    min_streak: int = Field(ge=1, description="Minimum streak length for bonus")
+    min_streak: int = Field(ge=1, le=_TENSOR_INT_MAX, description="Minimum streak length for bonus")
 
 
 class DiversityBonusConfig(BaseModel):
@@ -399,11 +508,11 @@ class DiversityBonusConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     type: Literal["diversity_bonus"]
-    weight: float = Field(gt=0.0, description="Bonus magnitude")
-    min_unique_affordances: int = Field(ge=1, description="Minimum unique affordances for bonus")
+    weight: RewardConstant = Field(gt=0.0, description="Bonus magnitude")
+    min_unique_affordances: int = Field(ge=1, le=_TENSOR_INT_MAX, description="Minimum unique affordances for bonus")
 
 
 class TimeRange(BaseModel):
@@ -420,12 +529,12 @@ class TimeRange(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    start_hour: int = Field(ge=0, le=23, description="Start hour (inclusive)")
-    end_hour: int = Field(ge=0, le=23, description="End hour (inclusive)")
+    start_hour: int = Field(ge=0, le=_TENSOR_INT_MAX, description="Start hour (inclusive); must fall inside the level's day")
+    end_hour: int = Field(ge=0, le=_TENSOR_INT_MAX, description="End hour (inclusive); must fall inside the level's day")
     affordance: str = Field(description="Affordance to reward during this window")
-    multiplier: float = Field(gt=0.0, description="Bonus multiplier for this window")
+    multiplier: RewardConstant = Field(gt=0.0, description="Bonus multiplier for this window")
 
 
 class TimingBonusConfig(BaseModel):
@@ -443,10 +552,10 @@ class TimingBonusConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     type: Literal["timing_bonus"]
-    weight: float = Field(gt=0.0, description="Base bonus weight")
+    weight: RewardConstant = Field(gt=0.0, description="Base bonus weight")
     time_ranges: list[TimeRange] = Field(min_length=1, description="Time windows with multipliers")
 
 
@@ -464,10 +573,10 @@ class EconomicEfficiencyConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     type: Literal["economic_efficiency"]
-    weight: float = Field(gt=0.0, description="Bonus magnitude")
+    weight: RewardConstant = Field(gt=0.0, description="Bonus magnitude")
     money_bar: str = Field(description="Money bar name")
     min_balance: float = Field(ge=0.0, le=1.0, description="Minimum balance for bonus")
 
@@ -486,10 +595,10 @@ class BalanceBonusConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     type: Literal["balance_bonus"]
-    weight: float = Field(gt=0.0, description="Bonus magnitude")
+    weight: RewardConstant = Field(gt=0.0, description="Bonus magnitude")
     bars: list[str] = Field(min_length=2, description="Bars to balance (min 2)")
     max_imbalance: float = Field(gt=0.0, le=1.0, description="Max allowed difference between bars")
 
@@ -509,10 +618,10 @@ class CrisisAvoidanceConfig(BaseModel):
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     type: Literal["crisis_avoidance"]
-    weight: float = Field(gt=0.0, description="Bonus magnitude")
+    weight: RewardConstant = Field(gt=0.0, description="Bonus magnitude")
     bar: str = Field(description="Bar to monitor")
     crisis_threshold: float = Field(gt=0.0, le=1.0, description="Crisis threshold (must be ABOVE this)")
 
@@ -533,25 +642,45 @@ ShapingBonusConfig = (
 )
 
 
-class CompositionConfig(BaseModel):
-    """Reward composition settings.
+class ClipConfig(BaseModel):
+    """Closed interval the total reward is clamped to."""
 
-    Controls how components are combined into total reward.
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    min: RewardConstant = Field(description="Lowest total reward")
+    max: RewardConstant = Field(description="Highest total reward")
+
+    @model_validator(mode="after")
+    def validate_bounds(self) -> "ClipConfig":
+        if self.min >= self.max:
+            raise ValueError(f"clip min ({self.min}) must be < max ({self.max})")
+        return self
+
+
+class CompositionConfig(BaseModel):
+    """What happens to the composed total, in this order: ``normalize``, then ``clip``.
+
+    ``total = extrinsic + intrinsic + shaping``; with ``normalize`` it becomes
+    ``tanh(total)``; with ``clip`` it is then clamped to ``[clip.min, clip.max]``. The
+    reported extrinsic, intrinsic and shaping terms are measured before either step.
+    The composition component accounts for the difference from the delivered total.
+    A lane that is done on the tick keeps a total of 0.
 
     Example:
-        >>> composition = CompositionConfig(
-        ...     normalize=False,
-        ...     clip={"min": -10.0, "max": 100.0},
-        ...     log_components=True,
-        ... )
+        >>> composition = CompositionConfig(normalize=False, clip=ClipConfig(min=-10.0, max=100.0))
     """
 
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    normalize: bool = Field(description="Squash the total reward into (-1, 1) with tanh")
+    clip: ClipConfig | None = Field(description="Clamp the total reward to [min, max]; null leaves it unclamped")
+
+
+class TerminalRewardConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    normalize: bool = Field(default=False, description="Normalize total reward to [-1, 1] with tanh")
-    clip: dict[str, float] | None = Field(default=None, description="Clip total reward (keys: min, max)")
-    log_components: bool = Field(default=True, description="Log extrinsic/intrinsic/shaping separately")
-    log_modifiers: bool = Field(default=True, description="Log modifier values each step")
+    terminal: str
+    value: str
 
 
 class DriveAsCodeConfig(BaseModel):
@@ -560,32 +689,33 @@ class DriveAsCodeConfig(BaseModel):
     Declarative reward function specification.
 
     Formula:
-        total_reward = extrinsic + (intrinsic * effective_intrinsic_weight) + shaping
+        total_reward = compose(extrinsic + (intrinsic * effective_intrinsic_weight) + shaping)
+
+    ``compose`` is the ``composition`` block (identity when it declares neither step).
 
     Where:
         effective_intrinsic_weight = base_weight * modifier1 * modifier2 * ...
 
     Example:
         >>> dac = DriveAsCodeConfig(
-        ...     version="1.0",
         ...     modifiers={
         ...         "energy_crisis": ModifierConfig(...),
         ...     },
         ...     extrinsic=ExtrinsicStrategyConfig(...),
         ...     intrinsic=IntrinsicStrategyConfig(...),
         ...     shaping=[...],
-        ...     composition=CompositionConfig(),
+        ...     composition=CompositionConfig(normalize=False, clip=None),
         ... )
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    version: str = Field(default="1.0", description="DAC schema version")
-    modifiers: dict[str, ModifierConfig] = Field(default_factory=dict, description="Named modifier definitions")
+    modifiers: dict[str, ModifierConfig] = Field(description="Named modifier definitions")
     extrinsic: ExtrinsicStrategyConfig = Field(description="Extrinsic reward strategy")
     intrinsic: IntrinsicStrategyConfig = Field(description="Intrinsic reward strategy")
-    shaping: list[ShapingBonusConfig] = Field(default_factory=list, description="Shaping bonuses")
-    composition: CompositionConfig = Field(default_factory=CompositionConfig, description="Composition settings")
+    shaping: list[ShapingBonusConfig] = Field(description="Shaping bonuses")
+    composition: CompositionConfig = Field(description="Composition settings")
+    terminal_rewards: list[TerminalRewardConfig] | None = None
 
     @model_validator(mode="after")
     def validate_modifier_references(self) -> "DriveAsCodeConfig":
@@ -598,7 +728,7 @@ class DriveAsCodeConfig(BaseModel):
                 raise ValueError(f"Extrinsic references undefined modifier: {mod}")
 
         # Check intrinsic modifiers
-        for mod in self.intrinsic.apply_modifiers:
+        for mod in (() if self.intrinsic.strategy == "none" else self.intrinsic.apply_modifiers):
             if mod not in defined:
                 raise ValueError(f"Intrinsic references undefined modifier: {mod}")
 

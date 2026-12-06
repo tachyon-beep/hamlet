@@ -234,27 +234,28 @@ A pack's `effects` declaration (`effects.md`). A `modify` command's `value` is t
 so an increment reads its target:
 
 ```yaml
-version: "1.0"
-max_active_effects:
-  global: 0
-  agent: 1
-  item: 0
-  affordance: 0
-effect_definitions:
-  - id: "regeneration"
-    scope: agent
-    duration: 10
-    reapply_policy: renew
-    observable: true
-    on_spawn: []
-    on_tick:
-      - if: "bar.health < 0.5"
-        then:
-          - modify: bar.health
-            value: "bar.health + 0.1"
-        else: []
-    on_despawn: []
-    on_interrupt: []
+effects:
+  version: "1.0"
+  max_active_effects:
+    global: 0
+    agent: 1
+    item: 0
+    affordance: 0
+  effect_definitions:
+    - id: "regeneration"
+      scope: agent
+      duration: 10
+      reapply_policy: renew
+      observable: true
+      on_spawn: []
+      on_tick:
+        - if: "bar.health < 0.5"
+          then:
+            - modify: bar.health
+              value: "bar.health + 0.1"
+          else: []
+      on_despawn: []
+      on_interrupt: []
 ```
 
 ### Spawn Conditions (Items)
@@ -263,16 +264,17 @@ A level's `items_appearance` declaration (`items.md`); `is_winter` is a declared
 `bool`, and the predicate reads it and the world's agent's meter:
 
 ```yaml
-version: "1.0"
-items:
-  - item_type: "apple"
-    spawn_count: 2
-    placement:
-      mode: random
-    schedule:
-      type: periodic
-      period: 50
-    when: "not is_winter and bar.energy < 0.8"
+items_appearance:
+  version: "1.0"
+  items:
+    - item_type: "apple"
+      spawn_count: 2
+      placement:
+        mode: random
+      schedule:
+        type: periodic
+        period: 50
+      when: "not is_winter and bar.energy < 0.8"
 ```
 
 ## Type System Reference
@@ -314,7 +316,7 @@ Operators are evaluated in the following order (highest to lowest):
 
 | Precedence | Operators          | Associativity | Example                    |
 |------------|-------------------|---------------|----------------------------|
-| 1          | `()`, `[]`, `.`   | Left          | `(a + b)`, `arr[i]`, `bar.energy` |
+| 1          | `()`, `.`         | Left          | `(a + b)`, `bar.energy` |
 | 2          | `-` (unary), `not` | Right        | `-x`, `not active`         |
 | 3          | `**`              | Right         | `2 ** 3 ** 4` → `2 ** (3 ** 4)` |
 | 4          | `*`, `/`, `%`     | Left          | `a + b * c` → `a + (b * c)` |
@@ -350,25 +352,18 @@ if is_night then 0.5 else 1.0                           # Time multiplier
 if a then (if b then 1.0 else 2.0) else 3.0                 # Nested conditionals
 ```
 
-**GPU execution**: Uses `torch.where()` for vectorized evaluation across all agents. Both branches are evaluated (no short-circuit).
+### World axis
 
-### Index Access (Arrays)
+Each expression runs inside one world, or independently in a batch of worlds.
+A vector or tensor's element axes are separate from the world axis. Bracket
+indexing is not part of the language. Read a vector element with `gather(x, i)`.
 
-Access array/list elements by integer index:
-
-```
-inventory[0]              # Constant index
-items[slot_index]         # Variable index
-values[i + 1]             # Computed index
-grid[x][y]                # Nested access (chained IndexAccess nodes)
-```
-
-**Type rules:**
-- Base must be array/list type
-- Index must be `int`
-- Returns element type
-
-**Note**: Index access is not type-checked against an element type; the checker treats every indexed element as `float`.
+Evaluation is eager. Both branches of `if` and `where` compute, but an invalid
+index, integer remainder by zero, non-positive phase period, or negative
+`in_range` radius marks only its own lane. A site raises an expression domain
+error only when a marked value is selected and used in a live world. For example,
+`if slot < 3 then gather(weights, slot) else 0.0` discards the invalid read in
+worlds whose non-negative index is 3 or more.
 
 ### Function Calls
 
@@ -444,10 +439,10 @@ Boolean combination and masked selection; `gather`/`scatter` index rows of a per
 |---|---|---|---|
 | `all(c1, c2, ...)` | bool | True when every bool argument is true. | — |
 | `any(c1, c2, ...)` | bool | True when at least one bool argument is true. | — |
-| `gather(values, index)` | the element type of `values` (int for vec2i/vec3i/vecNi, else float) | `values[index]`: one element of a vector (or tensor1d) inside the reading world's value. | — |
+| `gather(values, index)` | the element type of `values` (int for vec2i/vec3i/vecNi, else float) | Select one element of a vector (or tensor1d) inside the reading world's value. | — |
 | `masked_add(value, delta, mask)` | the numeric type of `value` and `delta` (promoted) | `value + delta` where `mask` holds, `value` elsewhere. | — |
 | `masked_set(value, replacement, mask)` | the type of `value` (numeric pairs promote) | `replacement` where `mask` holds, `value` elsewhere. | — |
-| `one_hot(index, classes)` | vecNf of width `classes` | One-hot vector of width `classes` (a literal >= 2) with a 1.0 at `index`. | — |
+| `one_hot(index, classes)` | vecNf of width `classes` | One-hot vector of width `classes` (an integer literal >= 2) with a 1.0 at `index`. | — |
 | `scatter(base, index, update)` | the type of `base` | A copy of the vector (or tensor1d) `base` with element `index` set to `update`, inside each world's value. | — |
 | `where(condition, if_true, if_false)` | the branch type (numeric branches promote; a reference and an int give the reference) | Select `if_true` where `condition` holds, else `if_false`; the branches must share a type. | — |
 
@@ -458,8 +453,8 @@ Boolean combination and masked selection; `gather`/`scatter` index rows of a per
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `normal_dist([mean[, std]])` | float | Gaussian draw, one per element of the context, each its own world's. | a random stream on the context |
-| `perlin_noise(x[, y[, seed]])` | float | Deterministic 2-D Perlin gradient noise at `(x, y)`. | — |
-| `simplex_noise(x[, y[, seed]])` | float | Alias of `perlin_noise`: the same gradient-noise field, not a simplex lattice. | — |
+| `perlin_noise(x[, y[, seed]])` | float | Deterministic 2-D Perlin gradient noise at `(x, y)`. An explicit seed must be an integer literal. | — |
+| `simplex_noise(x[, y[, seed]])` | float | Alias of `perlin_noise`: the same gradient-noise field, not a simplex lattice. An explicit seed must be an integer literal. | — |
 | `uniform([low[, high]])` | float | Uniform draw in `[low, high)` (`[0, 1)` with one or no arguments), one per element of the context, each its own world's. | a random stream on the context |
 
 ### Temporal
@@ -485,11 +480,11 @@ Vector variables only (`vec2i`, `vec3i`, `vec2f`, `vec3f`, `vecNi`, `vecNf`); th
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
-| `distance(a, b[, "manhattan" \| "euclidean"])` | float | Distance between two vector variables of one width, measured in float (default euclidean). | — |
+| `distance(a, b[, "manhattan" \| "euclidean"])` | float | Distance between two vector variables of one width. The optional metric is a string literal (default euclidean). | — |
 | `manhattan_distance(a, b)` | float | L1 distance between two vector variables of one width, measured in float. | — |
-| `nearest(point, candidates[, "manhattan" \| "euclidean"])` | int | Row index of the candidate nearest to `point`; `candidates` is a tensor2d of rows in the point's world. | — |
+| `nearest(point, candidates[, "manhattan" \| "euclidean"])` | int | Row index of the candidate nearest to `point` in its world's tensor2d. The optional metric is a string literal. | — |
 | `normalize(v)` | the float vector type of `v`'s width (vec2f, vec3f or vecNf) | `v` scaled to unit euclidean length (the zero vector stays zero). | — |
-| `within_radius(a, b, radius[, "manhattan" \| "euclidean"])` | bool | True when `distance(a, b)` is at most `radius`. | — |
+| `within_radius(a, b, radius[, "manhattan" \| "euclidean"])` | bool | True when `distance(a, b)` is at most `radius`. The optional metric is a string literal. | — |
 
 ### Affordance
 
@@ -1100,7 +1095,7 @@ Not in the registry today (they fail at type check with `Unknown function`):
 - Nearest-agent queries: `nearest_agent()`
 - Vector arithmetic with operators (`position + velocity`); vectors are consumed by the
   spatial functions only
-- Array types (`list[int]`, `list[float]`), index-access type checking, `len()`, `slice()`
+- Array types (`list[int]`, `list[float]`), `len()`, `slice()`
 - Lambda expressions and higher-order functions
 
 ---

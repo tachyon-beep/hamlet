@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import torch
@@ -19,20 +19,19 @@ from townlet.vfs.vtc import (
     VTCInteractionProgressProgram,
     VTCModulationProgram,
     VTCPassiveDepletionProgram,
-    VTCTerminalConditionProgram,
     VTCThresholdCascadeProgram,
     VTCTransitionRuleProgram,
     compile_vtc_affordance_gates_with_phase_graph,
-    compile_vtc_affordance_occupancy_with_phase_graph,
     compile_vtc_bounds_clamps_with_phase_graph,
     compile_vtc_interaction_progress_with_phase_graph,
     compile_vtc_modulations_with_phase_graph,
     compile_vtc_passive_depletions_with_phase_graph,
-    compile_vtc_terminal_conditions_with_phase_graph,
     compile_vtc_threshold_cascades_with_phase_graph,
-    compile_vtc_transition_rules_with_phase_graph,
+    lower_vtc_affordance_occupancy,
+    lower_vtc_transition_rules,
     vtc_write_targets,
 )
+from townlet.world.expression.checked import Expr
 
 
 @dataclass(frozen=True)
@@ -43,7 +42,6 @@ class VTCTransitionSchedule:
     action_write_program: VTCActionWriteProgram
     affordance_gate_program: VTCAffordanceGateProgram
     interaction_progress_program: VTCInteractionProgressProgram
-    terminal_condition_program: VTCTerminalConditionProgram
     passive_depletion_program: VTCPassiveDepletionProgram
     modulation_program: VTCModulationProgram
     threshold_cascade_program: VTCThresholdCascadeProgram
@@ -63,8 +61,6 @@ class VTCTransitionContext:
     # call in a write or rule draws from, each write from its own sites.
     draws: DrawInstant
     actions: torch.Tensor | None = None
-    dones: torch.Tensor | None = None
-    depletion_multiplier: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -73,7 +69,6 @@ class VTCTransitionState:
 
     vfs_state: dict[str, torch.Tensor]
     bars_state: dict[str, torch.Tensor]
-    dones: torch.Tensor | None
     attempted_vfs_targets: frozenset[str]
 
 
@@ -91,19 +86,14 @@ class VTCTransitionRunner:
             assert rule.clamp is not None, rule.telemetry_label
             self._meter_bounds[rule.variable_id] = rule.clamp
 
-    def phases_between(self, after_phase: str, before_phase: str) -> tuple[str, ...]:
-        """Return configured phases after one boundary and before another."""
-        after_index = self.schedule.phase_graph.sort_key(after_phase)
-        before_index = self.schedule.phase_graph.sort_key(before_phase)
-        if after_index >= before_index:
-            raise ValueError(f"Phase '{after_phase}' must precede phase '{before_phase}'")
-        return self.schedule.phase_graph.ordered_phases[after_index + 1 : before_index]
+    def phases_after(self, phase: str) -> tuple[str, ...]:
+        graph = self.schedule.phase_graph
+        return graph.ordered_phases[graph.sort_key(phase) + 1 :]
 
     def run_phases(self, phases: Sequence[str], context: VTCTransitionContext) -> VTCTransitionState:
         """Run compiled transition programs for the supplied phases in order."""
         vfs_state = {name: value.to(device=context.device).clone() for name, value in context.vfs_state.items()}
         bars_state = {name: value.to(device=context.device).clone() for name, value in context.bars_state.items()}
-        dones = None if context.dones is None else context.dones.to(device=context.device, dtype=torch.bool).clone()
 
         attempted_vfs_targets: set[str] = set()
         for phase in phases:
@@ -115,11 +105,8 @@ class VTCTransitionRunner:
             vfs_state, bars_state, rule_targets = self._run_transition_rules(phase, context, vfs_state, bars_state)
             attempted_vfs_targets.update(rule_targets)
             bars_state = self._run_bounds_clamps(phase, context, bars_state)
-            dones = self._run_terminal_conditions(phase, context, bars_state, dones)
 
-        return VTCTransitionState(
-            vfs_state=vfs_state, bars_state=bars_state, dones=dones, attempted_vfs_targets=frozenset(attempted_vfs_targets)
-        )
+        return VTCTransitionState(vfs_state=vfs_state, bars_state=bars_state, attempted_vfs_targets=frozenset(attempted_vfs_targets))
 
     def _run_action_writes(
         self,
@@ -136,7 +123,7 @@ class VTCTransitionRunner:
             # step() runs with the tick's actions; reaching here is an engine defect.
             raise AssertionError(f"Transition phase '{phase}' ran without actions but schedules VTC action writes")
 
-        updated = VTCActionWriteProgram(writes).apply(
+        updated = replace(self.schedule.action_write_program, writes=writes).apply(
             actions=context.actions,
             vfs_state=vfs_state,
             bars_state=bars_state,
@@ -161,7 +148,6 @@ class VTCTransitionRunner:
             bars_state=bars_state,
             active_mask=context.active_mask,
             device=context.device,
-            depletion_multiplier=context.depletion_multiplier,
         )
 
     def _run_threshold_cascades(
@@ -189,7 +175,7 @@ class VTCTransitionRunner:
         rules = tuple(rule for rule in self.schedule.transition_rule_program.rules if rule.phase == phase)
         if not rules:
             return vfs_state, bars_state, frozenset()
-        result = VTCTransitionRuleProgram(rules).apply(
+        result = replace(self.schedule.transition_rule_program, rules=rules).apply(
             vfs_state=vfs_state,
             active_mask=context.active_mask,
             device=context.device,
@@ -229,33 +215,15 @@ class VTCTransitionRunner:
             device=context.device,
         )
 
-    def _run_terminal_conditions(
-        self,
-        phase: str,
-        context: VTCTransitionContext,
-        bars_state: dict[str, torch.Tensor],
-        dones: torch.Tensor | None,
-    ) -> torch.Tensor | None:
-        rules = tuple(rule for rule in self.schedule.terminal_condition_program.rules if rule.phase == phase)
-        if not rules:
-            return dones
-        if dones is None:
-            raise ValueError(f"Transition phase '{phase}' requires dones for VTC terminal conditions")
-        return VTCTerminalConditionProgram(rules).apply(
-            bars_state=bars_state,
-            dones=dones,
-            active_mask=context.active_mask,
-            device=context.device,
-        )
 
-
-def build_vtc_transition_schedule(
+def lower_transition_schedule(
     *,
     runtime_action_space: Any,
     level: Any,
     transition_rules: Sequence[Mapping[str, Any]],
     vfs_variables: Sequence[VariableDef],
     expression_profiles: Sequence[CompiledGlobalProfile | None],
+    checked: Mapping[str, Expr] | None,
 ) -> VTCTransitionSchedule:
     """Compile all VTC rule families into one runtime transition schedule.
 
@@ -271,63 +239,31 @@ def build_vtc_transition_schedule(
     # (build_affordance_metadata enumerates the same sequence).
     affordance_ids = tuple(aff.name for aff in level.affordances.affordances)
     targets = vtc_write_targets(vfs_variables, (meter.name for meter in level.bars.meters), expression_profiles)
-    action_writes = compile_vtc_affordance_occupancy_with_phase_graph(
+    action_writes = lower_vtc_affordance_occupancy(
         runtime_action_space.actions,
         targets,
         affordance_ids,
         phase_graph,
+        checked,
     )
     affordance_gates = compile_vtc_affordance_gates_with_phase_graph(level.affordances.affordances, phase_graph)
     interaction_progress = compile_vtc_interaction_progress_with_phase_graph(level.affordances.affordances, phase_graph)
-    terminal_conditions = compile_vtc_terminal_conditions_with_phase_graph(level.bars.meters, phase_graph)
     passive_depletions = compile_vtc_passive_depletions_with_phase_graph(level.bars.meters, phase_graph)
     modulations = compile_vtc_modulations_with_phase_graph(level.affordances.modulations, phase_graph)
     threshold_cascades = compile_vtc_threshold_cascades_with_phase_graph(level.bars.cascades, level.bars.meters, phase_graph)
-    rule_program = compile_vtc_transition_rules_with_phase_graph(transition_rules, targets, phase_graph)
+    rule_program = lower_vtc_transition_rules(transition_rules, targets, phase_graph, checked)
     bounds_clamps = compile_vtc_bounds_clamps_with_phase_graph(level.bars.meters, phase_graph)
     return VTCTransitionSchedule(
         phase_graph=phase_graph,
         action_write_program=action_writes,
         affordance_gate_program=affordance_gates,
         interaction_progress_program=interaction_progress,
-        terminal_condition_program=terminal_conditions,
         passive_depletion_program=passive_depletions,
         modulation_program=modulations,
         threshold_cascade_program=threshold_cascades,
         transition_rule_program=rule_program,
         bounds_clamp_program=bounds_clamps,
     )
-
-
-def serialize_vtc_transition_schedule(schedule: VTCTransitionSchedule) -> dict[str, Any]:
-    """Serialize the persisted transition runtime payload."""
-    return {
-        "phase_graph": list(schedule.phase_graph.ordered_phases),
-        "transition_rules": [_transition_rule_to_source(rule) for rule in schedule.transition_rule_program.rules],
-        # Only experiment-level rule families need source round-tripping here today.
-        # The other programs are rebuilt from their existing compiled-universe inputs;
-        # these counts are diagnostic metadata, not the load-bearing program payload.
-        "program_counts": {
-            "action_writes": len(schedule.action_write_program.writes),
-            "affordance_gates": len(schedule.affordance_gate_program.rules),
-            "interaction_progress": len(schedule.interaction_progress_program.progress_rules),
-            "terminal_conditions": len(schedule.terminal_condition_program.rules),
-            "passive_depletions": len(schedule.passive_depletion_program.rules),
-            "modulations": len(schedule.modulation_program.rules),
-            "threshold_cascades": len(schedule.threshold_cascade_program.rules),
-            "transition_rules": len(schedule.transition_rule_program.rules),
-            "bounds_clamps": len(schedule.bounds_clamp_program.rules),
-        },
-    }
-
-
-def transition_rules_from_payload(payload: Mapping[str, Any], *, field_name: str) -> tuple[Mapping[str, Any], ...]:
-    """Return persisted transition rules from a serialized transition schedule."""
-    if "phase_graph" not in payload:
-        raise ValueError(f"Compiled universe cache field '{field_name}.phase_graph' is required; recompile the config pack.")
-    if "transition_rules" not in payload:
-        raise ValueError(f"Compiled universe cache field '{field_name}.transition_rules' is required; recompile the config pack.")
-    return tuple(_ensure_mapping(rule, f"{field_name}.transition_rules") for rule in payload["transition_rules"])
 
 
 def _split_vfs_and_bars(
@@ -347,30 +283,3 @@ def _split_vfs_and_bars(
         else:
             raise KeyError(f"VTC transition produced unknown state variable '{name}'")
     return vfs_state, bars_state
-
-
-def _transition_rule_to_source(rule: Any) -> dict[str, Any]:
-    return {
-        "id": rule.rule_id,
-        "phase": rule.phase,
-        "condition": rule.condition,
-        "priority": rule.priority,
-        "writes": [
-            {
-                "variable_id": rule.variable_id,
-                "effect": rule.effect,
-                "expression": rule.expression,
-                "composition": rule.composition,
-                "phase": rule.phase,
-                "priority": rule.priority,
-                "clamp": None if rule.clamp is None else list(rule.clamp),
-                "telemetry_label": rule.telemetry_label,
-            }
-        ],
-    }
-
-
-def _ensure_mapping(value: Any, field_name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping):
-        raise ValueError(f"Compiled universe cache field '{field_name}' entries must be mappings; recompile the config pack.")
-    return value

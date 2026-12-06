@@ -8,7 +8,6 @@ from townlet.world.expression import (
     Constant,
     FunctionCall,
     IfThenElse,
-    IndexAccess,
     OperatorType,
     PathAccess,
     UnaryOp,
@@ -130,7 +129,7 @@ def test_parse_path_access_two_segments():
     result = parser.parse("self.position")
 
     assert isinstance(result, PathAccess)
-    assert result.segments == ["self", "position"]
+    assert result.segments == ("self", "position")
 
 
 def test_parse_path_access_three_segments():
@@ -139,7 +138,7 @@ def test_parse_path_access_three_segments():
     result = parser.parse("target.bar.energy")
 
     assert isinstance(result, PathAccess)
-    assert result.segments == ["target", "bar", "energy"]
+    assert result.segments == ("target", "bar", "energy")
 
 
 def test_parse_path_access_deep():
@@ -148,7 +147,7 @@ def test_parse_path_access_deep():
     result = parser.parse("global.vfs.agent.is_night")
 
     assert isinstance(result, PathAccess)
-    assert result.segments == ["global", "vfs", "agent", "is_night"]
+    assert result.segments == ("global", "vfs", "agent", "is_night")
 
 
 def test_parse_addition():
@@ -294,7 +293,7 @@ def test_parse_function_call_no_args():
 
     assert isinstance(result, FunctionCall)
     assert result.function_name == "get_time"
-    assert result.arguments == []
+    assert result.arguments == ()
 
 
 def test_parse_function_call_single_arg():
@@ -434,53 +433,6 @@ def test_parse_exponentiation_right_associative():
     assert result.right.right.value == 4
 
 
-def test_parse_index_access_constant():
-    """Parser handles array indexing with constant index."""
-    parser = ExpressionParser()
-    result = parser.parse("inventory[0]")
-
-    assert isinstance(result, IndexAccess)
-    assert isinstance(result.base, Variable)
-    assert result.base.name == "inventory"
-    assert isinstance(result.index, Constant)
-    assert result.index.value == 0
-
-
-def test_parse_index_access_variable():
-    """Parser handles array indexing with variable index."""
-    parser = ExpressionParser()
-    result = parser.parse("items[slot_index]")
-
-    assert isinstance(result, IndexAccess)
-    assert isinstance(result.base, Variable)
-    assert result.base.name == "items"
-    assert isinstance(result.index, Variable)
-    assert result.index.name == "slot_index"
-
-
-def test_parse_index_access_expression():
-    """Parser handles array indexing with expression index."""
-    parser = ExpressionParser()
-    result = parser.parse("bars[i + 1]")
-
-    assert isinstance(result, IndexAccess)
-    assert isinstance(result.index, BinaryOp)
-    assert result.index.op == OperatorType.ADD
-
-
-def test_parse_nested_index_access():
-    """Parser handles multi-dimensional indexing."""
-    parser = ExpressionParser()
-    result = parser.parse("grid[x][y]")
-
-    # Should parse as: (grid[x])[y]
-    assert isinstance(result, IndexAccess)
-    assert isinstance(result.base, IndexAccess)
-    assert result.base.base.name == "grid"
-    assert result.base.index.name == "x"
-    assert result.index.name == "y"
-
-
 def test_parse_float_with_trailing_dot():
     """Parser treats '1.' as float constant."""
     parser = ExpressionParser()
@@ -499,21 +451,6 @@ def test_parse_scientific_notation_positive_exponent():
     assert isinstance(result, Constant)
     assert isinstance(result.value, float)
     assert result.value == 1000.0
-
-
-def test_parse_nested_index_expression():
-    """Parser handles nested index expressions (foo[bar[0]])."""
-    parser = ExpressionParser()
-    result = parser.parse("foo[bar[0]]")
-
-    assert isinstance(result, IndexAccess)
-    assert isinstance(result.base, Variable)
-    assert result.base.name == "foo"
-    assert isinstance(result.index, IndexAccess)
-    assert isinstance(result.index.base, Variable)
-    assert result.index.base.name == "bar"
-    assert isinstance(result.index.index, Constant)
-    assert result.index.index.value == 0
 
 
 def test_parse_raises_on_trailing_operator():
@@ -573,3 +510,38 @@ def test_parse_if_with_parenthesised_condition(source):
 
     found = result if isinstance(result, IfThenElse) else result.arguments[1]
     assert isinstance(found, IfThenElse)
+
+
+def test_parse_interns_immutable_trees_across_parser_instances():
+    first = ExpressionParser().parse("max(bar.energy, 0.0)")
+    second = ExpressionParser().parse("max(bar.energy, 0.0)")
+
+    assert first is second
+    assert isinstance(first, FunctionCall)
+    assert isinstance(first.arguments, tuple)
+    path = first.arguments[0]
+    assert isinstance(path, PathAccess)
+    assert isinstance(path.segments, tuple)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "inventory[0]",
+        "bars[i + 1]",
+        "grid[x][y]",
+        "(x + 1)[0]",
+        "max(x[0], 1)",
+        "bar.money + 0.01 * (bar.energy[0])",
+        "if (x[0] > 1) then 2 else 0",
+        "1 + (max(x, 0)[0] * 2)",
+        """where(x == '[', "x[0]", (y[0]))""",
+    ],
+)
+def test_bracket_index_refuses_with_gather_hint(text):
+    with pytest.raises(ValueError, match=r"read element i with gather\(x, i\)"):
+        ExpressionParser().parse(text)
+
+
+def test_bracket_in_string_is_not_indexing():
+    assert ExpressionParser().parse('"x[0]"').value == "x[0]"

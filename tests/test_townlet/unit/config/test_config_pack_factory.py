@@ -19,15 +19,15 @@ def test_config_pack_factory_returns_unique_directories(config_pack_factory):
 
 
 def test_config_pack_factory_applies_modifier(config_pack_factory):
-    """Modifier callback should be applied to training.yaml content."""
+    """Apply a modifier to the declared run identity."""
 
     def _modifier(config: dict):
-        config.setdefault("environment", {})["grid_size"] = 5
+        config["run"]["identity"]["worlds"] = 5
 
     pack = config_pack_factory(modifier=_modifier)
 
     level_dir = _get_primary_level_dir(pack)
-    with open(level_dir / "training.yaml") as handle:
-        training = yaml.safe_load(handle)
+    with open(level_dir / "run.yaml") as handle:
+        run = yaml.safe_load(handle)["run"]
 
-    assert training["environment"]["grid_size"] == 5
+    assert run["identity"]["worlds"] == 5

@@ -1,76 +1,77 @@
-version: "1.0"
+effects:
+  version: "1.0"
 
-effect_definitions:
-  # Effect that wears an item down. An item-scoped effect may land on an item of any profile,
-  # so it reads only state every profile declares: `condition`.
-  - id: "wear_and_tear"
-    scope: item
-    duration: 10
-    reapply_policy: renew
-    observable: true
+  effect_definitions:
+    # Effect that wears an item down. An item-scoped effect may land on an item of any profile,
+    # so it reads only state every profile declares: `condition`.
+    - id: "wear_and_tear"
+      scope: item
+      duration: 10
+      reapply_policy: renew
+      observable: true
 
-    on_spawn: []
+      on_spawn: []
 
-    on_tick:
-      - modify: item.condition
-        value: "item.condition - (1.0 * intensity)"
+      on_tick:
+        - modify: item.condition
+          value: "item.condition - (1.0 * intensity)"
 
-    on_despawn: []
-    on_interrupt: []
+      on_despawn: []
+      on_interrupt: []
 
-  # Effect that reads item VFS and triggers cascade
-  - id: "item_degradation"
-    scope: item
-    duration: 5
-    reapply_policy: stack
-    observable: true
+    # Effect that reads item VFS and triggers cascade
+    - id: "item_degradation"
+      scope: item
+      duration: 5
+      reapply_policy: stack
+      observable: true
 
-    on_spawn:
-      - modify: item.condition
-        value: "item.condition - 5.0"
+      on_spawn:
+        - modify: item.condition
+          value: "item.condition - 5.0"
 
-    on_tick: []
+      on_tick: []
 
-    on_despawn: []
-    on_interrupt: []
+      on_despawn: []
+      on_interrupt: []
 
-  # Effect that breaks an item (cascade trigger)
-  - id: "item_break"
-    scope: item
-    duration: 1
-    reapply_policy: replace
-    observable: true
+    # Effect that breaks an item (cascade trigger)
+    - id: "item_break"
+      scope: item
+      duration: 1
+      reapply_policy: replace
+      observable: true
 
-    on_spawn:
-      - modify: item.condition
-        value: "0.0"
+      on_spawn:
+        - modify: item.condition
+          value: "0.0"
 
-    on_tick: []
+      on_tick: []
 
-    on_despawn: []
-    on_interrupt: []
+      on_despawn: []
+      on_interrupt: []
 
-  # Effect that decays an item faster
-  - id: "food_decay"
-    scope: item
-    duration: 15
-    reapply_policy: renew
-    observable: true
+    # Effect that decays an item faster
+    - id: "food_decay"
+      scope: item
+      duration: 15
+      reapply_policy: renew
+      observable: true
 
-    on_spawn: []
+      on_spawn: []
 
-    on_tick:
-      - modify: item.condition
-        value: "item.condition - (2.0 * intensity)"
+      on_tick:
+        - modify: item.condition
+          value: "item.condition - (2.0 * intensity)"
 
-    on_despawn: []
-    on_interrupt: []
+      on_despawn: []
+      on_interrupt: []
 
-# Per-scope budget of concurrently active effects (token-obs spec S2, required because
-# effects are declared). Values: one active instance per declared effect per scope
-# entity; a `stack`-policy effect exceeding its scope budget raises loudly at publish.
-max_active_effects:
-  global: 0
-  agent: 0
-  item: 4
-  affordance: 0
+  # Per-scope budget of concurrently active effects (token-obs spec S2, required because
+  # effects are declared). Values: one active instance per declared effect per scope
+  # entity; a `stack`-policy effect exceeding its scope budget raises loudly at publish.
+  max_active_effects:
+    global: 0
+    agent: 0
+    item: 4
+    affordance: 0

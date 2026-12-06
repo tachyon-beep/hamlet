@@ -13,7 +13,7 @@ Critical Behaviors:
 
 import torch
 
-from townlet.exploration.action_selection import epsilon_greedy_action_selection
+from townlet.exploration.action_selection import epsilon_greedy_action_selection, epsilon_greedy_action_selection_eligible
 
 
 class TestEpsilonGreedyActionSelection:
@@ -41,7 +41,12 @@ class TestEpsilonGreedyActionSelection:
         action_masks[1, :] = False  # Agent 1: all False
 
         # Act
-        actions = epsilon_greedy_action_selection(q_values, epsilons, action_masks)
+        draws = torch.rand(batch_size, 2)
+        actions = epsilon_greedy_action_selection(q_values, epsilons, action_masks, draws=draws)
+        eligible_actions = epsilon_greedy_action_selection_eligible(
+            q_values, epsilons, action_masks, eligible=torch.tensor([True, False, True]), draws=draws
+        )
+        assert torch.equal(actions, eligible_actions)
 
         # Assert
         # Agent 0: epsilon=0.0, should select greedy (argmax with masking)
@@ -69,7 +74,7 @@ class TestEpsilonGreedyActionSelection:
 
         # Select multiple times - should always be identical (deterministic)
         for _ in range(10):
-            actions = epsilon_greedy_action_selection(q_values, epsilons, action_masks)
+            actions = epsilon_greedy_action_selection(q_values, epsilons, action_masks, draws=torch.rand(q_values.shape[0], 2))
             assert torch.equal(actions, expected_greedy)
 
     def test_epsilon_one_samples_only_valid_actions(self):
@@ -88,7 +93,7 @@ class TestEpsilonGreedyActionSelection:
 
         # Sample many times - should NEVER see actions 0, 1, 2
         for _ in range(100):
-            actions = epsilon_greedy_action_selection(q_values, epsilons, action_masks)
+            actions = epsilon_greedy_action_selection(q_values, epsilons, action_masks, draws=torch.rand(q_values.shape[0], 2))
             assert all(a.item() in valid_actions for a in actions)
 
     def test_no_action_masks_samples_all_actions(self):
@@ -102,7 +107,7 @@ class TestEpsilonGreedyActionSelection:
         # No action masks provided
         actions_seen = set()
         for _ in range(100):
-            actions = epsilon_greedy_action_selection(q_values, epsilons, action_masks=None)
+            actions = epsilon_greedy_action_selection(q_values, epsilons, action_masks=None, draws=torch.rand(q_values.shape[0], 2))
             actions_seen.update(actions.tolist())
 
         # Should see variety (all actions valid)
@@ -118,7 +123,7 @@ class TestEpsilonGreedyActionSelection:
         action_masks = torch.ones(batch_size, num_actions, dtype=torch.bool)
 
         # Just verify no errors and valid action indices
-        actions = epsilon_greedy_action_selection(q_values, epsilons, action_masks)
+        actions = epsilon_greedy_action_selection(q_values, epsilons, action_masks, draws=torch.rand(q_values.shape[0], 2))
 
         assert actions.shape == (batch_size,)
         assert all(0 <= a < num_actions for a in actions.tolist())
@@ -139,6 +144,6 @@ class TestEpsilonGreedyActionSelection:
 
         # Select many times
         for _ in range(50):
-            actions = epsilon_greedy_action_selection(q_values, epsilons, action_masks)
+            actions = epsilon_greedy_action_selection(q_values, epsilons, action_masks, draws=torch.rand(q_values.shape[0], 2))
             # Should NEVER select action 0 (masked)
             assert all(a != 0 for a in actions.tolist())

@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""M4 equal-step L2 token feedforward/recurrent engineering check.
+"""Equal-step L2 token-network regression check (feedforward and recurrent cells).
 
-The frozen denominator is the 2026-08 L2 pre-raster baseline (IQM 98.99; see docs/vision.md).
-Every candidate cell uses representative seed 45 and that baseline run's exact
-summed-live-agent transition budget. Seed 45 is the shortest and lowest-scoring
-member of the frozen cohort, so it is the strictest cheap deterministic engineering
-check. A vector environment step is indivisible: if its live lanes would exceed the
-remaining budget, training stops before that step and records the shortfall. A run
-is budget-compliant when that conservative shortfall is at most ``num_agents - 1``;
-exact equality is reported separately.
+Each candidate cell trains L2 at representative seed 45 under the exact summed
+live-agent transition budget of the reference L2 baseline run, and reports greedy
+survival against that baseline. Seed 45 is the shortest and lowest-scoring member of
+the reference cohort, so it is the strictest cheap deterministic check. A vector
+environment step is indivisible: if its live lanes would exceed the remaining budget,
+training stops before that step and records the shortfall. A run is budget-compliant
+when that conservative shortfall is at most ``num_agents - 1``; exact equality is
+reported separately.
 
 Brain widths are never synthesized here. ``--brain-template`` is a required,
 complete ``brain.yaml`` whose architecture and aggregator must match the cell.
+``--world-roster`` supplies the required explicit world-roster-v1 JSON declaration.
 """
 
 from __future__ import annotations
@@ -40,9 +41,15 @@ MAX_STEPS_PER_EPISODE = 1000
 
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from townlet.config.brain_config import BrainConfig  # noqa: E402
+from townlet.config.world_roster import WorldRosterDeclaration  # noqa: E402
+from townlet.demo.run_identity import read_training_run  # noqa: E402
 from townlet.determinism import seed_all  # noqa: E402
-from townlet.training.checkpoint_utils import safe_torch_load, verify_checkpoint_digest  # noqa: E402
-from townlet.training.episode_accounting import read_episode_accounting  # noqa: E402
+from townlet.training.episode_accounting import (  # noqa: E402
+    read_run_accounting,
+    verified_checkpoint_counters,
+)
+from townlet.training.load_modes import select_latest_checkpoint  # noqa: E402
 
 ARCHITECTURES = ("token_feedforward", "token_recurrent")
 AGGREGATORS = ("mean", "attention")
@@ -100,21 +107,19 @@ def validate_brain_template(path: Path, *, architecture: str, aggregator: str) -
         raise ValueError(f"unknown aggregator {aggregator!r}; expected one of {AGGREGATORS}")
     if not path.is_file():
         raise FileNotFoundError(path)
-    raw = yaml.safe_load(path.read_text())
-    if not isinstance(raw, dict) or not isinstance(raw.get("architecture"), dict):
-        raise ValueError(f"{path} must contain an architecture mapping")
-    architecture_block = cast(dict[str, Any], raw["architecture"])
-    expected_type = "token_set" if architecture == "token_feedforward" else "recurrent"
-    actual_type = architecture_block.get("type")
-    if actual_type != expected_type:
-        raise ValueError(f"{architecture} requires architecture.type {expected_type!r}; template declares {actual_type!r}")
-    typed_block = architecture_block.get(expected_type)
-    if not isinstance(typed_block, dict) or not isinstance(typed_block.get("aggregator"), dict):
-        raise ValueError(f"{path} architecture.{expected_type}.aggregator must be declared")
-    actual_aggregator = typed_block["aggregator"].get("type")
+    document = yaml.safe_load(path.read_text())
+    if not isinstance(document, dict) or set(document) != {"brain"}:
+        raise ValueError(f"{path} must author the template under the 'brain:' wrapper")
+    with_brain = BrainConfig.model_validate(document["brain"])
+    if with_brain.encoder.type != "token_set" or with_brain.head.type != "q":
+        raise ValueError(f"{path} requires brain.encoder.type=token_set and brain.head.type=q")
+    expected_memory = "none" if architecture == "token_feedforward" else "lstm"
+    if with_brain.memory.type != expected_memory:
+        raise ValueError(f"{architecture} requires brain.memory.type={expected_memory}; template declares {with_brain.memory.type!r}")
+    actual_aggregator = with_brain.encoder.aggregator.type
     if actual_aggregator != aggregator:
         raise ValueError(f"aggregator mismatch: cell requires {aggregator!r}; template declares {actual_aggregator!r}")
-    return raw
+    return with_brain.model_dump()
 
 
 def run_directory(run_root: Path, architecture: str, aggregator: str, seed: int) -> Path:
@@ -136,7 +141,7 @@ def _pin_run_root(run_root: Path, *, identity: dict[str, str]) -> None:
 
 
 def _rewrite_seed(pack: Path, seed: int) -> str:
-    config_path = pack / "levels" / LEVEL / "training.yaml"
+    config_path = pack / "levels" / LEVEL / "run.yaml"
     old_lines = config_path.read_text().splitlines(keepends=True)
     new_lines: list[str] = []
     hits = 0
@@ -178,6 +183,14 @@ def _hardware_metadata() -> dict[str, Any]:
     }
 
 
+def read_run_world_roster(run_dir: Path, metadata: dict[str, Any]) -> WorldRosterDeclaration:
+    """Read the exact persisted declaration and require matching run provenance."""
+    roster = read_training_run(run_dir / "demo.db").world_roster
+    if metadata["world_roster"] != roster.to_dict() or metadata["world_roster_manifest_digest"] != roster.manifest_digest:
+        raise ValueError("Run world roster differs from its canonical authored metadata")
+    return roster
+
+
 def validate_resume_run(
     run_dir: Path,
     *,
@@ -187,6 +200,7 @@ def validate_resume_run(
     aggregator: str,
     seed: int,
     budget: int,
+    world_roster: WorldRosterDeclaration,
 ) -> dict[str, Any]:
     """Validate that an existing run is the exact unfinished cohort member requested."""
     meta_path = run_dir / "meta.json"
@@ -194,10 +208,12 @@ def validate_resume_run(
         raise FileNotFoundError(f"resume requires the existing run metadata and pack: {meta_path}, {run_dir / 'pack'}")
     if (run_dir / "greedy_eval.json").exists():
         raise ValueError(f"{run_dir} already has greedy_eval.json and is not an unfinished training run")
-    if not any((run_dir / "checkpoints").glob("checkpoint_ep*.pt")):
+    run = read_training_run(run_dir / "demo.db")
+    if select_latest_checkpoint(run_dir / "checkpoints", run_id=run.run_id) is None:
         raise FileNotFoundError(f"resume requires a checkpoint under {run_dir / 'checkpoints'}")
-
-    metadata = json.loads(meta_path.read_text())
+    metadata = json.loads(meta_path.read_bytes())
+    if read_run_world_roster(run_dir, metadata) != world_roster:
+        raise ValueError("Resume requires the exact original authored world roster and order")
     expected: dict[str, Any] = {
         "format": "l2-token-regression-1",
         "architecture": architecture,
@@ -206,6 +222,8 @@ def validate_resume_run(
         "level": LEVEL,
         "requested_live_agent_steps": budget,
         "budget_stop_rule": BUDGET_STOP_RULE,
+        "world_roster": world_roster.to_dict(),
+        "world_roster_manifest_digest": world_roster.manifest_digest,
         **identity,
         "brain_template_sha256": hashlib.sha256(brain_template.read_bytes()).hexdigest(),
     }
@@ -216,8 +234,18 @@ def validate_resume_run(
 
 
 def prepare_run(
-    *, run_root: Path, brain_template: Path, architecture: str, aggregator: str, seed: int, budget: int, resume: bool = False
+    *,
+    run_root: Path,
+    brain_template: Path,
+    architecture: str,
+    aggregator: str,
+    seed: int,
+    budget: int,
+    world_roster: WorldRosterDeclaration,
+    resume: bool = False,
 ) -> tuple[Path, dict[str, Any]]:
+    if not isinstance(world_roster, WorldRosterDeclaration):
+        raise TypeError("Training requires an explicit WorldRosterDeclaration")
     if seed not in SEEDS:
         raise ValueError(f"seed must be one of {SEEDS}")
     expected_budget = BASELINE_ENV_STEP_BUDGETS[seed]
@@ -238,6 +266,7 @@ def prepare_run(
             aggregator=aggregator,
             seed=seed,
             budget=budget,
+            world_roster=world_roster,
         )
     if resume:
         raise FileNotFoundError(f"{run_dir} does not exist — --resume never creates a new run")
@@ -257,6 +286,8 @@ def prepare_run(
         "level": LEVEL,
         "requested_live_agent_steps": budget,
         "budget_stop_rule": BUDGET_STOP_RULE,
+        "world_roster": world_roster.to_dict(),
+        "world_roster_manifest_digest": world_roster.manifest_digest,
         **identity,
         "brain_template": str(brain_template.resolve()),
         "brain_template_sha256": hashlib.sha256(template_bytes).hexdigest(),
@@ -294,6 +325,8 @@ def normalized_train_command(args: argparse.Namespace) -> list[str]:
         args.aggregator,
         "--brain-template",
         str(Path(args.brain_template).resolve()),
+        "--world-roster",
+        str(Path(args.world_roster).resolve()),
         "--seed",
         str(args.seed),
         "--env-step-budget",
@@ -373,52 +406,36 @@ def write_training_curves(run_dir: Path) -> None:
     ``transitions.csv`` retains the digest-verified checkpoint counters, which must
     agree with episode accounting and end at the metadata's realized count.
     """
-    rows = read_episode_accounting(run_dir)
-    counters: list[tuple[int, int]] = []
-    for checkpoint_path in sorted((run_dir / "checkpoints").glob("checkpoint_ep*.pt")):
-        verify_checkpoint_digest(checkpoint_path, required=True)
-        checkpoint = safe_torch_load(checkpoint_path, map_location="cpu", allow_unsafe_pickle=True)
-        episode = checkpoint["episode"]
-        completed = checkpoint["completed_live_agent_steps"]
-        if any(type(value) is not int or value < 0 for value in (episode, completed)):
-            raise ValueError(f"{checkpoint_path}: episode and completed_live_agent_steps must be nonnegative integers")
-        counters.append((episode, completed))
-    if not counters:
-        raise FileNotFoundError(f"no checkpoint under {run_dir / 'checkpoints'}")
-    _require_monotone_counters(counters, context=str(run_dir / "checkpoints"))
-    realized = json.loads((run_dir / "meta.json").read_text()).get("realized_live_agent_steps")
-    if type(realized) is not int or realized < 0:
-        raise ValueError(f"{run_dir}: realized_live_agent_steps must be a nonnegative integer")
-    if counters[-1][1] != realized:
-        raise ValueError(
-            f"{run_dir}: latest checkpoint counter {counters[-1][1]} does not match meta.json realized_live_agent_steps={realized!r}"
-        )
-    episode_counters = {}
-    cumulative = 0
-    for row in rows:
-        cumulative += row.live_agent_transitions
-        episode_counters[row.episode_id] = cumulative
-    # Periodic checkpoints use the just-published episode index; the final
-    # checkpoint uses the next index. Both carry all published rows through
-    # their cursor, without changing the existing checkpoint clock.
-    if any(
-        episode > rows[-1].episode_id + 1 or sum(row.live_agent_transitions for row in rows if row.episode_id <= episode) != counter
-        for episode, counter in counters
-    ):
-        raise ValueError(f"{run_dir}: checkpoint/episode live-agent transition accounting disagreement")
-    with (run_dir / "curves.csv").open("w") as handle:
-        handle.write(
-            "episode,survival_steps_agent0,batch_episode_steps,live_agent_transitions,total_live_agent_transitions_cumulative,epsilon,intrinsic_weight\n"
-        )
-        for row in rows:
-            handle.write(
-                f"{row.episode_id},{row.survival_steps_agent0},{row.batch_episode_steps},{row.live_agent_transitions},"
-                f"{episode_counters[row.episode_id]},{row.epsilon:.6f},{row.intrinsic_weight:.6f}\n"
+    with read_run_accounting(run_dir) as (run, rows), verified_checkpoint_counters(run_dir, run, rows) as counters:
+        if not counters:
+            raise FileNotFoundError(f"no checkpoint under {run_dir / 'checkpoints'}")
+        meta_path = run_dir / "meta.json"
+        content = meta_path.read_bytes()
+        realized = json.loads(content).get("realized_live_agent_steps")
+        if type(realized) is not int or realized < 0:
+            raise ValueError(f"{run_dir}: realized_live_agent_steps must be a nonnegative integer")
+        if counters[-1][1] != realized:
+            raise ValueError(
+                f"{run_dir}: latest checkpoint counter {counters[-1][1]} does not match meta.json realized_live_agent_steps={realized!r}"
             )
-    with (run_dir / "transitions.csv").open("w") as handle:
-        handle.write("episode,completed_live_agent_steps\n")
-        for episode, counter in counters:
-            handle.write(f"{episode},{counter}\n")
+        cumulative = 0
+        lines = [
+            "episode,survival_steps_agent0,batch_episode_steps,live_agent_transitions,"
+            "total_live_agent_transitions_cumulative,epsilon,intrinsic_weight\n"
+        ]
+        for row in rows:
+            cumulative += row.live_agent_transitions
+            lines.append(
+                f"{row.episode_id},{row.survival_steps_agent0},{row.batch_episode_steps},{row.live_agent_transitions},"
+                f"{cumulative},{row.epsilon:.6f},{row.intrinsic_weight:.6f}\n"
+            )
+        if cumulative != realized:
+            raise ValueError(f"{run_dir}: checkpoint/episode live-agent transition accounting disagreement")
+        transitions = "".join(f"{episode},{counter}\n" for episode, counter in counters)
+        if meta_path.read_bytes() != content:
+            raise ValueError("meta.json changed during export")
+    (run_dir / "curves.csv").write_text("".join(lines))
+    (run_dir / "transitions.csv").write_text("episode,completed_live_agent_steps\n" + transitions)
     print(f"[l2_token_regression] curves: {len(rows)} episodes; transitions: {len(counters)} checkpoints ending at {realized} -> {run_dir}")
 
 
@@ -436,6 +453,7 @@ def require_budget_complete_for_eval(metadata: dict[str, Any], run_dir: Path) ->
 
 
 def cmd_train(args: argparse.Namespace) -> None:
+    roster = WorldRosterDeclaration.from_dict(json.loads(Path(args.world_roster).read_bytes()))
     run_dir, metadata = prepare_run(
         run_root=Path(args.run_root),
         brain_template=Path(args.brain_template),
@@ -444,6 +462,7 @@ def cmd_train(args: argparse.Namespace) -> None:
         seed=args.seed,
         budget=args.env_step_budget,
         resume=args.resume,
+        world_roster=roster,
     )
     from townlet.demo.runner import DemoRunner
 
@@ -460,6 +479,7 @@ def cmd_train(args: argparse.Namespace) -> None:
             max_episodes=None,
             level_name=LEVEL,
             max_environment_steps=args.env_step_budget,
+            world_roster=roster,
         ) as runner:
             runner.run()
             metadata.update(runtime_model_metadata(runner))
@@ -501,6 +521,7 @@ def cmd_eval(args: argparse.Namespace) -> None:
 
     run_dir = Path(args.run_dir)
     metadata = json.loads((run_dir / "meta.json").read_text())
+    roster = read_run_world_roster(run_dir, metadata)
     require_budget_complete_for_eval(metadata, run_dir)
     if (run_dir / "greedy_eval.json").exists():
         raise FileExistsError(f"{run_dir / 'greedy_eval.json'} already exists — refusing to overwrite evaluation evidence")
@@ -510,6 +531,7 @@ def cmd_eval(args: argparse.Namespace) -> None:
         checkpoint_dir=run_dir / "checkpoints",
         max_episodes=None,
         level_name=LEVEL,
+        world_roster=roster,
     ) as runner:
         runner.should_shutdown = True
         runner.run()
@@ -735,6 +757,7 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--architecture", required=True, choices=ARCHITECTURES)
     train.add_argument("--aggregator", required=True, choices=AGGREGATORS)
     train.add_argument("--brain-template", required=True)
+    train.add_argument("--world-roster", type=Path, required=True, help="explicit world-roster-v1 JSON declaration")
     train.add_argument("--seed", required=True, type=int, choices=SEEDS)
     train.add_argument("--env-step-budget", required=True, type=int)
     train.add_argument("--run-root", default="runs/l2_token_regression")

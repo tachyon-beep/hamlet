@@ -1,8 +1,8 @@
 # Declaration discovery and authoring transport
 
-Declaration-store Cut A supplies content discovery; Cut B supplies the single canonical
-[variable contract](variables.md). Configuration DTOs form the closed content vocabulary.
-This authoring path does not establish BAC cognition, all runtime contracts, rendering or convergence.
+`townlet.universe.families.FAMILIES` owns the closed vocabulary. Every declaration uses
+one explicit wrapper key. The contents under that key must satisfy the registered Pydantic
+schema, which rejects unknown fields. The path locates the declaration but never identifies it.
 
 ## Scope and discovery
 
@@ -28,34 +28,37 @@ it invalid. There is no filename reader, alias list or compatibility path.
 
 ## Closed declaration families
 
-Required families are checked after discovery and merge. These are declarations, not required
-filenames. A recognized shape still undergoes its existing strict DTO validation: recognition
-does not permit omitted required fields or extra keys.
+The compiler checks required families after discovery and merge. These are required
+declarations, not required filenames.
 
-| Scope | Family | Existing content shape | Required |
-| --- | --- | --- | --- |
-| Pack | Experiment | `experiment:` mapping | Yes |
-| Pack | Stratum | `stratum:` mapping | Yes |
-| Pack | Environment | `environment:` mapping | Yes |
-| Pack | Actions | `actions:` mapping | Yes |
-| Pack | Brain | Bare configuration identified by `architecture` and `optimizer` | Yes |
-| Pack | Variables | `variables:` mapping with explicit declarations and evaluator settings | Yes |
-| Pack | Item catalog | `items:` mapping containing `item_types` | No |
-| Pack | Effects | Bare configuration identified by `effect_definitions` | No |
-| Pack | Transition rules | Bare configuration identified by `transition_rules` | No |
-| Pack | Action labels | Bare configuration identified by `custom` | No |
-| Pack | Observer presentation | Bare `version` with `meters` and `affordances` mappings | No |
-| Level | Curriculum | `curriculum:` mapping | Yes |
-| Level | Meters and cascades | `bars:` mapping | Yes |
-| Level | Affordances | `affordances:` mapping | Yes |
-| Level | Reward drive | `drive:` mapping | Yes |
-| Level | Training | `training:` mapping | Yes |
-| Level | Brain override | Complete bare brain configuration | No |
-| Level | Item appearance | Bare `version` with `items` list | No |
+| Wrapper | Scope | Required | Merge | Identity |
+| --- | --- | --- | --- | --- |
+| `experiment` | Pack | Yes | Singleton | Resume |
+| `stratum` | Pack | Yes | Singleton | Resume |
+| `environment` | Pack | Yes | Singleton | Resume |
+| `actions` | Pack | Yes | Singleton | Resume |
+| `brain` | Pack, replaceable per level | Pack only | Singleton | Resume, with pack baseline recorded |
+| `variables` | Pack | Yes | Catalog | Resume |
+| `items` | Pack | No | Catalog | Resume |
+| `effects` | Pack | No | Catalog | Resume |
+| `transition_rules` | Pack | No | Catalog | None directly, represented in the transition graph |
+| `action_labels` | Pack | No | Singleton | None |
+| `presentation` | Pack | No | Singleton | None |
+| `arena` | Level | Spatial levels only (refused on aspatial) | Singleton | Resume |
+| `curriculum` | Level | Yes | Singleton | Resume |
+| `bars` | Level | Yes | Catalog | Resume |
+| `affordances` | Level | Yes | Catalog | Resume |
+| `drive` | Level | Yes | Singleton | Resume |
+| [`terminals`](terminals.md) | Level | No | Singleton | Resume |
+| `learner` | Level | Yes | Singleton | Resume |
+| `run` | Level | Yes | Singleton | Resume (identity only) |
+| `evaluation` | Level | Yes | Singleton | Recorded for evaluation, not resume |
+| `items_appearance` | Level | No | Singleton | Resume |
 
-Only the listed wrapper and bare shapes are accepted; there are no wrapper aliases.
-Variables use their single wrapped canonical contract. A level brain replaces the pack brain completely; it is not a partial
-configuration patch. Empty required families remain explicit rather than becoming defaults.
+A complete `brain:` at a level replaces the pack brain. To author a catalog use `items:`
+at pack scope. To author spawn rules use `items_appearance:` at level scope, with its
+`items` list inside that mapping. Recording and output naming live in `run.envelope`.
+Bare shapes and overloaded wrappers are refused.
 
 A file combining two wrapped sections can look like this schematic excerpt:
 
@@ -66,18 +69,135 @@ bars:
   # ... complete meter and cascade declarations ...
 ---
 drive:
-  version: "1.0"
   # ... complete reward declaration ...
 ```
 
 The omitted fields make this an illustration of transport, not a runnable pack. The family
 references and shipped packs supply full field examples.
 
+### Level arenas
+
+The pack's `stratum` fixes the substrate family, rank, metric and movement. Each
+spatial level declares its geometry, affordance placement and spawn together.
+Aspatial levels do not declare an arena.
+
+```yaml
+arena:
+  axes: [{size: 5, boundary: clamp}, {size: 3, boundary: clamp}]
+  blocked: [[2, 0], [2, 2]]
+  zones:
+    home: {box: [[0, 0], [1, 2]]}
+    work: {box: [[2, 0], [4, 2]]}
+  placement:
+    resample: never
+    affordances:
+      Bed: {type: random, zone: home}
+      Job: {type: fixed, at: [2, 1]}
+  spawn: {type: random, zone: work, avoid_affordances: true}
+```
+
+See [the runnable two-zone pack](../../configs/test/two_zones/levels/L1_two_zones/arena.yaml).
+
+A grid declares one `axes` entry per axis in coordinate order and a required
+`blocked` list of in-bounds integer cells of that rank. Use `blocked: []` for
+an open grid. A zone is either a box with inclusive corners `[low, high]` or a
+list of cells, such as `{cells: [[0, 0], [1, 0], [1, 1]]}`. All coordinates
+must have the grid's rank and be in bounds. Box corners satisfy
+`low <= high` on each axis. Both forms compile to free cell sets. Zones may
+overlap and do not restrict movement. Declare `zones: {}` when there are none.
+
+In rank 2, `boundary` and `map` replace `axes`, `blocked` and `zones`. The
+two boundary modes are in `[x, y]` order. Each map row is a string, all rows
+have the same nonzero width, and every character has a legend entry. Columns
+are x, rows are y, and the top-left cell is `[0, 0]`. A character is
+`blocked`, `free` (unassigned), or `{zone: name}` (free and in that zone).
+For example, use the following geometry with the placement and spawn entries
+from the example above.
+
+```yaml
+arena:
+  boundary: [clamp, clamp]
+  map:
+    rows: ["aa#bb", "aa.bb", "aa#bb"]
+    legend: {"#": blocked, ".": free, "a": {zone: home}, "b": {zone: work}}
+```
+
+See the [runnable two-room pack](../../configs/test/two_rooms/levels/L1_two_rooms/arena.yaml).
+
+The action mask excludes moves whose destination is blocked, and a move
+submitted anyway leaves the agent in place. Diagonals check only the
+destination, not either corner. A wrapped move checks the cell on the other
+side of the seam. Walls do not add tokens or change visibility: distance
+functions and vision range ignore them, so an affordance behind a wall is
+still visible and still near. Random item placement draws only unblocked
+cells, and a `fixed` or `scripted` item cell on a wall refuses at compile.
+
+A continuous arena instead declares `bounds` (one `[low, high]` pair per
+axis) and one `boundary` mode. It requires `zones: {}` and refuses `blocked`,
+`map` and random spawn with `avoid_affordances: true`.
+
+- The keys under `placement.affordances` must match the level's
+  `curriculum.enabled_affordances` exactly. Use `{}` when none are enabled.
+- Fixed and random entries can be mixed. A fixed `at` must be a free grid cell or a
+  coordinate within the continuous bounds. Fixed entries may share a position.
+  The first eligible, affordable entry in affordance declaration order receives
+  INTERACT. Opening hours apply when temporal mechanics are active.
+- Random entries and random spawn require a `zone`. Use a declared zone name
+  or `null` for the whole arena. Continuous random positions use `null` and
+  draw coordinates independently within the bounds.
+- On grids, each world ranks its cells, then draws random placements from unblocked cells in
+  affordance declaration order, taking the first cell in each zone that is
+  not already used by a fixed or random placement. Random spawn with
+  `avoid_affordances: true` takes the first free cell in its zone after
+  placement. With `false`, it draws uniformly within its zone without regard
+  to occupancy. Fixed spawn is `{type: fixed, at: [...]}` and may share a
+  position with an affordance.
+- `resample: every_episode` uses the world episode's key for the layout and
+  spawn. `resample: never` draws the layout once per world from the run seed
+  and world ID. Resume re-derives it. Random spawn still draws each episode,
+  using that episode's key even if the layout does not change.
+
+Grid capacity counts only unblocked cells. For random placement and avoiding
+spawn, subtract the distinct fixed affordance cells in each used zone. The
+remaining cells must fit the zone's draws plus earlier competing draws in
+zones that overlap on available cells. The compiler charges each such draw one cell even when it
+could land outside the intersection. This conservative rule can reject layouts
+that a different draw order or a favorable ranking could place, but a level
+that passes has room at every step for any ranking. Fixed and non-avoiding
+spawns require no reserved cell, but random spawn always needs an unblocked candidate.
+
+Reachability is checked over the level's enabled moves, which a
+`curriculum.enabled_actions` complete set can make one-way. Every possible
+spawn cell, every fixed affordance cell and every free cell of a zone used for
+random placement must lie in the spawn's two-way component: reachable from
+spawn and able to return. So any world reaches every affordance from any spawn
+cell. The check follows the level's actual movement deltas and boundary rules,
+including wraps and enabled diagonals, and a refusal names the entry at the
+arena. Also refused:
+
+- a free cell that can be entered from spawn but never left back to it;
+- a spawn cell with no legal move;
+- a `fixed` or `scripted` item cell outside the spawn's two-way component;
+- an unreachable free pocket that can receive an item. Random placement can
+  use any free cell. Grid placement can only use free cells whose coordinates
+  are all multiples of the placement's grid spacing. A pocket nothing can use
+  is allowed.
+
+Open grids skip this check only when every substrate movement action is enabled.
+A spatial level whose agent can never move (every movement action disabled)
+therefore refuses, since its spawn cell has no legal move; a stationary agent
+belongs on an `aspatial` stratum. The check is bounded by the
+grid cell limit (10,000 cells), so it stays cheap.
+
+Changing an arena moves the level's `arena_hash` (a resume gate) without
+changing the pack's `stratum_hash`.
+
+
 ## Identity, fragments and order
 
 Singleton identity is `(scope, family)`. Two singleton declarations collide even when their
 values are identical. Named catalog entries (meters, affordances, cascades, item types, effect
-definitions, variables, item profiles, transition rules and custom actions) use the existing
+definitions, variables, item profiles and transition rules) use the existing
 identifier (`name`, `id` or profile name), qualified by family/profile; cascades use their
 ordered source/target pair. Duplicate entries fail with **both actual declaring `file:line`
 origins**. Different families and distinct
@@ -114,16 +234,15 @@ curriculum:
 ```
 
 `day_phase` must identify a declared global temporal variable derived from ambient engine
-`tick`, with cyclical normalization. Discovery resolves its normalization `period` before
-constructing the existing curriculum DTO. The period must be finite, positive and integral;
+`tick`, with cyclical normalization. The curriculum family resolves its normalization `period` after every family has parsed. The period must be finite, positive and integral;
 missing, ambiguous or wrong-kind targets refuse. The resulting runtime `day_length` is the same
 integer value the DTO consumed before this front-end reference existed.
 
 If a pack declares the coupled ambient-tick clock, an active literal day length supplies a
 second authority for its period. Author the reference instead: equal or conflicting duplicated
 clock facts are refused with both origins. This does not ban a literal day length in a world
-with no such declared clock. Inactive levels continue to
-state `active_temporal: false` and `day_length: null`; they do not acquire active clock behavior
+with no such declared clock. Inactive levels
+state `active_temporal: false` and `day_length: null` (omitting `day_length` is refused); they do not acquire active clock behavior
 because a pack-level clock variable exists.
 
 The reference changes authoring authority only. It does not redesign time units, clock runtime,
@@ -138,12 +257,18 @@ refuses as `[UAC-RES-PRESENTATION] <file>:<line>`), and the artifact carries it 
 changing a label never moves a checkpoint-gated hash. A presentation declaration may live in any
 pack file, like every other family. See [presentation configuration](presentation.md).
 
-## References and acceptance boundary
+## Extending the vocabulary
 
-- [Compiler front end](../architecture/COMPILER.md)
-- PDR-0117: files are transport
+Register the wrapper, strict DTO, scope, required flag, merge rule and identity role in
+`FAMILIES`. Catalogs specify the identity of each mergeable list and the headers fragments
+must agree on. Add hooks to the same entry only when the family needs additional validation,
+resolution, hydration or a non-default content digest. Discovery and the artifact codec
+use those registrations directly, as do family hashing and checkpoint admission.
 
-Functional acceptance must compare the baseline semantic hashes and prove discovery, merge,
-source diagnostics and clock resolution. The owner extended the Cut A date; its accepted
-checkpoint is recorded in PDR-0149. Cut B has its own evidence gate in PRD-0003. Neither
-authoring checkpoint establishes full compiler completion or learned-scenario convergence.
+The compiler retains a frozen `Decl` envelope for each parsed declaration with an origin
+per authored field. An origin records the source file, one-based line and column, and its
+pointer within the declaration. Validation uses those origins after fragment merge, and
+reports independent declaration errors together. Meter names use the expression identifier
+grammar, and expressions with excessively deep parsed trees are refused at their source.
+
+See the [compiler architecture](../architecture/COMPILER.md).

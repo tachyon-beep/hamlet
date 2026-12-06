@@ -7,7 +7,7 @@ Home of the three token-observation identity hashes:
 - ``observation_schema_hash`` — REDEFINED at the unit-3 cut over the TokenSpec
   type-schema + slot-binding CONTENT (spec §5): it occupies slot 2 of the unchanged
   four-term ``compute_vfs_hash`` composition (vfs/schema_hashes.py), so ``vfs_hash``
-  moves everywhere at the cut as a consequence — DIV-008's registered movement.
+  moves everywhere at the cut as a consequence.
 
 These lived in ``vfs/schema_hashes.py`` while the token path ran alongside the old
 observation path; the move here resolves that module's vfs → universe layering
@@ -116,7 +116,7 @@ def compute_observation_schema_hash(spec: TokenSpec) -> str:
     """SHA-256 of the canonical observation-schema payload (type schema + slot content).
 
     This is the value that enters slot 2 of ``compute_vfs_hash``'s four-term composition
-    — the composition itself is structurally untouched (DIV-008's contract).
+    — the composition itself is structurally untouched.
     """
     return _hash_payload(canonical_observation_schema(spec))
 

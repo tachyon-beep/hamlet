@@ -28,7 +28,7 @@ def test_delay_respects_current_tick_anchor():
     executor = CommandExecutor()
 
     bars = {"energy": torch.tensor([0], dtype=torch.int)}
-    ctx = ExecutionContext(bars=bars, scheduler=scheduler, current_tick=10)
+    ctx = ExecutionContext(target_index=0, bars=bars, scheduler=scheduler, current_tick=10)
 
     # Execute delay -> should enqueue for due_tick=10
     executor.execute(compiled, ctx)

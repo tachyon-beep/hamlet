@@ -7,7 +7,7 @@ import math
 import pytest
 from pydantic import ValidationError
 
-from townlet.config.affordances_v2_config import AffordanceParamConfig, DeploymentConfig, OpeningHoursConfig
+from townlet.config.affordances_v2_config import AffordanceParamConfig, OpeningHoursConfig
 from townlet.config.effects_config import CommandConfig
 from townlet.effects.affordance_identity import AffordanceMeterWrite, SpawnedEffectIdentity
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
@@ -47,7 +47,6 @@ def _affordance(*, costs: dict[str, float] | None = None, costs_per_tick: dict[s
         interaction_type=interaction_type,
         duration_ticks=2 if interaction_type == "multi_tick" else None,
         opening_hours=OpeningHoursConfig(enabled=False),
-        deployment=DeploymentConfig(type="fixed", positions=[[0, 0]]),
     )
 
 
@@ -105,7 +104,7 @@ def test_active_effect_refuses_invalid_runtime_intensity() -> None:
     with pytest.raises(ValueError, match="intensity.*float32"):
         ActiveEffect(
             effect_id="poison",
-            instance_id=0,
+            instance_id=("probe", 0),
             target_entity_id=0,
             scope="agent",
             world=0,
@@ -119,7 +118,7 @@ def test_active_effect_refuses_invalid_runtime_intensity() -> None:
 
 
 def test_effect_manager_stores_canonical_float32_intensity() -> None:
-    manager = EffectManager(catalog=_catalog(), device="cpu")
+    manager = EffectManager(catalog=_catalog(), device="cpu", world_ids=("first", "second"), training_seed=16)
 
     effect = manager.spawn_effect("poison", 0, intensity=0.1, current_step=0)
 
@@ -127,7 +126,7 @@ def test_effect_manager_stores_canonical_float32_intensity() -> None:
 
 
 def test_effect_manager_refuses_float32_merge_overflow_transactionally() -> None:
-    manager = EffectManager(catalog=_catalog(), device="cpu")
+    manager = EffectManager(catalog=_catalog(), device="cpu", world_ids=("first", "second"), training_seed=16)
     existing = manager.spawn_effect("poison", 0, intensity=2.0e38, current_step=0)
     before = existing.intensity
 
@@ -136,4 +135,4 @@ def test_effect_manager_refuses_float32_merge_overflow_transactionally() -> None
 
     assert existing.intensity == before
     assert manager.agent_effects[0] == [existing]
-    assert manager.next_instance_id == 1
+    assert manager.next_instance_ids == [1, 0]

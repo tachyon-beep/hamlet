@@ -110,7 +110,9 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
         (root / "levels" / "README.md").write_text("a stray file is not a level\n")
         primary = "README.md"
     elif case == "unknown_clock":
-        change_document(level / "curriculum.yaml", lambda doc: doc["curriculum"].update(day_length={"period_of": "missing_clock"}))
+        change_document(
+            level / "curriculum.yaml", lambda doc: doc["curriculum"].update(active_temporal=True, day_length={"period_of": "missing_clock"})
+        )
     elif case == "invalid_experiment":
         change_document(root / "experiment.yaml", lambda doc: doc["experiment"].pop("experiment_name"))
     elif case == "invalid_curriculum":

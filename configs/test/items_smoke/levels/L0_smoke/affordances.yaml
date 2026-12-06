@@ -7,11 +7,6 @@ affordances:
       energy: 0.0
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 1
-        - 1
     interactions:
       on_start:
       - modify: bar.energy

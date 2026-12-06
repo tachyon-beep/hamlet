@@ -1,0 +1,5 @@
+variables:
+  version: '1.0'
+  item_profiles:
+  - default_item
+  declarations: []

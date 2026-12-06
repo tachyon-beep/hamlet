@@ -14,7 +14,7 @@ from typing import get_args
 import pytest
 from pydantic import ValidationError
 
-from townlet.config.affordances_v2_config import AffordanceParamConfig, DeploymentConfig, OpeningHoursConfig
+from townlet.config.affordances_v2_config import AffordanceParamConfig, OpeningHoursConfig
 from townlet.config.interaction_type import INTERACTION_TYPES, PROGRESS_INTERACTION_TYPES, InteractionType
 
 
@@ -25,7 +25,6 @@ def _payload(**overrides):
         costs={},
         interactions={"on_start": [], "per_tick": [], "on_completion": [], "on_early_exit": [], "on_failure": []},
         opening_hours=OpeningHoursConfig(enabled=False),
-        deployment=DeploymentConfig(type="random"),
     )
     base.update(overrides)
     return base

@@ -46,27 +46,16 @@ export const useSimulationStore = defineStore('simulation', () => {
   const autoCheckpointMode = ref(false)  // Auto-update to latest checkpoint after each episode
 
   // Grid state
-  const gridWidth = ref(8)
-  const gridHeight = ref(8)
-  const agents = ref([])
+  const grid = ref(null)
+  const agents = computed(() => grid.value?.agents ?? [])
   const affordances = ref([])
   const gridZoom = ref(1.0) // Zoom level for grid scaling (0.5 - 2.0)
-
-  // Substrate metadata (for multi-substrate rendering)
-  const substrateType = ref('grid2d')  // 'grid2d' or 'aspatial'
-  const substratePositionDim = ref(2)  // 2 for grid, 0 for aspatial
-  const substrateMetadata = ref({
-    type: 'grid2d',
-    position_dim: 2,
-    topology: 'square',
-    width: 8,
-    height: 8
-  })
+  const substrateMetadata = ref(null)
 
   // Agent meters
   const agentMeters = ref({})
 
-  // Observer metadata (PDR-0025) — static per universe, sent on `connected`.
+  // Observer metadata — static per universe, sent on `connected`.
   // meterMetadata: declared bounds / lethality / cascades per meter, in compiled index order.
   // presentation: the pack's opt-in presentation.yaml as JSON, or null (the honest default).
   const meterMetadata = ref([])
@@ -108,7 +97,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   const timeOfDay = ref(0)  // Current time of day (0-23)
   const interactionProgress = ref(0)  // Current interaction progress (0-1)
   const agentAge = ref(0)  // Agent age in steps
-  const lifetimeProgress = ref(0)  // Progress to retirement (0-1)
+  const lifetimeProgress = ref(0)  // Progress toward the episode step cap (0-1)
 
   // Reward tracking
   const stepReward = ref(1.0)  // Reward for current step (0-1 range)
@@ -228,7 +217,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       // ✅ Set error state for UI feedback
       connectionError.value = {
         title: 'Connection Failed',
-        message: `Could not connect to ${connectionMode} server. Please check if the backend server is running on port 8765.`
+        message: `Could not connect to ${connectionMode} server. Please check if the backend server is running on port 8766.`
       }
       isConnecting.value = false  // ✅ Stop loading state
     }
@@ -256,10 +245,9 @@ export const useSimulationStore = defineStore('simulation', () => {
     console.log('Received message:', message.type)
 
     // Handle substrate metadata (present in connected, episode_start, state_update)
-    if (message.substrate) {
-      substrateType.value = message.substrate.type || 'grid2d'
-      substratePositionDim.value = message.substrate.position_dim || 2
+    if ('substrate' in message) {
       substrateMetadata.value = message.substrate
+      if (message.type === 'connected') grid.value = null
     }
 
     switch (message.type) {
@@ -282,7 +270,7 @@ export const useSimulationStore = defineStore('simulation', () => {
         if (message.auto_checkpoint_mode !== undefined) {
           autoCheckpointMode.value = message.auto_checkpoint_mode
         }
-        // Observer metadata (PDR-0025). Missing = server predates the contract → render nothing.
+        // Observer metadata. Missing = server predates the contract → render nothing.
         meterMetadata.value = Array.isArray(message.meters) ? message.meters : []
         presentation.value = message.presentation ?? null
         break
@@ -373,37 +361,12 @@ export const useSimulationStore = defineStore('simulation', () => {
 
   function updateState(message) {
     currentStep.value = message.step
-    cumulativeReward.value = message.cumulative_reward || message.reward || 0
+    cumulativeReward.value = message.cumulative_reward
 
-    // Update grid
-    if (message.grid) {
-      gridWidth.value = message.grid.width
-      gridHeight.value = message.grid.height
-      affordances.value = message.affordances || message.grid.affordances || []
-
-      const gridAgents = message.grid.agents || []
-      if (Array.isArray(gridAgents) && gridAgents.length > 0) {
-        agents.value = gridAgents
-        lastAction.value = gridAgents[0].last_action || lastAction.value
-      } else if (Array.isArray(message.agents)) {
-        agents.value = message.agents
-        lastAction.value = message.agents[0]?.last_action || lastAction.value
-      } else if (message.agents && typeof message.agents === 'object') {
-        const values = Object.values(message.agents)
-        agents.value = values
-        lastAction.value = values[0]?.last_action || lastAction.value
-      } else {
-        agents.value = []
-      }
-
-      if (message.agent_meters) {
-        agentMeters.value = message.agent_meters
-      } else if (message.agents && typeof message.agents === 'object' && !Array.isArray(message.agents)) {
-        agentMeters.value = message.agents
-      } else {
-        agentMeters.value = {}
-      }
-    }
+    grid.value = message.grid
+    affordances.value = message.grid ? message.grid.affordances : message.affordances
+    lastAction.value = message.last_action
+    agentMeters.value = message.agent_meters
 
     // Handle heat map data
     if (message.heat_map) {
@@ -433,23 +396,14 @@ export const useSimulationStore = defineStore('simulation', () => {
       affordanceStats.value = message.affordance_stats
     }
 
-    // Handle temporal mechanics data
-    if (message.temporal) {
-      temporalEnabled.value = true
-      timeOfDay.value = message.temporal.time_of_day
-      interactionProgress.value = message.temporal.interaction_progress
-      if (message.temporal.agent_age !== undefined) {
-        agentAge.value = message.temporal.agent_age
-      }
-      if (message.temporal.lifetime_progress !== undefined) {
-        lifetimeProgress.value = message.temporal.lifetime_progress
-      }
-    }
-
-    // Handle baseline-relative reward tracking
-    if (message.step_reward !== undefined) {
-      stepReward.value = message.step_reward
-    }
+    // Live and replay share one telemetry shape. Null marks unavailable data.
+    const temporal = message.temporal
+    timeOfDay.value = temporal?.time_of_day ?? null
+    interactionProgress.value = temporal?.interaction_progress ?? null
+    temporalEnabled.value = timeOfDay.value !== null
+    agentAge.value = temporal?.agent_age ?? 0
+    lifetimeProgress.value = temporal?.lifetime_progress ?? null
+    stepReward.value = message.step_reward
 
     // Handle epsilon updates (exploration rate)
     if (message.epsilon !== undefined) {
@@ -643,13 +597,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     currentStep,
     cumulativeReward,
     lastAction,
-    gridWidth,
-    gridHeight,
+    grid,
     agents,
     affordances,
     gridZoom,
-    substrateType,
-    substratePositionDim,
     substrateMetadata,
     agentMeters,
     meterMetadata,

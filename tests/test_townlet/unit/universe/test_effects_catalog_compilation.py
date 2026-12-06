@@ -53,7 +53,7 @@ def test_compiler_compiles_effects_catalog_per_level(tmp_path: Path):
             }
         ],
     }
-    (experiment_dir / "effects.yaml").write_text(yaml.dump(effects))
+    (experiment_dir / "effects.yaml").write_text(yaml.dump({"effects": effects}))
 
     # Exercise
     compiler = UniverseCompiler()

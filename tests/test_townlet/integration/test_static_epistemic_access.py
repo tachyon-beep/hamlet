@@ -1,10 +1,13 @@
 """Two-row/two-episode config witness for static observation and engine-only state."""
 
+import shutil
 from pathlib import Path
 
 import pytest
 import torch
+import yaml
 
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_compiled_parent, step_named_actions
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -23,18 +26,25 @@ def _rows(env, observation):
 
 @pytest.mark.parametrize("cached", [False, True])
 def test_witness_public_observation_hidden_named_reward_and_immutable_state(tmp_path, cached):
-    universe = UniverseCompiler().compile(PACK, primary_level=LEVEL, use_cache=False)
+    pack = tmp_path / "two-worlds"
+    shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
+    path = pack / "levels" / LEVEL / "run.yaml"
+    training = yaml.safe_load(path.read_text())
+    training["run"]["identity"]["worlds"] = 2
+    path.write_text(yaml.safe_dump(training, sort_keys=False))
+    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
     if cached:
         artifact = tmp_path / "world.msgpack"
         universe.save_to_cache(artifact)
         universe = CompiledUniverse.load_from_cache(artifact)
-    env = universe.create_environment(num_agents=2, level_name=LEVEL, device="cpu")
-    ids = universe.get_level(LEVEL).runtime_action_space.action_ids
+    parent = build_compiled_parent(universe, ("first", "second"))
+    env = parent.env
     bindings = env.token_spec.get_type("variable_element").slot_bindings
     assert [binding.filler_ref for binding in bindings] == ["public_state"]
     assert universe.get_level(LEVEL).drive.extrinsic.variable_bonuses[0].variable == "hidden_score"
     for episode in range(2):
-        observations = env.reset()
+        parent.enter(batch=episode)
+        observations = parent.record.observation
         rows, value_lane = _rows(env, observations)
         assert torch.all(rows[:, 0, 0] == 1)
         assert torch.all(rows[:, 0, value_lane] == 0)
@@ -43,25 +53,21 @@ def test_witness_public_observation_hidden_named_reward_and_immutable_state(tmp_
         assert torch.all(env.vfs_registry.get("readable_unexposed", reader="agent") == 7)
         with pytest.raises(PermissionError, match="immutable_scale"):
             env.vfs_registry.set_engine_value("immutable_scale", torch.tensor(0.5))
-        observation, rewards, dones, info = env.step(torch.tensor([ids["ADVANCE"], ids["WAIT"]]))
-        assert not dones.any()
+        state = step_named_actions(parent, ("ADVANCE", "WAIT"))
+        assert not state.dones.any()
         assert torch.equal(env.vfs_registry.get("hidden_score", reader="engine"), torch.tensor([3.0, 2.0]))
-        assert torch.equal(rewards, torch.tensor([1.5, 1.0]))
-        assert torch.equal(info["reward_components"]["extrinsic"], rewards)
-        rows, value_lane = _rows(env, observation)
+        assert torch.equal(state.info["reward_components"]["extrinsic"], torch.tensor([1.5, 1.0]))
+        rows, value_lane = _rows(env, state.observations)
         assert torch.equal(rows[:, 0, value_lane], torch.tensor([0.25, 0.0]))
-        _, rewards, dones, _ = env.step(torch.tensor([ids["WAIT"], ids["ADVANCE"]]))
-        assert not dones.any()
-        assert torch.equal(rewards, torch.tensor([1.5, 1.5]))
+        state = step_named_actions(parent, ("WAIT", "ADVANCE"))
+        assert not state.dones.any()
+        assert torch.equal(state.info["reward_components"]["extrinsic"], torch.tensor([1.5, 1.5]))
         assert env.vfs_registry.get("immutable_scale", reader="engine").tolist() == [0.5, 0.5]  # one row per world
         assert torch.all(env.vfs_registry.get("readable_unexposed", reader="engine") == 7)
+        parent.complete()
 
 
 def test_exposure_contradiction_refuses_at_declared_source(tmp_path):
-    import shutil
-
-    import yaml
-
     pack = tmp_path / "invalid"
     shutil.copytree(PACK, pack)
     path = pack / "variables.yaml"

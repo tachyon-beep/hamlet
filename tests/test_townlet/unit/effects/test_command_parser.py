@@ -221,14 +221,14 @@ def test_parser_spawn_effect_numeric_target_stays_an_expression():
 
 def test_parser_spawn_effect_expression_target():
     """Parser handles expression targets for spawn_effect."""
-    config = CommandConfig(spawn_effect="buff", target="agents[0]", intensity=1.0)
+    config = CommandConfig(spawn_effect="buff", target="argmax(1, 0)", intensity=1.0)
 
     parser = CommandParser()
     node = parser.parse_command(config)
 
     assert node.type == CommandType.SPAWN_EFFECT
     assert node.target is None  # Expression - resolved at runtime
-    assert node.target_expr == "agents[0]"
+    assert node.target_expr == "argmax(1, 0)"
 
 
 def test_parser_parse_commands_list():

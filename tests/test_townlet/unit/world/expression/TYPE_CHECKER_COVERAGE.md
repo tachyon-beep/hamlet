@@ -27,7 +27,6 @@ This maps `TypeChecker` rules (`src/townlet/world/expression/type_checker.py`) t
 
 ## Not Implemented (by design)
 - FunctionCall type checking is `NotImplementedError` (Phase 2) → no tests
-- IndexAccess type checking is `NotImplementedError` (Phase 4) → no tests
 
 ## Coverage Status
 - Implemented rules have direct tests (see above).

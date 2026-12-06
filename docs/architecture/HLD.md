@@ -32,9 +32,9 @@ when the special case is smaller. Corollary (PDR-0045): **never branch on a vari
 The engine holds a *role*; the author binds the *referent*. `drive_as_code.py` declaring
 `money_bar: str` as required-with-no-default is the in-tree model of that rule.
 
-The survival world in `configs/default_curriculum` — eight meters, fourteen affordances, one 8×8
-grid — is the **first-class demonstration of the idea, not the product**. Its content must not
-harden into the framework.
+The survival worlds in `configs/default_curriculum` — eight meters, fourteen declared
+affordances and per-level grid arenas — are the **first-class demonstration of the idea,
+not the product**. Their content must not harden into the framework.
 
 ---
 
@@ -45,7 +45,7 @@ answers. All three compile through one pipeline into one artifact.
 
 | subsystem | question | authored in (current convention) | doc |
 | --- | --- | --- | --- |
-| **Strata** | *Where can things be?* — space itself | `stratum.yaml` | `STRATA.md` |
+| **Strata** | *Where can things be?* — space itself | `stratum.yaml` and level `arena.yaml` | `STRATA.md` |
 | **UAC** — Universe as Code | *What exists, and how does it change?* | the rest of the pack | `UAC.md` |
 | **BAC** — Brain as Code | *How do agents think?* | `brain.yaml` | `BAC.md` |
 
@@ -122,51 +122,22 @@ per level (`.compiled/universe-<level>.msgpack`).
 
 ### 5.2 Declared hashes vs. enforced hashes
 
-The artifact carries **twenty-two declared `*_hash` fields** (`src/townlet/universe/compiled.py`:
-nine on `CompiledUniverse`, thirteen on `LevelMetadata`; recounted from `dataclasses.fields`
-2026-10-31 at the `effects_hash` / `items_appearance_hash` addition — the previous "twenty" was
-counted 2026-10-25 at the `variables_hash` addition), plus `metadata.config_hash`. Declared is
-not the same as enforced, and the distinction is the architectural content:
+The declaration registry (`universe/families.py`) is the inventory of family digests and
+their roles. A digest in the artifact is not necessarily a checkpoint gate.
 
-- **Enforced.** One shared gate, `assert_checkpoint_identity`
-  (`src/townlet/training/checkpoint_utils.py`), is called by both the training-resume path
-  (`demo/runner.py`) and the serving path (`demo/live_inference.py`). Nineteen hash stamps enter
-  a checkpoint; **fifteen are hard-compared** — `vfs_hash`, `drive_hash`, the effective
-  `brain_hash`, the five per-level content hashes (`curriculum`, `bars`, `affordances`,
-  `training`, nullable `items_appearance`) and the seven pack-scope hashes (`experiment`,
-  `stratum`, `environment`, `actions`, nullable `items`, `variables`, nullable `effects`) —
-  alongside the token/layout contract, action count and `primary_level`. A checkpoint
-  therefore refuses to load into a universe it does not match, *including a different level of
-  the same pack* or the same level with an edited stratum, item catalog, variable roster,
-  effect body or spawn rules (`effects_hash` and `items_appearance_hash` are canonical
-  content with expression text as its AST; both landed 2026-10-31, compiler re-review N5).
-  `vfs_hash` is five terms: variable schema (storage, reset,
-  access, exposure, `semantic_type`, normalization), observation schema, action schema,
-  transition graph, and the compiled global/agent expression programs (canonical AST,
-  result type, dependency set) — so a hidden expression's text is identity (VFS round-2 F5).
-  `variables_hash` is the canonical content of the discovered `variables` declaration:
-  declarations sorted by identity, role lists sorted; file placement and declaration order are
-  transport (order is semantic only for a flat reader's slot layout, which `layout_hash` carries).
-- **Computed but not enforced, recorded rather than hidden.** `observation_schema_hash` is
-  stamped and never compared. `pack_brain_hash` is stamped and required present, but compared
-  only to *state* a brain-lineage fork at load (a logged warning, PDR-0027), never to refuse.
-  `config_hash` is the cache fingerprint over raw pack bytes and is not stamped into
-  checkpoints at all (a file rename moves it while semantics stay). The first five pack-scope
-  hashes were once stamped by nobody (`DIV-001`, resolved 2026-10-24); `variables_hash` landed
-  2026-10-25 (VFS round-2 WP10).
-- `config_hash` (with `provenance_id`: resolved `experiment_dir`, compiler version, a digest of
-  the townlet package source, python/torch/pydantic versions; the git sha is stamped as
-  `compiler_git_sha` but is not an input) is the **cache** fingerprint, not the checkpoint gate — it is stamped into
-  checkpoints but never compared (the comparison warning was deleted per PDR-0022).
-  `brain_hash` is the SHA256 of the primary level's *effective* brain config after overrides —
-  level-scoped, like `drive_hash`; `pack_brain_hash` differing from it means the level declared
-  its own brain.
-
-⚠️ Several summaries (including CLAUDE.md's) present the contract as the tidy triple
-`config_hash` / `vfs_hash` / `drive_hash`. That is a useful shorthand and a false inventory.
-Quote the enforced set, or point here. README's "16 declared / 8 stamped" accounting was
-correct at its 2026-08-20 stamp but predates `pack_brain_hash` (landed 2026-08-22, PDR-0027);
-the counts above are from source at HEAD.
+- **Enforced.** Training resume and serving share `assert_checkpoint_identity`. It checks the
+  registered gating families, the VFS identity, the selected encoder's token type or layout
+  contract, action count and `primary_level`. The native world execution identity uses the
+  registered resume families along with the world roster and seed. Intentional weight transfer
+  uses the transfer role and its own token compatibility checks.
+- **Recorded.** `experiment_hash` is stamped in the checkpoint but not compared.
+  `pack_brain_hash` records lineage and reports a fork from the effective brain, while the
+  effective `brain_hash` gates resume. The run envelope is recorded outside the run identity,
+  and the evaluation digest is recorded in the artifact.
+- **Transport only.** `config_hash` and `provenance_id` detect stale caches. Moving an unchanged
+  pack to a new directory affects provenance but not family identities. The loader recomputes
+  the family digests from resolved values and verifies the runtime products against fresh
+  lowering before accepting an artifact.
 
 ### 5.3 Why the contract matters
 
@@ -241,9 +212,6 @@ Supporting, and authoritative in their lanes:
   items in this list, just the last schema reference that exists. Schemas still live outside the
   HLD set, but that "outside" is now an archive; treat content as possibly stale beyond what
   each file already flags.
-- `docs/oracle/ORACLE.md`, `docs/oracle/known-divergences.md` — what behaviour is frozen, and
-  every accepted difference. The oracle never mutates; a diff against it is a defect in the
-  rebuild unless the register says otherwise. Never edit anything under `.oracle/`.
 - `README.md` — current, honest status. **Authoritative over any document in this set** on
   what ships.
 - `docs/vision.md`, `internal/docs/product/decisions/` — product framing and decision record.
@@ -277,9 +245,13 @@ as one design unit.
 
 **Intent, not built** (from README, stated plainly because older docs blur the line): BAC layers
 1 and 3; one standard compiler for both halves of an experiment (`CompiledBrain` exists only in
-docs); a second demonstrator that varies the domain rather than the substrate; the "Low Energy
-Delirium" reward-hacking lesson (no shipped level declares the multiplicative reward it depends
-on); the deployment/export path (`hamlet-0cdb8a6d1a`); and PDR-0117 discovery-merge.
+docs); a second demonstrator that varies the domain rather than the substrate; the
+deployment/export path (`hamlet-0cdb8a6d1a`); and PDR-0117 discovery-merge.
+
+**Authored, learning contrast unmeasured.** The Low Energy Delirium pair ships a multiplicative
+drive in L0_0 and an additive drive with low-energy curiosity suppression in L0_5. Scripted
+checks exercise the mechanism and survival, not learned behaviour. The lean learning check
+(#8) is still pending.
 
 **A note on CI.** The gates that hold on `project-recovery*` branches are run locally, by hand —
 no workflow has ever run on `project-recovery`. `main` carries the

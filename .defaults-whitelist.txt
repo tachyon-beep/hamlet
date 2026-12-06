@@ -34,7 +34,7 @@ src/townlet/recording/**:*
 src/townlet/agent/networks.py:*
 
 # Curriculum - will be config-driven in TASK-004A
-src/townlet/curriculum/adversarial.py:*
+src/townlet/curriculum/completion.py:*
 src/townlet/curriculum/static.py:*
 
 # TensorBoard logger - telemetry system, many dict.get calls
@@ -51,15 +51,13 @@ src/townlet/environment/vectorized_env.py:*
 
 # Action Labels for Substrate
 src/townlet/environment/action_labels.py:*
-src/townlet/substrate/**:*
 
 # ActionConfig and ActionSpaceBuilder - INTERNAL fields only
 # Behavioral fields (costs, effects) have NO defaults (operator must specify)
-# Metadata fields (delta, teleport_to, icon, description, source_affordance) use None as STRUCTURAL defaults
+# Metadata fields (delta, icon, description, source_affordance) use None as STRUCTURAL defaults
 # enabled is INTERNAL (computed by builder, not from config)
 # VFS fields (reads, writes) default to empty lists for backward compatibility during Phase 1
 src/townlet/environment/action_config.py:ActionConfig:*:delta:CALL003
-src/townlet/environment/action_config.py:ActionConfig:*:teleport_to:CALL003
 src/townlet/environment/action_config.py:ActionConfig:*:description:CALL003
 src/townlet/environment/action_config.py:ActionConfig:*:icon:CALL003
 src/townlet/environment/action_config.py:ActionConfig:*:source:CALL003
@@ -97,13 +95,11 @@ src/townlet/vfs/registry.py:*
 src/townlet/config/base.py:*
 src/townlet/universe/dto/action_metadata.py:*
 src/townlet/environment/action_config.py:*
-src/townlet/environment/substrate_action_validator.py:*
 src/townlet/training/checkpoint_utils.py:*
 src/townlet/universe/compiled.py:*
 src/townlet/universe/compiler.py:*
 src/townlet/universe/dto/universe_metadata.py:*
 src/townlet/universe/errors.py:*
-src/townlet/universe/optimization.py:*
 src/townlet/universe/source_map.py:*
 src/townlet/universe/symbol_table.py:*
 src/townlet/vfs/schema.py:*
@@ -119,16 +115,6 @@ src/townlet/vfs/schema.py:*
 #   - dict.get() for kwargs (shaping bonuses receive context as needed)
 src/townlet/config/drive_as_code.py:*
 src/townlet/environment/dac_engine.py:*
-
-# Brain As Code (BAC) - TASK-005 Phase 1
-# OptimizerConfig: Optimizer-specific fields default to None (each optimizer uses different subset)
-#   - Adam/AdamW: adam_beta1, adam_beta2, adam_eps
-#   - SGD: sgd_momentum, sgd_nesterov
-#   - RMSprop: rmsprop_alpha, rmsprop_eps
-#   - Pydantic validator ensures required fields are present for selected optimizer type
-# ArchitectureConfig: feedforward/recurrent/hybrid fields default to None (only relevant config must be present)
-# FeedforwardConfig: layer_norm defaults to False
-# TODO(TASK-005 Phase 2): Revisit this whitelist when brain.yaml becomes required for all config packs
 
 # ============================================================================
 # EXCEPTIONAL LINE-BASED WHITELISTS
@@ -152,7 +138,6 @@ src/townlet/vfs/schema.py:236:CALL003
 src/townlet/agent/network_factory.py:*
 src/townlet/config/actions_config.py:*
 src/townlet/config/affordances_v2_config.py:*
-src/townlet/config/training_v2_config.py:*
 src/townlet/universe/raw_configs_v21.py:*
 src/townlet/config/environment_config.py:*
 
@@ -210,10 +195,6 @@ src/townlet/world/expression/type_checker.py:*
 # above: mechanical patterns (accumulator .get, control-flow ternaries, CLI
 # plumbing) at file/module level. Stale entries for 12 deleted files pruned in
 # the same pass.
-
-# Oracle differential harness (WS-7) - verification instrument: CLI arg
-# defaults, trace IO plumbing. No authored config flows through it.
-src/townlet/oracle/**:*
 
 # Universe compiler stage modules - internal derivation and accumulator
 # patterns (compiler.py / compiled.py / symbol_table.py are already
@@ -273,3 +254,6 @@ src/townlet/universe/token_hashes.py::*::canonical_observation_schema::binding_e
 # optional INPUTS to a measurement, not universe behaviour.
 src/townlet/agent/token_diagnostics.py::*::cold_token_injection:DEF001
 src/townlet/agent/token_diagnostics.py::*::token_diagnostic_metrics:DEF001
+
+# AST source locations are optional provenance, not an authored behavior default.
+src/townlet/world/expression/ast_nodes.py::ASTNode:CALL003

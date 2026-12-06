@@ -3,6 +3,7 @@
 import pytest
 import torch
 
+from tests.test_townlet._fixtures.declaration_docs import geometry_only_arena
 from townlet.substrate.grid3d import Grid3DSubstrate
 
 
@@ -11,7 +12,16 @@ class TestGrid3DInitialization:
 
     def test_initialization_valid(self):
         """Valid grid initializes."""
-        substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp")
+        substrate = Grid3DSubstrate(
+            width=8,
+            height=8,
+            depth=3,
+            boundaries=("clamp",) * 3,
+            distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
+        )
         assert substrate.position_dim == 3
         assert substrate.position_dtype == torch.long
         assert substrate.width == 8
@@ -21,15 +31,42 @@ class TestGrid3DInitialization:
     def test_initialization_invalid_dimensions(self):
         """Invalid dimensions raise ValueError."""
         with pytest.raises(ValueError, match="dimensions must be positive"):
-            Grid3DSubstrate(width=0, height=8, depth=3, boundary="clamp")
+            Grid3DSubstrate(
+                width=0,
+                height=8,
+                depth=3,
+                boundaries=("clamp",) * 3,
+                distance_metric="manhattan",
+                topology="cubic",
+                enable_diagonals=True,
+                blocked=(),
+            )
 
         with pytest.raises(ValueError, match="dimensions must be positive"):
-            Grid3DSubstrate(width=8, height=-1, depth=3, boundary="clamp")
+            Grid3DSubstrate(
+                width=8,
+                height=-1,
+                depth=3,
+                boundaries=("clamp",) * 3,
+                distance_metric="manhattan",
+                topology="cubic",
+                enable_diagonals=True,
+                blocked=(),
+            )
 
     def test_initialization_invalid_boundary(self):
         """Invalid boundary raises ValueError."""
         with pytest.raises(ValueError, match="Unknown boundary mode"):
-            Grid3DSubstrate(width=8, height=8, depth=3, boundary="invalid")
+            Grid3DSubstrate(
+                width=8,
+                height=8,
+                depth=3,
+                boundaries=("invalid",) * 3,
+                distance_metric="manhattan",
+                topology="cubic",
+                enable_diagonals=True,
+                blocked=(),
+            )
 
 
 class TestGrid3DPositionInitialization:
@@ -37,16 +74,34 @@ class TestGrid3DPositionInitialization:
 
     def test_initialize_positions_shape(self):
         """Positions have correct shape."""
-        substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp")
-        positions = substrate.initialize_positions(100, torch.device("cpu"), generator=None)
+        substrate = Grid3DSubstrate(
+            width=8,
+            height=8,
+            depth=3,
+            boundaries=("clamp",) * 3,
+            distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
+        )
+        positions = substrate.initialize_positions(100, torch.device("cpu"), generator=torch.Generator())
 
         assert positions.shape == (100, 3)
         assert positions.dtype == torch.long
 
     def test_initialize_positions_in_bounds(self):
         """Positions within grid bounds."""
-        substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp")
-        positions = substrate.initialize_positions(1000, torch.device("cpu"), generator=None)
+        substrate = Grid3DSubstrate(
+            width=8,
+            height=8,
+            depth=3,
+            boundaries=("clamp",) * 3,
+            distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
+        )
+        positions = substrate.initialize_positions(1000, torch.device("cpu"), generator=torch.Generator())
 
         assert (positions[:, 0] >= 0).all()
         assert (positions[:, 0] < 8).all()
@@ -61,7 +116,16 @@ class TestGrid3DMovement:
 
     def test_movement_x_axis(self):
         """Movement along X axis."""
-        substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp")
+        substrate = Grid3DSubstrate(
+            width=8,
+            height=8,
+            depth=3,
+            boundaries=("clamp",) * 3,
+            distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
+        )
         positions = torch.tensor([[4, 4, 1]], dtype=torch.long)
         deltas = torch.tensor([[1, 0, 0]], dtype=torch.float32)
 
@@ -71,7 +135,16 @@ class TestGrid3DMovement:
 
     def test_movement_z_axis(self):
         """Movement along Z axis (vertical)."""
-        substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp")
+        substrate = Grid3DSubstrate(
+            width=8,
+            height=8,
+            depth=3,
+            boundaries=("clamp",) * 3,
+            distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
+        )
         positions = torch.tensor([[4, 4, 1]], dtype=torch.long)
         deltas = torch.tensor([[0, 0, 1]], dtype=torch.float32)
 
@@ -82,7 +155,16 @@ class TestGrid3DMovement:
 
     def test_movement_clamp_boundary(self):
         """Clamp boundary prevents out of bounds."""
-        substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp")
+        substrate = Grid3DSubstrate(
+            width=8,
+            height=8,
+            depth=3,
+            boundaries=("clamp",) * 3,
+            distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
+        )
         positions = torch.tensor([[7, 7, 2]], dtype=torch.long)
         deltas = torch.tensor([[1, 1, 1]], dtype=torch.float32)
 
@@ -93,7 +175,16 @@ class TestGrid3DMovement:
 
     def test_movement_wrap_boundary(self):
         """Wrap boundary uses toroidal wraparound in 3D."""
-        substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="wrap")
+        substrate = Grid3DSubstrate(
+            width=8,
+            height=8,
+            depth=3,
+            boundaries=("wrap",) * 3,
+            distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
+        )
         positions = torch.tensor([[7, 7, 2]], dtype=torch.long)
         deltas = torch.tensor([[1, 1, 1]], dtype=torch.float32)
 
@@ -104,7 +195,16 @@ class TestGrid3DMovement:
 
     def test_movement_batch(self):
         """Batch movement works."""
-        substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp")
+        substrate = Grid3DSubstrate(
+            width=8,
+            height=8,
+            depth=3,
+            boundaries=("clamp",) * 3,
+            distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
+        )
         positions = torch.tensor([[1, 2, 0], [3, 4, 1], [5, 6, 2]], dtype=torch.long)
         deltas = torch.tensor([[1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=torch.float32)
 
@@ -123,8 +223,11 @@ class TestGrid3DDistance:
             width=8,
             height=8,
             depth=3,
-            boundary="clamp",
+            boundaries=("clamp",) * 3,
             distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
         )
         pos1 = torch.tensor([[0, 0, 0]], dtype=torch.long)
         pos2 = torch.tensor([[3, 4, 2]], dtype=torch.long)
@@ -140,8 +243,11 @@ class TestGrid3DDistance:
             width=8,
             height=8,
             depth=3,
-            boundary="clamp",
+            boundaries=("clamp",) * 3,
             distance_metric="euclidean",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
         )
         pos1 = torch.tensor([[0, 0, 0]], dtype=torch.long)
         pos2 = torch.tensor([[3, 4, 0]], dtype=torch.long)
@@ -157,8 +263,11 @@ class TestGrid3DDistance:
             width=8,
             height=8,
             depth=3,
-            boundary="clamp",
+            boundaries=("clamp",) * 3,
             distance_metric="chebyshev",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
         )
         pos1 = torch.tensor([[0, 0, 0]], dtype=torch.long)
         pos2 = torch.tensor([[3, 7, 1]], dtype=torch.long)
@@ -174,7 +283,16 @@ class TestGrid3DPositionChecks:
 
     def test_is_on_position_exact_match(self):
         """is_on_position returns True for exact match."""
-        substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp")
+        substrate = Grid3DSubstrate(
+            width=8,
+            height=8,
+            depth=3,
+            boundaries=("clamp",) * 3,
+            distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
+        )
         agent_positions = torch.tensor([[3, 4, 1], [5, 6, 2]], dtype=torch.long)
         target_position = torch.tensor([3, 4, 1], dtype=torch.long)
 
@@ -185,7 +303,16 @@ class TestGrid3DPositionChecks:
 
     def test_is_on_position_no_match(self):
         """is_on_position returns False for different positions."""
-        substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp")
+        substrate = Grid3DSubstrate(
+            width=8,
+            height=8,
+            depth=3,
+            boundaries=("clamp",) * 3,
+            distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
+        )
         agent_positions = torch.tensor([[3, 4, 1]], dtype=torch.long)
         target_position = torch.tensor([3, 4, 2], dtype=torch.long)
 
@@ -198,41 +325,18 @@ class TestGrid3DPositionChecks:
 class TestGrid3DNeighbors:
     """Tests for neighbor enumeration."""
 
-    def test_get_valid_neighbors_interior(self):
-        """Interior position has 6 neighbors."""
-        substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp")
-        neighbors = substrate.get_valid_neighbors(torch.tensor([4, 4, 1]))
-
-        assert len(neighbors) == 6
-
-        expected = {
-            (4, 3, 1),  # Y-
-            (4, 5, 1),  # Y+
-            (3, 4, 1),  # X-
-            (5, 4, 1),  # X+
-            (4, 4, 0),  # Z-
-            (4, 4, 2),  # Z+
-        }
-        assert {tuple(n.tolist()) for n in neighbors} == expected
-
-    def test_get_valid_neighbors_corner_clamp(self):
-        """Corner position with clamp has fewer neighbors."""
-        substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp")
-        neighbors = substrate.get_valid_neighbors(torch.tensor([0, 0, 0]))
-
-        # Only 3 neighbors (no negatives)
-        assert len(neighbors) == 3
-
-        expected = {
-            (0, 1, 0),  # Y+
-            (1, 0, 0),  # X+
-            (0, 0, 1),  # Z+
-        }
-        assert {tuple(n.tolist()) for n in neighbors} == expected
-
     def test_get_all_positions(self):
         """get_all_positions returns all grid cells."""
-        substrate = Grid3DSubstrate(width=2, height=2, depth=2, boundary="clamp")
+        substrate = Grid3DSubstrate(
+            width=2,
+            height=2,
+            depth=2,
+            boundaries=("clamp",) * 3,
+            distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
+        )
         all_positions = substrate.get_all_positions()
 
         # 2*2*2 = 8 cells
@@ -253,18 +357,11 @@ class TestGrid3DConfiguration:
 
         config = SubstrateConfig(
             type="grid",
-            grid=GridConfig(
-                topology="cubic",
-                width=8,
-                height=8,
-                depth=3,
-                boundary="clamp",
-                distance_metric="manhattan",
-                diagonals=True,
-            ),
+            grid=GridConfig(topology="cubic", distance_metric="manhattan", diagonals=True),
         )
+        arena = geometry_only_arena(axes=[{"size": size, "boundary": "clamp"} for size in [8, 8, 3]])
 
-        substrate = SubstrateFactory.build(config, torch.device("cpu"))
+        substrate = SubstrateFactory.build(config, arena)
 
         assert isinstance(substrate, Grid3DSubstrate)
         assert substrate.position_dim == 3
@@ -284,9 +381,11 @@ def test_grid3d_stores_topology_when_provided():
         width=8,
         height=8,
         depth=3,
-        boundary="clamp",
+        boundaries=("clamp",) * 3,
         distance_metric="manhattan",
         topology="cubic",
+        enable_diagonals=True,
+        blocked=(),
     )
     assert substrate.topology == "cubic"
 
@@ -299,8 +398,11 @@ def test_grid3d_topology_defaults_to_cubic():
         width=8,
         height=8,
         depth=3,
-        boundary="clamp",
+        boundaries=("clamp",) * 3,
         distance_metric="manhattan",
+        topology="cubic",
+        enable_diagonals=True,
+        blocked=(),
     )
     assert substrate.topology == "cubic"
 
@@ -313,7 +415,10 @@ def test_grid3d_topology_attribute_exists():
         width=8,
         height=8,
         depth=3,
-        boundary="clamp",
+        boundaries=("clamp",) * 3,
         distance_metric="manhattan",
+        topology="cubic",
+        enable_diagonals=True,
+        blocked=(),
     )
     assert hasattr(substrate, "topology")

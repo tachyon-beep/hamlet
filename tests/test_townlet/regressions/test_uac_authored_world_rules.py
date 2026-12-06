@@ -1,0 +1,324 @@
+"""Authored UAC contracts exercised through the CPU environment's issued physical session."""
+
+import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
+from copy import deepcopy
+from math import sqrt
+from pathlib import Path
+from typing import Any
+
+import pytest
+import torch
+import yaml
+
+from tests.test_townlet.helpers.manual_episode import (
+    start_manual_episode,
+    start_vector_action_episode,
+    walk_to_affordances,
+    walk_to_positions,
+)
+from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.compiler import UniverseCompiler
+
+LEVEL = "L0_smoke"
+WORLDS = ("actor", "control")
+
+
+@pytest.fixture
+def pack(tmp_path: Path) -> Path:
+    return Path(shutil.copytree("configs/test/items_smoke", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled")))
+
+
+@contextmanager
+def edit(path: Path) -> Iterator[dict[str, Any]]:
+    document = yaml.safe_load(path.read_text())
+    yield document
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+
+
+def episode(pack: Path, *, cached: bool = False):
+    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    if cached:
+        artifact = pack.parent / "uac-universe.msgpack"
+        universe.save_to_cache(artifact)
+        universe = CompiledUniverse.load_from_cache(artifact)
+    return start_vector_action_episode(universe, level=LEVEL, worlds=WORLDS)
+
+
+def action_pair(env, actor: str, control: str) -> torch.Tensor:
+    return torch.tensor([env.action_ids[actor], env.action_ids[control]], dtype=torch.long)
+
+
+@pytest.mark.parametrize("cached", [False, True], ids=["direct", "artifact"])
+def test_dropping_an_item_executes_its_hook_once_in_the_owning_world(pack: Path, cached: bool) -> None:
+    with edit(pack / "items.yaml") as catalog:
+        apple = next(item for item in catalog["items"]["item_types"] if item["id"] == "apple")
+        apple["interactions"]["on_pickup"] = [{"modify": "bar.money", "value": "bar.money + 2.0"}]
+        apple["interactions"]["on_drop"] = [{"modify": "bar.money", "value": "bar.money + 3.0"}]
+    with edit(pack / "levels" / LEVEL / "items.yaml") as appearance:
+        appearance["items_appearance"]["items"] = [
+            {"item_type": "apple", "spawn_count": 1, "placement": {"mode": "fixed", "fixed_positions": [[1, 1]]}}
+        ]
+
+    env, step = episode(pack, cached=cached)
+    targets = torch.tensor([[1, 1], [1, 1]])
+    walk_to_positions(env, step, targets)
+    apple = env.item_manager.items_in_world(0)[0]
+    money = env.meter_name_to_index["money"]
+    before = env.meters[:, money].clone()
+    step(action_pair(env, "GET", "WAIT"))
+    assert env.item_inventory.get_item(0, 0) == apple.instance_id
+    assert (env.meters[:, money] - before).tolist() == [2.0, 0.0]
+    step(action_pair(env, "DROP_SLOT_0", "WAIT"))
+    assert env.item_inventory.get_item(0, 0) is None
+    assert apple in env.item_manager.items_at(0, targets[0])
+    step(action_pair(env, "WAIT", "WAIT"))
+    assert (env.meters[:, money] - before).tolist() == [5.0, 0.0]
+
+
+@pytest.mark.parametrize("base", [0.25, 0.0])
+@pytest.mark.parametrize("strategy", ["multiplicative", "constant_base_with_shaped_bonus"])
+def test_authored_reward_base_survives_a_live_wait(pack: Path, base: float, strategy: str) -> None:
+    with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
+        drive = doc["drive"]
+        drive["shaping"] = []
+        if strategy == "multiplicative":
+            drive["extrinsic"] = {"type": strategy, "base": base, "bars": ["health"], "apply_modifiers": []}
+        else:
+            drive["extrinsic"] = {
+                "type": strategy,
+                "base_reward": base,
+                "bar_bonuses": [],
+                "variable_bonuses": [],
+                "apply_modifiers": [],
+            }
+    env, step = episode(pack)
+    result = step(action_pair(env, "WAIT", "WAIT"))
+    assert not result.dones.any()
+    assert env.meters[:, env.meter_name_to_index["health"]].tolist() == [1.0, 1.0]
+    assert result.info["reward_components"]["extrinsic"].tolist() == [base, base]
+    assert result.rewards.tolist() == [base, base]
+
+
+@pytest.mark.parametrize("natural", [0.0, 0.125])
+def test_authored_recovery_changes_meter_and_published_value(pack: Path, natural: float) -> None:
+    with edit(pack / "levels" / LEVEL / "bars.yaml") as doc:
+        health = next(meter for meter in doc["bars"]["meters"] if meter["name"] == "health")
+        health["initial"] = 0.5
+        health["recovery"]["natural"] = natural
+
+    env, step = episode(pack)
+    result = step(action_pair(env, "WAIT", "WAIT"))
+    assert not result.dones.any()
+    expected = [0.5 + natural] * len(WORLDS)
+    schema = env.token_spec.get_type("meter")
+    layout = env.token_spec.compact_layout().get_type("meter")
+    slot = next(binding.slot_index for binding in schema.slot_bindings if binding.filler_ref == "health")
+    rows = result.observations[:, layout.start : layout.end].reshape(len(WORLDS), layout.capacity, layout.compact_row_width)
+    actual_meter = env.meters[:, env.meter_name_to_index["health"]].tolist()
+    actual_token = rows[:, slot, layout.dynamic_features.index("value_0")].tolist()
+    assert (actual_meter, actual_token) == (expected, expected)
+
+
+@pytest.mark.parametrize("ceiling", [1.0, 100.0])
+def test_reward_ranges_read_the_same_fraction_of_a_minmax_meter(pack: Path, ceiling: float) -> None:
+    with edit(pack / "levels" / LEVEL / "bars.yaml") as doc:
+        money = next(meter for meter in doc["bars"]["meters"] if meter["name"] == "money")
+        money["bounds"]["max"] = ceiling
+        money["initial"] = 0.125 * ceiling
+    with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
+        drive = doc["drive"]
+        drive["shaping"] = []
+        drive["extrinsic"] = {
+            "type": "constant_base_with_shaped_bonus",
+            "base_reward": 1,
+            "bar_bonuses": [],
+            "variable_bonuses": [],
+            "apply_modifiers": ["funds"],
+        }
+        drive["modifiers"]["funds"] = {
+            "bar": "money",
+            "ranges": [
+                {"name": "low", "min": 0, "max": 0.25, "multiplier": 0.5},
+                {"name": "normal", "min": 0.25, "max": 1, "multiplier": 1},
+            ],
+        }
+    env, step = episode(pack)
+    reading = step(action_pair(env, "WAIT", "WAIT"))
+    assert (env.meters[:, env.meter_name_to_index["money"]] / ceiling).tolist() == [0.125, 0.125]
+    assert reading.info["reward_components"]["extrinsic"].tolist() == [0.5, 0.5]
+
+
+@pytest.mark.parametrize("peer_action", ["WAIT", "INTERACT"])
+def test_completion_bonus_is_paid_on_the_completed_step_only(pack: Path, peer_action: str) -> None:
+    with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
+        doc["drive"]["shaping"] = [{"type": "completion_bonus", "weight": 0.5, "affordance": "energy_station"}]
+    env, step = episode(pack)
+    walk_to_affordances(env, step, ("energy_station", "energy_station"))
+    completed = step(action_pair(env, "INTERACT", "WAIT"))
+    assert completed.info["successful_interactions"] == {0: "energy_station"}
+    assert completed.info["reward_components"]["shaping"].tolist() == [0.5, 0.0]
+    idle = step(action_pair(env, "WAIT", peer_action))
+    peer_completed = peer_action == "INTERACT"
+    assert idle.info["successful_interactions"] == ({1: "energy_station"} if peer_completed else {})
+    assert idle.info["reward_components"]["shaping"].tolist() == [0.0, 0.5 if peer_completed else 0.0]
+
+
+@pytest.mark.parametrize("second_cell", [[1, 2], [1, 1]], ids=["distinct", "overlap"])
+@pytest.mark.parametrize("reverse_order", [False, True])
+def test_reported_interaction_accounts_for_the_money_received(pack: Path, second_cell: list[int], reverse_order: bool) -> None:
+    payouts = {"energy_station": 2.0, "second_station": 4.0}
+    with edit(pack / "environment.yaml") as doc:
+        doc["environment"]["affordances"].append({"name": "second_station"})
+    with edit(pack / "levels" / LEVEL / "curriculum.yaml") as doc:
+        doc["curriculum"]["enabled_affordances"] = list(payouts)
+    with edit(pack / "levels" / LEVEL / "arena.yaml") as doc:
+        doc["arena"]["placement"]["affordances"]["second_station"] = {"type": "fixed", "at": second_cell}
+    with edit(pack / "levels" / LEVEL / "affordances.yaml") as doc:
+        stations = doc["affordances"]["affordances"]
+        second = deepcopy(stations[0])
+        second["name"] = "second_station"
+        stations.append(second)
+        if reverse_order:
+            stations.reverse()
+        for station in stations:
+            amount = payouts[station["name"]]
+            station["interactions"]["on_start"] = [{"modify": "bar.money", "value": f"bar.money + {amount}"}]
+
+    env, step = episode(pack)
+    walk_to_affordances(env, step, ("energy_station", "energy_station"))
+    money = env.meter_name_to_index["money"]
+    before = env.meters[:, money].clone()
+    reading = step(action_pair(env, "INTERACT", "WAIT"))
+    event = reading.info["successful_interactions"]
+    first = "second_station" if reverse_order and second_cell == [1, 1] else "energy_station"
+    assert event == {0: first}
+    assert (env.meters[:, money] - before).tolist() == [payouts[event[0]], 0.0]
+
+
+@pytest.mark.parametrize("opens", [0, 2])
+def test_item_appears_when_its_first_time_window_opens(pack: Path, opens: int) -> None:
+    with edit(pack / "levels" / LEVEL / "items.yaml") as doc:
+        doc["items_appearance"]["items"] = [
+            {
+                "item_type": "apple",
+                "spawn_count": 1,
+                "placement": {"mode": "fixed", "fixed_positions": [[1, 1]]},
+                "schedule": {"type": "time_window", "start_tick": opens, "end_tick": 4},
+            }
+        ]
+    env, step = episode(pack)
+    for tick in range(4):
+        assert env.global_tick == tick
+        counts = [len(env.item_manager.items_in_world(world)) for world in range(len(WORLDS))]
+        expected = int(tick >= opens)
+        assert counts == [expected, expected], (tick, counts)
+        step(action_pair(env, "WAIT", "WAIT"))
+
+
+def test_deferred_window_preserves_each_rules_initial_count(pack: Path) -> None:
+    with edit(pack / "levels" / LEVEL / "items.yaml") as doc:
+        doc["items_appearance"]["items"] = [
+            {
+                "item_type": "apple",
+                "spawn_count": len(cells),
+                "placement": {"mode": "fixed", "fixed_positions": cells},
+                "schedule": {"type": "time_window", "start_tick": opens, "end_tick": opens},
+            }
+            for opens, cells in [(1, [[0, 0], [0, 1]]), (2, [[1, 1]])]
+        ]
+    env, step = episode(pack)
+    for expected in [[(0, 0), (0, 1)], [(0, 0), (0, 1), (1, 1)]]:
+        step(action_pair(env, "WAIT", "WAIT"))
+        for world in range(len(WORLDS)):
+            assert sorted(tuple(item.position) for item in env.item_manager.items_in_world(world)) == expected
+
+
+@pytest.mark.parametrize("initial_requests", [1, 2])
+def test_refused_initial_spawn_leaves_budget_for_a_later_apple(pack: Path, initial_requests: int) -> None:
+    with edit(pack / "items.yaml") as catalog:
+        catalog["items"]["max_items_in_world"] = 1
+        apple = next(item for item in catalog["items"]["item_types"] if item["id"] == "apple")
+        apple["duration"] = 2
+    with edit(pack / "levels" / LEVEL / "items.yaml") as doc:
+        doc["items_appearance"]["items"] = [
+            {
+                "item_type": "apple",
+                "spawn_count": initial_requests,
+                "max_total": 2,
+                "placement": {"mode": "fixed", "fixed_positions": [[1, 1], [1, 2]]},
+                "schedule": {"type": "periodic", "period": 1},
+            }
+        ]
+    env, step = episode(pack)
+    (first,) = env.item_manager.items_in_world(0)
+    seen = {first.instance_id}
+    for _ in range(8):
+        step(action_pair(env, "WAIT", "WAIT"))
+        items = env.item_manager.items_in_world(0)
+        assert len(items) <= 1
+        seen.update(item.instance_id for item in items)
+    assert len(seen) == 2
+
+
+@pytest.mark.parametrize("boundary", ["clamp", "wrap"])
+def test_published_edge_action_matches_grid_boundary(pack: Path, boundary: str) -> None:
+    with edit(pack / "levels" / LEVEL / "arena.yaml") as doc:
+        for axis in doc["arena"]["axes"]:
+            axis["boundary"] = boundary
+    env, step = episode(pack)
+    targets = env.positions.clone()
+    targets[0, 0] = 0
+    walk_to_positions(env, step, targets)
+    left = next(action.id for action in env.action_space.actions if action.type == "movement" and tuple(action.delta) == (-1, 0))
+    assert env.get_action_masks()[0, left].item() == (boundary == "wrap")
+    if boundary == "wrap":
+        step(torch.tensor([left, env.action_ids["WAIT"]]))
+        assert env.positions[0, 0].item() == 4
+        assert torch.equal(env.positions[1], targets[1])
+
+
+@pytest.mark.parametrize(("metric", "distance"), [("euclidean", sqrt(2)), ("manhattan", 2)])
+def test_approach_reward_uses_the_authored_distance_metric(pack: Path, metric: str, distance: float) -> None:
+    with edit(pack / "stratum.yaml") as doc:
+        doc["stratum"]["substrate"]["grid"]["distance_metric"] = metric
+    with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
+        doc["drive"]["shaping"] = [{"type": "approach_reward", "weight": 1.0, "target_affordance": "energy_station", "max_distance": 4.0}]
+    env, step = episode(pack)
+    walk_to_positions(env, step, torch.tensor([[2, 2], [1, 1]]))
+    reading = step(action_pair(env, "WAIT", "WAIT"))
+    assert env.substrate.is_on_position(env.positions, env.affordance_layout["energy_station"]).tolist() == [False, True]
+    assert reading.info["reward_components"]["shaping"].tolist() == pytest.approx([1.0 - distance / 4.0, 1.0])
+
+
+def test_reordering_lanes_preserves_random_item_placement_by_world_id(pack: Path) -> None:
+    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+
+    def reset_positions(lanes: tuple[str, ...], *, ambient_seed: int, training_seed: int):
+        roster = WorldRosterDeclaration(tuple(sorted(lanes)))
+        with torch.random.fork_rng(devices=[]):
+            torch.random.default_generator.manual_seed(ambient_seed)
+            env = universe.create_environment(
+                num_agents=len(lanes),
+                level_name=LEVEL,
+                device="cpu",
+                world_roster=roster,
+                lane_world_ids=lanes,
+                training_seed=training_seed,
+            )
+            start_manual_episode(env, training_seed=training_seed)
+            return {
+                world: sorted((item.item_type, tuple(item.position)) for item in env.item_manager.items_in_world(lane))
+                for lane, world in enumerate(lanes)
+            }
+
+    initial = reset_positions(WORLDS, ambient_seed=42, training_seed=42)
+    assert all(len(items) == 4 for items in initial.values())
+    assert reset_positions(WORLDS, ambient_seed=42, training_seed=42) == initial
+    assert reset_positions(tuple(reversed(WORLDS)), ambient_seed=42, training_seed=42) == initial
+    assert reset_positions(WORLDS, ambient_seed=23, training_seed=42) == initial
+    expanded = reset_positions(("spectator", *reversed(WORLDS)), ambient_seed=23, training_seed=42)
+    assert {world: expanded[world] for world in WORLDS} == initial
+    assert reset_positions(WORLDS, ambient_seed=42, training_seed=43) != initial

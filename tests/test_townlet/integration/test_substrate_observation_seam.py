@@ -1,13 +1,9 @@
-"""The substrate→observation-dim seam, end to end (WS-7 first knockdown).
+"""The substrate→observation-dim seam, end to end.
 
-These are three declared, schema-valid differential packs. The cubic and
-rectangular cases originated in DIV-003; boundary_wrap replaces the deleted,
-vacuous observation-encoding case. They must compile and run through the
-compiler + environment seam for real non-default substrate values.
-
-The packs under configs/differential/ are the same fixtures the differential
-harness's DIV-003 matrix cells run; keep them frozen (see
-test_matrix.py::test_div003_fixture_packs_vary_only_the_declared_axis).
+The packs under configs/test/substrate_variants/ are default_curriculum with one
+substrate axis changed (wrap boundary, cubic topology with partial vision, a
+non-square grid). They must compile and run through the compiler + environment
+seam for real non-default substrate values.
 """
 
 from __future__ import annotations
@@ -17,15 +13,10 @@ from pathlib import Path
 import pytest
 import torch
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-
-_DIV003_PACKS = (
-    ("boundary_wrap", "L1_full_observability"),
-    ("div003_cubic_partial", "L2_partial_observability"),
-    ("div003_rect", "L1_full_observability"),
-)
 
 
 def test_rect_boundary_masks_use_each_axis_own_extent() -> None:
@@ -37,12 +28,12 @@ def test_rect_boundary_masks_use_each_axis_own_extent() -> None:
     (Written green against the fixed builder; verified by the knockdown's
     mutation battery — reintroducing the square assumption must fail here.)"""
     env = make_vectorized_env_from_pack(
-        _REPO_ROOT / "configs" / "differential" / "div003_rect",
+        _REPO_ROOT / "configs" / "test" / "substrate_variants" / "rect",
         level_name="L1_full_observability",
         num_agents=3,
         device=torch.device("cpu"),
     )
-    env.reset()
+    start_manual_episode(env)
     # (0,0) top-left, (7,5) bottom-right corner of the 8×6 grid, (3,2) interior
     env.positions = torch.tensor([[0, 0], [7, 5], [3, 2]], dtype=env.positions.dtype, device=env.device)
     masks = env.get_action_masks()

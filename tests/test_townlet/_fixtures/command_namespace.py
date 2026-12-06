@@ -20,7 +20,7 @@ TEST_PROFILE = "test"
 
 
 def namespace_from_schema(schema: Mapping[str, str], scopes: Mapping[str, str] | None = None) -> Namespace:
-    variables: list[tuple[str, VariableScope | str, str]] = []
+    variables: list[tuple[str, VariableScope | str, str, tuple[int, ...]]] = []
     meters: list[str] = []
     items: dict[str, str] = {}
     for spelling, value_type in schema.items():
@@ -33,7 +33,7 @@ def namespace_from_schema(schema: Mapping[str, str], scopes: Mapping[str, str] |
         elif reference.kind == ReferenceKind.ITEM:
             items[reference.name] = declared
         elif reference.name not in EFFECT_LOCALS:
-            variables.append((reference.name, (scopes or {}).get(reference.name, "agent"), declared))
+            variables.append((reference.name, (scopes or {}).get(reference.name, "agent"), declared, ()))
     return Namespace(variables=variables, meters=meters, item_profiles={TEST_PROFILE: items})
 
 

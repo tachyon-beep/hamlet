@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -13,11 +14,15 @@ if TYPE_CHECKING:
     from townlet.effects.context import ExecutionContext
     from townlet.effects.executor import CommandExecutor
     from townlet.substrate.base import SpatialSubstrate
+    from townlet.vfs.random_draws import VFSWorldContext
 
 from townlet.config.effects_config import EffectScope
+from townlet.config.world_roster import canonical_bytes, exact_integer, exact_world_ids
 from townlet.effects.admission import EffectAdmissionSnapshot
+from townlet.effects.scheduler import EffectInstanceId, Scheduler
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.numeric import require_float32
+from townlet.world.affordance_layout import AffordanceLayout
 
 __all__ = [
     "ActiveEffect",
@@ -54,7 +59,7 @@ class ActiveEffect:
     """
 
     effect_id: str  # Reference to catalog definition
-    instance_id: int  # Unique instance ID
+    instance_id: EffectInstanceId
     target_entity_id: int  # What it's attached to (agent/item/affordance index)
     scope: EffectScope  # Where it lives (global/agent/item/affordance)
     # The one world it lives in (S1: the batch is independent single-agent worlds). It
@@ -92,13 +97,25 @@ class SpawnRefusal:
     live: int
     step: int
 
+    def to_dict(self) -> dict[str, Any]:
+        """Export the per-world refusal as portable step telemetry."""
+        return {
+            "world": self.world,
+            "effect_id": self.effect_id,
+            "scope": self.scope.value,
+            "key": self.key,
+            "budget": self.budget,
+            "live": self.live,
+            "step": self.step,
+        }
+
 
 @dataclass(frozen=True)
 class _Spatial:
     """The spatial state one spawn or tick hands every lifecycle context it builds."""
 
     agent_positions: torch.Tensor | None
-    affordance_positions: dict[str, torch.Tensor] | None
+    affordance_layout: AffordanceLayout | None
     substrate: SpatialSubstrate | None
 
 
@@ -112,6 +129,9 @@ class EffectManager:
         command_executor: CommandExecutor | None = None,
         scheduler: Any | None = None,
         time_enabled: bool = True,
+        *,
+        world_ids: tuple[str, ...],
+        training_seed: int,
     ) -> None:
         """Initialize effect manager with compiled catalog.
 
@@ -123,18 +143,14 @@ class EffectManager:
         self.catalog = catalog
         self.device = device
         self.command_executor = command_executor
-        from townlet.effects.scheduler import Scheduler
-
         self.scheduler = scheduler or Scheduler(time_enabled=time_enabled)
         self.current_step = 0  # Track environment step
-        self.next_instance_id = 0
         self._admission_transaction_active = False
-        # One random stream per world for effect sampling (`sample`, `uniform()`,
-        # `normal_dist()`), so one world's draws never shift another's (S1). Seeded from
-        # the run seed (`torch.initial_seed()`, captured here once, so another environment's
-        # later seed_all never shifts these streams), the world and the episode; made on first use.
-        self._run_seed = torch.initial_seed()
-        self._episode = 0
+        self.world_ids = exact_world_ids(world_ids)
+        self.next_instance_ids = [0] * len(self.world_ids)
+        self._run_seed = exact_integer(training_seed, 0, "training seed")
+        # Accepted episode sequence per world row; streams are keyed by it, never by a process-local reset count.
+        self._episode_seqs: tuple[int, ...] = (0,) * len(self.world_ids)
         self.world_rngs: dict[int, torch.Generator] = {}
         # Spawns refused at the declared per-entity budget this episode (telemetry).
         self.spawn_refusals: list[SpawnRefusal] = []
@@ -158,7 +174,7 @@ class EffectManager:
         spawn_depth: int = 0,
         agent_positions: torch.Tensor | None = None,
         item_manager: Any | None = None,
-        affordance_positions: dict[str, torch.Tensor] | None = None,
+        affordance_layout: AffordanceLayout | None = None,
         substrate: SpatialSubstrate | None = None,
         world: int | None = None,
     ) -> ActiveEffect | None:
@@ -181,7 +197,7 @@ class EffectManager:
             spawn_depth: Current cascade depth (for on_spawn command execution)
             agent_positions: Agent positions [num_agents, position_dim] (spatial reads, spawn_item origins)
             item_manager: ItemManager for spawn_item commands
-            affordance_positions: Affordance positions by name (affordance-spatial functions)
+            affordance_layout: Compiled affordance layout (affordance-spatial functions)
             substrate: Substrate whose declared metric measures distance
             world: The world the spawning event happened in
 
@@ -195,6 +211,7 @@ class EffectManager:
         effect_def = self.catalog.effects[effect_id]
         scope = EffectScope(effect_def.scope)
         world = self.effect_world(scope, target_entity_id, world=world, vfs_registry=vfs_registry)
+        self._check_world(world)
         key = self._scope_key(scope, target_entity_id, world)
         existing = self._find_existing(effect_id, key, scope)
         pipelines = []
@@ -246,7 +263,7 @@ class EffectManager:
                 vfs_registry,
                 spawn_depth,
                 item_manager,
-                _Spatial(agent_positions, affordance_positions, substrate),
+                _Spatial(agent_positions, affordance_layout, substrate),
             )
         except PermissionError:
             if snapshot is not None:
@@ -257,7 +274,7 @@ class EffectManager:
                 self._admission_transaction_active = False
 
     @classmethod
-    def _has_immediate_spawn(cls, commands: list[CommandNode]) -> bool:
+    def _has_immediate_spawn(cls, commands: Sequence[CommandNode]) -> bool:
         """Detect cascades without evaluating targets or entering delayed work."""
         for command in commands:
             if command.type == CommandType.SPAWN_EFFECT:
@@ -314,11 +331,18 @@ class EffectManager:
             return (world, int(target_entity_id))
         return int(target_entity_id)
 
+    def _check_world(self, world: int) -> None:
+        if type(world) is not int or not 0 <= world < len(self.world_ids):
+            raise ValueError("effect requires a bound world row")
+
     def world_rng(self, world: int, device: torch.device) -> torch.Generator:
         """World `world`'s effect random stream for this episode."""
+        self._check_world(world)
         generator = self.world_rngs.get(world)
         if generator is None:
-            digest = hashlib.blake2b(f"effects:{self._run_seed}:{self._episode}:{world}".encode(), digest_size=8).digest()
+            digest = hashlib.blake2b(
+                canonical_bytes(("effects", self._run_seed, self._episode_seqs[world], self.world_ids[world])), digest_size=8
+            ).digest()
             generator = torch.Generator(device=device)
             generator.manual_seed(int.from_bytes(digest, "little") & ((1 << 63) - 1))
             self.world_rngs[world] = generator
@@ -374,7 +398,7 @@ class EffectManager:
             if merging
             else ActiveEffect(
                 effect_id=effect_id,
-                instance_id=self.next_instance_id,
+                instance_id=(self.world_ids[world], self.next_instance_ids[world]),
                 target_entity_id=target_entity_id,
                 scope=scope,
                 world=world,
@@ -434,8 +458,8 @@ class EffectManager:
 
         # Interrupt hooks can themselves spawn effects. Allocate the final ID only
         # after they execute, preserving the successful path's allocation order.
-        active.instance_id = self.next_instance_id
-        self.next_instance_id += 1
+        active.instance_id = (self.world_ids[world], self.next_instance_ids[world])
+        self.next_instance_ids[world] += 1
         self._add_to_scope(active)
         if spawn_context is not None and self.command_executor is not None:
             for command in effect_def.on_spawn:
@@ -482,7 +506,7 @@ class EffectManager:
             item_manager=item_manager or NullItemManager(),
             spawn_depth=spawn_depth,
             agent_positions=spatial.agent_positions,
-            affordance_positions=spatial.affordance_positions,
+            affordance_layout=spatial.affordance_layout,
             substrate=spatial.substrate,
             interrupt_reason=interrupt_reason,
             current_tick=current_tick,
@@ -533,7 +557,7 @@ class EffectManager:
         """Cancel the delayed work this effect instance scheduled, and no other effect's."""
         if not self.scheduler:
             return
-        self.scheduler.cancel_effect_instance(int(effect.instance_id))
+        self.scheduler.cancel_effect_instance(effect.instance_id)
 
     def discard_item_effects(self, item_row: int) -> None:
         """Drop every effect on item row `item_row`, and their delayed work, as the item leaves.
@@ -552,12 +576,16 @@ class EffectManager:
             return
         self.scheduler.cancel(scope=scope, entity_id=entity_id)
 
-    def reset(self) -> None:
+    def reset(self, world_context: VFSWorldContext) -> None:
         """Discard every effect and all delayed work at an episode boundary.
+
+        ``world_context`` is the incoming episode's world identity. Each world's effect
+        stream is derived from the run seed, its world ID and its accepted episode
+        sequence, so a restored run draws exactly what an uninterrupted run would.
 
         Effects are episode-scoped. ``reset()`` empties the global, agent, item and
         affordance stores, clears the scheduler and rewinds its clock to tick 0, and
-        restarts ``next_instance_id`` and ``current_step`` at 0, so per-instance
+        resets the per-world ID counters and ``current_step`` to 0, so per-instance
         counters (``elapsed_ticks``, ``duration_remaining``, ``intensity``) cannot
         survive into the next episode.
 
@@ -573,15 +601,17 @@ class EffectManager:
         ``on_reset`` hook; an effect that should be live at tick 0 would need one
         declared, never a surviving instance.
         """
+        if world_context.training_seed != self._run_seed or world_context.world_ids != self.world_ids:
+            raise ValueError("Effect RNG world binding must match the incoming episode's world context")
         self.global_effects.clear()
         self.agent_effects.clear()
         self.item_effects.clear()
         self.affordance_effects.clear()
         self.scheduler.reset(current_tick=0)
-        self.next_instance_id = 0
+        self.next_instance_ids = [0] * len(self.world_ids)
         self.current_step = 0
         self._admission_transaction_active = False
-        self._episode += 1
+        self._episode_seqs = world_context.world_episode_seqs
         self.world_rngs.clear()
         self.spawn_refusals.clear()
 
@@ -592,7 +622,7 @@ class EffectManager:
         current_step: int,
         item_manager: Any | None = None,
         agent_positions: torch.Tensor | None = None,
-        affordance_positions: dict[str, torch.Tensor] | None = None,
+        affordance_layout: AffordanceLayout | None = None,
         substrate: SpatialSubstrate | None = None,
         live: torch.Tensor | None = None,
     ) -> None:
@@ -608,7 +638,7 @@ class EffectManager:
             current_step: Current environment step
             item_manager: ItemManager for spawn_item commands (optional)
             agent_positions: Agent positions [num_agents, position_dim] this tick
-            affordance_positions: Affordance positions by name this tick
+            affordance_layout: Compiled affordance layout this tick
             substrate: Substrate whose declared metric measures distance
             live: `[num_worlds]` bool, the worlds whose agent is live this tick (None: all).
                 Every hook and delayed block runs under it as a write mask, so an effect in
@@ -621,7 +651,7 @@ class EffectManager:
         """
 
         item_manager = item_manager or NullItemManager()
-        spatial = _Spatial(agent_positions, affordance_positions, substrate)
+        spatial = _Spatial(agent_positions, affordance_layout, substrate)
         self.current_step = current_step
 
         # Execute any scheduled commands due at this tick before on_tick handlers
@@ -715,7 +745,7 @@ class EffectManager:
                 item_manager=item_manager or NullItemManager(),
                 spawn_depth=spawn_depth,
                 agent_positions=spatial.agent_positions,
-                affordance_positions=spatial.affordance_positions,
+                affordance_layout=spatial.affordance_layout,
                 substrate=spatial.substrate,
                 current_tick=self.current_step,
                 scheduler=self.scheduler,
@@ -815,13 +845,13 @@ class EffectManager:
 
     def cancel_effect(
         self,
-        instance_id: int,
+        instance_id: EffectInstanceId,
         bars: dict[str, torch.Tensor],
         vfs_registry: Any | None,
         current_step: int,
         item_manager: Any | None = None,
         agent_positions: torch.Tensor | None = None,
-        affordance_positions: dict[str, torch.Tensor] | None = None,
+        affordance_layout: AffordanceLayout | None = None,
         substrate: SpatialSubstrate | None = None,
     ) -> None:
         """Manually cancel an effect instance (fail-forward: on_interrupt then remove)."""
@@ -846,7 +876,7 @@ class EffectManager:
                 spawn_depth=0,
                 interrupt_reason="manually_cancelled",
                 current_tick=current_step,
-                spatial=_Spatial(agent_positions, affordance_positions, substrate),
+                spatial=_Spatial(agent_positions, affordance_layout, substrate),
             )
 
             for command in compiled.on_interrupt:

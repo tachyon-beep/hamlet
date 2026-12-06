@@ -38,6 +38,7 @@ import torch
 import yaml
 from pydantic import ValidationError
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
 from townlet.agent.token_input import TokenInputAssembler
 from townlet.environment.action_executor import ActionExecutor
 from townlet.environment.affordance_engine import AffordanceEngine
@@ -46,7 +47,6 @@ from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs import vtc
 
 SOURCE_PACK = Path("configs/default_curriculum")
-L0 = "L0_0_minimal"
 L1 = "L1_full_observability"
 
 
@@ -73,11 +73,9 @@ def _pack(tmp_path: Path, level: str, mutator: Callable[[dict], None] | None = N
     return dest
 
 
-def _env(pack: Path, level: str, num_agents: int = 1) -> VectorizedHamletEnv:
+def _env(pack: Path, level: str):
     universe = UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
-    env = VectorizedHamletEnv(universe=universe, level_name=level, num_agents=num_agents, device=torch.device("cpu"))
-    env.reset()
-    return env
+    return start_vector_action_episode(universe, level=level, worlds=("meter-world",))
 
 
 def _meter(data: dict, name: str) -> dict:
@@ -89,10 +87,6 @@ def _meter(data: dict, name: str) -> dict:
 
 def _action(env: VectorizedHamletEnv, name: str) -> int:
     return next(idx for idx, label in env.get_action_label_names().items() if label == name)
-
-
-def _park_on(env: VectorizedHamletEnv, affordance: str) -> None:
-    env.positions[:] = env.affordances[affordance].to(device=env.device, dtype=env.positions.dtype)
 
 
 def _set_meter_range_type(pack: Path, meter_name: str, range_type: dict[str, object]) -> None:
@@ -136,11 +130,11 @@ def test_authored_bounds_max_ceilings_the_meter(tmp_path: Path) -> None:
         # agent on the RED leg (energy 0.99 >= 0.5) and masks the assertion entirely.
         energy["bounds"]["lethal_max"] = False
 
-    env = _env(_pack(tmp_path, L0, lower_energy_ceiling), L0)
+    env, step = _env(_pack(tmp_path, L1, lower_energy_ceiling), L1)
     energy_idx = env.meter_name_to_index["energy"]
 
-    _park_on(env, "SLEEP")
-    env.step(torch.tensor([_action(env, "INTERACT")]))
+    walk_to_affordances(env, step, ("SLEEP",))
+    step(torch.tensor([_action(env, "INTERACT")]))
 
     # 0.5 ceiling minus one 0.01 passive tick. NOT 0.5 — that is the value at the engine
     # boundary if you bypass env.step, which is what PDR-0014 originally specified.
@@ -159,19 +153,19 @@ def test_authored_bounds_max_above_one_survives_the_passive_depletion_tick(tmp_p
         energy["bounds"]["max"] = 2.0
         energy["bounds"]["lethal_max"] = False
 
-    env = _env(_pack(tmp_path, L0, raise_energy_ceiling), L0)
+    env, step = _env(_pack(tmp_path, L1, raise_energy_ceiling), L1)
     energy_idx = env.meter_name_to_index["energy"]
 
-    _park_on(env, "SLEEP")
-    env.step(torch.tensor([_action(env, "INTERACT")]))
+    walk_to_affordances(env, step, ("SLEEP",))
+    step(torch.tensor([_action(env, "INTERACT")]))
     after_interact = env.meters[0, energy_idx].item()
 
     # SLEEP restores energy; with the ceiling raised the value must be free to exceed 1.0.
     assert after_interact > 1.0, f"ceiling of 2.0 not honoured: energy is {after_interact}"
 
     wait = _action(env, "WAIT")
-    env.step(torch.tensor([wait]))
-    env.step(torch.tensor([wait]))
+    step(torch.tensor([wait]))
+    step(torch.tensor([wait]))
     assert env.meters[0, energy_idx].item() == pytest.approx(after_interact - 0.02, abs=1e-6)
 
 
@@ -186,19 +180,17 @@ def test_threshold_cascade_respects_authored_bounds_max(tmp_path: Path) -> None:
 
     def raise_energy_ceiling(data: dict) -> None:
         energy = _meter(data, "energy")
-        energy["initial"] = 1.0
+        energy["initial"] = 1.8
+        _meter(data, "satiation")["initial"] = 0.1
         energy["bounds"]["max"] = 2.0
         energy["bounds"]["lethal_max"] = False
 
-    env = _env(_pack(tmp_path, L0, raise_energy_ceiling), L0)
+    env, step = _env(_pack(tmp_path, L1, raise_energy_ceiling), L1)
     energy_idx = env.meter_name_to_index["energy"]
-    satiation_idx = env.meter_name_to_index["satiation"]
 
     # Fire the declared satiation->energy cascade (threshold 0.3, strength 0.006) with
     # energy already above the old hardcoded 1.0 ceiling.
-    env.meters[0, energy_idx] = 1.8
-    env.meters[0, satiation_idx] = 0.1
-    env.step(torch.tensor([_action(env, "WAIT")]))
+    step(torch.tensor([_action(env, "WAIT")]))
 
     # 1.8 - 0.01 passive - 0.004 cascade. Measured: unpatched 1.000000, B1-only 1.000000.
     assert env.meters[0, energy_idx].item() == pytest.approx(1.78584, abs=1e-5)
@@ -210,20 +202,19 @@ def test_shipped_economy_is_solvent(tmp_path: Path) -> None:
     Red before this unit: money reads 1.000000 after one tick, and six of seven money
     affordances are permanently unaffordable.
     """
-    env = _env(_pack(tmp_path, L1), L1)
+    env, step = _env(_pack(tmp_path, L1), L1)
     money_idx = env.meter_name_to_index["money"]
 
-    env.meters[:, money_idx] = 22.5
-    env.step(torch.tensor([_action(env, "WAIT")]))
-    assert env.meters[0, money_idx].item() == pytest.approx(22.5, abs=1e-4)
+    walk_to_affordances(env, step, ("WORK",))
+    step(torch.tensor([_action(env, "INTERACT")]))
+    earned = env.meters[0, money_idx].item()
+    assert earned == pytest.approx(22.5)
+    step(torch.tensor([_action(env, "WAIT")]))
+    assert env.meters[0, money_idx].item() == pytest.approx(earned)
+    move = next(action.id for action in env.action_space.actions if action.type == "movement" and env.get_action_masks()[0, action.id])
+    step(torch.tensor([move]))
+    assert env.meters[0, money_idx].item() == pytest.approx(earned)
 
-    # The movement arm pins the ActionExecutor movement clamp, which the WAIT arm cannot
-    # see: WAIT takes neither the movement nor the interaction path.
-    env.meters[:, money_idx] = 22.5
-    env.step(torch.tensor([_action(env, "UP")]))
-    assert env.meters[0, money_idx].item() == pytest.approx(22.5, abs=1e-4)
-
-    env.meters[:, money_idx] = 22.5
     for affordance, cost in (("EAT", 5.0), ("SHOWER", 1.0), ("LAUNDRY", 2.0), ("COOK", 3.0), ("ENTERTAINMENT", 5.0), ("DOCTOR", 20.0)):
         affordable = env.affordance_engine.can_afford(affordance, env.meters, cost_mode="instant")
         assert bool(affordable[0].item()), f"{affordance} (${cost}) unaffordable at $22.50"
@@ -266,8 +257,7 @@ def test_no_hardcoded_meter_bounds_remain() -> None:
 def test_meter_without_declared_bounds_is_fatal() -> None:
     """No hidden defaults: a cascade whose target declares no bounds must raise.
 
-    Unreachable from any config pack — `validation/semantics.py` and
-    `compilers/optimization.py` both reject it earlier — so this is pinned against a
+    Unreachable from any config pack — `validation/semantics.py` rejects it earlier — so this is pinned against a
     synthetic rule list rather than a pack (§0.2 correction 11).
     """
     with pytest.raises(ValueError, match="no declared bounds"):
@@ -288,15 +278,16 @@ def test_range_type_changes_the_live_meter_token_value_and_identity(tmp_path: Pa
     Before the repair both packs emitted the same bars-derived minmax value and the
     token carried no declaration identity at all.
     """
-    linear_pack = _pack(tmp_path / "linear", L1)
-    log_pack = _pack(tmp_path / "log", L1)
+
+    def fund(data):
+        _meter(data, "money")["initial"] = 1000.0
+
+    linear_pack = _pack(tmp_path / "linear", L1, fund)
+    log_pack = _pack(tmp_path / "log", L1, fund)
     _set_meter_range_type(linear_pack, "money", {"kind": "minmax", "clip": True})
     _set_meter_range_type(log_pack, "money", {"kind": "log_scaled", "clip": True})
-    linear = _env(linear_pack, L1)
-    logarithmic = _env(log_pack, L1)
-
-    for env in (linear, logarithmic):
-        env.meters[0, env.meter_name_to_index["money"]] = 1000.0
+    linear, _ = _env(linear_pack, L1)
+    logarithmic, _ = _env(log_pack, L1)
 
     linear_observation = linear._get_observations()
     log_observation = logarithmic._get_observations()
@@ -353,33 +344,6 @@ def test_an_underspecified_meter_type_is_a_compile_error(tmp_path: Path) -> None
         MeterConfig(name="m", description="d", range_type={"kind": "normalized"})  # deleted member
 
 
-def test_the_reference_config_meters_parse_against_the_current_schema() -> None:
-    """`configs/reference/config-complete.yaml` calls itself the authoritative reference and
-    is reachable by no gate.
-
-    `scripts/validate_compiler_cli.py` only descends directories containing an
-    `experiment.yaml`, so a loose reference YAML is never validated — and the per-meter cut
-    initially left one meter on the deleted `unbounded` member because the migration matched
-    a bare value and that line carried a trailing comment. An author copying the block got a
-    parse error from a file whose whole job is to be copied.
-
-    This pins the meters block specifically, not the whole file: the file is a documentation
-    artifact with deliberate omissions elsewhere.
-    """
-    import yaml as _yaml
-
-    from townlet.config.environment_config import MeterConfig
-
-    reference = Path("configs/reference/config-complete.yaml")
-    data = _yaml.safe_load(reference.read_text())
-    meters = data["environment"]["meters"]
-    assert meters, "the reference config must declare meters"
-
-    for raw in meters:
-        parsed = MeterConfig(**raw)
-        assert parsed.range_type.kind, f"{parsed.name} must declare a range_type kind"
-
-
 # --------------------------------------------------------------------------------------
 # The clamp_and_validate phase (hamlet-f46e2b381a — the architecture half)
 # --------------------------------------------------------------------------------------
@@ -413,18 +377,18 @@ def test_meter_pushed_out_of_bounds_after_cascades_is_clamped_before_terminal_re
     cascades, and its `bar.*` writes are raw — nothing between it and terminal
     conditions, rewards, or the observation enforced declared bounds. The
     clamp_and_validate phase runs exactly in that slot (see the step loop's
-    `phases_between("apply_threshold_cascades", "evaluate_terminal_conditions")`).
+    `phases_after("apply_threshold_cascades")`).
 
     Red before this unit: the meter stays at 5.0 through the phase range.
     """
-    env = _env(_pack(tmp_path, L0), L0)
+    env, _ = _env(_pack(tmp_path, L1), L1)
     energy_idx = env.meter_name_to_index["energy"]
 
     # Simulate a post-cascade write (e.g. a ticking effect's `modify: bar.energy`).
     env.meters[0, energy_idx] = 5.0
 
     env._run_vtc_transition_phases(
-        env.vtc_transition_runner.phases_between("apply_threshold_cascades", "evaluate_terminal_conditions"),
+        env.vtc_transition_runner.phases_after("apply_threshold_cascades"),
         active_mask=torch.logical_not(env.dones),
     )
 

@@ -1,7 +1,7 @@
 # Vision
 
 This page says what Townlet is for, who it serves, what it deliberately refuses to be, and what
-has been demonstrated so far. It condenses the project's product record as of October 2026; the
+has been demonstrated so far. It condenses the project's product record as of December 2026; the
 full decision history is in git.
 
 ## From playing a game to writing one
@@ -12,7 +12,7 @@ interesting activity is no longer playing the simulation but authoring it.**
 
 Townlet is a deep-RL substrate expressed as configuration. The whole universe (variables, observations,
 spatial topology, affordances, effects, items, rewards and curriculum) is declared in YAML,
-compiled into a frozen, content-addressed `CompiledUniverse`, and executed on PyTorch tensors
+compiled into a frozen, hash-stamped `CompiledUniverse`, and executed on PyTorch tensors
 (on a GPU when one is available).
 Someone with an idea for a game mechanic should be able to turn it into a running, trainable and
 reproducible environment by writing config: no environment subclass, no observation-tensor
@@ -27,13 +27,19 @@ can declare this":
 | VFS (variable and feature system) | Typed state, scopes, access policies and observation exposure |
 | VTC (transition compiler) | Action writes, passive dynamics, cascades and terminal conditions |
 | DAC (drive as code) | Reward functions: extrinsic, intrinsic, shaping and modifiers |
-| Strata | Spatial topology, from aspatial worlds to eight-dimensional grids |
-| BAC (brain as code) | Network architecture, optimizer, loss, replay and Q-learning variant |
+| Strata | The kind of space, from aspatial worlds to eight-dimensional grids, and each level's arena: extent, walls, zones, placement and spawn |
+| BAC (brain as code) | The brain's encoder, memory and value head, and the learner: algorithm, optimizer, loss and replay |
 
-The longer arc has three steps. First the world is config (largely shipped). Then the agent's
-mind is config too: today that covers network and training choices, while cognitive topology and
-think-loop execution graphs remain design only. Finally, world and mind pass through one compiler
-into one content-addressed artifact.
+The longer arc has three steps. First the world is config, written in one general language.
+Typed variables, expressions, transition rules, action writes and authored success and failure
+terminals have shipped; the demonstration world still uses an older survival vocabulary (meters,
+cascades and a menu of reward strategies), which is being lowered into that language. Then the
+agent's mind is config too. Today a brain declares its encoder, memory and value head, and a
+separate learner declares how it trains. The design is a fixed pipeline (perceive, remember,
+evaluate, filter, act) whose overrides and vetoes are an ordered list of declared action filters,
+not a free-form execution graph; the filters are not built yet. Finally, world and mind pass
+through one compiler into one content-addressed artifact per pack. Today the compiler emits one
+hash-stamped artifact per level.
 
 ## The demonstration world
 
@@ -57,12 +63,14 @@ most telling kind.
   models of the real world who wants a trained agent for their own system. They author a
   simplified scenario, train against it, and leave with a model plus an interface contract. The
   contract is the declared variables and actions, not the substrate, so a policy trained on a
-  coarse world can be dropped into a higher-fidelity one that exposes the same telemetry. A
+  coarse world should drop into a higher-fidelity one that exposes the same telemetry. A
   model-export path does not exist yet and is the main gap for this user.
 - **The novice author,** someone with a mechanic idea and no RL engineering background. They are
   the standard the framework is judged by rather than a current user. Every barrier that needs
   Python is a defect against them.
 - **Students and instructors,** now as authors rather than players.
+- **Later, three entry paths:** learner, gamer and researcher, each with its own authoring
+  grammar and tooling over the same substrate and compiled artifact. None is designed yet.
 
 It is **not** for teams that want a production RL training platform, an agent-serving runtime or
 a Gym-compatible environment zoo. Townlet favours expressiveness, authorability and provenance
@@ -74,14 +82,19 @@ over generality and API stability.
   shim is a defect.
 - **A carrier of technical debt, including in "experimental" RL code.** Failing gates, accepted
   but inert config, computed but unused outputs and known-wrong docs are all debt. Something that
-  simply has not been built yet is not.
+  simply has not been built yet is not. An accepted option that nothing consumes is deleted, not
+  kept for later.
 - **A producer of production-ready agents.** The goal is understanding, not benchmark scores.
 - **A bug-fixer of interesting failures.** Reward hacking and pathological emergent strategies
-  are preserved and documented as [teachable moments](teachable_moments/).
-- **Implicitly defaulted.** Every behavioural parameter is explicit, because hidden defaults make
-  universes irreproducible.
+  are preserved and documented as teaching material. That covers what
+  agents learn, not engine arithmetic: an engine defect is fixed even when the fix changes results.
+- **Implicitly defaulted.** Every behavioural parameter is meant to be explicit, because hidden
+  defaults make universes irreproducible. The defaults that remain in code are counted and being
+  removed.
 - **Domain-aware in the runtime.** The engine never branches on what a variable means or is
   called. Domain meaning lives in compiled artifacts.
+- **The judge of success.** The author declares what winning and losing mean, through success
+  and failure terminals. Survival is example content, not the engine's yardstick.
 
 ## What has been demonstrated
 
@@ -91,14 +104,15 @@ moved onto a six-dimensional grid by changing about six lines of `stratum.yaml` 
 stepped; the movement actions expanded automatically to twelve (`DIM0_NEG` to `DIM5_POS`); and
 every meter, affordance, item, effect and reward carried over unchanged. Partial observability on
 N-dimensional grids was not supported at the time, so the partially observable levels had to be
-switched to full vision. This is one hand-run witness of one axis, not a measured authoring
-success rate.
+switched to full vision. That is supported now, and each level's extent has since moved from
+`stratum.yaml` into its own `arena.yaml`, so the same change today also edits each level's arena.
+This is one hand-run witness of one axis, not a measured authoring success rate.
 
 **The token observation transfers across worlds.** Observations are typed tokens with a fixed
-per-type schema. Measured on 2026-10-31, all 33 compilable shipped levels (2-D and 3-D grids,
-N-dimensional grids, continuous and aspatial worlds) share one token type schema hash,
-`de093a6e9f59924e`, while the flat observation width ranges from 19 to 474. Transfer is a
-property of the type schema rather than of a fixed width.
+per-type schema. Measured on 2026-12-07, all 57 compilable shipped levels (2-D and 3-D grids,
+N-dimensional grids, continuous and aspatial worlds) share one token type schema hash, while the
+flat observation width ranges from 7 to 474. Transfer is a property of the type schema rather
+than of a fixed width.
 
 **Token networks match the earlier raster baseline.** A frozen L2 (partial observability)
 baseline trained on the old raster observation reached a seed-level IQM of 98.99 mean greedy
@@ -113,17 +127,20 @@ survival steps across five seeds. In September 2026 all four token architectures
 | Token recurrent | attention | 99.00 | 260,239 |
 
 This is an engineering regression gate, not a multi-seed convergence study of the current
-default scenarios. That study has not been done.
+default scenarios. That study has not been done. The gate predates the current brain and learner
+declarations and has not been re-run since.
 
 ## Known gaps
 
-- **Brain as code** beyond network and training choices: cognitive topology, goals and
-  think-loop graphs.
+- **Brain as code** beyond network and training choices: declared action filters (ordered
+  overrides and vetoes) and a decision trace.
 - **Model export** for the prototyping modeller.
 - **A second, genuinely different world** authored entirely in config, to test the generality
   claim along the domain axis as well as the spatial one.
-- **The intended curriculum.** The five shipped levels are three distinct universes, and the
-  "low energy delirium" lesson they were meant to teach is not yet implemented. See
-  [teachable moments](teachable_moments/low_energy_delerium.md).
+- **The curriculum's lesson, measured.** L0_0 and L0_5 are now authored as the "low energy
+  delirium" pair, but no training run has yet shown whether agents learn the predicted contrast.
+- **Success read from declared outcomes.** Intrinsic-reward annealing and the curriculum's
+  completion metric still judge an agent by how long it survives; they should read the author's
+  declared terminal outcomes.
 - **A measured authoring rate:** a fixed corpus of mechanic ideas, each attempted in config
   only, with `git diff --stat src/townlet/` checked afterwards.

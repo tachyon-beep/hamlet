@@ -18,9 +18,17 @@ def device():
 
 def test_substrate_initialize_positions_correctness():
     """Grid2D.initialize_positions() should return valid grid positions."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
-    positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=None)
+    positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=torch.Generator())
 
     # Correct shape and type
     assert positions.shape == (10, 2)
@@ -33,7 +41,15 @@ def test_substrate_initialize_positions_correctness():
 
 def test_substrate_movement_matches_legacy():
     """Substrate movement should produce identical results to legacy torch.clamp."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
     positions = torch.tensor([[3, 3]], dtype=torch.long)
 
     # Move up (delta [0, -1])
@@ -62,10 +78,11 @@ def test_grid2d_stores_topology_when_provided():
     substrate = Grid2DSubstrate(
         width=8,
         height=8,
-        boundary="clamp",
+        boundaries=("clamp",) * 2,
         distance_metric="manhattan",
         enable_diagonals=True,
         topology="square",
+        blocked=(),
     )
     assert substrate.topology == "square"
 
@@ -75,9 +92,11 @@ def test_grid2d_topology_defaults_to_square():
     substrate = Grid2DSubstrate(
         width=8,
         height=8,
-        boundary="clamp",
+        boundaries=("clamp",) * 2,
         distance_metric="manhattan",
         enable_diagonals=True,
+        topology="square",
+        blocked=(),
     )
     assert substrate.topology == "square"
 
@@ -87,7 +106,10 @@ def test_grid2d_topology_attribute_exists():
     substrate = Grid2DSubstrate(
         width=8,
         height=8,
-        boundary="clamp",
+        boundaries=("clamp",) * 2,
         distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
     )
     assert hasattr(substrate, "topology")

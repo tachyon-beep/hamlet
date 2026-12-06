@@ -4,6 +4,7 @@ import torch
 
 from townlet.environment.action_config import ActionConfig
 from townlet.substrate.base import SpatialSubstrate
+from townlet.substrate.description import AspatialDescription
 
 
 class AspatialSubstrate(SpatialSubstrate):
@@ -29,6 +30,12 @@ class AspatialSubstrate(SpatialSubstrate):
     - State machines (FSM without spatial component)
     """
 
+    boundary = None
+    wall_bounds = ()
+
+    def describe(self) -> AspatialDescription:
+        return {"kind": "aspatial", "rank": 0}
+
     @property
     def position_dim(self) -> int:
         """Aspatial has zero-dimensional positions (no positioning)."""
@@ -39,7 +46,7 @@ class AspatialSubstrate(SpatialSubstrate):
         """Aspatial positions use torch.long (empty tensors, but typed for consistency)."""
         return torch.long
 
-    def initialize_positions(self, num_agents: int, device: torch.device, *, generator: torch.Generator | None) -> torch.Tensor:
+    def initialize_positions(self, num_agents: int, device: torch.device, *, generator: torch.Generator) -> torch.Tensor:
         """Return empty position tensors (agents have no position)."""
         return torch.zeros((num_agents, 0), dtype=torch.long, device=device)
 
@@ -84,13 +91,6 @@ class AspatialSubstrate(SpatialSubstrate):
         device = positions.device
         return torch.zeros((num_agents, 0), dtype=torch.float32, device=device)
 
-    def get_valid_neighbors(
-        self,
-        position: torch.Tensor,
-    ) -> list[torch.Tensor]:
-        """Return empty list (no spatial neighbors in aspatial universe)."""
-        return []
-
     def is_on_position(
         self,
         agent_positions: torch.Tensor,
@@ -112,10 +112,6 @@ class AspatialSubstrate(SpatialSubstrate):
         """Return None (aspatial has no positions)."""
         return None
 
-    def supports_enumerable_positions(self) -> bool:
-        """Aspatial substrates have no positions."""
-        return False
-
     def get_default_actions(self) -> list[ActionConfig]:
         """Return Aspatial's one default action (no movement).
 
@@ -128,7 +124,6 @@ class AspatialSubstrate(SpatialSubstrate):
                 name="INTERACT",
                 type="interaction",
                 delta=None,
-                teleport_to=None,
                 costs={},
                 effects={},
                 description="Interact with affordance (aspatial, no position required)",

@@ -1,382 +1,389 @@
-"""Replay buffer for off-policy learning with DAC-composed rewards.
+"""Uniform replay with owned successor legality.
 
-CRIT-07: Updated to use RewardTensor DTO for explicit composition semantics.
-Stores pre-composed total rewards from DAC, eliminating the misleading
-'extrinsic/intrinsic' split pattern.
+The original push/sample pair explicitly serves unconstrained public callers.
+Constrained producers use push_recorded with actual successor action sets.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from dataclasses import dataclass, fields
+from types import MappingProxyType
+from typing import Any
 
+import numpy as np
 import torch
 
-if TYPE_CHECKING:
-    from townlet.training.state import RewardTensor
+from townlet.exploration.rng_custody import RNGOperation, process_rng_domain
+from townlet.training.replay_contract import (
+    FlatReplayRequest,
+    HistoricalLegalityUnavailable,
+    ModeSamplingReceipt,
+    PreparedReplay,
+    ReplayBatch,
+    ReplayCustody,
+    ReplayPrefix,
+    ReplayReadiness,
+    ReplayRequest,
+    StagedReplayData,
+    clone_transport,
+    replay_device_prepare,
+    replay_device_sample,
+    replay_local,
+    replay_mutation,
+    replay_read,
+    replay_row_selector,
+    validate_successor_masks,
+)
 
-
-REPLAY_BUFFER_FORMAT_VERSION = 4
+REPLAY_BUFFER_FORMAT_VERSION = 8
 REPLAY_BUFFER_KIND = "standard"
-REPLAY_BUFFER_STATE_KEYS = frozenset(
-    {
-        "replay_kind",
-        "format_version",
-        "capacity",
-        "size",
-        "position",
-        "observations",
-        "actions",
-        "rewards",
-        "rewards_extrinsic",
-        "rewards_intrinsic",
-        "rewards_shaping",
-        "next_observations",
-        "dones",
-    }
-)
-_REPLAY_TENSOR_FIELDS = (
-    "observations",
-    "actions",
-    "rewards",
-    "rewards_extrinsic",
-    "rewards_intrinsic",
-    "rewards_shaping",
-    "next_observations",
-    "dones",
-)
+_ROW_FIELDS = ("observations", "actions", "rewards", "next_observations", "dones")
+_STORAGE_FIELDS = (*_ROW_FIELDS, "next_action_masks", "legality_recorded")
+REPLAY_BUFFER_STATE_KEYS = frozenset({"replay_kind", "format_version", "capacity", "size", "position", *_ROW_FIELDS}) | {
+    "action_dim",
+    "legality_mode",
+    "next_action_masks",
+    "legality_recorded",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class UniformReplayBatch(ReplayBatch):
+    """A batch of flat delivered transitions."""
+
+    def __post_init__(self) -> None:
+        ReplayBatch.__post_init__(self)
+        if self.observations.ndim != 2:
+            raise ValueError("uniform batches contain flat transition rows")
 
 
 @dataclass(frozen=True)
-class _ReplayRestoreCandidate:
+class _ReplayRows:
+    observations: torch.Tensor | None
+    actions: torch.Tensor | None
+    rewards: torch.Tensor | None
+    next_observations: torch.Tensor | None
+    dones: torch.Tensor | None
+    next_action_masks: torch.Tensor | None
+    legality_recorded: torch.Tensor | None
+
+
+@dataclass(frozen=True)
+class _ReplayRestoreCandidate(_ReplayRows):
     size: int
     position: int
     has_wrapped: bool
-    observations: torch.Tensor | None
-    actions: torch.Tensor | None
-    rewards: torch.Tensor | None
-    rewards_extrinsic: torch.Tensor | None
-    rewards_intrinsic: torch.Tensor | None
-    rewards_shaping: torch.Tensor | None
-    next_observations: torch.Tensor | None
-    dones: torch.Tensor | None
+    action_dim: int | None
+    legality_mode: str
 
 
 @dataclass(frozen=True)
-class _ValidatedReplayState:
+class _ValidatedReplayState(_ReplayRows):
     size: int
     position: int
     obs_dim: int | None
-    observations: torch.Tensor | None
-    actions: torch.Tensor | None
-    rewards: torch.Tensor | None
-    rewards_extrinsic: torch.Tensor | None
-    rewards_intrinsic: torch.Tensor | None
-    rewards_shaping: torch.Tensor | None
-    next_observations: torch.Tensor | None
-    dones: torch.Tensor | None
+    action_dim: int | None
+    legality_mode: str
 
 
-class ReplayBuffer:
-    """Circular buffer storing transitions with DAC-composed rewards.
+class ReplayBuffer(ReplayCustody):
+    """FIFO uniform storage."""
 
-    CRIT-07: Stores total rewards from RewardTensor, not separate components.
+    _flat_wire_version = REPLAY_BUFFER_FORMAT_VERSION
 
-    Stores: (obs, action, reward_total, next_obs, done)
-    Samples: Random mini-batches with pre-composed rewards
-    """
+    def _init_custody(self, device: torch.device) -> None:
+        self._init_device_custody(device)
+
+    _local_cuda_contracts = MappingProxyType(
+        {
+            "push": "REPLAY_BUFFER_PUSH_CUDA",
+            "push_recorded": "REPLAY_BUFFER_PUSH_RECORDED_CUDA",
+            "readiness": "REPLAY_BUFFER_READINESS_CUDA",
+            "serialize": "REPLAY_BUFFER_SERIALIZE_CUDA",
+            "validate_serialized": "REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA",
+            "load_from_serialized": "REPLAY_BUFFER_LOAD_VALIDATION_CUDA",
+        }
+    )
+
+    def _replay_children(self, value: object) -> tuple[object, ...]:
+        if isinstance(value, (_ValidatedReplayState, _ReplayRestoreCandidate)):
+            return tuple(getattr(value, field.name) for field in fields(value))
+        return super()._replay_children(value)
+
+    def _replay_inventory(
+        self, route: str, args: tuple[Any, ...], kwargs: Mapping[str, Any]
+    ) -> tuple[torch.device | None, tuple[object, ...]]:
+        if route == "load_prepared":
+            return self._flat_install_inventory(self._replay_argument(args, kwargs, 0, "candidate"))
+        retained = tuple(getattr(self, name) for name in _STORAGE_FIELDS)
+        if route in ("push", "push_recorded"):
+            return self._push_inventory(route, args, kwargs, retained, size=self.size)
+        if route == "readiness":
+            return None, (self.legality_recorded,)
+        if route == "serialize":
+            return None, (retained if self.size else ())
+        if route in ("validate_serialized", "prepare_serialized", "load_from_serialized", "stage_native_restore"):
+            return self._transport_inventory(
+                self._replay_argument(args, kwargs, 0, "state"),
+                "prepare_serialized" if route == "stage_native_restore" else route,
+                kwargs.get("expected_obs_dim"),
+                count_field="size",
+            )
+        if route == "materialize_validated":
+            state = self._replay_argument(args, kwargs, 0, "state")
+            if not isinstance(state, _ValidatedReplayState):
+                return None, ()
+            values = (state, *retained)
+            if type(state.size) is int and state.size > 0:
+                return self.device, values
+            return None, values
+        if route in ("sample", "sample_batch"):
+            return self._sample_inventory(route, args, kwargs, retained, size=self.size, mode=None, with_replacement=False, strict=True)
+        return None, retained
 
     def __init__(self, capacity: int, device: torch.device):
-        """Initialize replay buffer.
-
-        Args:
-            capacity: Maximum number of transitions to store
-            device: Device for tensor storage (CPU or CUDA)
-        """
         self.capacity = capacity
         self.device = device
-        self.position = 0
-        self.size = 0
-        self.has_wrapped = False  # HIGH-04: Track if buffer has wrapped for serialization
-
-        # Storage tensors (initialized on first push)
+        self.position = self.size = 0
+        self.has_wrapped = False
+        self.action_dim: int | None = None
+        self.legality_mode = "unconstrained"
         self.observations: torch.Tensor | None = None
         self.actions: torch.Tensor | None = None
-        self.rewards: torch.Tensor | None = None  # Total reward
-        self.rewards_extrinsic: torch.Tensor | None = None  # DAC extrinsic component
-        self.rewards_intrinsic: torch.Tensor | None = None  # DAC intrinsic component (after modifiers)
-        self.rewards_shaping: torch.Tensor | None = None  # DAC shaping component
+        self.rewards: torch.Tensor | None = None
         self.next_observations: torch.Tensor | None = None
         self.dones: torch.Tensor | None = None
+        self.next_action_masks: torch.Tensor | None = None
+        self.legality_recorded: torch.Tensor | None = None
+        self._init_custody(device)
 
-    def push(
-        self,
-        observations: torch.Tensor,  # [batch, obs_dim]
-        actions: torch.Tensor,  # [batch]
-        rewards: RewardTensor,  # [batch] - DAC-composed rewards
-        next_observations: torch.Tensor,  # [batch, obs_dim]
-        dones: torch.Tensor,  # [batch]
-    ) -> None:
-        """Add batch of transitions to buffer.
-
-        CRIT-07: Now accepts RewardTensor instead of separate extrinsic/intrinsic.
-
-        Uses FIFO eviction when buffer is full.
-
-        Raises:
-            ValueError: If batch_size > capacity (would corrupt buffer state)
-            ValueError: If tensor shapes are inconsistent (MED-04)
-        """
-        if observations.ndim != 2:
-            raise ValueError(f"observations must be 2D [batch, obs_dim], got shape {tuple(observations.shape)}")
-        if observations.dtype is not torch.float32:
-            raise ValueError(f"observations must use dtype torch.float32, got {observations.dtype}")
-        if next_observations.ndim != 2:
-            raise ValueError(f"next_observations must be 2D [batch, obs_dim], got shape {tuple(next_observations.shape)}")
-        if next_observations.dtype is not torch.float32:
-            raise ValueError(f"next_observations must use dtype torch.float32, got {next_observations.dtype}")
-        if actions.ndim != 1 or actions.dtype is not torch.int64:
-            raise ValueError(f"actions must be 1D with dtype torch.int64, got shape {tuple(actions.shape)} and dtype {actions.dtype}")
-        if rewards.total.ndim != 1 or rewards.total.dtype is not torch.float32:
-            raise ValueError(
-                f"rewards.total must be 1D with dtype torch.float32, got shape {tuple(rewards.total.shape)} and dtype {rewards.total.dtype}"
-            )
-        if dones.ndim != 1 or dones.dtype is not torch.bool:
-            raise ValueError(f"dones must be 1D with dtype torch.bool, got shape {tuple(dones.shape)} and dtype {dones.dtype}")
-
-        batch_size = observations.shape[0]
-        obs_dim = observations.shape[1]
-
-        # CRIT-01: Prevent buffer corruption from oversized batches
-        if batch_size > self.capacity:
-            raise ValueError(
-                f"batch_size ({batch_size}) exceeds buffer capacity ({self.capacity}). "
-                f"This would corrupt the circular buffer. Either increase capacity or reduce batch_size."
-            )
-
-        # MED-04: Validate tensor shapes for consistency
-        if actions.shape[0] != batch_size:
-            raise ValueError(f"actions batch size ({actions.shape[0]}) != observations batch size ({batch_size})")
-        if rewards.total.shape[0] != batch_size:
-            raise ValueError(f"rewards batch size ({rewards.total.shape[0]}) != observations batch size ({batch_size})")
-        if next_observations.shape[0] != batch_size:
-            raise ValueError(f"next_observations batch size ({next_observations.shape[0]}) != observations batch size ({batch_size})")
-        if next_observations.shape[1] != obs_dim:
-            raise ValueError(f"next_observations obs_dim ({next_observations.shape[1]}) != observations obs_dim ({obs_dim})")
-        if dones.shape[0] != batch_size:
-            raise ValueError(f"dones batch size ({dones.shape[0]}) != observations batch size ({batch_size})")
-        if self.observations is not None and obs_dim != self.observations.shape[1]:
-            raise ValueError(f"observations obs_dim ({obs_dim}) != current buffer obs_dim ({self.observations.shape[1]})")
-        for field, tensor in (
-            ("observations", observations),
-            ("rewards.total", rewards.total),
-            ("next_observations", next_observations),
-        ):
-            if not bool(torch.isfinite(tensor).all()):
-                raise ValueError(f"{field} must contain only finite values")
-        for field, component in (
-            ("rewards.extrinsic", rewards.extrinsic),
-            ("rewards.intrinsic", rewards.intrinsic),
-            ("rewards.shaping", rewards.shaping),
-        ):
-            if component is None:
-                continue
-            if component.ndim != 1 or component.shape[0] != batch_size or component.dtype is not torch.float32:
-                raise ValueError(f"{field} must have shape ({batch_size},) and dtype torch.float32")
-            if not bool(torch.isfinite(component).all()):
-                raise ValueError(f"{field} must contain only finite values")
-
-        # Initialize storage on first push
-        if self.observations is None:
-            self.observations = torch.zeros(self.capacity, obs_dim, device=self.device)
-            self.actions = torch.zeros(self.capacity, dtype=torch.long, device=self.device)
-            self.rewards = torch.zeros(self.capacity, device=self.device)
-            self.rewards_extrinsic = torch.zeros(self.capacity, device=self.device)
-            self.rewards_intrinsic = torch.zeros(self.capacity, device=self.device)
-            self.rewards_shaping = torch.zeros(self.capacity, device=self.device)
-            self.next_observations = torch.zeros(self.capacity, obs_dim, device=self.device)
-            self.dones = torch.zeros(self.capacity, dtype=torch.bool, device=self.device)
-
-        # Mypy: guard attributes after allocation
-        assert self.observations is not None
-        assert self.actions is not None
-        assert self.rewards is not None
-        assert self.rewards_extrinsic is not None
-        assert self.rewards_intrinsic is not None
-        assert self.rewards_shaping is not None
-        assert self.next_observations is not None
-        assert self.dones is not None
-
-        # Move tensors to device
-        observations = observations.to(self.device)
-        actions = actions.to(self.device)
-        reward_totals = rewards.total.to(self.device)  # CRIT-07: Use total from RewardTensor
-        next_observations = next_observations.to(self.device)
-        dones = dones.to(self.device)
-
-        # MED-01: Vectorized circular buffer push using tensor slicing
-        # Compute indices for batch insertion (handles wrap-around correctly)
-        start_pos = self.position
-        end_pos = start_pos + batch_size
-
-        if end_pos <= self.capacity:
-            # Simple case: batch fits without wrapping
-            indices = slice(start_pos, end_pos)
-            self.observations[indices] = observations
-            self.actions[indices] = actions
-            self.rewards[indices] = reward_totals
-            self.next_observations[indices] = next_observations
-            self.dones[indices] = dones
-
-            # Store components if available
-            if rewards.extrinsic is not None:
-                self.rewards_extrinsic[indices] = rewards.extrinsic.to(self.device)
-            if rewards.intrinsic is not None:
-                self.rewards_intrinsic[indices] = rewards.intrinsic.to(self.device)
-            if rewards.shaping is not None:
-                self.rewards_shaping[indices] = rewards.shaping.to(self.device)
-        else:
-            # Wrap-around case: split batch into two chunks
-            first_chunk_size = self.capacity - start_pos
-            second_chunk_size = batch_size - first_chunk_size
-
-            # First chunk: from start_pos to capacity
-            self.observations[start_pos : self.capacity] = observations[:first_chunk_size]
-            self.actions[start_pos : self.capacity] = actions[:first_chunk_size]
-            self.rewards[start_pos : self.capacity] = reward_totals[:first_chunk_size]
-            self.next_observations[start_pos : self.capacity] = next_observations[:first_chunk_size]
-            self.dones[start_pos : self.capacity] = dones[:first_chunk_size]
-
-            # Second chunk: from 0 to wrap point
-            self.observations[:second_chunk_size] = observations[first_chunk_size:]
-            self.actions[:second_chunk_size] = actions[first_chunk_size:]
-            self.rewards[:second_chunk_size] = reward_totals[first_chunk_size:]
-            self.next_observations[:second_chunk_size] = next_observations[first_chunk_size:]
-            self.dones[:second_chunk_size] = dones[first_chunk_size:]
-
-            # Store components if available (both chunks)
-            if rewards.extrinsic is not None:
-                extrinsic = rewards.extrinsic.to(self.device)
-                self.rewards_extrinsic[start_pos : self.capacity] = extrinsic[:first_chunk_size]
-                self.rewards_extrinsic[:second_chunk_size] = extrinsic[first_chunk_size:]
-            if rewards.intrinsic is not None:
-                intrinsic = rewards.intrinsic.to(self.device)
-                self.rewards_intrinsic[start_pos : self.capacity] = intrinsic[:first_chunk_size]
-                self.rewards_intrinsic[:second_chunk_size] = intrinsic[first_chunk_size:]
-            if rewards.shaping is not None:
-                shaping = rewards.shaping.to(self.device)
-                self.rewards_shaping[start_pos : self.capacity] = shaping[:first_chunk_size]
-                self.rewards_shaping[:second_chunk_size] = shaping[first_chunk_size:]
-
-        # Update position and size (HIGH-04: Use modulo to prevent unbounded growth)
-        self.position = (self.position + batch_size) % self.capacity
-        old_size = self.size
-        self.size = min(self.size + batch_size, self.capacity)
-
-        # Track if we've wrapped around for serialization (CRIT-02)
-        if old_size < self.capacity and self.size == self.capacity:
-            self.has_wrapped = True
-
-    def sample(self, batch_size: int) -> dict[str, torch.Tensor]:
-        """Sample random mini-batch with pre-composed rewards.
-
-        CRIT-07: Rewards are already composed by DAC before storage.
-        MED-13: Removed dead intrinsic_weight parameter (always 1.0 post-DAC).
-
-        Args:
-            batch_size: Number of transitions to sample
-
-        Returns:
-            Dictionary with keys: observations, actions, rewards, next_observations, dones, mask
-            'rewards' contains DAC-composed totals
-            'mask' = bool tensor [batch_size] (all True for feed-forward training)
-        """
-        if self.size < batch_size:
-            raise ValueError(f"Buffer size ({self.size}) < batch_size ({batch_size})")
-
-        # MED-15: Sample without replacement for better training diversity
-        # Use torch.randperm and select first batch_size indices (more efficient than randint with duplicates)
-        indices = torch.randperm(self.size, device=self.device)[:batch_size]
-
-        assert self.observations is not None
-        assert self.actions is not None
-        assert self.rewards is not None
-        assert self.next_observations is not None
-        assert self.dones is not None
-
-        # CRIT-07: Return pre-composed rewards directly (no intrinsic_weight multiplication)
-        # MED-16: mask is all True for feedforward buffer (no temporal context).
-        # Post-terminal masking only applies to sequential buffers (LSTM training).
-        return {
-            "observations": self.observations[indices],
-            "actions": self.actions[indices],
-            "rewards": self.rewards[indices],
-            "next_observations": self.next_observations[indices],
-            "dones": self.dones[indices],
-            "mask": torch.ones(batch_size, dtype=torch.bool, device=self.device),
-        }
-
-    def __len__(self) -> int:
-        """Return current buffer size."""
+    @property
+    @replay_read
+    def retained_transitions(self) -> int:
         return self.size
 
-    def clear(self) -> None:
-        """Reset buffer to empty state and deallocate storage.
+    def _validate_push(
+        self,
+        observations: torch.Tensor,
+        actions: torch.Tensor,
+        rewards: torch.Tensor,
+        next_observations: torch.Tensor,
+        dones: torch.Tensor,
+        *,
+        prefix: ReplayPrefix,
+    ) -> int:
+        if observations.ndim != 2 or observations.dtype != torch.float32 or observations.shape[1] < 1:
+            raise ValueError("observations must be float32 [batch, obs_dim] with positive observation width")
+        batch_size, obs_dim = observations.shape
+        if batch_size > self.capacity:
+            raise ValueError(f"batch_size ({batch_size}) exceeds buffer capacity ({self.capacity})")
+        if next_observations.shape != observations.shape or next_observations.dtype != torch.float32:
+            raise ValueError("next_observations must match observations shape and float32 dtype")
+        for name, value, dtype in (
+            ("actions", actions, torch.int64),
+            ("rewards", rewards, torch.float32),
+            ("dones", dones, torch.bool),
+        ):
+            if not isinstance(value, torch.Tensor) or value.shape != (batch_size,) or value.dtype != dtype:
+                raise ValueError(f"{name} must have shape ({batch_size},) and dtype {dtype}")
+        prefix.require(lambda: not bool((actions < 0).any()), "actions must be nonnegative", (actions,))
+        if self.observations is not None and obs_dim != self.observations.shape[1]:
+            raise ValueError(f"observations obs_dim ({obs_dim}) != current buffer obs_dim ({self.observations.shape[1]})")
+        for name, tensor_value in (
+            ("observations", observations),
+            ("next_observations", next_observations),
+            ("rewards", rewards),
+        ):
+            prefix.require(lambda: bool(torch.isfinite(tensor_value).all()), f"{name} must contain only finite values", (tensor_value,))
+        return batch_size
 
-        Resets size and position to 0 and sets all storage tensors to None,
-        allowing garbage collection to reclaim memory. Buffer can be reused
-        after clearing.
+    @replay_local(mutation=True, ordinary_serialization=False)
+    def push(
+        self,
+        observations: torch.Tensor,
+        actions: torch.Tensor,
+        rewards: torch.Tensor,
+        next_observations: torch.Tensor,
+        dones: torch.Tensor,
+    ) -> None:
+        """Preserve the unconstrained public adapter without claiming capture.
+
+        After an action vocabulary has been supplied, this adapter explicitly
+        declares every action in it legal. Constrained callers use push_recorded.
         """
-        self.size = 0
-        self.position = 0
-        self.has_wrapped = False  # HIGH-04: Reset wrap flag
-        self.observations = None
-        self.actions = None
-        self.rewards = None
-        self.rewards_extrinsic = None
-        self.rewards_intrinsic = None
-        self.rewards_shaping = None
-        self.next_observations = None
-        self.dones = None
+        masks = None
+        if self.action_dim is not None:
+            masks = torch.ones((*dones.shape, self.action_dim), dtype=torch.bool, device=dones.device)
+        self._push(observations, actions, rewards, next_observations, dones, masks)
 
-    def stats(self) -> dict[str, Any]:
-        """Return buffer statistics for introspection.
+    @replay_local(mutation=True, ordinary_serialization=False)
+    def push_recorded(
+        self,
+        observations: torch.Tensor,
+        actions: torch.Tensor,
+        rewards: torch.Tensor,
+        next_observations: torch.Tensor,
+        dones: torch.Tensor,
+        next_action_masks: torch.Tensor,
+    ) -> None:
+        """Store delivered rewards and actual successor action sets."""
+        if not isinstance(next_action_masks, torch.Tensor) or next_action_masks.ndim != 2:
+            raise ValueError("next_action_masks must be a bool tensor of shape [batch, action_dim]")
+        validate_successor_masks(next_action_masks, dones, action_dim=next_action_masks.shape[1])
+        self._push(observations, actions, rewards, next_observations, dones, next_action_masks)
 
-        Returns:
-            Dictionary with keys:
-                - size: Current number of transitions stored
-                - capacity: Maximum buffer capacity
-                - occupancy_ratio: size / capacity (0.0 to 1.0)
-                - memory_bytes: Approximate memory usage in bytes
-                - device: Device string (e.g., 'cpu', 'cuda:0')
-        """
-        # Calculate memory usage
-        memory_bytes = 0
-        if self.observations is not None:
-            # All tensors are preallocated to capacity
-            assert self.actions is not None
-            assert self.rewards is not None
-            assert self.rewards_extrinsic is not None
-            assert self.rewards_intrinsic is not None
-            assert self.rewards_shaping is not None
-            assert self.next_observations is not None
-            assert self.dones is not None
+    def _push(
+        self,
+        observations: torch.Tensor,
+        actions: torch.Tensor,
+        rewards: torch.Tensor,
+        next_observations: torch.Tensor,
+        dones: torch.Tensor,
+        masks: torch.Tensor | None,
+    ) -> None:
+        prefix = ReplayPrefix(planning=False)
+        batch_size = self._validate_push(observations, actions, rewards, next_observations, dones, prefix=prefix)
+        width = None
+        if masks is not None:
+            prefix.masks(masks, dones, action_dim=masks.shape[1])
+            width = masks.shape[1]
+        action_dim = self._push_action_dim(actions, width, size=self.size, prefix=prefix)
+        if batch_size == 0:
+            return
+        values = {
+            "observations": observations,
+            "actions": actions,
+            "rewards": rewards,
+            "next_observations": next_observations,
+            "dones": dones,
+        }
+        values["legality_recorded"] = torch.full((batch_size,), masks is not None, dtype=torch.bool, device=dones.device)
+        moved = {name: value.detach().to(self._effective_replay_device).clone() for name, value in values.items()}
+        if masks is not None:
+            moved["next_action_masks"] = masks.detach().to(self._effective_replay_device).clone()
+        storage = {name: getattr(self, name) for name in _STORAGE_FIELDS}
+        for name, value in moved.items():
+            if storage[name] is None:
+                storage[name] = torch.zeros((self.capacity, *value.shape[1:]), dtype=value.dtype, device=self._effective_replay_device)
+        if action_dim is not None and self.action_dim is None and self.size:
+            # Earlier live calls explicitly used the unconstrained adapter.
+            storage["next_action_masks"][: self.size].fill_(True)
+            storage["legality_recorded"][: self.size].fill_(True)
+        indices = (torch.arange(batch_size, device=self._effective_replay_device) + self.position) % self.capacity
+        for name, value in moved.items():
+            storage[name][indices] = value
+        for name, value in storage.items():
+            setattr(self, name, value)
+        self.action_dim = action_dim
+        if action_dim is not None:
+            self.legality_mode = "recorded"
+        else:
+            self.legality_mode = "unconstrained"
+        self.position = (self.position + batch_size) % self.capacity
+        self.size = min(self.size + batch_size, self.capacity)
+        self.has_wrapped = self.size == self.capacity
 
-            memory_bytes = (
-                self.observations.element_size() * self.observations.numel()
-                + self.actions.element_size() * self.actions.numel()
-                + self.rewards.element_size() * self.rewards.numel()
-                + self.rewards_extrinsic.element_size() * self.rewards_extrinsic.numel()
-                + self.rewards_intrinsic.element_size() * self.rewards_intrinsic.numel()
-                + self.rewards_shaping.element_size() * self.rewards_shaping.numel()
-                + self.next_observations.element_size() * self.next_observations.numel()
-                + self.dones.element_size() * self.dones.numel()
+    def _indices(self, batch_size: int) -> torch.Tensor:
+        self._require_int(batch_size, "batch_size", minimum=0, maximum=2**63 - 1)
+        if self.size < batch_size:
+            raise ValueError(f"Buffer size ({self.size}) < batch_size ({batch_size})")
+        if self.observations is None:
+            raise ValueError("Cannot sample an unallocated empty replay buffer")
+        return torch.randperm(self.size, device=self._effective_replay_device)[:batch_size]
+
+    @replay_device_sample
+    def sample(self, batch_size: int, *, lineage: RNGOperation | None) -> dict[str, torch.Tensor]:
+        """Preserve the public without-replacement transition dictionary adapter."""
+        indices = self._indices(batch_size)
+        select_rows = replay_row_selector(indices, transport=False)
+        result = {
+            name: select_rows(getattr(self, name)).clone() for name in ("observations", "actions", "rewards", "next_observations", "dones")
+        }
+        result["mask"] = torch.ones(batch_size, dtype=torch.bool, device=self._effective_replay_device)
+        if self.next_action_masks is not None:
+            assert self.legality_recorded is not None
+            result["next_action_masks"] = select_rows(self.next_action_masks).clone()
+            result["legality_recorded"] = select_rows(self.legality_recorded).clone()
+        return result
+
+    @staticmethod
+    def _check_request(request: ReplayRequest) -> None:
+        if type(request) is not FlatReplayRequest or not request.matches(sampling_mode=None):
+            raise ValueError("uniform replay supports flat transitions sampled uniformly without replacement")
+
+    @replay_local(mutation=False, ordinary_serialization=False)
+    def readiness(self, request: ReplayRequest) -> ReplayReadiness:
+        return self._readiness(request)
+
+    def _readiness(self, request: ReplayRequest) -> ReplayReadiness:
+        self._check_request(request)
+        qualified = self.action_dim is not None and self.legality_recorded is not None and bool(self.legality_recorded[: self.size].all())
+        if qualified:
+            sampleable = self.size
+        else:
+            sampleable = 0
+        if self.size < request.min_transitions:
+            return ReplayReadiness(False, self.size, sampleable, "warmup")
+        if sampleable < request.batch_size:
+            return ReplayReadiness(False, self.size, sampleable, "batch_unavailable")
+        return ReplayReadiness(True, self.size, sampleable, "ready")
+
+    @replay_device_sample
+    def sample_batch(self, request: ReplayRequest, *, lineage: RNGOperation | None) -> UniformReplayBatch:
+        ready = self._readiness(request)
+        if not ready.ready:
+            raise ValueError(
+                f"uniform replay unavailable: {ready.reason}; retained={ready.retained_transitions}, sampleable={ready.sampleable_units}"
             )
+        indices = self._indices(request.batch_size)
+        select_rows = replay_row_selector(indices, transport=True)
+        weights = np.ones(request.batch_size, dtype=np.float64)
+        receipt = ModeSamplingReceipt(
+            indices.detach().cpu().numpy().astype(np.int64, copy=True),
+            weights,
+            self.size,
+            1.0 / (self.size - np.arange(request.batch_size, dtype=np.float64)),
+            "transition",
+            "unit_weights",
+            mode="uniform_without_replacement",
+        )
+        assert self.observations is not None and self.actions is not None and self.rewards is not None
+        assert self.next_observations is not None and self.dones is not None
+        assert self.next_action_masks is not None and self.legality_recorded is not None
+        return UniformReplayBatch(
+            observations=select_rows(self.observations),
+            actions=select_rows(self.actions),
+            rewards=select_rows(self.rewards),
+            next_observations=select_rows(self.next_observations),
+            dones=select_rows(self.dones),
+            next_action_masks=select_rows(self.next_action_masks),
+            legality_recorded=select_rows(self.legality_recorded),
+            loss_mask=torch.ones(request.batch_size, dtype=torch.bool, device=self._effective_replay_device),
+            lengths=torch.ones(request.batch_size, dtype=torch.int64, device=self._effective_replay_device),
+            unit_ids=indices,
+            weights=torch.from_numpy(weights.copy()).to(self._effective_replay_device),
+            sampling=receipt,
+        )
 
-        # Calculate occupancy ratio
+    @replay_read
+    def __len__(self) -> int:
+        return self.size
+
+    @replay_mutation
+    def clear(self) -> None:
+        """Deallocate active replay."""
+        self.size = self.position = 0
+        self.has_wrapped = False
+        self.action_dim = None
+        self.legality_mode = "unconstrained"
+        for name in _STORAGE_FIELDS:
+            setattr(self, name, None)
+
+    @replay_read
+    def stats(self) -> dict[str, Any]:
+        memory_bytes = sum(value.numel() * value.element_size() for name in _STORAGE_FIELDS if (value := getattr(self, name)) is not None)
         occupancy_ratio = self.size / self.capacity if self.capacity > 0 else 0.0
-
         return {
             "size": self.size,
             "capacity": self.capacity,
@@ -385,267 +392,275 @@ class ReplayBuffer:
             "device": str(self.device),
         }
 
+    @replay_local(mutation=False, ordinary_serialization=True)
     def serialize(self) -> dict[str, Any]:
-        """Serialize the exact current standard replay artifact."""
-        if self.observations is None:
-            return {
-                "replay_kind": REPLAY_BUFFER_KIND,
-                "format_version": REPLAY_BUFFER_FORMAT_VERSION,
-                "capacity": self.capacity,
-                "size": 0,
-                "position": 0,
-                "observations": None,
-                "actions": None,
-                "rewards": None,
-                "rewards_extrinsic": None,
-                "rewards_intrinsic": None,
-                "rewards_shaping": None,
-                "next_observations": None,
-                "dones": None,
-            }
-
-        assert self.observations is not None
-        assert self.actions is not None
-        assert self.rewards is not None
-        assert self.rewards_extrinsic is not None
-        assert self.rewards_intrinsic is not None
-        assert self.rewards_shaping is not None
-        assert self.next_observations is not None
-        assert self.dones is not None
-
-        # CRIT-02: Handle wrap-around correctly to preserve temporal order
-        # When buffer has wrapped, data is not contiguous from index 0.
-        # Oldest data is at index (position % capacity), newest at ((position-1) % capacity).
-        # HIGH-04: Use has_wrapped flag instead of position > capacity check
-        if self.has_wrapped:
-            # Buffer has wrapped - reorder to temporal sequence (oldest first)
-            wrap_point = self.position  # Position already points to oldest after modulo
-            observations = torch.cat([self.observations[wrap_point:], self.observations[:wrap_point]], dim=0).cpu().clone()
-            actions = torch.cat([self.actions[wrap_point:], self.actions[:wrap_point]], dim=0).cpu().clone()
-            rewards = torch.cat([self.rewards[wrap_point:], self.rewards[:wrap_point]], dim=0).cpu().clone()
-            rewards_extrinsic = torch.cat([self.rewards_extrinsic[wrap_point:], self.rewards_extrinsic[:wrap_point]], dim=0).cpu().clone()
-            rewards_intrinsic = torch.cat([self.rewards_intrinsic[wrap_point:], self.rewards_intrinsic[:wrap_point]], dim=0).cpu().clone()
-            rewards_shaping = torch.cat([self.rewards_shaping[wrap_point:], self.rewards_shaping[:wrap_point]], dim=0).cpu().clone()
-            next_observations = torch.cat([self.next_observations[wrap_point:], self.next_observations[:wrap_point]], dim=0).cpu().clone()
-            dones = torch.cat([self.dones[wrap_point:], self.dones[:wrap_point]], dim=0).cpu().clone()
-        else:
-            # Buffer hasn't wrapped - data is already in temporal order
-            observations = self.observations[: self.size].cpu().clone()
-            actions = self.actions[: self.size].cpu().clone()
-            rewards = self.rewards[: self.size].cpu().clone()
-            rewards_extrinsic = self.rewards_extrinsic[: self.size].cpu().clone()
-            rewards_intrinsic = self.rewards_intrinsic[: self.size].cpu().clone()
-            rewards_shaping = self.rewards_shaping[: self.size].cpu().clone()
-            next_observations = self.next_observations[: self.size].cpu().clone()
-            dones = self.dones[: self.size].cpu().clone()
-
-        return {
+        """Own active rows in physical order so RNG draws keep selecting the same rows."""
+        state: dict[str, Any] = {
             "replay_kind": REPLAY_BUFFER_KIND,
             "format_version": REPLAY_BUFFER_FORMAT_VERSION,
             "capacity": self.capacity,
             "size": self.size,
-            "position": self.size % self.capacity,
-            "observations": observations,
-            "actions": actions,
-            "rewards": rewards,
-            "rewards_extrinsic": rewards_extrinsic,
-            "rewards_intrinsic": rewards_intrinsic,
-            "rewards_shaping": rewards_shaping,
-            "next_observations": next_observations,
-            "dones": dones,
+            "position": self.position,
+            "action_dim": self.action_dim,
+            "legality_mode": self.legality_mode,
         }
+        for name in _STORAGE_FIELDS:
+            value = getattr(self, name)
+            if value is None or self.size == 0:
+                state[name] = None
+            else:
+                state[name] = value[: self.size].detach().cpu().clone()
+        return state
 
     @staticmethod
     def _require_tensor(
-        state: Mapping[str, Any],
-        field: str,
-        *,
-        dtype: torch.dtype,
-        shape: tuple[int, ...],
+        state: Mapping[str, Any], field: str, *, dtype: torch.dtype, shape: tuple[int, ...], prefix: ReplayPrefix
     ) -> torch.Tensor:
         value = state[field]
-        if not isinstance(value, torch.Tensor):
-            raise ValueError(f"Replay checkpoint {field} must be a tensor; got {type(value).__name__}. Regenerate the checkpoint.")
-        if value.dtype is not dtype:
-            raise ValueError(f"Replay checkpoint {field} dtype is {value.dtype}; expected {dtype}. Regenerate the checkpoint.")
-        if tuple(value.shape) != shape:
-            raise ValueError(f"Replay checkpoint {field} shape is {tuple(value.shape)}; expected {shape}. Regenerate the checkpoint.")
-        if dtype.is_floating_point and not bool(torch.isfinite(value).all()):
-            raise ValueError(f"Replay checkpoint {field} must contain only finite values. Regenerate the checkpoint.")
-        return value
+        if not isinstance(value, torch.Tensor) or value.dtype != dtype or tuple(value.shape) != shape:
+            raise ValueError(f"Replay checkpoint {field} must be a tensor of shape {shape} and dtype {dtype}")
+        if dtype.is_floating_point:
+            prefix.require(
+                lambda: bool(torch.isfinite(value).all()), f"Replay checkpoint {field} must contain only finite values", (value,)
+            )
+        return prefix.tensor(value)
 
     @staticmethod
     def _require_int(value: object, field: str, *, minimum: int, maximum: int) -> int:
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise ValueError(f"Replay checkpoint {field} must be an integer; got {value!r}. Regenerate the checkpoint.")
-        if not minimum <= value <= maximum:
-            raise ValueError(f"Replay checkpoint {field}={value} is outside [{minimum}, {maximum}]. Regenerate the checkpoint.")
+        if type(value) is not int or not minimum <= value <= maximum:
+            raise ValueError(f"Replay checkpoint {field} must be an integer in [{minimum}, {maximum}]; got {value!r}")
         return value
 
-    def _validate_serialized(
-        self,
-        state: Mapping[str, Any],
-        *,
-        expected_obs_dim: int | None,
+    def _serialized_validation(
+        self, state: Mapping[str, Any], *, expected_obs_dim: int | None, prefix: ReplayPrefix
     ) -> _ValidatedReplayState:
         if not isinstance(state, Mapping):
-            raise ValueError(f"Replay buffer checkpoint payload must be a mapping; got {type(state).__name__}.")
-        format_version = state.get("format_version")
-        if type(format_version) is not int or format_version != REPLAY_BUFFER_FORMAT_VERSION:
+            raise ValueError("Replay buffer checkpoint payload must be a mapping")
+        version = state.get("format_version")
+        if type(version) is not int or version != REPLAY_BUFFER_FORMAT_VERSION:
+            prefix.scalar(version, lambda value: None)
+            raise ValueError(f"Cannot load replay buffer checkpoint with format_version {version!r}")
+        expected_keys = REPLAY_BUFFER_STATE_KEYS
+        prefix.keys(state, expected_keys)
+        if set(state) != expected_keys:
             raise ValueError(
-                f"Cannot load replay buffer checkpoint with format_version {format_version!r}; "
-                f"the exact current format_version is {REPLAY_BUFFER_FORMAT_VERSION}. Regenerate the checkpoint."
+                f"Replay checkpoint key set mismatch: missing={sorted(expected_keys - set(state))}, "
+                f"unknown={sorted(set(state) - expected_keys)}"
             )
-
-        replay_kind = state.get("replay_kind")
-        if replay_kind != REPLAY_BUFFER_KIND:
-            raise ValueError(
-                f"Replay checkpoint replay_kind is {replay_kind!r}; expected {REPLAY_BUFFER_KIND!r}. Regenerate the checkpoint."
-            )
-
-        state_keys = set(state)
-        if state_keys != REPLAY_BUFFER_STATE_KEYS:
-            missing = sorted(REPLAY_BUFFER_STATE_KEYS - state_keys)
-            unknown = sorted(state_keys - REPLAY_BUFFER_STATE_KEYS)
-            raise ValueError(f"Replay checkpoint key set mismatch: missing={missing}, unknown={unknown}. Regenerate the checkpoint.")
-
-        capacity = self._require_int(state["capacity"], "capacity", minimum=1, maximum=2**63 - 1)
+        kind = state["replay_kind"]
+        prefix.opaque(kind)
+        if kind != REPLAY_BUFFER_KIND:
+            raise ValueError("Replay checkpoint replay_kind must be standard")
+        capacity = prefix.scalar(state["capacity"], lambda value: self._require_int(value, "capacity", minimum=1, maximum=2**63 - 1))
         if capacity != self.capacity:
-            raise ValueError(
-                f"Replay checkpoint capacity is {capacity}; current capacity is {self.capacity}. "
-                "Regenerate the checkpoint for this configuration."
-            )
-        size = self._require_int(state["size"], "size", minimum=0, maximum=self.capacity)
-        position = self._require_int(state["position"], "position", minimum=0, maximum=self.capacity - 1)
-        expected_position = size % self.capacity
-        if position != expected_position:
-            raise ValueError(
-                f"Replay checkpoint position is {position}; expected {expected_position} for size {size}. Regenerate the checkpoint."
-            )
-
+            raise ValueError(f"Replay checkpoint capacity is {capacity}; current capacity is {self.capacity}")
+        size = prefix.scalar(state["size"], lambda value: self._require_int(value, "size", minimum=0, maximum=capacity))
+        position = prefix.scalar(state["position"], lambda value: self._require_int(value, "position", minimum=0, maximum=capacity - 1))
+        if size < capacity and position != size:
+            raise ValueError(f"Replay checkpoint position is {position}; expected {size} for a partially filled buffer")
+        tensors: dict[str, Any] = dict.fromkeys(_STORAGE_FIELDS)
+        mode = state["legality_mode"]
+        if type(mode) is not str or mode not in ("recorded", "unconstrained"):
+            raise ValueError("Replay checkpoint legality_mode is unsupported")
+        action_dim = state["action_dim"]
+        if mode == "recorded":
+            prefix.scalar(action_dim, lambda value: self._require_int(value, "action_dim", minimum=1, maximum=2**63 - 1))
+            if self.action_dim is not None and self.action_dim != action_dim:
+                raise ValueError("Replay checkpoint action_dim differs from current buffer vocabulary")
+        elif action_dim is not None:
+            raise ValueError("Unconstrained replay without supplied masks cannot claim an action width")
         if size == 0:
-            non_null = [field for field in _REPLAY_TENSOR_FIELDS if state[field] is not None]
-            if non_null:
-                raise ValueError(f"Empty replay checkpoint tensor fields must be null; non-null={non_null}. Regenerate the checkpoint.")
-            return _ValidatedReplayState(0, 0, None, None, None, None, None, None, None, None, None)
-
+            if any(state[name] is not None for name in _STORAGE_FIELDS):
+                raise ValueError("Empty replay checkpoint tensor fields must be null")
+            if action_dim is not None or mode != "unconstrained":
+                raise ValueError("Unallocated empty replay cannot claim a captured action vocabulary")
+            prefix.finish()
+            return _ValidatedReplayState(
+                **tensors,
+                size=0,
+                position=0,
+                obs_dim=None,
+                action_dim=None,
+                legality_mode="unconstrained",
+            )
         observations = state["observations"]
-        if not isinstance(observations, torch.Tensor) or observations.ndim != 2:
-            raise ValueError("Replay checkpoint observations must be a 2D tensor. Regenerate the checkpoint.")
+        if not isinstance(observations, torch.Tensor) or observations.ndim != 2 or observations.shape[1] < 1:
+            raise ValueError("Replay checkpoint observations must be [rows, obs_dim] with positive width")
         obs_dim = observations.shape[1]
-        if obs_dim <= 0:
-            raise ValueError("Replay checkpoint observations obs_dim must be positive. Regenerate the checkpoint.")
+        prefix.opaque(expected_obs_dim)
         if expected_obs_dim is not None and obs_dim != expected_obs_dim:
-            raise ValueError(
-                f"Replay checkpoint obs_dim is {obs_dim}; expected current obs_dim {expected_obs_dim}. Regenerate the checkpoint."
-            )
-        if self.observations is not None and obs_dim != self.observations.shape[1]:
-            raise ValueError(
-                f"Replay checkpoint obs_dim is {obs_dim}; current buffer obs_dim is {self.observations.shape[1]}. "
-                "Regenerate the checkpoint."
-            )
-
-        observations = self._require_tensor(state, "observations", dtype=torch.float32, shape=(size, obs_dim))
-        actions = self._require_tensor(state, "actions", dtype=torch.int64, shape=(size,))
-        rewards = self._require_tensor(state, "rewards", dtype=torch.float32, shape=(size,))
-        rewards_extrinsic = self._require_tensor(state, "rewards_extrinsic", dtype=torch.float32, shape=(size,))
-        rewards_intrinsic = self._require_tensor(state, "rewards_intrinsic", dtype=torch.float32, shape=(size,))
-        rewards_shaping = self._require_tensor(state, "rewards_shaping", dtype=torch.float32, shape=(size,))
-        next_observations = self._require_tensor(state, "next_observations", dtype=torch.float32, shape=(size, obs_dim))
-        dones = self._require_tensor(state, "dones", dtype=torch.bool, shape=(size,))
-
-        return _ValidatedReplayState(
-            size,
-            position,
-            obs_dim,
-            observations,
-            actions,
-            rewards,
-            rewards_extrinsic,
-            rewards_intrinsic,
-            rewards_shaping,
-            next_observations,
-            dones,
+            raise ValueError(f"Replay checkpoint obs_dim is {obs_dim}; expected current obs_dim {expected_obs_dim}")
+        if self.observations is not None and self.observations.shape[1] != obs_dim:
+            raise ValueError("Replay checkpoint observation width differs from current storage")
+        shape: tuple[int, ...]
+        for name in _ROW_FIELDS:
+            if name in ("observations", "next_observations"):
+                shape = (size, obs_dim)
+            else:
+                shape = (size,)
+            if name == "actions":
+                dtype = torch.int64
+            elif name == "dones":
+                dtype = torch.bool
+            else:
+                dtype = torch.float32
+            tensors[name] = self._require_tensor(state, name, dtype=dtype, shape=shape, prefix=prefix)
+            if tensors[name].device != observations.device:
+                raise ValueError("Replay checkpoint row tensor devices must agree")
+        prefix.require(
+            lambda: not bool((tensors["actions"] < 0).any()), "Replay checkpoint actions must be nonnegative", (tensors["actions"],)
         )
+        recorded = self._require_tensor(state, "legality_recorded", dtype=torch.bool, shape=(size,), prefix=prefix)
+        if recorded.device != observations.device:
+            raise ValueError("Replay checkpoint legality devices must agree with rows")
+        tensors["legality_recorded"] = recorded
+        if mode == "recorded":
+            assert action_dim is not None
+            masks = self._require_tensor(state, "next_action_masks", dtype=torch.bool, shape=(size, action_dim), prefix=prefix)
+            prefix.masks(masks, tensors["dones"], action_dim=action_dim)
+            if not prefix.planning and not bool(recorded.all()):
+                raise HistoricalLegalityUnavailable("current replay contains unrecorded successor legality")
+            prefix.values.append(recorded)
+            prefix.require(
+                lambda: not bool((tensors["actions"] >= action_dim).any()),
+                "Replay checkpoint actions exceed the declared vocabulary",
+                (tensors["actions"],),
+            )
+            tensors["next_action_masks"] = masks
+        else:
+            if state["next_action_masks"] is not None:
+                raise ValueError("Unconstrained replay cannot claim recorded masks or partial capture")
+            prefix.require(
+                lambda: not bool(recorded.any()), "Unconstrained replay cannot claim recorded masks or partial capture", (recorded,)
+            )
+        prefix.finish()
+        return _ValidatedReplayState(
+            **tensors,
+            size=size,
+            position=position,
+            obs_dim=obs_dim,
+            action_dim=action_dim,
+            legality_mode=mode,
+        )
+
+    def _validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ValidatedReplayState:
+        return self._serialized_validation(state, expected_obs_dim=expected_obs_dim, prefix=ReplayPrefix(planning=False))
 
     def _materialize_serialized(self, state: _ValidatedReplayState) -> _ReplayRestoreCandidate:
-        if state.size == 0:
-            return _ReplayRestoreCandidate(0, 0, False, None, None, None, None, None, None, None, None)
-
-        assert state.obs_dim is not None
-        assert state.observations is not None
-        assert state.actions is not None
-        assert state.rewards is not None
-        assert state.rewards_extrinsic is not None
-        assert state.rewards_intrinsic is not None
-        assert state.rewards_shaping is not None
-        assert state.next_observations is not None
-        assert state.dones is not None
-        candidate_observations = torch.zeros((self.capacity, state.obs_dim), dtype=torch.float32, device=self.device)
-        candidate_actions = torch.zeros(self.capacity, dtype=torch.int64, device=self.device)
-        candidate_rewards = torch.zeros(self.capacity, dtype=torch.float32, device=self.device)
-        candidate_rewards_extrinsic = torch.zeros(self.capacity, dtype=torch.float32, device=self.device)
-        candidate_rewards_intrinsic = torch.zeros(self.capacity, dtype=torch.float32, device=self.device)
-        candidate_rewards_shaping = torch.zeros(self.capacity, dtype=torch.float32, device=self.device)
-        candidate_next_observations = torch.zeros((self.capacity, state.obs_dim), dtype=torch.float32, device=self.device)
-        candidate_dones = torch.zeros(self.capacity, dtype=torch.bool, device=self.device)
-        candidate_observations[: state.size].copy_(state.observations.to(self.device))
-        candidate_actions[: state.size].copy_(state.actions.to(self.device))
-        candidate_rewards[: state.size].copy_(state.rewards.to(self.device))
-        candidate_rewards_extrinsic[: state.size].copy_(state.rewards_extrinsic.to(self.device))
-        candidate_rewards_intrinsic[: state.size].copy_(state.rewards_intrinsic.to(self.device))
-        candidate_rewards_shaping[: state.size].copy_(state.rewards_shaping.to(self.device))
-        candidate_next_observations[: state.size].copy_(state.next_observations.to(self.device))
-        candidate_dones[: state.size].copy_(state.dones.to(self.device))
+        if not isinstance(state, _ValidatedReplayState):
+            raise ValueError("uniform materialization requires validated replay state")
+        owned = clone_transport(
+            {
+                "replay_kind": REPLAY_BUFFER_KIND,
+                "format_version": REPLAY_BUFFER_FORMAT_VERSION,
+                "capacity": self.capacity,
+                "size": state.size,
+                "position": state.position,
+                "action_dim": state.action_dim,
+                "legality_mode": state.legality_mode,
+                **{name: getattr(state, name) for name in _STORAGE_FIELDS},
+            }
+        )
+        # Validation DTOs carry data, not current destination authority. Own the
+        # mutable bytes first, then repeat all content and live-target checks.
+        state = self._validate_serialized(owned, expected_obs_dim=state.obs_dim)
+        storage: dict[str, Any] = {}
+        for name in _STORAGE_FIELDS:
+            value = getattr(state, name)
+            if value is None:
+                storage[name] = None
+            else:
+                allocated = torch.zeros((self.capacity, *value.shape[1:]), dtype=value.dtype, device=self._effective_replay_device)
+                allocated[: state.size].copy_(value.to(self._effective_replay_device))
+                storage[name] = allocated
         return _ReplayRestoreCandidate(
-            state.size,
-            state.position,
-            state.size == self.capacity,
-            candidate_observations,
-            candidate_actions,
-            candidate_rewards,
-            candidate_rewards_extrinsic,
-            candidate_rewards_intrinsic,
-            candidate_rewards_shaping,
-            candidate_next_observations,
-            candidate_dones,
+            **storage,
+            size=state.size,
+            position=state.position,
+            has_wrapped=state.size == self.capacity,
+            action_dim=state.action_dim,
+            legality_mode=state.legality_mode,
         )
 
-    def _prepare_serialized(
-        self,
-        state: Mapping[str, Any],
-        *,
-        expected_obs_dim: int | None,
-    ) -> _ReplayRestoreCandidate:
-        validated = self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
-        return self._materialize_serialized(validated)
+    def _prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ReplayRestoreCandidate:
+        return self._materialize_serialized(self._validate_serialized(state, expected_obs_dim=expected_obs_dim))
 
+    @replay_local(mutation=False, ordinary_serialization=False)
     def validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int) -> _ValidatedReplayState:
-        """Validate exact structure without allocating restore storage or mutating this buffer."""
+        """Validate the current uniform replay format without installing it."""
         return self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
 
-    def materialize_validated(self, state: _ValidatedReplayState) -> _ReplayRestoreCandidate:
-        """Materialize one restore candidate from already validated structure."""
+    @replay_device_prepare
+    def materialize_validated(self, state: _ValidatedReplayState, *, lineage: RNGOperation | None) -> object:
+        """Revalidate owned DTO bytes against the current destination before issuance."""
         return self._materialize_serialized(state)
 
-    def prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ReplayRestoreCandidate:
-        """Validate and materialize the one candidate that will be installed."""
+    @replay_device_prepare
+    def prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None, lineage: RNGOperation | None) -> object:
         return self._prepare_serialized(state, expected_obs_dim=expected_obs_dim)
 
-    def load_prepared(self, candidate: _ReplayRestoreCandidate) -> None:
-        """Install a fully validated, already materialized restore candidate."""
-        self.size = candidate.size
-        self.position = candidate.position
-        self.has_wrapped = candidate.has_wrapped
-        self.observations = candidate.observations
-        self.actions = candidate.actions
-        self.rewards = candidate.rewards
-        self.rewards_extrinsic = candidate.rewards_extrinsic
-        self.rewards_intrinsic = candidate.rewards_intrinsic
-        self.rewards_shaping = candidate.rewards_shaping
-        self.next_observations = candidate.next_observations
-        self.dones = candidate.dones
+    def load_prepared(self, candidate: object, *, lineage: RNGOperation | None) -> None:
+        """Transfer one prepared storage candidate."""
+        with self._device_operation("install", lineage, "load_prepared", (candidate,), {}, mutation=False) as lease:
+            if type(candidate) is not PreparedReplay:
+                raise ValueError("Prepared replay is foreign, fabricated or already consumed")
+            self._validate_replay(candidate, lease)
+            material = self._prepared_payload(candidate)
+            if not isinstance(material, _ReplayRestoreCandidate):
+                raise ValueError("uniform installation requires a prepared restore candidate")
+            storage = {name: None if (value := getattr(material, name)) is None else value.detach().clone() for name in _STORAGE_FIELDS}
 
-    def load_from_serialized(self, state: Mapping[str, Any]) -> None:
-        """Restore only after the complete exact-current artifact validates."""
-        self.load_prepared(self.prepare_serialized(state, expected_obs_dim=None))
+            def publish() -> None:
+                for name, value in storage.items():
+                    setattr(self, name, value)
+                self.size, self.position, self.has_wrapped = material.size, material.position, material.has_wrapped
+                self.action_dim, self.legality_mode = material.action_dim, material.legality_mode
+
+            self._validate_replay(candidate, lease)
+            self._publish_replay(candidate, publish)
+
+    def stage_native_restore(
+        self, state: Mapping[str, Any], *, expected_obs_dim: int, parent_plan: object, lineage: RNGOperation | None
+    ) -> StagedReplayData:
+        """Own all destination storage before the native child publication cut."""
+        from townlet.population.vectorized import validate_native_population_data
+
+        validate_native_population_data(plan=parent_plan, owner=self)
+        with self._device_operation(
+            "prepare", lineage, "stage_native_restore", (state,), {"expected_obs_dim": expected_obs_dim}, mutation=False
+        ):
+            validate_native_population_data(plan=parent_plan, owner=self)
+            material = self._prepare_serialized(state, expected_obs_dim=expected_obs_dim)
+            data = self._issue_native_replay_data(material, parent_plan=parent_plan)
+        # Genuine prepare completion must succeed before the opaque data escapes.
+        return data
+
+    def install_native_restore(
+        self, data: object, *, parent_plan: object, attempt: object, restored: object, lineage: RNGOperation | None
+    ) -> None:
+        """Publish preallocated storage under the genuine fixed native finalizer."""
+        from townlet.environment.restore_attempt import validate_restore_finalizer
+
+        with self._owner_operation(mutation=False):
+            self._native_replay_payload(data, parent_plan=parent_plan)
+            validate_restore_finalizer(attempt=attempt, owner=self, restored=restored)
+        with self._device_operation("install", lineage, "install_native_restore", (data,), {}, mutation=False):
+            material = self._native_replay_payload(data, parent_plan=parent_plan)
+            validate_restore_finalizer(attempt=attempt, owner=self, restored=restored)
+            if not isinstance(material, _ReplayRestoreCandidate) or not isinstance(data, StagedReplayData):
+                raise ValueError("Native uniform installation requires its owned storage data")
+
+            def publish() -> None:
+                for name in _STORAGE_FIELDS:
+                    setattr(self, name, getattr(material, name))
+                self.size, self.position, self.has_wrapped = material.size, material.position, material.has_wrapped
+                self.action_dim, self.legality_mode = material.action_dim, material.legality_mode
+
+            self._publish_native_replay_data(data, publish)
+
+    def load_from_serialized(self, state: Mapping[str, Any], *, lineage: RNGOperation | None) -> None:
+        """Restore active transitions."""
+        with self._local_operation("load_from_serialized", (state,), {}, mutation=False):
+            validated = self._validate_serialized(state, expected_obs_dim=None)
+        with process_rng_domain().hold_restore_membership(lineage=lineage):
+            self.load_prepared(self.materialize_validated(validated, lineage=lineage), lineage=lineage)

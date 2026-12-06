@@ -50,8 +50,6 @@ class TestLegacyActionEffectRejection:
         actions_path.write_text("""
 actions:
   version: "1.0"
-  substrate_actions:
-    inherit: true
   custom_actions:
     - name: REST
       description: "Rest to recover energy"
@@ -79,8 +77,6 @@ actions:
         actions_path.write_text("""
 actions:
   version: "1.0"
-  substrate_actions:
-    inherit: true
   custom_actions:
     - name: MEDITATE
       description: "Meditate to improve mood"
@@ -108,8 +104,6 @@ actions:
         actions_path.write_text("""
 actions:
   version: "1.0"
-  substrate_actions:
-    inherit: true
   custom_actions:
     - name: REST
       description: "Do nothing"

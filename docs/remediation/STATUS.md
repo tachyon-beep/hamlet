@@ -1,8 +1,8 @@
 # Remediation status and handoff
 
-**Written:** 2026-10-31.
-**Branch:** `fix/vfs-compiler-remediation-2` (tracks `origin`).
-**State recorded at:** the green commit, the one that last touched this file (`git log -1 -- docs/remediation/STATUS.md`). VFS and the compiler are **green**.
+**Updated:** 2026-12-05.
+**Branch:** `project-recovery-bac-2026-11-01` (local; not pushed). VFS and the compiler were called
+green on 2026-10-31 (§5). The current work is the training-loop (BAC) remediation, §2.1.
 
 Read this first when resuming on another machine or in a cloud session. It is self-contained:
 everything that used to live only in a local session scratchpad is in the repo now (see
@@ -17,7 +17,7 @@ everything that used to live only in a local session scratchpad is in the repo n
 ## 1. Resume checklist
 
 ```bash
-git fetch origin && git checkout fix/vfs-compiler-remediation-2 && git pull
+git checkout project-recovery-bac-2026-11-01   # local branch; not pushed
 uv sync --extra dev --extra recording
 git log --oneline main..HEAD          # the sprint's commits, newest first
 ```
@@ -39,8 +39,8 @@ is **done when a fresh review finds nothing material** (§5.1 defines "material"
 |---|---|---|
 | 1 | VFS + compiler sprint: VFS round-2 WP9–WP17, compiler WP5–WP7 folded in | **Done** |
 | 2 | VFS + compiler re-review, then call VFS and the compiler green | **Done: green (2026-10-31)** |
-| 3 | Open a PR to `main`, every CI row green at the tip, merge | **Next / in progress** |
-| 4 | Training-loop review (BaC layer 2) | Queued |
+| 3 | Open a PR to `main`, every CI row green at the tip, merge | Deferred until the BAC remediation lands |
+| 4 | Training-loop review and remediation (BAC) | **In progress**, §2.1 |
 | 5 | UaC: items, affordances, rewards (`uac-items-affordances-rewards.md`) | Queued |
 | 6 | Strata (`strata.md`) | Queued |
 | 7 | Effects and expressions (`uac-effects-expressions.md`) | Queued |
@@ -49,9 +49,89 @@ is **done when a fresh review finds nothing material** (§5.1 defines "material"
 The per-subsystem plans for phases 5–7 are in this directory. Their source review is in
 `review-2026-10-24/`.
 
+### 2.1 BAC remediation (current)
+
+Findings, with each fix commit and every open item, are in
+[`bac/findings.md`](bac/findings.md); that file is the one home for BAC state.
+
+Landed on `project-recovery-bac-2026-11-01`: curriculum fixes (merge `7ba9717364`), learning fixes
+(`8d1de903b3`: sound compile trainability refusals, the declared-horizon zero-update rule with a
+persisted verdict, eval-mode Double DQN selection, PER beta annealed over declared episodes), and
+the reward ledger (`136804aeab`: exact composition component, non-finite rewards fail the run,
+DAC defect fixes, schema versions bumped), and checkpoint-as-authority resume (`65db8a0e0e`: the
+latest checkpoint is the only resume authority; every sink is truncated to it; a refused launch
+changes nothing but lock files; reopening a judged boundary writes nothing; the output-history
+machinery is deleted; explicit `--rewind-to-sequence`). Each merge was gated by the full suite, a
+static review, learner-state parity probes against the previous tip, failure-path probes, GPU
+runs and interleaved timing; checkpoint-as-authority also by red probes for every review finding
+(`hamlet-bac-salvage/parity/redprobe_*`), failing on the pre-fix tip and passing at the merge.
+
+Compiler step 0 (`9598d82287`: refuse unknown `spawn_effect` ids, located parse diagnostics, one
+grammar with an interned parse, `OptimizationData` deleted, no declaration mutation) and step 3
+(the merge below: `check_expr` is the only path from text to an expression; every consumer
+takes the checked tree; `_expression_sites` deleted) are merged with every hash unchanged and
+learner parity identical. One home per fact (the merge below) deletes `training.bac_options` and
+its resolution table: curiosity scope, provider parameters and annealing are authored once in
+`drive.intrinsic` (scope required; shipped packs `per_world`); replay is a tagged
+`training.replay_buffer` union and flat capacity below the population refuses; `evaluation:` and
+`token_encoder` are explicit; no initial checkpoint and a final one on every clean stop; the
+adversarial curriculum and the lane checker are deleted. Its three open review items are fixed
+(`10647f2febd`). Compiler step 1 (the merge below) registers every declaration family once
+(`universe/families.py`: wrapper key, schema, scope, merge rule, identity role, hooks); discovery,
+artifact codec, hashes and the checkpoint gate derive from it, and every pack file is wrapped by
+its family key (`items` and `items_appearance` are distinct). Open nit: a stage-marker log test derived
+from `CompilationStage`. The learner/run/evaluation split is merged: `training` is deleted; `learner` (algorithm, optimizer, loss,
+replay, update, behaviour), `run` (identity: seed, worlds, declared episodes, gated; envelope: interval,
+recording, output, never gating) and `evaluation` (recorded, not gated) are families; the curriculum holds the
+episode time limit and enabled sets; `EffectiveRunConfig` and the execution hash are deleted and the world
+identity derives from every resume-gating family hash. Recording recovery uses only admitted roots.
+Brain slots are merged: a brain declares `encoder` (flat_mlp | token_set), `memory` (none | lstm) and
+`head` (q | dueling_q), and rules that keyed on the old architecture type key on a slot (replay kind on memory;
+token identity, observation contract and transfer on the encoder). All eight combinations train, save and
+resume. Separate later packages: drive lowering under UAC, and dropping `primary_level` for one artifact per
+pack. Compiler step 4 is merged: affordance, item and effect lifecycle commands and spawn predicates are checked
+and lowered by the compiler; the artifact carries checked trees (origins pack-relative) and load re-checks each
+declaration and binds every tree to exactly one site before lowering; runtime modules compile nothing. Drive still
+compiles at runtime until UAC. Open: load still trusts some derived products (findings, save/resume table).
+Strata 1 is merged. Each spatial level declares an `arena` (per-axis extent and boundary; aspatial refuses one).
+The pack `stratum` keeps the kind of space. The substrate is built per level, and `arena_hash` gates resume.
+Recordings carry their arena (format 4), and replay and export use it. Aspatial refuses partial vision. Inert
+substrate surface is deleted. Open from it: the video renderer hardcodes meter names (findings).
+Compiler step 5 is merged. Every family hash is derived from the resolved declaration, and fields marked
+non-identity are excluded. On load, the artifact rebuilds every family hash, derived runtime product and metadata
+field, and refuses a stored value that disagrees. The clock period travels as its authored `period_of` reference.
+Equal-priority writes and rules tie-break by declaration order, never by telemetry label. Resume is gated by family
+role (GATES_RESUME / RECORDED), pinned by a test. Compiled schema 1.67.
+Strata 2 is merged. Affordance layouts are world-local; layout and spawn are counter draws keyed on the run seed,
+world ID and that world's episode sequence. Checkpoint format 28 omits the layout and re-derives it on restore. The
+live viewer and each recording show one world's map.
+Strata 3a is merged: each spatial level's `arena` owns placement (one random or fixed entry per enabled affordance)
+and spawn; `affordances.deployment` and `curriculum.randomize_affordances` are deleted, with behaviour bit-identical.
+Strata 3b is merged: arenas declare zones, mixed fixed/random placement, spawn (fixed, or random in a zone with
+declared avoidance) and `resample: every_episode | never`; capacity is checked per zone at compile.
+Strata 3c is merged: grid arenas declare walls (`blocked`, or a rank-2 `map` with a legend), enforced by the action
+mask and the executor. Placement, spawn and items never land on a wall. Reachability is refused at compile over the
+level's enabled moves, both ways. The observation is unchanged (Stage A). Compiled schema 1.70.
+Strata 3d is merged: every substrate states its shape through `describe()`. The viewer, recordings and replay use it
+in place of class names, and rank-2 grids draw walls. Replay admits any recording whose description equals the
+served one, for every substrate kind. Recording format 5 stores the description, the meter names in compiled order
+and positions in the substrate's dtype. Checkpoint format 29 drops the class-name substrate metadata. The ratchet
+is 450.
+The frontend has vitest coverage of the grid; run it with `cd frontend && npx vitest run` after `npm ci`.
+Open Mediums from the 3d review are recorded in `docs/remediation/bac/findings.md`.
+L0_0 and L0_5 now ship real content: the low-energy-delirium pair (a 3x3 grid with SLEEP and an energy x health
+reward and no suppression, against a 7x7 grid with four affordances and a constant base with energy_crisis). The
+behavioural contrast is authored and unmeasured; the lean learning check (#8) owns it. The fingerprint baseline
+for future parity checks is `hamlet-bac-salvage/parity/tip-l0-fingerprints.json` (59 levels).
+Next: the UAC general language.
+
+Rule from these merges: a commit that changes a persisted shape moves that shape's version
+constant in the same commit, and tests pin versions through the constant.
+
 **Deferred owner rulings: not to be implemented until the owner confirms.**
-- Meters become pointers to VFS variables (bars.yaml becomes a survival-role binding; the meter
-  token type, the cascade DTOs and the `bar.` spelling go).
+- Meters become VFS variables. **Superseded in part (owner-approved redesign, 2026-12-05):** the meter
+  token type stays, fed by variables; only its lethal lanes go (§3, 2026-12-07). The cascade DTOs and
+  the `bar.` spelling are settled in the meters package.
 - Bounds and breach policy.
 - The nine-field variable declaration redesign.
 
@@ -116,6 +196,32 @@ had no CI run. The first one will be the PR's. Do not read the absence of a red 
 - **The token identity rule is brain-gated (S3).** Two entities identical in every declared
   parameter are refused only for `token_set`/`recurrent` brains.
 - **Hash movement is free.** No checkpoints exist; note moved hashes in the commit message.
+- **Token schema, terminal tooling and vision (owner, 2026-12-07).**
+  - **The meter token's lethal lanes are deleted** when meters become variables, the last UAC package.
+    Terminals are then the only fact about how an episode ends, and observations carry no lethality hint.
+    This moves `token_type_schema_hash`. From that package on, CLAUDE.md's rule reads "it moves only by
+    owner ruling" in place of "must not move".
+  - **A wall/structure token type is deferred.** It is decided together with the lethal lanes, so the schema hash
+    moves once, deliberately, in one package. Until then, action masks carry walls.
+  - **No Textual inspector yet.** `python -m townlet.universe check` comes first, in the inert-surface
+    package: it steps random legal actions and reports actions that never change state and terminals
+    that never fire. Revisit the inspector after #19.
+  - **`docs/product/vision.md` edits** are drafted by the agent as one diff for the owner to review; the
+    agent does not edit vision.md directly.
+
+- **Standing policies (owner, 2026-12-07).** Decide these without asking:
+  - **vision.md may state direction, but anything it states as current fact must be true.** Status lives
+    in README and STATUS.
+  - **The author declares what success means, never the engine.** Survival is example content.
+    Annealing, curriculum and any "did it work" signal read declared terminal outcomes, not episode length.
+  - **Correctness outranks parity.** Parity checks catch moves nobody intended; they never freeze a defect.
+    "Preserve interesting failures" covers what agents learn, not engine arithmetic.
+  - **Design authority covers growing VFS** (for example, an integer variable type) when it serves the general
+    language.
+  - **Merging to `main` is at the agent's discretion**, still behind every CI row green at the tip and the
+    README re-verification (PDR-0101).
+  - Before surfacing a question, check STATUS §3, the approved 2026-12-05 design reports and the rulings above.
+    Survival-pack content choices are tactical: pick whichever better demonstrates the authoring surface.
 
 **Standing rules (CLAUDE.md)**
 - **Zero backwards compatibility.** Delete; never dual-path. Old configs fail loudly.
@@ -124,7 +230,7 @@ had no CI run. The first one will be the PR's. Do not read the absence of a red 
   rises *or falls* without the file being lowered. Lower `.defaults-ratchet` whenever the count
   drops.
 - **Never branch on a variable's name (PDR-0045).**
-- **Work only in `src/townlet/`.** Never edit `.oracle/`.
+- **Work only in `src/townlet/`.**
 - **Merging.** Run `gh pr merge <n> --merge` as a plain command, never in a `;`/`&&` compound.
   Autonomous merge to `main` is allowed under PDR-0101 once every CI row at the tip is green and
   the README is re-verified. Tags, releases and `gh pr close` escalate to the owner.
@@ -138,19 +244,20 @@ had no CI run. The first one will be the PR's. Do not read the absence of a red 
 
 ## 4. Working method
 
-### 4.1 Coordinator and packages
-- One coordinator session plans, gates, commits and pushes. Subagents implement work packages.
-- Implementers alternate between two models, and each package gets an **adversarial verifier on
-  the other model**.
-- **The verifier works in a detached worktree** at the commit
-  (`git worktree add --detach <dir> <sha>`, `PYTHONPATH=<wt>/src`, confirm `townlet.__file__`).
-  It never edits the main tree, and it removes the worktree at the end.
-- **Briefs name file ownership** whenever two implementers share the tree.
-- **The verifier attacks the claims:** it reruns every filed repro, writes authored-pack probes,
-  runs a world-0 differential over every compilable `configs/` level, compares behaviour tick by
-  tick against the previous commit, and reports defects first with P1/P2/P3 severity.
-- **Every defect routes to a repair pass** before the next package builds on it. So far every
-  verifier has found something; budget a repair round per package.
+### 4.1 Coordinator and packages (lean, revised 2026-12-07)
+- One coordinator session plans, gates, commits and merges. Codex lanes implement (`gpt-6.2-sol`);
+  reviews are independent of the implementer.
+- **Design pass only where the approved 2026-12-05 reports leave a real design question.**
+  Otherwise the package goes straight from the reports to a brief.
+- **Review is proportional.** Every package gets one independent review. Use a stronger reviewer for
+  risky areas: resume, RNG, checkpoint and replay formats, and S1. A fix round gets a review scoped
+  to the fix diff only. A refusal-only fix that the coordinator has mutation-checked needs none.
+- **Packages that touch disjoint files may run in parallel** (the briefs name file ownership).
+  They merge one at a time; a later merge reruns the gate on the combined tree.
+- **Validation is ordinary professional engineering.** The test suite can be as rigorous as it needs to be;
+  nothing is hoarded around it (no evidence trees, kept logs or provenance records). Per merge: CI green, a
+  review sized to the risk, and a small smoke. Run deep probes only when a change targets that property.
+- **Every defect a review finds routes to a fix round** before the next package builds on it.
 
 ### 4.2 Severity bar
 - **P1:** wrong behaviour, a crash or silent corruption reachable from an authored pack, or a
@@ -163,7 +270,11 @@ had no CI run. The first one will be the PR's. Do not read the absence of a red 
   - an unlocated error.
 - **P3:** nits, doc drift, dead code, perf. Logged, never blocking.
 
-### 4.3 The gate, run before every commit
+### 4.3 The gate
+
+Statics and the owning suites run before every commit. The full suite runs **once per merge**,
+on the merged tree. A lane's own full suite counts if nothing else lands before the merge. Don't
+rerun it for the three viewer socket tests: run those alone.
 
 ```bash
 CUDA_VISIBLE_DEVICES= uv run pytest tests -q --no-cov -p no:cacheprovider -n auto --dist worksteal   # under 10 minutes even on 4 workers
@@ -178,8 +289,6 @@ uv run python scripts/gen_expression_functions_doc.py --check
 Invariants checked alongside the gate:
 - **`token_type_schema_hash` starts with `de093a6e9f59924e` on every compilable shipped level.**
   It is the transfer contract; any change that moves it is wrong.
-- If a shipped pack's files change, run `uv run python scripts/regen_frozen_live_inputs.py` and
-  commit the inventory diff. The drift test pins input digests.
 
 ---
 
@@ -293,8 +402,9 @@ doc examples shipped as crashes.
   - The effects and items generators capture the seed at construction but are still stateful
     and not checkpointed (§7.4).
 - **Placement is per world (S1).** The capacity check is affordances + 1 per world, at compile
-  (`GRID_CAPACITY_EXCEEDED`). The joint-draw fallback is deleted, so same-seed trajectories of
-  `randomize_affordances: true` packs differ from `636192e0`.
+  (`GRID_CAPACITY_EXCEEDED`). Strata 2 stores positions as `[N, A, rank]` in compiled slot order
+  with a shared deployment mask. Randomized placement and spawn draw from the run seed,
+  world ID and that world's episode sequence. There is no batch layout draw.
 - **Undeployed affordances refuse in position functions.** A position function naming an
   affordance that some level of the pack does not deploy refuses at compile
   (`EXPRESSION-AFFORDANCE-UNDEPLOYED`).
@@ -386,7 +496,7 @@ The authoring lens tried 15 mechanics in YAML only, at `559dd0f9` and again at `
 | Item state decays while held | awkward (through effects) | awkward |
 | Per-world weather every K ticks | awkward (deterministic) / gap (random) | works (per world, per seed) |
 | Hunger decays faster at night | gap (A1) | works |
-| Terminal condition on a variable | gap (A1) | awkward (a rule zeroing a lethal meter) |
+| Terminal condition on a variable | gap (A1) | **Closed in UAC terminals.** A level can declare a boolean predicate over a raw meter or a variable. |
 | Distance to nearest food, observed | gap (A3) | works (correct from the first observation) |
 | Opening hours on a declared non-24 clock | gap (wrong silently) | refused at compile; full fix in §7.2 |
 | Cooldown on an action | awkward / gap (no mask) | awkward; the mask half is UaC (A6) |
@@ -414,12 +524,11 @@ only the owner can make.
   - Add a declared predicate on `CustomActionConfig`, lowering to the existing
     `compute_action_legality_masks` phase. A cooldown needs this.
   - Moving A5 and A6 here was a coordinator call, reversible by the owner.
-- **Fixed affordance positions are ignored at runtime** under `deployment.type: fixed` (config
-  `[0,0]`/`[6,6]` ran at `[2,3]`/`[5,7]`).
-  - R1 checks position rank and bounds only under `randomize_affordances: false`.
-  - The differential packs `div003_rect`/`div003_cubic_partial` carry out-of-substrate positions
-    byte-identical to `default_curriculum` (by design of `test_matrix.py`). Unconditional checking
-    needs a differential-pack decision.
+- **Placement has one home (Strata 3a).** Each spatial level's `arena` declares `placement`
+  (one `random` or `fixed` entry per enabled affordance) and `spawn`. `affordances.deployment` and
+  `curriculum.randomize_affordances` are deleted; the fixed positions that randomising levels carried
+  were inert and are gone, and every declared `fixed` position is checked at compile. Strata 3b adds
+  zones, mixed placement and `resample: never`.
 - **Items, carried state:**
   - a carried EXCLUSIVE item has no item token and no state row;
   - a shared carried item reports its ground position, not its holder's;
@@ -490,11 +599,33 @@ only the owner can make.
   - `enabled_actions.md` says "omit the field to enable the entire vocabulary" (a default).
 - The runtime-lens P3s carried from 559dd0f9:
   - N4: references can't be compared to null;
-  - N5: a rule at `evaluate_terminal_conditions` is seen one tick late;
+  - N5 (closed in UAC terminals): the late-write phase `evaluate_terminal_conditions`
+    was deleted. All rules now commit before profile expression evaluation.
   - N6: exposure composes through expressions (now documented);
   - N7: dead-world expressions shift once, and random ones keep drawing;
   - N9: boolean compositions;
   - the division-by-zero-at-publish doc sentence.
+
+**UAC expression world axis**
+- Expressions use explicit world and row axes with declared element ranks at every site.
+  Terminal predicates and rewards share the same checker and may use vector or tensor
+  subexpressions. Domain violations raise only where the site uses the lane. The
+  generated batch-versus-single-world gate includes coincident world, row and element extents.
+- Bracket indexing is removed. `gather` and `scatter` address elements within a world.
+  Declared integer scalar variables remain the next UAC package.
+- Publishers write positive zero to masked lanes. The token schema and layout are unchanged.
+
+**UAC terminals follow-ups**
+- Lethal lanes: answered by the §3 ruling (2026-12-07). The meters package deletes the meter token's lethal
+  lanes; the token type stays. Until then the flags feed the meter tokens and lower into zero-paying
+  failure terminals.
+- `survival_time` treats a fast success as an early death. Curriculum and annealing still consume survival,
+  not terminal outcome. Decided under §3 "the author declares what success means": they will read declared
+  terminal outcomes, in the rewards/#18 work.
+- Float32 drift can delay a `<= 0.0` threshold by one tick, including a lowered lethal check. Decided under
+  §3 "correctness outranks parity": fix it in the meters package.
+- A terminal cannot read `item.x` because it has no bound item. Use an item hook to write an
+  agent variable. See [the BAC findings](bac/findings.md#uac-terminals).
 
 **Carried from earlier:**
 **Hashing and the artifact**
@@ -583,7 +714,6 @@ The detail is in the commit messages and the lens closure tables.
 | `docs/remediation/rereview-2026-10-31/BRIEF.md` | The re-review bar, scope and method |
 | `docs/remediation/rereview-2026-10-31/<lens>/REVIEW.md` | Each lens's full record: findings, known-item classification, closure tables |
 | `docs/remediation/rereview-2026-10-31/<lens>/probes/*.py` | The lens probes used for the green call |
-| `scripts/regen_frozen_live_inputs.py` | Regenerates the pinned input digests after a pack change |
 
 About the probes:
 - They are frozen evidence, excluded from ruff.

@@ -55,13 +55,10 @@ class ActionConfig(BaseModel):
             "Integer for discrete grids, float for continuous substrates. Pass None for non-movement."
         ),
     )
-    teleport_to: list[int] | None = Field(
-        description="Teleport destination [x, y] or [x, y, z]. Overrides delta. Pass None if not teleporting.",
-    )
 
     # Enabled/disabled state (for curriculum progression)
     # INTERNAL: Assigned by the compiled runtime action-space builder.
-    # Not specified in YAML configs - computed from training.yaml enabled_actions
+    # Resolved with the level's curriculum.enabled_actions declaration.
     enabled: bool = Field(
         description="Whether this action is enabled in current config (for masking). INTERNAL: assigned by builder.",
     )
@@ -85,10 +82,10 @@ class ActionConfig(BaseModel):
 
     @model_validator(mode="after")
     def validate_movement_actions(self) -> "ActionConfig":
-        """Movement actions must have delta or teleport_to."""
+        """Movement actions must have delta."""
         if self.type == "movement":
-            if self.delta is None and self.teleport_to is None:
-                raise ValueError(f"Movement action '{self.name}' must define delta or teleport_to")
-        elif self.delta is not None or self.teleport_to is not None:
-            raise ValueError(f"Non-movement action '{self.name}' cannot have delta or teleport_to")
+            if self.delta is None:
+                raise ValueError(f"Movement action '{self.name}' must define delta")
+        elif self.delta is not None:
+            raise ValueError(f"Non-movement action '{self.name}' cannot have delta")
         return self

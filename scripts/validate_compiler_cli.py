@@ -10,12 +10,6 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONFIGS_ROOT = REPO_ROOT / "configs"
-# Excluded directories:
-# - `templates`: Template config files, not actual experiments
-# - `aspatial_test`: Trimmed pack for unit tests that violates Stage 4 assumptions
-# - `reference_config`: Documentation only, not a runnable experiment
-EXCLUDED_DIRS = {"templates", "aspatial_test", "reference_config"}
-
 # Packs that are expected to fail validation (negative test fixtures). We assert
 # they do fail; a successful validation here means a regression in error handling.
 EXPECTED_FAIL_DIRS = {"vfs_circular_dependency", "vfs_type_mismatch", "vfs_undefined_var"}
@@ -30,7 +24,7 @@ def iter_config_dirs(base: Path) -> list[Path]:
             dirs.append(path)
             return
         for entry in sorted(path.iterdir()):
-            if not entry.is_dir() or entry.name in EXCLUDED_DIRS:
+            if not entry.is_dir():
                 continue
             scan_dir(entry)
 

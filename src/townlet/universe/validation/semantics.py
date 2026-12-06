@@ -2,21 +2,33 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
 
-from townlet.environment.substrate_action_validator import SubstrateActionValidator
+import torch
+
+from townlet.config.arena_config import (
+    BoxZone,
+    ContinuousArena,
+    FixedPlacement,
+    GridArena,
+    GridBox,
+    GridCell,
+    RandomSpawn,
+    grid_axis_sizes,
+)
+from townlet.config.brain_config import BrainConfig
+from townlet.numeric import require_float32
+from townlet.substrate.base import SpatialSubstrate
+from townlet.substrate.grid_geometry import DiscreteGridSubstrate
+from townlet.training.per_sampling import SUCCESSIVE
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.raw_configs_v21 import CurriculumLevel, RawConfigsV21
 from townlet.universe.source_map import SourceMap, locate
 from townlet.universe.stages import CompilationStage
-from townlet.universe.validation.feasibility import grid_capacity_for_substrate
-from townlet.world.expression import ASTNode, Constant, FunctionCall, OperatorType, UnaryOp, Variable
-from townlet.world.expression.functions import FUNCTION_SPECS, REQUIRES_POSITIONS
-from townlet.world.expression.parser import ExpressionParser
 
 
 def select_primary_level(levels: Mapping[str, Any], requested: str | None) -> str:
@@ -59,17 +71,7 @@ def _detect_cycles(graph: Mapping[str, Iterable[str]]) -> list[list[str]]:
     return cycles
 
 
-def grid_axis_sizes(substrate: Any) -> tuple[int, ...] | None:
-    """Per-axis cell counts of a discrete grid substrate config; None for any other substrate."""
-    if substrate.type == "grid" and substrate.grid is not None:
-        grid = substrate.grid
-        return (grid.width, grid.height) if grid.depth is None else (grid.width, grid.height, grid.depth)
-    if substrate.type == "gridnd" and substrate.gridnd is not None:
-        return tuple(int(size) for size in substrate.gridnd.dimension_sizes)
-    return None
-
-
-def _validate_item_placements(
+def validate_item_placements(
     raw: RawConfigsV21,
     experiment_dir: Path,
     source_map: SourceMap | None,
@@ -82,8 +84,8 @@ def _validate_item_placements(
     rank), and every authored cell must have the grid's rank and lie inside it.
     """
     substrate = raw.stratum.stratum.substrate
-    axes = grid_axis_sizes(substrate)
     for level_name, level in raw.levels.items():
+        axes = grid_axis_sizes(level.arena)
         if level.items_appearance is None:
             continue
         declaration = f"levels/{level_name}/items_appearance"
@@ -108,10 +110,19 @@ def _validate_item_placements(
                 # An event without a position list has no cell (rank 0) and refuses below.
                 positions = [event.get("position") for event in placement.script or []]
                 cells = [tuple(position) if isinstance(position, list | tuple) else () for position in positions]
+            walls: set[tuple[int, ...]] = set()
+            if level.arena is not None and isinstance(level.arena.arena, GridArena):
+                walls.update(level.arena.arena.blocked)
             for cell in cells:
                 in_grid = len(cell) == len(axes) and all(
                     isinstance(c, int) and not isinstance(c, bool) and 0 <= c < size for c, size in zip(cell, axes, strict=True)
                 )
+                if in_grid and tuple(cell) in walls:
+                    errors.add(
+                        f"Item '{rule.item_type}' {placement.mode} placement cell {list(cell)} is a blocked cell of the arena.",
+                        code=ErrorCode.ITEM_PLACEMENT_SUBSTRATE,
+                        location=location,
+                    )
                 if not in_grid:
                     errors.add(
                         f"Item '{rule.item_type}' {placement.mode} placement cell {list(cell)} is not a cell of the "
@@ -142,374 +153,310 @@ def _validate_item_arena_profiles(raw: RawConfigsV21, source_map: SourceMap | No
         )
 
 
-_POSITION_FUNCTIONS = frozenset(name for name, spec in FUNCTION_SPECS.items() if REQUIRES_POSITIONS in spec.requires)
-_SAME_WIDTH_FUNCTIONS = frozenset({"distance", "manhattan_distance", "within_radius", "nearest"})
-"""The functions whose first two arguments must be vectors of one width (`_ensure_same_vector_width`)."""
-_ELEMENT_INDEX_FUNCTIONS = frozenset({"gather", "scatter"})
-
-
-_COMMAND_EXPRESSION_KEYS = ("value", "if", "for_each", "switch", "delay", "target", "position")
-"""The command fields ``effects/compiler.py`` parses as expressions, plus ``params`` string values and ``cases[].when``.
-
-``target``, ``position`` and ``for_each`` also admit bare names (``self``, ``random``,
-``nearby_agents``); a name has no call in it and is skipped below.
-"""
-_COMMAND_BODY_KEYS = ("then", "else", "do", "parallel", "default")
-_WRITE_EXPRESSION_KEYS = ("expression", "condition")
-
-
-def _pipeline_expressions(commands: Iterable[Any], path: str) -> Iterable[tuple[str, str]]:
-    """Every expression text of a command pipeline, with its source-map key path (``a.b[0].c``)."""
-    for index, command in enumerate(commands):
-        if isinstance(command, Mapping):
-            yield from _command_expressions(command, f"{path}[{index}]")
-
-
-def _command_expressions(command: Mapping[str, Any], path: str) -> Iterable[tuple[str, str]]:
-    for key in _COMMAND_EXPRESSION_KEYS:
-        if isinstance(command.get(key), str):
-            yield f"{path}.{key}", command[key]
-    params = command.get("params")
-    if isinstance(params, Mapping):
-        for key, text in params.items():
-            if isinstance(text, str):
-                yield f"{path}.params.{key}", text
-    for case_index, case in enumerate(command.get("cases") or ()):
-        if isinstance(case.get("when"), str):
-            yield f"{path}.cases[{case_index}].when", case["when"]
-        yield from _pipeline_expressions(case.get("do") or (), f"{path}.cases[{case_index}].do")
-    for key in _COMMAND_BODY_KEYS:
-        yield from _pipeline_expressions(command.get(key) or (), f"{path}.{key}")
-
-
-def _write_expressions(writes: Iterable[Mapping[str, Any]], path: str) -> Iterable[tuple[str, str]]:
-    """The ``expression`` and ``condition`` texts of action and transition-rule writes."""
-    for index, write in enumerate(writes):
-        for key in _WRITE_EXPRESSION_KEYS:
-            if isinstance(write.get(key), str):
-                yield f"{path}[{index}].{key}", write[key]
-
-
-def _calls(node: Any) -> Iterable[FunctionCall]:
-    """Every function call in an expression AST."""
-    if isinstance(node, FunctionCall):
-        yield node
-    if isinstance(node, ASTNode):
-        for ast_field in fields(node):
-            yield from _calls(getattr(node, ast_field.name))
-    elif isinstance(node, list | tuple):
-        for item in node:
-            yield from _calls(item)
-
-
-def _literal_int(node: ASTNode) -> int | None:
-    if isinstance(node, Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
-        return node.value
-    if isinstance(node, UnaryOp) and node.op == OperatorType.SUB:
-        inner = _literal_int(node.operand)
-        if inner is not None:
-            return -inner
-    return None
-
-
-def _literal_number(node: ASTNode) -> float | None:
-    """A numeric literal (``2``, ``2.5``, ``-1.0``) as a float; None for anything computed."""
-    if isinstance(node, Constant) and isinstance(node.value, int | float) and not isinstance(node.value, bool):
-        return float(node.value)
-    if isinstance(node, UnaryOp) and node.op == OperatorType.SUB:
-        inner = _literal_number(node.operand)
-        if inner is not None:
-            return -inner
-    return None
-
-
-def _declared_widths(raw: RawConfigsV21) -> dict[str, int]:
-    """The element width of every registry variable with elements, from its declaration."""
-    widths: dict[str, int] = {}
-    for declaration in raw.variables.declarations:
-        if declaration.profile is not None:
-            continue
-        kind = declaration.type
-        if kind in {"vec2f", "vec2i"}:
-            widths[declaration.id] = 2
-        elif kind in {"vec3f", "vec3i"}:
-            widths[declaration.id] = 3
-        elif kind in {"vecNf", "vecNi"} and declaration.dims is not None:
-            widths[declaration.id] = declaration.dims
-        elif kind.startswith("tensor") and declaration.shape:
-            widths[declaration.id] = declaration.shape[-1]
-    return widths
-
-
-@dataclass(frozen=True)
-class _ExpressionSite:
-    """One authored expression: where it is, which level scope declared it, and its text."""
-
-    key: str
-    """Source-map key of the field (``variables:declarations[3].expression``)."""
-    declaration: str
-    """Source-map key of the declaration, the fallback location."""
-    level: str | None
-    """The level a level-scoped declaration belongs to; None for a pack-scoped one."""
-    text: str
-
-
-def _expression_sites(raw: RawConfigsV21) -> list[_ExpressionSite]:
-    """Every expression-bearing field of every authored declaration, by the field set the compiler parses.
-
-    Variable ``expression``; action and transition-rule write ``expression``/``condition``
-    and the rule ``condition``; effect, item and affordance command pipelines by
-    ``_COMMAND_EXPRESSION_KEYS``. Prose (``description``) is never an expression and is not
-    visited. Affordance interactions are level-scoped; everything else is pack-scoped.
-    """
-    sites: list[_ExpressionSite] = []
-
-    def add(declaration: str, level: str | None, found: Iterable[tuple[str, str]]) -> None:
-        sites.extend(_ExpressionSite(f"{declaration}:{path}", declaration, level, text) for path, text in found)
-
-    variables = raw.variables.model_dump(mode="python", by_alias=True)
-    for index, entry in enumerate(variables["declarations"]):
-        if isinstance(entry.get("expression"), str):
-            add("variables", None, [(f"declarations[{index}].expression", entry["expression"])])
-    actions = raw.actions.model_dump(mode="python", by_alias=True)["actions"]
-    for index, action in enumerate(actions["custom_actions"]):
-        add("actions", None, _write_expressions(action["writes"], f"custom_actions[{index}].writes"))
-    if raw.effects is not None:
-        effects = raw.effects.model_dump(mode="python", by_alias=True)
-        for index, definition in enumerate(effects["effect_definitions"]):
-            for stage in ("on_spawn", "on_tick", "on_despawn", "on_interrupt"):
-                add("effects", None, _pipeline_expressions(definition[stage], f"effect_definitions[{index}].{stage}"))
-    if raw.items is not None:
-        items = raw.items.model_dump(mode="python", by_alias=True)
-        for index, item in enumerate(items["item_types"]):
-            interactions = item["interactions"]
-            prefix = f"item_types[{index}].interactions"
-            for hook in ("on_pickup", "on_use", "on_drop"):
-                add("items", None, _pipeline_expressions(interactions[hook], f"{prefix}.{hook}"))
-            for group in ("local_commands", "inventory_commands"):
-                for command_index, command in enumerate(interactions[group]):
-                    add("items", None, _pipeline_expressions(command["effects"], f"{prefix}.{group}[{command_index}].effects"))
-    for rule in raw.transition_rules:
-        rule_key = f"transition_rules:{rule.get('id')}"
-        found: list[tuple[str, str]] = []
-        condition = rule.get("condition")
-        if isinstance(condition, str):
-            found.append(("condition", condition))
-        writes = rule.get("writes")
-        if isinstance(writes, list | tuple):
-            found.extend(_write_expressions([write for write in writes if isinstance(write, Mapping)], "writes"))
-        sites.extend(_ExpressionSite(rule_key, "transition_rules", None, text) for _path, text in found)
-    for name, level in raw.levels.items():
-        declaration = f"levels/{name}/affordances"
-        affordances = level.affordances.model_dump(mode="python", by_alias=True)
-        for index, affordance in enumerate(affordances["affordances"]):
-            for stage, commands in affordance["interactions"].items():
-                add(declaration, name, _pipeline_expressions(commands, f"affordances[{index}].interactions.{stage}"))
-    return sites
-
-
-def _validate_expression_static_facts(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
-    """Refuse, at the expression's own line, what an expression's literals make wrong before it runs.
-
-    - A position function (``distance_to_affordance``, ``in_range``, ``direction_to_affordance``,
-      found from ``FUNCTION_SPECS`` by ``requires`` positions) on an aspatial substrate, which has
-      no positions: the call would yield a constant.
-    - A position function naming an affordance the pack does not declare (a typo), one named
-      without quotes (``distance_to_affordance(SLEEP)`` reads a variable), or one a level does
-      not deploy (``training.enabled_affordances``): it has no position there, so the call would
-      read infinity, false or a zero vector, and an exposed one crashes the observation. A
-      level-scoped declaration (an affordance interaction) is checked against its own level
-      only; a pack-scoped one against every level.
-    - Two vectors of declared, different widths given to a same-width function (``distance``,
-      ``manhattan_distance``, ``within_radius``, ``nearest``).
-    - A literal ``gather``/``scatter`` index outside its vector's declared width.
-    - A draw whose literal bounds can't be right: ``uniform(low, high)`` with ``low > high``,
-      ``normal_dist(mean, std)`` with a negative ``std``.
-
-    Only expression-bearing fields are visited (``_expression_sites``); a text with no call in
-    it has nothing to check, and a text that does not parse is left to the stage that
-    compiles it, which refuses with its own location.
-    """
-    aspatial = raw.stratum.stratum.substrate.type == "aspatial"
-    declared_affordances = {affordance.name for level in raw.levels.values() for affordance in level.affordances.affordances}
-    deployed = {name: set(level.training.enabled_affordances) for name, level in raw.levels.items()}
-    widths = _declared_widths(raw)
-    parser = ExpressionParser()
-
-    for site in _expression_sites(raw):
-        key, text = site.key, site.text
-        if "(" not in text:
-            continue
+def _fixed_position_error(arena: GridArena | ContinuousArena, placement: FixedPlacement) -> str | None:
+    position = placement.at
+    if isinstance(arena, GridArena):
+        rank = len(arena.axes)
+    else:
+        rank = len(arena.bounds)
+    if len(position) != rank:
+        return f"has {len(position)} coordinate(s), but the arena has rank {rank}"
+    if isinstance(arena, GridArena):
+        if any(not isinstance(coordinate, int) for coordinate in position):
+            return "must use integer coordinates on a grid"
+        if any(not 0 <= coordinate < axis.size for coordinate, axis in zip(position, arena.axes, strict=True)):
+            return "lies outside the grid"
+        if tuple(position) in arena.blocked:
+            return "is blocked"
+    else:
+        # The runtime stores positions as float32, so check the value it will actually hold.
         try:
-            ast = parser.parse(text)
-        except Exception:  # noqa: BLE001 - the compiling stage refuses an unparseable expression at its own line
-            continue
-        location = locate(source_map, key, locate(source_map, site.declaration, str(raw.experiment_dir / site.declaration.split(":")[0])))
-        for call in _calls(ast):
-            name = call.function_name
-            arguments = call.arguments
-            if name in _POSITION_FUNCTIONS:
-                if aspatial:
-                    errors.add(
-                        f"{key} calls '{name}', which needs agent and affordance positions, but the substrate is aspatial: "
-                        "it has no positions, so the call would yield a constant. Remove the position read, or declare "
-                        "a spatial substrate.",
-                        code=ErrorCode.EXPRESSION_POSITION_ASPATIAL,
-                        location=location,
-                    )
-                    continue
-                if not arguments:
-                    continue
-                target = arguments[0]
-                if isinstance(target, Variable):
-                    errors.add(
-                        f"{key} calls {name}({target.name}), which reads a variable named '{target.name}'; an affordance "
-                        f'name is a string literal. Quote it: {name}("{target.name}").',
-                        code=ErrorCode.EXPRESSION_AFFORDANCE_UNQUOTED,
-                        location=location,
-                    )
-                    continue
-                if not isinstance(target, Constant) or not isinstance(target.value, str):
-                    continue
-                if target.value not in declared_affordances:
-                    errors.add(
-                        f"{key} calls {name}(\"{target.value}\"), but no affordance is named '{target.value}'. "
-                        f"Declared affordances: {sorted(declared_affordances)}.",
-                        code=ErrorCode.EXPRESSION_AFFORDANCE_UNKNOWN,
-                        location=location,
-                    )
-                    continue
-                if site.level is not None:
-                    checked_levels = [site.level]
-                    remedy = "Deploy it in this level"
-                else:
-                    checked_levels = sorted(deployed)
-                    remedy = "Deploy it in every level"
-                for level_name in checked_levels:
-                    if target.value not in deployed[level_name]:
-                        errors.add(
-                            f"{key} calls {name}(\"{target.value}\"), but level '{level_name}' does not deploy "
-                            f"'{target.value}' (training.enabled_affordances), so it has no position there and the call "
-                            f"would read infinity, false or a zero vector. {remedy}, or read a deployed one.",
-                            code=ErrorCode.EXPRESSION_AFFORDANCE_UNDEPLOYED,
-                            location=location,
-                        )
-            elif name in _SAME_WIDTH_FUNCTIONS and len(arguments) >= 2:
-                left, right = (widths.get(arg.name) if isinstance(arg, Variable) else None for arg in arguments[:2])
-                if left is not None and right is not None and left != right:
-                    errors.add(
-                        f"{key} calls {name}() on vectors of declared widths {left} and {right}; '{name}' needs one width.",
-                        code=ErrorCode.EXPRESSION_VECTOR_WIDTH,
-                        location=location,
-                    )
-            elif name in _ELEMENT_INDEX_FUNCTIONS and len(arguments) >= 2 and isinstance(arguments[0], Variable):
-                width = widths.get(arguments[0].name)
-                index = _literal_int(arguments[1])
-                if width is not None and index is not None and not 0 <= index < width:
-                    errors.add(
-                        f"{key} calls {name}({arguments[0].name}, {index}), but '{arguments[0].name}' has declared width "
-                        f"{width}: an index is 0 to {width - 1}.",
-                        code=ErrorCode.EXPRESSION_INDEX_RANGE,
-                        location=location,
-                    )
-            elif name == "uniform" and len(arguments) == 2:
-                low, high = _literal_number(arguments[0]), _literal_number(arguments[1])
-                if low is not None and high is not None and low > high:
-                    errors.add(
-                        f"{key} calls uniform({low:g}, {high:g}), but a uniform draw is over [low, high) and {low:g} > {high:g}: "
-                        "the range is empty. Write the lower bound first.",
-                        code=ErrorCode.EXPRESSION_DRAW_RANGE,
-                        location=location,
-                    )
-            elif name == "normal_dist" and len(arguments) == 2:
-                std = _literal_number(arguments[1])
-                if std is not None and std < 0:
-                    errors.add(
-                        f"{key} calls normal_dist(..., {std:g}), but a standard deviation is not negative. " "Write a non-negative std.",
-                        code=ErrorCode.EXPRESSION_DRAW_RANGE,
-                        location=location,
-                    )
+            stored = [require_float32(coordinate, field="fixed coordinate") for coordinate in position]
+        except ValueError as exc:
+            return f"has no float32 runtime value ({exc})"
+        if any(
+            not require_float32(low, field="bound") <= coordinate <= require_float32(high, field="bound")
+            for coordinate, (low, high) in zip(stored, arena.bounds, strict=True)
+        ):
+            return "lies outside the continuous bounds"
+    return None
 
 
-def _validate_affordance_deployments(
-    raw: RawConfigsV21,
-    experiment_dir: Path,
-    source_map: SourceMap | None,
+def _grid_zone_error(arena: GridArena, box: GridBox) -> str | None:
+    low, high = box
+    sizes = arena.sizes
+    if len(low) != len(sizes) or len(high) != len(sizes):
+        return f"must have rank {len(sizes)} at both corners"
+    if any(not (0 <= lo < size and 0 <= hi < size) for lo, hi, size in zip(low, high, sizes, strict=True)):
+        return "has a corner outside the grid"
+    if any(lo > hi for lo, hi in zip(low, high, strict=True)):
+        return "has inverted corners"
+    return None
+
+
+def _grid_cell_error(cell: GridCell, sizes: GridCell) -> str | None:
+    if len(cell) != len(sizes):
+        return f"must have rank {len(sizes)}"
+    if any(not 0 <= coordinate < size for coordinate, size in zip(cell, sizes, strict=True)):
+        return "lies outside the grid"
+    return None
+
+
+def _zone_label(zone: str | None) -> str:
+    if zone is None:
+        return "zone: null"
+    return f"zone '{zone}'"
+
+
+def _validate_grid_capacity(
+    arena: GridArena, draws: list[str | None], fixed_cells: set[GridCell], location: str, errors: CompilationErrorCollector
+) -> None:
+    """Bound how many cells earlier draws could consume in each draw's zone."""
+    free_cells = {zone: arena.zone_cells(zone).difference(fixed_cells) for zone in dict.fromkeys(draws)}
+    # The last draw in a zone has at least as many competitors as any earlier draw there.
+    prior: Counter[str | None] = Counter()
+    required: dict[str | None, int] = {}
+    for zone in draws:
+        prior[zone] += 1
+        required[zone] = sum(count for other, count in prior.items() if other == zone or not free_cells[zone].isdisjoint(free_cells[other]))
+    for zone, count in required.items():
+        free = len(free_cells[zone])
+        if count > free:
+            if zone is None:
+                label = "the whole arena (zone: null)"
+            else:
+                label = _zone_label(zone)
+            errors.add(
+                f"Grid capacity exceeded in {label}: {free} cell(s) free after walls and fixed affordances, "
+                f"but up to {count} distinct cells are needed including earlier draws in overlapping zones.",
+                code=ErrorCode.GRID_CAPACITY_EXCEEDED,
+                location=location,
+            )
+
+
+def validate_arena_placement(level: CurriculumLevel, location: str, errors: CompilationErrorCollector) -> None:
+    """Check the arena against the level roster and its own geometry."""
+    if level.arena is None:
+        return
+    arena = level.arena.arena
+    entries = arena.placement.affordances
+    enabled = set(level.curriculum.curriculum.enabled_affordances)
+    declared = {affordance.name for affordance in level.affordances.affordances}
+    for names, description in (
+        (enabled - entries.keys(), "missing enabled affordances"),
+        (entries.keys() - declared, "undeclared affordances"),
+        ((entries.keys() & declared) - enabled, "affordances not enabled"),
+    ):
+        if names:
+            errors.add(f"Arena placement {description}: {sorted(names)}.", code=ErrorCode.ARENA_PLACEMENT_ROSTER, location=location)
+
+    grid_valid = True
+    if isinstance(arena, GridArena):
+        for cell in arena.blocked:
+            if message := _grid_cell_error(cell, arena.sizes):
+                errors.add(f"Blocked cell {list(cell)} {message}.", code=ErrorCode.ARENA_INVALID, location=location)
+                grid_valid = False
+        for zone, declaration in arena.zones.items():
+            if isinstance(declaration, BoxZone):
+                if message := _grid_zone_error(arena, declaration.box):
+                    errors.add(f"Grid zone {zone} {message}.", code=ErrorCode.ARENA_INVALID, location=location)
+                    grid_valid = False
+            else:
+                for cell in declaration.cells:
+                    if message := _grid_cell_error(cell, arena.sizes):
+                        errors.add(f"Grid zone {zone} cell {list(cell)} {message}.", code=ErrorCode.ARENA_INVALID, location=location)
+                        grid_valid = False
+    else:
+        for axis, bound in enumerate(arena.bounds):
+            try:
+                for value in bound:
+                    require_float32(value, field=f"bounds[{axis}]")
+            except ValueError as exc:
+                # Positions are float32 at runtime; a bound with no float32 value cannot place anything.
+                errors.add(f"Continuous arena {exc}.", code=ErrorCode.ARENA_INVALID, location=location)
+                return
+        if arena.zones:
+            errors.add("A continuous arena requires zones: {}.", code=ErrorCode.ARENA_INVALID, location=location)
+        if isinstance(arena.spawn, RandomSpawn) and arena.spawn.avoid_affordances:
+            errors.add("A continuous arena cannot avoid affordances at spawn.", code=ErrorCode.ARENA_INVALID, location=location)
+
+    # Affordance declaration order is compiled token slot order, not the order of the placement mapping.
+    ordered = [
+        (f"Affordance '{name}'", entries[name], False)
+        for name in dict.fromkeys(a.name for a in level.affordances.affordances)
+        if name in entries
+    ]
+    ordered.append(("Spawn", arena.spawn, True))
+    fixed_cells: set[GridCell] = set()
+    draws: list[str | None] = []
+    for subject, entry, is_spawn in ordered:
+        if isinstance(entry, FixedPlacement):
+            if message := _fixed_position_error(arena, entry):
+                code = ErrorCode.AFFORDANCE_POSITION_SUBSTRATE
+                if is_spawn:
+                    code = ErrorCode.ARENA_INVALID
+                errors.add(f"{subject} fixed position {entry.at} {message}.", code=code, location=location)
+                grid_valid = False
+            elif isinstance(arena, GridArena) and not is_spawn:
+                fixed_cells.add(tuple(int(c) for c in entry.at))
+        elif entry.zone is not None and entry.zone not in arena.zones:
+            errors.add(f"{subject} names unknown zone '{entry.zone}'.", code=ErrorCode.ARENA_INVALID, location=location)
+            grid_valid = False
+        elif not isinstance(entry, RandomSpawn) or entry.avoid_affordances:
+            draws.append(entry.zone)
+
+    if isinstance(arena, GridArena) and grid_valid:
+        _validate_grid_capacity(arena, draws, fixed_cells, location, errors)
+        spawn = arena.spawn
+        if isinstance(spawn, RandomSpawn) and not spawn.avoid_affordances and not arena.zone_cells(spawn.zone):
+            errors.add(
+                f"Grid capacity exceeded: Spawn {_zone_label(spawn.zone)} has no unblocked cells.",
+                code=ErrorCode.GRID_CAPACITY_EXCEEDED,
+                location=location,
+            )
+
+
+def validate_arena_reachability(
+    level: CurriculumLevel,
+    substrate: SpatialSubstrate,
+    custom_action_names: set[str],
+    location: str,
     errors: CompilationErrorCollector,
 ) -> None:
-    """Deployment against the placement mode, and fixed positions against the substrate.
+    """Check the spawn's two-way component over the level's enabled moves."""
+    if level.arena is None or not isinstance(level.arena.arena, GridArena):
+        return
+    arena = level.arena.arena
+    assert isinstance(substrate, DiscreteGridSubstrate)
 
-    With `training.randomize_affordances: false` the runtime places every deployed
-    affordance at its declared `deployment.positions[0]` (`vectorized_env._position_to_tensor`),
-    refusing a rank mismatch and a missing position only there, and never checking bounds
-    at all (a cell outside the grid is placed where no agent can reach it). Each of those is
-    a fact of the pack, so each is refused here at the line that declares it: every
-    deployed affordance must be `fixed`, and every fixed position the level declares must be
-    a position of the substrate. With `randomize_affordances: true` the runtime samples
-    positions and reads none of the declared ones, so nothing is checked.
-    """
-    substrate = raw.stratum.stratum.substrate
-    axes = grid_axis_sizes(substrate)
-    bounds: list[tuple[float, float]] | None = None
-    if substrate.type in {"continuous", "continuousnd"} and substrate.continuous is not None:
-        bounds = list(substrate.continuous.bounds)
-    if axes is not None:
-        rank: int | None = len(axes)
-        extent = "x".join(str(size) for size in axes)
-    elif bounds is not None:
-        rank = len(bounds)
-        extent = "x".join(f"[{low}, {high}]" for low, high in bounds)
-    else:
-        rank = None
-        extent = "aspatial"
-    for level_name, level in raw.levels.items():
-        if level.training.randomize_affordances:
+    enabled_actions = level.curriculum.curriculum.enabled_actions
+    enabled = None
+    if enabled_actions is not None:
+        enabled = enabled_actions.complete_set(custom_action_names)
+    full_movement = [action for action in substrate.get_default_actions() if action.type == "movement"]
+    moves = [action.delta for action in full_movement if enabled is None or action.name in enabled]
+    if not arena.blocked and len(moves) == len(full_movement):
+        return
+
+    # Use exactly the transitions that the action mask and executor allow.
+    free = sorted(arena.zone_cells(None))
+    positions = torch.tensor(free, dtype=torch.long, device="cpu")
+    deltas = torch.tensor(moves, dtype=torch.long, device="cpu").reshape(len(moves), substrate.position_dim)
+    legal = torch.ones((len(free), len(deltas)), dtype=torch.bool, device="cpu")
+    substrate.mask_blocked_moves(legal, positions, deltas)
+    targets = substrate.apply_movement(positions[:, None, :], deltas).tolist()
+    neighbors = {
+        cell: [tuple(target) for target, allowed in zip(row, mask, strict=True) if allowed]
+        for cell, row, mask in zip(free, targets, legal.tolist(), strict=True)
+    }
+
+    def closure(start: GridCell, edges: dict[GridCell, list[GridCell]]) -> set[GridCell]:
+        seen, pending = {start}, [start]
+        while pending:
+            for cell in edges[pending.pop()]:
+                if cell not in seen:
+                    seen.add(cell)
+                    pending.append(cell)
+        return seen
+
+    sources: dict[GridCell, list[GridCell]] = {cell: [] for cell in free}
+    for cell, cell_targets in neighbors.items():
+        for target in cell_targets:
+            sources[target].append(cell)
+
+    # The spawn's strongly connected component: cells an agent can reach from spawn and come back from.
+    # Every spawn and placement cell must lie in it, so any world reaches every affordance from any spawn.
+    zones: dict[str | None, frozenset[GridCell]] = {None: frozenset(free)}
+    entries = [("Spawn", arena.spawn), *((f"Affordance '{name}'", entry) for name, entry in arena.placement.affordances.items())]
+    reachable: set[GridCell] = set()
+    connected: set[GridCell] = set()
+    for subject, entry in entries:
+        if isinstance(entry, FixedPlacement):
+            cells = frozenset({tuple(int(c) for c in entry.at)})
+            label = f"fixed position {entry.at}"
+        else:
+            if entry.zone not in zones:
+                zones[entry.zone] = arena.zone_cells(entry.zone)
+            cells = zones[entry.zone]
+            label = _zone_label(entry.zone)
+        if subject == "Spawn":
+            anchor = min(cells)
+            reachable = closure(anchor, neighbors)
+            connected = reachable & closure(anchor, sources)
+        if not cells <= connected:
+            first = list(min(cells - connected))
+            if subject == "Spawn":
+                problem = f"is not connected: cells {list(anchor)} and {first} cannot both reach each other"
+            elif tuple(first) in reachable:
+                problem = f"cannot be left back to spawn cell {list(anchor)} (e.g. cell {first})"
+            else:
+                problem = f"is unreachable from spawn cell {list(anchor)} (e.g. cell {first})"
+            errors.add(
+                f"{subject} {label} {problem} over the level's enabled moves.",
+                code=ErrorCode.ARENA_INVALID,
+                location=location,
+            )
+            return
+    if not neighbors[anchor]:
+        errors.add(
+            f"Spawn cell {list(anchor)} has no legal move over the level's enabled moves, so an agent there has no "
+            "movement action at all. Open a neighbouring cell or enable a move into one.",
+            code=ErrorCode.ARENA_INVALID,
+            location=location,
+        )
+        return
+    trap = reachable - connected
+    if trap:
+        errors.add(
+            f"Free cell {list(min(trap))} can be entered from spawn cell {list(anchor)} but never left back to it over "
+            "the level's enabled moves. Mark it blocked, open a way back, or enable the moves.",
+            code=ErrorCode.ARENA_INVALID,
+            location=location,
+        )
+        return
+    # Authored item cells must be in the spawn's component, as fixed affordances are.
+    appearance = level.items_appearance
+    rules = []
+    if appearance is not None:
+        rules = appearance.items
+    free_set = frozenset(free)
+    for rule in rules:
+        placement = rule.placement
+        if placement is None:
             continue
-        fallback = str(experiment_dir / "levels" / level_name / "affordances")
-        deployed = set(level.training.enabled_affordances)
-        for index, affordance in enumerate(level.affordances.affordances):
-            deployment = affordance.deployment
-            key = f"levels/{level_name}/affordances:affordances[{index}].deployment"
-            if rank is not None and affordance.name in deployed and deployment.type != "fixed":
+        raw_cells: list[Any] = []
+        if placement.mode == "fixed" and placement.fixed_positions is not None:
+            raw_cells = list(placement.fixed_positions)
+        elif placement.mode == "scripted" and placement.script is not None:
+            raw_cells = [event["position"] for event in placement.script]
+        for raw_cell in raw_cells:
+            cell = tuple(int(c) for c in raw_cell)
+            if cell in free_set and cell not in connected:
                 errors.add(
-                    f"Affordance '{affordance.name}' has deployment.type='{deployment.type}' but level '{level_name}' declares "
-                    "training.randomize_affordances: false, so the runtime needs an explicit position for it. "
-                    "Declare deployment.type: fixed with positions, or set randomize_affordances: true.",
-                    code=ErrorCode.AFFORDANCE_POSITION_REQUIRED,
-                    location=locate(source_map, f"{key}.type", locate(source_map, key, fallback)),
+                    f"Item '{rule.item_type}' {placement.mode} placement cell {list(cell)} is not connected both ways to "
+                    f"spawn cell {list(anchor)} over the level's enabled moves.",
+                    code=ErrorCode.ARENA_INVALID,
+                    location=location,
                 )
-            if deployment.type != "fixed":
-                continue
-            positions_location = locate(source_map, f"{key}.positions", locate(source_map, key, fallback))
-            if rank is None:
-                errors.add(
-                    f"Affordance '{affordance.name}' declares fixed positions, but the substrate is aspatial and has no "
-                    "positions. Use deployment.type: random.",
-                    code=ErrorCode.AFFORDANCE_POSITION_SUBSTRATE,
-                    location=positions_location,
-                )
-                continue
-            for position in deployment.positions:
-                if len(position) != rank:
-                    errors.add(
-                        f"Affordance '{affordance.name}' fixed position {list(position)} has {len(position)} coordinate(s), "
-                        f"but the {substrate.type} substrate has rank {rank} ({extent}).",
-                        code=ErrorCode.AFFORDANCE_POSITION_SUBSTRATE,
-                        location=positions_location,
-                    )
-                    continue
-                if axes is not None:
-                    inside = all(0 <= coordinate < size for coordinate, size in zip(position, axes, strict=True))
-                else:
-                    assert bounds is not None
-                    inside = all(low <= coordinate <= high for coordinate, (low, high) in zip(position, bounds, strict=True))
-                if not inside:
-                    errors.add(
-                        f"Affordance '{affordance.name}' fixed position {list(position)} lies outside the {substrate.type} "
-                        f"substrate ({extent}); it would be placed where no agent can reach it.",
-                        code=ErrorCode.AFFORDANCE_POSITION_SUBSTRATE,
-                        location=positions_location,
-                    )
+                return
+    # Random items can use any free cell; grid items can only use their spacing lattice.
+    pocket = free_set - reachable
+    for rule in rules:
+        placement = rule.placement
+        if placement is None or placement.mode == "random":
+            eligible = pocket
+        elif placement.mode == "grid":
+            eligible = frozenset(cell for cell in pocket if placement.matches_grid_spacing(cell))
+        else:
+            continue
+        if eligible:
+            errors.add(
+                f"Free cell {list(min(eligible))} is unreachable from spawn cell {list(anchor)}, and random or grid item "
+                "placement may put an item there. Mark the enclosed cells blocked or open a path to them.",
+                code=ErrorCode.ARENA_INVALID,
+                location=location,
+            )
+            return
 
 
 def _validate_opening_hours_day_period(
@@ -543,6 +490,141 @@ def _validate_opening_hours_day_period(
                 code=ErrorCode.AFFORDANCE_OPENING_HOURS_DAY_PERIOD,
                 location=locate(source_map, key, locate(source_map, f"levels/{level_name}/affordances:{affordance.name}", fallback)),
             )
+
+
+def _learner_cross_checks(
+    level: CurriculumLevel,
+    *,
+    brain: BrainConfig,
+    directory: Path,
+    source_map: SourceMap | None,
+    errors: CompilationErrorCollector,
+) -> None:
+    """Refuse geometry that cannot reach an update, even at the declared time limit."""
+    prefix = f"levels/{level.name}"
+
+    def at(path: str) -> str:
+        family, _, field = path.partition(".")
+        if family == "brain" and level.brain is None:
+            return locate(source_map, f"brain:{field}", str(directory / "brain.yaml"))
+        return locate(source_map, f"{prefix}/{family}:{field}", str(directory / prefix / f"{family}.yaml"))
+
+    def label(path: str, value: object) -> str:
+        return f"{path} ({value}) at {at(path)}"
+
+    def refuse(code: ErrorCode, path: str, problem: str) -> None:
+        errors.add(f"Level '{level.name}': {problem}", code=code, location=at(path))
+
+    identity, learner = level.run.identity, level.learner
+    worlds = identity.worlds
+    limit = level.curriculum.curriculum.episode.time_limit
+    update, replay = learner.update, learner.replay
+    recurrent = brain.memory.type == "lstm"
+    sequential = replay.type in ("sequential_uniform", "sequential_prioritized")
+
+    if level.evaluation.seed == identity.seed:
+        refuse(
+            ErrorCode.EVALUATION_TRAINING_SEED_COLLISION,
+            "evaluation.seed",
+            f"{label('evaluation.seed', level.evaluation.seed)} must differ from {label('run.identity.seed', identity.seed)}.",
+        )
+    if recurrent != sequential:
+        refuse(
+            ErrorCode.REPLAY_KIND_INCOMPATIBLE,
+            "learner.replay.type",
+            f"{label('learner.replay.type', replay.type)} does not match {label('brain.memory.type', brain.memory.type)}. "
+            "Sequential replay requires LSTM memory, and LSTM memory requires sequential replay.",
+        )
+    if (update.sequence_length is not None) != recurrent:
+        refuse(
+            ErrorCode.REPLAY_KIND_INCOMPATIBLE,
+            "learner.update.sequence_length",
+            f"{label('learner.update.sequence_length', update.sequence_length)} requires a positive length for LSTM memory "
+            f"and null otherwise, but {label('brain.memory.type', brain.memory.type)}.",
+        )
+    if not sequential and replay.capacity < worlds:
+        refuse(
+            ErrorCode.FLAT_REPLAY_CAPACITY_BELOW_POPULATION,
+            "learner.replay.capacity",
+            f"{label('learner.replay.capacity', replay.capacity)} must be >= "
+            f"{label('run.identity.worlds', worlds)} to retain every lane in a vector tick.",
+        )
+
+    horizon = label("run.identity.episodes", identity.episodes)
+    time_limit = label("curriculum.episode.time_limit", limit)
+    cadence = label("learner.update.train_frequency", update.train_frequency)
+    max_ticks = identity.episodes * limit
+    last_tick = max_ticks - max_ticks % update.train_frequency
+    if sequential:
+        code = ErrorCode.RECURRENT_REPLAY_UNTRAINABLE
+    else:
+        code = ErrorCode.FLAT_REPLAY_UNTRAINABLE
+    if last_tick == 0:
+        refuse(code, "learner.update.train_frequency", f"{horizon} x {time_limit} cannot reach {cadence}, the first training opportunity.")
+        return
+
+    if replay.type == "uniform" or replay.type == "prioritized":
+        admitted = worlds * last_tick
+        rows = min(admitted, replay.capacity)
+    else:
+        # Learner service precedes completed-lane admission on the update tick.
+        prior_ticks = last_tick - 1
+        earlier_ticks = min(prior_ticks, (identity.episodes - 1) * limit)
+        admitted = earlier_ticks * worlds + (prior_ticks - earlier_ticks) * (worlds - 1)
+        rows = min(admitted, replay.capacity)
+
+    budget = (
+        f"{horizon}, {time_limit}, {label('run.identity.worlds', worlds)}, and {cadence} allow "
+        f"{rows} retained transitions at most through the last usable learner tick"
+    )
+    if sequential:
+        budget += " (on that tick, recurrent replay only admits completed lanes after learning)"
+    if rows < replay.min_size:
+        refuse(code, "learner.replay.min_size", f"{budget}, fewer than {label('learner.replay.min_size', replay.min_size)}.")
+
+    units = rows
+    if replay.type == "sequential_uniform" or replay.type == "sequential_prioritized":
+        window = update.sequence_length
+        if window is None:
+            return  # diagnosed by the memory check above
+        if replay.sequence_mode == "fixed_full":
+            sequence = label("learner.update.sequence_length", window)
+            for path, value in (("learner.replay.capacity", replay.capacity), ("curriculum.episode.time_limit", limit)):
+                if window > value:
+                    refuse(
+                        code,
+                        "learner.update.sequence_length",
+                        f"{sequence} exceeds {label(path, value)}: in fixed_full mode no full window can ever be stored.",
+                    )
+            if prior_ticks < window <= min(limit, replay.capacity):
+                refuse(
+                    code,
+                    "learner.update.sequence_length",
+                    f"{sequence} leaves no full window before the last training tick under {horizon}, {time_limit} and {cadence}.",
+                )
+            # A qualifying fragment spends at least one full window of the
+            # retained row budget, and cannot contribute more than one episode.
+            eligible = min(rows, (rows // window) * min(limit, prior_ticks))
+            if window <= min(limit, replay.capacity, prior_ticks) and eligible < replay.min_size <= rows:
+                refuse(
+                    code,
+                    "learner.replay.min_size",
+                    f"{budget}, with {eligible} eligible transitions at most in fragments qualifying for "
+                    f"{sequence} under {label('learner.replay.capacity', replay.capacity)}, fewer than "
+                    f"{label('learner.replay.min_size', replay.min_size)}.",
+                )
+            units = max(0, rows - window + 1)
+
+    successive = replay.type == "uniform"
+    if replay.type in ("prioritized", "sequential_prioritized"):
+        successive = replay.sampling_mode == SUCCESSIVE
+    if successive and units < replay.batch_size:
+        refuse(
+            code,
+            "learner.replay.batch_size",
+            f"{budget}, at most {units} sampleable units, fewer than "
+            f"{label('learner.replay.batch_size', replay.batch_size)} without replacement.",
+        )
 
 
 def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map: SourceMap | None) -> None:
@@ -592,54 +674,25 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
                     ),
                 )
 
-    vision_support = raw.stratum.stratum.vision_support
-    for level_name, level in raw.levels.items():
-        active = level.curriculum.curriculum.active_vision
-        if active in {"local", "partial"}:
-            active_canon = "partial"
-        else:
-            active_canon = "global"
-        if active_canon == "global" and vision_support not in {"global", "both"}:
-            errors.add(
-                "Invalid vision configuration: curriculum.active_vision='global' requires stratum.vision_support in ['global','both'].",
-                code=ErrorCode.VISION_INCOMPATIBLE,
-                location=locate(source_map, f"levels/{level_name}/curriculum", str(experiment_dir / "levels" / level_name / "curriculum")),
-            )
-        if active_canon == "partial" and vision_support not in {"partial", "both"}:
-            errors.add(
-                (
-                    "Invalid vision configuration: curriculum.active_vision=partial/local "
-                    "requires stratum.vision_support in ['partial','both']."
-                ),
-                code=ErrorCode.VISION_INCOMPATIBLE,
-                location=locate(source_map, f"levels/{level_name}/curriculum", str(experiment_dir / "levels" / level_name / "curriculum")),
-            )
+    if raw.stratum.stratum.substrate.type == "aspatial":
+        for level_name, level in raw.levels.items():
+            if level.curriculum.curriculum.active_vision == "partial":
+                errors.add(
+                    "curriculum.active_vision 'partial' has nothing to filter on an aspatial substrate; " "declare active_vision: global.",
+                    code=ErrorCode.VISION_INCOMPATIBLE,
+                    location=locate(
+                        source_map, f"levels/{level_name}/curriculum", str(experiment_dir / "levels" / level_name / "curriculum")
+                    ),
+                )
 
-    substrate = raw.stratum.stratum.substrate
-
-    validator = SubstrateActionValidator(substrate, raw.actions)
-    validation_result = validator.validate()
-    for err in validation_result.errors:
-        errors.add(
-            err,
-            code=ErrorCode.SUBSTRATE_ACTION_INCOMPATIBLE,
-            location=locate(source_map, "actions", str(experiment_dir / "actions")),
+    for level in raw.levels.values():
+        _learner_cross_checks(
+            level,
+            brain=raw.brain if level.brain is None else level.brain,
+            directory=experiment_dir,
+            source_map=source_map,
+            errors=errors,
         )
-    for warn in validation_result.warnings:
-        errors.add(
-            warn,
-            code=ErrorCode.SUBSTRATE_ACTION_WARNING_AS_ERROR,
-            location=locate(source_map, "actions", str(experiment_dir / "actions")),
-        )
-
-    if substrate.type in {"continuous", "continuousnd"}:
-        continuous_cfg = getattr(substrate, "continuous", None)
-        if continuous_cfg is None or getattr(continuous_cfg, "interaction_radius", None) is None:
-            errors.add(
-                "Continuous substrates require an explicit interaction_radius; no defaults are applied.",
-                code=ErrorCode.INTERACTION_RADIUS_MISSING,
-                location=locate(source_map, "stratum", str(experiment_dir / "stratum")),
-            )
 
     environment_location = locate(source_map, "environment", str(experiment_dir / "environment"))
     env_meter_names = {m.name for m in raw.environment.environment.meters}
@@ -680,11 +733,8 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
             location=locate(source_map, "environment", str(experiment_dir / "environment")),
         )
 
-    grid_capacity = grid_capacity_for_substrate(substrate)
-    _validate_item_placements(raw, experiment_dir, source_map, errors)
+    validate_item_placements(raw, experiment_dir, source_map, errors)
     _validate_item_arena_profiles(raw, source_map, errors)
-    _validate_affordance_deployments(raw, experiment_dir, source_map, errors)
-    _validate_expression_static_facts(raw, source_map, errors)
     _validate_opening_hours_day_period(raw, experiment_dir, source_map, errors)
 
     for level_name, level in raw.levels.items():
@@ -721,19 +771,31 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
 
         level_edges = {(c.source, c.target) for c in level.bars.cascades}
         missing_edges = env_edges - level_edges
-        extra_edges = level_edges - env_edges
         if missing_edges:
             errors.add(
                 f"Missing cascades (must match environment cascade_graph at {environment_location}): {sorted(missing_edges)}",
                 code=ErrorCode.CASCADE_MISSING,
                 location=locate(source_map, f"levels/{level_name}/bars", str(level_dir / "bars")),
             )
-        if extra_edges:
-            errors.add(
-                f"Extra cascades not declared in environment cascade_graph at {environment_location}: {sorted(extra_edges)}",
-                code=ErrorCode.CASCADE_EXTRA,
-                location=locate(source_map, f"levels/{level_name}/bars", str(level_dir / "bars")),
-            )
+        for index, cascade in enumerate(level.bars.cascades):
+            edge = (cascade.source, cascade.target)
+            if edge in env_edges:
+                continue
+            key = f"levels/{level_name}/bars:cascades[{index}]"
+            unknown = [(field, meter) for field, meter in zip(("source", "target"), edge, strict=True) if meter not in env_meter_names]
+            if unknown:
+                for field, meter in unknown:
+                    errors.add(
+                        f"Cascade references unknown {field} meter '{meter}' in environment declaration at {environment_location}.",
+                        code=ErrorCode.CASCADE_EXTRA,
+                        location=locate(source_map, f"{key}.{field}", str(level_dir / "bars")),
+                    )
+            else:
+                errors.add(
+                    f"Extra cascade not declared in environment cascade_graph at {environment_location}: {edge}",
+                    code=ErrorCode.CASCADE_EXTRA,
+                    location=locate(source_map, key, str(level_dir / "bars")),
+                )
 
         level_mod_pairs = {(m.bar, tuple(sorted(m.affordances))) for m in level.affordances.modulations}
         missing_mods = env_mod_pairs - level_mod_pairs
@@ -758,13 +820,6 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
                     code=ErrorCode.AFFORDANCE_OPENING_HOURS_MISSING,
                     location=locate(source_map, f"levels/{level_name}/affordances:{aff.name}", str(level_dir / "affordances")),
                 )
-            deployment = getattr(aff, "deployment", None)
-            if deployment is not None and getattr(deployment, "type", None) == "fixed" and not deployment.positions:
-                errors.add(
-                    f"Affordance '{aff.name}' has deployment.type='fixed' but no positions specified.",
-                    code=ErrorCode.AFFORDANCE_DEPLOYMENT_POSITIONS_MISSING,
-                    location=locate(source_map, f"levels/{level_name}/affordances:{aff.name}", str(level_dir / "affordances")),
-                )
             invalid_cost_meters = [name for name in aff.costs.keys() if name not in env_meter_names]
 
             invalid_interaction_meters = []
@@ -783,35 +838,16 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
                     location=locate(source_map, f"levels/{level_name}/affordances:{aff.name}", str(level_dir / "affordances")),
                 )
 
-        normalized_enabled = set(level.training.enabled_affordances)
+        normalized_enabled = set(level.curriculum.curriculum.enabled_affordances)
         invalid_enabled = normalized_enabled - env_affordance_names
         if invalid_enabled:
             errors.add(
-                f"Invalid enabled_affordances in training: unknown entries {sorted(invalid_enabled)}",
+                f"Invalid curriculum.enabled_affordances: unknown entries {sorted(invalid_enabled)}",
                 code=ErrorCode.ENABLED_AFFORDANCES_INVALID,
-                location=locate(source_map, f"levels/{level_name}/training", str(level_dir / "training")),
+                location=locate(source_map, f"levels/{level_name}/curriculum:enabled_affordances", str(level_dir / "curriculum")),
             )
 
-        # Under S1 the batch is N independent single-agent worlds sharing one affordance layout:
-        # random placement needs one world to hold its deployed affordances plus its one agent,
-        # whatever the population size. That is a fact of the pack, so it refuses here rather
-        # than at runtime (which used to fall back, silently, to declared positions).
-        if grid_capacity is not None and level.training.randomize_affordances:
-            deployed_count = len(normalized_enabled)
-            required_slots = deployed_count + 1
-            if required_slots > grid_capacity:
-                training_fallback = str(level_dir / "training")
-                errors.add(
-                    f"Grid capacity exceeded: level '{level_name}' randomizes {deployed_count} deployed affordance(s) plus one "
-                    f"agent per world ({required_slots} distinct cells), but the substrate has {grid_capacity} cell(s). "
-                    "Enlarge the substrate, deploy fewer affordances, or set randomize_affordances: false with fixed positions.",
-                    code=ErrorCode.GRID_CAPACITY_EXCEEDED,
-                    location=locate(
-                        source_map,
-                        f"levels/{level_name}/training:randomize_affordances",
-                        locate(source_map, f"levels/{level_name}/training", training_fallback),
-                    ),
-                )
+        validate_arena_placement(level, locate(source_map, f"levels/{level_name}/arena", str(level_dir / "arena")), errors)
 
     for level_name, level in raw.levels.items():
         level_path = experiment_dir / "levels" / level_name / "drive"

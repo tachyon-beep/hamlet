@@ -24,12 +24,21 @@ from typing import Literal
 
 import torch
 
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.recording.data_structures import EpisodeMetadata, RecordedStep
+from townlet.recording.data_structures import RECORDING_FORMAT_VERSION, EpisodeMetadata, RecordedStep
+from townlet.substrate.description import GridDescription
 from townlet.substrate.grid2d import Grid2DSubstrate
 from townlet.substrate.grid3d import Grid3DSubstrate
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
+from townlet.vfs.random_draws import VFSWorldContext
+
+
+def item_world_context(count: int, *, episode: int = 0) -> VFSWorldContext:
+    """Explicit world identities for standalone item-manager tests."""
+    return VFSWorldContext(training_seed=42, world_ids=tuple(f"world-{i}" for i in range(count)), world_episode_seqs=(episode,) * count)
+
 
 # =============================================================================
 # INTERNAL HELPERS
@@ -133,7 +142,7 @@ class TestDimensions:
     GRID3D_ACTION_DIM: int = 10
 
     GRIDND_7D_POSITION_DIM: int = 7
-    GRIDND_7D_ACTION_DIM: int = 16
+    GRIDND_7D_ACTION_DIM: int = 15
 
 
 # =============================================================================
@@ -161,16 +170,19 @@ def make_grid2d_substrate(
 
     Example:
         >>> substrate = make_grid2d_substrate(width=3, height=3)
-        >>> substrate.action_space_size
-        6
+        >>> len(substrate.get_default_actions())
+        9
         >>> substrate.position_dim
         2
     """
     return Grid2DSubstrate(
         width=width,
         height=height,
-        boundary=boundary,
+        boundaries=(boundary,) * 2,
         distance_metric=distance_metric,
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
     )
 
 
@@ -196,8 +208,8 @@ def make_grid3d_substrate(
 
     Example:
         >>> substrate = make_grid3d_substrate(width=5, height=5, depth=3)
-        >>> substrate.action_space_size
-        8
+        >>> len(substrate.get_default_actions())
+        11
         >>> substrate.position_dim
         3
     """
@@ -205,8 +217,11 @@ def make_grid3d_substrate(
         width=width,
         height=height,
         depth=depth,
-        boundary=boundary,
+        boundaries=(boundary,) * 3,
         distance_metric=distance_metric,
+        topology="cubic",
+        enable_diagonals=True,
+        blocked=(),
     )
 
 
@@ -479,11 +494,15 @@ def make_vectorized_env_from_pack(
     """Instantiate VectorizedHamletEnv from a compiled config pack."""
 
     universe = _compile_universe(config_dir, primary_level=level_name)
+    roster = WorldRosterDeclaration(tuple(f"builder-world-{i}" for i in range(num_agents)))
     return VectorizedHamletEnv.from_universe(
         universe,
         level_name=level_name,
         num_agents=num_agents,
         device=device,
+        world_roster=roster,
+        training_seed=universe.get_level(level_name).run.identity.seed,
+        lane_world_ids=roster.world_ids,
     )
 
 
@@ -496,6 +515,22 @@ def make_test_meters() -> tuple[float, ...]:
     """Return canonical 8-meter tuple used across recording/config tests."""
 
     return (1.0, 0.9, 0.8, 0.5, 0.7, 0.6, 0.95, 0.85)
+
+
+TEST_METER_NAMES = tuple(f"meter_{index}" for index in range(8))
+
+
+def make_recording_grid(sizes: list[int], *, diagonals: bool = True) -> GridDescription:
+    return {
+        "kind": "grid",
+        "rank": len(sizes),
+        "sizes": sizes,
+        "boundaries": ["clamp"] * len(sizes),
+        "distance_metric": "manhattan",
+        "topology": "square" if len(sizes) == 2 else "hypercube",
+        "diagonals": diagonals,
+        "blocked": [],
+    }
 
 
 def make_test_episode_metadata(
@@ -517,10 +552,15 @@ def make_test_episode_metadata(
         intrinsic_weight=0.0,
         timestamp=1234567890.0,
         affordance_layout={"Bed": (2, 3)},
+        substrate=make_recording_grid([8, 8]),
+        meter_names=TEST_METER_NAMES,
         affordance_visits={"Bed": 1},
         custom_action_uses={},
+        terminal_id="test_terminal",
+        terminal_outcome="failure",
         completion_reason="authored_terminal",
         shaping_reward=0.0,
+        composition_reward=0.0,
     )
 
 
@@ -548,22 +588,24 @@ def make_test_recorded_step(
         q_values=None,
         extrinsic_reward=reward,
         shaping_reward=0.0,
+        composition_reward=0.0,
     )
 
 
-def make_test_recording_payload(*, episode_id: int, completion_reason: str) -> dict:
+def make_test_recording_payload(*, episode_id: int, completion_reason: str, substrate: GridDescription | None = None) -> dict:
     """Build an independent current-format ledger with an earlier reward and zero last row."""
     steps = [
         {
             "step": index,
-            "position": [3, 5],
+            "position": [3, 4],
             "meters": list(make_test_meters()),
             "action": 0,
             "reward": 1.0 if index == 0 else 0.0,
             "extrinsic_reward": 0.5 if index == 0 else 0.0,
             "intrinsic_reward": 0.3 if index == 0 else 0.0,
             "shaping_reward": 0.2 if index == 0 else 0.0,
-            "done": index == 1 and completion_reason in {"authored_terminal", "retirement"},
+            "composition_reward": 0.0,
+            "done": index == 1 and completion_reason == "authored_terminal",
             "q_values": None,
             "epsilon": 0.5,
             "action_masks": None,
@@ -579,13 +621,18 @@ def make_test_recording_payload(*, episode_id: int, completion_reason: str) -> d
         "extrinsic_reward": sum(row["extrinsic_reward"] for row in steps),
         "intrinsic_reward": sum(row["intrinsic_reward"] for row in steps),
         "shaping_reward": sum(row["shaping_reward"] for row in steps),
+        "composition_reward": 0.0,
         "completion_reason": completion_reason,
+        "terminal_id": "test_terminal" if completion_reason == "authored_terminal" else None,
+        "terminal_outcome": "failure" if completion_reason == "authored_terminal" else None,
         "curriculum_stage": 1,
         "epsilon": 0.5,
         "intrinsic_weight": 0.1,
         "timestamp": 1234567890.0,
         "affordance_layout": {"Bed": [2, 3]},
+        "substrate": make_recording_grid([8, 8]) if substrate is None else substrate,
+        "meter_names": list(TEST_METER_NAMES),
         "affordance_visits": {"Bed": 1},
         "custom_action_uses": {"WAIT": 2},
     }
-    return {"version": 2, "metadata": metadata, "steps": steps, "affordances": {"Bed": [2, 3]}}
+    return {"version": RECORDING_FORMAT_VERSION, "metadata": metadata, "steps": steps, "affordances": {"Bed": [2, 3]}}

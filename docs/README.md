@@ -11,20 +11,14 @@ says where everything else is and how far to rely on it.
 > The six documents in [architecture/](architecture/) are the architecture of record, and the
 > code is being brought into line with them. Older design documents that had drifted have been
 > removed from the published tree; they remain in git history.
->
-> Some pages cite paths under `internal/` (archived designs, plans and product decision records).
-> That folder is not published. Recover it with
-> `git checkout a800da6a -- internal && git rm -r -q --cached internal`.
 
 ## By task
 
 | I want to… | Read |
 | --- | --- |
 | Run training and the live viewer | [manual/UNIFIED_SERVER_USAGE.md](manual/UNIFIED_SERVER_USAGE.md) |
-| Write or change a config pack | [config-schemas/](config-schemas/), starting with [declarations.md](config-schemas/declarations.md) and [variables.md](config-schemas/variables.md) |
-| See worked substrate examples | [examples/](examples/) |
+| Write or change a config pack | [config-schemas/](config-schemas/), starting with [declarations.md](config-schemas/declarations.md) and [variables.md](config-schemas/variables.md); the packs under `configs/` are working examples |
 | Understand how the system fits together | [architecture/HLD.md](architecture/HLD.md) |
-| Change engine behaviour safely | [oracle/ORACLE.md](oracle/ORACLE.md) and the [divergence register](oracle/known-divergences.md) |
 | Understand where the project is going | [vision.md](vision.md) |
 
 ## Directory guide
@@ -33,12 +27,9 @@ says where everything else is and how far to rely on it.
 | --- | --- | --- |
 | [architecture/](architecture/) | Six-document design set: [HLD](architecture/HLD.md), [compiler](architecture/COMPILER.md), [spatial substrates](architecture/STRATA.md), [universe as code](architecture/UAC.md), [brain as code](architecture/BAC.md), [variables](architecture/VFS.md) | Reviewed against source in August 2026. |
 | [config-schemas/](config-schemas/) | Reference for each declaration family | Current, except pages carrying a staleness banner. The DTOs in `src/townlet/config/` are authoritative. |
-| [design/](design/) | Design specs for the differential harness and token observations | Accepted designs that the code cites. |
-| [manual/](manual/) | Operator guides: training and the live viewer, TensorBoard, recording, replay, video export, POMDP support | The training guide and POMDP reference are current. The recording, replay, video and TensorBoard guides carry a banner listing what is out of date. |
-| [examples/](examples/) | Substrate configuration examples | Current. |
-| [oracle/](oracle/) | Rules for the frozen reference implementation, the register of accepted differences, and the frozen evidence inputs that scripts and tests compare against | Current and enforced by tests. |
-| [remediation/](remediation/) | The active compiler, VFS, strata and effects remediation programme and its review records | Working records for in-flight work; `STATUS.md` there is the entry point. |
-| [teachable_moments/](teachable_moments/) | Emergent behaviours and "interesting failures" kept as teaching material | Re-verified against source; read its README first. |
+| [design/](design/) | The token observation design spec | Accepted designs that the code cites. |
+| [manual/](manual/) | Operator guides: training and the live viewer, TensorBoard, replay, video export, POMDP support | Current. |
+| [remediation/](remediation/) | Working records for the in-flight compiler, VFS, strata and effects remediation | Temporary; removed when that work finishes. |
 
 ## Common traps
 
@@ -49,14 +40,13 @@ says where everything else is and how far to rely on it.
 - **`configs/global_actions.yaml` and `configs/templates/` do not exist.** `actions.yaml` lives at
   pack level.
 - **`substrate.yaml` is called `stratum.yaml`** in real packs.
-- **The five default curriculum levels are three distinct universes.** `bars.yaml`,
-  `affordances.yaml` and `drive.yaml` are identical across all five, and grid size is set once
-  per pack.
+- **Each default curriculum level declares its own world.** Grid size and boundaries live in
+  each level's `arena.yaml`; L0_0 and L0_5 deploy fewer affordances and author their own drives.
 
 ## Writing new documents
 
 - Date any status claim, and say what you checked it against.
 - Cite source paths rather than restating behaviour that will change.
 - Do not write a dimension, hash or coverage figure you have not just measured.
-- [vision.md](vision.md) condenses the product record. References to `PDR-NNNN` are numbered product decision records. They are kept in git history
-  rather than the published tree.
+- Some pages still cite numbered decision records (`PDR-NNNN`) or `internal/` paths. Those
+  records are not part of the published repository.

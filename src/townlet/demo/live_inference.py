@@ -6,41 +6,61 @@ Provides step-by-step visualization at human-watchable speed.
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import torch
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
-from townlet.curriculum.adversarial import AdversarialCurriculum
+from townlet.config.evaluation_config import RewardMetric
+from townlet.config.exploration_policy import ExplorationRuntime, build_exploration
+from townlet.config.world_roster import WorldRosterDeclaration, validate_world_snapshot
+from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.factory import build_curriculum
-from townlet.demo.database import DemoDatabase
+from townlet.demo.evaluation_view import DecisionStream, EvaluationRunView, ServingCuriosity, configure_policy, resolve_evaluation_view
 from townlet.demo.presentation import build_meter_metadata, presentation_payload
-from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.population.vectorized import VectorizedPopulation
+from townlet.demo.run_identity import read_training_run
+from townlet.environment.reward_ledger import RewardRow, accumulate_rows, derive_composition
+from townlet.environment.vectorized_env import WorldReceiptIssuer
+from townlet.environment.viewer_world import ViewerWorld
+from townlet.exploration.scoped_curiosity import CuriosityBank
+from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
+from townlet.population.vectorized import TELEMETRY_SCHEMA_VERSION, VectorizedPopulation
+from townlet.recording.data_structures import UnsupportedRecordingFormatError
 from townlet.recording.replay import ReplayManager
-from townlet.substrate.continuous import ContinuousSubstrate
-from townlet.substrate.grid2d import Grid2DSubstrate
-from townlet.substrate.grid3d import Grid3DSubstrate
-from townlet.substrate.gridnd import GridNDSubstrate
+from townlet.substrate.description import SubstrateDescription
 from townlet.training.checkpoint_utils import (
     assert_checkpoint_identity,
-    safe_torch_load,
     validate_demo_checkpoint_payload,
     validate_demo_checkpoint_runtime_fields,
-    verify_checkpoint_digest,
+    validate_demo_continuation_fields,
+    validate_demo_world_boundary,
 )
+from townlet.training.load_modes import CheckpointRef, check_run_id, load_changed_checkpoint
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
 logger = logging.getLogger(__name__)
 
 
-TELEMETRY_SCHEMA_VERSION = "1.0.0"
+# Evaluation protocol identity is separate from checkpoint identity.
+LIVE_INFERENCE_SCHEMA_VERSION = "2.0.0"
+_REWARD_CONTRIBUTORS = ("extrinsic", "intrinsic", "shaping")
+_REWARD_COMPONENTS = (*_REWARD_CONTRIBUTORS, "composition")
+
+
+@dataclass(slots=True)
+class _ServedEpisode:
+    """One open viewer episode: begun by exactly one population reset, advanced one decision at a time."""
+
+    policy_mode: str
+    max_steps: int
+    agent_snapshot: dict[str, Any]
+    reward_rows: list[RewardRow]
 
 
 def build_agent_telemetry_payload(
@@ -55,13 +75,16 @@ def build_agent_telemetry_payload(
             "agents": [],
         }
 
-    snapshot = population.build_telemetry_snapshot(episode_index=episode_index)
-    snapshot["schema_version"] = TELEMETRY_SCHEMA_VERSION
-    return snapshot
+    return population.build_telemetry_snapshot(episode_index=episode_index)
 
 
 class LiveInferenceServer:
-    """Runs inference on latest checkpoint with step-by-step WebSocket streaming."""
+    """Runs inference on latest checkpoint with step-by-step WebSocket streaming.
+
+    Building the policy and resetting viewer worlds draw from the ambient RNG of the process
+    that constructs this class, so it is isolated from training only when it owns its process
+    (``run_server``, or the child of ``townlet.demo.inference_worker.InferenceSession``).
+    """
 
     def __init__(
         self,
@@ -73,12 +96,18 @@ class LiveInferenceServer:
         config_dir: Path | str | None = None,  # Config pack directory
         db_path: Path | str | None = None,  # Optional database path for replay
         recordings_dir: Path | str | None = None,  # Optional recordings directory for replay
+        *,
+        world_roster: WorldRosterDeclaration,
+        source_run_id: str,
+        viewer_overrides: Mapping[str, object] | None = None,
+        source_db_path: Path | str | None = None,
     ):
         """Initialize live inference server.
 
         Args:
             checkpoint_dir: Directory containing training checkpoints
             level_name: Which curriculum level to run. Required.
+            world_roster: Authored identities for the selected run.
             port: WebSocket port
             step_delay: Delay between steps in seconds (0.2 = 5 steps/sec)
             total_episodes: Expected total episodes for training run (for progress gauge)
@@ -86,6 +115,23 @@ class LiveInferenceServer:
             db_path: Optional database path for replay mode
             recordings_dir: Optional recordings directory for replay mode
         """
+        if not isinstance(world_roster, WorldRosterDeclaration):
+            raise ValueError("live inference requires an explicit world roster")
+        self.world_roster = world_roster
+        self.source_run_id = check_run_id(source_run_id)
+        self.viewer_overrides: dict[str, object] = {}
+        if viewer_overrides is not None:
+            self.viewer_overrides.update(viewer_overrides)
+        self.evaluation_view: EvaluationRunView
+        self.decision_stream: DecisionStream
+        self.checkpoint_sequence: int | None = None
+        self.current_checkpoint_sha256: str | None = None
+        self.source_db_path: Path | None = None
+        if source_db_path is not None:
+            self.source_db_path = Path(source_db_path)
+            run = read_training_run(self.source_db_path)
+            if run.run_id != self.source_run_id or run.world_roster != self.world_roster:
+                raise ValueError("Logical model source disagrees with the requested run or roster")
         self.checkpoint_dir = Path(checkpoint_dir)
         if level_name is None:
             raise ValueError("level_name is required for live inference; implicit default level selection is not supported.")
@@ -100,7 +146,10 @@ class LiveInferenceServer:
         self.compiler = UniverseCompiler()
         self.compiled_universe: CompiledUniverse | None = None
 
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        if torch.cuda.is_available():
+            self.device = torch.device("cuda", torch.cuda.current_device())
+        else:
+            self.device = torch.device("cpu")
         self.clients: set[WebSocket] = set()
 
         # Current checkpoint tracking
@@ -109,15 +158,19 @@ class LiveInferenceServer:
         self.current_epsilon: float = 0.0
 
         # Environment and agent
-        self.env: VectorizedHamletEnv | None = None
+        self.env: ViewerWorld | None = None
         self.population: VectorizedPopulation | None = None
-        self.curriculum: AdversarialCurriculum | None = None
-        self.exploration: AdaptiveIntrinsicExploration | None = None
+        self.curriculum: CurriculumManager | None = None
+        self.exploration: ExplorationRuntime | None = None
+        self.curiosity_bank: CuriosityBank | None = None
+        self.serving_curiosity: ServingCuriosity | None = None
 
         # Episode state (live inference mode)
         self.is_running = False
+        self._episode_lock = asyncio.Lock()
         self.current_episode = 0
         self.current_step = 0
+        self._served: _ServedEpisode | None = None
 
         # Affordance interaction tracking (for UI display)
         self.affordance_interactions: dict[str, int] = {}  # {affordance_name: count}
@@ -133,8 +186,7 @@ class LiveInferenceServer:
         if (db_path is None) != (recordings_dir is None):
             raise ValueError("Replay mode requires both db_path and recordings_dir, or neither.")
         if db_path is not None and recordings_dir is not None:
-            database = DemoDatabase(Path(db_path))
-            self.replay_manager = ReplayManager(database, Path(recordings_dir))
+            self.replay_manager = ReplayManager(Path(db_path), Path(recordings_dir), run_id=self.source_run_id, lane=0)
             logger.info(f"Replay mode initialized: db={db_path}, recordings={recordings_dir}")
 
         # Q-value logging (auto-closed via shutdown / destructor)
@@ -167,9 +219,7 @@ class LiveInferenceServer:
 
     def _build_agent_telemetry(self) -> dict[str, Any]:
         """Return telemetry payload for current agent registry."""
-        if not self.population:
-            return {"schema_version": TELEMETRY_SCHEMA_VERSION, "episode_index": None, "agents": []}
-        return build_agent_telemetry_payload(self.population, episode_index=self.current_episode)
+        return build_agent_telemetry_payload(self.population, episode_index=None if self.population is None else self.current_episode)
 
     def _build_observer_metadata(self) -> dict[str, Any]:
         """What a frontend needs to render the universe without knowing what the game is.
@@ -193,66 +243,9 @@ class LiveInferenceServer:
         entry = self.compiled_universe.presentation.affordances.get(name)
         return entry.icon if entry is not None else None
 
-    def _build_substrate_metadata(self) -> dict[str, Any]:
-        """Build substrate metadata for WebSocket messages.
-
-        Returns:
-            Dict with substrate type, dimensions, and topology (if applicable).
-            Used by frontend to dispatch correct renderer.
-
-        Example:
-            Grid2D: {"type": "grid2d", "position_dim": 2, "topology": "square", "width": 8, "height": 8, ...}
-            GridND: {"type": "gridnd", "position_dim": 7, "topology": "hypercube", "dimension_sizes": [5,5,5,5,5,5,5], ...}
-            Continuous2D: {"type": "continuous2d", "position_dim": 2, "bounds": [...], ...}
-            Aspatial: {"type": "aspatial", "position_dim": 0}
-        """
-        if not self.env:
-            return {"type": "unknown", "position_dim": 0}
-
-        substrate = self.env.substrate
-
-        # Derive substrate type from class name (Grid2DSubstrate -> "grid2d")
-        substrate_type = type(substrate).__name__.lower().replace("substrate", "")
-
-        metadata = {
-            "type": substrate_type,
-            "position_dim": substrate.position_dim,
-        }
-
-        # Add topology if substrate has it (grid substrates only)
-        if hasattr(substrate, "topology"):
-            metadata["topology"] = substrate.topology
-
-        # Add type-specific metadata with type narrowing
-        if isinstance(substrate, Grid2DSubstrate):
-            metadata["width"] = substrate.width
-            metadata["height"] = substrate.height
-            metadata["boundary"] = substrate.boundary
-            metadata["distance_metric"] = substrate.distance_metric
-
-        elif isinstance(substrate, Grid3DSubstrate):
-            metadata["width"] = substrate.width
-            metadata["height"] = substrate.height
-            metadata["depth"] = substrate.depth
-            metadata["boundary"] = substrate.boundary
-            metadata["distance_metric"] = substrate.distance_metric
-
-        elif isinstance(substrate, GridNDSubstrate):
-            metadata["dimension_sizes"] = substrate.dimension_sizes
-            metadata["boundary"] = substrate.boundary
-            metadata["distance_metric"] = substrate.distance_metric
-
-        elif isinstance(substrate, ContinuousSubstrate):
-            # Continuous substrates (1D/2D/3D/ND)
-            metadata["bounds"] = substrate.bounds
-            metadata["boundary"] = substrate.boundary
-            metadata["movement_delta"] = substrate.movement_delta
-            metadata["interaction_radius"] = substrate.interaction_radius
-            metadata["distance_metric"] = substrate.distance_metric
-
-        # Aspatial has no additional metadata
-
-        return metadata
+    def _build_substrate_metadata(self) -> SubstrateDescription | None:
+        """Publish the served substrate's geometry without inferring it from a class."""
+        return self.env.substrate.describe() if self.env is not None else None
 
     async def startup(self):
         """Initialize environment and start checkpoint monitoring."""
@@ -303,97 +296,106 @@ class LiveInferenceServer:
 
         level_meta = self.compiled_universe.get_level(self.level_name)
 
-        # v2.1 training config DTOs
-        training_cfg = level_meta.training
-        population_cfg = training_cfg.population
-        exploration_cfg = training_cfg.exploration
-        intrinsic_cfg = training_cfg.intrinsic
-        loop_cfg = training_cfg.training_loop
-
-        # Derived runtime parameters
-        num_agents = population_cfg.size
-        curriculum_cfg = level_meta.curriculum.curriculum
-        partial_observability = curriculum_cfg.active_vision != "global"
-        vision_range = curriculum_cfg.vision_range
-        enable_temporal_mechanics = curriculum_cfg.active_temporal
-        enabled_affordances = training_cfg.enabled_affordances
-
-        logger.info(
-            "Environment config: substrate=%s, cells=%s, POMDP=%s, vision=%s, temporal=%s, affordances=%s",
-            self.compiled_universe.metadata.substrate_type,
-            self.compiled_universe.metadata.grid_cells,
-            partial_observability,
-            vision_range,
-            enable_temporal_mechanics,
-            enabled_affordances,
-        )
-
-        self.env = VectorizedHamletEnv.from_universe(
+        run = level_meta.run
+        policy = self.compiled_universe.exploration_policy_for_level(self.level_name)
+        num_agents = run.identity.worlds
+        world_ids = self.world_roster.world_ids
+        self.env = ViewerWorld.from_universe(
             self.compiled_universe,
             level_name=self.level_name,
             num_agents=num_agents,
             device=self.device,
+            world_roster=self.world_roster,
+            training_seed=run.identity.seed,
+            lane_world_ids=world_ids,
         )
+        self.curriculum = build_curriculum()
+        evaluation_hash = level_meta.evaluation_hash
+        assert evaluation_hash is not None
+        self.evaluation_view = resolve_evaluation_view(
+            level_meta.evaluation,
+            evaluation_hash=evaluation_hash,
+            policy_identity=self.compiled_universe.resume_hash_for_level(self.level_name),
+            exploration_policy=policy,
+            time_limit=level_meta.curriculum.curriculum.episode.time_limit,
+            overrides=self.viewer_overrides,
+            world_identity=self.env.semantic_execution_identity,
+        )
+
+        def issue_bank_receipts(bank: CuriosityBank) -> WorldReceiptIssuer:
+            self.curiosity_bank = bank
+            return WorldReceiptIssuer(owner=bank)
+
+        def validate_committed_batch(*, batch_episode: int, outcomes: tuple[Any, ...]) -> None:
+            if self.population is None:
+                raise RuntimeError("live exploration requires its population owner")
+            self.population.validate_committed_batch(batch_episode=batch_episode, outcomes=outcomes)
+
+        def validate_parent_cadence(*, cadence: Any, mode: str, accepted: Any, parent_restore: Any) -> None:
+            if self.population is None:
+                raise RuntimeError("live exploration requires its population owner")
+            self.population.validate_parent_cadence(cadence=cadence, mode=mode, accepted=accepted, parent_restore=parent_restore)
 
         obs_dim = level_meta.token_spec.total_dims
-
-        # Create curriculum (mirror training pipeline behavior)
-        self.curriculum = build_curriculum(
-            training_cfg,
-            max_steps_per_episode=loop_cfg.max_steps_per_episode,
+        self.exploration = build_exploration(
+            policy=policy,
+            descriptor=WorldCuriosityDescriptor.from_policy(
+                policy,
+                world_ids=world_ids,
+                observation_dim=obs_dim,
+                action_dim=self.env.action_dim,
+                training_seed=run.identity.seed,
+            ),
             device=self.device,
+            validate_accepted_episode=self.env.validate_accepted_episode,
+            issuer_factory=issue_bank_receipts,
+            report_allocation=lambda estimate: logger.info("Live curiosity allocation estimate: %r", estimate),
+            validate_committed_batch=validate_committed_batch,
+            validate_parent_cadence=validate_parent_cadence,
         )
-
-        # Create exploration (for inference, configuration controls intrinsic behavior)
-        self.exploration = AdaptiveIntrinsicExploration(
-            obs_dim=obs_dim,
-            embed_dim=intrinsic_cfg.rnd.feature_dim,
-            rnd_learning_rate=intrinsic_cfg.rnd.learning_rate,
-            rnd_training_batch_size=training_cfg.replay_buffer.batch_size,
-            initial_intrinsic_weight=intrinsic_cfg.initial_weight,
-            min_intrinsic_weight=intrinsic_cfg.annealing.min_weight,
-            variance_threshold=intrinsic_cfg.annealing.threshold,
-            min_survival_fraction=intrinsic_cfg.min_survival_fraction,
-            max_episode_length=loop_cfg.max_steps_per_episode,
-            survival_window=intrinsic_cfg.survival_window,
-            decay_rate=intrinsic_cfg.annealing.decay_rate,
-            epsilon_start=exploration_cfg.epsilon_start,
-            epsilon_decay=exploration_cfg.epsilon_decay,
-            epsilon_min=exploration_cfg.epsilon_end,
-            device=self.device,
-        )
-
-        # Use the BrainConfig already loaded from brain.yaml at compile time.
-        from townlet.config.brain_config import apply_training_overrides
-
-        base_brain_config = self.compiled_universe.brain
-        logger.info(f"Brain config from brain.yaml: {base_brain_config.description}")
-
-        # Apply curriculum-level overrides from training.yaml to derive effective brain config
-        effective_brain_config = apply_training_overrides(base_brain_config, training_cfg)
-
-        # Create population (effective_brain_config provides network/optimizer/Q-learning parameters)
-        agent_ids = [f"agent_{i}" for i in range(num_agents)]
-        logger.info("Network architecture: %s (num_agents=%s)", base_brain_config.architecture.type, num_agents)
-        # observation_spec is now read directly from env (POP-005 simplification)
         self.population = VectorizedPopulation(
             env=self.env,
             curriculum=self.curriculum,
             exploration=self.exploration,
-            agent_ids=agent_ids,
+            agent_ids=[f"agent_{i}" for i in range(num_agents)],
             device=self.device,
             obs_dim=obs_dim,
             action_dim=self.env.action_dim,
-            train_frequency=loop_cfg.train_frequency,
-            batch_size=training_cfg.replay_buffer.batch_size,
-            sequence_length=loop_cfg.sequence_length,
-            max_grad_norm=loop_cfg.max_grad_norm,
-            brain_config=effective_brain_config,
-            max_episodes=None,  # Not used by live inference
-            max_steps_per_episode=None,  # Not used by live inference
+            brain_config=level_meta.brain,
+            learner_config=level_meta.learner,
+            run_config=run,
+        )
+        if policy.strategy == "none" or self.evaluation_view.curiosity_initialization == "fresh":
+            self._bind_serving_curiosity(self._serving_curiosity(source_bank=None))
+        self.decision_stream = DecisionStream(self.device, self.evaluation_view.seed)
+        configure_policy(self.population.q_network, self.evaluation_view.policy_mode)
+        self.curriculum.initialize_population(num_agents)
+
+    def _serving_curiosity(self, *, source_bank: Any) -> ServingCuriosity:
+        if self.compiled_universe is None or self.env is None:
+            raise RuntimeError("Serving curiosity requires initialized serving components")
+        level = self.compiled_universe.get_level(self.level_name)
+        return ServingCuriosity(
+            policy=self.compiled_universe.exploration_policy_for_level(self.level_name),
+            view=self.evaluation_view,
+            world_ids=tuple(self.env.world_ids),
+            observation_dim=level.token_spec.total_dims,
+            action_dim=self.env.action_dim,
+            training_seed=level.run.identity.seed,
+            device=self.device,
+            source_bank=source_bank,
         )
 
-        self.curriculum.initialize_population(num_agents)
+    def _bind_serving_curiosity(self, curiosity: ServingCuriosity) -> None:
+        if self.env is None:
+            raise RuntimeError("Serving curiosity requires the viewer world")
+        self.env.bind_serving_curiosity(curiosity)
+        self.serving_curiosity = curiosity
+
+    def _require_serving_curiosity(self) -> ServingCuriosity:
+        if self.serving_curiosity is None:
+            raise RuntimeError("source_snapshot serving curiosity requires a loaded checkpoint")
+        return self.serving_curiosity
 
     async def _check_and_load_checkpoint(self) -> bool:
         """Check for new checkpoints and load if available.
@@ -401,34 +403,26 @@ class LiveInferenceServer:
         Returns:
             True if a new checkpoint was loaded
         """
-        # Find all checkpoints
-        checkpoints = sorted(self.checkpoint_dir.glob("checkpoint_ep*.pt"))
-        if not checkpoints:
-            logger.warning(f"No checkpoints found in {self.checkpoint_dir}")
+        async with self._episode_lock:
+            return await self._load_latest_checkpoint()
+
+    async def _load_latest_checkpoint(self) -> bool:
+        changed = load_changed_checkpoint(
+            self.checkpoint_dir, run_id=self.source_run_id, current=(self.current_checkpoint_path, self.current_checkpoint_sha256)
+        )
+        if changed is None:
             return False
+        latest, checkpoint = changed
+        await self._broadcast_to_clients(self._install_checkpoint(latest, checkpoint=checkpoint))
+        return True
 
-        # Get latest checkpoint
-        latest_checkpoint = checkpoints[-1]
-
-        # Check if it's newer than current
-        if latest_checkpoint == self.current_checkpoint_path:
-            return False
-
-        # Extract episode number from filename
-        episode_str = latest_checkpoint.stem.removeprefix("checkpoint_ep")
-        try:
-            episode_num = int(episode_str)
-        except ValueError as exc:
-            raise ValueError(f"Invalid checkpoint filename episode: {latest_checkpoint.name!r}.") from exc
-
-        # Load checkpoint
-        logger.info(f"Loading checkpoint: {latest_checkpoint.name} (episode {episode_num})")
-
-        verify_checkpoint_digest(latest_checkpoint, required=True)
-        # Live inference loads training-side demo checkpoints whose digest we
-        # have just verified; those checkpoints embed trusted Python state
-        # (population, exploration, curriculum) that requires pickle loading.
-        checkpoint = safe_torch_load(latest_checkpoint, allow_unsafe_pickle=True)
+    def _install_checkpoint(self, latest: CheckpointRef, *, checkpoint: dict[str, Any]) -> dict[str, Any]:
+        """Validate the verified publication before replacing the served policy."""
+        episode_num, latest_checkpoint = latest.next_episode, latest.path
+        logger.info("Loading checkpoint %s (next episode %d)", latest_checkpoint.name, episode_num)
+        publication = checkpoint["checkpoint_boundary"]
+        if publication["next_episode"] != latest.next_episode or publication["checkpoint_sequence"] != latest.sequence:
+            raise ValueError("Checkpoint boundary disagrees with the selected publication")
 
         # WS-1 task 5 (hamlet-1029f99f4b): the serving path ran ZERO identity guards —
         # digest verification above is INTEGRITY (file not corrupted), not IDENTITY
@@ -447,33 +441,40 @@ class LiveInferenceServer:
             raise RuntimeError("curriculum is None: _initialize_components() must run before a checkpoint can be validated.")
 
         validate_demo_checkpoint_payload(checkpoint)
-        payload_episode = checkpoint["episode"]
-        if payload_episode != episode_num:
-            raise ValueError(f"Checkpoint filename episode mismatch: filename={episode_num}, payload={payload_episode}.")
-        assert_checkpoint_identity(checkpoint, self.compiled_universe, force_new_vfs=False)
+        assert_checkpoint_identity(checkpoint, self.compiled_universe)
 
         # Validate every outer and nested runtime-bound value before the serving
-        # path mutates anything, then apply only the online Q-network as designed.
+        # path mutates anything. Stage the selected viewer curriculum independently.
         validate_demo_checkpoint_runtime_fields(
             checkpoint,
-            position_dim=self.env.substrate.position_dim,
-            substrate_type=type(self.env.substrate).__name__,
             num_agents=self.population.num_agents,
         )
+        validate_demo_world_boundary(checkpoint)
+        validate_demo_continuation_fields(checkpoint)
+        boundary = checkpoint["native_boundary"]
+        world = validate_world_snapshot(
+            boundary["world_state"],
+            boundary["kind"],
+            self.world_roster,
+            self.compiled_universe.get_level(self.level_name).run.identity.seed,
+            self.env.semantic_execution_identity,
+        )
         population_state = checkpoint["population_state"]
-        self.population.validate_checkpoint_state(population_state)
-        self.curriculum.validate_checkpoint_state(checkpoint["curriculum_state"])
-        self.env.validate_affordance_positions(checkpoint["affordance_layout"])
-        self.env.vfs_registry.validate_persistent_state(checkpoint["vfs_persistent_state"])
+        self.population.validate_observer_checkpoint(population_state, world=world)
+        viewer_curriculum = build_curriculum()
+        viewer_curriculum.initialize_population(self.population.num_agents)
+        viewer_curriculum.validate_checkpoint_state(checkpoint["curriculum_state"])
+        # Built off-side from the loaded publication; training state is only read.
+        serving_curiosity = self._serving_curiosity(source_bank=population_state["exploration_state"]["bank"])
+        self.env.install_view(kind=boundary["kind"], world=world, persistent=checkpoint["vfs_persistent_state"])
+        self._bind_serving_curiosity(serving_curiosity)
         self.population.q_network.load_state_dict(population_state["q_network"])
-        logger.info("Loaded Q-network weights")
-        # The policy was trained into this persistent world state (a season, a price);
-        # serving it against fresh initial values would show it a world it never saw.
-        # Episode resets keep it, so the next served episode starts from training's state.
-        self.env.vfs_registry.restore_persistent_state(checkpoint["vfs_persistent_state"])
-        # And the run's draw state, so served episodes draw what training's next episode would.
-        self.env.restore_vfs_random_state(checkpoint["vfs_random_state"])
 
+        configure_policy(self.population.q_network, self.evaluation_view.policy_mode)
+        self.curriculum = viewer_curriculum
+        self.population.curriculum = viewer_curriculum
+        self.checkpoint_sequence = latest.sequence
+        self.current_checkpoint_sha256 = latest.sha256
         epsilon = checkpoint["epsilon"]
         logger.info("Loaded canonical checkpoint epsilon: %.3f", epsilon)
 
@@ -482,19 +483,17 @@ class LiveInferenceServer:
         self.current_checkpoint_episode = episode_num
         self.current_epsilon = epsilon
 
-        # Broadcast model update to all clients
-        await self._broadcast_to_clients(
-            {
-                "type": "model_loaded",
-                "model": f"checkpoint_ep{episode_num:05d}",
-                "episode": episode_num,
-                "total_episodes": self.total_episodes,
-                "epsilon": epsilon,
-                "message": f"Loaded model from episode {episode_num}",
-            }
-        )
-
-        return True
+        return {
+            "type": "model_loaded",
+            "schema_version": LIVE_INFERENCE_SCHEMA_VERSION,
+            "model": latest_checkpoint.stem,
+            "episode": episode_num,
+            "checkpoint_sequence": latest.sequence,
+            "source_run_id": self.source_run_id,
+            "total_episodes": self.total_episodes,
+            "epsilon": epsilon,
+            "message": f"Loaded model from episode {episode_num}",
+        }
 
     async def websocket_endpoint(self, websocket: WebSocket):
         """WebSocket endpoint for client connections."""
@@ -510,7 +509,7 @@ class LiveInferenceServer:
                 "message": "Connected to live inference server",
                 "available_models": [],
                 "mode": "inference",
-                "checkpoint": f"checkpoint_ep{self.current_checkpoint_episode:05d}" if self.current_checkpoint_path else "None",
+                "checkpoint": self.current_checkpoint_path.stem if self.current_checkpoint_path else "None",
                 "checkpoint_episode": self.current_checkpoint_episode,
                 "total_episodes": self.total_episodes,
                 "epsilon": self.current_epsilon,
@@ -586,8 +585,9 @@ class LiveInferenceServer:
                     logger.info("Reset replay to beginning")
             else:
                 # Reset episode
-                self.current_episode = 0
-                self.current_step = 0
+                async with self._episode_lock:
+                    self.current_episode = 0
+                    self.current_step = 0
                 logger.info("Reset episode counter")
 
         elif command == "refresh_checkpoint":
@@ -637,119 +637,164 @@ class LiveInferenceServer:
 
     async def _run_single_episode(self):
         """Run a single inference episode with step-by-step updates."""
+        async with self._episode_lock:
+            await self._serve_episode()
+
+    async def _serve_episode(self) -> None:
+        try:
+            await self._broadcast_to_clients(self._begin_served_episode())
+            while self._served is not None:
+                for message in self._advance_served_episode():
+                    await self._broadcast_to_clients(message)
+                # Delay for human viewing
+                if self._served is not None and self.is_running:
+                    await asyncio.sleep(self.step_delay)
+        finally:
+            self._abandon_served_episode()
+
+    def _abandon_served_episode(self) -> None:
+        """Close an open viewer episode without completing it (pause, failure or a new reset)."""
+        self._served = None
+        if self.env is not None and self.env.world_phase == "viewer-active":
+            self.env.end_viewer_episode()
+
+    def _select_viewer_actions(self, population: VectorizedPopulation, env: ViewerWorld) -> torch.Tensor:
+        with self.decision_stream.activate():
+            return population.select_epsilon_greedy_actions(env, self.evaluation_view.epsilon)
+
+    def _begin_served_episode(self) -> dict[str, Any]:
+        """Reset the viewer population once for a new episode and return its ``episode_start`` message."""
+        if self.compiled_universe is None or self.env is None or self.population is None or self.curriculum is None:
+            raise RuntimeError("Live inference requires initialized serving components")
+        if self._served is not None:
+            raise RuntimeError("A served episode is already open")
+        env, population = self.env, self.population
+        policy_mode, max_steps = self.evaluation_view.policy_mode, self.evaluation_view.episode_cap
         self.current_episode += 1
         self.current_step = 0
 
         # Reset affordance interaction tracking
-        self.affordance_interactions = {name: 0 for name in self.env.affordances.keys()}
+        self.affordance_interactions = {name: 0 for name in env.affordance_slots}
 
-        # Randomize affordance positions for each episode (like training)
-        self.env.randomize_affordance_positions()
-
-        # Log affordance positions for verification
-        affordance_positions = {name: pos.tolist() for name, pos in self.env.affordances.items()}
-        logger.info(f"Episode {self.current_episode} affordance positions: {affordance_positions}")
-
-        # Reset environment
-        self.env.reset()
-        self.population.reset()
-
-        # Get initial curriculum decision to track stage
-        from townlet.training.state import BatchedAgentState
-
-        temp_state = BatchedAgentState(
-            observations=self.population.current_obs,
-            actions=torch.zeros(1, dtype=torch.long, device=self.device),
-            rewards=torch.zeros(1, device=self.device),
-            dones=torch.zeros(1, dtype=torch.bool, device=self.device),
-            epsilons=torch.full((1,), self.current_epsilon, device=self.device),
-            intrinsic_rewards=torch.zeros(1, device=self.device),
-            survival_times=torch.zeros(1, device=self.device),
-            device=self.device,
-        )
-        curriculum_decisions = self.curriculum.get_batch_decisions(temp_state, ["agent_0"])
-        current_stage = curriculum_decisions[0].difficulty_level
-        current_multiplier = curriculum_decisions[0].depletion_multiplier
+        self._require_serving_curiosity()
+        population.current_obs = env.begin_viewer_episode()
+        for index in range(population.num_agents):
+            population._reset_hidden_state(index)
+            population.runtime_registry.set_epsilon(agent_idx=index, epsilon=self.evaluation_view.epsilon)
 
         # Sync curriculum metrics to runtime registry
-        self.population.current_curriculum_decisions = curriculum_decisions
-        self.population._sync_curriculum_metrics()
+        population._sync_curriculum_metrics()
         episode_telemetry = self._build_agent_telemetry()
         agent_snapshot = (
             episode_telemetry["agents"][0]
             if episode_telemetry["agents"]
             else {
                 "curriculum_stage": 1,
-                "epsilon": self.current_epsilon,
+                "epsilon": self.evaluation_view.epsilon,
             }
         )
         current_stage = int(agent_snapshot["curriculum_stage"])
-        epsilon_snapshot = float(agent_snapshot["epsilon"])
+        epsilon_snapshot = self.evaluation_view.epsilon
+        self._served = _ServedEpisode(policy_mode, max_steps, agent_snapshot, [])
 
-        # Send episode start with curriculum info and substrate metadata
-        await self._broadcast_to_clients(
-            {
-                "type": "episode_start",
-                "episode": self.current_episode,
-                "checkpoint": f"checkpoint_ep{self.current_checkpoint_episode:05d}",
-                "checkpoint_episode": self.current_checkpoint_episode,
-                "total_episodes": self.total_episodes,
-                "epsilon": epsilon_snapshot,
-                "curriculum_stage": current_stage,
-                "curriculum_multiplier": float(current_multiplier),
-                "telemetry": episode_telemetry,
-                "substrate": self._build_substrate_metadata(),
-            }
+        # Episode start with curriculum info and substrate metadata
+        return {
+            "type": "episode_start",
+            "schema_version": LIVE_INFERENCE_SCHEMA_VERSION,
+            "policy_mode": policy_mode,
+            "evaluation_view": self.evaluation_view.to_dict(),
+            "source_run_id": self.source_run_id,
+            "level": self.level_name,
+            "world_ids": list(env.world_ids),
+            **self._require_serving_curiosity().describe(),
+            "world_episode_seqs": list(env.vfs_random_state()["world_episode_seqs"]),
+            "decision_stream": {"seed": self.evaluation_view.seed, "decisions": self.decision_stream.decisions},
+            "checkpoint_sequence": self.checkpoint_sequence,
+            "checkpoint_epsilon": self.current_epsilon,
+            "episode_cap": max_steps,
+            "episode": self.current_episode,
+            "checkpoint": self.current_checkpoint_path.stem if self.current_checkpoint_path else "None",
+            "checkpoint_episode": self.current_checkpoint_episode,
+            "total_episodes": self.total_episodes,
+            "epsilon": epsilon_snapshot,
+            "curriculum_stage": current_stage,
+            "telemetry": episode_telemetry,
+            "substrate": self._build_substrate_metadata(),
+        }
+
+    def _served_decision(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, dict[str, Any]]:
+        """Select every world's action once and step the open episode: ``(actions, q_values, rewards, dones, info)``."""
+        served, env, population = self._served, self.env, self.population
+        if served is None or env is None or population is None:
+            raise RuntimeError("No served episode is open; reset first")
+        actions = self._select_viewer_actions(population, env)
+
+        # Q-values for display: recorded by the selector above. A fallback
+        # forward here would advance the rollout hidden state a second time
+        # per step (the double-advance WS-1(b) removed) - raise instead.
+        q_values = population.last_selected_q_values
+        if q_values is None:
+            raise RuntimeError(
+                "select_epsilon_greedy_actions recorded no Q-values; refusing a display "
+                "fallback forward (it would double-advance the rollout hidden state)"
+            )
+
+        next_obs, rewards, dones, info = env.step_viewer_episode(actions)
+        population.current_obs = next_obs
+        return actions, q_values, rewards, dones, info
+
+    def _advance_served_episode(self) -> list[dict[str, Any]]:
+        """Take one decision in the open episode; return world 0's display update and, at its end, ``episode_end``."""
+        actions, q_values, rewards, dones, info = self._served_decision()
+        served, env = self._served, self.env
+        assert served is not None and env is not None
+
+        # Track successful interactions (only count if interaction actually succeeded)
+        successful_interactions = info.get("successful_interactions", {})
+        if 0 in successful_interactions:
+            affordance_name = successful_interactions[0]
+            self.affordance_interactions[affordance_name] += 1
+
+        done = bool(dones[0].item())
+        metric = self.evaluation_view.reward_metric
+        delivered = float(rewards[0].item())
+        components = {name: float(info["reward_components"][name][0].item()) for name in _REWARD_COMPONENTS}
+        score = delivered if metric == "total" else components[metric]
+        served.reward_rows.append((delivered, components["extrinsic"], components["intrinsic"], components["shaping"]))
+        total, extrinsic, intrinsic, shaping = accumulate_rows(served.reward_rows)
+        totals = {
+            "extrinsic": extrinsic,
+            "intrinsic": intrinsic,
+            "shaping": shaping,
+            "composition": derive_composition(total, extrinsic, intrinsic, shaping),
+        }
+        metric_total = total if metric == "total" else totals[metric]
+        self.current_step += 1
+
+        # The viewer still displays the selected metric. Publish the delivered ledger separately.
+        terminal_id, terminal_outcome = env.terminal_for_lane(0)
+        update = self._state_update_message(
+            metric_total,
+            int(actions[0].item()),
+            q_values[0],
+            score,
+            terminal_id=terminal_id,
+            terminal_outcome=terminal_outcome,
         )
+        update.update(
+            reward=delivered,
+            cumulative_total_reward=total,
+            reward_metric=metric,
+            **{f"{name}_reward": value for name, value in components.items()},
+        )
+        if not done and self.current_step < served.max_steps:
+            return [update]
 
-        # Run episode
-        done = False
-        cumulative_reward = 0.0
-        max_steps = 500
-
-        while not done and self.current_step < max_steps:
-            # Get action using epsilon-greedy (respects current epsilon from checkpoint)
-            actions = self.population.select_epsilon_greedy_actions(self.env, self.current_epsilon)
-
-            # Q-values for display: recorded by the selector above. A fallback
-            # forward here would advance the rollout hidden state a second time
-            # per step (the double-advance WS-1(b) removed) - raise instead.
-            q_values = self.population.last_selected_q_values
-            if q_values is None:
-                raise RuntimeError(
-                    "select_epsilon_greedy_actions recorded no Q-values; refusing a display "
-                    "fallback forward (it would double-advance the rollout hidden state)"
-                )
-
-            # Step environment with curriculum difficulty
-            next_obs, rewards, dones, info = self.env.step(actions, current_multiplier)
-
-            # Track successful interactions (only count if interaction actually succeeded)
-            successful_interactions = info.get("successful_interactions", {})
-            if 0 in successful_interactions:
-                affordance_name = successful_interactions[0]
-                self.affordance_interactions[affordance_name] += 1
-
-            # Update state
-            self.population.current_obs = next_obs
-            done = dones[0].item()
-            step_reward = rewards[0].item()  # Capture step reward before accumulating
-            cumulative_reward += step_reward
-            self.current_step += 1
-
-            # Send state update with Q-values and step reward
-            await self._broadcast_state_update(cumulative_reward, actions[0].item(), q_values[0], step_reward)
-
-            # Delay for human viewing
-            if self.is_running:
-                await asyncio.sleep(self.step_delay)
-
-        # Episode complete - use actual cumulative reward earned during episode
-        final_cumulative_reward = cumulative_reward
+        agent_snapshot = served.agent_snapshot
         final_telemetry = self._build_agent_telemetry()
         final_agent_snapshot = final_telemetry["agents"][0] if final_telemetry["agents"] else agent_snapshot
         final_stage = int(final_agent_snapshot["curriculum_stage"])
-        final_epsilon = float(final_agent_snapshot["epsilon"])
+        final_epsilon = self.evaluation_view.epsilon
 
         # Prepare affordance stats for death certificate
         affordance_stats = [
@@ -758,37 +803,53 @@ class LiveInferenceServer:
 
         # Get final meter states for death certificate (dynamic from config)
         final_meters = {}
-        for meter_name, idx in self.env.meter_name_to_index.items():
-            final_meters[meter_name] = float(self.env.meters[0, idx].item())
+        for meter_name, idx in env.meter_name_to_index.items():
+            final_meters[meter_name] = float(env.meters[0, idx].item())
 
-        # Get agent age and lifetime progress for death certificate
-        agent_age = int(self.env.step_counts[0].item())
-        lifetime_progress = float(agent_age / self.env.agent_lifespan)
+        # Get agent age and progress toward the viewer's episode cap for death certificate
+        agent_age = int(env.step_counts[0].item())
+        lifetime_progress = float(agent_age / served.max_steps)
 
-        await self._broadcast_to_clients(
-            {
-                "type": "episode_end",
-                "episode": self.current_episode,
-                "steps": self.current_step,
-                "total_reward": final_cumulative_reward,  # Actual cumulative reward earned
-                "reason": "done" if done else "max_steps",
-                "checkpoint": f"checkpoint_ep{self.current_checkpoint_episode:05d}",
-                "checkpoint_episode": self.current_checkpoint_episode,
-                "total_episodes": self.total_episodes,
-                "epsilon": final_epsilon,
-                "curriculum_stage": final_stage,
-                "telemetry": final_telemetry,
-                "affordance_stats": affordance_stats,  # Include affordance usage for death certificate
-                "final_meters": final_meters,  # Meter states at death for death certificate
-                "agent_age": agent_age,  # Total steps lived (resets with checkpoint)
-                "lifetime_progress": lifetime_progress,  # 0.0-1.0 progress toward retirement
-            }
-        )
+        end = {
+            "type": "episode_end",
+            "schema_version": LIVE_INFERENCE_SCHEMA_VERSION,
+            "evaluation_identity": self.evaluation_view.evaluation_identity,
+            "checkpoint_sequence": self.checkpoint_sequence,
+            "episode": self.current_episode,
+            "steps": self.current_step,
+            "total_reward": total,
+            "reward_metric": metric,
+            "reward_metric_total": metric_total,
+            **{f"{name}_reward": value for name, value in totals.items()},
+            "reason": "done" if done else "max_steps",
+            "terminal_id": terminal_id,
+            "terminal_outcome": terminal_outcome,
+            "checkpoint": self.current_checkpoint_path.stem if self.current_checkpoint_path else "None",
+            "checkpoint_episode": self.current_checkpoint_episode,
+            "total_episodes": self.total_episodes,
+            "epsilon": final_epsilon,
+            "curriculum_stage": final_stage,
+            "telemetry": final_telemetry,
+            "affordance_stats": affordance_stats,  # Include affordance usage for death certificate
+            "final_meters": final_meters,  # Meter states at death for death certificate
+            "agent_age": agent_age,  # Total steps lived (resets with checkpoint)
+            "lifetime_progress": lifetime_progress,  # 0.0-1.0 progress toward the episode cap
+        }
+        self._abandon_served_episode()
+        logger.info(f"Episode {self.current_episode} complete: {self.current_step} steps, reward: {total:.2f}")
+        return [update, end]
 
-        logger.info(f"Episode {self.current_episode} complete: {self.current_step} steps, reward: {final_cumulative_reward:.2f}")
-
-    async def _broadcast_state_update(self, cumulative_reward: float, last_action: int, q_values: torch.Tensor, step_reward: float = 1.0):
-        """Broadcast current state to all clients."""
+    def _state_update_message(
+        self,
+        cumulative_reward: float,
+        last_action: int,
+        q_values: torch.Tensor,
+        step_reward: float,
+        *,
+        terminal_id: str | None,
+        terminal_outcome: str | None,
+    ) -> dict[str, Any]:
+        """Build the display state for the decision just taken from its recorded Q-values."""
         # Ensure environment and population are initialized
         assert self.env is not None, "Environment must be initialized before broadcasting state"
         assert self.population is not None, "Population must be initialized before broadcasting state"
@@ -815,29 +876,6 @@ class LiveInferenceServer:
         for meter_name, idx in self.env.meter_name_to_index.items():
             meters[meter_name] = self.env.meters[0, idx].item()
 
-        # Get affordances (substrate-agnostic position handling)
-        affordances = []
-        for name, pos in self.env.affordances.items():
-            pos_list = pos.cpu().tolist()
-            affordance_data = {
-                "type": name,  # Frontend expects 'type' not 'name'
-                "icon": self._affordance_icon(name),
-            }
-
-            # Add position data based on substrate dimensionality
-            if self.env.substrate.position_dim == 2:
-                # 2D grid: use x, y
-                affordance_data["x"] = pos_list[0]
-                affordance_data["y"] = pos_list[1]
-            elif self.env.substrate.position_dim == 3:
-                # 3D grid: use x, y, z
-                affordance_data["x"] = pos_list[0]
-                affordance_data["y"] = pos_list[1]
-                affordance_data["z"] = pos_list[2]
-            # Aspatial (position_dim=0): no position data needed
-
-            affordances.append(affordance_data)
-
         # Convert Q-values to list for JSON serialization (enforce full action space)
         q_values_list = q_values.cpu().tolist()
 
@@ -853,102 +891,108 @@ class LiveInferenceServer:
             {"name": name, "count": count} for name, count in sorted(self.affordance_interactions.items(), key=lambda x: x[1], reverse=True)
         ]
 
-        # Build state update message
-        update = {
-            "type": "state_update",
-            "step": self.current_step,
-            "cumulative_reward": cumulative_reward,
-            "step_reward": step_reward,  # Reward for this specific step (0-1 range)
-            "epsilon": self.current_epsilon,  # Current exploration rate
-            "checkpoint_episode": self.current_checkpoint_episode,  # For training progress bar
-            "total_episodes": self.total_episodes,  # For training progress bar
-            # DEBUG
+        agent_age = int(self.env.step_counts[0].item())
+        return {
+            **self._frame_state(
+                substrate=self.env.substrate.describe(),
+                position=agent_pos,
+                affordance_layout=self.env.affordance_map_for_world(lane=0),
+                last_action=last_action,
+                meters=meters,
+                q_values=q_values_list,
+                action_masks=action_masks,
+                step=self.current_step,
+                step_reward=step_reward,
+                cumulative_reward=cumulative_reward,
+                epsilon=self.evaluation_view.epsilon,
+                affordance_stats=affordance_stats,
+                time_of_day=self.env.time_of_day,
+                interaction_progress=self.env.interaction_progress_fraction(lane=0),
+                agent_age=agent_age,
+                lifetime_progress=agent_age / self.evaluation_view.episode_cap,
+                terminal_id=terminal_id,
+                terminal_outcome=terminal_outcome,
+            ),
+            "checkpoint_sequence": self.checkpoint_sequence,
+            "checkpoint_episode": self.current_checkpoint_episode,
+            "total_episodes": self.total_episodes,
             "_debug_total_episodes": self.total_episodes,
-            "substrate": self._build_substrate_metadata(),
-            "grid": self._build_grid_data(agent_pos, last_action, affordances),
-            "agent_meters": {"agent_0": {"meters": meters}},  # MeterPanel expects agent_0.meters nested structure
-            "q_values": q_values_list,  # Q-values for all 6 actions
-            "action_masks": action_masks,  # Which actions are valid [6] bool list
-            "affordance_stats": affordance_stats,  # Interaction counts sorted by frequency
             "telemetry": self._build_agent_telemetry(),
         }
 
-        # Add temporal data (always present, even if temporal mechanics disabled)
-        if hasattr(self.env, "time_of_day"):
-            # Normalize interaction progress to 0-1 range
-            interaction_progress_raw = self.env.interaction_progress[0].item() if hasattr(self.env, "interaction_progress") else 0
-            interaction_progress_normalized = 0.0
+    def _frame_state(
+        self,
+        *,
+        substrate: SubstrateDescription,
+        position: list[int | float],
+        affordance_layout: Mapping[str, list[int | float]],
+        last_action: int,
+        meters: dict[str, float],
+        q_values: list[float],
+        action_masks: list[bool],
+        step: int,
+        step_reward: float,
+        cumulative_reward: float,
+        epsilon: float,
+        affordance_stats: list[dict[str, Any]],
+        time_of_day: int | None,
+        interaction_progress: float | None,
+        agent_age: int,
+        lifetime_progress: float | None,
+        terminal_id: str | None,
+        terminal_outcome: str | None,
+    ) -> dict[str, Any]:
+        """Publish one viewer frame shape, independent of where the sample came from."""
+        axes = {2: ("x", "y"), 3: ("x", "y", "z")}.get(substrate["rank"], ())
+        affordances = [
+            {"type": name, "icon": self._affordance_icon(name), **dict(zip(axes, coordinates[: len(axes)], strict=True))}
+            for name, coordinates in affordance_layout.items()
+        ]
+        agent_color = "blue" if self.mode == "replay" else "#4CAF50"
+        grid = self._build_grid_data(substrate, position, last_action, affordances, agent_color=agent_color)
+        frame = {
+            "type": "state_update",
+            "mode": self.mode,
+            "schema_version": LIVE_INFERENCE_SCHEMA_VERSION,
+            "step": step,
+            "terminal_id": terminal_id,
+            "terminal_outcome": terminal_outcome,
+            "cumulative_reward": cumulative_reward,
+            "step_reward": step_reward,
+            "epsilon": epsilon,
+            "substrate": substrate,
+            "grid": grid,
+            "last_action": last_action,
+            "agent_meters": {"agent_0": {"meters": meters}},
+            "q_values": q_values,
+            "action_masks": action_masks,
+            "affordance_stats": affordance_stats,
+            "temporal": {
+                "time_of_day": time_of_day,
+                "interaction_progress": interaction_progress,
+                "agent_age": agent_age,
+                "lifetime_progress": lifetime_progress,
+            },
+        }
+        if grid is None:
+            frame["affordances"] = affordances
+        return frame
 
-            if (
-                interaction_progress_raw > 0
-                and hasattr(self.env, "last_interaction_affordance")
-                and self.env.last_interaction_affordance[0] is not None
-            ):
-                affordance_name = self.env.last_interaction_affordance[0]
-                # Get required ticks from affordance engine
-                required_ticks = self.env.affordance_engine.get_duration_ticks(affordance_name)
-                if required_ticks > 0:
-                    interaction_progress_normalized = interaction_progress_raw / required_ticks
-
-            # Get agent age and lifetime progress
-            agent_age = int(self.env.step_counts[0].item())
-            lifetime_progress = float(agent_age / self.env.agent_lifespan)
-
-            update["temporal"] = {
-                "time_of_day": self.env.time_of_day,
-                "interaction_progress": interaction_progress_normalized,
-                "agent_age": agent_age,  # Total steps lived (resets with checkpoint)
-                "lifetime_progress": lifetime_progress,  # 0.0-1.0 progress toward retirement
-            }
-
-        await self._broadcast_to_clients(update)
-
-    def _build_grid_data(self, agent_pos: list, last_action: int, affordances: list) -> dict:
-        """Build grid data based on substrate type.
-
-        Args:
-            agent_pos: Agent position (list of length substrate.position_dim)
-            last_action: Last action taken
-            affordances: List of affordance dicts with positions
-
-        Returns:
-            Grid data dict for frontend rendering
-        """
-        from townlet.substrate.aspatial import AspatialSubstrate
-        from townlet.substrate.grid2d import Grid2DSubstrate
-
-        assert self.env is not None, "Environment must be initialized before building grid data"
-
-        if isinstance(self.env.substrate, Grid2DSubstrate):
-            # 2D grid rendering (current implementation)
-            return {
-                "type": "grid2d",
-                "width": self.env.substrate.width,
-                "height": self.env.substrate.height,
-                "agents": [
-                    {
-                        "id": "agent_0",
-                        "x": agent_pos[0],
-                        "y": agent_pos[1],
-                        "color": "#4CAF50",
-                        "last_action": last_action,
-                    }
-                ],
-                "affordances": affordances,
-            }
-        elif isinstance(self.env.substrate, AspatialSubstrate):
-            # Aspatial rendering (meters-only, no grid)
-            return {
-                "type": "aspatial",
-                # No position data for aspatial substrate
-            }
-        else:
-            # Future: Grid3DSubstrate, GraphSubstrate, etc.
-            return {
-                "type": "unknown",
-                "substrate_type": type(self.env.substrate).__name__,
-                "message": "Rendering for this substrate type not yet implemented",
-            }
+    @staticmethod
+    def _build_grid_data(
+        substrate: SubstrateDescription | None, agent_pos: list, last_action: int, affordances: list, *, agent_color: str
+    ) -> dict | None:
+        """Project the renderable geometry into a frame for the 2-D viewer."""
+        if substrate is None or substrate["kind"] != "grid" or substrate["rank"] != 2:
+            return None
+        width, height = substrate["sizes"]
+        return {
+            "width": width,
+            "height": height,
+            "blocked": substrate["blocked"],
+            "agents": [{"id": "agent_0", "x": agent_pos[0], "y": agent_pos[1], "color": agent_color, "last_action": last_action}],
+            "affordances": affordances,
+        }
 
     async def _broadcast_to_clients(self, message: dict):
         """Broadcast message to all connected clients."""
@@ -975,24 +1019,36 @@ class LiveInferenceServer:
             await websocket.send_json({"type": "error", "message": "Missing episode_id"})
             return
 
-        # Stop any current playback
-        self.is_running = False
-        self.replay_playing = False
-
-        # Load episode
-        success = self.replay_manager.load_episode(episode_id)
-        if not success:
+        # Keep the installed view and playback running until validation succeeds.
+        try:
+            candidate = self.replay_manager.read_episode(episode_id)
+        except UnsupportedRecordingFormatError as exc:
+            await websocket.send_json({"type": "error", "message": str(exc)})
+            return
+        if candidate is None:
             await websocket.send_json({"type": "error", "message": f"Failed to load episode {episode_id}"})
             return
+        recorded = candidate["metadata"]["substrate"]
+        served = self._build_substrate_metadata()
+        if recorded != served:
+            await websocket.send_json(
+                {
+                    "type": "error",
+                    "message": f"Episode {episode_id} arena {recorded} does not match the served arena {served}.",
+                }
+            )
+            return
+        self.replay_manager.install(episode_id, candidate)
 
-        # Switch to replay mode
-        self.mode = "replay"
-
-        # Send confirmation
         metadata = self.replay_manager.get_metadata()
         if metadata is None:
             await websocket.send_json({"type": "error", "message": "Failed to load episode metadata"})
             return
+        self.is_running = False
+        self.replay_playing = False
+        self.mode = "replay"
+
+        # Send confirmation
 
         await self._broadcast_to_clients(
             {
@@ -1004,7 +1060,10 @@ class LiveInferenceServer:
                     "extrinsic_reward": metadata["extrinsic_reward"],
                     "intrinsic_reward": metadata["intrinsic_reward"],
                     "shaping_reward": metadata["shaping_reward"],
+                    "composition_reward": metadata["composition_reward"],
                     "completion_reason": metadata["completion_reason"],
+                    "terminal_id": metadata["terminal_id"],
+                    "terminal_outcome": metadata["terminal_outcome"],
                     "curriculum_stage": metadata["curriculum_stage"],
                     "timestamp": metadata["timestamp"],
                 },
@@ -1031,13 +1090,21 @@ class LiveInferenceServer:
         limit = filters.get("limit", 100)
 
         # Query recordings
-        recordings = self.replay_manager.list_recordings(
-            stage=stage,
-            reason=reason,
-            min_reward=min_reward,
-            max_reward=max_reward,
-            limit=limit,
-        )
+        try:
+            recordings = self.replay_manager.list_recordings(
+                stage=stage,
+                reason=reason,
+                min_reward=min_reward,
+                max_reward=max_reward,
+                limit=limit,
+            )
+        except UnsupportedRecordingFormatError as exc:
+            await websocket.send_json({"type": "error", "message": str(exc)})
+            return
+        except (OSError, ValueError) as exc:
+            logger.warning("Could not list selected recordings: %s", exc)
+            await websocket.send_json({"type": "error", "message": "Selected recording history could not be verified"})
+            return
 
         # Send response
         await websocket.send_json(
@@ -1114,48 +1181,35 @@ class LiveInferenceServer:
         metadata = self.replay_manager.get_metadata()
         affordances = self.replay_manager.get_affordances()
 
-        # Convert step data to state update format (matching live inference)
-        position = step_data["position"]
-        meters_tuple = step_data["meters"]
-        q_values = step_data.get("q_values")
-
-        # Build grid state
-        grid_state = {
-            "width": 8,
-            "height": 8,
-            "agents": [
-                {
-                    "id": "agent_0",
-                    "x": position[0],
-                    "y": position[1],
-                    "color": "blue",
-                    "last_action": step_data["action"],
-                }
-            ],
-            "affordances": [
-                {"type": name, "x": pos[0], "y": pos[1], "icon": self._affordance_icon(name)} for name, pos in affordances.items()
-            ],
-        }
-
-        # Build meter state
-        # Get actual meter names from config (supports variable meter counts)
-        meter_names = self.env.bars_config.meter_names
-        agent_meters = {"agent_0": {"meters": {name: val for name, val in zip(meter_names, meters_tuple)}}}
-
-        # Build state update with substrate metadata
+        assert metadata is not None
+        cumulative_reward = self.replay_manager.get_current_cumulative_reward()
+        epsilon = step_data["epsilon"]
         state_update = {
-            "type": "state_update",
-            "mode": "replay",
+            **self._frame_state(
+                substrate=metadata["substrate"],
+                position=step_data["position"],
+                affordance_layout=affordances,
+                last_action=step_data["action"],
+                meters=dict(zip(metadata["meter_names"], step_data["meters"], strict=True)),
+                q_values=step_data["q_values"] or [],
+                action_masks=step_data["action_masks"] or [],
+                step=step_data["step"],
+                step_reward=step_data["reward"],
+                cumulative_reward=cumulative_reward,
+                epsilon=metadata["epsilon"] if epsilon is None else epsilon,
+                affordance_stats=[],
+                time_of_day=step_data["time_of_day"],
+                interaction_progress=step_data["interaction_progress"],
+                agent_age=step_data["step"] + 1,
+                lifetime_progress=None,  # The recording stores survival, not the configured episode cap.
+                terminal_id=metadata["terminal_id"] if step_data["done"] else None,
+                terminal_outcome=metadata["terminal_outcome"] if step_data["done"] else None,
+            ),
             "episode_id": metadata["episode_id"],
-            "step": step_data["step"],
             "reward": step_data["reward"],
-            "extrinsic_reward": step_data["extrinsic_reward"],
-            "intrinsic_reward": step_data["intrinsic_reward"],
-            "shaping_reward": step_data["shaping_reward"],
-            "cumulative_reward": self.replay_manager.get_current_cumulative_reward(),
-            "substrate": self._build_substrate_metadata(),
-            "grid": grid_state,
-            "agent_meters": agent_meters,
+            "reward_metric": "total",
+            "cumulative_total_reward": cumulative_reward,
+            **{f"{name}_reward": step_data[f"{name}_reward"] for name in _REWARD_COMPONENTS},
             "replay_metadata": {
                 "total_steps": self.replay_manager.get_total_steps(),
                 "current_step": self.replay_manager.get_current_step_index(),
@@ -1164,22 +1218,14 @@ class LiveInferenceServer:
                 "extrinsic_reward": metadata["extrinsic_reward"],
                 "intrinsic_reward": metadata["intrinsic_reward"],
                 "shaping_reward": metadata["shaping_reward"],
+                "composition_reward": metadata["composition_reward"],
                 "completion_reason": metadata["completion_reason"],
+                "terminal_id": metadata["terminal_id"],
+                "terminal_outcome": metadata["terminal_outcome"],
                 "curriculum_stage": metadata["curriculum_stage"],
             },
         }
 
-        # Add Q-values if present
-        if q_values:
-            state_update["q_values"] = q_values
-
-        # Add temporal mechanics if present
-        if step_data.get("time_of_day") is not None:
-            state_update["time_of_day"] = step_data["time_of_day"]
-        if step_data.get("interaction_progress") is not None:
-            state_update["interaction_progress"] = step_data["interaction_progress"]
-
-        # Broadcast to all clients
         await self._broadcast_to_clients(state_update)
 
 
@@ -1192,6 +1238,9 @@ def run_server(
     level_name: str | None = None,
     db_path: str | None = None,
     recordings_dir: str | None = None,
+    *,
+    source_db_path: Path | str,
+    viewer_overrides: Mapping[str, object] | None = None,
 ):
     """Run live inference server with optional replay support.
 
@@ -1214,8 +1263,13 @@ def run_server(
     if level_name is None:
         raise ValueError("level_name is required for live inference. Provide the curriculum level to run.")
 
+    source_run = read_training_run(Path(source_db_path))
     server = LiveInferenceServer(
         checkpoint_dir,
+        world_roster=source_run.world_roster,
+        source_run_id=source_run.run_id,
+        viewer_overrides=viewer_overrides,
+        source_db_path=source_db_path,
         level_name=level_name,
         port=port,
         step_delay=step_delay,
@@ -1237,13 +1291,35 @@ def run_server(
 
 
 if __name__ == "__main__":
-    import sys
+    import argparse
 
-    checkpoint_dir = sys.argv[1] if len(sys.argv) > 1 else "checkpoints"
-    port = int(sys.argv[2]) if len(sys.argv) > 2 else 8766
-    step_delay = float(sys.argv[3]) if len(sys.argv) > 3 else 0.2
-    total_episodes = int(sys.argv[4]) if len(sys.argv) > 4 else 5000
-    config_dir = sys.argv[5] if len(sys.argv) > 5 else None
-    level_name = sys.argv[6] if len(sys.argv) > 6 else None
-
-    run_server(checkpoint_dir, port, step_delay, total_episodes, config_dir, level_name)
+    parser = argparse.ArgumentParser(description="Watch checkpoints from a selected training run.")
+    parser.add_argument("--checkpoint-dir", required=True)
+    parser.add_argument("--source-db", required=True, type=Path)
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--level", required=True)
+    parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--step-delay", type=float, default=0.2)
+    parser.add_argument("--episodes", type=int, default=5000)
+    parser.add_argument("--viewer-episode-cap", type=int)
+    parser.add_argument("--viewer-seed", type=int)
+    parser.add_argument("--viewer-epsilon", type=float)
+    parser.add_argument("--viewer-policy-mode", choices=("greedy_eval", "mc_dropout"))
+    parser.add_argument("--viewer-reward-metric", choices=get_args(RewardMetric))
+    parser.add_argument("--viewer-curiosity-initialization", choices=("fresh", "source_snapshot"))
+    parser.add_argument("--viewer-curiosity-update-policy", choices=("reward_statistics_only", "read_only", "local_learning"))
+    parser.add_argument(
+        "--viewer-curiosity-source-world-ids", nargs="+", help="per_world source_snapshot: one source world ID per viewer world, in order"
+    )
+    args = parser.parse_args()
+    overrides = {key.removeprefix("viewer_"): value for key, value in vars(args).items() if key.startswith("viewer_") and value is not None}
+    run_server(
+        args.checkpoint_dir,
+        args.port,
+        args.step_delay,
+        args.episodes,
+        args.config,
+        args.level,
+        source_db_path=args.source_db,
+        viewer_overrides=overrides,
+    )

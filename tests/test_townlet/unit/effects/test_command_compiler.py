@@ -37,7 +37,7 @@ def test_compiler_modify_validates_expression():
     compiler = command_compiler(schema)
 
     compiled = compiler.compile_command(node)
-    assert compiled.value_expr == "bar.energy + 0.05"
+    assert compiled.value_expr is None
 
 
 def test_compiler_modify_rejects_type_mismatch():
@@ -68,7 +68,7 @@ def test_compiler_if_validates_bool_condition():
     compiler = command_compiler(schema)
 
     compiled = compiler.compile_command(node)
-    assert compiled.condition_expr == "bar.energy < 0.2"
+    assert compiled.condition_expr is None
 
 
 def test_compiler_if_rejects_non_bool_condition():

@@ -11,7 +11,7 @@ space or substrate.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import torch
 
@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from townlet.environment.action_builder import ComposedActionSpace
     from townlet.items import InventoryState, ItemActionHandler, ItemManager
     from townlet.substrate.base import SpatialSubstrate
+    from townlet.world.affordance_layout import AffordanceLayout
 
 
 class ActionMaskBuilder:
@@ -55,7 +56,7 @@ class ActionMaskBuilder:
         item_inventory: InventoryState | None,
         item_manager: ItemManager | None,
         item_handler: ItemActionHandler | None,
-        affordances: dict[str, Any],
+        affordance_layout: AffordanceLayout,
         affordance_open: Callable[[str], torch.Tensor],
     ) -> torch.Tensor:
         """Compute action masks for the current tick.
@@ -69,7 +70,7 @@ class ActionMaskBuilder:
                 are disabled.
             item_manager: Item registry, or ``None`` when items are disabled.
             item_handler: Custom action handler, or ``None``.
-            affordances: Mapping of affordance name to position.
+            affordance_layout: Positions in compiled slot order and deployed name lookup.
             affordance_open: ``[num_agents]`` bool per affordance: whether each
                 agent's world has it open now (temporal mechanics and per-world
                 availability overrides).
@@ -129,65 +130,13 @@ class ActionMaskBuilder:
         if item_handler is not None:
             item_handler.compute_custom_action_masks(self.action_space, action_masks, positions)
 
-        # Boundary constraints — only for discrete rectangular grid
-        # substrates, per axis from the substrate's own extents (the old
-        # single grid_size masked the y axis with the x extent, which was
-        # only correct on square grids — WS-7 first knockdown).
-        width = getattr(self.substrate, "width", None)
-        height = getattr(self.substrate, "height", None)
-        if width is not None and height is not None and self.substrate.position_dim >= 2:
-            at_top = positions[:, 1] == 0
-            at_bottom = positions[:, 1] == height - 1
-            at_left = positions[:, 0] == 0
-            at_right = positions[:, 0] == width - 1
-
-            deltas = self.movement_deltas
-            up_action_ids = torch.nonzero(deltas[:, 1] < 0, as_tuple=False).squeeze(1)
-            down_action_ids = torch.nonzero(deltas[:, 1] > 0, as_tuple=False).squeeze(1)
-            left_action_ids = torch.nonzero(deltas[:, 0] < 0, as_tuple=False).squeeze(1)
-            right_action_ids = torch.nonzero(deltas[:, 0] > 0, as_tuple=False).squeeze(1)
-
-            if up_action_ids.numel() > 0:
-                rows = at_top.nonzero(as_tuple=True)[0]
-                if rows.numel() > 0:
-                    action_masks[rows.unsqueeze(1), up_action_ids] = False
-            if down_action_ids.numel() > 0:
-                rows = at_bottom.nonzero(as_tuple=True)[0]
-                if rows.numel() > 0:
-                    action_masks[rows.unsqueeze(1), down_action_ids] = False
-            if left_action_ids.numel() > 0:
-                rows = at_left.nonzero(as_tuple=True)[0]
-                if rows.numel() > 0:
-                    action_masks[rows.unsqueeze(1), left_action_ids] = False
-            if right_action_ids.numel() > 0:
-                rows = at_right.nonzero(as_tuple=True)[0]
-                if rows.numel() > 0:
-                    action_masks[rows.unsqueeze(1), right_action_ids] = False
-
-        if width is not None and height is not None and self.substrate.position_dim == 3:
-            at_floor = positions[:, 2] == 0
-            if hasattr(self.substrate, "depth"):
-                at_ceiling = positions[:, 2] == self.substrate.depth - 1
-            else:
-                at_ceiling = torch.zeros(num_agents, dtype=torch.bool, device=self.device)
-
-            deltas = self.movement_deltas
-            up_z_action_ids = torch.nonzero(deltas[:, 2] > 0, as_tuple=False).squeeze(1)
-            down_z_action_ids = torch.nonzero(deltas[:, 2] < 0, as_tuple=False).squeeze(1)
-            if up_z_action_ids.numel() > 0:
-                rows = at_ceiling.nonzero(as_tuple=True)[0]
-                if rows.numel() > 0:
-                    action_masks[rows.unsqueeze(1), up_z_action_ids] = False
-            if down_z_action_ids.numel() > 0:
-                rows = at_floor.nonzero(as_tuple=True)[0]
-                if rows.numel() > 0:
-                    action_masks[rows.unsqueeze(1), down_z_action_ids] = False
+        self.substrate.mask_blocked_moves(action_masks, positions, self.movement_deltas)
 
         # INTERACT — only valid when standing on an open affordance.
         interact_action_idx = self.action_ids.get("INTERACT")
         on_valid_affordance = torch.zeros(num_agents, dtype=torch.bool, device=self.device)
 
-        for affordance_name, affordance_pos in affordances.items():
+        for affordance_name, affordance_pos in affordance_layout.items():
             on_this_affordance = self.substrate.is_on_position(positions, affordance_pos)
             if self.enable_temporal_mechanics:
                 on_this_affordance = on_this_affordance & affordance_open(affordance_name)

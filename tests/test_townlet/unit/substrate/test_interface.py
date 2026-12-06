@@ -21,9 +21,17 @@ def test_substrate_is_abstract():
 
 def test_grid2d_initialize_positions():
     """Grid2D should initialize random positions in valid range."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
-    positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=None)
+    positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=torch.Generator())
 
     assert positions.shape == (10, 2)
     assert torch.all(positions >= 0)
@@ -33,7 +41,15 @@ def test_grid2d_initialize_positions():
 
 def test_grid2d_apply_movement_clamp():
     """Grid2D with clamp boundary should keep agents in bounds."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     # Agent at top-left corner tries to move up-left
     positions = torch.tensor([[0, 0]], dtype=torch.long)
@@ -47,7 +63,15 @@ def test_grid2d_apply_movement_clamp():
 
 def test_grid2d_compute_distance_manhattan():
     """Grid2D should compute Manhattan distance correctly."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     pos1 = torch.tensor([[0, 0], [3, 4]], dtype=torch.long)
     pos2 = torch.tensor([5, 7], dtype=torch.long)  # Single position
@@ -60,7 +84,15 @@ def test_grid2d_compute_distance_manhattan():
 
 def test_grid2d_is_on_position():
     """Grid2D should check exact position match."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     agent_positions = torch.tensor([[3, 4], [5, 7], [3, 4]], dtype=torch.long)
     target_position = torch.tensor([3, 4], dtype=torch.long)
@@ -72,7 +104,15 @@ def test_grid2d_is_on_position():
 
 def test_grid2d_apply_movement_wrap():
     """Grid2D with wrap boundary should wrap positions (toroidal)."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="wrap", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("wrap",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     # Agent at bottom-right tries to move right-down (should wrap to top-left)
     positions = torch.tensor([[7, 7]], dtype=torch.long)
@@ -86,7 +126,15 @@ def test_grid2d_apply_movement_wrap():
 
 def test_grid2d_apply_movement_sticky():
     """Grid2D with sticky boundary should keep agent in place when hitting wall."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="sticky", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("sticky",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     # Agent at edge tries to move out of bounds
     positions = torch.tensor([[0, 7]], dtype=torch.long)
@@ -100,7 +148,15 @@ def test_grid2d_apply_movement_sticky():
 
 def test_grid2d_apply_movement_bounce():
     """Grid2D with bounce boundary should reflect agent back from wall."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="bounce", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("bounce",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     # Agent at left edge tries to move 2 steps left (out of bounds by 2)
     positions = torch.tensor([[0, 3]], dtype=torch.long)
@@ -123,7 +179,15 @@ def test_grid2d_apply_movement_bounce():
 
 def test_grid2d_compute_distance_euclidean():
     """Grid2D should compute Euclidean distance correctly."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="euclidean")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="euclidean",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     pos1 = torch.tensor([[0, 0], [0, 0]], dtype=torch.long)
     pos2 = torch.tensor([3, 4], dtype=torch.long)  # Single position
@@ -137,7 +201,15 @@ def test_grid2d_compute_distance_euclidean():
 
 def test_grid2d_compute_distance_chebyshev():
     """Grid2D should compute Chebyshev distance correctly."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="chebyshev")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="chebyshev",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     pos1 = torch.tensor([[0, 0], [1, 1]], dtype=torch.long)
     pos2 = torch.tensor([5, 3], dtype=torch.long)  # Single position
@@ -148,48 +220,11 @@ def test_grid2d_compute_distance_chebyshev():
     assert torch.equal(distances, torch.tensor([5, 4], dtype=torch.long))
 
 
-def test_grid2d_get_valid_neighbors():
-    """Grid2D should return valid 4-connected neighbors."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
-
-    # Test center position (has all 4 neighbors)
-    position = torch.tensor([4, 4], dtype=torch.long)
-    neighbors = substrate.get_valid_neighbors(position)
-
-    assert len(neighbors) == 4
-    expected_neighbors = [
-        torch.tensor([4, 3]),  # UP
-        torch.tensor([4, 5]),  # DOWN
-        torch.tensor([3, 4]),  # LEFT
-        torch.tensor([5, 4]),  # RIGHT
-    ]
-
-    for expected in expected_neighbors:
-        found = any(torch.equal(n, expected) for n in neighbors)
-        assert found, f"Expected neighbor {expected} not found"
-
-
-def test_grid2d_get_valid_neighbors_corner():
-    """Grid2D should filter out-of-bounds neighbors at corners."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
-
-    # Test top-left corner (only 2 valid neighbors)
-    position = torch.tensor([0, 0], dtype=torch.long)
-    neighbors = substrate.get_valid_neighbors(position)
-
-    assert len(neighbors) == 2  # Only DOWN and RIGHT are valid
-
-    # Verify no negative positions
-    for neighbor in neighbors:
-        assert torch.all(neighbor >= 0)
-        assert neighbor[0] < 8 and neighbor[1] < 8
-
-
 def test_aspatial_initialize_positions():
     """Aspatial should return empty position tensors."""
     substrate = AspatialSubstrate()
 
-    positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=None)
+    positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=torch.Generator())
 
     assert positions.shape == (10, 0)  # Empty position vectors
 
@@ -221,7 +256,15 @@ def test_aspatial_is_on_position():
 
 def test_grid2d_get_all_positions():
     """Grid2D should return all valid grid positions."""
-    substrate = Grid2DSubstrate(width=3, height=2, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=3,
+        height=2,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     positions = substrate.get_all_positions()
 

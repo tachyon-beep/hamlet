@@ -11,6 +11,8 @@ from pathlib import Path
 import pytest
 import torch
 
+from tests.test_townlet.helpers.manual_episode import reset_manual_episode
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import TokenSpec
@@ -43,12 +45,27 @@ def _assert_presence_lanes(spec: TokenSpec, obs: torch.Tensor) -> None:
         assert torch.all((presence == 0.0) | (presence == 1.0)), f"presence lane at {start} is not 0/1"
 
 
-@pytest.mark.parametrize(("pack", "level"), _cases(), ids=lambda v: v.name if isinstance(v, Path) else v)
-def test_pack_compiles_constructs_resets_and_steps(pack: Path, level: str) -> None:
-    universe = UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
-    env = VectorizedHamletEnv(universe=universe, level_name=level, num_agents=NUM_AGENTS, device=torch.device("cpu"))
+def _start_episode(universe, level: str):
+    roster = WorldRosterDeclaration(("pack-smoke-A", "pack-smoke-B"))
+    seed = universe.get_level(level).run.identity.seed
+    env = VectorizedHamletEnv(
+        universe=universe,
+        level_name=level,
+        num_agents=NUM_AGENTS,
+        device=torch.device("cpu"),
+        world_roster=roster,
+        training_seed=seed,
+        lane_world_ids=roster.world_ids,
+    )
     spec = env.token_spec
-    obs = env.reset()
+    reset, session, issuer, bank = reset_manual_episode(env, training_seed=seed)
+    accepted = reset.accepted
+    env.activate_episode(
+        accepted=accepted,
+        population_receipt=issuer.issue(kind="activation", payload={"accepted": accepted}),
+        curiosity_receipt=bank.begin_episode(accepted=accepted),
+    )
+    obs = reset.observation
     assert obs.shape == (NUM_AGENTS, spec.total_dims)
     assert (
         spec.census["agent"] == 0
@@ -66,7 +83,17 @@ def test_pack_compiles_constructs_resets_and_steps(pack: Path, level: str) -> No
 
     _assert_presence_lanes(spec, obs)
 
-    for _ in range(STEPS):
+    return env, session, accepted
+
+
+@pytest.mark.parametrize(("pack", "level"), _cases(), ids=lambda v: v.name if isinstance(v, Path) else v)
+def test_pack_compiles_constructs_resets_and_steps(pack: Path, level: str) -> None:
+    universe = UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+    env, session, accepted = _start_episode(universe, level)
+    for tick in range(STEPS):
+        if tick and env.dones.all():
+            # Authored short-lived packs still exercise four real physical transitions.
+            env, session, accepted = _start_episode(universe, level)
         masks = env.get_action_masks()
         if masks.dtype != torch.bool:
             masks = masks > 0.5
@@ -85,6 +112,7 @@ def test_pack_compiles_constructs_resets_and_steps(pack: Path, level: str) -> No
         # 0 — a movement action that would otherwise run physics for an
         # already-terminated agent.
         actions = masks.shape[1] - 1 - masks.flip(-1).float().argmax(dim=-1)
-        obs, rewards, _dones, _info = env.step(actions)
+        result = session.step(accepted=accepted, actions=actions)
+        obs, rewards = result.observations, result.rewards
         assert torch.isfinite(obs).all() and torch.isfinite(rewards).all()
-        _assert_presence_lanes(spec, obs)
+        _assert_presence_lanes(env.token_spec, obs)

@@ -1,0 +1,14 @@
+arena:
+  boundary: [clamp, clamp]
+  map:
+    rows:
+      - "aaa#bbb"
+      - "aaa.bbb"
+      - "aaa#bbb"
+    legend: {"#": blocked, ".": free, "a": {zone: home}, "b": {zone: work}}
+  placement:
+    resample: every_episode
+    affordances:
+      Bed: {type: random, zone: home}
+      Job: {type: fixed, at: [5, 1]}
+  spawn: {type: random, zone: home, avoid_affordances: true}

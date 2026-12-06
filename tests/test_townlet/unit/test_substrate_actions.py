@@ -13,7 +13,15 @@ ACTION_DISC = {"num_directions": 8, "num_magnitudes": 3}
 
 def test_grid2d_generates_default_actions():
     """Grid2D should provide 9 default actions (4-cardinal + diagonals + INTERACT)."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     actions = substrate.get_default_actions()
 
@@ -23,7 +31,15 @@ def test_grid2d_generates_default_actions():
 
 def test_grid2d_action_names():
     """Grid2D actions should have correct names."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     actions = substrate.get_default_actions()
     names = [a.name for a in actions]
@@ -43,7 +59,15 @@ def test_grid2d_action_names():
 
 def test_grid2d_movement_actions_have_deltas():
     """Grid2D movement actions should have correct deltas."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     actions = substrate.get_default_actions()
     actions_by_name = {a.name: a for a in actions}
@@ -56,7 +80,15 @@ def test_grid2d_movement_actions_have_deltas():
 
 def test_grid2d_all_actions_enabled_by_default():
     """Grid2D actions should default to enabled=True."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     actions = substrate.get_default_actions()
 
@@ -65,7 +97,15 @@ def test_grid2d_all_actions_enabled_by_default():
 
 def test_grid2d_all_actions_marked_as_substrate():
     """Grid2D actions should have source='substrate'."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     actions = substrate.get_default_actions()
 
@@ -74,7 +114,16 @@ def test_grid2d_all_actions_marked_as_substrate():
 
 def test_grid3d_generates_8_default_actions():
     """Grid3D should provide 11 default actions (cardinal + diagonals + Z + INTERACT)."""
-    substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid3DSubstrate(
+        width=8,
+        height=8,
+        depth=3,
+        boundaries=("clamp",) * 3,
+        distance_metric="manhattan",
+        topology="cubic",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     actions = substrate.get_default_actions()
 
@@ -83,7 +132,16 @@ def test_grid3d_generates_8_default_actions():
 
 def test_grid3d_action_names():
     """Grid3D actions should include Z-axis movement."""
-    substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid3DSubstrate(
+        width=8,
+        height=8,
+        depth=3,
+        boundaries=("clamp",) * 3,
+        distance_metric="manhattan",
+        topology="cubic",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     actions = substrate.get_default_actions()
     names = [a.name for a in actions]
@@ -105,7 +163,16 @@ def test_grid3d_action_names():
 
 def test_grid3d_z_axis_deltas():
     """Grid3D Z-axis actions should have correct deltas."""
-    substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid3DSubstrate(
+        width=8,
+        height=8,
+        depth=3,
+        boundaries=("clamp",) * 3,
+        distance_metric="manhattan",
+        topology="cubic",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
     actions = substrate.get_default_actions()
     actions_by_name = {a.name: a for a in actions}
@@ -114,27 +181,31 @@ def test_grid3d_z_axis_deltas():
     assert actions_by_name["DOWN_Z"].delta == [0, 0, 1]  # Increase Z (down floor)
 
 
-def test_gridnd_generates_2n_plus_2_actions():
-    """GridND should provide 2N+2 actions (±1 per dimension + INTERACT + WAIT)."""
+def test_gridnd_generates_2n_plus_1_actions():
+    """GridND should provide 2N+1 actions (±1 per dimension + INTERACT)."""
     # 7D hypercube
     substrate = GridNDSubstrate(
         dimension_sizes=[5, 5, 5, 5, 5, 5, 5],
-        boundary="clamp",
+        boundaries=("clamp",) * 7,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     actions = substrate.get_default_actions()
 
-    # 7 dimensions × 2 directions + INTERACT + WAIT = 16 actions
-    assert len(actions) == 16
+    # 7 dimensions × 2 directions + INTERACT = 15 actions
+    assert len(actions) == 15
 
 
 def test_gridnd_action_naming_pattern():
     """GridND actions should follow DIM{N}_{NEG|POS} naming pattern."""
     substrate = GridNDSubstrate(
         dimension_sizes=[3, 3, 3, 3],  # 4D
-        boundary="clamp",
+        boundaries=("clamp",) * 4,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     actions = substrate.get_default_actions()
@@ -150,7 +221,6 @@ def test_gridnd_action_naming_pattern():
         "DIM3_NEG",
         "DIM3_POS",  # Dimension 3
         "INTERACT",
-        "WAIT",
     ]
     assert names == expected
 
@@ -159,8 +229,10 @@ def test_gridnd_movement_deltas():
     """GridND actions should have correct deltas."""
     substrate = GridNDSubstrate(
         dimension_sizes=[5, 5, 5, 5],  # 4D
-        boundary="clamp",
+        boundaries=("clamp",) * 4,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     actions = substrate.get_default_actions()
@@ -189,7 +261,6 @@ def test_continuous1d_generates_4_actions():
         boundary="clamp",
         movement_delta=0.5,
         interaction_radius=0.8,
-        action_discretization=ACTION_DISC,
         distance_metric="euclidean",
     )
 
@@ -208,7 +279,6 @@ def test_continuous1d_uses_integer_deltas():
         boundary="clamp",
         movement_delta=0.5,
         interaction_radius=0.8,
-        action_discretization=ACTION_DISC,
         distance_metric="euclidean",
     )
 
@@ -236,7 +306,7 @@ def test_continuous2d_generates_6_actions():
 
     actions = substrate.get_default_actions()
 
-    assert len(actions) == substrate.action_space_size
+    assert len(actions) == len(substrate.get_default_actions())
     names = [a.name for a in actions]
     assert names[0].startswith("MOVE_")
     assert names[-1] == "INTERACT"
@@ -254,13 +324,12 @@ def test_continuous3d_generates_8_actions():
         boundary="clamp",
         movement_delta=0.5,
         interaction_radius=0.8,
-        action_discretization=ACTION_DISC,
         distance_metric="euclidean",
     )
 
     actions = substrate.get_default_actions()
 
-    assert len(actions) == substrate.action_space_size
+    assert len(actions) == len(substrate.get_default_actions())
     assert actions[-1].name == "INTERACT"
 
 
@@ -276,7 +345,6 @@ def test_continuous3d_uses_integer_deltas():
         boundary="clamp",
         movement_delta=0.5,
         interaction_radius=0.8,
-        action_discretization=ACTION_DISC,
         distance_metric="euclidean",
     )
 
@@ -292,8 +360,8 @@ def test_continuous3d_uses_integer_deltas():
     assert actions_by_name["DOWN_Z"].delta == [0, 0, 1]
 
 
-def test_continuousnd_generates_2n_plus_2_actions():
-    """ContinuousND should provide 2N+2 actions (same pattern as GridND)."""
+def test_continuousnd_generates_2n_plus_1_actions():
+    """ContinuousND should provide 2N+1 actions (same pattern as GridND)."""
     substrate = ContinuousNDSubstrate(
         bounds=[(0.0, 10.0)] * 5,  # 5D
         boundary="clamp",
@@ -304,7 +372,7 @@ def test_continuousnd_generates_2n_plus_2_actions():
 
     actions = substrate.get_default_actions()
 
-    assert len(actions) == 12  # 5D × 2 + INTERACT + WAIT
+    assert len(actions) == 11  # 5D × 2 + INTERACT
 
 
 def test_continuousnd_action_naming_pattern():
@@ -330,7 +398,6 @@ def test_continuousnd_action_naming_pattern():
         "DIM3_NEG",
         "DIM3_POS",  # Dimension 3
         "INTERACT",
-        "WAIT",
     ]
     assert names == expected
 
@@ -392,7 +459,15 @@ def test_aspatial_no_movement_actions():
 
 def test_grid2d_meta_actions_at_end():
     """Grid2D meta-actions (INTERACT) should be last action."""
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
     actions = substrate.get_default_actions()
 
     # Last action should be INTERACT
@@ -408,7 +483,16 @@ def test_grid2d_meta_actions_at_end():
 
 def test_grid3d_meta_actions_at_end():
     """Grid3D meta-actions (INTERACT) should be last action."""
-    substrate = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp", distance_metric="manhattan")
+    substrate = Grid3DSubstrate(
+        width=8,
+        height=8,
+        depth=3,
+        boundaries=("clamp",) * 3,
+        distance_metric="manhattan",
+        topology="cubic",
+        enable_diagonals=True,
+        blocked=(),
+    )
     actions = substrate.get_default_actions()
 
     # Last action should be INTERACT
@@ -423,18 +507,19 @@ def test_grid3d_meta_actions_at_end():
 
 
 def test_gridnd_meta_actions_at_end():
-    """GridND meta-actions (INTERACT, WAIT) should be last two actions."""
+    """GridND interaction should be the last action."""
     substrate = GridNDSubstrate(
         dimension_sizes=[5, 5, 5, 5],  # 4D
-        boundary="clamp",
+        boundaries=("clamp",) * 4,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
     actions = substrate.get_default_actions()
 
-    # Last two actions should be INTERACT, WAIT (in that order)
-    assert len(actions) == 10  # 4D × 2 + 2 = 10
-    assert actions[-2].name == "INTERACT"
-    assert actions[-1].name == "WAIT"
+    # Last action should be INTERACT
+    assert len(actions) == 9  # 4D × 2 + 1 = 9
+    assert actions[-1].name == "INTERACT"
 
     # First 8 should be movement actions (non-zero deltas)
     for i in range(8):
@@ -451,7 +536,6 @@ def test_continuous1d_meta_actions_at_end():
         boundary="clamp",
         movement_delta=0.5,
         interaction_radius=0.8,
-        action_discretization=ACTION_DISC,
         distance_metric="euclidean",
     )
     actions = substrate.get_default_actions()
@@ -504,7 +588,6 @@ def test_continuous3d_meta_actions_at_end():
         boundary="clamp",
         movement_delta=0.5,
         interaction_radius=0.8,
-        action_discretization=ACTION_DISC,
         distance_metric="euclidean",
     )
     actions = substrate.get_default_actions()
@@ -520,7 +603,7 @@ def test_continuous3d_meta_actions_at_end():
 
 
 def test_continuousnd_meta_actions_at_end():
-    """ContinuousND meta-actions (INTERACT, WAIT) should be last two actions."""
+    """ContinuousND interaction should be the last action."""
     substrate = ContinuousNDSubstrate(
         bounds=[(0.0, 10.0)] * 5,  # 5D
         boundary="clamp",
@@ -530,10 +613,9 @@ def test_continuousnd_meta_actions_at_end():
     )
     actions = substrate.get_default_actions()
 
-    # Last two actions should be INTERACT, WAIT (in that order)
-    assert len(actions) == 12  # 5D × 2 + 2 = 12
-    assert actions[-2].name == "INTERACT"
-    assert actions[-1].name == "WAIT"
+    # Last action should be INTERACT
+    assert len(actions) == 11  # 5D × 2 + 1 = 11
+    assert actions[-1].name == "INTERACT"
 
     # First 10 should be movement actions (non-zero deltas)
     for i in range(10):

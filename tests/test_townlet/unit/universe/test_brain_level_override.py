@@ -25,15 +25,15 @@ def _clone_pack(tmp_path: Path, name: str) -> Path:
 
 
 def _write_level_brain(pack_dir: Path, hidden_layers: list[int]) -> None:
-    brain = yaml.safe_load((pack_dir / "brain.yaml").read_text())
-    brain["architecture"]["feedforward"]["hidden_layers"] = hidden_layers
-    (pack_dir / "levels" / LEVEL / "brain.yaml").write_text(yaml.safe_dump(brain, sort_keys=False))
+    brain = yaml.safe_load((pack_dir / "brain.yaml").read_text())["brain"]
+    brain["encoder"]["hidden"] = hidden_layers
+    (pack_dir / "levels" / LEVEL / "brain.yaml").write_text(yaml.safe_dump({"brain": brain}, sort_keys=False))
 
 
 def test_level_without_brain_yaml_inherits_pack_brain(tmp_path: Path) -> None:
     pack_dir = _clone_pack(tmp_path, "baseline")
     universe = UniverseCompiler().compile(pack_dir, primary_level=LEVEL, use_cache=False)
-    assert universe.brain.architecture.feedforward.hidden_layers == [256, 128]
+    assert universe.brain.encoder.hidden == [256, 128]
 
 
 def test_level_brain_yaml_replaces_pack_brain_and_moves_the_hash(tmp_path: Path) -> None:
@@ -45,8 +45,8 @@ def test_level_brain_yaml_replaces_pack_brain_and_moves_the_hash(tmp_path: Path)
     baseline = compiler.compile(baseline_dir, primary_level=LEVEL, use_cache=False)
     forked = compiler.compile(forked_dir, primary_level=LEVEL, use_cache=False)
 
-    assert forked.brain.architecture.feedforward.hidden_layers == [64, 64]
-    assert baseline.brain.architecture.feedforward.hidden_layers == [256, 128]
+    assert forked.brain.encoder.hidden == [64, 64]
+    assert baseline.brain.encoder.hidden == [256, 128]
     assert forked.brain_hash != baseline.brain_hash
 
 

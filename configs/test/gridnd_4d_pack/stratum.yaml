@@ -1,14 +1,10 @@
 stratum:
-  version: "1.0"
-
   substrate:
     type: gridnd
 
     gridnd:
-      dimension_sizes: [5, 5, 5, 5]
-      boundary: clamp
+      rank: 4
       distance_metric: manhattan
       topology: hypercube
 
-  vision_support: global
   temporal_support: disabled

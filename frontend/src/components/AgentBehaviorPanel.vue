@@ -198,7 +198,7 @@ const props = defineProps({
 })
 
 // Dynamic action mapping from backend labels. The glyph is a deterministic abbreviation of
-// the declared label — nothing here maps an action's name to a picture (PDR-0025).
+// the declared label — nothing here maps an action's name to a picture.
 const actionMap = computed(() => {
   const map = {}
   Object.entries(props.actionLabels).forEach(([index, label]) => {

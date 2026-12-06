@@ -3,9 +3,10 @@ from pathlib import Path
 import pytest
 import torch
 
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.declaration_docs import yaml_document
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemAppearanceRuleConfig, ItemsAppearanceConfig, ItemsCatalogConfig
-from townlet.items.manager import ItemManager
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.world.expression import ExpressionParser
@@ -25,7 +26,7 @@ def _appearance(items):
 
 
 def test_spawn_initial_items_gated_by_bar_condition() -> None:
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
 
     appearance = _appearance(
         items=[
@@ -41,8 +42,12 @@ def test_spawn_initial_items_gated_by_bar_condition() -> None:
     rule = appearance.items[0]
     _compile_when(rule, {"bar.energy": "float"})
 
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
 
     low_bars = {"energy": torch.tensor([0.25])}
@@ -55,7 +60,7 @@ def test_spawn_initial_items_gated_by_bar_condition() -> None:
 
 
 def test_process_respawns_respects_condition() -> None:
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
 
     appearance = _appearance(
         items=[
@@ -72,8 +77,12 @@ def test_process_respawns_respects_condition() -> None:
     rule = appearance.items[0]
     _compile_when(rule, {"bar.energy": "float"})
 
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
     manager.set_appearance_config(appearance)
 
@@ -89,7 +98,7 @@ def test_process_respawns_respects_condition() -> None:
 
 
 def test_vfs_condition_gates_spawn() -> None:
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
 
     appearance = _appearance(
         items=[
@@ -126,9 +135,9 @@ def test_vfs_condition_gates_spawn() -> None:
         item_profiles={"food": _DummyProfile()},
     )
 
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=registry.num_worlds,
+        world_context=item_world_context(registry.num_worlds),
         substrate=make_grid2d_substrate(width=3, height=3),
         items_per_world=5,
         device="cpu",
@@ -137,19 +146,19 @@ def test_vfs_condition_gates_spawn() -> None:
     bars = {"energy": torch.tensor([0.9, 0.9])}
 
     # False -> no spawn
-    registry._storage["is_raining"] = torch.tensor(False)
+    registry._storage["is_raining"] = torch.tensor([False] * registry.num_worlds)
     manager.spawn_initial_items(appearance, current_tick=0, bars=bars)
     assert len(manager.worlds[0].active) == 0
 
     # True -> spawn
-    registry._storage["is_raining"] = torch.tensor(True)
+    registry._storage["is_raining"] = torch.tensor([True] * registry.num_worlds)
     manager.spawn_initial_items(appearance, current_tick=0, bars=bars)
     assert len(manager.worlds[0].active) == 1
 
 
 def test_engine_tick_condition_and_boolean_logic() -> None:
     """The engine clock is a global registry variable, read as `tick` like any other."""
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
     appearance = _appearance(
         items=[
             {
@@ -194,9 +203,9 @@ def test_engine_tick_condition_and_boolean_logic() -> None:
         item_profiles={"food": _DummyProfile()},
     )
 
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=registry.num_worlds,
+        world_context=item_world_context(registry.num_worlds),
         substrate=make_grid2d_substrate(width=3, height=3),
         items_per_world=5,
         device="cpu",
@@ -205,20 +214,20 @@ def test_engine_tick_condition_and_boolean_logic() -> None:
     bars = {"energy": torch.tensor([1.0])}
 
     # tick low -> no spawn
-    registry._storage["is_raining"] = torch.tensor(True)
-    registry._storage["tick"] = torch.tensor(3.0)
+    registry._storage["is_raining"] = torch.tensor([True] * registry.num_worlds)
+    registry._storage["tick"] = torch.tensor([3.0])
     manager.spawn_initial_items(appearance, current_tick=3, bars=bars)
     assert len(manager.worlds[0].active) == 0
 
     # tick high and raining -> spawn
-    registry._storage["tick"] = torch.tensor(6.0)
+    registry._storage["tick"] = torch.tensor([6.0])
     manager.spawn_initial_items(appearance, current_tick=6, bars=bars)
     assert len(manager.worlds[0].active) == 1
 
 
 def test_comparison_variants_evaluate_per_world() -> None:
     """A per-world predicate gates each world on its own value: no cross-world reduction (S1)."""
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
     appearance = _appearance(
         items=[
             {
@@ -233,8 +242,12 @@ def test_comparison_variants_evaluate_per_world() -> None:
     rule = appearance.items[0]
     _compile_when(rule, {"bar.energy": "float"})
 
-    manager = ItemManager(
-        catalog=catalog, num_worlds=2, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(2),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
 
     # Mixed batch: world 0 is below threshold, world 1 meets it (>= is inclusive).
@@ -257,7 +270,7 @@ def test_unknown_symbol_rejected_at_compile_time() -> None:
 
 
 def test_missing_ast_raises_runtime_error() -> None:
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
     appearance = _appearance(
         items=[
             ItemAppearanceRuleConfig(
@@ -269,8 +282,12 @@ def test_missing_ast_raises_runtime_error() -> None:
         ]
     )
 
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
     bars = {"energy": torch.tensor([0.9])}
 
@@ -280,7 +297,7 @@ def test_missing_ast_raises_runtime_error() -> None:
 
 def test_equality_and_inequality_operators() -> None:
     """Test == and != comparison operators."""
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
 
     # Test == operator
     appearance_eq = _appearance(
@@ -317,9 +334,9 @@ def test_equality_and_inequality_operators() -> None:
         item_profiles={"food": _DummyProfile()},
     )
 
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=registry.num_worlds,
+        world_context=item_world_context(registry.num_worlds),
         substrate=make_grid2d_substrate(width=3, height=3),
         items_per_world=5,
         device="cpu",
@@ -328,12 +345,12 @@ def test_equality_and_inequality_operators() -> None:
     bars = {"energy": torch.tensor([1.0])}
 
     # mode=0 -> no spawn
-    registry._storage["mode"] = torch.tensor(0)
+    registry._storage["mode"] = torch.tensor([0])
     manager.spawn_initial_items(appearance_eq, current_tick=0, bars=bars)
     assert len(manager.worlds[0].active) == 0
 
     # mode=1 -> spawn
-    registry._storage["mode"] = torch.tensor(1)
+    registry._storage["mode"] = torch.tensor([1])
     manager.spawn_initial_items(appearance_eq, current_tick=0, bars=bars)
     assert len(manager.worlds[0].active) == 1
 
@@ -353,19 +370,19 @@ def test_equality_and_inequality_operators() -> None:
     _compile_when(rule_neq, {"mode": "float", "bar.energy": "float"})
 
     # mode=0 -> no spawn
-    registry._storage["mode"] = torch.tensor(0)
+    registry._storage["mode"] = torch.tensor([0])
     manager.spawn_initial_items(appearance_neq, current_tick=0, bars=bars)
     assert len(manager.worlds[0].active) == 0
 
     # mode=2 -> spawn
-    registry._storage["mode"] = torch.tensor(2)
+    registry._storage["mode"] = torch.tensor([2])
     manager.spawn_initial_items(appearance_neq, current_tick=0, bars=bars)
     assert len(manager.worlds[0].active) == 1
 
 
 def test_or_and_not_boolean_operators() -> None:
     """Test OR and NOT boolean logic."""
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
 
     # Test OR operator
     appearance_or = _appearance(
@@ -411,9 +428,9 @@ def test_or_and_not_boolean_operators() -> None:
         item_profiles={"food": _DummyProfile()},
     )
 
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=registry.num_worlds,
+        world_context=item_world_context(registry.num_worlds),
         substrate=make_grid2d_substrate(width=3, height=3),
         items_per_world=5,
         device="cpu",
@@ -422,13 +439,13 @@ def test_or_and_not_boolean_operators() -> None:
     bars = {"energy": torch.tensor([1.0])}
 
     # Both false -> no spawn
-    registry._storage["is_day"] = torch.tensor(False)
-    registry._storage["is_special"] = torch.tensor(False)
+    registry._storage["is_day"] = torch.tensor([False])
+    registry._storage["is_special"] = torch.tensor([False])
     manager.spawn_initial_items(appearance_or, current_tick=0, bars=bars)
     assert len(manager.worlds[0].active) == 0
 
     # One true -> spawn
-    registry._storage["is_day"] = torch.tensor(True)
+    registry._storage["is_day"] = torch.tensor([True])
     manager.spawn_initial_items(appearance_or, current_tick=0, bars=bars)
     assert len(manager.worlds[0].active) == 1
 
@@ -448,19 +465,19 @@ def test_or_and_not_boolean_operators() -> None:
     _compile_when(rule_not, {"is_day": "bool", "bar.energy": "float"})
 
     # is_day=True -> no spawn (because NOT)
-    registry._storage["is_day"] = torch.tensor(True)
+    registry._storage["is_day"] = torch.tensor([True])
     manager.spawn_initial_items(appearance_not, current_tick=0, bars=bars)
     assert len(manager.worlds[0].active) == 0
 
     # is_day=False -> spawn
-    registry._storage["is_day"] = torch.tensor(False)
+    registry._storage["is_day"] = torch.tensor([False])
     manager.spawn_initial_items(appearance_not, current_tick=0, bars=bars)
     assert len(manager.worlds[0].active) == 1
 
 
 def test_less_than_operators() -> None:
     """Test < and <= comparison operators."""
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
 
     # Test < operator
     appearance_lt = _appearance(
@@ -476,8 +493,12 @@ def test_less_than_operators() -> None:
     rule_lt = appearance_lt.items[0]
     _compile_when(rule_lt, {"bar.energy": "float"})
 
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
 
     # Above threshold -> no spawn
@@ -513,7 +534,7 @@ def test_less_than_operators() -> None:
 
 def test_unconditional_spawn_has_no_overhead() -> None:
     """Verify that spawns without conditions don't evaluate expressions."""
-    catalog = ItemsCatalogConfig.from_yaml(path=Path("configs/test/items_smoke/items.yaml"))
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(Path("configs/test/items_smoke/items.yaml"))["items"])
 
     # Unconditional spawn rule (no when field)
     appearance = _appearance(
@@ -527,8 +548,12 @@ def test_unconditional_spawn_has_no_overhead() -> None:
         ]
     )
 
-    manager = ItemManager(
-        catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(width=3, height=3), items_per_world=5, device="cpu"
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(1),
+        substrate=make_grid2d_substrate(width=3, height=3),
+        items_per_world=5,
+        device="cpu",
     )
     bars = {"energy": torch.tensor([0.5])}
 

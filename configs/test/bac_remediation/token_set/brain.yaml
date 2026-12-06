@@ -1,0 +1,15 @@
+brain:
+  description: Brain config for default_curriculum (migrated from agent.yaml)
+  encoder:
+    type: token_set
+    row_encoder:
+      mode: linear
+    token_embed_dim: 16
+    aggregator:
+      type: mean
+  memory:
+    type: none
+  head:
+    type: q
+    hidden:
+    - 16

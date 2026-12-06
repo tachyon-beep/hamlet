@@ -59,3 +59,44 @@ describe('death certificate meters come from declared metadata', () => {
     expect(store.deathCertificates[0].criticalMeters).toEqual([])
   })
 })
+
+
+it('keeps the selected cumulative reward at zero when the last step was nonzero', () => {
+  setActivePinia(createPinia())
+  const store = useSimulationStore()
+  store.handleMessage({ type: 'state_update', step: 1, cumulative_reward: 2, reward: 2 })
+  store.handleMessage({ type: 'state_update', step: 2, cumulative_reward: 0, reward: -2 })
+  expect(store.cumulativeReward).toBe(0)
+})
+
+it('replaces live telemetry when replay supplies the same state_update shape', () => {
+  setActivePinia(createPinia())
+  const store = useSimulationStore()
+  store.handleMessage({
+    type: 'state_update', step: 20, step_reward: 2,
+    temporal: { time_of_day: 12, interaction_progress: 0.5, agent_age: 20, lifetime_progress: 0.2 },
+    q_values: [8], action_masks: [true],
+  })
+  store.handleMessage({
+    type: 'state_update', mode: 'replay', step: 0, step_reward: 0,
+    temporal: { time_of_day: 3, interaction_progress: 0.25, agent_age: 1, lifetime_progress: null },
+    q_values: [], action_masks: [],
+  })
+  expect(store.stepReward).toBe(0)
+  expect(store.timeOfDay).toBe(3)
+  expect(store.interactionProgress).toBe(0.25)
+  expect(store.agentAge).toBe(1)
+  expect(store.lifetimeProgress).toBeNull()
+  expect(store.qValues).toEqual([])
+  expect(store.actionMasks).toEqual([])
+  store.handleMessage({
+    type: 'state_update', mode: 'replay', step: 1, step_reward: -1,
+    temporal: { time_of_day: null, interaction_progress: null, agent_age: 2, lifetime_progress: null },
+    q_values: [], action_masks: [],
+  })
+  expect(store.temporalEnabled).toBe(false)
+  expect(store.timeOfDay).toBeNull()
+  expect(store.interactionProgress).toBeNull()
+  expect(store.agentAge).toBe(2)
+  expect(store.stepReward).toBe(-1)
+})

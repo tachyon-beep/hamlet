@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import dataclasses
 import shutil
 from pathlib import Path
 
@@ -24,15 +23,10 @@ def pack(tmp_path: Path) -> Path:
 
 
 def semantic_hashes(universe) -> dict[str, str | None]:
-    result = {field.name: getattr(universe, field.name) for field in dataclasses.fields(universe) if field.name.endswith("_hash")}
-    for level, metadata in universe.all_levels.items():
-        result.update(
-            {
-                f"{level}.{field.name}": getattr(metadata, field.name)
-                for field in dataclasses.fields(metadata)
-                if field.name.endswith("_hash")
-            }
-        )
+    payload = universe.to_dict()
+    result = {key: value for key, value in payload.items() if key.endswith("_hash")}
+    for level, metadata in payload["all_levels"].items():
+        result.update({f"{level}.{key}": value for key, value in metadata.items() if key.endswith("_hash")})
     return result
 
 
@@ -111,3 +105,20 @@ def test_clock_period_reference_preserves_compiled_semantics(pack: Path) -> None
     after = compiler.compile(pack, primary_level=LEVEL, use_cache=False)
     assert after.get_level(LEVEL).curriculum.curriculum.day_length == 24
     assert semantic_hashes(before) == semantic_hashes(after)
+
+
+def test_duplicate_mapping_key_in_a_pack_file_refuses_naming_both_lines(pack: Path) -> None:
+    from townlet.universe.error_codes import ErrorCode
+
+    origin = pack / "levels" / LEVEL / "curriculum.yaml"
+    lines = origin.read_text().splitlines()
+    first = lines.index("  vision_range: 0.5") + 1
+    lines.insert(first, "  vision_range: 0.75")
+    origin.write_text("\n".join(lines) + "\n")
+    with pytest.raises(CompilationError) as caught:
+        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    message = f"Duplicate declaration key 'vision_range' at lines {first} and {first + 1}"
+    assert any(
+        issue.code == ErrorCode.YAML_SYNTAX_ERROR and issue.location.startswith(f"{origin}:") and message in issue.message
+        for issue in caught.value.issues
+    ), caught.value.issues

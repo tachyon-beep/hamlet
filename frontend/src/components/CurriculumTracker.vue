@@ -2,8 +2,7 @@
   <div class="curriculum-tracker">
     <h4>Curriculum Progress</h4>
     <div class="stage-display">
-      <span class="stage-label">Stage {{ currentStage }}/5</span>
-      <span class="stage-description">{{ stageDescription }}</span>
+      <span class="stage-label">Stage {{ currentStage }}</span>
     </div>
     <div class="progress-bar">
       <div class="progress-fill" :style="{ width: progressPercent + '%' }"></div>
@@ -30,16 +29,6 @@ export default {
     },
   },
   computed: {
-    stageDescription() {
-      const descriptions = {
-        1: 'Basic Needs (Energy, Hygiene)',
-        2: 'Add Hunger Management',
-        3: 'Add Economic Planning',
-        4: 'Full Complexity (All Meters)',
-        5: 'SPARSE REWARDS - Graduation!',
-      }
-      return descriptions[this.currentStage] || 'Unknown Stage'
-    },
     progressPercent() {
       return Math.min((this.stepsAtStage / this.minStepsRequired) * 100, 100)
     },

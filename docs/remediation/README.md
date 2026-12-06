@@ -70,7 +70,7 @@ Shared mechanical work, do once:
 
 ## Backlog disposition
 
-Of the 45 triage bugs in filigree, the review found 22 still live, 16 fixed and 7 obsolete
+Of the 45 triage bugs in the issue backlog, the review found 22 still live, 16 fixed and 7 obsolete
 (surface deleted, concern re-checked on the replacement). The per-subsystem plans fold every
 still-live bug into a work package by id. The 23 fixed-plus-obsolete entries can be closed on
 the CLI with the reviewer's evidence as the closing note; `review-2026-10-24/findings_*.md`

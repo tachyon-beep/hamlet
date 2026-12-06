@@ -11,17 +11,8 @@ CollectionResolver = Callable[..., list[int]]
 
 
 def _resolve_all_agents(context: Any, **_: Any) -> list[int]:
-    """Every agent of the pipeline's world.
-
-    The batch is independent single-agent worlds (S1), so a world's agents are its one
-    agent row: world ``w`` holds agent ``w``. A pipeline bound to no world (only direct
-    engine or test callers build one) iterates every world's agent.
-    """
-    world = context.world_row()
-    if world is not None:
-        return [world]
-    batch_size = next(iter(context.bars.values())).shape[0]
-    return list(range(batch_size))
+    """The one agent in the pipeline's world."""
+    return [context.world_row()]
 
 
 def _resolve_inventory_items(context: Any, **_: Any) -> list[int]:

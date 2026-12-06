@@ -13,11 +13,16 @@ import pytest
 import torch
 import yaml
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+from tensorboard.compat.proto.types_pb2 import DT_DOUBLE, DT_INT64
+from tensorboard.util.tensor_util import make_ndarray
 
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.episode_lanes import LEVEL_NAME, action_ids, copy_authored_config
+from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.curriculum.static import StaticCurriculum
+from townlet.demo.database import DemoDatabase
 from townlet.demo.runner import DemoRunner
 from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 from townlet.population.vectorized import VectorizedPopulation
 
 
@@ -26,58 +31,67 @@ def run_lane_runner(
 ) -> tuple[DemoRunner, list[dict], list[tuple[torch.Tensor, torch.Tensor]]]:
     """Control selection only; compiler, forward, runner and all sinks execute normally."""
     run_dir.mkdir(parents=True)
-    config = copy_authored_config(run_dir / "pack", lifespan=10, num_agents=2)
-    training_path = config / "levels" / LEVEL_NAME / "training.yaml"
-    training = yaml.safe_load(training_path.read_text())
-    training["training"]["training_loop"]["max_episodes"] = episodes
-    training["training"]["replay_buffer"]["batch_size"] = 128
-    training["recording"] = {
+    config = copy_authored_config(run_dir / "pack", lifespan=10 if cap is None else cap, num_agents=2)
+    level_dir = config / "levels" / LEVEL_NAME
+    training = read_level_documents(level_dir)
+    training["learner"]["replay"]["batch_size"] = 128
+    training["run"]["envelope"]["recording"] = {
         "enabled": recording,
         "output_dir": "recordings",
         "max_queue_size": 100,
         "compression": "lz4",
         "criteria": {"periodic": {"enabled": True, "interval": 1}},
     }
-    training_path.write_text(yaml.safe_dump(training, sort_keys=False))
+    write_level_documents(level_dir, training)
     if real_dac:
         drive_path = config / "levels" / LEVEL_NAME / "drive.yaml"
         drive = yaml.safe_load(drive_path.read_text())
         drive["drive"]["modifiers"]["energy_crisis"]["ranges"][1]["multiplier"] = 0.5
         drive["drive"]["shaping"][0]["max_distance"] = 100.0
+        if recording:
+            drive["drive"]["composition"] = {"normalize": True, "clip": None}
+        drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    else:
+        drive_path = config / "levels" / LEVEL_NAME / "drive.yaml"
+        drive = yaml.safe_load(drive_path.read_text())
+        drive["drive"]["intrinsic"] = {"strategy": "none"}
         drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     ticks: list[dict] = []
     curricula: list[tuple[torch.Tensor, torch.Tensor]] = []
     original_reset = VectorizedPopulation.reset
     original_step = VectorizedHamletEnv.step
-    original_curriculum = VectorizedPopulation.update_curriculum_tracker
+    original_curriculum = StaticCurriculum.commit_prepared_episode_outcomes
     episode = -1
 
-    def reset(population: VectorizedPopulation) -> None:
+    def reset(population: VectorizedPopulation, *, reservation, retired_world_ids):
         nonlocal episode
-        original_reset(population)
+        result = original_reset(population, reservation=reservation, retired_world_ids=retired_world_ids)
         episode += 1
         env = population.env
-        if cap is not None:
-            # Explicit caller truncation fixture: the authored environment retains
-            # its lifespan of ten while the caller cuts the batch loop earlier.
-            assert env.agent_lifespan == 10
-            runner.training_config.training_loop.max_steps_per_episode = cap
         assert env.meters[:, env.meter_name_to_index["energy"]].tolist() == [1.0, 1.0]
 
-        def select(q_values, agent_states, action_masks):
-            assert q_values.shape == (2, env.action_dim) and torch.isfinite(q_values).all()
-            assert agent_states.observations.shape[0] == 2
+        def select(q_values, agent_states, action_masks, *, draws):
+            eligible = torch.nonzero(~env.dones & ~population.episode_completed, as_tuple=False).flatten()
+            count = eligible.numel()
+            assert q_values.shape == (count, env.action_dim) and torch.isfinite(q_values).all()
+            assert agent_states.observations.shape[0] == count
             tick = env.global_tick + 1
             names = tuple("END_LANE" if tick >= ending else "WAIT" for ending in end_ticks)
             actions = action_ids(env, names)
-            assert action_masks[torch.arange(2), actions][~env.dones].all()
-            return actions
+            assert actions.shape == (env.num_agents,)
+            selected = actions[eligible]
+            assert selected.shape == (count,)
+            assert action_masks is not None
+            assert action_masks.shape == (count, env.action_dim)
+            assert action_masks[torch.arange(count, device=env.device), selected].all()
+            return selected
 
         population.exploration.select_actions = select
+        return result
 
-    def step(env: VectorizedHamletEnv, actions: torch.Tensor, depletion_multiplier: float = 1.0):
+    def step(env: VectorizedHamletEnv, actions: torch.Tensor, *, vector_step):
         active = (~env.dones).clone()
-        result = original_step(env, actions, depletion_multiplier)
+        result = original_step(env, actions, vector_step=vector_step)
         observations, rewards, dones, info = result
         ticks.append(
             {
@@ -89,6 +103,7 @@ def run_lane_runner(
                 "actions": actions.clone(),
                 "observations": observations.detach().cpu().clone(),
                 "meters": env.meters.detach().cpu().clone(),
+                "layout": env.affordance_positions.detach().cpu().clone(),
                 "rewards": rewards.detach().cpu().clone(),
                 "components": {key: value.detach().cpu().clone() for key, value in info["reward_components"].items()},
                 "weights": info["intrinsic_weight"].detach().cpu().clone(),
@@ -96,27 +111,24 @@ def run_lane_runner(
         )
         return result
 
-    def curriculum(population, survival_times, dones):
-        curricula.append((survival_times.detach().cpu().clone(), dones.detach().cpu().clone()))
-        return original_curriculum(population, survival_times, dones)
-
-    exploration_patch = (
-        patch("townlet.demo.runner.AdaptiveIntrinsicExploration", side_effect=lambda **kwargs: EpsilonGreedyExploration(0.0, 1.0, 0.0))
-        if not real_dac
-        else patch(
-            "townlet.demo.runner.AdaptiveIntrinsicExploration",
-            wraps=__import__(
-                "townlet.exploration.adaptive_intrinsic", fromlist=["AdaptiveIntrinsicExploration"]
-            ).AdaptiveIntrinsicExploration,
+    def curriculum(manager, prepared):
+        result = original_curriculum(manager, prepared)
+        readings = [item.to_outcome().outcome for item in prepared.outcomes]
+        curricula.append(
+            (
+                torch.tensor([item.survival_time for item in readings]),
+                torch.tensor([item.reason == "authored_terminal" for item in readings]),
+            )
         )
-    )
+        return result
+
     with (
-        exploration_patch,
         patch.object(VectorizedPopulation, "reset", reset),
         patch.object(VectorizedHamletEnv, "step", step),
-        patch.object(VectorizedPopulation, "update_curriculum_tracker", curriculum),
+        patch.object(StaticCurriculum, "commit_prepared_episode_outcomes", curriculum),
         DemoRunner(
             config_dir=config,
+            world_roster=WorldRosterDeclaration(("sink-A", "sink-B")),
             db_path=run_dir / "demo.db",
             checkpoint_dir=run_dir / "checkpoints",
             max_episodes=episodes,
@@ -133,6 +145,16 @@ def events_for(runner: DemoRunner) -> EventAccumulator:
     accumulator = EventAccumulator(str(runner.tb_logger.log_dir), size_guidance={"scalars": 0, "tensors": 0})
     accumulator.Reload()
     return accumulator
+
+
+def chart_value(accumulator: EventAccumulator, tag: str, *, episode: int, dtype: int) -> int | float:
+    assert tag not in accumulator.Tags()["scalars"]
+    assert accumulator.SummaryMetadata(tag).plugin_data.plugin_name == "scalars"
+    [event] = [event for event in accumulator.Tensors(tag) if event.step == episode]
+    assert event.tensor_proto.dtype == dtype
+    reading = make_ndarray(event.tensor_proto)
+    assert reading.ndim == 0
+    return reading.item()
 
 
 @pytest.mark.parametrize("end_ticks", [(2, 5), (5, 2)])
@@ -153,12 +175,12 @@ def test_ordinary_runner_db_tb_curriculum_and_snapshots_match_two_episode_ledger
         assert row["survival_time"] == end_ticks[0]
         assert row["live_agent_transitions"] == sum(counts) == 7
         assert row["completion_reason"] == "authored_terminal"
-        assert acc.Scalars("Batch/Vector_Ticks")[episode].value == 5
-        assert acc.Scalars("Batch/Live_Agent_Transitions")[episode].value == 7
+        assert chart_value(acc, "Batch/Vector_Ticks", episode=episode, dtype=DT_INT64) == 5
+        assert chart_value(acc, "Batch/Live_Agent_Transitions", episode=episode, dtype=DT_INT64) == 7
         assert curricula[episode][0].tolist() == counts
         assert curricula[episode][1].tolist() == [True, True]
         for agent in range(2):
-            assert acc.Scalars(f"agent_{agent}/Episode/Survival_Time")[episode].value == counts[agent]
+            assert chart_value(acc, f"agent_{agent}/Episode/Survival_Time", episode=episode, dtype=DT_INT64) == counts[agent]
             reason = acc.Tensors(f"agent_{agent}/Episode/Completion_Reason/text_summary")[episode]
             assert reason.tensor_proto.string_val == [b"authored_terminal"]
     assert runner.population is not None
@@ -183,7 +205,7 @@ def test_real_dac_db_and_tb_publish_effective_components_and_zero_terminal_frame
     assert any(
         bool(item["active"][agent])
         and item["components"]["intrinsic"][agent] > 0
-        and not torch.isclose(item["components"]["intrinsic"][agent], item["components"]["intrinsic_raw"][agent] * 0.1)
+        and not torch.isclose(item["components"]["intrinsic"][agent], item["components"]["intrinsic_raw"][agent].double() * 0.1)
         for item in ticks
         for agent in range(2)
     )
@@ -193,12 +215,14 @@ def test_real_dac_db_and_tb_publish_effective_components_and_zero_terminal_frame
     for agent in range(2):
         totals = {
             key: sum(float(item["components"][key][agent]) for item in ticks if bool(item["active"][agent]))
-            for key in ("extrinsic", "intrinsic", "shaping")
+            for key in ("extrinsic", "intrinsic", "shaping", "composition")
         }
         total = sum(float(item["rewards"][agent]) for item in ticks if bool(item["active"][agent]))
         assert math.isclose(total, sum(totals.values()), rel_tol=1e-5, abs_tol=1e-6)
         for name, value in (("Total", total), *((name.title(), value) for name, value in totals.items())):
-            assert acc.Scalars(f"agent_{agent}/Episode/{name}_Reward")[0].value == pytest.approx(value, rel=1e-5, abs=1e-6)
+            assert chart_value(acc, f"agent_{agent}/Episode/{name}_Reward", episode=0, dtype=DT_DOUBLE) == pytest.approx(
+                value, rel=1e-5, abs=1e-6
+            )
         if agent == 0:
             assert row["total_reward"] == pytest.approx(total, rel=1e-5, abs=1e-6)
             for name, value in totals.items():
@@ -214,17 +238,20 @@ def test_budget_six_retains_terminal_and_once_only_survivor_truncation(tmp_path:
     assert runner.completed_live_agent_steps == 6
     assert len(curricula) == 1
     assert runner.population is not None
-    outcomes = runner.population.episode_completions
+    outcomes = tuple(runner.population.episode_completions)
     assert [(item.survival_time, item.reason) for item in outcomes] == [(2, "authored_terminal"), (4, "budget")]
     replay = runner.population.replay_buffer
     assert len(replay) == 6
     assert replay.dones[:6].sum() == 1
     assert not replay.dones[5]
-    assert runner.population.flush_episode(1, reason="checkpoint") is None
+    with pytest.raises(ValueError, match="released-completed"):
+        runner.population.flush_episode(1, reason="checkpoint")
+    assert tuple(runner.population.episode_completions) == outcomes
+    assert len(replay) == 6 and runner.completed_live_agent_steps == 6
 
 
 @pytest.mark.parametrize("end_ticks", [(2, 5), (5, 2)])
-def test_caller_cap_keeps_authored_terminal_and_live_bootstrap(tmp_path: Path, end_ticks: tuple[int, int]) -> None:
+def test_task_cap_keeps_authored_terminal_and_live_bootstrap(tmp_path: Path, end_ticks: tuple[int, int]) -> None:
     runner, ticks, curricula = run_lane_runner(
         tmp_path / "run", episodes=1, budget=None, cap=3, end_ticks=end_ticks, real_dac=False, recording=False
     )
@@ -255,7 +282,8 @@ def test_indivisible_zero_work_budget_publishes_no_episode(tmp_path: Path) -> No
     assert runner.environment_step_budget_shortfall == 1
     with closing(sqlite3.connect(runner.db_path)) as connection:
         assert connection.execute("SELECT COUNT(*) FROM episodes").fetchone()[0] == 0
-        assert connection.execute("SELECT COUNT(*) FROM episode_recordings").fetchone()[0] == 0
+    with DemoDatabase(runner.db_path) as database:
+        assert database.list_scoped_recordings(run_id=runner.training_run.run_id, lane=0) == []
     acc = events_for(runner)
     assert not any("/Episode/" in tag for tag in acc.Tags()["scalars"])
     assert runner.population is not None
@@ -263,15 +291,15 @@ def test_indivisible_zero_work_budget_publishes_no_episode(tmp_path: Path) -> No
 
 
 def test_runner_publishes_owned_completion_meters_after_live_storage_changes(tmp_path: Path) -> None:
-    original = VectorizedPopulation.update_curriculum_tracker
+    original = DemoRunner._complete_training_episode
 
-    def mutate_storage(population, survival_times, dones):
-        result = original(population, survival_times, dones)
-        population.env.meters.add_(0.25)
+    def mutate_storage(runner):
+        result = original(runner)
+        runner.env.meters.add_(0.25)
         return result
 
     # Explicit aliasing control after completion, rather than authored state.
-    with patch.object(VectorizedPopulation, "update_curriculum_tracker", mutate_storage):
+    with patch.object(DemoRunner, "_complete_training_episode", mutate_storage):
         runner, ticks, _ = run_lane_runner(
             tmp_path / "run", episodes=1, budget=None, cap=None, end_ticks=(2, 5), real_dac=False, recording=False
         )
@@ -285,13 +313,14 @@ def test_runner_publishes_owned_completion_meters_after_live_storage_changes(tmp
             assert event.value == pytest.approx(float(expected[meter_index]))
 
 
-def test_caller_cap_completes_lanes_before_curriculum_publication(tmp_path: Path) -> None:
-    original = VectorizedPopulation.update_curriculum_tracker
+def test_task_cap_completes_lanes_before_curriculum_publication(tmp_path: Path) -> None:
+    original = DemoRunner._complete_training_episode
 
-    def require_completions(population, survival_times, dones):
+    def require_completions(runner):
+        population = runner.population
         assert all(item is not None for item in population.episode_completions)
         assert [item.reason for item in population.episode_completions] == ["authored_terminal", "cap"]
-        return original(population, survival_times, dones)
+        return original(runner)
 
-    with patch.object(VectorizedPopulation, "update_curriculum_tracker", require_completions):
+    with patch.object(DemoRunner, "_complete_training_episode", require_completions):
         run_lane_runner(tmp_path / "run", episodes=1, budget=None, cap=3, end_ticks=(2, 5), real_dac=False, recording=False)

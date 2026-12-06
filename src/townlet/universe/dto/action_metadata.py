@@ -59,11 +59,10 @@ class RuntimeAction:
     costs: Mapping[str, float] = field(default_factory=dict)
     effects: Mapping[str, float] = field(default_factory=dict)
     delta: tuple[int | float, ...] | None = None
-    teleport_to: tuple[int, ...] | None = None
-    description: str | None = None
-    icon: str | None = None
+    description: str | None = field(default=None, metadata={"identity": False})
+    icon: str | None = field(default=None, metadata={"identity": False})
     source_affordance: str | None = None
-    writes: tuple[Mapping[str, Any], ...] = field(default_factory=tuple)
+    writes: tuple[Mapping[str, Any], ...] = field(default_factory=tuple, metadata={"identity": False})
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "costs", MappingProxyType(dict(self.costs)))
@@ -71,8 +70,6 @@ class RuntimeAction:
         object.__setattr__(self, "writes", tuple(dict(write) for write in self.writes))
         if self.delta is not None:
             object.__setattr__(self, "delta", tuple(self.delta))
-        if self.teleport_to is not None:
-            object.__setattr__(self, "teleport_to", tuple(self.teleport_to))
 
 
 @dataclass(frozen=True)

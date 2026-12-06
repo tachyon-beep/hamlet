@@ -12,9 +12,10 @@ from pathlib import Path
 
 import yaml
 
-from townlet.agent.networks import TokenSetQNetwork
-from townlet.config.brain_config import ArchitectureConfig, SetAggregatorConfig, TokenSetConfig
-from townlet.population.vectorized import VectorizedPopulation
+from tests.test_townlet._fixtures.brain_configs import token_brain
+from tests.test_townlet.helpers.manual_episode import create_world_environment
+from tests.test_townlet.unit.population.test_vectorized_population import _make_authored_population
+from townlet.agent.networks import TokenSetEncoder
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.token_hashes import compute_token_layout_hash
@@ -63,14 +64,14 @@ def _build_two_level_pack(tmp_path: Path, config_pack_factory) -> Path:
     bars_path.write_text(yaml.safe_dump(bars_data, sort_keys=False))
 
     # Enable an extra custom action (MEDITATE) in L1_alt.
-    training_path = dest_level / "training.yaml"
+    training_path = dest_level / "curriculum.yaml"
     training_data = yaml.safe_load(training_path.read_text())
-    enabled_actions = training_data.get("training", {}).get("enabled_actions", {}) or {}
+    enabled_actions = training_data["curriculum"].get("enabled_actions", {}) or {}
     custom_actions = enabled_actions.get("custom", [])
     if "MEDITATE" not in custom_actions:
         custom_actions.append("MEDITATE")
     enabled_actions["custom"] = custom_actions
-    training_data.setdefault("training", {})["enabled_actions"] = enabled_actions
+    training_data["curriculum"]["enabled_actions"] = enabled_actions
     training_path.write_text(yaml.safe_dump(training_data, sort_keys=False))
 
     # Reverse affordance order in L1_alt to force a different mask column layout.
@@ -101,8 +102,8 @@ def test_level_action_metadata_respected(tmp_path, config_pack_factory, compile_
 
     compiled = _compile_two_level_pack(tmp_path, config_pack_factory, compile_universe)
 
-    env_l0 = compiled.create_environment(num_agents=1, level_name="L0_test", device=cpu_device)
-    env_l1 = compiled.create_environment(num_agents=1, level_name="L1_alt", device=cpu_device)
+    env_l0 = create_world_environment(compiled, level="L0_test", worlds=("metadata-world",), device=cpu_device)
+    env_l1 = create_world_environment(compiled, level="L1_alt", worlds=("metadata-world",), device=cpu_device)
 
     meditate_id = env_l1.action_space.get_action_by_name("MEDITATE").id
 
@@ -125,7 +126,7 @@ def test_affordance_gate_program_uses_selected_level_order(tmp_path, config_pack
     level1_affordances = [aff.name for aff in level1.affordances.affordances]
     assert level0_affordances != level1_affordances  # Sanity: order actually differs
 
-    env = compiled.create_environment(num_agents=1, level_name="L1_alt", device=cpu_device)
+    env = create_world_environment(compiled, level="L1_alt", worlds=("metadata-world",), device=cpu_device)
     gate_targets = [rule.target_affordance_id for rule in env.vtc_affordance_gate_program.rules]
 
     assert not hasattr(env, "action_mask_table")
@@ -141,7 +142,7 @@ def test_selected_non_primary_level_carries_its_own_meter_runtime_declarations(
     compiled = _compile_two_level_pack(tmp_path, config_pack_factory, compile_universe)
     primary = compiled.get_level("L0_test")
     selected = compiled.get_level("L1_alt")
-    env = compiled.create_environment(num_agents=1, level_name="L1_alt", device=cpu_device)
+    env = create_world_environment(compiled, level="L1_alt", worlds=("metadata-world",), device=cpu_device)
 
     assert primary.token_spec.total_dims == selected.token_spec.total_dims
     assert primary.meter_declarations != selected.meter_declarations
@@ -156,7 +157,7 @@ def test_dac_bar_indices_come_from_selected_non_primary_level(
 ):
     compiled = _compile_two_level_pack(tmp_path, config_pack_factory, compile_universe)
     selected = compiled.get_level("L1_alt")
-    env = compiled.create_environment(num_agents=1, level_name="L1_alt", device=cpu_device)
+    env = create_world_environment(compiled, level="L1_alt", worlds=("metadata-world",), device=cpu_device)
 
     expected = {meter.name: meter.index for meter in selected.meter_metadata.meters}
     assert env.dac_engine.bar_index_map == expected
@@ -175,7 +176,7 @@ def test_environment_metadata_matches_selected_non_primary_level(tmp_path, cpu_d
         use_cache=False,
     )
 
-    env = compiled.create_environment(num_agents=1, level_name="L2_partial_observability", device=cpu_device)
+    env = create_world_environment(compiled, level="L2_partial_observability", worlds=("metadata-world",), device=cpu_device)
 
     # The env's metadata is the SELECTED level's, not the compiled primary's. Observation
     # width is deliberately NOT the discriminator any more: level specs share one layout,
@@ -196,47 +197,32 @@ def test_token_set_population_builds_from_selected_non_primary_level(
     tmp_path,
     config_pack_factory,
     compile_universe,
-    adversarial_curriculum,
-    epsilon_greedy_exploration,
+    static_curriculum,
     cpu_device,
 ):
     """The token network must bind the selected level's positional layout."""
 
     compiled = _compile_two_level_pack(tmp_path, config_pack_factory, compile_universe)
-    env = compiled.create_environment(num_agents=1, level_name="L1_alt", device=cpu_device)
-    brain = compiled.brain.model_copy(
-        update={
-            "architecture": ArchitectureConfig(
-                type="token_set",
-                token_set=TokenSetConfig(
-                    token_embed_dim=16,
-                    q_head_hidden_dim=32,
-                    aggregator=SetAggregatorConfig(type="mean"),
-                ),
-            )
-        }
-    )
+    env = create_world_environment(compiled, level="L1_alt", worlds=("metadata-world",), device=cpu_device)
+    brain = token_brain(embed_dim=16, head_width=32, aggregator={"type": "mean"})
 
     assert env.token_spec is env.level.token_spec
     primary_spec = compiled.get_level(compiled.metadata.primary_level).token_spec
     assert env.token_spec is not primary_spec
     assert compute_token_layout_hash(env.token_spec) != compute_token_layout_hash(primary_spec)
 
-    population = VectorizedPopulation(
+    population = _make_authored_population(
         env=env,
-        curriculum=adversarial_curriculum,
-        exploration=epsilon_greedy_exploration,
-        agent_ids=["agent_0"],
+        curriculum=static_curriculum,
         device=cpu_device,
         brain_config=brain,
         obs_dim=env.observation_dim,
-        train_frequency=1,
-        batch_size=1,
-        sequence_length=1,
-        max_grad_norm=10.0,
+        learner_config=env.level.learner.model_copy(
+            update={"update": env.level.learner.update.model_copy(update={"train_frequency": 1, "max_grad_norm": 10.0})}
+        ),
         action_dim=env.action_dim,
     )
 
     assert population.token_spec is env.token_spec
-    assert isinstance(population.q_network, TokenSetQNetwork)
+    assert isinstance(population.q_network.encoder, TokenSetEncoder)
     assert population.q_network.obs_dim == env.token_spec.total_dims

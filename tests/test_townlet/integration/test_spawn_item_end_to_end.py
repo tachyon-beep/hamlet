@@ -2,7 +2,8 @@
 
 import torch
 
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
     ItemInteractionsConfig,
     ItemsCatalogConfig,
@@ -13,7 +14,6 @@ from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
 from townlet.effects.schema import CommandNode, CommandType
-from townlet.items.manager import ItemManager
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 from townlet.vfs.registry import VariableRegistry
 
@@ -112,9 +112,9 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
         ]
     )
 
-    item_manager = ItemManager(
+    item_manager = make_item_manager(
         catalog=items_catalog,
-        num_worlds=vfs_registry.num_worlds,
+        world_context=item_world_context(vfs_registry.num_worlds),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",
@@ -159,9 +159,7 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
     executor = CommandExecutor()
 
     effect_manager = EffectManager(
-        catalog=catalog,
-        device="cpu",
-        command_executor=executor,
+        catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16
     )
 
     # Spawn effect on agent 1
@@ -241,9 +239,9 @@ def test_spawn_item_respects_itemmanager_capacity():
     )
 
     # Very small capacity
-    item_manager = ItemManager(
+    item_manager = make_item_manager(
         catalog=catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(),
         items_per_world=2,  # Only 2 items max
         device="cpu",
@@ -303,9 +301,9 @@ def test_spawn_item_respects_cooldown():
         ]
     )
 
-    item_manager = ItemManager(
+    item_manager = make_item_manager(
         catalog=catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",

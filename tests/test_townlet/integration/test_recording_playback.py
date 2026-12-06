@@ -5,11 +5,15 @@ Tests loading and replaying recorded episodes through the inference server.
 """
 
 import tempfile
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from pathlib import Path
 
 import lz4.frame
 import msgpack
+
+from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid
+from townlet.environment.reward_ledger import derive_composition
+from townlet.recording.data_structures import RECORDING_FORMAT_VERSION
 
 
 class TestReplayLoading:
@@ -35,18 +39,23 @@ class TestReplayLoading:
             metadata = EpisodeMetadata(
                 episode_id=100,
                 survival_steps=50,
-                total_reward=123.4,
-                extrinsic_reward=120.0,
-                intrinsic_reward=3.4,
+                total_reward=50.0,
+                extrinsic_reward=45.0,
+                intrinsic_reward=5.0,
                 curriculum_stage=2,
                 epsilon=0.15,
                 intrinsic_weight=0.5,
                 timestamp=time.time(),
                 affordance_layout={"Bed": (2, 3), "Job": (5, 6)},
+                substrate=make_recording_grid([8, 8]),
+                meter_names=TEST_METER_NAMES,
                 affordance_visits={"Bed": 5, "Job": 3},
                 custom_action_uses={},
+                terminal_id="test_terminal",
+                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
             steps = [
@@ -63,21 +72,14 @@ class TestReplayLoading:
                     interaction_progress=0.5 if i % 5 == 0 else 0.0,
                     extrinsic_reward=0.9,
                     shaping_reward=0.0,
+                    composition_reward=derive_composition(1.0, 0.9, 0.1, 0.0),
                 )
                 for i in range(50)
             ]
 
             # Serialize and compress
-            metadata = replace(
-                metadata,
-                survival_steps=len(steps),
-                total_reward=sum(step.reward for step in steps),
-                extrinsic_reward=sum(step.extrinsic_reward for step in steps),
-                intrinsic_reward=sum(step.intrinsic_reward for step in steps),
-                shaping_reward=sum(step.shaping_reward for step in steps),
-            )
             episode_data = {
-                "version": 2,
+                "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
                 "steps": [asdict(step) for step in steps],
                 "affordances": metadata.affordance_layout,
@@ -121,18 +123,23 @@ class TestReplayLoading:
             metadata = EpisodeMetadata(
                 episode_id=200,
                 survival_steps=30,
-                total_reward=75.5,
-                extrinsic_reward=70.0,
-                intrinsic_reward=5.5,
+                total_reward=30.0,
+                extrinsic_reward=28.5,
+                intrinsic_reward=1.5,
                 curriculum_stage=1,
                 epsilon=0.3,
                 intrinsic_weight=0.7,
                 timestamp=time.time(),
                 affordance_layout={"Bed": (1, 2)},
+                substrate=make_recording_grid([8, 8]),
+                meter_names=TEST_METER_NAMES,
                 affordance_visits={"Bed": 2},
                 custom_action_uses={},
+                terminal_id="test_terminal",
+                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
             steps = [
@@ -149,21 +156,14 @@ class TestReplayLoading:
                     interaction_progress=None,
                     extrinsic_reward=0.95,
                     shaping_reward=0.0,
+                    composition_reward=derive_composition(1.0, 0.95, 0.05, 0.0),
                 )
                 for i in range(30)
             ]
 
             # Serialize and compress
-            metadata = replace(
-                metadata,
-                survival_steps=len(steps),
-                total_reward=sum(step.reward for step in steps),
-                extrinsic_reward=sum(step.extrinsic_reward for step in steps),
-                intrinsic_reward=sum(step.intrinsic_reward for step in steps),
-                shaping_reward=sum(step.shaping_reward for step in steps),
-            )
             episode_data = {
-                "version": 2,
+                "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
                 "steps": [asdict(step) for step in steps],
                 "affordances": metadata.affordance_layout,
@@ -181,7 +181,7 @@ class TestReplayLoading:
             episode_data_loaded = msgpack.unpackb(decompressed, raw=False)
 
             # Verify structure
-            assert episode_data_loaded["version"] == 2
+            assert episode_data_loaded["version"] == RECORDING_FORMAT_VERSION
             assert episode_data_loaded["metadata"]["episode_id"] == 200
             assert len(episode_data_loaded["steps"]) == 30
             assert episode_data_loaded["steps"][0]["step"] == 0

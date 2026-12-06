@@ -10,11 +10,6 @@ affordances:
     costs: {}
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 0
-        - 0
     interactions:
       on_start:
       - spawn_effect: winter
@@ -33,11 +28,6 @@ affordances:
     costs: {}
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 5
-        - 3
     interactions:
       on_start: []
       per_tick: []

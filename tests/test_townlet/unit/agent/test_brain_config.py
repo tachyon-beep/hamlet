@@ -3,50 +3,57 @@
 import pytest
 from pydantic import ValidationError
 
-from townlet.config.brain_config import (
-    ArchitectureConfig,
-    BrainConfig,
-    FeedforwardConfig,
-    LossConfig,
-    OptimizerConfig,
-    QLearningConfig,
-    apply_training_overrides,
-    compute_brain_hash,
-    load_brain_config,
+from tests.test_townlet._fixtures.brain_configs import flat_brain
+from tests.test_townlet._fixtures.declaration_docs import yaml_document
+from townlet.config.brain_config import BrainConfig, DuelingStreamConfig, FlatMLPConfig, QHeadConfig
+from townlet.config.learner_config import (
+    AdamConfig,
+    ConstantScheduleConfig,
+    CosineScheduleConfig,
+    ExponentialScheduleConfig,
+    HuberLossConfig,
+    MSELossConfig,
+    RMSpropConfig,
+    SGDConfig,
+    StepDecayScheduleConfig,
 )
+from townlet.identity import identity
 
 
 def test_feedforward_config_valid():
-    """FeedforwardConfig accepts valid parameters."""
-    config = FeedforwardConfig(
-        hidden_layers=[256, 128],
+    """FlatMLPConfig accepts valid parameters."""
+    config = FlatMLPConfig(
+        type="flat_mlp",
+        hidden=[256, 128],
         activation="relu",
         dropout=0.0,
         layer_norm=True,
     )
-    assert config.hidden_layers == [256, 128]
+    assert config.hidden == [256, 128]
     assert config.activation == "relu"
     assert config.dropout == 0.0
     assert config.layer_norm is True
 
 
 def test_feedforward_config_rejects_empty_layers():
-    """FeedforwardConfig requires at least one hidden layer."""
+    """FlatMLPConfig requires at least one hidden layer."""
     with pytest.raises(ValidationError) as exc_info:
-        FeedforwardConfig(
-            hidden_layers=[],
+        FlatMLPConfig(
+            type="flat_mlp",
+            hidden=[],
             activation="relu",
             dropout=0.0,
             layer_norm=False,
         )
-    assert "hidden_layers" in str(exc_info.value)
+    assert "hidden" in str(exc_info.value)
 
 
 def test_feedforward_config_rejects_invalid_activation():
-    """FeedforwardConfig rejects unsupported activation functions."""
+    """FlatMLPConfig rejects unsupported activation functions."""
     with pytest.raises(ValidationError) as exc_info:
-        FeedforwardConfig(
-            hidden_layers=[128],
+        FlatMLPConfig(
+            type="flat_mlp",
+            hidden=[128],
             activation="invalid",
             dropout=0.0,
             layer_norm=False,
@@ -55,10 +62,11 @@ def test_feedforward_config_rejects_invalid_activation():
 
 
 def test_feedforward_config_rejects_negative_dropout():
-    """FeedforwardConfig rejects dropout < 0."""
+    """FlatMLPConfig rejects dropout < 0."""
     with pytest.raises(ValidationError) as exc_info:
-        FeedforwardConfig(
-            hidden_layers=[128],
+        FlatMLPConfig(
+            type="flat_mlp",
+            hidden=[128],
             activation="relu",
             dropout=-0.1,
             layer_norm=False,
@@ -67,10 +75,11 @@ def test_feedforward_config_rejects_negative_dropout():
 
 
 def test_feedforward_config_rejects_dropout_gte_1():
-    """FeedforwardConfig rejects dropout >= 1.0."""
+    """FlatMLPConfig rejects dropout >= 1.0."""
     with pytest.raises(ValidationError) as exc_info:
-        FeedforwardConfig(
-            hidden_layers=[128],
+        FlatMLPConfig(
+            type="flat_mlp",
+            hidden=[128],
             activation="relu",
             dropout=1.0,
             layer_norm=False,
@@ -80,63 +89,41 @@ def test_feedforward_config_rejects_dropout_gte_1():
 
 def test_optimizer_config_adam():
     """OptimizerConfig accepts Adam configuration."""
-    from townlet.config.brain_config import ScheduleConfig
-
-    config = OptimizerConfig(
+    config = AdamConfig(
         type="adam",
-        learning_rate=0.00025,
+        learning_rate=0.001,
         adam_beta1=0.9,
         adam_beta2=0.999,
         adam_eps=1e-8,
         weight_decay=0.0,
-        schedule=ScheduleConfig(type="constant"),
+        schedule=ConstantScheduleConfig(type="constant"),
     )
     assert config.type == "adam"
-    assert config.learning_rate == 0.00025
 
 
 def test_optimizer_config_sgd():
     """OptimizerConfig accepts SGD configuration."""
-    from townlet.config.brain_config import ScheduleConfig
-
-    config = OptimizerConfig(
+    config = SGDConfig(
         type="sgd",
-        learning_rate=0.01,
+        learning_rate=0.001,
         sgd_momentum=0.9,
         sgd_nesterov=True,
         weight_decay=0.0,
-        schedule=ScheduleConfig(type="constant"),
+        schedule=ConstantScheduleConfig(type="constant"),
     )
     assert config.type == "sgd"
     assert config.sgd_momentum == 0.9
 
 
-def test_optimizer_config_rejects_negative_lr():
-    """OptimizerConfig rejects negative learning rate."""
-    from townlet.config.brain_config import ScheduleConfig
-
-    with pytest.raises(ValidationError) as exc_info:
-        OptimizerConfig(
-            type="adam",
-            learning_rate=-0.001,
-            adam_beta1=0.9,
-            adam_beta2=0.999,
-            adam_eps=1e-8,
-            weight_decay=0.0,
-            schedule=ScheduleConfig(type="constant"),
-        )
-    assert "learning_rate" in str(exc_info.value)
-
-
 def test_loss_config_mse():
     """LossConfig accepts MSE loss."""
-    config = LossConfig(type="mse")
+    config = MSELossConfig(type="mse")
     assert config.type == "mse"
 
 
 def test_loss_config_huber():
     """LossConfig accepts Huber loss with delta."""
-    config = LossConfig(type="huber", huber_delta=1.0)
+    config = HuberLossConfig(type="huber", huber_delta=1.0)
     assert config.type == "huber"
     assert config.huber_delta == 1.0
 
@@ -144,429 +131,106 @@ def test_loss_config_huber():
 def test_loss_config_rejects_negative_huber_delta():
     """LossConfig rejects negative huber_delta."""
     with pytest.raises(ValidationError) as exc_info:
-        LossConfig(type="huber", huber_delta=-1.0)
+        HuberLossConfig(type="huber", huber_delta=-1.0)
     assert "huber_delta" in str(exc_info.value)
 
 
-def test_brain_config_feedforward():
-    """BrainConfig accepts feedforward architecture."""
-    from townlet.config.brain_config import ReplayConfig, ScheduleConfig
-
-    config = BrainConfig(
-        version="1.0",
-        description="Simple feedforward Q-network",
-        architecture=ArchitectureConfig(
-            type="feedforward",
-            feedforward=FeedforwardConfig(
-                hidden_layers=[256, 128],
-                activation="relu",
-                dropout=0.0,
-                layer_norm=True,
-            ),
-        ),
-        optimizer=OptimizerConfig(
-            type="adam",
-            learning_rate=0.00025,
-            adam_beta1=0.9,
-            adam_beta2=0.999,
-            adam_eps=1e-8,
-            weight_decay=0.0,
-            schedule=ScheduleConfig(type="constant"),
-        ),
-        loss=LossConfig(type="mse"),
-        q_learning=QLearningConfig(
-            gamma=0.99,
-            target_update_frequency=100,
-            use_double_dqn=False,
-        ),
-        replay=ReplayConfig(
-            capacity=10000,
-            prioritized=False,
-        ),
-    )
-    assert config.architecture.type == "feedforward"
-    assert config.optimizer.type == "adam"
+@pytest.mark.parametrize("slot", ["encoder", "memory", "head"])
+def test_brain_requires_each_slot(slot):
+    declaration = flat_brain(hidden=[8], activation="relu", dropout=0.0, layer_norm=False).model_dump()
+    del declaration[slot]
+    with pytest.raises(ValidationError) as exc:
+        BrainConfig.model_validate(declaration)
+    assert [(error["loc"], error["type"]) for error in exc.value.errors()] == [((slot,), "missing")]
 
 
-def test_brain_config_requires_feedforward_when_type_feedforward():
-    """BrainConfig requires feedforward field when type=feedforward."""
-    from townlet.config.brain_config import ScheduleConfig
-
-    with pytest.raises(ValidationError) as exc_info:
-        BrainConfig(
-            version="1.0",
-            description="Test",
-            architecture=ArchitectureConfig(
-                type="feedforward",
-                # Missing feedforward field!
-            ),
-            optimizer=OptimizerConfig(
-                type="adam",
-                learning_rate=0.001,
-                adam_beta1=0.9,
-                adam_beta2=0.999,
-                adam_eps=1e-8,
-                weight_decay=0.0,
-                schedule=ScheduleConfig(type="constant"),
-            ),
-            loss=LossConfig(type="mse"),
-            q_learning=QLearningConfig(
-                gamma=0.99,
-                target_update_frequency=100,
-                use_double_dqn=False,
-            ),
-        )
-    assert "feedforward" in str(exc_info.value).lower()
+def test_removed_architecture_and_unselected_slot_fields_refuse():
+    declaration = flat_brain(hidden=[8], activation="relu", dropout=0.0, layer_norm=False).model_dump()
+    for mutation, expected in (
+        ({"architecture": {"type": "feedforward"}}, ("architecture",)),
+        ({"memory": {"type": "none", "hidden_size": 32}}, ("memory", "none", "hidden_size")),
+    ):
+        with pytest.raises(ValidationError) as exc:
+            BrainConfig.model_validate({**declaration, **mutation})
+        assert exc.value.errors()[0]["loc"] == expected
 
 
 def test_load_brain_config_valid(tmp_path):
     """load_brain_config loads valid brain.yaml."""
     brain_yaml = tmp_path / "brain.yaml"
     brain_yaml.write_text("""
-version: "1.0"
-description: "Test feedforward network"
+brain:
+  description: "Test feedforward network"
 
-architecture:
-  type: feedforward
-  feedforward:
-    hidden_layers: [128, 64]
+  encoder:
+    type: flat_mlp
+    hidden:
+    - 128
+    - 64
     activation: relu
     dropout: 0.0
     layer_norm: true
+  memory:
+    type: none
+  head:
+    type: q
+    hidden: []
 
-optimizer:
-  type: adam
-  learning_rate: 0.001
-  adam_beta1: 0.9
-  adam_beta2: 0.999
-  adam_eps: 1.0e-8
-  weight_decay: 0.0
-  schedule:
-    type: constant
 
-loss:
-  type: mse
-
-q_learning:
-  gamma: 0.99
-  target_update_frequency: 100
-  use_double_dqn: false
-
-replay:
-  capacity: 10000
-  prioritized: false
 """)
 
-    config = load_brain_config(tmp_path)
-    assert config.version == "1.0"
-    assert config.architecture.feedforward.hidden_layers == [128, 64]
-    assert config.optimizer.learning_rate == 0.001
+    config = BrainConfig.model_validate(yaml_document(tmp_path / "brain.yaml")["brain"])
+    assert "version" not in config.model_dump()
+    assert config.encoder.hidden == [128, 64]
 
 
-def test_load_brain_config_missing_file(tmp_path):
-    """load_brain_config raises FileNotFoundError for missing file."""
-    with pytest.raises(FileNotFoundError) as exc_info:
-        load_brain_config(tmp_path)
-    assert "brain.yaml" in str(exc_info.value)
+def test_brain_identity_tracks_slots_but_not_prose():
+    config = flat_brain(hidden=[128, 64], activation="relu", dropout=0.0, layer_norm=True)
+    digest = identity(config)
+    assert len(digest) == 64 and all(c in "0123456789abcdef" for c in digest)
+    assert digest == identity(config.model_copy(update={"description": "different"}))
+    assert digest != identity(config.model_copy(update={"head": QHeadConfig(type="q", hidden=[9])}))
 
 
-def test_load_brain_config_invalid_yaml(tmp_path):
-    """load_brain_config raises ValueError for invalid YAML."""
-    brain_yaml = tmp_path / "brain.yaml"
-    brain_yaml.write_text("""
-version: "1.0"
-architecture:
-  type: feedforward
-  # Missing feedforward config!
-optimizer:
-  type: adam
-  learning_rate: 0.001
-  adam_beta1: 0.9
-  adam_beta2: 0.999
-  adam_eps: 1.0e-8
-  weight_decay: 0.0
-  schedule:
-    type: constant
-loss:
-  type: mse
-q_learning:
-  gamma: 0.99
-  target_update_frequency: 100
-  use_double_dqn: false
-""")
+def test_brain_refuses_parameters_declared_in_learner(tmp_path):
+    """gamma, target cadence, Double DQN, learning rate and capacity have one home: learner.yaml."""
+    import yaml
 
-    with pytest.raises(ValueError) as exc_info:
-        load_brain_config(tmp_path)
-    assert "invalid" in str(exc_info.value).lower()
+    base = {
+        "description": "one declared home",
+        "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
+        "memory": {"type": "none"},
+        "head": {"type": "q", "hidden": []},
+    }
+    BrainConfig.model_validate(base)
+    for section, extra in (
+        ("algorithm", {"type": "dqn", "gamma": 0.99, "target_sync_updates": 100, "double": True}),
+        ("optimizer", {"type": "adam", "learning_rate": 0.001}),
+        ("loss", {"type": "mse"}),
+        ("replay", {"prioritized": False, "capacity": 1000}),
+    ):
+        (tmp_path / "brain.yaml").write_text(yaml.safe_dump({"brain": {**base, section: extra}}))
+        with pytest.raises(ValueError, match="Extra inputs are not permitted"):
+            BrainConfig.model_validate(yaml_document(tmp_path / "brain.yaml")["brain"])
 
 
-def test_compute_brain_hash():
-    """compute_brain_hash returns deterministic SHA256 hash."""
-    from townlet.config.brain_config import ReplayConfig, ScheduleConfig
-
-    config = BrainConfig(
-        version="1.0",
-        description="Test config",
-        architecture=ArchitectureConfig(
-            type="feedforward",
-            feedforward=FeedforwardConfig(
-                hidden_layers=[128, 64],
-                activation="relu",
-                dropout=0.0,
-                layer_norm=True,
-            ),
-        ),
-        optimizer=OptimizerConfig(
-            type="adam",
-            learning_rate=0.001,
-            adam_beta1=0.9,
-            adam_beta2=0.999,
-            adam_eps=1e-8,
-            weight_decay=0.0,
-            schedule=ScheduleConfig(type="constant"),
-        ),
-        loss=LossConfig(type="mse"),
-        q_learning=QLearningConfig(
-            gamma=0.99,
-            target_update_frequency=100,
-            use_double_dqn=False,
-        ),
-        replay=ReplayConfig(
-            capacity=10000,
-            prioritized=False,
-        ),
-    )
-
-    hash1 = compute_brain_hash(config)
-    hash2 = compute_brain_hash(config)
-
-    # Hash should be deterministic
-    assert hash1 == hash2
-    # Hash should be 64-character hex string (SHA256)
-    assert len(hash1) == 64
-    assert all(c in "0123456789abcdef" for c in hash1)
-
-
-def test_compute_brain_hash_differs_for_different_configs():
-    """compute_brain_hash produces different hashes for different configs."""
-    from townlet.config.brain_config import ReplayConfig, ScheduleConfig
-
-    config1 = BrainConfig(
-        version="1.0",
-        description="Config 1",
-        architecture=ArchitectureConfig(
-            type="feedforward",
-            feedforward=FeedforwardConfig(
-                hidden_layers=[128],
-                activation="relu",
-                dropout=0.0,
-                layer_norm=True,
-            ),
-        ),
-        optimizer=OptimizerConfig(
-            type="adam",
-            learning_rate=0.001,
-            adam_beta1=0.9,
-            adam_beta2=0.999,
-            adam_eps=1e-8,
-            weight_decay=0.0,
-            schedule=ScheduleConfig(type="constant"),
-        ),
-        loss=LossConfig(type="mse"),
-        q_learning=QLearningConfig(
-            gamma=0.99,
-            target_update_frequency=100,
-            use_double_dqn=False,
-        ),
-        replay=ReplayConfig(
-            capacity=10000,
-            prioritized=False,
-        ),
-    )
-
-    config2 = BrainConfig(
-        version="1.0",
-        description="Config 2",
-        architecture=ArchitectureConfig(
-            type="feedforward",
-            feedforward=FeedforwardConfig(
-                hidden_layers=[256],  # Different!
-                activation="relu",
-                dropout=0.0,
-                layer_norm=True,
-            ),
-        ),
-        optimizer=OptimizerConfig(
-            type="adam",
-            learning_rate=0.001,
-            adam_beta1=0.9,
-            adam_beta2=0.999,
-            adam_eps=1e-8,
-            weight_decay=0.0,
-            schedule=ScheduleConfig(type="constant"),
-        ),
-        loss=LossConfig(type="mse"),
-        q_learning=QLearningConfig(
-            gamma=0.99,
-            target_update_frequency=100,
-            use_double_dqn=False,
-        ),
-        replay=ReplayConfig(
-            capacity=10000,
-            prioritized=False,
-        ),
-    )
-
-    hash1 = compute_brain_hash(config1)
-    hash2 = compute_brain_hash(config2)
-
-    assert hash1 != hash2
-
-
-def test_apply_training_overrides_merges_q_learning_and_replay():
-    """apply_training_overrides should respect TrainingV2Config overrides."""
-    from townlet.config.brain_config import ReplayConfig, ScheduleConfig
-    from townlet.config.training_v2_config import (
-        AdversarialCurriculumConfig,
-        CheckpointingConfig,
-        CurriculumStrategyConfig,
-        IntrinsicConfig,
-        ReplayBufferConfig,
-        RNDConfig,
-        RunMetadataConfig,
-        TrainingLoopConfig,
-        TrainingV2Config,
-    )
-    from townlet.config.training_v2_config import (
-        AnnealingConfig as TrainingAnnealingConfig,
-    )
-    from townlet.config.training_v2_config import (
-        ExplorationConfig as TrainingExplorationConfig,
-    )
-    from townlet.config.training_v2_config import (
-        PopulationConfig as TrainingPopulationConfig,
-    )
-    from townlet.config.training_v2_config import (
-        QLearningConfig as TrainingQLearningConfig,
-    )
-
-    base_brain = BrainConfig(
-        version="1.0",
-        description="Base brain",
-        architecture=ArchitectureConfig(
-            type="feedforward",
-            feedforward=FeedforwardConfig(
-                hidden_layers=[128],
-                activation="relu",
-                dropout=0.0,
-                layer_norm=True,
-            ),
-        ),
-        optimizer=OptimizerConfig(
-            type="adam",
-            learning_rate=0.00025,
-            adam_beta1=0.9,
-            adam_beta2=0.999,
-            adam_eps=1e-8,
-            weight_decay=0.0,
-            schedule=ScheduleConfig(type="constant"),
-        ),
-        loss=LossConfig(type="mse"),
-        q_learning=QLearningConfig(
-            gamma=0.99,
-            target_update_frequency=1000,
-            use_double_dqn=False,
-        ),
-        replay=ReplayConfig(
-            capacity=10000,
-            prioritized=False,
-        ),
-    )
-    training_cfg = TrainingV2Config(
-        version="1.0",
-        seed=42,
-        population=TrainingPopulationConfig(size=128),
-        enabled_affordances=[],
-        randomize_affordances=False,
-        enabled_actions=None,
-        q_learning=TrainingQLearningConfig(
-            use_double_dqn=True,
-            gamma=0.95,
-            learning_rate=0.0005,
-            target_update_frequency=500,
-        ),
-        replay_buffer=ReplayBufferConfig(
-            capacity=50000,
-            batch_size=256,
-            min_size=1000,
-        ),
-        exploration=TrainingExplorationConfig(
-            epsilon_start=1.0,
-            epsilon_end=0.01,
-            epsilon_decay=0.99,
-        ),
-        intrinsic=IntrinsicConfig(
-            rnd=RNDConfig(feature_dim=128, learning_rate=0.0001),
-            annealing=TrainingAnnealingConfig(
-                threshold=100.0,
-                decay_rate=0.995,
-                min_weight=0.01,
-            ),
-            initial_weight=1.0,
-            min_survival_fraction=0.4,
-            survival_window=100,
-        ),
-        training_loop=TrainingLoopConfig(
-            max_episodes=100000,
-            max_steps_per_episode=1000,
-            checkpointing=CheckpointingConfig(interval=5000),
-            train_frequency=4,
-            sequence_length=8,
-            max_grad_norm=10.0,
-        ),
-        curriculum=CurriculumStrategyConfig(
-            strategy="static",
-            adversarial=AdversarialCurriculumConfig(
-                difficulty_metric="survival_rate",
-                adaptation_rate=0.1,
-                min_difficulty=0.2,
-                max_difficulty=1.0,
-                survival_advance_threshold=0.7,
-                survival_retreat_threshold=0.3,
-                entropy_gate=0.5,
-                min_steps_at_stage=100,
-            ),
-        ),
-        run_metadata=RunMetadataConfig(output_subdir="unit-test"),
-    )
-
-    effective = apply_training_overrides(base_brain, training_cfg)
-
-    # Architecture unchanged (experiment-level)
-    assert effective.architecture == base_brain.architecture
-
-    # Q-learning overrides applied
-    assert effective.q_learning.gamma == training_cfg.q_learning.gamma
-    assert effective.q_learning.target_update_frequency == training_cfg.q_learning.target_update_frequency
-    assert effective.q_learning.use_double_dqn == training_cfg.q_learning.use_double_dqn
-
-    # Optimizer learning rate overridden
-    assert effective.optimizer.learning_rate == training_cfg.q_learning.learning_rate
-
-    # Replay capacity overridden
-    assert effective.replay.capacity == training_cfg.replay_buffer.capacity
+def test_zero_width_hidden_layer_is_refused():
+    with pytest.raises(ValidationError, match="hidden"):
+        FlatMLPConfig(type="flat_mlp", hidden=[8, 0], activation="relu", dropout=0.0, layer_norm=False)
+    with pytest.raises(ValidationError, match="hidden"):
+        DuelingStreamConfig(hidden=[0], activation="relu")
+    with pytest.raises(ValidationError, match="hidden"):
+        QHeadConfig(type="q", hidden=[0])
 
 
 def test_optimizer_config_adam_requires_adam_params():
     """OptimizerConfig type=adam requires adam_beta1, adam_beta2, adam_eps."""
-    from townlet.config.brain_config import ScheduleConfig
-
     with pytest.raises(ValidationError) as exc_info:
-        OptimizerConfig(
+        AdamConfig(
             type="adam",
             learning_rate=0.001,
             weight_decay=0.0,
-            schedule=ScheduleConfig(type="constant"),
+            schedule=ConstantScheduleConfig(type="constant"),
             # Missing adam_beta1, adam_beta2, adam_eps!
         )
     error_str = str(exc_info.value)
@@ -575,14 +239,12 @@ def test_optimizer_config_adam_requires_adam_params():
 
 def test_optimizer_config_sgd_requires_sgd_params():
     """OptimizerConfig type=sgd requires sgd_momentum and sgd_nesterov."""
-    from townlet.config.brain_config import ScheduleConfig
-
     with pytest.raises(ValidationError) as exc_info:
-        OptimizerConfig(
+        SGDConfig(
             type="sgd",
-            learning_rate=0.01,
+            learning_rate=0.001,
             weight_decay=0.0,
-            schedule=ScheduleConfig(type="constant"),
+            schedule=ConstantScheduleConfig(type="constant"),
             # Missing sgd_momentum and sgd_nesterov!
         )
     error_str = str(exc_info.value)
@@ -591,14 +253,12 @@ def test_optimizer_config_sgd_requires_sgd_params():
 
 def test_optimizer_config_rmsprop_requires_rmsprop_params():
     """OptimizerConfig type=rmsprop requires rmsprop_alpha and rmsprop_eps."""
-    from townlet.config.brain_config import ScheduleConfig
-
     with pytest.raises(ValidationError) as exc_info:
-        OptimizerConfig(
+        RMSpropConfig(
             type="rmsprop",
             learning_rate=0.001,
             weight_decay=0.0,
-            schedule=ScheduleConfig(type="constant"),
+            schedule=ConstantScheduleConfig(type="constant"),
             # Missing rmsprop_alpha and rmsprop_eps!
         )
     error_str = str(exc_info.value)
@@ -613,6 +273,7 @@ def test_lstm_config_valid():
     from townlet.config.brain_config import LSTMConfig
 
     config = LSTMConfig(
+        type="lstm",
         hidden_size=256,
         num_layers=1,
         dropout=0.0,
@@ -627,6 +288,7 @@ def test_lstm_config_rejects_zero_hidden_size():
 
     with pytest.raises(ValidationError) as exc_info:
         LSTMConfig(
+            type="lstm",
             hidden_size=0,
             num_layers=1,
             dropout=0.0,
@@ -634,43 +296,18 @@ def test_lstm_config_rejects_zero_hidden_size():
     assert "hidden_size" in str(exc_info.value)
 
 
-def test_recurrent_config_valid():
-    """RecurrentConfig accepts the complete token-native recurrent architecture."""
-    from townlet.config.brain_config import (
-        LSTMConfig,
-        RecurrentConfig,
-        SetAggregatorConfig,
-    )
-
-    config = RecurrentConfig(
-        token_embed_dim=64,
-        aggregator=SetAggregatorConfig(type="attention", num_heads=4),
-        lstm=LSTMConfig(
-            hidden_size=256,
-            num_layers=1,
-            dropout=0.0,
-        ),
-        q_head_hidden_dim=128,
-    )
-    assert config.lstm.hidden_size == 256
-
-
 # TASK-005 Phase 2: Learning rate schedule configuration tests
 
 
 def test_schedule_config_constant():
     """ScheduleConfig accepts constant (no schedule)."""
-    from townlet.config.brain_config import ScheduleConfig
-
-    config = ScheduleConfig(type="constant")
+    config = ConstantScheduleConfig(type="constant")
     assert config.type == "constant"
 
 
 def test_schedule_config_step_decay():
     """ScheduleConfig accepts StepLR parameters."""
-    from townlet.config.brain_config import ScheduleConfig
-
-    config = ScheduleConfig(
+    config = StepDecayScheduleConfig(
         type="step_decay",
         step_size=1000,
         gamma=0.1,
@@ -682,9 +319,7 @@ def test_schedule_config_step_decay():
 
 def test_schedule_config_cosine():
     """ScheduleConfig accepts CosineAnnealingLR parameters."""
-    from townlet.config.brain_config import ScheduleConfig
-
-    config = ScheduleConfig(
+    config = CosineScheduleConfig(
         type="cosine",
         t_max=5000,
         eta_min=0.00001,
@@ -695,9 +330,7 @@ def test_schedule_config_cosine():
 
 def test_schedule_config_exponential():
     """ScheduleConfig accepts ExponentialLR parameters."""
-    from townlet.config.brain_config import ScheduleConfig
-
-    config = ScheduleConfig(
+    config = ExponentialScheduleConfig(
         type="exponential",
         gamma=0.9999,
     )
@@ -707,10 +340,8 @@ def test_schedule_config_exponential():
 
 def test_schedule_config_requires_params_for_step_decay():
     """ScheduleConfig validates step_decay requires step_size and gamma."""
-    from townlet.config.brain_config import ScheduleConfig
-
     # Valid step_decay needs both params (will validate in model_validator)
-    config = ScheduleConfig(
+    config = StepDecayScheduleConfig(
         type="step_decay",
         step_size=100,
         gamma=0.1,
@@ -720,138 +351,20 @@ def test_schedule_config_requires_params_for_step_decay():
 
 def test_schedule_config_rejects_step_decay_without_params():
     """ScheduleConfig rejects step_decay without required parameters."""
-    from townlet.config.brain_config import ScheduleConfig
-
     with pytest.raises(ValidationError) as exc_info:
-        ScheduleConfig(type="step_decay")
+        StepDecayScheduleConfig(type="step_decay")
     assert "step_size" in str(exc_info.value) or "gamma" in str(exc_info.value)
 
 
 def test_schedule_config_rejects_cosine_without_params():
     """ScheduleConfig rejects cosine without required parameters."""
-    from townlet.config.brain_config import ScheduleConfig
-
     with pytest.raises(ValidationError) as exc_info:
-        ScheduleConfig(type="cosine")
+        CosineScheduleConfig(type="cosine")
     assert "t_max" in str(exc_info.value) or "eta_min" in str(exc_info.value)
 
 
 def test_schedule_config_rejects_exponential_without_params():
     """ScheduleConfig rejects exponential without required parameters."""
-    from townlet.config.brain_config import ScheduleConfig
-
     with pytest.raises(ValidationError) as exc_info:
-        ScheduleConfig(type="exponential")
+        ExponentialScheduleConfig(type="exponential")
     assert "gamma" in str(exc_info.value)
-
-
-def test_architecture_config_rejects_recurrent_without_recurrent_config():
-    """ArchitectureConfig rejects type=recurrent without recurrent field."""
-    with pytest.raises(ValidationError) as exc_info:
-        ArchitectureConfig(type="recurrent")
-    assert "recurrent" in str(exc_info.value).lower()
-
-
-# TASK-005 Phase 3: Dueling DQN configuration tests
-
-
-def test_dueling_stream_config_valid():
-    """DuelingStreamConfig accepts valid parameters."""
-    from townlet.config.brain_config import DuelingStreamConfig
-
-    config = DuelingStreamConfig(
-        hidden_layers=[256, 128],
-        activation="relu",
-    )
-    assert config.hidden_layers == [256, 128]
-
-
-def test_dueling_config_valid():
-    """DuelingConfig accepts complete dueling architecture."""
-    from townlet.config.brain_config import DuelingConfig, DuelingStreamConfig
-
-    config = DuelingConfig(
-        shared_layers=[256, 128],
-        value_stream=DuelingStreamConfig(
-            hidden_layers=[128],
-            activation="relu",
-        ),
-        advantage_stream=DuelingStreamConfig(
-            hidden_layers=[128],
-            activation="relu",
-        ),
-        activation="relu",
-        dropout=0.0,
-        layer_norm=True,
-    )
-    assert config.shared_layers == [256, 128]
-    assert config.value_stream.hidden_layers == [128]
-    assert config.advantage_stream.hidden_layers == [128]
-
-
-def test_dueling_config_rejects_empty_shared_layers():
-    """DuelingConfig requires at least one shared layer."""
-    from townlet.config.brain_config import DuelingConfig, DuelingStreamConfig
-
-    with pytest.raises(ValidationError) as exc_info:
-        DuelingConfig(
-            shared_layers=[],  # Empty!
-            value_stream=DuelingStreamConfig(
-                hidden_layers=[128],
-                activation="relu",
-            ),
-            advantage_stream=DuelingStreamConfig(
-                hidden_layers=[128],
-                activation="relu",
-            ),
-            activation="relu",
-            dropout=0.0,
-            layer_norm=True,
-        )
-    assert "shared_layers" in str(exc_info.value)
-
-
-# TASK-005 Phase 3: Prioritized Experience Replay configuration tests
-
-
-def test_replay_config_standard():
-    """ReplayConfig accepts standard replay buffer."""
-    from townlet.config.brain_config import ReplayConfig
-
-    config = ReplayConfig(
-        capacity=10000,
-        prioritized=False,
-    )
-    assert config.capacity == 10000
-    assert config.prioritized is False
-
-
-def test_replay_config_prioritized():
-    """ReplayConfig accepts prioritized replay parameters."""
-    from townlet.config.brain_config import ReplayConfig
-
-    config = ReplayConfig(
-        capacity=10000,
-        prioritized=True,
-        priority_alpha=0.6,
-        priority_beta=0.4,
-        priority_beta_annealing=True,
-    )
-    assert config.prioritized is True
-    assert config.priority_alpha == 0.6
-    assert config.priority_beta == 0.4
-
-
-def test_replay_config_rejects_invalid_alpha():
-    """ReplayConfig rejects priority_alpha outside [0, 1]."""
-    from townlet.config.brain_config import ReplayConfig
-
-    with pytest.raises(ValidationError) as exc_info:
-        ReplayConfig(
-            capacity=10000,
-            prioritized=True,
-            priority_alpha=1.5,  # Invalid!
-            priority_beta=0.4,
-            priority_beta_annealing=True,
-        )
-    assert "priority_alpha" in str(exc_info.value)

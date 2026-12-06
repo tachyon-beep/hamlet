@@ -1,0 +1,14 @@
+brain:
+  description: Brain config for grid2d (migrated from agent.yaml)
+  encoder:
+    type: flat_mlp
+    hidden:
+    - 64
+    activation: relu
+    dropout: 0.0
+    layer_norm: false
+  memory:
+    type: none
+  head:
+    type: q
+    hidden: []

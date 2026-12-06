@@ -1,5 +1,4 @@
 drive:
-  version: '1.0'
   modifiers:
     energy_crisis:
       bar: energy
@@ -29,21 +28,19 @@ drive:
     base_weight: 0.1
     apply_modifiers:
     - energy_crisis
+    scope: shared
+    initial_weight: 1.0
+    rnd_config:
+      feature_dim: 64
+      learning_rate: 0.0001
+      predictor_batch_size: 10
     adaptive_config:
-      enabled: true
       threshold: 100.0
       decay_rate: 0.995
       min_weight: 0.01
-  shaping:
-  - type: approach_reward
-    weight: 0.01
-    target_affordance: EAT
-    max_distance: 5.0
-  - type: completion_bonus
-    weight: 0.1
-    affordance: SLEEP
+      min_survival_fraction: 0.4
+      survival_window: 100
+  shaping: []
   composition:
     normalize: false
     clip: null
-    log_components: true
-    log_modifiers: true

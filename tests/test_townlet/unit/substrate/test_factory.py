@@ -1,7 +1,6 @@
 """Tests for SubstrateFactory."""
 
-import torch
-
+from tests.test_townlet._fixtures.declaration_docs import geometry_only_arena
 from townlet.config.stratum_config import AspatialConfig, ContinuousConfig, GridConfig, GridNDConfig, SubstrateConfig
 from townlet.substrate.aspatial import AspatialSubstrate
 from townlet.substrate.continuous import Continuous2DSubstrate
@@ -15,16 +14,10 @@ def test_factory_propagates_grid2d_topology():
     """Factory should pass topology from config to Grid2D substrate."""
     config = SubstrateConfig(
         type="grid",
-        grid=GridConfig(
-            topology="square",
-            width=8,
-            height=8,
-            boundary="clamp",
-            distance_metric="manhattan",
-            diagonals=True,
-        ),
+        grid=GridConfig(topology="square", distance_metric="manhattan", diagonals=True),
     )
-    substrate = SubstrateFactory.build(config, torch.device("cpu"))
+    arena = geometry_only_arena(axes=[{"size": size, "boundary": "clamp"} for size in [8, 8]])
+    substrate = SubstrateFactory.build(config, arena)
     assert isinstance(substrate, Grid2DSubstrate)
     assert substrate.topology == "square"
 
@@ -33,17 +26,10 @@ def test_factory_propagates_grid3d_topology():
     """Factory should pass topology from config to Grid3D substrate."""
     config = SubstrateConfig(
         type="grid",
-        grid=GridConfig(
-            topology="cubic",
-            width=8,
-            height=8,
-            depth=3,
-            boundary="clamp",
-            distance_metric="manhattan",
-            diagonals=True,
-        ),
+        grid=GridConfig(topology="cubic", distance_metric="manhattan", diagonals=True),
     )
-    substrate = SubstrateFactory.build(config, torch.device("cpu"))
+    arena = geometry_only_arena(axes=[{"size": size, "boundary": "clamp"} for size in [8, 8, 3]])
+    substrate = SubstrateFactory.build(config, arena)
     assert isinstance(substrate, Grid3DSubstrate)
     assert substrate.topology == "cubic"
 
@@ -52,30 +38,10 @@ def test_factory_propagates_gridnd_topology():
     """Factory should pass topology from config to GridND substrate."""
     config = SubstrateConfig(
         type="gridnd",
-        gridnd=GridNDConfig(
-            dimension_sizes=[5, 5, 5, 5],
-            boundary="clamp",
-            distance_metric="manhattan",
-            topology="hypercube",
-        ),
+        gridnd=GridNDConfig(distance_metric="manhattan", topology="hypercube", rank=len([5, 5, 5, 5])),
     )
-    substrate = SubstrateFactory.build(config, torch.device("cpu"))
-    assert isinstance(substrate, GridNDSubstrate)
-    assert substrate.topology == "hypercube"
-
-
-def test_factory_sets_gridnd_topology_when_config_uses_default():
-    """Factory should use GridND topology when specified in config."""
-    config = SubstrateConfig(
-        type="gridnd",
-        gridnd=GridNDConfig(
-            dimension_sizes=[5, 5, 5, 5],
-            boundary="clamp",
-            distance_metric="manhattan",
-            topology="hypercube",
-        ),
-    )
-    substrate = SubstrateFactory.build(config, torch.device("cpu"))
+    arena = geometry_only_arena(axes=[{"size": size, "boundary": "clamp"} for size in [5, 5, 5, 5]])
+    substrate = SubstrateFactory.build(config, arena)
     assert isinstance(substrate, GridNDSubstrate)
     assert substrate.topology == "hypercube"
 
@@ -86,15 +52,14 @@ def test_factory_continuous_substrates_have_no_topology():
         type="continuous",
         continuous=ContinuousConfig(
             dimensions=2,
-            bounds=[(0.0, 10.0), (0.0, 10.0)],
-            boundary="clamp",
             movement_delta=0.5,
             interaction_radius=0.8,
             distance_metric="euclidean",
             action_discretization={"num_directions": 8, "num_magnitudes": 3},
         ),
     )
-    substrate = SubstrateFactory.build(config, torch.device("cpu"))
+    arena = geometry_only_arena(bounds=[(0.0, 10.0), (0.0, 10.0)], boundary="clamp")
+    substrate = SubstrateFactory.build(config, arena)
     assert isinstance(substrate, Continuous2DSubstrate)
     assert not hasattr(substrate, "topology")
 
@@ -105,6 +70,7 @@ def test_factory_aspatial_substrate_has_no_topology():
         type="aspatial",
         aspatial=AspatialConfig(),
     )
-    substrate = SubstrateFactory.build(config, torch.device("cpu"))
+    arena = None
+    substrate = SubstrateFactory.build(config, arena)
     assert isinstance(substrate, AspatialSubstrate)
     assert not hasattr(substrate, "topology")

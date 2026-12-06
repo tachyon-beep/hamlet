@@ -7,12 +7,12 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import prepare_config_dir
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 
 
 def _enable_rest_and_meditate(data: dict) -> None:
-    """Ensure both REST and MEDITATE are explicitly enabled in training.yaml."""
-    enabled = data["training"].setdefault("enabled_actions", {})
-    enabled["custom"] = ["REST", "MEDITATE"]
+    """Ensure both REST and MEDITATE are explicitly enabled in curriculum.yaml."""
+    data["curriculum"]["enabled_actions"] = {"custom": ["REST", "MEDITATE"]}
 
 
 @pytest.fixture
@@ -48,7 +48,7 @@ def custom_actions_pack(tmp_path):
 def test_rest_action_is_enabled(cpu_env_factory, custom_actions_pack):
     """REST should be present and enabled in the action space."""
     env = cpu_env_factory(config_dir=custom_actions_pack, num_agents=1)
-    env.reset()
+    _, step = start_manual_episode(env)
 
     rest = env.action_space.get_action_by_name("REST")
     assert rest.enabled, "REST should be enabled when listed in training.enabled_actions.custom"
@@ -57,15 +57,14 @@ def test_rest_action_is_enabled(cpu_env_factory, custom_actions_pack):
     assert mask[0, rest.id], "REST should be available in the base action mask"
 
     # Stepping with REST should not violate meter bounds
-    env.meters.fill_(0.5)
-    env.step(torch.tensor([rest.id], device=env.device))
+    step(torch.tensor([rest.id], device=env.device))
     assert torch.all((env.meters >= 0.0) & (env.meters <= 1.0))
 
 
 def test_meditate_action_is_enabled(cpu_env_factory, custom_actions_pack):
     """MEDITATE should be present and enabled in the action space."""
     env = cpu_env_factory(config_dir=custom_actions_pack, num_agents=1)
-    env.reset()
+    _, step = start_manual_episode(env)
 
     meditate = env.action_space.get_action_by_name("MEDITATE")
     assert meditate.enabled, "MEDITATE should be enabled when listed in training.enabled_actions.custom"
@@ -73,21 +72,20 @@ def test_meditate_action_is_enabled(cpu_env_factory, custom_actions_pack):
     mask = env.action_space.get_base_action_mask(env.num_agents, env.device)
     assert mask[0, meditate.id], "MEDITATE should be available in the base action mask"
 
-    env.meters.fill_(0.4)
-    env.step(torch.tensor([meditate.id], device=env.device))
+    step(torch.tensor([meditate.id], device=env.device))
     assert torch.all((env.meters >= 0.0) & (env.meters <= 1.0))
 
 
 def test_rest_action_without_vtc_write_only_runs_passive_step_dynamics(cpu_env_factory, custom_actions_pack):
     """REST without VTC writes should not depend on legacy custom-action meter lookup."""
     env = cpu_env_factory(config_dir=custom_actions_pack, num_agents=1)
-    env.reset()
+    _, step = start_manual_episode(env)
 
     rest = env.action_space.get_action_by_name("REST")
     mood_idx = env.meter_name_to_index.get("mood")
     assert mood_idx is not None, "mood meter must be present in config"
 
-    env.step(torch.tensor([rest.id], device=env.device))
+    step(torch.tensor([rest.id], device=env.device))
     after = env.meters
 
     # No NaNs and clamp respected

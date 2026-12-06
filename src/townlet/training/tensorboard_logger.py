@@ -10,14 +10,32 @@ Integration:
     - Safe for multi-agent scenarios
 """
 
+import json
 import math
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, get_args
 
 import torch
+from tensorboard.compat.proto.summary_pb2 import Summary  # type: ignore[import-untyped]
+from tensorboard.compat.proto.tensor_pb2 import TensorProto  # type: ignore[import-untyped]
+from tensorboard.compat.proto.types_pb2 import DT_DOUBLE, DT_INT64  # type: ignore[import-untyped]
+from tensorboard.plugins.scalar.metadata import create_summary_metadata  # type: ignore[import-untyped]
 from torch.utils.tensorboard import SummaryWriter
+from torch.utils.tensorboard.summary import hparams as hparams_summaries
 
+from townlet.environment.reward_ledger import require_composition
+from townlet.population.runtime_registry import OwnedSinkBatch, TrainingStatus
 from townlet.training.episode import CompletionReason
+from townlet.training.tensorboard_segments import event_segment_suffix
+
+_TENSORBOARD_MAX_STEP = (1 << 63) - 1
+
+
+def _owned_event_step(step: int) -> None:
+    if type(step) is not int or not 0 <= step <= _TENSORBOARD_MAX_STEP:
+        raise ValueError("TensorBoard event step must be a nonnegative signed 64-bit integer")
 
 
 def _finite_episode_metric(value: object, field: str) -> float:
@@ -40,8 +58,38 @@ def _episode_count(value: object, field: str, minimum: int) -> int:
     return value
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class OwnedEpisodeDisplay:
+    """Episode-bound exploration and curriculum readings from the runner."""
+
+    agent_id: str
+    curriculum_stage: int
+    epsilon: float
+    intrinsic_weight: float
+
+
+class _EpisodeEvents:
+    """The one point events reach the event file: an open episode's events wait for its commit."""
+
+    def __init__(self, sink: Any) -> None:
+        self._sink = sink
+        self.pending: list[Any] | None = None
+
+    def add_event(self, event: Any) -> None:
+        if self.pending is None:
+            self._sink.add_event(event)
+        else:
+            self.pending.append(event)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._sink, name)
+
+
 class TensorBoardLogger:
     """Logs Hamlet training metrics to TensorBoard.
+
+    Between ``begin_episode`` and ``commit_episode`` every event is held in memory, so an
+    episode that is discarded, or cut by a kill, leaves nothing in the event files.
 
     Tracks per-episode and per-step metrics for:
     - Survival time and rewards
@@ -52,11 +100,15 @@ class TensorBoardLogger:
     - Network gradients and weights
 
     Example:
-        >>> logger = TensorBoardLogger(log_dir="runs/experiment_1")
+        >>> logger = TensorBoardLogger(log_dir="runs/experiment_1", segment=0)
         >>> logger.log_episode(
         ...     episode=100,
         ...     survival_time=250,
         ...     total_reward=42.5,
+        ...     extrinsic_reward=40.0,
+        ...     intrinsic_reward=2.5,
+        ...     shaping_reward=0.0,
+        ...     composition_reward=0.0,
         ...     curriculum_stage=3
         ... )
         >>> logger.log_training_step(
@@ -73,11 +125,14 @@ class TensorBoardLogger:
         flush_every: int = 10,
         log_gradients: bool = False,
         log_histograms: bool = True,
+        *,
+        segment: int,
     ):
         """Initialize TensorBoard logger.
 
         Args:
             log_dir: Directory for TensorBoard logs (e.g., "runs/exp_name")
+            segment: Sequence of the checkpoint before this event file (zero for the initial segment).
             flush_every: Flush to disk every N episodes (default: 10)
             log_gradients: Log gradient norms (can be expensive)
             log_histograms: Log weight/activation distributions
@@ -85,7 +140,9 @@ class TensorBoardLogger:
         self.log_dir = Path(log_dir)
         self.log_dir.mkdir(parents=True, exist_ok=True)
 
-        self.writer = SummaryWriter(str(self.log_dir))
+        _owned_event_step(segment)
+        self.writer = SummaryWriter(str(self.log_dir), filename_suffix=event_segment_suffix(segment))
+        self._attach_episode_buffer()
         self.flush_every = flush_every
         self.log_gradients = log_gradients
         self.log_histograms = log_histograms
@@ -94,22 +151,90 @@ class TensorBoardLogger:
         self.last_flush_episode = 0
         self.episodes_logged = 0
 
+    def _attach_episode_buffer(self) -> None:
+        file_writer = self.writer._get_file_writer()
+        self._events = _EpisodeEvents(file_writer.event_writer)
+        file_writer.event_writer = self._events
+        self._segment_open = True
+
+    def close_segment(self) -> None:
+        """Flush and close the event file at a committed episode boundary."""
+        if self.episode_open:
+            raise RuntimeError("Cannot close a TensorBoard segment inside an open episode")
+        if self._segment_open:
+            self.writer.flush()
+            self.writer.close()
+            self._segment_open = False
+
+    def begin_segment(self, sequence: int) -> None:
+        """Start the segment that follows the checkpoint at this sequence."""
+        _owned_event_step(sequence)
+        if self._segment_open:
+            raise RuntimeError("Close the current TensorBoard segment before starting another")
+        self.writer.filename_suffix = f".seg{sequence:05d}"
+        self._attach_episode_buffer()
+
+    @property
+    def segment_open(self) -> bool:
+        return self._segment_open
+
+    @property
+    def episode_open(self) -> bool:
+        return self._events.pending is not None
+
+    def begin_episode(self) -> None:
+        """Hold every event from here until the episode commits or is discarded."""
+        if not self._segment_open:
+            raise RuntimeError("Cannot begin an episode without a TensorBoard segment")
+        if self._events.pending is not None:
+            raise RuntimeError("TensorBoard episode is already open")
+        self._events.pending = []
+
+    def commit_episode(self) -> None:
+        """Write the open episode's events in the order they were emitted."""
+        pending = self._events.pending
+        if pending is None:
+            raise RuntimeError("TensorBoard has no open episode to commit")
+        self._events.pending = None
+        for event in pending:
+            self._events.add_event(event)
+
+    def discard_episode(self) -> None:
+        """Drop the open episode's events; the episode was never committed."""
+        if self._events.pending is None:
+            raise RuntimeError("TensorBoard has no open episode to discard")
+        self._events.pending = None
+
+    def _write_exact_scalars(self, step: int, scalars: Mapping[str, int | float]) -> None:
+        """Write scalar-plugin tensors with their numeric types preserved."""
+        _owned_event_step(step)
+        summaries = []
+        for tag, value in scalars.items():
+            if isinstance(value, int):
+                # Counts beyond TensorProto's range stay in the canonical receipt.
+                if not 0 <= value <= _TENSORBOARD_MAX_STEP:
+                    continue
+                tensor = TensorProto(dtype=DT_INT64, int64_val=[value])
+            else:
+                tensor = TensorProto(dtype=DT_DOUBLE, double_val=[value])
+            summaries.append(Summary.Value(tag=tag, metadata=create_summary_metadata(display_name="", description=""), tensor=tensor))
+        self.writer._get_file_writer().add_summary(Summary(value=summaries), step)
+
     def log_episode(
         self,
         episode: int,
         survival_time: int,
         total_reward: float,
-        extrinsic_reward: float = 0.0,
-        intrinsic_reward: float = 0.0,
-        shaping_reward: float = 0.0,  # MED-09: Optional shaping component
+        extrinsic_reward: float,
+        intrinsic_reward: float,
+        shaping_reward: float,
+        composition_reward: float,
         curriculum_stage: int = 1,
         epsilon: float = 0.0,
         intrinsic_weight: float = 0.0,
         agent_id: str = "agent_0",
     ):
         """Log per-episode metrics.
-
-        MED-09: Added optional shaping_reward parameter for DAC 3-component breakdown.
 
         Args:
             episode: Episode number (x-axis)
@@ -118,7 +243,8 @@ class TensorBoardLogger:
             extrinsic_reward: Environment reward (DAC extrinsic component)
             intrinsic_reward: RND novelty reward (DAC intrinsic component)
             shaping_reward: Behavioral incentive reward (DAC shaping component)
-            curriculum_stage: Current difficulty (1-5)
+            composition_reward: What normalize and clip changed (total minus the other components)
+            curriculum_stage: Curriculum stage the episode was played at
             epsilon: Exploration rate
             intrinsic_weight: Intrinsic motivation weight
             agent_id: Agent identifier for multi-agent scenarios (defaults to "agent_0" if empty)
@@ -127,24 +253,27 @@ class TensorBoardLogger:
         agent_id = agent_id or "agent_0"
         prefix = f"{agent_id}/" if agent_id else ""
 
-        # Core metrics
-        self.writer.add_scalar(f"{prefix}Episode/Survival_Time", survival_time, episode)
-        self.writer.add_scalar(f"{prefix}Episode/Total_Reward", total_reward, episode)
-        self.writer.add_scalar(f"{prefix}Episode/Extrinsic_Reward", extrinsic_reward, episode)
-        self.writer.add_scalar(f"{prefix}Episode/Intrinsic_Reward", intrinsic_reward, episode)
-
-        self.writer.add_scalar(f"{prefix}Episode/Shaping_Reward", shaping_reward, episode)
-
-        # Learning progress indicators
-        self.writer.add_scalar(f"{prefix}Curriculum/Stage", curriculum_stage, episode)
-        self.writer.add_scalar(f"{prefix}Exploration/Epsilon", epsilon, episode)
-        self.writer.add_scalar(f"{prefix}Exploration/Intrinsic_Weight", intrinsic_weight, episode)
-
-        # Derived metrics
-        # LOW-12: Removed redundant condition check (outer if already guards against zero)
+        scalars: dict[str, int | float] = {
+            "Episode/Survival_Time": _episode_count(survival_time, "survival_time", 0),
+            "Episode/Total_Reward": _finite_episode_metric(total_reward, "total_reward"),
+            "Episode/Extrinsic_Reward": _finite_episode_metric(extrinsic_reward, "extrinsic_reward"),
+            "Episode/Intrinsic_Reward": _finite_episode_metric(intrinsic_reward, "intrinsic_reward"),
+            "Episode/Shaping_Reward": _finite_episode_metric(shaping_reward, "shaping_reward"),
+            "Episode/Composition_Reward": _finite_episode_metric(composition_reward, "composition_reward"),
+            "Curriculum/Stage": _episode_count(curriculum_stage, "curriculum_stage", 0),
+            "Exploration/Epsilon": _finite_episode_metric(epsilon, "epsilon"),
+            "Exploration/Intrinsic_Weight": _finite_episode_metric(intrinsic_weight, "intrinsic_weight"),
+        }
+        require_composition(
+            scalars["Episode/Total_Reward"],
+            scalars["Episode/Extrinsic_Reward"],
+            scalars["Episode/Intrinsic_Reward"],
+            scalars["Episode/Shaping_Reward"],
+            scalars["Episode/Composition_Reward"],
+        )
         if total_reward != 0:
-            intrinsic_ratio = intrinsic_reward / total_reward
-            self.writer.add_scalar(f"{prefix}Episode/Intrinsic_Ratio", intrinsic_ratio, episode)
+            scalars["Episode/Intrinsic_Ratio"] = _finite_episode_metric(intrinsic_reward / total_reward, "intrinsic_ratio")
+        self._write_exact_scalars(episode, {prefix + tag: value for tag, value in scalars.items()})
 
         self.episodes_logged += 1
 
@@ -170,6 +299,7 @@ class TensorBoardLogger:
             "extrinsic_reward",
             "intrinsic_reward",
             "shaping_reward",
+            "composition_reward",
             "completion_reason",
         )
         for data in agents:
@@ -191,16 +321,18 @@ class TensorBoardLogger:
                 "extrinsic_reward": _finite_episode_metric(data["extrinsic_reward"], "extrinsic_reward"),
                 "intrinsic_reward": _finite_episode_metric(data["intrinsic_reward"], "intrinsic_reward"),
                 "shaping_reward": _finite_episode_metric(data["shaping_reward"], "shaping_reward"),
+                "composition_reward": _finite_episode_metric(data["composition_reward"], "composition_reward"),
                 "curriculum_stage": _episode_count(data.get("curriculum_stage", 1), "curriculum_stage", 0),
                 "epsilon": _finite_episode_metric(data.get("epsilon", 0.0), "epsilon"),
                 "intrinsic_weight": _finite_episode_metric(data.get("intrinsic_weight", 0.0), "intrinsic_weight"),
             }
-            try:
-                component_total = math.fsum(metrics[field] for field in ("extrinsic_reward", "intrinsic_reward", "shaping_reward"))
-            except OverflowError as error:
-                raise ValueError("Episode reward component sum must be finite") from error
-            if not math.isclose(metrics["total_reward"], component_total, rel_tol=1e-5, abs_tol=1e-6):
-                raise ValueError("Episode reward component sum does not match total_reward")
+            require_composition(
+                metrics["total_reward"],
+                metrics["extrinsic_reward"],
+                metrics["intrinsic_reward"],
+                metrics["shaping_reward"],
+                metrics["composition_reward"],
+            )
             if metrics["total_reward"] != 0 and not math.isfinite(metrics["intrinsic_reward"] / metrics["total_reward"]):
                 raise ValueError("Episode intrinsic reward ratio must be finite")
             prepared.append((metrics, reason))
@@ -208,26 +340,85 @@ class TensorBoardLogger:
             self.log_episode(episode=episode, **metrics)
             self.writer.add_text(f"{metrics['agent_id']}/Episode/Completion_Reason", reason, episode)
 
+    def log_owned_batch(self, batch: OwnedSinkBatch, *, episode_metrics: tuple[OwnedEpisodeDisplay, ...] | None) -> None:
+        """Write owned receipts and project charts for eligible public episodes."""
+        _owned_event_step(batch.batch_episode)
+        if batch.td_optimizer_update is not None:
+            _owned_event_step(batch.td_optimizer_update)
+        payload = batch.to_payload()
+        receipt = json.dumps(payload, sort_keys=True, allow_nan=False)
+        if episode_metrics is not None:
+            if tuple(display.agent_id for display in episode_metrics) != tuple(lane.agent_id for lane in batch.lanes):
+                raise ValueError("Episode display agent IDs disagree with owned lane order")
+            display_rows = [{**lane, **asdict(display)} for lane, display in zip(payload["lanes"], episode_metrics, strict=True)]
+            self.log_multi_agent_episode(batch.batch_episode, display_rows)
+            for lane in batch.lanes:
+                if lane.terminal_id is not None:
+                    self.writer.add_text(
+                        f"{lane.agent_id}/Episode/Terminal", f"{lane.terminal_id} ({lane.terminal_outcome})", batch.batch_episode
+                    )
+                    self.writer.add_scalar(
+                        f"{lane.agent_id}/Episode/Success", float(lane.terminal_outcome == "success"), batch.batch_episode
+                    )
+            self._write_exact_scalars(
+                batch.batch_episode,
+                {"Batch/Vector_Ticks": batch.clocks.vector_ticks, "Batch/Live_Agent_Transitions": batch.clocks.eligible_transitions},
+            )
+        self.writer.add_text("Owned/Batch", receipt, batch.batch_episode)
+        counts = {**payload["clocks"], "native_completions": payload["native_completions"]}
+        self._write_exact_scalars(batch.batch_episode, {f"Owned/{unit}": count for unit, count in counts.items()})
+        if batch.mean_absolute_td_error is not None:
+            self.writer.add_scalar(
+                "Owned/mean_absolute_td_error",
+                batch.mean_absolute_td_error,
+                batch.td_optimizer_update,
+                new_style=True,
+                double_precision=True,
+            )
+
+    def log_owned_terminal(self, *, status: TrainingStatus, batch_episode: int) -> None:
+        """Publish the run terminal status separately from immutable lane endings."""
+        _owned_event_step(batch_episode)
+        if type(status) is not str or status not in get_args(TrainingStatus):
+            raise ValueError("Unknown terminal training status")
+        self.writer.add_text("Owned/Terminal_Status", status, batch_episode)
+
     def log_curriculum_transitions(self, episode: int, events: list[dict[str, Any]]) -> None:
-        """Log curriculum transition rationale events."""
+        """Publish each completed world's transition at its actual batch episode."""
+        _owned_event_step(episode)
+        rows: list[tuple[str, dict[str, int | float], str]] = []
         for event in events:
-            agent_id = str(event.get("agent_id", ""))
-            prefix = f"{agent_id}/Curriculum/" if agent_id else "Curriculum/"
-            self.writer.add_scalar(f"{prefix}Stage", event.get("to_stage", 0), episode)
-            self.writer.add_scalar(f"{prefix}Survival_Rate", event.get("survival_rate", 0.0), episode)
-            self.writer.add_scalar(f"{prefix}Learning_Progress", event.get("learning_progress", 0.0), episode)
-            self.writer.add_scalar(f"{prefix}Entropy", event.get("entropy", 0.0), episode)
+            world = event["world_id"]
+            if not isinstance(world, str) or not world.strip():
+                raise ValueError("Curriculum transition requires a world_id")
+            try:
+                world.encode("utf-8")
+            except UnicodeEncodeError as exc:
+                raise ValueError("Curriculum transition world_id must encode as UTF-8") from exc
+            if _episode_count(event["batch_episode"], "batch_episode", 0) != episode:
+                raise ValueError("Curriculum transition batch_episode disagrees with the completed batch")
+            lane = _episode_count(event["agent_idx"], "agent_idx", 0)
+            sequence = _episode_count(event["world_episode_seq"], "world_episode_seq", 0)
+            previous = _episode_count(event["from_stage"], "from_stage", 1)
+            stage = _episode_count(event["to_stage"], "to_stage", 1)
+            dwell = _episode_count(event["steps_at_stage"], "steps_at_stage", 0)
+            survival = _finite_episode_metric(event["survival_rate"], "survival_rate")
+            progress = _finite_episode_metric(event["learning_progress"], "learning_progress")
+            entropy = _finite_episode_metric(event["entropy"], "entropy")
+            reason = event["reason"]
+            if reason not in ("advance", "retreat"):
+                raise ValueError("Unknown curriculum transition reason")
+            metrics: dict[str, int | float] = {"Stage": stage, "Survival_Rate": survival, "Learning_Progress": progress, "Entropy": entropy}
+            summary = (
+                f"{reason.upper()} {previous}→{stage} | survival={survival:.3f}, learning={progress:.3f}, "
+                f"entropy={entropy:.3f}, steps_at_stage={dwell}, lane={lane}, world_episode_seq={sequence}"
+            )
+            rows.append((f"{world}/Curriculum/", metrics, summary))
+
+        for prefix, metrics, summary in rows:
+            self._write_exact_scalars(episode, {prefix + label: value for label, value in metrics.items()})
             if hasattr(self.writer, "add_text"):
-                reason = str(event.get("reason", "unknown"))
-                summary = (
-                    f"{reason.upper()} "
-                    f"{event.get('from_stage')}→{event.get('to_stage')} | "
-                    f"survival={event.get('survival_rate', 0.0):.3f}, "
-                    f"learning={event.get('learning_progress', 0.0):.3f}, "
-                    f"entropy={event.get('entropy', 0.0):.3f}, "
-                    f"steps_at_stage={event.get('steps_at_stage', 0)}"
-                )
-                self.writer.add_text(f"{prefix}Transition", summary, episode)
+                self.writer.add_text(prefix + "Transition", summary, episode)
 
     def log_training_step(
         self,
@@ -253,7 +444,13 @@ class TensorBoardLogger:
         prefix = f"{agent_id}/" if agent_id else ""
 
         if td_error is not None:
-            self.writer.add_scalar(f"{prefix}Training/TD_Error", td_error, step)
+            self.writer.add_scalar(
+                f"{prefix}Training/TD_Error",
+                _finite_episode_metric(td_error, "td_error"),
+                step,
+                new_style=True,
+                double_precision=True,
+            )
 
         if loss is not None:
             self.writer.add_scalar(f"{prefix}Training/Loss", loss, step)
@@ -398,46 +595,19 @@ class TensorBoardLogger:
         for modifier_name, value in modifier_values.items():
             self.writer.add_scalar(f"{prefix}Modifiers/{modifier_name}", value, episode)
 
-    def log_reward_components(
-        self,
-        step: int,
-        total: float,
-        extrinsic: float,
-        intrinsic: float,
-        shaping: float,
-        intrinsic_raw: float | None = None,
-        intrinsic_weight: float | None = None,
-        agent_id: str = "agent_0",
+    def log_reward_component_means(
+        self, *, step: int, components: Mapping[str, torch.Tensor], intrinsic_weight: torch.Tensor | None
     ) -> None:
-        """Log reward component breakdown for analysis.
-
-        Logs each DAC reward component to enable debugging of reward composition.
-        Useful for diagnosing reward hacking, modifier effectiveness, and
-        intrinsic/extrinsic balance.
-
-        Args:
-            step: Global training step (x-axis)
-            total: Total composed reward
-            extrinsic: Extrinsic (environment) reward component
-            intrinsic: Intrinsic (exploration) reward after modifiers
-            shaping: Shaping bonus component
-            intrinsic_raw: Intrinsic before modifiers (optional)
-            intrinsic_weight: Effective intrinsic weight after modifiers (optional)
-            agent_id: Agent identifier (defaults to "agent_0" if empty)
-        """
-        agent_id = agent_id or "agent_0"
-        prefix = f"{agent_id}/" if agent_id else ""
-
-        self.writer.add_scalar(f"{prefix}Rewards/Total", total, step)
-        self.writer.add_scalar(f"{prefix}Rewards/Extrinsic", extrinsic, step)
-        self.writer.add_scalar(f"{prefix}Rewards/Intrinsic", intrinsic, step)
-        self.writer.add_scalar(f"{prefix}Rewards/Shaping", shaping, step)
-
-        if intrinsic_raw is not None:
-            self.writer.add_scalar(f"{prefix}Rewards/Intrinsic_Raw", intrinsic_raw, step)
-
+        """Publish the per-step batch means without rounding the reward ledger to float32."""
+        scalars = {
+            f"agent_0/Rewards/{name.capitalize()}_Mean": components[name].mean(dtype=torch.float64).item()
+            for name in ("extrinsic", "intrinsic", "shaping", "composition")
+        }
+        if "intrinsic_raw" in components:
+            scalars["agent_0/Rewards/Intrinsic_Raw_Mean"] = components["intrinsic_raw"].mean(dtype=torch.float64).item()
         if intrinsic_weight is not None:
-            self.writer.add_scalar(f"{prefix}Rewards/Intrinsic_Weight", intrinsic_weight, step)
+            scalars["agent_0/Rewards/Intrinsic_Weight_Mean"] = intrinsic_weight.mean(dtype=torch.float64).item()
+        self._write_exact_scalars(step, scalars)
 
     def log_custom_metric(
         self,
@@ -459,23 +629,25 @@ class TensorBoardLogger:
         prefix = f"{agent_id}/" if agent_id else ""
         self.writer.add_scalar(f"{prefix}{tag}", value, step)
 
-    def log_hyperparameters(self, hparams: dict[str, Any], metrics: dict[str, float]):
-        """Log hyperparameters and final metrics for comparison.
-
-        Args:
-            hparams: Hyperparameter dict (e.g., learning_rate, gamma)
-            metrics: Final metric dict (e.g., final_reward, final_survival)
-        """
-        self.writer.add_hparams(hparams, metrics)
+    def log_in_stream_hparams(self, *, hparams: dict[str, Any], metrics: dict[str, float], step: int) -> None:
+        """Publish HParams and their metrics in the current boundary's segment."""
+        if self.episode_open or not self._segment_open:
+            raise RuntimeError("Hyperparameters require an open segment at an episode boundary")
+        _owned_event_step(step)
+        file_writer = self.writer._get_file_writer()
+        for summary in hparams_summaries(hparams, metrics):
+            file_writer.add_summary(summary, step)
+        for tag, value in metrics.items():
+            self.writer.add_scalar(tag, value, step)
 
     def flush(self):
         """Force flush all pending writes to disk."""
         self.writer.flush()
 
     def close(self):
-        """Close writer and flush all pending writes."""
-        self.writer.flush()
-        self.writer.close()
+        """Close writer and flush all committed writes; an open episode's events are dropped."""
+        self._events.pending = None
+        self.close_segment()
 
     def __enter__(self):
         """Context manager entry."""

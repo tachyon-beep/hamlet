@@ -1,0 +1,18 @@
+actions:
+  version: "1.0"
+
+  custom_actions:
+    - name: WAIT
+      description: "Do nothing (pass turn)"
+      enabled_by_default: true
+
+    - name: REST
+      description: "Passive energy recovery (slower than SLEEP)"
+      enabled_by_default: false
+
+    - name: MEDITATE
+      description: "Passive mood boost (slower than MEDITATE affordance)"
+      enabled_by_default: false
+
+  labels:
+    preset: gaming

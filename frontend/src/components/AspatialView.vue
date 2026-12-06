@@ -127,7 +127,7 @@ watch(() => props.lastAction, (newAction) => {
 })
 
 // Declared icon (payload, else presentation.yaml) or the name-derived abbreviation —
-// never a lookup table (PDR-0025).
+// never a lookup table.
 function getAffordanceGlyph(type, iconFromPayload = null) {
   return affordanceGlyph(type, props.presentation, iconFromPayload)
 }

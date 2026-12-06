@@ -4,17 +4,20 @@ Tests for ReplayManager.
 Tests loading and controlling episode replay.
 """
 
+import hashlib
 import tempfile
 import time
 from dataclasses import asdict, replace
 from pathlib import Path
-from types import SimpleNamespace
 
 import lz4.frame
 import msgpack
 import pytest
 
-from tests.test_townlet.utils.builders import make_test_recording_payload
+from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid, make_test_recording_payload
+from tests.test_townlet.utils.recording_index import index_fixture
+from townlet.environment.reward_ledger import derive_composition
+from townlet.recording.data_structures import RECORDING_FORMAT_VERSION
 
 
 class TestReplayManager:
@@ -32,7 +35,7 @@ class TestReplayManager:
             recordings_dir.mkdir()
 
             db = DemoDatabase(db_path)
-            replay = ReplayManager(db, recordings_dir)
+            replay = ReplayManager(db, recordings_dir, run_id="replay-test", lane=0)
 
             assert replay.database is db
             assert replay.recordings_base_dir == recordings_dir
@@ -67,10 +70,15 @@ class TestReplayManager:
                 intrinsic_weight=0.5,
                 timestamp=time.time(),
                 affordance_layout={"Bed": (2, 3)},
+                substrate=make_recording_grid([8, 8]),
+                meter_names=TEST_METER_NAMES,
                 affordance_visits={"Bed": 1},
                 custom_action_uses={},
+                terminal_id="test_terminal",
+                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
             steps = [
@@ -85,6 +93,7 @@ class TestReplayManager:
                     q_values=(0.1, 0.2, 0.3, 0.4, 0.5),
                     extrinsic_reward=0.95,
                     shaping_reward=0.0,
+                    composition_reward=derive_composition(1.0, 0.95, 0.05, 0.0),
                 )
                 for i in range(10)
             ]
@@ -97,9 +106,10 @@ class TestReplayManager:
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
                 shaping_reward=sum(step.shaping_reward for step in steps),
+                composition_reward=0.0,
             )
             episode_data = {
-                "version": 2,
+                "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
                 "steps": [asdict(step) for step in steps],
                 "affordances": metadata.affordance_layout,
@@ -111,17 +121,10 @@ class TestReplayManager:
             file_path.write_bytes(compressed)
 
             # Insert into database
-            db.insert_recording(
-                episode_id=100,
-                file_path=str(file_path.relative_to(tmpdir_path)),
-                metadata=metadata,
-                reason="periodic_100",
-                file_size=len(serialized),
-                compressed_size=len(compressed),
-            )
+            index_fixture(db, file_path, root=tmpdir_path, run_id="replay-test", lane=0, reason="periodic_100")
 
             # Load with ReplayManager
-            replay = ReplayManager(db, tmpdir_path)
+            replay = ReplayManager(db, tmpdir_path, run_id="replay-test", lane=0)
             success = replay.load_episode(100)
 
             assert success is True
@@ -145,7 +148,7 @@ class TestReplayManager:
             recordings_dir.mkdir()
 
             db = DemoDatabase(db_path)
-            replay = ReplayManager(db, recordings_dir)
+            replay = ReplayManager(db, recordings_dir, run_id="replay-test", lane=0)
 
             success = replay.load_episode(999)
             assert success is False
@@ -179,10 +182,15 @@ class TestReplayManager:
                 intrinsic_weight=0.5,
                 timestamp=time.time(),
                 affordance_layout={},
+                substrate=make_recording_grid([8, 8]),
+                meter_names=TEST_METER_NAMES,
                 affordance_visits={},
                 custom_action_uses={},
+                terminal_id="test_terminal",
+                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
             steps = [
@@ -197,6 +205,7 @@ class TestReplayManager:
                     q_values=None,
                     extrinsic_reward=1.0,
                     shaping_reward=0.0,
+                    composition_reward=0.0,
                 )
                 for i in range(5)
             ]
@@ -208,9 +217,10 @@ class TestReplayManager:
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
                 shaping_reward=sum(step.shaping_reward for step in steps),
+                composition_reward=0.0,
             )
             episode_data = {
-                "version": 2,
+                "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
                 "steps": [asdict(step) for step in steps],
                 "affordances": {},
@@ -221,17 +231,10 @@ class TestReplayManager:
             file_path = recordings_dir / "episode_000200.msgpack.lz4"
             file_path.write_bytes(compressed)
 
-            db.insert_recording(
-                episode_id=200,
-                file_path=str(file_path.relative_to(tmpdir_path)),
-                metadata=metadata,
-                reason="test",
-                file_size=len(serialized),
-                compressed_size=len(compressed),
-            )
+            index_fixture(db, file_path, root=tmpdir_path, run_id="replay-test", lane=0, reason="test")
 
             # Load and step through
-            replay = ReplayManager(db, tmpdir_path)
+            replay = ReplayManager(db, tmpdir_path, run_id="replay-test", lane=0)
             replay.load_episode(200)
 
             # Initially at step 0
@@ -278,10 +281,15 @@ class TestReplayManager:
                 intrinsic_weight=0.5,
                 timestamp=time.time(),
                 affordance_layout={},
+                substrate=make_recording_grid([8, 8]),
+                meter_names=TEST_METER_NAMES,
                 affordance_visits={},
                 custom_action_uses={},
+                terminal_id="test_terminal",
+                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
             steps = [
@@ -296,6 +304,7 @@ class TestReplayManager:
                     q_values=None,
                     extrinsic_reward=1.0,
                     shaping_reward=0.0,
+                    composition_reward=0.0,
                 )
                 for i in range(3)
             ]
@@ -307,9 +316,10 @@ class TestReplayManager:
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
                 shaping_reward=sum(step.shaping_reward for step in steps),
+                composition_reward=0.0,
             )
             episode_data = {
-                "version": 2,
+                "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
                 "steps": [asdict(step) for step in steps],
                 "affordances": {},
@@ -320,17 +330,10 @@ class TestReplayManager:
             file_path = recordings_dir / "episode_000300.msgpack.lz4"
             file_path.write_bytes(compressed)
 
-            db.insert_recording(
-                episode_id=300,
-                file_path=str(file_path.relative_to(tmpdir_path)),
-                metadata=metadata,
-                reason="test",
-                file_size=len(serialized),
-                compressed_size=len(compressed),
-            )
+            index_fixture(db, file_path, root=tmpdir_path, run_id="replay-test", lane=0, reason="test")
 
             # Load and advance to end
-            replay = ReplayManager(db, tmpdir_path)
+            replay = ReplayManager(db, tmpdir_path, run_id="replay-test", lane=0)
             replay.load_episode(300)
 
             assert replay.is_at_end() is False
@@ -370,10 +373,15 @@ class TestReplayManager:
                 intrinsic_weight=0.5,
                 timestamp=time.time(),
                 affordance_layout={},
+                substrate=make_recording_grid([8, 8]),
+                meter_names=TEST_METER_NAMES,
                 affordance_visits={},
                 custom_action_uses={},
+                terminal_id="test_terminal",
+                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
             steps = [
@@ -388,6 +396,7 @@ class TestReplayManager:
                     q_values=None,
                     extrinsic_reward=1.0,
                     shaping_reward=0.0,
+                    composition_reward=0.0,
                 )
                 for i in range(10)
             ]
@@ -399,9 +408,10 @@ class TestReplayManager:
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
                 shaping_reward=sum(step.shaping_reward for step in steps),
+                composition_reward=0.0,
             )
             episode_data = {
-                "version": 2,
+                "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
                 "steps": [asdict(step) for step in steps],
                 "affordances": {},
@@ -412,17 +422,10 @@ class TestReplayManager:
             file_path = recordings_dir / "episode_000400.msgpack.lz4"
             file_path.write_bytes(compressed)
 
-            db.insert_recording(
-                episode_id=400,
-                file_path=str(file_path.relative_to(tmpdir_path)),
-                metadata=metadata,
-                reason="test",
-                file_size=len(serialized),
-                compressed_size=len(compressed),
-            )
+            index_fixture(db, file_path, root=tmpdir_path, run_id="replay-test", lane=0, reason="test")
 
             # Load and seek
-            replay = ReplayManager(db, tmpdir_path)
+            replay = ReplayManager(db, tmpdir_path, run_id="replay-test", lane=0)
             replay.load_episode(400)
 
             # Seek to step 5
@@ -469,10 +472,15 @@ class TestReplayManager:
                 intrinsic_weight=0.5,
                 timestamp=time.time(),
                 affordance_layout={},
+                substrate=make_recording_grid([8, 8]),
+                meter_names=TEST_METER_NAMES,
                 affordance_visits={},
                 custom_action_uses={},
+                terminal_id="test_terminal",
+                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
             steps = [
@@ -487,6 +495,7 @@ class TestReplayManager:
                     q_values=None,
                     extrinsic_reward=1.0,
                     shaping_reward=0.0,
+                    composition_reward=0.0,
                 )
                 for i in range(5)
             ]
@@ -498,9 +507,10 @@ class TestReplayManager:
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
                 shaping_reward=sum(step.shaping_reward for step in steps),
+                composition_reward=0.0,
             )
             episode_data = {
-                "version": 2,
+                "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
                 "steps": [asdict(step) for step in steps],
                 "affordances": {},
@@ -511,17 +521,10 @@ class TestReplayManager:
             file_path = recordings_dir / "episode_000500.msgpack.lz4"
             file_path.write_bytes(compressed)
 
-            db.insert_recording(
-                episode_id=500,
-                file_path=str(file_path.relative_to(tmpdir_path)),
-                metadata=metadata,
-                reason="test",
-                file_size=len(serialized),
-                compressed_size=len(compressed),
-            )
+            index_fixture(db, file_path, root=tmpdir_path, run_id="replay-test", lane=0, reason="test")
 
             # Load, advance, then reset
-            replay = ReplayManager(db, tmpdir_path)
+            replay = ReplayManager(db, tmpdir_path, run_id="replay-test", lane=0)
             replay.load_episode(500)
 
             replay.next_step()
@@ -560,10 +563,15 @@ class TestReplayManager:
                 intrinsic_weight=0.5,
                 timestamp=time.time(),
                 affordance_layout={},
+                substrate=make_recording_grid([8, 8]),
+                meter_names=TEST_METER_NAMES,
                 affordance_visits={},
                 custom_action_uses={},
+                terminal_id="test_terminal",
+                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
             steps = [
@@ -578,6 +586,7 @@ class TestReplayManager:
                     q_values=None,
                     extrinsic_reward=1.0,
                     shaping_reward=0.0,
+                    composition_reward=0.0,
                 )
             ]
 
@@ -588,9 +597,10 @@ class TestReplayManager:
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
                 shaping_reward=sum(step.shaping_reward for step in steps),
+                composition_reward=0.0,
             )
             episode_data = {
-                "version": 2,
+                "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
                 "steps": [asdict(step) for step in steps],
                 "affordances": {},
@@ -601,17 +611,10 @@ class TestReplayManager:
             file_path = recordings_dir / "episode_000600.msgpack.lz4"
             file_path.write_bytes(compressed)
 
-            db.insert_recording(
-                episode_id=600,
-                file_path=str(file_path.relative_to(tmpdir_path)),
-                metadata=metadata,
-                reason="test",
-                file_size=len(serialized),
-                compressed_size=len(compressed),
-            )
+            index_fixture(db, file_path, root=tmpdir_path, run_id="replay-test", lane=0, reason="test")
 
             # Load and unload
-            replay = ReplayManager(db, tmpdir_path)
+            replay = ReplayManager(db, tmpdir_path, run_id="replay-test", lane=0)
             replay.load_episode(600)
             assert replay.is_loaded() is True
 
@@ -630,18 +633,11 @@ def _index_raw_recording(db, directory: Path, payload: dict) -> Path:
     serialized = msgpack.packb(payload, use_bin_type=True)
     compressed = lz4.frame.compress(serialized)
     path.write_bytes(compressed)
-    db.insert_recording(
-        episode_id=episode_id,
-        file_path=path.name,
-        metadata=SimpleNamespace(**payload["metadata"]),
-        reason="periodic",
-        file_size=len(serialized),
-        compressed_size=len(compressed),
-    )
+    index_fixture(db, path, root=directory, run_id="replay-test", lane=0, reason="periodic")
     return path
 
 
-@pytest.mark.parametrize("reason", ["authored_terminal", "retirement", "cap", "budget", "shutdown", "checkpoint"])
+@pytest.mark.parametrize("reason", ["authored_terminal", "cap", "budget", "shutdown", "checkpoint"])
 def test_current_recording_preserves_components_completion_and_selected_prefix(tmp_path: Path, reason: str) -> None:
     from townlet.demo.database import DemoDatabase
     from townlet.recording.replay import ReplayManager
@@ -649,11 +645,11 @@ def test_current_recording_preserves_components_completion_and_selected_prefix(t
     with DemoDatabase(tmp_path / "demo.db") as db:
         payload = make_test_recording_payload(episode_id=7, completion_reason=reason)
         _index_raw_recording(db, tmp_path, payload)
-        replay = ReplayManager(db, tmp_path)
+        replay = ReplayManager(db, tmp_path, run_id="replay-test", lane=0)
         assert replay.load_episode(7)
         assert replay.get_metadata()["completion_reason"] == reason
         assert replay.get_metadata()["shaping_reward"] == 0.2
-        row = db.get_recording(7)
+        row = db.get_scoped_recording(run_id="replay-test", episode_id=7, lane=0)
         assert row["recording_reason"] == "periodic"
         assert row["completion_reason"] == reason
         assert row["shaping_reward"] == 0.2
@@ -687,6 +683,11 @@ def test_current_recording_preserves_components_completion_and_selected_prefix(t
 _INVALID_RECORDINGS = [
     "version_1",
     "version_future",
+    "step_outside_arena",
+    "affordance_outside_arena",
+    "arena_rank",
+    "version_3",
+    "version_4",
     "version_bool",
     "unknown_top",
     "missing_affordances",
@@ -746,7 +747,22 @@ def _invalidate_recording(payload: dict, control: str) -> None:
                 (steps[0] if scope == "frame" else metadata)[key] = number
                 break
     elif control.startswith("version_"):
-        payload["version"] = {"version_1": 1, "version_future": 3, "version_bool": True}[control]
+        if control == "version_4":
+            metadata["grid_extent"] = metadata.pop("substrate")["sizes"]
+            del metadata["meter_names"]
+        payload["version"] = {
+            "version_1": 1,
+            "version_future": RECORDING_FORMAT_VERSION + 1,
+            "version_3": 3,
+            "version_4": 4,
+            "version_bool": True,
+        }[control]
+    elif control == "step_outside_arena":
+        steps[0]["position"] = [metadata["substrate"]["sizes"][0], 0]
+    elif control == "affordance_outside_arena":
+        payload["affordances"] = metadata["affordance_layout"] = {"Bed": [0, metadata["substrate"]["sizes"][1]]}
+    elif control == "arena_rank":
+        metadata["substrate"]["rank"] = 3
     elif control == "unknown_top":
         payload["historical_layout"] = {}
     elif control == "missing_affordances":
@@ -797,21 +813,31 @@ def _invalidate_recording(payload: dict, control: str) -> None:
 
 
 @pytest.mark.parametrize("control", _INVALID_RECORDINGS)
-def test_invalid_recording_refuses_before_installing_replay_state(tmp_path: Path, control: str) -> None:
+def test_invalid_recording_refuses_before_installing_replay_state(tmp_path: Path, control: str, monkeypatch, caplog) -> None:
     from townlet.demo.database import DemoDatabase
     from townlet.recording.replay import ReplayManager
 
     with DemoDatabase(tmp_path / "demo.db") as db:
         payload = make_test_recording_payload(episode_id=7, completion_reason="authored_terminal")
         path = _index_raw_recording(db, tmp_path, payload)
-        replay = ReplayManager(db, tmp_path)
+        replay = ReplayManager(db, tmp_path, run_id="replay-test", lane=0)
         assert replay.load_episode(7)
         replay.seek(1)
         replay.playing = True
         installed = (replay.episode_id, replay.metadata, replay.steps, replay.affordances, replay.current_step_index, replay.playing)
         _invalidate_recording(payload, control)
-        path.write_bytes(lz4.frame.compress(msgpack.packb(payload, use_bin_type=True)))
+        serialized = msgpack.packb(payload, use_bin_type=True)
+        compressed = lz4.frame.compress(serialized)
+        path.write_bytes(compressed)
+        # Exercise payload validation even when the index authenticates the malformed bytes.
+        row = db.get_scoped_recording(run_id="replay-test", episode_id=7, lane=0)
+        row.update(
+            file_sha256=hashlib.sha256(compressed).hexdigest(), compressed_size_bytes=len(compressed), file_size_bytes=len(serialized)
+        )
+        monkeypatch.setattr(db, "get_scoped_recording", lambda **kwargs: row)
         assert replay.load_episode(7) is False, f"Unsupported recording accepted: {control}"
+        if control == "version_4":
+            assert "Unsupported recording format version 4; expected 6" in caplog.text
         assert (
             replay.episode_id,
             replay.metadata,

@@ -9,10 +9,14 @@ import torch
 
 from townlet.config.effects_config import EffectScope
 from townlet.effects.context import ExecutionContext
+from townlet.effects.scheduler import EffectInstanceId
 from townlet.effects.schema import CommandNode, CommandType
-from townlet.vfs.schema import VariableScope
+from townlet.vfs.namespace import EFFECT_PIPELINE, INTERACTION_PIPELINE, ItemBinding, Namespace, bind_reads
+from townlet.world.affordance_layout import AffordanceLayout
+from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
 from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.frame import Frame
 
 # NOTE: No ExpressionParser import - ASTs are pre-compiled by CommandCompiler!
 
@@ -22,9 +26,9 @@ __all__ = ["CommandExecutor", "MAX_CASCADE_DEPTH"]
 
 
 def _as_condition(value: torch.Tensor, keyword: str) -> torch.Tensor:
-    """A command condition is a scalar or one bool per agent; nothing else."""
-    if value.dim() > 1:
-        raise ValueError(f"'{keyword}' condition must be a scalar or one value per agent, got shape {tuple(value.shape)}")
+    """Command conditions are scalar after crossing the single-world boundary."""
+    if value.ndim != 0:
+        raise ValueError(f"'{keyword}' condition must be a scalar, got shape {tuple(value.shape)}")
     return value.to(torch.bool)
 
 
@@ -34,10 +38,16 @@ def _restrict(parent: torch.Tensor | None, condition: torch.Tensor) -> tuple[boo
     Returns (any agent live, mask). A scalar condition keeps the parent mask: it is
     the degenerate per-agent mask that holds for everyone or for no one.
     """
-    if condition.dim() == 0:
-        return bool(condition.item()), parent
-    mask = condition if parent is None else parent & condition
-    return bool(mask.any().item()), mask
+    return bool(condition.item()), parent
+
+
+def _row_operand(evaluator: Evaluator, node: ASTNode, context: ExecutionContext, site: str) -> Any:
+    result = evaluator.evaluate(node)
+    if result.poison is not None:
+        world = context.world_row()
+        if context.row_is_live(world):
+            evaluator.check_live(result, site=site, live=None, world_offset=world)
+    return result.value if isinstance(result.value, str) else result.value[0]
 
 
 def _switch_operand(value: Any, device: torch.device) -> torch.Tensor | str:
@@ -182,15 +192,15 @@ class CommandExecutor:
         eval_ctx = self._make_eval_context(context, effect=context.effect)
 
         # Create evaluator with context and evaluate pre-compiled expression
-        evaluator = Evaluator(eval_ctx)
-        result = evaluator.evaluate(value_ast)
+        evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+        assert value_ast is not None
+        result = _row_operand(evaluator, value_ast, context, "modify")
 
         # Get the original value to check shape
         original = context.get_path(command.path)
 
-        # Broadcast scalar to match original shape if needed
-        if result.dim() == 0 and original.dim() > 0:
-            result = result.expand_as(original)
+        if result.shape != original.shape:
+            raise ValueError(f"MODIFY value shape {tuple(result.shape)} does not match target {tuple(original.shape)}")
 
         # Set path to result
         context.set_path(command.path, result)
@@ -216,8 +226,8 @@ class CommandExecutor:
         target_value: str | int | None = command.target
         if target_value is None and command.target_ast is not None:
             eval_ctx = self._make_eval_context(context, effect=context.effect)
-            evaluator = Evaluator(eval_ctx)
-            evaluated = evaluator.evaluate(command.target_ast)
+            evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+            evaluated = _row_operand(evaluator, command.target_ast, context, "spawn_effect target")
             if evaluated.numel() != 1:
                 raise ValueError("spawn_effect target expression must resolve to a scalar index")
             target_value = int(evaluated.item())
@@ -246,8 +256,7 @@ class CommandExecutor:
         # Every effect lives in one world (S1). An agent- or item-scoped effect lives in
         # its entity's world, which must be the spawning world; a global- or
         # affordance-scoped one lives in the spawning world. Under a per-agent condition
-        # the spawn is that world's decision. A context bound to no world spawns one
-        # global/affordance instance per live world.
+        # the spawn is that world's decision.
         scope = EffectScope(definition.scope)
         world = context.world_row()
         if scope is EffectScope.AGENT or (scope is EffectScope.ITEM and context.vfs_registry is not None):
@@ -256,10 +265,8 @@ class CommandExecutor:
             entity_world = EffectManager.effect_world(scope, target_idx, world=None, vfs_registry=context.vfs_registry)
             context.require_same_world(f"spawn_effect '{command.effect_id}' target {scope.value} {target_idx}", entity_world)
             worlds = [w for w in (entity_world,) if context.row_is_live(w)]
-        elif world is not None:
-            worlds = [w for w in (world,) if context.row_is_live(w)]
         else:
-            worlds = context.live_worlds(self._num_worlds(context))
+            worlds = [world] if context.row_is_live(world) else []
 
         for world in worlds:
             context.effect_manager.spawn_effect(
@@ -272,28 +279,16 @@ class CommandExecutor:
                 spawn_depth=context.spawn_depth,  # manager increments for the spawned effect's on_spawn
                 agent_positions=context.agent_positions,
                 item_manager=context.item_manager,
-                affordance_positions=context.affordance_positions,
+                affordance_layout=context.affordance_layout,
                 substrate=context.substrate,
                 world=world,
             )
-
-    @staticmethod
-    def _num_worlds(context: ExecutionContext) -> int:
-        """The batch's world count (S1: one world per agent row)."""
-        if context.vfs_registry is not None:
-            return int(context.vfs_registry.num_worlds)
-        if context.write_mask is not None:
-            return int(context.write_mask.shape[0])
-        if context.bars:
-            return int(next(iter(context.bars.values())).shape[0])
-        raise ValueError("A pipeline bound to no world needs a registry, write mask or bars to know the batch's worlds")
 
     def _execute_spawn_item(self, command: CommandNode, context: ExecutionContext) -> None:
         """Execute spawn_item command.
 
         Items are per world (S1). A context bound to one world (an agent, an item, any
-        effect) spawns into that world when its row is live under the write mask; a
-        context bound to no world spawns into every live world.
+        effect) spawns into that world when its row is live under the write mask.
 
         Args:
             command: Spawn item command node
@@ -333,7 +328,7 @@ class CommandExecutor:
         else:
             raise ValueError(f"Invalid position: {command.position}")
 
-        for target_world in context.live_worlds(context.item_manager.num_worlds):
+        for target_world in context.live_worlds():
             for _ in range(command.quantity):
                 position = context.item_manager.find_spawn_location(
                     target_world,
@@ -377,16 +372,12 @@ class CommandExecutor:
             raise ValueError("sample command missing distribution")
 
         eval_ctx = self._make_eval_context(context, effect=context.effect)
-        evaluator = Evaluator(eval_ctx)
+        evaluator = Evaluator(eval_ctx.frame, eval_ctx)
 
-        # A world's own stream (S1); a context bound to no world seeds one per tick.
+        # A world's own stream (S1); a context bound to no world has nothing to sample from.
         generator = self._random_stream(context, eval_ctx.device)
         if generator is None:
-            generator = torch.Generator(device=eval_ctx.device)
-            base_seed = context.seed if context.seed is not None else 0
-            tick_seed = context.current_tick if context.current_tick is not None else 0
-            generator.manual_seed(int(base_seed + tick_seed))
-            context.rng = generator
+            raise RuntimeError("Engine defect: sample command executed in a context bound to no world stream")
 
         def _eval_param(value: Any) -> torch.Tensor:
             if isinstance(value, torch.Tensor):
@@ -396,7 +387,7 @@ class CommandExecutor:
             raise ValueError(f"Unsupported param value type: {type(value).__name__}")
 
         def _eval_ast(ast: Any) -> torch.Tensor:
-            val = evaluator.evaluate(ast)
+            val = _row_operand(evaluator, ast, context, "sample parameter")
             return _eval_param(val)
 
         target_tensor = context.get_path(command.sample_store_path)
@@ -465,12 +456,11 @@ class CommandExecutor:
         eval_ctx = self._make_eval_context(context, effect=context.effect)
 
         # Create evaluator with context and evaluate pre-compiled condition
-        evaluator = Evaluator(eval_ctx)
-        condition = _as_condition(evaluator.evaluate(cond_ast), "if")
+        evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+        assert cond_ast is not None
+        condition = _as_condition(_row_operand(evaluator, cond_ast, context, "if condition"), "if")
 
-        # Masked execution: each branch runs for the agents its side of the condition
-        # holds for, as a write mask on the branch's context. A scalar condition is the
-        # degenerate mask (the whole batch, or nobody).
+        # Select one branch for the pipeline's world, preserving its enclosing mask.
         self._run_branch(command.then_commands or [], context, *_restrict(context.write_mask, condition))
         self._run_branch(command.else_commands or [], context, *_restrict(context.write_mask, ~condition))
 
@@ -531,8 +521,8 @@ class CommandExecutor:
             )
         elif command.collection_ast is not None:
             eval_ctx = self._make_eval_context(context, effect=context.effect)
-            evaluator = Evaluator(eval_ctx)
-            value = evaluator.evaluate(command.collection_ast)
+            evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+            value = _row_operand(evaluator, command.collection_ast, context, "for_each collection")
             if isinstance(value, torch.Tensor):
                 flat = value.flatten()
                 indices = [int(v.item()) for v in flat]
@@ -579,9 +569,9 @@ class CommandExecutor:
             raise ValueError("SWITCH command missing compiled switch_ast")
 
         eval_ctx = self._make_eval_context(context, effect=context.effect)
-        evaluator = Evaluator(eval_ctx)
+        evaluator = Evaluator(eval_ctx.frame, eval_ctx)
 
-        switch_eval = _switch_operand(evaluator.evaluate(command.switch_ast), eval_ctx.device)
+        switch_eval = _switch_operand(_row_operand(evaluator, command.switch_ast, context, "switch selector"), eval_ctx.device)
 
         # Masked first-match per agent: a case runs for the agents it matches that no
         # earlier case took; the default runs for the agents no case took. A scalar
@@ -590,7 +580,7 @@ class CommandExecutor:
         for when_ast, body in command.case_asts or []:
             if not remaining_live:
                 break
-            when_eval = _switch_operand(evaluator.evaluate(when_ast), eval_ctx.device)
+            when_eval = _switch_operand(_row_operand(evaluator, when_ast, context, "switch case"), eval_ctx.device)
             if isinstance(switch_eval, str) or isinstance(when_eval, str):
                 matches = torch.tensor(switch_eval == when_eval, device=eval_ctx.device)
             else:
@@ -613,8 +603,8 @@ class CommandExecutor:
         if scheduler is None:
             raise RuntimeError("delay command cannot run without scheduler")
         eval_ctx = self._make_eval_context(context, effect=context.effect)
-        evaluator = Evaluator(eval_ctx)
-        ticks_val = evaluator.evaluate(command.delay_ticks_ast)
+        evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+        ticks_val = _row_operand(evaluator, command.delay_ticks_ast, context, "delay ticks")
 
         if isinstance(ticks_val, torch.Tensor):
             if ticks_val.numel() != 1:
@@ -640,12 +630,12 @@ class CommandExecutor:
         # instance (so cancelling one effect cancels its own work only).
         scope: str | None = None
         entity_id: Any = context.self_index
-        effect_instance: int | None = None
+        effect_instance: EffectInstanceId | None = None
         if context.effect is not None:
             from townlet.effects.manager import EffectManager
 
             scope, entity_id = EffectManager.schedule_key(context.effect)
-            effect_instance = int(context.effect.instance_id)
+            effect_instance = context.effect.instance_id
         elif context.self_index is not None:
             scope = "item" if context.self_is_item else "agent"
 
@@ -667,67 +657,53 @@ class CommandExecutor:
         from townlet.effects.manager import EffectManager
 
         world = context.world_row()
-        if world is not None and isinstance(context.effect_manager, EffectManager):
+        if isinstance(context.effect_manager, EffectManager):
             return context.effect_manager.world_rng(world, device)
         return None
 
-    def _make_eval_context(self, context: ExecutionContext, effect: Any | None = None) -> ExprExecutionContext:
-        """The expression context of one pipeline step, resolved as ``ExecutionContext.get_path`` resolves.
-
-        Every value is this pipeline's world's (S1): a bare global or affordance variable
-        is the world's row, a bare agent variable and ``bar.<m>`` the world's agent's row,
-        ``item.<x>`` the bound item's state, and the active effect binds its locals
-        (``intensity``, ``elapsed_ticks``, ``duration_remaining``). A context bound to no
-        world reads the whole batch.
-
-        Args:
-            context: Effect execution context
-            effect: Optional ActiveEffect instance (overrides context.effect)
-        """
-        active_effect = effect if effect is not None else context.effect
+    def _make_eval_context(self, context: ExecutionContext, effect: Any | None) -> ExprExecutionContext:
+        """Bind and place the pipeline's one world, preserving its leading axis."""
+        world = context.world_row()
+        selection = slice(world, world + 1)
+        frame = Frame(1, ())
+        registry = context.vfs_registry
         device = next(iter(context.bars.values())).device if context.bars else torch.device("cpu")
-        agent_row = context.agent_read_row()
-        world_row = context.world_row()
-
-        vfs_dict: dict[str, torch.Tensor] = {}
-        bars_dict = {name: ExecutionContext._row(tensor, agent_row) for name, tensor in context.bars.items()}
-        if context.vfs_registry:
-            for var_id, var_def in context.vfs_registry.variables.items():
-                row = agent_row if var_def.scope == VariableScope.AGENT else world_row
-                vfs_dict[var_id] = ExecutionContext._row(context.vfs_registry.get(var_id, reader="engine"), row)
-        # The locals are reserved names (no variable may take one), bound last.
-        if active_effect:
-            vfs_dict["intensity"] = torch.tensor(active_effect.intensity, device=device)
-            vfs_dict["elapsed_ticks"] = torch.tensor(active_effect.elapsed_ticks, device=device, dtype=torch.float32)
-            vfs_dict["duration_remaining"] = torch.tensor(active_effect.duration_remaining, device=device, dtype=torch.float32)
-
-        item_row = context.bound_item()
-        item_state = None if item_row is None else context.read_item_state(item_row)
-
-        # Spatial reads evaluate in float32, as the VFS evaluator hands them (grid
-        # positions are integer cells; euclidean distance takes a square root).
-        # The agent's own position row when the pipeline has a world (S1), so a spatial
-        # read is that agent's, like every other read here.
-        agent_positions = None
-        if context.agent_positions is not None:
-            agent_positions = context.agent_positions.to(dtype=torch.float32, device=device)
-            if agent_row is not None:
-                agent_positions = agent_positions[agent_row : agent_row + 1]
-        affordance_positions = (
-            None
-            if context.affordance_positions is None
-            else {name: position.to(dtype=torch.float32, device=device) for name, position in context.affordance_positions.items()}
+        namespace = Namespace.of_registry(
+            () if registry is None else registry.variables.values(),
+            meters=context.bars,
+            item_profiles={} if registry is None else registry.item_profiles,
         )
-
+        read_context = EFFECT_PIPELINE if effect is not None else INTERACTION_PIPELINE
+        item = context.bound_item()
+        values = {f"bar.{name}": value[selection] for name, value in context.bars.items()}
+        if registry is not None:
+            for name, variable in registry.variables.items():
+                if variable.scope in read_context.variable_scopes:
+                    values[name] = registry.get(name, reader="engine")[selection]
+            if item is not None:
+                profile = registry.get_item_profile_for_index(item)
+                if profile is None:
+                    raise KeyError(f"No item profile registered for vfs_index {item}")
+                read_context = read_context.with_item(ItemBinding.of_profile(profile))
+                values.update({f"item.{name}": value.unsqueeze(0) for name, value in context.read_item_state(item).items()})
+        if effect is not None:
+            values.update(
+                intensity=torch.tensor([effect.intensity], device=device),
+                elapsed_ticks=torch.tensor([effect.elapsed_ticks], device=device, dtype=torch.float32),
+                duration_remaining=torch.tensor([effect.duration_remaining], device=device, dtype=torch.float32),
+            )
+        layout = context.affordance_layout
+        positions = context.agent_positions
+        reads = bind_reads(frame, namespace.entries(read_context), values)
         return ExprExecutionContext(
-            bars=bars_dict,
-            vfs=vfs_dict,
-            temporal={},
-            item_state=item_state,
-            device=device,
-            agent_positions=agent_positions,
-            affordance_positions=affordance_positions,
-            rng=self._random_stream(context, device),
+            frame,
+            reads,
+            device,
+            None if positions is None else positions[selection].to(dtype=torch.float32, device=device),
+            None if layout is None else AffordanceLayout(layout.positions[selection].to(dtype=torch.float32, device=device), layout.slots),
+            None,
+            self._random_stream(context, device),
+            None,
         )
 
     def execute_commands(self, commands: list[CommandNode], context: ExecutionContext) -> None:

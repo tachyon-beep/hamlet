@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
 
@@ -39,7 +40,7 @@ class TestVariableMeterVFSIntegration:
         assert len(task001_env_4meter.meter_name_to_index) == 4
         assert task001_env_4meter.observation_dim == compiled.metadata.observation_dim
 
-        obs = task001_env_4meter.reset()
+        obs, _ = start_manual_episode(task001_env_4meter)
         assert obs.shape[1] == task001_env_4meter.observation_dim
 
     def test_12meter_universe_metadata_matches_env(
@@ -58,7 +59,7 @@ class TestVariableMeterVFSIntegration:
         assert len(task001_env_12meter.meter_name_to_index) == 12
         assert task001_env_12meter.observation_dim == compiled.metadata.observation_dim
 
-        obs = task001_env_12meter.reset()
+        obs, _ = start_manual_episode(task001_env_12meter)
         assert obs.shape[1] == task001_env_12meter.observation_dim
 
     def test_obs_dim_increases_when_meter_count_increases(

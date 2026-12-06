@@ -8,7 +8,7 @@ and (in future) manage genetic reproduction.
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
-from townlet.training.state import BatchedAgentState, PopulationCheckpoint
+from townlet.training.state import BatchedAgentState
 
 # Avoid circular import
 if TYPE_CHECKING:
@@ -48,22 +48,5 @@ class PopulationManager(ABC):
 
         Note:
             Hot path - called every step. Must be GPU-optimized.
-        """
-        pass
-
-    @abstractmethod
-    def get_checkpoint(self) -> PopulationCheckpoint:
-        """
-        Return Pydantic checkpoint (cold path).
-
-        Aggregates:
-        - Agent network weights
-        - Curriculum states (per agent)
-        - Exploration states (per agent)
-        - Pareto frontier
-        - Metrics summary
-
-        Returns:
-            PopulationCheckpoint (Pydantic DTO)
         """
         pass
