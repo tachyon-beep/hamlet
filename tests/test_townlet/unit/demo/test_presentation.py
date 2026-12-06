@@ -27,14 +27,15 @@ LEVEL = "L0_test"
 
 # The declaration lives in `display.yaml`, not `presentation.yaml`: filenames are transport.
 DECLARED = """
-version: "1.0"
-meters:
-  money:
-    label: Money
-    format: {kind: currency, symbol: "$", decimals: 0}
-    color: "#fbbf24"
-affordances:
-  EAT: {label: Eat, icon: "E"}
+presentation:
+  version: "1.0"
+  meters:
+    money:
+      label: Money
+      format: {kind: currency, symbol: "$", decimals: 0}
+      color: "#fbbf24"
+  affordances:
+    EAT: {label: Eat, icon: "E"}
 """
 
 
@@ -121,13 +122,14 @@ def test_presentation_for_an_undeclared_meter_refuses_at_compile(test_config_pac
         test_config_pack_path,
         tmp_path / "pack",
         """
-version: "1.0"
-meters:
-  NO_SUCH_METER:
-    label: Gold
-    format: {kind: plain, decimals: 1}
-    color: "#fbbf24"
-affordances: {}
+presentation:
+  version: "1.0"
+  meters:
+    NO_SUCH_METER:
+      label: Gold
+      format: {kind: plain, decimals: 1}
+      color: "#fbbf24"
+  affordances: {}
 """,
     )
     error = _single_refusal(pack)
@@ -147,21 +149,21 @@ def test_presentation_for_an_undeclared_affordance_refuses_at_compile(test_confi
         test_config_pack_path,
         tmp_path / "pack",
         """
-version: "1.0"
-meters: {}
-affordances:
-  DANCE: {label: Dance, icon: "D"}
+presentation:
+  version: "1.0"
+  meters: {}
+  affordances:
+    DANCE: {label: Dance, icon: "D"}
 """,
     )
     issue = _single_refusal(pack).issues[0]
     assert issue.code == ErrorCode.UAC_RES_PRESENTATION
     assert "DANCE" in issue.message
-    assert issue.location == f"{pack / 'display.yaml'}:5"
+    assert issue.location == f"{pack / 'display.yaml'}:6"
 
 
 def test_malformed_presentation_refuses_at_discovery(test_config_pack_path: Path, tmp_path: Path) -> None:
-    """Without all three signature keys the document is not a presentation declaration at all,
-    so it is refused as unknown content at its own location rather than silently ignored."""
+    """Bare document content cannot be admitted as a presentation declaration."""
     pack = _pack_with_presentation(test_config_pack_path, tmp_path / "pack", "version: '1.0'\nmeters: {}\n")
     with pytest.raises(CompilationError) as caught:
         _compile(pack)

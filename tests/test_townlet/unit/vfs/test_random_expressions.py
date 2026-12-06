@@ -17,6 +17,10 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.expression import evaluate_profile
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.determinism import seed_all
 from townlet.items.manager import SpawnPredicateReads
 from townlet.universe.compiler import UniverseCompiler
@@ -24,7 +28,7 @@ from townlet.universe.errors import CompilationError
 from townlet.vfs.evaluator import VFSEvaluator
 from townlet.vfs.namespace import SPAWN_PREDICATE
 from townlet.vfs.profiles import CompiledGlobalProfile, CompiledVariable
-from townlet.vfs.random_draws import VFSRandomness, reference_uniform
+from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext, reference_uniform
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.vfs.vtc import VTCTransitionRuleProgram, VTCWriteTarget, compile_vtc_transition_rules
 from townlet.world.expression import ExpressionParser
@@ -35,6 +39,25 @@ LEVEL = "L0_simple"
 N = 4
 STEPS = 64
 MINMAX = {"kind": "minmax", "min": 0.0, "max": 3.0, "clip": True}
+
+
+def _environment(universe, num_agents: int = N, seed: int = 7):
+    ids = tuple(f"expression-world-{index}" for index in range(num_agents))
+    roster = WorldRosterDeclaration.from_dict({"schema": "world-roster-v1", "world_ids": list(ids)})
+    return universe.create_environment(
+        num_agents=num_agents,
+        level_name=LEVEL,
+        device="cpu",
+        world_roster=roster,
+        training_seed=seed,
+        lane_world_ids=ids,
+    )
+
+
+def _started(universe, num_agents: int = N, seed: int = 7):
+    env = _environment(universe, num_agents, seed)
+    observation, step = start_manual_episode(env, training_seed=seed)
+    return env, observation, step
 
 
 # --- pack helpers ---------------------------------------------------------------------------
@@ -89,7 +112,9 @@ def _pack(
     payload["variables"]["declarations"] += declarations
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": rules}, sort_keys=False))
+        (pack / "transition_rules.yaml").write_text(
+            yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
+        )
     if advance_writes is not None:
         actions_path = pack / "actions.yaml"
         actions = yaml.safe_load(actions_path.read_text())
@@ -167,12 +192,10 @@ def _snapshot(env, world: int, obs: torch.Tensor) -> dict[str, Any]:
 def _run(universe, actions: list[torch.Tensor], *, num_agents: int = N, seed: int = 7) -> list[list[dict[str, Any]]]:
     """Per step (reset first), every world's snapshot."""
     seed_all(seed)
-    env = universe.create_environment(num_agents=num_agents, level_name=LEVEL, device="cpu")
-    seed_all(seed)
-    obs = env.reset()
+    env, obs, step = _started(universe, num_agents, seed)
     trace = [[_snapshot(env, world, obs) for world in range(num_agents)]]
     for step_actions in actions:
-        obs, _, _, _ = env.step(step_actions)
+        obs = step(step_actions).observations
         trace.append([_snapshot(env, world, obs) for world in range(num_agents)])
     return trace
 
@@ -207,8 +230,7 @@ def test_random_draws_compile_in_expressions_rules_and_action_writes(random_univ
 
 def test_a_literal_argument_draw_in_an_agent_expression_is_one_draw_per_row(random_universe) -> None:
     seed_all(3)
-    env = random_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, _, step = _started(random_universe, seed=3)
     noise = _reg(env, "noise")
     assert noise.shape == (N,)
     assert len(set(noise.tolist())) == N
@@ -217,10 +239,9 @@ def test_a_literal_argument_draw_in_an_agent_expression_is_one_draw_per_row(rand
 
 def test_a_global_draw_differs_across_worlds_and_a_rule_rolls_per_world(random_universe) -> None:
     seed_all(3)
-    env = random_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, _, step = _started(random_universe, seed=3)
     wait = _action(env, "WAIT")
-    env.step(torch.full((N,), wait, dtype=torch.long))
+    step(torch.full((N,), wait, dtype=torch.long))
     assert len(set(_reg(env, "weather").tolist())) == N
     assert len(set(_reg(env, "roll").tolist())) == N
     assert torch.all((_reg(env, "weather") >= 0.0) & (_reg(env, "weather") < 3.0))
@@ -228,13 +249,12 @@ def test_a_global_draw_differs_across_worlds_and_a_rule_rolls_per_world(random_u
 
 def test_weather_holds_for_k_ticks_and_lag_of_a_random_variable_reads_its_history(random_universe) -> None:
     seed_all(5)
-    env = random_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, _, step = _started(random_universe, seed=5)
     wait = torch.full((N,), _action(env, "WAIT"), dtype=torch.long)
     weather = [_reg(env, "weather").clone()]
     yesterday = [_reg(env, "yesterday").clone()]
     for _ in range(9):
-        env.step(wait)
+        step(wait)
         weather.append(_reg(env, "weather").clone())
         yesterday.append(_reg(env, "yesterday").clone())
     # Ticks 0..3 hold the tick-0 roll, 4..7 the tick-4 roll, 8.. the tick-8 roll.
@@ -252,11 +272,10 @@ def test_weather_holds_for_k_ticks_and_lag_of_a_random_variable_reads_its_histor
 
 def test_an_action_write_draw_lands_on_the_acting_agents_row_only(random_universe) -> None:
     seed_all(5)
-    env = random_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, _, step = _started(random_universe, seed=5)
     actions = torch.full((N,), _action(env, "WAIT"), dtype=torch.long)
     actions[1] = _action(env, "ADVANCE")
-    env.step(actions)
+    step(actions)
     luck = _reg(env, "luck")
     assert luck[1] != 0.0
     assert torch.equal(luck[[0, 2, 3]], torch.zeros(3))
@@ -267,7 +286,7 @@ def test_an_action_write_draw_lands_on_the_acting_agents_row_only(random_univers
 
 def test_same_seed_runs_are_bitwise_identical(random_universe) -> None:
     seed_all(7)
-    probe = random_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
+    probe = _environment(random_universe)
     wait, advance = _action(probe, "WAIT"), _action(probe, "ADVANCE")
     actions = _quiet(N, wait, STEPS)
     for step in range(0, STEPS, 3):
@@ -278,13 +297,17 @@ def test_same_seed_runs_are_bitwise_identical(random_universe) -> None:
 
 def test_world0s_actions_leave_every_other_worlds_draws_identical(random_universe) -> None:
     seed_all(7)
-    probe = random_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
+    probe = _environment(random_universe)
     wait, advance = _action(probe, "WAIT"), _action(probe, "ADVANCE")
-    movement = [index for index, action in enumerate(probe.action_space.actions) if action.name not in {"WAIT", "ADVANCE", "INTERACT"}]
+    env, _, _ = _started(random_universe)
+    movements = [action for action in env.action_space.actions if action.type == "movement"]
+    forward = next(action for action in movements if env.get_action_masks()[0, action.id])
+    backward = next(action for action in movements if tuple(action.delta) == tuple(-v for v in forward.delta))
+    movement = (forward.id, backward.id)
     quiet = _quiet(N, wait, STEPS)
     busy = [row.clone() for row in quiet]
     for step in range(STEPS):
-        busy[step][0] = advance if step % 2 else movement[step % len(movement)]
+        busy[step][0] = advance if step % 2 else movement[(step // 2) % len(movement)]
 
     trace_a = _run(random_universe, quiet)
     trace_b = _run(random_universe, busy)
@@ -299,7 +322,7 @@ def test_world0s_actions_leave_every_other_worlds_draws_identical(random_univers
 
 def test_a_worlds_draws_do_not_depend_on_the_batch_size(random_universe) -> None:
     seed_all(7)
-    probe = random_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
+    probe = _environment(random_universe)
     wait = _action(probe, "WAIT")
     small = _run(random_universe, _quiet(N, wait, 16), num_agents=N)
     large = _run(random_universe, _quiet(2 * N, wait, 16), num_agents=2 * N)
@@ -309,13 +332,20 @@ def test_a_worlds_draws_do_not_depend_on_the_batch_size(random_universe) -> None
                 assert torch.equal(snap_small[world]["registry"][var_id], snap_large[world]["registry"][var_id]), (step, world, var_id)
 
 
-def test_a_new_episode_re_derives_every_worlds_stream(random_universe) -> None:
-    seed_all(11)
-    env = random_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    env.reset()
-    first = _reg(env, "noise").clone()
-    env.reset()
-    assert not torch.equal(_reg(env, "noise"), first)
+def test_a_new_episode_re_derives_every_worlds_stream(tmp_path):
+    pack = _pack(tmp_path, RANDOM_DECLARATIONS, rules=RANDOM_RULES, advance_writes=ADVANCE_LUCK)
+    path = pack / "levels" / LEVEL / "run.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["run"]["identity"]["seed"] = 11
+    data["run"]["identity"]["worlds"] = N
+    path.write_text(yaml.safe_dump(data))
+    parent = build_authored_parent(pack, tuple(f"expression-world-{i}" for i in range(N)), level_name=LEVEL)
+    parent.enter()
+    first = _reg(parent.env, "noise").clone()
+    step_named_actions(parent, ("WAIT",) * N)
+    parent.complete()
+    parent.enter(batch=1)
+    assert torch.all(_reg(parent.env, "noise") != first)
 
 
 # --- lifetimes and consumers -----------------------------------------------------------------
@@ -330,12 +360,11 @@ def test_a_random_expression_is_stored_not_inlined_so_a_rule_reads_the_observed_
     )
     universe = _compile(pack)
     seed_all(2)
-    env = universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, _, step = _started(universe, seed=2)
     wait = torch.full((N,), _action(env, "WAIT"), dtype=torch.long)
     for _ in range(3):
         shown = _reg(env, "coin").clone()
-        env.step(wait)
+        step(wait)
         # The rule ran at instant k on the draw the instant-k observation carried; `coin`
         # then re-rolled for instant k+1.
         assert torch.equal(_reg(env, "copy"), shown)
@@ -391,33 +420,39 @@ def _profile(expression: str) -> CompiledGlobalProfile:
 def test_the_profile_evaluator_refuses_to_sample_without_the_world_streams() -> None:
     evaluator = VFSEvaluator(history_spec=None)
     with pytest.raises(RuntimeError, match=r"Engine defect: expression variable\(s\) \['x'\] sample"):
-        evaluator.evaluate_global_profile(_profile("uniform(0.0, 1.0)"), bars={}, vfs_state={}, marks={"x"}, device=torch.device("cpu"))
-    randomness = VFSRandomness(7)
-    randomness.reset()
-    drawn = evaluator.evaluate_global_profile(
+        evaluate_profile(evaluator, _profile("uniform(0.0, 1.0)"), bars={}, vfs_state={}, marks={"x"}, device=torch.device("cpu"))
+    ids = ("profile-west", "profile-center", "profile-east")
+    randomness = VFSRandomness(context=VFSWorldContext(training_seed=7, world_ids=ids, world_episode_seqs=(1, 1, 1)))
+    drawn = evaluate_profile(
+        evaluator,
         _profile("uniform(0.0, 1.0)"),
         bars={},
         vfs_state={},
         marks={"x"},
         device=torch.device("cpu"),
-        draws=randomness.instant(tick=5, worlds=3, device=torch.device("cpu")),
+        draws=randomness.instant(tick=5, device=torch.device("cpu")),
     )["x"]
     assert drawn.shape == (3,)
-    expected = [reference_uniform(seed=7, episode=1, tick=5, site="var:x", ordinal=0, world=world, element=0) for world in range(3)]
+    expected = [
+        reference_uniform(training_seed=7, world_id=world_id, world_episode_seq=1, tick=5, site="var:x", ordinal=0, element=0)
+        for world_id in ids
+    ]
     assert drawn.tolist() == pytest.approx(expected, abs=0.0)
 
 
 def test_a_rule_program_refuses_to_sample_without_the_world_streams() -> None:
-    targets = {"g": VTCWriteTarget(VariableScope.GLOBAL, "scalar", meter=False, expression=None)}
+    targets = {"g": VTCWriteTarget(VariableScope.GLOBAL, "scalar", (), meter=False, expression=None)}
     program = compile_vtc_transition_rules([_rule("r", "g", "uniform(0.0, 1.0)")], targets)
     with pytest.raises(RuntimeError, match="Engine defect: VTC transition rules ran without the instant's draws"):
-        VTCTransitionRuleProgram(program.rules).apply(
+        VTCTransitionRuleProgram(program.rules, program.symbols).apply(
             vfs_state={"g": torch.zeros(2)}, active_mask=torch.tensor([True, True]), device=torch.device("cpu"), draws=None
         )
     with pytest.raises(RuntimeError, match="draws for 3 worlds, not 2"):
-        VTCTransitionRuleProgram(program.rules).apply(
+        VTCTransitionRuleProgram(program.rules, program.symbols).apply(
             vfs_state={"g": torch.zeros(2)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),
-            draws=VFSRandomness(0).instant(tick=0, worlds=3, device=torch.device("cpu")),
+            draws=VFSRandomness(
+                context=VFSWorldContext(training_seed=0, world_ids=("rule-west", "rule-center", "rule-east"), world_episode_seqs=(0, 0, 0))
+            ).instant(tick=0, device=torch.device("cpu")),
         )

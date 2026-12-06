@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import enum
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -50,8 +50,8 @@ class ASTNode:
     Subclasses MUST implement accept(visitor).
     """
 
-    line: int | None = None
-    column: int | None = None
+    line: int | None = field(default=None, metadata={"identity": False})
+    column: int | None = field(default=None, metadata={"identity": False})
     type_annotation: str | None = None
 
     def accept(self, visitor: Any) -> Any:
@@ -103,18 +103,6 @@ class ASTVisitor:
         """Visit an IfThenElse node."""
         raise NotImplementedError()
 
-    def visit_index_access(self, node: Any) -> Any:  # noqa: ARG002
-        """Visit an IndexAccess node."""
-        raise NotImplementedError()
-
-    def visit_switch(self, node: Any) -> Any:  # noqa: ARG002
-        """Visit a Switch node."""
-        raise NotImplementedError()
-
-    def visit_reduce(self, node: Any) -> Any:  # noqa: ARG002
-        """Visit a Reduce node."""
-        raise NotImplementedError()
-
 
 @dataclass(frozen=True)
 class Constant(ASTNode):
@@ -160,11 +148,11 @@ class PathAccess(ASTNode):
         - global.vfs.is_night → ["global", "vfs", "is_night"]
         - self.position → ["self", "position"]
 
-    The segments list represents the path from root to leaf.
+    The segments tuple represents the path from root to leaf.
     Type checker validates path exists in the schema.
     """
 
-    segments: list[str]
+    segments: tuple[str, ...]
 
     def accept(self, visitor: Any) -> Any:
         return visitor.visit_path_access(self)
@@ -223,7 +211,7 @@ class FunctionCall(ASTNode):
     """
 
     function_name: str
-    arguments: list[ASTNode]
+    arguments: tuple[ASTNode, ...]
 
     def accept(self, visitor: Any) -> Any:
         return visitor.visit_function_call(self)
@@ -250,65 +238,6 @@ class IfThenElse(ASTNode):
         return visitor.visit_if_then_else(self)
 
 
-@dataclass(frozen=True)
-class IndexAccess(ASTNode):
-    """Array/list element access by index.
-
-    Examples:
-        - items[0] (constant index)
-        - values[i] (variable index)
-        - prices[slot_idx + 1] (computed index)
-        - matrix[row][col] (nested access - chained IndexAccess nodes)
-
-    Both base and index are AST nodes (can be nested expressions).
-    Base must evaluate to array/list, index to integer.
-    """
-
-    base: ASTNode
-    index: ASTNode
-
-    def accept(self, visitor: Any) -> Any:
-        return visitor.visit_index_access(self)
-
-
-@dataclass(frozen=True)
-class Switch(ASTNode):
-    """Switch/case control construct (equality-based matching).
-
-    - switch_expr: expression to evaluate once
-    - cases: list of (when_expr, body) pairs
-    - default: optional body executed when no case matches
-    """
-
-    switch_expr: ASTNode
-    cases: list[tuple[ASTNode, list[Any]]]
-    default: list[Any] | None = None
-
-    def accept(self, visitor: Any) -> Any:
-        return visitor.visit_switch(self)
-
-
-@dataclass(frozen=True)
-class Reduce(ASTNode):
-    """Reduction over a fixed-size collection into an accumulator.
-
-    - collection: expression yielding fixed-size iterable
-    - iterator: iterator variable name
-    - init: expression for initial accumulator
-    - body: expression producing next accumulator from current acc + iterator
-    - target: optional target path/name for storing the result (command layer)
-    """
-
-    collection: ASTNode
-    iterator: str
-    init: ASTNode
-    body: ASTNode
-    target: str | None = None
-
-    def accept(self, visitor: Any) -> Any:
-        return visitor.visit_reduce(self)
-
-
 def read_paths(node: ASTNode) -> frozenset[str]:
     """The dotted name of every state read in `node`: each ``Variable`` and ``PathAccess``.
 
@@ -316,18 +245,21 @@ def read_paths(node: ASTNode) -> frozenset[str]:
     world (a literal, or arithmetic and pure functions over literals).
     """
     found: set[str] = set()
-
-    def visit(value: Any) -> None:
+    visited: set[int] = set()
+    pending: list[Any] = [node]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, ASTNode):
+            identity = id(value)
+            if identity in visited:
+                continue
+            visited.add(identity)
         if isinstance(value, Variable):
             found.add(value.name)
         elif isinstance(value, PathAccess):
             found.add(".".join(value.segments))
-        if isinstance(value, ASTNode):
-            for field in fields(value):
-                visit(getattr(value, field.name))
+        elif isinstance(value, ASTNode):
+            pending.extend(getattr(value, field.name) for field in fields(value))
         elif isinstance(value, list | tuple):
-            for item in value:
-                visit(item)
-
-    visit(node)
+            pending.extend(value)
     return frozenset(found)

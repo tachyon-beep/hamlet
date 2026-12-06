@@ -14,12 +14,12 @@ def apply_passive_depletion(
     phase_value: torch.Tensor,
     active_mask: torch.Tensor,
     passive_rate: float,
-    depletion_multiplier: float,
+    recovery_rate: float,
     clamp_low: float,
     clamp_high: float,
 ) -> torch.Tensor:
     """Apply one generated passive-depletion rule."""
-    candidate = torch.clamp(phase_value - (passive_rate * depletion_multiplier), min=clamp_low, max=clamp_high)
+    candidate = torch.clamp(phase_value - passive_rate + recovery_rate, min=clamp_low, max=clamp_high)
     return torch.where(active_mask, candidate, phase_value)
 
 

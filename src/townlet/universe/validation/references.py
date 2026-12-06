@@ -98,13 +98,57 @@ def validate_dac_references(
     errors: CompilationErrorCollector,
     *,
     drive_location: str,
+    deployed_affordances: frozenset[str],
+    day_length: int | None,
+    aspatial: bool,
     source_map: SourceMap | None = None,
 ) -> None:
     """Validate DAC references to bars, variables, and affordances.
 
     ``drive_location`` is the semantic identity of the level's drive declaration
     (e.g. ``levels/L1_full_observability/drive``), resolved through provenance.
+    ``deployed_affordances`` is the level's ``curriculum.enabled_affordances`` and
+    ``day_length`` the period of the level's running clock (None when it runs none),
+    ``aspatial`` whether the substrate has no positions. A shaping term that could never
+    pay (an undeployed affordance, an hour of a level without a clock or past its day, a
+    diversity count above the deployed roster) is refused rather than compiled as a
+    constant zero; so is an approach reward where there is no distance to close.
     """
+
+    def validate_shaping_affordance(affordance: str, undefined_code: ErrorCode, bonus: str, parent: str, leaf: str) -> None:
+        if affordance not in symbol_table.affordances:
+            errors.add(
+                CompilationMessage(
+                    code=undefined_code,
+                    message=f"Shaping bonus ({bonus}) references undefined affordance: {affordance}",
+                    location=_locate_leaf(source_map, parent, leaf),
+                )
+            )
+        elif affordance not in deployed_affordances:
+            errors.add(
+                CompilationMessage(
+                    code=ErrorCode.DAC_REF_UNDEPLOYED_AFFORDANCE,
+                    message=(
+                        f"Shaping bonus ({bonus}) names affordance '{affordance}', which this level does not deploy "
+                        f"(curriculum.enabled_affordances: {sorted(deployed_affordances)}), so the bonus could never be paid. "
+                        "Deploy the affordance or remove the bonus."
+                    ),
+                    location=_locate_leaf(source_map, parent, leaf),
+                )
+            )
+
+    def misspelt(path: str) -> str:
+        """An undefined `variable` name, followed by the one spelling the field takes."""
+        tail = path.rsplit(".", 1)[-1]
+        if tail != path and tail in symbol_table.vfs_variables:
+            return f"{path}. A drive `variable` field takes the registry variable's bare id: write '{tail}'."
+        if tail in symbol_table.meters:
+            return (
+                f"{path}. '{tail}' is a meter, and a drive `variable` field reads registry variables only: declare a variable "
+                f"with `expression: bar.{tail}` and name that variable here, or use a `bar` field."
+            )
+        declared = sorted(symbol_table.vfs_variables)
+        return f"{path}. A drive `variable` field takes a registry variable's bare id (declared: {declared})."
 
     def validate_reward_variable(variable_id: str, consumer_parent: str) -> None:
         if variable_id not in symbol_table.vfs_variables:
@@ -138,7 +182,7 @@ def validate_dac_references(
                 errors.add(
                     CompilationMessage(
                         code=ErrorCode.DAC_REF_UNDEFINED_MODIFIER_VARIABLE,
-                        message=f"Modifier '{mod_name}' references undefined VFS variable: {variable_ref}",
+                        message=f"Modifier '{mod_name}' references undefined VFS variable: {misspelt(variable_ref)}",
                         location=_locate_leaf(source_map, f"{drive_location}:modifiers.{mod_name}", "variable"),
                     )
                 )
@@ -174,55 +218,100 @@ def validate_dac_references(
             errors.add(
                 CompilationMessage(
                     code=ErrorCode.DAC_REF_UNDEFINED_VARIABLE_BONUS,
-                    message=f"Extrinsic variable bonus references undefined VFS variable: {var_ref}",
+                    message=f"Extrinsic variable bonus references undefined VFS variable: {misspelt(var_ref)}",
                     location=_locate_leaf(source_map, f"{drive_location}:extrinsic.variable_bonuses[{idx}]", "variable"),
                 )
             )
 
+    if dac_config.extrinsic.type == "vfs_variable":
+        extrinsic_variable = dac_config.extrinsic.variable
+        validate_reward_variable(extrinsic_variable, f"{drive_location}:extrinsic")
+        if extrinsic_variable not in symbol_table.vfs_variables:
+            errors.add(
+                CompilationMessage(
+                    code=ErrorCode.DAC_REF_UNDEFINED_EXTRINSIC_VARIABLE,
+                    message=f"Extrinsic strategy (vfs_variable) references undefined VFS variable: {misspelt(extrinsic_variable)}",
+                    location=_locate_leaf(source_map, f"{drive_location}:extrinsic", "variable"),
+                )
+            )
+
     for idx, shaping in enumerate(dac_config.shaping):
+        parent = f"{drive_location}:shaping[{idx}]"
         if shaping.type == "approach_reward":
-            target_aff = shaping.target_affordance
-            if target_aff and target_aff not in symbol_table.affordances:
+            if aspatial:
                 errors.add(
                     CompilationMessage(
-                        code=ErrorCode.DAC_REF_UNDEFINED_APPROACH_AFFORDANCE,
-                        message=f"Shaping bonus references undefined affordance: {target_aff}",
-                        location=_locate_leaf(source_map, f"{drive_location}:shaping[{idx}]", "target_affordance"),
+                        code=ErrorCode.DAC_REF_APPROACH_WITHOUT_SPACE,
+                        message=(
+                            "Shaping bonus (approach_reward) rewards closing the distance to an affordance, but the substrate "
+                            "is aspatial: every distance is zero, so it would pay its full weight on every tick. Remove the "
+                            "bonus or use a spatial substrate."
+                        ),
+                        location=_locate_leaf(source_map, parent, "type"),
                     )
                 )
+            validate_shaping_affordance(
+                shaping.target_affordance,
+                ErrorCode.DAC_REF_UNDEFINED_APPROACH_AFFORDANCE,
+                "approach_reward",
+                parent,
+                "target_affordance",
+            )
         elif shaping.type == "completion_bonus":
-            aff_ref = getattr(shaping, "affordance", None)
-            if aff_ref and aff_ref not in symbol_table.affordances:
-                errors.add(
-                    CompilationMessage(
-                        code=ErrorCode.DAC_REF_UNDEFINED_COMPLETION_AFFORDANCE,
-                        message=f"Shaping bonus (completion_bonus) references undefined affordance: {aff_ref}",
-                        location=_locate_leaf(source_map, f"{drive_location}:shaping[{idx}]", "affordance"),
-                    )
-                )
+            validate_shaping_affordance(
+                shaping.affordance, ErrorCode.DAC_REF_UNDEFINED_COMPLETION_AFFORDANCE, "completion_bonus", parent, "affordance"
+            )
         elif shaping.type == "streak_bonus":
-            aff_ref = getattr(shaping, "affordance", None)
-            if aff_ref and aff_ref not in symbol_table.affordances:
+            validate_shaping_affordance(
+                shaping.affordance, ErrorCode.DAC_REF_UNDEFINED_STREAK_AFFORDANCE, "streak_bonus", parent, "affordance"
+            )
+        elif shaping.type == "timing_bonus":
+            if day_length is None:
                 errors.add(
                     CompilationMessage(
-                        code=ErrorCode.DAC_REF_UNDEFINED_STREAK_AFFORDANCE,
-                        message=f"Shaping bonus (streak_bonus) references undefined affordance: {aff_ref}",
-                        location=_locate_leaf(source_map, f"{drive_location}:shaping[{idx}]", "affordance"),
+                        code=ErrorCode.DAC_REF_TIMING_WITHOUT_CLOCK,
+                        message=(
+                            "Shaping bonus (timing_bonus) reads the hour of day, but this level has no active temporal "
+                            "mechanics (stratum.temporal_support: enabled and curriculum.active_temporal: true), so the "
+                            "bonus could never be paid. Activate the clock or remove the bonus."
+                        ),
+                        location=_locate_leaf(source_map, parent, "type"),
                     )
                 )
-        elif shaping.type == "timing_bonus":
             for time_range_idx, time_range in enumerate(shaping.time_ranges):
-                aff_ref = getattr(time_range, "affordance", None)
-                if aff_ref and aff_ref not in symbol_table.affordances:
-                    errors.add(
-                        CompilationMessage(
-                            code=ErrorCode.DAC_REF_UNDEFINED_TIMING_AFFORDANCE,
-                            message=f"Shaping bonus (timing_bonus) references undefined affordance: {aff_ref}",
-                            location=_locate_leaf(
-                                source_map, f"{drive_location}:shaping[{idx}].time_ranges[{time_range_idx}]", "affordance"
-                            ),
+                for leaf in ("start_hour", "end_hour"):
+                    hour = getattr(time_range, leaf)
+                    if day_length is not None and hour >= day_length:
+                        errors.add(
+                            CompilationMessage(
+                                code=ErrorCode.DAC_REF_TIMING_HOUR_OUTSIDE_DAY,
+                                message=(
+                                    f"Shaping bonus (timing_bonus) declares {leaf}: {hour}, but this level's day is "
+                                    f"{day_length} ticks long (hours 0..{day_length - 1}), so that hour never comes."
+                                ),
+                                location=_locate_leaf(source_map, f"{parent}.time_ranges[{time_range_idx}]", leaf),
+                            )
                         )
+                validate_shaping_affordance(
+                    time_range.affordance,
+                    ErrorCode.DAC_REF_UNDEFINED_TIMING_AFFORDANCE,
+                    "timing_bonus",
+                    f"{parent}.time_ranges[{time_range_idx}]",
+                    "affordance",
+                )
+        elif shaping.type == "diversity_bonus":
+            if shaping.min_unique_affordances > len(deployed_affordances):
+                errors.add(
+                    CompilationMessage(
+                        code=ErrorCode.DAC_REF_DIVERSITY_UNREACHABLE,
+                        message=(
+                            f"Shaping bonus (diversity_bonus) needs {shaping.min_unique_affordances} unique affordances, but "
+                            f"this level deploys {len(deployed_affordances)} (curriculum.enabled_affordances), so the bonus "
+                            "could never be paid."
+                        ),
+                        location=_locate_leaf(source_map, parent, "min_unique_affordances"),
                     )
+                )
         elif shaping.type == "efficiency_bonus":
             bar_ref = getattr(shaping, "bar", None)
             if bar_ref and bar_ref not in symbol_table.meters:
@@ -282,7 +371,7 @@ def validate_dac_references(
                 errors.add(
                     CompilationMessage(
                         code=ErrorCode.DAC_REF_UNDEFINED_VFS_VARIABLE,
-                        message=f"Shaping bonus (vfs_variable) references undefined VFS variable: {var_ref}",
+                        message=f"Shaping bonus (vfs_variable) references undefined VFS variable: {misspelt(var_ref)}",
                         location=_locate_leaf(source_map, f"{drive_location}:shaping[{idx}]", "variable"),
                     )
                 )
@@ -320,18 +409,14 @@ def resolve_references(
     for level_name, level in raw.levels.items():
         level_dir = experiment_dir / "levels" / level_name
 
-        for cascade in getattr(level.bars, "cascades", []) or []:
-            cascade_location = locate(
-                source_map,
-                f"levels/{level_name}/bars:{cascade.source}->{cascade.target}",
-                str(level_dir / "bars"),
-            )
+        for index, cascade in enumerate(level.bars.cascades):
+            cascade_key = f"levels/{level_name}/bars:cascades[{index}]"
             if cascade.source not in meter_names:
                 errors.add(
                     CompilationMessage(
                         code=ErrorCode.UAC_RES_CASCADE,
                         message=f"Cascade references unknown source meter '{cascade.source}'.",
-                        location=cascade_location,
+                        location=locate(source_map, f"{cascade_key}.source", str(level_dir / "bars")),
                     )
                 )
             if cascade.target not in meter_names:
@@ -339,7 +424,7 @@ def resolve_references(
                     CompilationMessage(
                         code=ErrorCode.UAC_RES_CASCADE,
                         message=f"Cascade references unknown target meter '{cascade.target}'.",
-                        location=cascade_location,
+                        location=locate(source_map, f"{cascade_key}.target", str(level_dir / "bars")),
                     )
                 )
 
@@ -364,6 +449,13 @@ def resolve_references(
                 symbol_table,
                 errors,
                 drive_location=f"levels/{level_name}/drive",
+                deployed_affordances=frozenset(level.curriculum.curriculum.enabled_affordances),
+                day_length=(
+                    level.curriculum.curriculum.day_length
+                    if raw.stratum.stratum.temporal_support == "enabled" and level.curriculum.curriculum.active_temporal
+                    else None
+                ),
+                aspatial=raw.stratum.stratum.substrate.type == "aspatial",
                 source_map=source_map,
             )
 

@@ -16,10 +16,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import torch
 import yaml
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -79,7 +78,9 @@ def _pack(
 
         _edit_yaml(pack / "actions.yaml", edit_actions)
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": rules}, sort_keys=False))
+        (pack / "transition_rules.yaml").write_text(
+            yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
+        )
     return pack
 
 
@@ -162,10 +163,8 @@ def test_action_write_reading_agent_rows_and_globals_still_compiles_and_runs(tmp
         declarations=[],
         action_write=_action_write("public_state", "hidden_score * immutable_scale", condition="bar.energy >= 0.0"),
     )
-    env = VectorizedHamletEnv.from_universe(_compile(pack), level_name=LEVEL, num_agents=2, device="cpu")
-    env.reset()
-    advance = next(i for i, action in enumerate(env.action_space.actions) if action.name == "ADVANCE")
-    env.step(torch.full((2,), advance, dtype=torch.long))
+    env, step = start_named_action_episode(_compile(pack), level=LEVEL, worlds=("first", "second"))
+    step("ADVANCE")
     assert env.vfs_registry.get("public_state", reader="engine").tolist() == [1.0, 1.0]
 
 
@@ -201,7 +200,7 @@ def test_rule_with_an_agent_condition_on_a_global_target_refuses_at_compile(tmp_
 
 
 def _target(scope: VariableScope, var_type: str = "scalar", *, meter: bool = False) -> VTCWriteTarget:
-    return VTCWriteTarget(scope, var_type, meter=meter, expression=None)
+    return VTCWriteTarget(scope, var_type, (), meter=meter, expression=None)
 
 
 TARGETS = {

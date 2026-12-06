@@ -80,6 +80,7 @@ class TransitionRuleWriteConfig(BaseModel):
     )
 
     effect: str | None = Field(
+        json_schema_extra={"identity": False},
         description="Effect label (e.g. trust_delta), used in derived telemetry labels. Pass null when unlabelled.",
     )
 
@@ -95,6 +96,7 @@ class TransitionRuleWriteConfig(BaseModel):
     )
 
     telemetry_label: str | None = Field(
+        json_schema_extra={"identity": False},
         default=None,
         min_length=1,
         description="Audit label override; derived as rule_id:effect (or rule_id:variable_id) when omitted (computed)",
@@ -151,7 +153,7 @@ class TransitionRuleConfig(BaseModel):
 class TransitionRulesConfig(BaseModel):
     """Top-level schema for the pack-scope transition-rules declaration.
 
-    The bare declaration is identified by its ``transition_rules`` key (see
+    The pack declaration uses its required ``transition_rules:`` wrapper (see
     ``townlet.universe.declarations``); ``version`` is a structural header that
     fragments must agree on.
     """

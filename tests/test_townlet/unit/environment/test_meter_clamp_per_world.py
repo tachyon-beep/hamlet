@@ -12,10 +12,12 @@ at once; every world's meters are clamped at `clamp_and_validate` each step.
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import torch
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
 from townlet.determinism import seed_all
 from townlet.universe.compiler import UniverseCompiler
 
@@ -30,17 +32,25 @@ def universe():
 
 def _world1_energy_after(universe, world0_action: str) -> tuple[float, torch.Tensor]:
     seed_all(3)
-    env = universe.create_environment(num_agents=2, level_name=LEVEL, device="cpu")
-    seed_all(3)
-    env.reset()
+    env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("actor", "observer"))
+    walk_to_affordances(env, step, ("SLEEP", "SLEEP"))
     energy = env.meter_name_to_index["energy"]
-    env.meters[1, energy] = 1.2  # world 1 past its bound, as an unclamped item write leaves it
-    action = {a.name: i for i, a in enumerate(env.action_space.actions)}
-    obs, _, _, _ = env.step(torch.tensor([action[world0_action], action["WAIT"]]))
-    return float(env.meters[1, energy]), obs[1].clone()
+    execute = env._action_executor._execute_actions
+
+    def after_unclamped_item_write(actions):
+        env.meters[1, energy] = 1.2
+        return execute(actions)
+
+    if world0_action == "move":
+        action = next(a.id for a in env.action_space.actions if a.type == "movement" and env.get_action_masks()[0, a.id])
+    else:
+        action = env.action_ids[world0_action]
+    with patch.object(env._action_executor, "_execute_actions", after_unclamped_item_write):
+        result = step(torch.tensor([action, env.action_ids["WAIT"]]))
+    return float(env.meters[1, energy]), result.observations[1].clone()
 
 
-@pytest.mark.parametrize("world0_action", ["INTERACT", "UP"])
+@pytest.mark.parametrize("world0_action", ["INTERACT", "move"])
 def test_world0s_action_does_not_clamp_world1(universe, world0_action: str) -> None:
     quiet = _world1_energy_after(universe, "WAIT")
     active = _world1_energy_after(universe, world0_action)

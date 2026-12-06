@@ -17,9 +17,9 @@ import msgpack
 import pytest
 import yaml
 
+from townlet.config.curriculum_config import EnabledActionsConfig
 from townlet.config.drive_as_code import DriveAsCodeConfig, VFSVariableBonusConfig
 from townlet.config.effects_config import CommandConfig
-from townlet.config.training_v2_config import EnabledActionsConfig
 from townlet.effects.parser import CommandParser
 from townlet.universe.compiled import COMPILED_LEVEL_FIELDS, REQUIRED_COMPILED_UNIVERSE_FIELDS, CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -82,7 +82,14 @@ def _edit(path: Path, old: str, new: str) -> None:
 
 
 def _undeploy(pack: Path, level: str, affordance: str) -> None:
-    _edit(pack / "levels" / level / "training.yaml", f"    - {affordance}\n", "")
+    path = pack / "levels" / level / "curriculum.yaml"
+    doc = yaml.safe_load(path.read_text())
+    doc["curriculum"]["enabled_affordances"].remove(affordance)
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    arena_path = path.with_name("arena.yaml")
+    arena = yaml.safe_load(arena_path.read_text())
+    del arena["arena"]["placement"]["affordances"][affordance]
+    arena_path.write_text(yaml.safe_dump(arena, sort_keys=False))
 
 
 def _two_level_sea(tmp_path: Path) -> Path:
@@ -179,7 +186,9 @@ def _transition_rule_site(pack: Path) -> tuple[Path, str]:
             }
         ],
     }
-    (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": [rule]}, sort_keys=False))
+    (pack / "transition_rules.yaml").write_text(
+        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
+    )
     return pack, SEA_LEVEL
 
 
@@ -207,7 +216,7 @@ def _nested_effect_site(wrapper: str) -> Any:
     def place(pack: Path) -> tuple[Path, str]:
         path = pack / "effects.yaml"
         payload = yaml.safe_load(path.read_text())
-        definition = payload["effect_definitions"][0]
+        definition = payload["effects"]["effect_definitions"][0]
         stage = next(stage for stage in ("on_spawn", "on_tick") if definition.get(stage))
         definition[stage] = [wrappers[wrapper]]
         path.write_text(yaml.safe_dump(payload, sort_keys=False))
@@ -220,7 +229,7 @@ def _nested_effect_site(wrapper: str) -> Any:
     ("source", "place", "expected_line"),
     [
         (SEA, _action_write_site, "expression: uniform(5.0, 2.0)"),
-        (SEA, _transition_rule_site, "- id: probe_rule"),
+        (SEA, _transition_rule_site, "expression: uniform(5.0, 2.0)"),
         (CONFIGS / "test" / "effects_smoke", _effect_pipeline_site, 'value: "bar.energy + uniform(5.0, 2.0)"'),
         (CONFIGS / "test" / "items_smoke", _item_hook_site, "value: bar.energy + uniform(5.0, 2.0)"),
         *(
@@ -332,7 +341,7 @@ def test_the_cache_fast_path_recompiles_an_artifact_with_an_unknown_key(tmp_path
 
 def test_a_fresh_command_and_its_round_trip_agree_on_delay_commands() -> None:
     node = CommandParser().parse_command(CommandConfig.model_validate({"modify": "bar.energy", "value": "1.0"}))
-    assert node.delay_commands == []
+    assert node.delay_commands == ()
     universe = _compile(CONFIGS / "test" / "effects_smoke", "L0_effects")
     restored = CompiledUniverse.from_dict(json.loads(json.dumps(universe.to_dict())))
     assert restored.compiled_effect_catalog == universe.compiled_effect_catalog

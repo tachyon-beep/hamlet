@@ -10,11 +10,8 @@ from townlet.world.expression.ast_nodes import (
     Constant,
     FunctionCall,
     IfThenElse,
-    IndexAccess,
     OperatorType,
     PathAccess,
-    Reduce,
-    Switch,
     UnaryOp,
     Variable,
 )
@@ -48,9 +45,9 @@ def test_nodes_are_frozen():
 
 def test_path_access_segments_preserved():
     """PathAccess stores segments in order."""
-    node = PathAccess(segments=["target", "bar", "energy"])
+    node = PathAccess(segments=("target", "bar", "energy"))
 
-    assert node.segments == ["target", "bar", "energy"]
+    assert node.segments == ("target", "bar", "energy")
 
 
 def test_binary_op_fields_set():
@@ -78,10 +75,10 @@ def test_unary_op_fields_set():
 def test_function_call_arguments_immutable_binding():
     """FunctionCall stores function name and argument list."""
     arg = Constant(value=3)
-    call = FunctionCall(function_name="inc", arguments=[arg])
+    call = FunctionCall(function_name="inc", arguments=(arg,))
 
     assert call.function_name == "inc"
-    assert call.arguments == [arg]
+    assert call.arguments == (arg,)
 
 
 def test_if_then_else_fields_set():
@@ -91,17 +88,6 @@ def test_if_then_else_fields_set():
     assert isinstance(node.condition, Constant)
     assert node.true_branch.value == 1
     assert node.false_branch.value == 0
-
-
-def test_index_access_fields_set():
-    """IndexAccess stores base and index expressions."""
-    base = Variable(name="arr")
-    index = Constant(value=2)
-    node = IndexAccess(base=base, index=index, type_annotation="int")
-
-    assert node.base is base
-    assert node.index is index
-    assert node.type_annotation == "int"
 
 
 def test_dataclass_equality_and_hash():
@@ -115,32 +101,6 @@ def test_dataclass_equality_and_hash():
 
 def test_astnode_is_base_class():
     """All nodes derive from ASTNode for visitor dispatch."""
-    node = PathAccess(segments=["a", "b"])
+    node = PathAccess(segments=("a", "b"))
 
     assert isinstance(node, ASTNode)
-
-
-def test_switch_fields_set_and_default_none():
-    """Switch node stores switch expr, cases, and optional default."""
-    switch_expr = Variable(name="mode")
-    case1 = (Constant(value="a"), [])
-    case2 = (Constant(value="b"), [])
-    node = Switch(switch_expr=switch_expr, cases=[case1, case2])
-
-    assert node.switch_expr is switch_expr
-    assert node.cases == [case1, case2]
-    assert node.default is None
-
-
-def test_reduce_fields_set():
-    """Reduce node stores collection, iterator, init, body, and optional target."""
-    collection = Variable(name="arr")
-    init = Constant(value=0)
-    body = BinaryOp(left=Variable(name="acc"), op=OperatorType.ADD, right=Variable(name="item"))
-    node = Reduce(collection=collection, iterator="item", init=init, body=body, target="out.var")
-
-    assert node.collection is collection
-    assert node.iterator == "item"
-    assert node.init is init
-    assert node.body is body
-    assert node.target == "out.var"

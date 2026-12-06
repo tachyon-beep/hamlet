@@ -17,7 +17,6 @@ Public API:
     - UnaryOp: Unary operations (prefix)
     - FunctionCall: Function invocation
     - IfThenElse: Conditional expressions (ternary)
-    - IndexAccess: Array/list element access
 """
 
 from townlet.world.expression.ast_nodes import (
@@ -27,11 +26,8 @@ from townlet.world.expression.ast_nodes import (
     Constant,
     FunctionCall,
     IfThenElse,
-    IndexAccess,
     OperatorType,
     PathAccess,
-    Reduce,
-    Switch,
     UnaryOp,
     Variable,
     read_paths,
@@ -51,9 +47,6 @@ __all__ = [
     "ExpressionParser",
     "FunctionCall",
     "IfThenElse",
-    "IndexAccess",
-    "Switch",
-    "Reduce",
     "OperatorType",
     "PathAccess",
     "TypeCheckError",

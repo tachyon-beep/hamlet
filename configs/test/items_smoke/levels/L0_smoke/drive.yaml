@@ -1,5 +1,4 @@
 drive:
-  version: '1.0'
   modifiers:
     neutral:
       bar: energy
@@ -16,9 +15,6 @@ drive:
     apply_modifiers: []
   intrinsic:
     strategy: none
-    base_weight: 0.0
-    apply_modifiers: []
-    adaptive_config: null
   shaping:
   - type: approach_reward
     weight: 0.1
@@ -27,5 +23,3 @@ drive:
   composition:
     normalize: false
     clip: null
-    log_components: false
-    log_modifiers: false

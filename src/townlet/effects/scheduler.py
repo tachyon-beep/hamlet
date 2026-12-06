@@ -9,6 +9,8 @@ from typing import Any
 MAX_DELAY_TICKS = 1000
 MAX_SCHEDULED_ITEMS = 10000
 
+type EffectInstanceId = tuple[str, int]  # world ID, successful spawn ordinal within that world
+
 
 @dataclass(frozen=True)
 class ScheduledItem:
@@ -20,7 +22,7 @@ class ScheduledItem:
     # The effect instance that owns this work, if any: cancelling that effect cancels
     # exactly its own work (two effects can share one scope/entity key, e.g. two global
     # effects in one world).
-    effect_instance: int | None = None
+    effect_instance: EffectInstanceId | None = None
 
 
 class Scheduler:
@@ -39,7 +41,7 @@ class Scheduler:
         entity_id: Hashable | None = None,
         context_overrides: dict[str, Any] | None = None,
         base_tick: int | None = None,
-        effect_instance: int | None = None,
+        effect_instance: EffectInstanceId | None = None,
     ) -> None:
         """Schedule commands to run after delay_ticks, relative to base_tick (or current_tick)."""
         if not self.time_enabled:
@@ -88,7 +90,7 @@ class Scheduler:
             else:
                 self.pending.pop(tick, None)
 
-    def cancel_effect_instance(self, effect_instance: int) -> None:
+    def cancel_effect_instance(self, effect_instance: EffectInstanceId) -> None:
         """Cancel all pending items owned by one effect instance."""
         for tick, items in list(self.pending.items()):
             filtered = [it for it in items if it.effect_instance != effect_instance]

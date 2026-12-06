@@ -1,5 +1,6 @@
 import torch
 
+from tests.test_townlet.helpers.expression import evaluate_profile
 from townlet.vfs.evaluator import VFSEvaluator
 from townlet.vfs.profiles import CompiledGlobalProfile, CompiledVariable
 from townlet.world.expression import ExpressionParser
@@ -24,23 +25,23 @@ def test_perlin_seed_determinism():
     profile = _profile("perlin_noise(bar.x, bar.y, 42)", name="noise")
     evaluator = VFSEvaluator(history_spec=None)
     bars = {"x": torch.tensor([0.1, 0.5]), "y": torch.tensor([0.2, 0.6])}
-    out1 = evaluator.evaluate_global_profile(
+    out1 = evaluate_profile(
+        evaluator,
         profile,
         bars,
         {},
         marks=set(profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=None,
-        affordance_positions={},
     )
-    out2 = evaluator.evaluate_global_profile(
+    out2 = evaluate_profile(
+        evaluator,
         profile,
         bars,
         {},
         marks=set(profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=None,
-        affordance_positions={},
     )
     assert torch.allclose(out1["noise"], out2["noise"])
 
@@ -52,23 +53,23 @@ def test_perlin_smoothness_neighbors_close():
     delta = torch.tensor([0.05, 0.05])
     bars_a = {"x": base[:1], "y": base[:1]}
     bars_b = {"x": delta[:1], "y": delta[:1]}
-    n_a = evaluator.evaluate_global_profile(
+    n_a = evaluate_profile(
+        evaluator,
         profile,
         bars_a,
         {},
         marks=set(profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=None,
-        affordance_positions={},
     )["noise"]
-    n_b = evaluator.evaluate_global_profile(
+    n_b = evaluate_profile(
+        evaluator,
         profile,
         bars_b,
         {},
         marks=set(profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=None,
-        affordance_positions={},
     )["noise"]
     assert torch.abs(n_a - n_b) < 0.5
 
@@ -78,22 +79,22 @@ def test_simplex_aliases_perlin():
     simplex_profile = _profile("simplex_noise(bar.x, bar.y, 7)", name="s")
     evaluator = VFSEvaluator(history_spec=None)
     bars = {"x": torch.tensor([0.3]), "y": torch.tensor([0.9])}
-    p = evaluator.evaluate_global_profile(
+    p = evaluate_profile(
+        evaluator,
         perlin_profile,
         bars,
         {},
         marks=set(perlin_profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=None,
-        affordance_positions={},
     )["p"]
-    s = evaluator.evaluate_global_profile(
+    s = evaluate_profile(
+        evaluator,
         simplex_profile,
         bars,
         {},
         marks=set(simplex_profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=None,
-        affordance_positions={},
     )["s"]
     assert torch.allclose(p, s)

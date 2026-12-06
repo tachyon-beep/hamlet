@@ -3,6 +3,7 @@
 import pytest
 import torch
 
+from tests.test_townlet.helpers.expression import evaluate_profile
 from townlet.vfs.evaluator import VFSEvaluator
 from townlet.vfs.profiles import CompiledGlobalProfile, CompiledVariable
 from townlet.world.expression import ExpressionParser
@@ -49,7 +50,8 @@ def test_vfs_evaluator_evaluates_expressions_in_topo_order():
 
     # Exercise: Evaluate profile
     evaluator = VFSEvaluator(history_spec=None)
-    result = evaluator.evaluate_global_profile(
+    result = evaluate_profile(
+        evaluator,
         profile=profile,
         bars=bars,
         vfs_state=vfs_state,
@@ -99,7 +101,8 @@ def test_vfs_evaluator_mark_and_sweep_evaluates_marks_only_when_independent():
 
     # Exercise: Evaluate with mark-and-sweep (only "observed")
     evaluator = VFSEvaluator(history_spec=None)
-    result = evaluator.evaluate_global_profile(
+    result = evaluate_profile(
+        evaluator,
         profile=profile,
         bars={},
         vfs_state={},
@@ -146,11 +149,12 @@ def test_vfs_evaluator_mark_and_sweep_recomputes_dependencies():
         dependencies={"a": tuple(), "b": ("a",)},
     )
 
-    bars = {"energy": torch.tensor(3.0)}
-    vfs_state = {"a": torch.tensor(100.0)}  # Stale value should be ignored
+    bars = {"energy": torch.tensor([3.0])}
+    vfs_state = {"a": torch.tensor([100.0])}  # Stale value should be ignored
 
     evaluator = VFSEvaluator(history_spec=None)
-    result = evaluator.evaluate_global_profile(
+    result = evaluate_profile(
+        evaluator,
         profile=profile,
         bars=bars,
         vfs_state=vfs_state,
@@ -184,7 +188,8 @@ def test_vfs_evaluator_mark_and_sweep_rejects_unknown_marks():
     evaluator = VFSEvaluator(history_spec=None)
 
     with pytest.raises(KeyError, match="typo"):
-        evaluator.evaluate_global_profile(
+        evaluate_profile(
+            evaluator,
             profile=profile,
             bars={},
             vfs_state={},

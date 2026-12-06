@@ -27,8 +27,7 @@ def _raw():
         )
     ]
     return replace(
-        raw,
-        variables=VariablesConfig(version="1.0", item_profiles=[], declarations=declarations),
+        raw, family_values={**raw.family_values, "variables": VariablesConfig(version="1.0", item_profiles=[], declarations=declarations)}
     )
 
 
@@ -66,7 +65,7 @@ def test_all_effect_command_write_forms_are_checked(command):
         max_active_effects={"global": 0, "agent": 1, "item": 0, "affordance": 0},
     )
     with pytest.raises(CompilationError, match="secret.*engine write"):
-        validate_static_write_targets(replace(raw, effects=effects), raw.source_map)
+        validate_static_write_targets(replace(raw, family_values={**raw.family_values, "effects": effects}), raw.source_map)
 
 
 def test_expression_output_requires_engine_writer():
@@ -79,6 +78,7 @@ def test_expression_output_requires_engine_writer():
 
 
 def test_conditional_action_and_social_writes_are_checked():
+    from townlet.config.transition_rules_config import TransitionRulesConfig
     from townlet.universe.validation.static_access import validate_static_write_targets
     from townlet.vfs.schema import WriteSpec
 
@@ -102,23 +102,31 @@ def test_conditional_action_and_social_writes_are_checked():
         validate_static_write_targets(
             replace(
                 raw,
-                transition_rules=(
-                    {
-                        "id": "bad",
-                        "phase": "apply_transition_rules",
-                        "condition": "false",
-                        "writes": [
-                            {
-                                "variable_id": "secret",
-                                "expression": "secret",
-                                "composition": "overwrite",
-                                "condition": None,
-                                "clamp": None,
-                                "effect": None,
-                            }
-                        ],
-                    },
-                ),
+                family_values={
+                    **raw.family_values,
+                    "transition_rules": TransitionRulesConfig.model_validate(
+                        {
+                            "version": "1.0",
+                            "transition_rules": [
+                                {
+                                    "id": "bad",
+                                    "phase": "apply_transition_rules",
+                                    "condition": "false",
+                                    "writes": [
+                                        {
+                                            "variable_id": "secret",
+                                            "expression": "secret",
+                                            "composition": "overwrite",
+                                            "condition": None,
+                                            "clamp": None,
+                                            "effect": None,
+                                        }
+                                    ],
+                                },
+                            ],
+                        }
+                    ),
+                },
             ),
             raw.source_map,
         )
@@ -157,7 +165,7 @@ def test_affordance_and_qualified_item_hook_write_targets_refuse():
         ],
     )
     with pytest.raises(CompilationError, match="locked:secret.*engine write"):
-        validate_static_write_targets(replace(raw, items=items), raw.source_map)
+        validate_static_write_targets(replace(raw, family_values={**raw.family_values, "items": items}), raw.source_map)
 
 
 def test_compiler_hook_refuses_known_action_with_source_origin(tmp_path):
@@ -254,6 +262,6 @@ def test_for_each_preserves_self_and_retargets_target_namespace(effect_scope, co
     )
     if denied:
         with pytest.raises(CompilationError, match="secret.*engine write"):
-            validate_static_write_targets(replace(raw, effects=effects), raw.source_map)
+            validate_static_write_targets(replace(raw, family_values={**raw.family_values, "effects": effects}), raw.source_map)
     else:
-        validate_static_write_targets(replace(raw, effects=effects), raw.source_map)
+        validate_static_write_targets(replace(raw, family_values={**raw.family_values, "effects": effects}), raw.source_map)

@@ -1,0 +1,20 @@
+brain:
+  description: Brain config for default_curriculum (migrated from agent.yaml)
+  encoder:
+    type: token_set
+    row_encoder:
+      mode: interaction_mlp
+      hidden_width: 32
+    token_embed_dim: 16
+    aggregator:
+      type: attention
+      num_heads: 2
+  memory:
+    type: lstm
+    hidden_size: 16
+    num_layers: 1
+    dropout: 0.0
+  head:
+    type: q
+    hidden:
+    - 16

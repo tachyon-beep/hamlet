@@ -17,7 +17,7 @@ Public API (re-exported from submodules):
         ASTNode, ASTVisitor - Base classes
         Constant, Variable, PathAccess - Value access
         BinaryOp, UnaryOp - Operations
-        FunctionCall, IfThenElse, IndexAccess, Switch, Reduce - Complex expressions
+        FunctionCall, IfThenElse - Complex expressions
 
     Runtime:
         ExecutionContext - Evaluation context with state access
@@ -30,7 +30,7 @@ Usage:
     >>> from townlet.world import ExpressionParser, Evaluator, ExecutionContext
     >>> parser = ExpressionParser()
     >>> ast = parser.parse("self.bar.energy + 0.1")
-    >>> result = Evaluator().evaluate(ast, context)
+    >>> result = Evaluator(frame, context).settled(ast)
 """
 
 # Expression language (primary API)
@@ -44,11 +44,8 @@ from townlet.world.expression import (
     ExpressionParser,
     FunctionCall,
     IfThenElse,
-    IndexAccess,
     OperatorType,
     PathAccess,
-    Reduce,
-    Switch,
     TypeChecker,
     TypeCheckError,
     UnaryOp,
@@ -81,11 +78,8 @@ __all__ = [
     "Constant",
     "FunctionCall",
     "IfThenElse",
-    "IndexAccess",
     "OperatorType",
     "PathAccess",
-    "Reduce",
-    "Switch",
     "UnaryOp",
     "Variable",
     # Types

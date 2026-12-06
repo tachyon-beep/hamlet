@@ -8,6 +8,8 @@ from unittest.mock import Mock, patch
 import pytest
 import torch
 import torch.nn as nn
+from tensorboard.compat.proto.types_pb2 import DT_DOUBLE, DT_INT64
+from tensorboard.util.tensor_util import make_ndarray
 
 
 @contextmanager
@@ -20,7 +22,7 @@ def logger_with_writer(temp_dir, *, auto_close: bool = True, **logger_kwargs):
         writer = Mock()
         writer_cls.return_value = writer
         log_dir = logger_kwargs.pop("log_dir", temp_dir)
-        logger = TensorBoardLogger(log_dir=log_dir, **logger_kwargs)
+        logger = TensorBoardLogger(segment=0, log_dir=log_dir, **logger_kwargs)
         try:
             yield logger, writer, writer_cls
         finally:
@@ -28,12 +30,24 @@ def logger_with_writer(temp_dir, *, auto_close: bool = True, **logger_kwargs):
                 logger.close()
 
 
+def _chart_writes(writer):
+    writes = []
+    for call in writer._get_file_writer.return_value.add_summary.call_args_list:
+        summary, step = call.args
+        for value in summary.value:
+            assert value.metadata.plugin_data.plugin_name == "scalars"
+            encoded = make_ndarray(value.tensor)
+            assert encoded.ndim == 0
+            writes.append((value.tag, step, value.tensor.dtype, encoded.item()))
+    return writes
+
+
 def test_logger_initialization_creates_directory(temp_test_dir):
     log_dir = temp_test_dir / "logs"
     assert not log_dir.exists()
 
     with logger_with_writer(log_dir) as (_, _, writer_cls):
-        writer_cls.assert_called_once_with(str(log_dir))
+        writer_cls.assert_called_once_with(str(log_dir), filename_suffix=".seg00000")
 
     assert log_dir.exists()
 
@@ -64,17 +78,37 @@ def test_log_episode_intrinsic_ratio(temp_test_dir, total_reward, intrinsic_rewa
             survival_time=10,
             total_reward=total_reward,
             intrinsic_reward=intrinsic_reward,
+            extrinsic_reward=total_reward - intrinsic_reward,
+            shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
-    ratio_calls = [call for call in writer.add_scalar.call_args_list if "Intrinsic_Ratio" in call[0][0]]
-    assert len(ratio_calls) == expected_calls
+    ratio_calls = [(step, dtype, value) for tag, step, dtype, value in _chart_writes(writer) if tag.endswith("/Intrinsic_Ratio")]
+    assert ratio_calls == [(1, DT_DOUBLE, 0.4)] * expected_calls
+    assert not any(call.args[0].endswith("/Intrinsic_Ratio") for call in writer.add_scalar.call_args_list)
 
 
 def test_log_episode_triggers_auto_flush(temp_test_dir):
     with logger_with_writer(temp_test_dir, auto_close=False, flush_every=2) as (logger, writer, _):
-        logger.log_episode(episode=1, survival_time=5, total_reward=1.0)
+        logger.log_episode(
+            episode=1,
+            survival_time=5,
+            total_reward=1.0,
+            extrinsic_reward=1.0,
+            intrinsic_reward=0.0,
+            shaping_reward=0.0,
+            composition_reward=0.0,
+        )
         assert writer.flush.call_count == 0
-        logger.log_episode(episode=2, survival_time=5, total_reward=1.0)
+        logger.log_episode(
+            episode=2,
+            survival_time=5,
+            total_reward=1.0,
+            extrinsic_reward=1.0,
+            intrinsic_reward=0.0,
+            shaping_reward=0.0,
+            composition_reward=0.0,
+        )
         writer.flush.assert_called_once()
         logger.close()
 
@@ -91,7 +125,10 @@ def test_log_curriculum_transitions_handles_add_text(temp_test_dir, has_add_text
             episode=42,
             events=[
                 {
-                    "agent_id": "agent_0",
+                    "agent_idx": 0,
+                    "world_id": "town-world-0",
+                    "world_episode_seq": 3,
+                    "batch_episode": 42,
                     "from_stage": 1,
                     "to_stage": 2,
                     "survival_rate": 0.8,
@@ -103,6 +140,12 @@ def test_log_curriculum_transitions_handles_add_text(temp_test_dir, has_add_text
             ],
         )
 
+    assert _chart_writes(writer) == [
+        ("town-world-0/Curriculum/Stage", 42, DT_INT64, 2),
+        ("town-world-0/Curriculum/Survival_Rate", 42, DT_DOUBLE, 0.8),
+        ("town-world-0/Curriculum/Learning_Progress", 42, DT_DOUBLE, 0.9),
+        ("town-world-0/Curriculum/Entropy", 42, DT_DOUBLE, 0.5),
+    ]
     if has_add_text:
         writer.add_text.assert_called_once()
     else:
@@ -134,6 +177,7 @@ def test_log_multi_agent_episode_counts_agents(temp_test_dir):
                     "extrinsic_reward": 3.0,
                     "intrinsic_reward": 1.0,
                     "shaping_reward": 1.0,
+                    "composition_reward": 0.0,
                 },
                 {
                     "agent_id": "agent_1",
@@ -143,6 +187,7 @@ def test_log_multi_agent_episode_counts_agents(temp_test_dir):
                     "extrinsic_reward": 6.0,
                     "intrinsic_reward": 2.0,
                     "shaping_reward": 0.0,
+                    "composition_reward": 0.0,
                 },
             ],
         )
@@ -158,6 +203,7 @@ def _canonical_agent() -> dict:
         "extrinsic_reward": 2.0,
         "intrinsic_reward": 1.0,
         "shaping_reward": 2.0,
+        "composition_reward": 0.0,
         "curriculum_stage": 2,
         "epsilon": 0.4,
         "intrinsic_weight": 0.6,
@@ -175,6 +221,7 @@ def test_canonical_episode_requires_fields_before_any_agent_publication(temp_tes
         with pytest.raises(ValueError, match=field):
             logger.log_multi_agent_episode(3, [good, bad])
         writer.add_scalar.assert_not_called()
+        writer._get_file_writer.return_value.add_summary.assert_not_called()
         writer.add_text.assert_not_called()
         assert logger.episodes_logged == 0
 
@@ -210,20 +257,21 @@ def test_canonical_episode_refuses_bad_later_row_without_partial_publication(tem
         with pytest.raises(ValueError):
             logger.log_multi_agent_episode(3, [good, bad])
         writer.add_scalar.assert_not_called()
+        writer._get_file_writer.return_value.add_summary.assert_not_called()
         writer.add_text.assert_not_called()
         assert logger.episodes_logged == 0
 
 
-@pytest.mark.parametrize("reason", ["authored_terminal", "retirement", "cap", "budget", "shutdown", "checkpoint"])
+@pytest.mark.parametrize("reason", ["authored_terminal", "cap", "budget", "shutdown", "checkpoint"])
 def test_canonical_episode_forwards_components_and_shared_reason(temp_test_dir, reason):
     data = {**_canonical_agent(), "completion_reason": reason}
     with logger_with_writer(temp_test_dir) as (logger, writer, _):
         logger.log_multi_agent_episode(3, [data])
-        logged = {call.args[0]: call.args[1] for call in writer.add_scalar.call_args_list}
-        assert logged["lane-0/Episode/Total_Reward"] == 5.0
-        assert logged["lane-0/Episode/Extrinsic_Reward"] == 2.0
-        assert logged["lane-0/Episode/Intrinsic_Reward"] == 1.0
-        assert logged["lane-0/Episode/Shaping_Reward"] == 2.0
+        writes = _chart_writes(writer)
+        for suffix, expected in (("Total", 5.0), ("Extrinsic", 2.0), ("Intrinsic", 1.0), ("Shaping", 2.0)):
+            tag = f"lane-0/Episode/{suffix}_Reward"
+            assert [write for write in writes if write[0] == tag] == [(tag, 3, DT_DOUBLE, expected)]
+            assert not any(call.args[0] == tag for call in writer.add_scalar.call_args_list)
         writer.add_text.assert_called_once_with("lane-0/Episode/Completion_Reason", reason, 3)
 
 
@@ -233,14 +281,23 @@ def test_canonical_episode_requires_nonnegative_integer_episode_before_publicati
         with pytest.raises(ValueError, match="episode"):
             logger.log_multi_agent_episode(episode, [_canonical_agent()])
         writer.add_scalar.assert_not_called()
+        writer._get_file_writer.return_value.add_summary.assert_not_called()
         writer.add_text.assert_not_called()
 
 
-def test_canonical_episode_accepts_float_rounding_and_emits_zero_shaping(temp_test_dir):
-    data = {**_canonical_agent(), "total_reward": 0.1 + 0.2, "extrinsic_reward": 0.1, "intrinsic_reward": 0.2, "shaping_reward": 0.0}
+def test_canonical_episode_includes_the_delivery_residual_and_emits_zero_shaping(temp_test_dir):
+    data = {
+        **_canonical_agent(),
+        "total_reward": 0.1 + 0.2,
+        "extrinsic_reward": 0.1,
+        "intrinsic_reward": 0.2,
+        "shaping_reward": 0.0,
+        "composition_reward": 2**-55,
+    }
     with logger_with_writer(temp_test_dir) as (logger, writer, _):
         logger.log_multi_agent_episode(3, [data])
-        writer.add_scalar.assert_any_call("lane-0/Episode/Shaping_Reward", 0.0, 3)
+        [shaping] = [write for write in _chart_writes(writer) if write[0] == "lane-0/Episode/Shaping_Reward"]
+        assert shaping == ("lane-0/Episode/Shaping_Reward", 3, DT_DOUBLE, 0.0)
 
 
 def test_log_training_step_logs_histograms(temp_test_dir):
@@ -271,12 +328,6 @@ def test_log_custom_metric_delegates_to_writer(temp_test_dir):
     writer.add_scalar.assert_called_once_with("agent_0/Debug/Test", 12.34, 500)
 
 
-def test_log_hyperparameters_calls_add_hparams(temp_test_dir):
-    with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        logger.log_hyperparameters({"lr": 0.001}, {"final_reward": 10.0})
-    writer.add_hparams.assert_called_once_with({"lr": 0.001}, {"final_reward": 10.0})
-
-
 def test_flush_invokes_writer_flush(temp_test_dir):
     with logger_with_writer(temp_test_dir, auto_close=False) as (logger, writer, _):
         logger.flush()
@@ -297,7 +348,7 @@ def test_context_manager_closes_logger(temp_test_dir):
         writer_cls.return_value = writer
         from townlet.training.tensorboard_logger import TensorBoardLogger
 
-        with TensorBoardLogger(log_dir=temp_test_dir) as logger:
+        with TensorBoardLogger(segment=0, log_dir=temp_test_dir) as logger:
             assert logger is not None
 
         assert writer.flush.call_count >= 1
@@ -324,110 +375,80 @@ def test_log_network_stats_early_return_when_disabled(temp_test_dir):
     assert writer.add_histogram.call_count == 0
 
 
-def test_log_reward_components_logs_all_required_metrics(temp_test_dir):
-    """Verify log_reward_components logs all required reward components."""
+def test_log_episode_requires_and_reconciles_composition_before_writing(temp_test_dir):
     with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        logger.log_reward_components(
-            step=1000,
-            total=1.5,
-            extrinsic=0.8,
-            intrinsic=0.5,
-            shaping=0.2,
-        )
-
-    # Verify all 4 required metrics are logged
-    scalar_tags = {call[0][0] for call in writer.add_scalar.call_args_list}
-    assert "agent_0/Rewards/Total" in scalar_tags
-    assert "agent_0/Rewards/Extrinsic" in scalar_tags
-    assert "agent_0/Rewards/Intrinsic" in scalar_tags
-    assert "agent_0/Rewards/Shaping" in scalar_tags
-
-    # Verify correct values
-    calls_dict = {call[0][0]: call[0][1] for call in writer.add_scalar.call_args_list}
-    assert calls_dict["agent_0/Rewards/Total"] == 1.5
-    assert calls_dict["agent_0/Rewards/Extrinsic"] == 0.8
-    assert calls_dict["agent_0/Rewards/Intrinsic"] == 0.5
-    assert calls_dict["agent_0/Rewards/Shaping"] == 0.2
+        rewards = {"total_reward": 2.0, "extrinsic_reward": 5.0, "intrinsic_reward": 0.0, "shaping_reward": 0.0}
+        with pytest.raises(ValueError, match="composition"):
+            logger.log_episode(episode=1, survival_time=1, composition_reward=0.0, **rewards)
+        with pytest.raises(TypeError, match="composition_reward"):
+            logger.log_episode(episode=1, survival_time=1, **rewards)
+        assert not _chart_writes(writer)
+        logger.log_episode(episode=1, survival_time=1, composition_reward=-3.0, **rewards)
+        assert ("agent_0/Episode/Composition_Reward", 1, DT_DOUBLE, -3.0) in _chart_writes(writer)
 
 
-def test_log_reward_components_logs_optional_metrics(temp_test_dir):
-    """Verify log_reward_components logs optional intrinsic_raw and intrinsic_weight."""
+def test_tensorboard_exposes_only_the_production_step_reward_logger():
+    from townlet.training.tensorboard_logger import TensorBoardLogger
+
+    assert hasattr(TensorBoardLogger, "log_reward_component_means")
+    assert not hasattr(TensorBoardLogger, "log_reward_components")
+
+
+def test_episode_charts_reject_a_wrong_residual_at_cancellation_scale(temp_test_dir):
+    data = {
+        **_canonical_agent(),
+        "total_reward": 0.0,
+        "extrinsic_reward": float(2**60),
+        "intrinsic_reward": 1.0,
+        "shaping_reward": float(-(2**60)),
+    }
     with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        logger.log_reward_components(
-            step=1000,
-            total=1.5,
-            extrinsic=0.8,
-            intrinsic=0.5,
-            shaping=0.2,
-            intrinsic_raw=0.7,
-            intrinsic_weight=0.9,
-        )
-
-    # Verify optional metrics are logged
-    scalar_tags = {call[0][0] for call in writer.add_scalar.call_args_list}
-    assert "agent_0/Rewards/Intrinsic_Raw" in scalar_tags
-    assert "agent_0/Rewards/Intrinsic_Weight" in scalar_tags
-
-    # Verify correct values
-    calls_dict = {call[0][0]: call[0][1] for call in writer.add_scalar.call_args_list}
-    assert calls_dict["agent_0/Rewards/Intrinsic_Raw"] == 0.7
-    assert calls_dict["agent_0/Rewards/Intrinsic_Weight"] == 0.9
+        with pytest.raises(ValueError, match="composition"):
+            logger.log_multi_agent_episode(3, [data])
+        assert not _chart_writes(writer)
+        logger.log_multi_agent_episode(3, [{**data, "composition_reward": -1.0}])
 
 
-def test_log_reward_components_omits_none_optionals(temp_test_dir):
-    """Verify log_reward_components skips logging when optionals are None."""
-    with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        logger.log_reward_components(
-            step=1000,
-            total=1.5,
-            extrinsic=0.8,
-            intrinsic=0.5,
-            shaping=0.2,
-            intrinsic_raw=None,
-            intrinsic_weight=None,
-        )
+def test_segment_rotation_respects_the_episode_boundary(tmp_path):
+    from tensorboard.backend.event_processing.event_file_loader import RawEventFileLoader
+    from tensorboard.compat.proto.event_pb2 import Event
 
-    # Verify optional metrics are NOT logged
-    scalar_tags = {call[0][0] for call in writer.add_scalar.call_args_list}
-    assert "agent_0/Rewards/Intrinsic_Raw" not in scalar_tags
-    assert "agent_0/Rewards/Intrinsic_Weight" not in scalar_tags
+    from townlet.training.tensorboard_logger import TensorBoardLogger
 
-    # Verify only 4 required metrics were logged
-    assert len(writer.add_scalar.call_args_list) == 4
+    with TensorBoardLogger(tmp_path, segment=2) as logger:
+        logger.begin_episode()
+        logger.writer.add_scalar("tick", 7, 7)
+        with pytest.raises(RuntimeError, match="open episode"):
+            logger.close_segment()
+        logger.commit_episode()
+        logger.close_segment()
+        logger.begin_segment(3)
+        logger.begin_episode()
+        logger.writer.add_scalar("tick", 8, 8)
+        logger.discard_episode()
+        logger.writer.add_scalar("tick", 9, 9)
 
-
-def test_log_reward_components_respects_agent_id(temp_test_dir):
-    """Verify log_reward_components uses custom agent_id in metric paths."""
-    with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        logger.log_reward_components(
-            step=1000,
-            total=1.5,
-            extrinsic=0.8,
-            intrinsic=0.5,
-            shaping=0.2,
-            agent_id="agent_42",
-        )
-
-    # Verify all metrics have custom agent_id prefix
-    scalar_tags = {call[0][0] for call in writer.add_scalar.call_args_list}
-    assert "agent_42/Rewards/Total" in scalar_tags
-    assert "agent_42/Rewards/Extrinsic" in scalar_tags
-    assert "agent_42/Rewards/Intrinsic" in scalar_tags
-    assert "agent_42/Rewards/Shaping" in scalar_tags
+    steps_by_segment = {}
+    for path in tmp_path.glob("events.out.tfevents.*"):
+        events = (Event.FromString(record) for record in RawEventFileLoader(str(path)).Load())
+        steps_by_segment[path.suffix] = [event.step for event in events if event.summary.value]
+    assert steps_by_segment == {".seg00002": [7], ".seg00003": [9]}
 
 
-def test_log_reward_components_defaults_empty_agent_id(temp_test_dir):
-    """Verify log_reward_components defaults empty string to agent_0."""
-    with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        logger.log_reward_components(
-            step=1000,
-            total=1.5,
-            extrinsic=0.8,
-            intrinsic=0.5,
-            shaping=0.2,
-            agent_id="",
-        )
+def test_in_stream_hparams_have_no_subrun(tmp_path):
+    from tensorboard.backend.event_processing.event_file_loader import RawEventFileLoader
+    from tensorboard.compat.proto.event_pb2 import Event
 
-    # Verify empty agent_id is replaced with "agent_0"
-    scalar_tags = {call[0][0] for call in writer.add_scalar.call_args_list}
-    assert "agent_0/Rewards/Total" in scalar_tags
+    from townlet.training.tensorboard_logger import TensorBoardLogger
+
+    with TensorBoardLogger(tmp_path, segment=0) as logger:
+        logger.log_in_stream_hparams(hparams={"lr": 0.01}, metrics={"final_reward": 10.0}, step=2)
+    [path] = tmp_path.iterdir()
+    assert path.is_file()
+    events = (Event.FromString(record) for record in RawEventFileLoader(str(path)).Load())
+    assert {(value.tag, event.step) for event in events for value in event.summary.value} == {
+        ("_hparams_/experiment", 2),
+        ("_hparams_/session_start_info", 2),
+        ("_hparams_/session_end_info", 2),
+        ("final_reward", 2),
+    }

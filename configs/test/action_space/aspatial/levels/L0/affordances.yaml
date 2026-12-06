@@ -6,9 +6,6 @@ affordances:
     costs: {}
     opening_hours:
       enabled: false
-    deployment:
-      type: random
-      positions: []
     interactions:
       on_start:
       - modify: bar.energy

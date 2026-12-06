@@ -1,5 +1,10 @@
 # Townlet
 
+[![Lint](https://github.com/tachyon-beep/hamlet/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/tachyon-beep/hamlet/actions/workflows/lint.yml)
+[![Tests](https://github.com/tachyon-beep/hamlet/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/tachyon-beep/hamlet/actions/workflows/tests.yml)
+[![Config Validation](https://github.com/tachyon-beep/hamlet/actions/workflows/config-validation.yml/badge.svg?branch=main)](https://github.com/tachyon-beep/hamlet/actions/workflows/config-validation.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Deep reinforcement-learning environments written as configuration.**
 
 Townlet lets you describe an RL environment in YAML (its world variables, spatial topology,
@@ -26,21 +31,21 @@ What works today:
 - Grid (2-D square and 3-D cubic), N-dimensional grid, continuous and aspatial worlds.
 - Declarative meters, affordances, effects, items, typed variables with read/write/exposure
   policies, and reward functions.
-- Token-based observations that keep the same type schema across very different worlds, plus
-  feedforward, dueling, token-set and recurrent (LSTM) Q-networks.
-- Training with checkpointing, a WebSocket inference server and a Vue live viewer.
+- Authored episode endings: success and failure terminals with their own terminal rewards.
+- Token-based observations that keep the same type schema across very different worlds, and a
+  brain declared as encoder (`flat_mlp` or `token_set`), optional LSTM memory and a `q` or
+  `dueling_q` head, with a separate learner declaration (DQN or Double DQN, flat or sequential
+  replay).
+- Training with checkpointing and exact resume, a WebSocket inference server and a Vue live viewer.
 
 What is not finished:
 
-- Some accepted reward settings are inert, notably `composition.normalize` and
-  `composition.clip`.
 - Brain-as-code beyond network selection (cognitive topology, goals, execution graphs) is design
   only.
 - The live viewer supports fewer spatial modes than the compiler and has known gaps around
   model readiness, controls and reconnects.
-- The five shipped curriculum levels share most of their content. L0_0, L0_5 and L1 differ only
-  in training settings; only L2 (partial observability) and L3 (day/night cycle) change the
-  world.
+- A training batch is N independent single-agent worlds. Several agents sharing one world (and
+  the agent, pair and message state that needs) waits on a declarable agents-per-world count.
 - No multi-seed convergence study of the current default scenarios has been published.
 
 See [Vision](docs/vision.md#known-gaps) for the larger gaps.
@@ -51,7 +56,7 @@ Townlet needs Python 3.13 or newer and [uv](https://github.com/astral-sh/uv). Th
 needs Node.js 20.19 or newer (Vite 7).
 
 ```bash
-git clone https://github.com/foundryside-dev/hamlet
+git clone https://github.com/tachyon-beep/hamlet
 cd hamlet
 uv sync --all-extras --locked
 ```
@@ -72,19 +77,27 @@ uv run python -m townlet.universe inspect configs/default_curriculum \
     --primary-level L1_full_observability --format json
 ```
 
-Train an agent. This also starts the WebSocket backend for the viewer on port 8766, the port the
-viewer connects to:
+Train an agent. A run trains several independent worlds in one batch, and you name them in a
+world roster: one ID per world, as many as the level's `run.identity.worlds` (eight for every
+shipped level):
 
 ```bash
-uv run scripts/run_demo.py --config configs/default_curriculum \
-    --level L1_full_observability --episodes 10000 --inference-port 8766
+cat > world-roster.json <<'EOF'
+{"schema": "world-roster-v1", "world_ids": ["w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7"]}
+EOF
+uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
+    --world-roster world-roster.json --episodes 200 --inference-port 8766
 ```
 
-Training runs on CPU when no GPU is present, but 10,000 episodes then takes a long time; pass a
-smaller `--episodes` for a first look. Run outputs (checkpoints with SHA-256 sidecars, a metrics
-database, TensorBoard logs and a config snapshot) go under `runs/<output_subdir>/<timestamp>/`,
-for example `runs/L1_full_observability/2026-10-31_213045/`. Rerun with `--checkpoint-dir` to
-resume.
+This also starts the WebSocket backend for the viewer on port 8766, the port the viewer connects
+to. `L0_0_minimal` is the smallest level (a 3×3 room with one bed); `L1_full_observability` is the
+full 8×8 survival world. Training runs on CPU when no GPU is present. Without `--episodes`, a run
+uses the level's declared `run.identity.episodes`.
+
+Run outputs (checkpoints with SHA-256 sidecars, a metrics database, TensorBoard logs and a config
+snapshot) go under `runs/<output_subdir>/<timestamp>/`, for example
+`runs/L0_0_minimal/2026-12-07_213045/`. To resume, repeat the command with
+`--checkpoint-dir <run>/checkpoints --metrics-db <run>/metrics.db` and the same roster.
 
 To watch, start the viewer in a second terminal and open <http://localhost:5173>:
 
@@ -94,14 +107,16 @@ npm ci
 npm run dev
 ```
 
-To serve a saved checkpoint without training, pass the checkpoint directory, port, delay between
-steps in seconds, number of episodes, pack and level:
+To serve a saved run's checkpoints without training:
 
 ```bash
 uv run python -m townlet.demo.live_inference \
-    runs/L1_full_observability/<timestamp>/checkpoints 8766 0.2 10000 \
-    configs/default_curriculum L1_full_observability
+    --checkpoint-dir runs/L0_0_minimal/<timestamp>/checkpoints \
+    --source-db runs/L0_0_minimal/<timestamp>/metrics.db \
+    --config configs/default_curriculum --level L0_0_minimal
 ```
+
+`--port` (default 8766), `--step-delay` and `--episodes` are optional.
 
 ## Writing a universe
 
@@ -113,46 +128,68 @@ apply to the whole pack.
 ```text
 configs/default_curriculum/
   experiment.yaml       # declared levels and experiment identity
-  stratum.yaml          # spatial topology, shared by every level
+  stratum.yaml          # kind of space and movement, shared by every level
   environment.yaml      # meter types, cascade/modulation graphs, affordance vocabulary
-  actions.yaml          # movement and custom actions
-  brain.yaml            # network, optimizer, loss, Q-learning and replay
+  actions.yaml          # custom actions, writes and labels
+  brain.yaml            # network: encoder, memory and head
   variables.yaml        # typed state, access policies and item profiles
   items.yaml            # optional item catalog
   effects.yaml          # optional effect catalog
   transition_rules.yaml # optional per-tick transition rules
   levels/<level>/
-    curriculum.yaml     # vision and temporal settings
+    arena.yaml          # extent, boundaries, affordance placement and spawn (spatial levels)
+    curriculum.yaml     # episode time limit, enabled actions/affordances, vision and clock
     bars.yaml           # meters, bounds and cascades
-    affordances.yaml    # costs, interactions, opening hours and placement
+    affordances.yaml    # costs, interactions and opening hours
     drive.yaml          # reward function
-    training.yaml       # training hyperparameters and enabled actions
+    terminals.yaml      # optional success and failure conditions
+    learner.yaml        # algorithm, optimizer, loss, replay, update and behaviour
+    run.yaml            # seed, world count, episode horizon and output settings
+    evaluation.yaml     # held-out evaluation protocol
 ```
 
 A pack must declare experiment, stratum, environment, actions, brain and variables; each level
-must declare curriculum, bars, affordances, drive and training. Every behavioural parameter has to
-be stated explicitly: there are no hidden defaults, and unknown keys are rejected. The
-demonstration pack in `configs/default_curriculum` is a small survival world (eight meters,
-fourteen affordances, an 8×8 grid). It is an example of what can be built, not a limit on it.
+must declare curriculum, bars, affordances, drive, learner, run and evaluation, and a spatial level
+also needs an arena. A level may replace the pack's brain with a complete one of its own. Every
+behavioural parameter has to be stated explicitly: there are no hidden defaults, and unknown keys
+are rejected. See [declarations](docs/config-schemas/declarations.md).
+
+The demonstration pack in `configs/default_curriculum` is a small survival world with eight
+meters and fourteen affordances, in five levels: `L0_0_minimal` (3×3, one bed, only energy
+moves), `L0_5_dual_resource` (7×7, four affordances), `L1_full_observability` (8×8, everything),
+`L2_partial_observability` (the agent sees only nearby cells) and `L3_temporal_mechanics` (a
+24-tick day/night cycle). It is an example of what can be built, not a limit on it.
 
 ### Space
 
-The demonstration pack's `stratum.yaml`:
+The pack's `stratum.yaml` fixes the kind of space and how agents move:
 
 ```yaml
 stratum:
-  version: "1.0"
   substrate:
     type: grid
     grid:
       topology: square
-      width: 8
-      height: 8
-      boundary: clamp
       distance_metric: manhattan
       diagonals: true
-  vision_support: both
   temporal_support: enabled
+```
+
+Each spatial level then declares its geometry in `arena.yaml`. An excerpt from
+`L0_5_dual_resource`:
+
+```yaml
+arena:
+  blocked: []
+  axes: [{size: 7, boundary: clamp}, {size: 7, boundary: clamp}]
+  zones: {}
+  placement:
+    resample: every_episode
+    affordances:
+      EAT: {type: random, zone: null}
+      SLEEP: {type: random, zone: null}
+      # …
+  spawn: {type: random, zone: null, avoid_affordances: true}
 ```
 
 Other substrate types are `gridnd` (4 to 8 dimensions), `continuous`, `continuousnd` and
@@ -200,34 +237,63 @@ Pack-level `transition_rules` write variables or meters at a declared phase each
 ### Rewards
 
 Rewards are declared in `drive.yaml` and combined as
-`extrinsic + intrinsic × effective_intrinsic_weight + shaping`:
+`extrinsic + intrinsic × effective_intrinsic_weight + shaping`, then passed through the optional
+`composition` (tanh normalization, then clipping). This is `L1_full_observability`'s drive:
 
 ```yaml
 drive:
-  version: '1.0'
   modifiers:
     energy_crisis:
       bar: energy
       ranges:
-      - {name: range_0, min: 0.0, max: 0.2, multiplier: 0.0}
-      - {name: range_1, min: 0.2, max: 1.0, multiplier: 1.0}
+      - name: range_0
+        min: 0.0
+        max: 0.2
+        multiplier: 0.0
+      - name: range_1
+        min: 0.2
+        max: 1.0
+        multiplier: 1.0
   extrinsic:
     type: constant_base_with_shaped_bonus
     base_reward: 0.01
     bar_bonuses:
-    - {bar: energy, center: 0.0, scale: 0.5}
-    - {bar: health, center: 0.0, scale: 0.5}
+    - bar: energy
+      center: 0.0
+      scale: 0.5
+    - bar: health
+      center: 0.0
+      scale: 0.5
     variable_bonuses: []
     apply_modifiers: []
   intrinsic:
     strategy: adaptive_rnd
     base_weight: 0.1
-    apply_modifiers: [energy_crisis]
-    adaptive_config: {enabled: true, threshold: 100.0, decay_rate: 0.995, min_weight: 0.01}
+    apply_modifiers:
+    - energy_crisis
+    scope: per_world
+    initial_weight: 1.0
+    rnd_config:
+      feature_dim: 128
+      learning_rate: 0.0001
+      predictor_batch_size: 256
+    adaptive_config:
+      threshold: 100.0
+      decay_rate: 0.995
+      min_weight: 0.01
+      min_survival_fraction: 0.4
+      survival_window: 100
   shaping:
-  - {type: approach_reward, weight: 0.01, target_affordance: EAT, max_distance: 5.0}
-  - {type: completion_bonus, weight: 0.1, affordance: SLEEP}
-  composition: {normalize: false, clip: null, log_components: true, log_modifiers: true}
+  - type: approach_reward
+    weight: 0.01
+    target_affordance: EAT
+    max_distance: 5.0
+  - type: completion_bonus
+    weight: 0.1
+    affordance: SLEEP
+  composition:
+    normalize: false
+    clip: null
 ```
 
 See [Drive as Code](docs/config-schemas/drive_as_code.md) for the full vocabulary.
@@ -237,33 +303,25 @@ See [Drive as Code](docs/config-schemas/drive_as_code.md) for the full vocabular
 Every compiled universe and checkpoint carries content hashes. Before it loads weights, a
 training resume or a checkpoint server compares the checkpoint format, the selected level, the
 reward function, the effective brain, the variable layout, the observation contract and the
-content hashes of every pack and level declaration, and refuses on any mismatch. Changing
-`boundary: clamp` to `wrap`, for example, stops a run from resuming.
+content hashes of every pack and level declaration, and refuses on any mismatch. Changing an
+arena's `boundary: clamp` to `wrap`, for example, stops a run from resuming.
 
 Observations are typed tokens, and the token type schema is the transfer contract. Every
 compilable shipped level, across 2-D and 3-D grids, N-dimensional grids, continuous and aspatial
-worlds, has the same `token_type_schema_hash`, while the observation width ranges from 19 to 474.
+worlds, has the same `token_type_schema_hash`, while the observation width differs per world.
 
-Townlet is being rebuilt behind a frozen reference implementation, the *oracle*, pinned at the
-`oracle-2026-08-17` tag. A differential harness runs both side by side on the same inputs and
-compares their observation, action, reward and done streams:
-
-```bash
-uv run python -m townlet.oracle.harness --cell default_curriculum:L0_0_minimal
-```
-
-The harness fails on any difference not registered in
-[known divergences](docs/oracle/known-divergences.md). The oracle is a reference for preserved
-behaviour, not a merge gate. See [the oracle rules](docs/oracle/ORACLE.md).
+Runs are reproducible: the same seed gives bit-identical observation and reward traces, on CPU
+and CUDA (`tests/test_townlet/integration/test_determinism.py`).
 
 ## Development
 
 ```bash
 uv run ruff check .
-uv run black --check src tests
+uv run black --check src tests scripts
 uv run mypy src/townlet --show-error-codes
 uv run python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.txt \
     --ratchet .defaults-ratchet
+uv run python scripts/gen_expression_functions_doc.py --check
 uv run python scripts/validate_compiler_cli.py
 uv run pytest -n auto
 ```

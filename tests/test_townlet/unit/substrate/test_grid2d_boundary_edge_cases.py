@@ -14,6 +14,7 @@ Coverage targets:
 - src/townlet/substrate/grid2d.py:108-132 (bounce and sticky boundary detailed behavior)
 """
 
+import pytest
 import torch
 
 from townlet.substrate.grid2d import Grid2DSubstrate
@@ -31,8 +32,11 @@ class TestGrid2DBoundaryEdgeCases:
         substrate = Grid2DSubstrate(
             width=8,
             height=8,
-            boundary="bounce",
+            boundaries=("bounce",) * 2,
             distance_metric="manhattan",
+            topology="square",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         # Agent at center, move far right (beyond boundary)
@@ -54,8 +58,11 @@ class TestGrid2DBoundaryEdgeCases:
         substrate = Grid2DSubstrate(
             width=8,
             height=8,
-            boundary="bounce",
+            boundaries=("bounce",) * 2,
             distance_metric="manhattan",
+            topology="square",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         # Agent at center, move far down (beyond boundary)
@@ -77,8 +84,11 @@ class TestGrid2DBoundaryEdgeCases:
         substrate = Grid2DSubstrate(
             width=8,
             height=8,
-            boundary="bounce",
+            boundaries=("bounce",) * 2,
             distance_metric="manhattan",
+            topology="square",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         # Agent near edge, move left past boundary
@@ -100,8 +110,11 @@ class TestGrid2DBoundaryEdgeCases:
         substrate = Grid2DSubstrate(
             width=8,
             height=8,
-            boundary="sticky",
+            boundaries=("sticky",) * 2,
             distance_metric="manhattan",
+            topology="square",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         # Agent at top-left corner
@@ -124,8 +137,11 @@ class TestGrid2DBoundaryEdgeCases:
         substrate = Grid2DSubstrate(
             width=8,
             height=8,
-            boundary="sticky",
+            boundaries=("sticky",) * 2,
             distance_metric="manhattan",
+            topology="square",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         # Agent at left edge, mid-height
@@ -154,9 +170,11 @@ class TestGrid2DDistanceMetricEdgeCases:
         substrate = Grid2DSubstrate(
             width=8,
             height=8,
-            boundary="clamp",
+            boundaries=("clamp",) * 2,
             distance_metric="manhattan",
             enable_diagonals=False,
+            topology="square",
+            blocked=(),
         )
 
         # Multiple agent positions
@@ -179,8 +197,11 @@ class TestGrid2DDistanceMetricEdgeCases:
         substrate = Grid2DSubstrate(
             width=8,
             height=8,
-            boundary="clamp",
+            boundaries=("clamp",) * 2,
             distance_metric="chebyshev",
+            topology="square",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         pos1 = torch.tensor([[0, 0]], dtype=torch.long)
@@ -192,52 +213,21 @@ class TestGrid2DDistanceMetricEdgeCases:
         assert distance.item() == 7, "Chebyshev should return max component"
 
 
-class TestGrid2DGetValidNeighbors:
-    """Test get_valid_neighbors edge cases.
-
-    Coverage target: lines 445-467 (get_valid_neighbors)
-    """
-
-    def test_get_valid_neighbors_wrap_boundary_returns_all(self):
-        """Wrap boundary should return all 4 neighbors without filtering.
-
-        Coverage target: lines 463-465 (clamp boundary filtering vs others)
-        """
-        substrate = Grid2DSubstrate(
-            width=5,
-            height=5,
-            boundary="wrap",
-            distance_metric="manhattan",
-        )
-
-        # Corner position
-        position = torch.tensor([0, 0], dtype=torch.long)
-        neighbors = substrate.get_valid_neighbors(position)
-
-        # Wrap mode returns all 4 neighbors (even if they appear out of bounds)
-        assert len(neighbors) == 4, "Wrap mode should return all 4 neighbors"
-
-    def test_get_valid_neighbors_clamp_boundary_filters(self):
-        """Clamp boundary should filter out-of-bounds neighbors.
-
-        Coverage target: lines 464-465 (bounds filtering for clamp)
-        """
-        substrate = Grid2DSubstrate(
-            width=5,
-            height=5,
-            boundary="clamp",
-            distance_metric="manhattan",
-        )
-
-        # Corner position
-        position = torch.tensor([0, 0], dtype=torch.long)
-        neighbors = substrate.get_valid_neighbors(position)
-
-        # Clamp mode filters out negative positions
-        # Only RIGHT and DOWN are valid from [0,0]
-        assert len(neighbors) == 2, "Clamp mode should filter out-of-bounds neighbors"
-
-        # Check that returned neighbors are in bounds
-        for neighbor in neighbors:
-            assert 0 <= neighbor[0] < 5, "Neighbor x should be in bounds"
-            assert 0 <= neighbor[1] < 5, "Neighbor y should be in bounds"
+@pytest.mark.parametrize("boundary", ["wrap", "bounce"])
+def test_mixed_sticky_does_not_cancel_a_legal_singleton_axis_move(boundary):
+    grid = Grid2DSubstrate(
+        width=1,
+        height=4,
+        boundaries=(boundary, "sticky"),
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=False,
+        blocked=(),
+    )
+    origin = torch.tensor([[0, 0]])
+    movements = torch.tensor([[1, 0], [0, -1], [0, 1]])
+    mask = torch.ones(1, 3, dtype=torch.bool)
+    grid.mask_blocked_moves(mask, origin, movements)
+    assert mask.tolist() == [[True, False, True]]
+    assert grid.apply_movement(origin, movements[:1]).equal(origin)
+    assert grid.movement_is_possible((1.0, 0.0))

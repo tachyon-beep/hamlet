@@ -123,7 +123,7 @@ def test_lockstep_diagnostics_name_both_relocated_declarations(tmp_path: Path, m
         ("MAX_CASCADES", "environment", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_VARIABLES", "variables", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_ACTIONS", "actions", ErrorCode.CONFIG_LIMIT_EXCEEDED),
-        ("MAX_GRID_CELLS", "stratum", ErrorCode.GRID_SIZE_LIMIT_EXCEEDED),
+        ("MAX_GRID_CELLS", f"levels/{LEVEL}/arena", ErrorCode.GRID_SIZE_LIMIT_EXCEEDED),
         ("MAX_ITEM_TYPES", "items", ErrorCode.ITEM_TYPES_LIMIT_EXCEEDED),
         ("MAX_SPAWN_RULES_PER_ITEM", f"levels/{LEVEL}/items_appearance", ErrorCode.SPAWN_RULE_LIMIT_EXCEEDED),
     ],
@@ -144,11 +144,20 @@ def test_limit_diagnostics_use_relocated_family_origin(tmp_path: Path, monkeypat
                 "interactions": {"on_pickup": [], "on_use": [], "on_drop": [], "local_commands": [], "inventory_commands": []},
             }
         )
-        raw = replace(raw, items=ItemsCatalogConfig(version="1.0", item_types=[item_type], max_items_per_agent=1, max_items_in_world=1))
+        raw = replace(
+            raw,
+            family_values={
+                **raw.family_values,
+                "items": ItemsCatalogConfig(version="1.0", item_types=[item_type], max_items_per_agent=1, max_items_in_world=1),
+            },
+        )
     if limit_name == "MAX_SPAWN_RULES_PER_ITEM":
         raw.levels[LEVEL] = replace(
             raw.levels[LEVEL],
-            items_appearance=ItemsAppearanceConfig(version="1.0", items=[ItemAppearanceRuleConfig(item_type="tool", spawn_count=1)]),
+            family_values={
+                **raw.levels[LEVEL].family_values,
+                "items_appearance": ItemsAppearanceConfig(version="1.0", items=[ItemAppearanceRuleConfig(item_type="tool", spawn_count=1)]),
+            },
         )
     monkeypatch.setattr(limits, limit_name, 0)
     origin = tmp_path / "transport" / "declarations.yml"
@@ -181,7 +190,12 @@ def test_item_appearance_reference_uses_relocated_family_origin(tmp_path: Path) 
     raw = load_v21_configs(PACK)
     raw.levels[LEVEL] = replace(
         raw.levels[LEVEL],
-        items_appearance=ItemsAppearanceConfig(version="1.0", items=[ItemAppearanceRuleConfig(item_type="missing_tool", spawn_count=1)]),
+        family_values={
+            **raw.levels[LEVEL].family_values,
+            "items_appearance": ItemsAppearanceConfig(
+                version="1.0", items=[ItemAppearanceRuleConfig(item_type="missing_tool", spawn_count=1)]
+            ),
+        },
     )
     origin = tmp_path / "levels" / LEVEL / "objects" / "spawns.yml"
     source_map = SourceMap()
@@ -219,11 +233,14 @@ def test_profile_registration_error_uses_qualified_profile_origin(tmp_path: Path
     ]
     raw = replace(
         raw,
-        variables=VariablesConfig(
-            version="1.0",
-            item_profiles=["tool", "food"],
-            declarations=declarations,
-        ),
+        family_values={
+            **raw.family_values,
+            "variables": VariablesConfig(
+                version="1.0",
+                item_profiles=["tool", "food"],
+                declarations=declarations,
+            ),
+        },
     )
     source_map = SourceMap()
     origins = []

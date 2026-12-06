@@ -17,7 +17,7 @@ disagree, README wins; where either disagrees with `src/townlet/`, the source wi
 
 | subsystem | question | authored in | doc |
 | --- | --- | --- | --- |
-| **Strata** | *Where can things be?* — space itself | `stratum.yaml` | this document |
+| **Strata** | *Where can things be?* — space itself | `stratum.yaml` + level `arena.yaml` | this document |
 | **UAC** — Universe as Code | *What exists, and how does it change?* | the rest of the pack | `UAC.md` |
 | **BAC** — Brain as Code | *How do agents think?* | `brain.yaml` | `BAC.md` |
 
@@ -28,61 +28,56 @@ compiler and the observation compiler both ask the substrate directly, before an
 resolved.
 
 Strata is also the subsystem that most cleanly demonstrates the product thesis. Changing a
-universe from an 8×8 grid to a 7-dimensional hypercube, or to no space at all, is a `stratum.yaml`
-edit. No environment subclass, no observation plumbing, no action enumeration.
+universe from an 8×8 grid to a 7-dimensional hypercube changes the pack's
+`stratum` and its levels' arenas. Resizing a level of the same topology changes
+only its arena.
 
+## 2. Pack stratum and level arena
+
+`stratum` is a required pack declaration. Its `substrate` block fixes the family,
+rank, metric and movement scheme. It also carries `temporal_support`, which
+gates multi-tick mechanics. `arena` is required at each spatial level and
+refused on aspatial packs. The two declare different facts, with no override.
+The compiler locates a missing or invalid arena at its level and a misplaced
+declaration at its source.
+
+A square grid, for example, declares the kind in `stratum.yaml` and orders its
+axes as X then Y in `levels/<level>/arena.yaml`:
+
+```yaml
+stratum:
+  substrate:
+    type: grid
+    grid:
+      topology: square
+      distance_metric: manhattan
+      diagonals: true
+  temporal_support: disabled
 ---
+arena:
+  axes: [{size: 8, boundary: wrap}, {size: 6, boundary: clamp}]
+  placement:
+    resample: every_episode
+    affordances: {}
+  spawn: {type: random, avoid_affordances: false}
+```
 
-## 2. What `stratum.yaml` declares
+Grid arenas declare one positive cell count and boundary mode per axis.
+Continuous arenas use `bounds` (a list of `[low, high]` pairs in coordinate
+order) and a single `boundary` mode. Both declare [placement and spawn](../config-schemas/declarations.md#level-arenas).
+The example deploys no affordances. Shipped examples are under
+`configs/default_curriculum/`, `configs/test/gridnd_4d_pack/`, and
+`configs/test/action_space/`.
 
-The DTO is `StratumConfig` → `StratumConfigRoot` in `src/townlet/config/stratum_config.py`
-(**not** `townlet.substrate.config` — that module does not exist, and several archived documents
-cite it). Every field is required; `ConfigDict(extra="forbid")` throughout, per the No-Defaults
-Principle.
-
-`StratumConfigRoot` carries four declarations:
-
-- `version` — config schema version.
-- `substrate` — the `SubstrateConfig` block (§3–§4).
-- `vision_support` — `global | partial | both | none`. What vision modes this space *can*
-  serve. Cross-validated against each level's `curriculum.active_vision`
-  (`universe/validation/semantics.py:118-139`, error code `VISION_INCOMPATIBLE`).
-- `temporal_support` — `enabled | disabled`. Gates multi-tick affordances
-  (`MULTI_TICK_REQUIRES_TEMPORAL`).
-
-**Examples: read the shipped packs, not a template.** There is no `configs/templates/`
-directory — that path is dead.
-
-| pack | shows |
-| --- | --- |
-| `configs/default_curriculum/stratum.yaml` | the reference grid: `square`, 8×8, `clamp`, `manhattan`, `relative`, `diagonals: true`, `vision_support: both` |
-| `configs/test/action_space/grid2d/stratum.yaml` | grid action-space contribution in isolation |
-| `configs/test/action_space/aspatial/stratum.yaml` | the no-space case |
-| `configs/test/action_space/continuous1d/stratum.yaml` | continuous with `action_discretization` |
-| `configs/test/gridnd_4d_pack/stratum.yaml` | an N-dimensional grid |
-
-⚠ Do not lift the YAML blocks in `archive/substrate-system.md`. Its *concepts* are accurate, but
-it predates the `substrate.yaml` → `stratum.yaml` rename and omits the now-required `diagonals`
-field; its examples would not validate today.
-
-### 2.1 Scope: one space per pack
-
-The substrate is the pack-scope `stratum:` declaration. `stratum.yaml` at the pack root is the
-convention, but discovery identifies it by content (`universe/declarations.py`;
-`docs/config-schemas/declarations.md`). `stratum` is a pack-only family (`PACK_FAMILIES`), so a
-`stratum:` declaration found under `levels/<level>/` is refused loudly with `DECLARATION_SCOPE`.
-Every level of a pack therefore shares one space: `configs/default_curriculum` is 8×8 for all
-five of its levels. (Corrected 2026-10-31. Before declaration-store Cut A, a level copy of
-`stratum.yaml` was silently never read, while `vfs_profiles.yaml` and `effects.yaml` were refused
-by a filename list in preflight. Both mechanisms, and `vfs_profiles.yaml` itself, are gone.)
-
----
+`stratum_hash` gates pack identity and `arena_hash` gates the selected level's
+resume identity. Arena size does not change the token layout or position rank,
+although it changes the scale of normalized positions.
 
 ## 3. Substrate families
 
 `SubstrateConfig.type` is a closed literal — `grid` | `gridnd` | `continuous` | `continuousnd` |
 `aspatial` — with exactly one matching sub-block required and more than one refused
-(`stratum_config.py:179-203`).
+(`config/stratum_config.py`).
 
 | type | sub-block | implementation | position |
 | --- | --- | --- | --- |
@@ -92,37 +87,29 @@ by a filename list in preflight. Both mechanisms, and `vfs_profiles.yaml` itself
 | `continuousnd` | `ContinuousConfig` | `ContinuousNDSubstrate` | float, `torch.float32` |
 | `aspatial` | `AspatialConfig` (empty marker) | `AspatialSubstrate` | none, `position_dim == 0` |
 
-**Rank and bound rules** (`stratum_config.py`; each refused at the declaration, not in the
-substrate constructor — the constants are `MAX_POSITION_RANK = 8`, `GRIDND_MIN_RANK = 4`,
+**Rank and bound rules** (refusals are located at the kind or arena declaration; the constants are `MAX_POSITION_RANK = 8`, `GRIDND_MIN_RANK = 4`,
 `CONTINUOUS_MAX_RANK = 3`, `CONTINUOUSND_MIN_RANK = 4`, `FLOAT32_MAX`):
 
 - `MAX_POSITION_RANK` (8) is the widest position a token carries, and the transfer contract
   `token_type_schema_hash` covers that width; no substrate's rank may exceed it.
-- `gridnd.dimension_sizes` declares 4 to 8 dimensions; a 2-D or 3-D grid is `type: grid`.
+- `gridnd.rank` declares 4 to 8 dimensions; a 2-D or 3-D grid is `type: grid`.
 - `continuous.dimensions` is 1 to 3 under `type: continuous` and 4 to 8 under
   `type: continuousnd` (`substrate/factory.py` dispatches on it); each type refuses the other's
   range and names the type to use.
-- Every `continuous.bounds` pair is `[low, high]` with `low < high`, finite, and both the bound
+- Every `arena.bounds` pair is `[low, high]` with `low < high`, finite, and both the bound
   and the span `high - low` at most `FLOAT32_MAX`: positions are `float32`, and the span is the
-  normalization denominator.
+  normalization denominator. The endpoints must remain distinct and the span positive in float32.
 - `continuous.interaction_radius` is finite, `> 0`, and at most the span of every axis: a radius
-  wider than the space cannot gate an interaction. `continuous.movement_delta` is finite and `> 0`.
+  wider than the space cannot gate an interaction. Both the radius and `continuous.movement_delta` must stay positive and finite in float32.
 
-**There is no `grid3d` type.** The literal was deleted because it never had a
-`SubstrateFactory` branch — it could only compile toward a guaranteed factory crash. The working
-3-D path is `type: grid` with `topology: cubic`, which additionally requires `depth`
-(and `topology: square` must *omit* it). The comment recording this sits at
-`stratum_config.py:166-170`.
+**There is no `grid3d` type.** Use `type: grid` with `topology: cubic` and
+three arena axes. Square grids require exactly two axes.
 
-Dispatch is `SubstrateFactory.build` (`src/townlet/substrate/factory.py`) — a single flat
-`if/elif` from config to concrete class. Substrates are device-agnostic: the `device` argument is
-reserved, and tensors are created on the device passed to each method call.
-
-All implementations satisfy `SpatialSubstrate` (`src/townlet/substrate/base.py`), whose abstract
-surface is the whole of what the rest of the engine may know about space: `position_dim`,
-`position_dtype`, `get_default_actions`, `initialize_positions`, `apply_movement`,
-`compute_distance`, `encode_observation`, `get_valid_neighbors`, `is_on_position`,
-`get_all_positions`, `get_capacity`, and the five-member observation-shape contract of §6.
+`SubstrateFactory.build` builds one device-independent instance per level
+from the stratum and arena. Compilation and runtime share that level's instance.
+Loading an artifact reconstitutes the instance from the stored declarations.
+`SpatialSubstrate` exposes position shape and dtype, movement and masks,
+distance and co-location, sampling and capacity, visibility and normalization.
 
 ---
 
@@ -144,10 +131,48 @@ from runtime metadata rather than set to a placeholder.
 hard walls, toroidal wrap, elastic bounce, sticky edges. Handling is per-substrate inside
 `apply_movement`.
 
+Grids can combine boundary modes on different axes. On a clamp wall, the action mask blocks any move with a component pointing outward on
+that axis, including diagonals. Tangential and inward moves remain eligible. From inside the
+world, a move may overshoot the wall and the substrate clips its endpoint to the bound.
+This rule uses each axis's own bounds on discrete and continuous substrates of every rank.
+
+Wrap movement uses a separate period on each axis: the cell count on a grid, or the
+declared interval length in continuous space. An enabled move can cross either seam any number
+of times. A whole number of laps returns the agent to its starting location and stays legal.
+The two continuous endpoints represent the same location; movement stores the lower endpoint
+at the seam.
+
+A bounce reflects each axis independently and spends the full movement distance, including
+repeated wall crossings in the same step. Grid walls are the first and last cells. Continuous
+walls are the endpoints of the declared interval. An enabled move stays eligible at either wall,
+including on a one-cell grid axis or when a whole round trip returns to the starting position.
+
+On a sticky boundary, each axis keeps its previous coordinate if the proposed step would
+cross that axis's bound. An axis that lands exactly on its bound can advance. The policy
+can select a move whenever at least one coordinate changes. For example, a diagonal can
+slide along a wall, while a step from 9.75 toward 10.25 on a sticky interval ending at 10
+stays at 9.75 and is masked. The next inward step is eligible. This applies to all spatial
+families and uses the authored step size and action magnitude.
+
 **Distance metrics** (`Literal["manhattan", "euclidean", "chebyshev"]`): L1, L2, L∞. For grid
 substrates `manhattan` is the metric that matches 4-/6-/2N-connected movement. All three are
 legal on continuous substrates too, and the field is required there as everywhere — the literal
 merely happens to list `euclidean` first (`stratum_config.py:130`). There is no default.
+
+Grid approach rewards use the same distance as grid visibility. On a wrapped five-cell axis,
+a target at cell 0 rewards cells 1 and 4 equally. Each axis uses its own cell count.
+
+Continuous interaction reach uses the same world-space distance as visibility. Under `wrap`,
+take the shortest displacement on each axis before applying the declared metric. An affordance
+or ground item is within reach when that distance is at most `interaction_radius`, including
+exactly at the radius. Vision has its own cutoff. For example, on a wrapped interval from 0
+to 10, positions 9.75 and 0.25 are 0.5 units apart; a radius of 0.5 reaches across the seam.
+
+On cubic grids and 3-D continuous substrates, `UP_Z` decreases Z and `DOWN_Z` increases Z.
+In that order the gaming preset displays FORWARD/BACKWARD, cardinal displays ASCEND/DESCEND,
+6dof displays SURGE_FORWARD/SURGE_BACKWARD, and math displays Z_NEG/Z_POS. Presets label
+substrate movement. An authored label can override any compiled action by ID. Each override
+must resolve in every level that uses the pack.
 
 Extending the topology vocabulary is a four-step change (config literal → factory branch →
 substrate class → frontend renderer); `archive/substrate-system.md` §Future Extensions sketches
@@ -173,36 +198,28 @@ in `src/townlet/substrate/base.py`): every substrate emits its movement actions 
 3. item actions (`GET`, `USE_SLOT_n`, `DROP_SLOT_n`, then each item's verbs), when the pack
    declares an item arena.
 
-`INTERACT` is therefore the last *substrate* action, not `actions[-2]` of the composed space, and
-`WAIT` has no fixed position: `grid`, `continuous` and `aspatial` substrates do not emit it (a pack
-declares it as a custom action — `default_curriculum` does, and it compiles to the first custom
-slot after `INTERACT`), while `gridnd` and `continuousnd` emit it as a substrate action after
-`INTERACT`. Measured 2026-11-01 on the compiled artifact: `default_curriculum/L1` is eight
-movement actions, `INTERACT`, then custom `WAIT`, `REST`, `MEDITATE`, then `GET`/`USE_SLOT_0`/
-`DROP_SLOT_0`; `gridnd_4d_pack` is eight movement actions, `INTERACT`, substrate `WAIT`, then the
-item actions. (Corrected 2026-11-01: this section, `base.py`'s docstring and
-`enabled_actions.md` used to claim `INTERACT` at `[-2]` and `WAIT` at `[-1]`.) Aspatial is the
-special case: no movement actions at all, `[INTERACT]` only (`aspatial.py`).
+`INTERACT` is the last substrate action. `WAIT` is always a custom action
+when the pack declares it. Aspatial has no movement actions.
 
 **The movement set is a function of substrate type *plus declared parameters*.** `GridConfig`
 requires `diagonals: bool`, threaded through the factory to `Grid2DSubstrate(enable_diagonals=)`
 / `Grid3DSubstrate(...)`, and `get_default_actions` emits `UP_LEFT` / `UP_RIGHT` / `DOWN_LEFT` /
 `DOWN_RIGHT` only when it is true (`grid2d.py:160`, the diagonal block gated at `grid2d.py:224`).
-Continuous substrates synthesize their movement set from `action_discretization`
-(`num_directions` 8–32 × `num_magnitudes` 3–7, both required). GridND emits `DIM0_NEG`/`DIM0_POS`
+Continuous2D synthesizes its movement set from `action_discretization`
+(`num_directions` 8–32 × `num_magnitudes` 3–7, both required). Other continuous ranks use paired axis moves and omit this block. The runtime applies
+`movement_delta` once to the direction at the selected magnitude. GridND emits `DIM0_NEG`/`DIM0_POS`
 … per dimension.
 
 ⚠ **No action-count literals in this document**, for the same reason as dimension literals.
 Any per-substrate count table (an old CLAUDE.md carried "Grid2D 8, Grid3D 10, GridND(7D) 16,
 Aspatial 4") **disagrees with the source**: a grid's movement set is conditional on
-`diagonals`, `WAIT` is a custom action on most substrates, and item actions join the space only
+`diagonals`, `WAIT` is a custom action when authored, and item actions join the space only
 when the pack declares an item arena. Ask the compiled artifact. Schema:
 `docs/config-schemas/enabled_actions.md`.
 
-Compile-time alignment between the two halves is checked by `SubstrateActionValidator`
-(`src/townlet/environment/substrate_action_validator.py`), surfaced as
-`SUBSTRATE_ACTION_INCOMPATIBLE` / `SUBSTRATE_ACTION_WARNING_AS_ERROR`. It validates aspatial and
-square/cubic grids; continuous and gridnd currently impose no discrete action requirements.
+The compiler refuses a grid level with restrictive boundaries if no enabled
+action is legal anywhere in its arena. Having a smaller arena can restrict where
+an action is legal without changing its ID.
 
 ---
 
@@ -241,8 +258,8 @@ Flat `feedforward` and `dueling` readers remain positional and therefore use `la
 
 ## 7. POMDP support
 
-`stratum.vision_support` must admit the level's `active_vision`; incompatible declarations fail
-with `VISION_INCOMPATIBLE`. Once admitted, the token visibility contract covers every substrate:
+The level chooses `active_vision`. Every substrate implements both visibility modes.
+For aspatial there are no spatial positions to filter.
 
 | substrate | `visible()` radius | `egocentric_delta()` |
 | --- | --- | --- |
@@ -250,6 +267,7 @@ with `VISION_INCOMPATIBLE`. Once admitted, the token visibility contract covers 
 | Continuous, ContinuousND | `vision_range * longest_extent / 2` world units | divide by axis extent |
 | Aspatial | all entities visible | width-zero deltas |
 
+The self token uses the normalized, shortest signed displacement from the previous position for velocity.
 The declared distance metric combines per-axis deltas. `wrap` uses the toroidal shortest path;
 clamp, bounce and sticky use ordinary in-bounds deltas. `vision_range: null` at the runtime seam
 means global visibility. A partial level passes its required normalized `vision_range` instead.
@@ -274,37 +292,23 @@ space all-continuous, aspatial zero dimensions). That is consistent with the
 declare-don't-hardcode ethos and the spirit of PDR-0117: the *shape* of space becomes a
 declaration, not a menu entry.
 
-The multi-floor mechanic needs **no new topology concept** — it composes from existing
-declarative primitives. The developer masks the regular move-up / move-down substrate actions on
-the discrete floor dimension, and an **elevator affordance** writes the floor coordinate — one
-interaction per destination floor, like elevator buttons (`teleport_to` already exists in the
-action schema). Hybrid substrates would compose with action masking and position-writing
-affordances rather than requiring a graph-topology concept.
+An elevator would also require support for authored position writes, which
+the current action and effect schemas do not provide.
 
-Open design questions, noted rather than resolved: per-dimension boundary modes (e.g. `wrap` on
-an angular dimension beside `clamp` on a linear one); how a distance metric composes across
-mixed dimension kinds; action-space composition (discrete ±1 movement actions for discrete
-dimensions alongside discretized continuous displacement for continuous ones, under §5's
-ordering contract); and POMDP distance/visibility semantics across mixed dimensions.
+Open questions for hybrid spaces include metric composition, the movement
+vocabulary, and partial-visibility semantics across mixed axis kinds.
 
 ---
 
 ## 9. Where to read next
 
-- `docs/config-schemas/` — authoring schemas; **schemas lived there, not here** —
-  but that location was archived 2026-08-24 (commit `c4e8bd58`) and nothing has replaced it, so
-  cite it knowing it is no longer maintained. Action surface:
-  `docs/config-schemas/enabled_actions.md`.
+- `docs/config-schemas/declarations.md` — declaration scopes and arena authoring.
+- `docs/config-schemas/enabled_actions.md` — the compiled action surface.
 - `HLD.md` — the trio, the compiler-and-provenance contract, honest status.
 - `UAC.md` — everything Strata is *not*: variables, items, effects, affordances, rewards.
-- `COMPILER.md` — the seven-stage pipeline and the error codes cited above.
-- `archive/substrate-system.md` — history: the WebSocket substrate-metadata contract consumed by
-  the frontend, and the topology-extension sketch. Its §WebSocket Metadata Contract JSON blocks
-  were re-checked against the current builder on 2026-08-24 and **match field-for-field**:
-  `live_inference._build_substrate_metadata` (`src/townlet/demo/live_inference.py:191-250`)
-  emits `type` (class name lowercased, minus "Substrate") + `position_dim` always; grids add
-  `topology`, `width`/`height` (+`depth` for Grid3D; `dimension_sizes` for GridND), `boundary`,
-  `distance_metric`; continuous substrates add `bounds`, `boundary`, `movement_delta`,
-  `interaction_radius`, `distance_metric` and no `topology`; aspatial adds nothing. Everything
-  *else* in the archived doc: cite for history, never as evidence of what is implemented.
-- `scripts/validate_substrate_runtime.py` — smoke-tests packs end to end.
+- `COMPILER.md` — the compiler pipeline.
+- `SpatialSubstrate.describe()` — the geometry contract shared by the viewer
+  and recordings. Grid descriptions carry `boundaries` in coordinate order
+  and `blocked` cells. Continuous descriptions retain a single `boundary`
+  mode. See the [viewer protocol](../manual/REPLAY_USAGE.md#state-updates).
+- `archive/substrate-system.md` — the historical substrate-system design.

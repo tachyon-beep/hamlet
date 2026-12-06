@@ -1,7 +1,7 @@
 """Training-dynamical diagnostics riding the token net (token-obs spec §3b / §6).
 
 The structural suite passes green while training quietly degrades without these —
-they are RECORDED METRICS, computed against a live `TokenSetQNetwork` and the
+they are RECORDED METRICS, computed against a live `QNetwork` and the
 compiled `TokenSpec`, for the training loop to log every diagnostic interval
 (the Task-10 cut wires `token_diagnostic_metrics` beside the existing TensorBoard
 metrics; nothing here runs in the live step path this task).
@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING
 import torch
 import torch.nn as nn
 
-from townlet.agent.networks import TokenSetQNetwork
+from townlet.agent.networks import QNetwork
 
 if TYPE_CHECKING:
     from townlet.universe.dto.token_spec import TokenSpec
@@ -45,7 +45,7 @@ __all__ = [
 ]
 
 
-def per_type_encoder_grad_norms(network: TokenSetQNetwork) -> dict[str, float]:
+def per_type_encoder_grad_norms(network: QNetwork) -> dict[str, float]:
     """L2 gradient norm per token type (projection weight + bias + type embedding).
 
     Call AFTER ``backward()``: a type whose norm sits at exactly 0.0 across steps is
@@ -53,10 +53,10 @@ def per_type_encoder_grad_norms(network: TokenSetQNetwork) -> dict[str, float]:
     """
     norms: dict[str, float] = {}
     for type_name in network.token_type_names:
-        encoder = network.encoder.encoders[type_name]
+        encoder = network.token_set_encoder.encoders[type_name]
         assert isinstance(encoder, nn.Linear)
         total = 0.0
-        for parameter in (encoder.weight, encoder.bias, network.encoder.type_embeddings[type_name]):
+        for parameter in (encoder.weight, encoder.bias, network.token_set_encoder.type_embeddings[type_name]):
             if parameter.grad is not None:
                 total += float(parameter.grad.detach().pow(2).sum())
         norms[type_name] = math.sqrt(total)
@@ -94,7 +94,7 @@ def condition_on_presence_flips(values: torch.Tensor, flips: torch.Tensor) -> di
 
 
 def cold_token_injection(
-    network: TokenSetQNetwork,
+    network: QNetwork,
     token_spec: TokenSpec,
     obs: torch.Tensor,
     *,
@@ -130,13 +130,13 @@ def cold_token_injection(
     raise ValueError(f"slot {type_name}[{slot_index}] is not in the TokenSpec layout")
 
 
-def pooled_embedding_norm(network: TokenSetQNetwork, obs: torch.Tensor) -> float:
+def pooled_embedding_norm(network: QNetwork, obs: torch.Tensor) -> float:
     """Mean L2 norm of the pooled set embedding over the batch."""
     with torch.no_grad():
         return float(network.pooled_embedding(obs).norm(dim=-1).mean())
 
 
-def online_target_cosine(online: TokenSetQNetwork, target: TokenSetQNetwork, obs: torch.Tensor) -> float:
+def online_target_cosine(online: QNetwork, target: QNetwork, obs: torch.Tensor) -> float:
     """Mean cosine similarity between online and target pooled embeddings.
 
     Drift toward 0 (or negative) between target syncs is representation churn the
@@ -150,8 +150,8 @@ def online_target_cosine(online: TokenSetQNetwork, target: TokenSetQNetwork, obs
 
 def token_diagnostic_metrics(
     *,
-    online: TokenSetQNetwork,
-    target: TokenSetQNetwork,
+    online: QNetwork,
+    target: QNetwork,
     token_spec: TokenSpec,
     obs: torch.Tensor,
     next_obs: torch.Tensor,

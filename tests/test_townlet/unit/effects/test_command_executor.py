@@ -26,7 +26,7 @@ def test_executor_modify_bar():
         bars=bar_storage,
         vfs_registry=None,
         self_index=None,
-        target_index=None,
+        target_index=0,
         effect_manager=DummyEffectManager(),
         item_manager=DummyItemManager(),
     )
@@ -36,13 +36,13 @@ def test_executor_modify_bar():
 
     schema = {"bar.energy": "float"}
     compiler = command_compiler(schema)
-    compiler.compile_command(command)
+    command = compiler.compile_command(command)
 
     executor = CommandExecutor()
     executor.execute(command, context)
 
     # Energy should be increased by 0.1
-    assert torch.allclose(bar_storage["energy"], torch.tensor([1.1, 0.6, 0.9]))
+    assert torch.allclose(bar_storage["energy"], torch.tensor([1.1, 0.5, 0.8]))
 
 
 def test_executor_modify_with_target():
@@ -63,7 +63,7 @@ def test_executor_modify_with_target():
 
     schema = {"bar.energy": "float"}
     compiler = command_compiler(schema)
-    compiler.compile_command(command)
+    command = compiler.compile_command(command)
 
     executor = CommandExecutor()
     executor.execute(command, context)
@@ -80,7 +80,7 @@ def test_executor_modify_constant():
         bars=bar_storage,
         vfs_registry=None,
         self_index=None,
-        target_index=None,
+        target_index=0,
         effect_manager=DummyEffectManager(),
         item_manager=DummyItemManager(),
     )
@@ -90,13 +90,13 @@ def test_executor_modify_constant():
 
     schema = {"bar.energy": "float"}
     compiler = command_compiler(schema)
-    compiler.compile_command(command)
+    command = compiler.compile_command(command)
 
     executor = CommandExecutor()
     executor.execute(command, context)
 
-    # All energy set to 0.5
-    assert torch.equal(bar_storage["energy"], torch.tensor([0.5, 0.5, 0.5]))
+    # The bound world alone takes the constant.
+    assert torch.equal(bar_storage["energy"], torch.tensor([0.5, 0.5, 0.8]))
 
 
 def test_executor_if_then():
@@ -139,7 +139,7 @@ def test_executor_if_then():
     # Compile the command and nested commands
     schema = {"bar.energy": "float", "is_crisis": "bool"}
     compiler = command_compiler(schema)
-    compiler.compile_command(command)
+    command = compiler.compile_command(command)
     assert command.then_commands[0].path == "is_crisis"
 
     executor = CommandExecutor()
@@ -189,7 +189,7 @@ def test_executor_if_else():
     # Compile the command and nested commands
     schema = {"bar.energy": "float", "status": "float"}
     compiler = command_compiler(schema)
-    compiler.compile_command(command)
+    command = compiler.compile_command(command)
 
     executor = CommandExecutor()
     executor.execute(command, context)

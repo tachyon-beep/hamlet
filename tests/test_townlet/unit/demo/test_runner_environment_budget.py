@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner, decide_live_agent_budget
 
 
@@ -32,6 +33,7 @@ def test_runner_stops_before_partial_vector_step(tmp_path: Path) -> None:
     """An eight-agent environment must not take a partial step for budget one."""
     runner = DemoRunner(
         config_dir=Path("configs/test/model_config"),
+        world_roster=WorldRosterDeclaration(tuple(f"world-{i}" for i in range(8))),
         db_path=tmp_path / "demo.db",
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=1,
@@ -56,6 +58,7 @@ def test_budget_counter_round_trips_and_prevents_resume_overshoot(tmp_path: Path
     checkpoint_dir = tmp_path / "checkpoints"
     first = DemoRunner(
         config_dir=Path("configs/test/model_config"),
+        world_roster=WorldRosterDeclaration(tuple(f"world-{i}" for i in range(8))),
         db_path=tmp_path / "first.db",
         checkpoint_dir=checkpoint_dir,
         max_episodes=1,
@@ -73,16 +76,20 @@ def test_budget_counter_round_trips_and_prevents_resume_overshoot(tmp_path: Path
 
     resumed = DemoRunner(
         config_dir=Path("configs/test/model_config"),
-        db_path=tmp_path / "resumed.db",
+        world_roster=WorldRosterDeclaration(tuple(f"world-{i}" for i in range(8))),
+        db_path=first.db_path,
         checkpoint_dir=checkpoint_dir,
         max_episodes=2,
         level_name="L0_test",
         max_environment_steps=8,
     )
     resumed.run()
+    assert resumed.training_run.run_id == first.training_run.run_id
 
     assert resumed.completed_live_agent_steps == 8
     assert resumed.environment_step_budget_shortfall == 0
     assert resumed.environment_step_budget_reached is True
     with closing(sqlite3.connect(resumed.db_path)) as connection:
-        assert connection.execute("SELECT COUNT(*) FROM episodes").fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT survival_time,batch_episode_steps,live_agent_transitions,completion_reason FROM episodes"
+        ).fetchall() == [(1, 1, 8, "budget")]

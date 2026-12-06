@@ -1,0 +1,6 @@
+experiment:
+  version: "1.0"
+  experiment_name: "drive_vfs_variable"
+  metadata:
+    name: "Drive vfs_variable extrinsic"
+    description: "The extrinsic reward is the registry variable c = (a + 5) * 2, read each tick"

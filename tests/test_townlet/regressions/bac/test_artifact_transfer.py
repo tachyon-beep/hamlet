@@ -1,0 +1,527 @@
+"""T30 exercises the current trusted checkpoint producer and compiled transfer identities."""
+
+import copy
+from pathlib import Path
+from shutil import copytree, ignore_patterns
+
+import pytest
+import torch
+import yaml
+
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet.helpers.config_builder import mutate_level_documents
+from tests.test_townlet.regressions.fixtures.replay_config import with_priority, with_sequences
+from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.demo.run_identity import read_training_run
+from townlet.demo.runner import DemoRunner
+from townlet.training.transfer import TransferArtifact, TransferCompatibilityError, prepare_transfer, transfer_artifact
+
+PACK = Path("configs/test/token_transfer_a")
+LEVEL = "L0_transfer"
+
+
+def _run(pack, output, *, ticks=1, episodes=1):
+    runner = DemoRunner(
+        pack,
+        output / "run.db",
+        output / "checkpoints",
+        world_roster=WorldRosterDeclaration(("receiver-world",)),
+        level_name=LEVEL,
+        max_environment_steps=ticks,
+        max_episodes=episodes,
+    )
+    runner.run()
+    return runner
+
+
+@pytest.fixture(scope="module")
+def donor(tmp_path_factory):
+    work = tmp_path_factory.mktemp("transfer-donor")
+    runner = _run(copytree(PACK, work / "pack", ignore=ignore_patterns(".compiled")), work)
+    (path,) = (work / "checkpoints").rglob("*.pt")
+    run_id = read_training_run(runner.db_path).run_id
+    return runner, path, run_id
+
+
+def _artifact(donor):
+    runner, path, run_id = donor
+    return TransferArtifact(path, source_db=runner.db_path, source_run_id=run_id, source_universe=runner.compiled)
+
+
+def _change_yaml(path, edit):
+    data = yaml.safe_load(path.read_text())
+    edit(data)
+    path.write_text(yaml.safe_dump(data))
+
+
+@pytest.mark.parametrize("meaning", ["action", "reward"])
+def test_same_shape_schema_mismatch_refuses(donor, tmp_path, meaning):
+    pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
+    if meaning == "action":
+        _change_yaml(pack / "actions.yaml", lambda d: d["actions"]["custom_actions"][0].update(name="PAUSE"))
+    else:
+        _change_yaml(pack / "levels" / LEVEL / "drive.yaml", lambda d: d["drive"]["extrinsic"].update(base_reward=0.02))
+    target = _occupied_target(tmp_path / "occupied", pack_source=pack)
+    net = target.population.q_network
+    before = {k: v.clone() for k, v in net.named_parameters()}
+    assert {k: v.shape for k, v in before.items()} == {k: v.shape for k, v in donor[0].population.q_network.named_parameters()}
+    with pytest.raises(TransferCompatibilityError, match=meaning) as refusal:
+        prepare_transfer(_artifact(donor), target.compiled, net, parameter_policy="strict_complete")
+    receiver = _snapshot(target.population)
+    with pytest.raises(TransferCompatibilityError, match=meaning) as live:
+        transfer_artifact(target.population, _artifact(donor), parameter_policy="strict_complete", state_policy="fresh_target")
+    assert live.value.heads == refusal.value.heads
+    assert target.population._same_replay_state(receiver, _snapshot(target.population))
+    changed = {h.index for h in refusal.value.heads if h.disposition == f"{meaning}_mismatch"}
+    assert changed == ({len(refusal.value.heads) - 1} if meaning == "action" else set(range(len(refusal.value.heads))))
+    assert all(torch.equal(before[k], v) for k, v in net.named_parameters())
+
+
+def test_clean_transfer_stages_only_learned_state(donor):
+    runner, _, _ = donor
+    net = runner.population.q_network
+    artifact = _artifact(donor)
+    desired = {k: v.clone() for k, v in net.named_parameters()}
+    target = copy.deepcopy(net)
+    with torch.no_grad():
+        for p in target.parameters():
+            p.add_(5)
+    before = {k: v.clone() for k, v in target.named_buffers()}
+    assert set(before) - set(target.state_dict())
+    stage = prepare_transfer(artifact, runner.compiled, target, parameter_policy="strict_complete")
+    assert stage.parameters.is_clean
+    assert set(stage.parameters.loaded_parameters) == set(desired)
+    assert all(torch.equal(p, desired[k]) for k, p in stage.online.named_parameters())
+    assert all(not torch.equal(p, desired[k]) for k, p in target.named_parameters())
+    assert before and all(torch.equal(x, dict(stage.online.named_buffers())[k]) for k, x in before.items())
+
+
+def test_unproven_source_and_unknown_policies_refuse(donor):
+    runner, path, _ = donor
+    with pytest.raises(ValueError, match="source run"):
+        TransferArtifact(path, source_db=runner.db_path, source_run_id="0" * 32, source_universe=runner.compiled)
+    artifact = _artifact(donor)
+    for parameter, state in (("bad", "fresh_target"), ("partial", "bad")):
+        with pytest.raises(ValueError, match="policy"):
+            transfer_artifact(runner.population, artifact, parameter_policy=parameter, state_policy=state)
+    with pytest.raises(TypeError):
+        transfer_artifact(runner.population, artifact, parameter_policy="partial")
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_compatible_roster_change(donor, tmp_path, reverse):
+    other = _run(copytree(PACK.with_name("token_transfer_c"), tmp_path / "other", ignore=ignore_patterns(".compiled")), tmp_path)
+    (path,) = (tmp_path / "checkpoints").rglob("*.pt")
+    peer = (other, path, read_training_run(other.db_path).run_id)
+    source, receiver = (peer, donor[0]) if reverse else (donor, other)
+    net = receiver.population.q_network
+    artifact = _artifact(source)
+    with pytest.raises(ValueError, match="complete parameter match"):
+        prepare_transfer(artifact, receiver.compiled, net, parameter_policy="strict_complete")
+    stage = prepare_transfer(artifact, receiver.compiled, net, parameter_policy="partial")
+    assert not stage.parameters.is_clean
+    assert (stage.parameters.cold_started_types if reverse else stage.parameters.dropped_types) == ("variable_element",)
+    assert all(h.disposition == "matched" for h in stage.heads)
+    assert stage.target.execution != artifact.identity.execution or stage.target.roster != artifact.identity.roster
+    chosen = dict(stage.online.named_parameters())
+    assert all(torch.equal(chosen[k], dict(net.named_parameters())[k]) for k in stage.parameters.cold_started_parameters)
+    assert all(
+        torch.equal(chosen[k], dict(source[0].population.q_network.named_parameters())[k]) for k in stage.parameters.loaded_parameters
+    )
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_live_partial_roster_and_target_context(donor, tmp_path, reverse):
+    other_pack = PACK.with_name("token_transfer_c")
+    if reverse:
+        other = _run(copytree(other_pack, tmp_path / "donor-pack", ignore=ignore_patterns(".compiled")), tmp_path / "donor")
+        (path,) = (tmp_path / "donor" / "checkpoints").rglob("*.pt")
+        donor = other, path, read_training_run(other.db_path).run_id
+    runner = _occupied_target(tmp_path / "target", pack_source=PACK if reverse else other_pack)
+    pop = runner.population
+    before = _snapshot(pop)
+    artifact = _artifact(donor)
+    with pytest.raises(ValueError, match="complete parameter match"):
+        transfer_artifact(pop, artifact, parameter_policy="strict_complete", state_policy="fresh_target")
+    assert pop._same_replay_state(before, _snapshot(pop))
+    report = transfer_artifact(pop, artifact, parameter_policy="partial", state_policy="retain_compatible")
+    assert not report.parameters.is_clean
+    assert (report.parameters.cold_started_types if reverse else report.parameters.dropped_types) == ("variable_element",)
+    for name, value in pop.q_network.named_parameters():
+        expected = (
+            dict(donor[0].population.q_network.named_parameters())
+            if name in report.parameters.loaded_parameters
+            else before["checkpoint"]["q_network"]
+        )
+        assert torch.equal(value, expected[name])
+        assert torch.equal(value, dict(pop.target_network.named_parameters())[name])
+    for key, network in (("online_buffers", pop.q_network), ("target_buffers", pop.target_network)):
+        assert pop._same_replay_state(before[key], dict(network.named_buffers()))
+    _next_receiving_step(runner)
+
+
+def test_late_missing_parameters_report_target_retained_values(tmp_path, monkeypatch):
+    from townlet.population.vectorized import VectorizedPopulation
+
+    missing = ("encoder.encoders.meter.bias", "q_head.3.bias")
+    original = VectorizedPopulation.capture_native_checkpoint_data
+
+    def omit(population, *, mode):
+        capture = original(population, mode=mode)
+        weights = capture["q_network"]
+        for key in missing:
+            assert key in weights
+            del weights[key]
+        return capture
+
+    with monkeypatch.context() as producer:
+        producer.setattr(VectorizedPopulation, "capture_native_checkpoint_data", omit)
+        runner = _run(copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled")), tmp_path)
+    (path,) = (tmp_path / "checkpoints").rglob("*.pt")
+    artifact = _artifact((runner, path, read_training_run(runner.db_path).run_id))
+    receiver = _occupied_target(tmp_path / "recipient")
+    population = receiver.population
+    before, source_before = _snapshot(population), _snapshot(runner.population)
+    for policy in ("retain_compatible", "fresh_target"):
+        with pytest.raises(ValueError, match="complete parameter match"):
+            transfer_artifact(population, artifact, parameter_policy="strict_complete", state_policy=policy)
+        assert population._same_replay_state(source_before, _snapshot(runner.population))
+        assert population.env.world_phase == "released-completed"
+        assert population._same_replay_state(before, _snapshot(population))
+    report = transfer_artifact(population, artifact, parameter_policy="partial", state_policy="retain_compatible")
+    assert report.parameters.missing_parameters == missing
+    for name, receiving in population.q_network.named_parameters():
+        expected = before["checkpoint"]["q_network"] if name in missing else dict(runner.population.q_network.named_parameters())
+        assert torch.equal(receiving, expected[name])
+        assert torch.equal(receiving, dict(population.target_network.named_parameters())[name])
+    weights = dict(runner.population.q_network.named_parameters())
+    target = copy.deepcopy(runner.population.q_network)
+    with torch.no_grad():
+        for p in target.parameters():
+            p.fill_(27)
+    with pytest.raises(ValueError, match="complete parameter match"):
+        prepare_transfer(artifact, runner.compiled, target, parameter_policy="strict_complete")
+    assert all(torch.all(p == 27) for p in target.parameters())
+    stage = prepare_transfer(artifact, runner.compiled, target, parameter_policy="partial")
+    assert stage.parameters.partial_types == ("meter",)
+    assert stage.parameters.missing_parameters == stage.parameters.cold_started_parameters == missing
+    assert not stage.parameters.is_clean
+    for k, p in stage.online.named_parameters():
+        if k in missing:
+            assert torch.all(p == 27)
+        else:
+            assert torch.equal(p, weights[k])
+
+
+@pytest.mark.parametrize("family,mode", [("token_set", "interaction_mlp"), ("recurrent", "linear"), ("recurrent", "interaction_mlp")])
+def test_selected_encoder_and_recurrent_family(donor, tmp_path, family, mode):
+    pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
+
+    def configure(brain):
+        brain["brain"]["encoder"]["row_encoder"] = {"mode": mode, **({"hidden_width": 12} if mode == "interaction_mlp" else {})}
+        if family == "recurrent":
+            brain["brain"]["memory"] = {"type": "lstm", "hidden_size": 8, "num_layers": 1, "dropout": 0.0}
+
+    _change_yaml(pack / "brain.yaml", configure)
+    if family == "recurrent":
+        _change_yaml(
+            pack / "levels" / LEVEL / "learner.yaml",
+            lambda d: with_sequences(
+                d["learner"], length=1, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean"
+            ),
+        )
+    runner = _run(pack, tmp_path)
+    (path,) = (tmp_path / "checkpoints").rglob("*.pt")
+    artifact = _artifact((runner, path, read_training_run(runner.db_path).run_id))
+    net = runner.population.q_network
+    stage = prepare_transfer(artifact, runner.compiled, net, parameter_policy="strict_complete")
+    assert stage.parameters.is_clean
+    assert set(stage.parameters.loaded_parameters) == set(dict(net.named_parameters()))
+    assert all(torch.equal(v, dict(stage.online.named_buffers())[k]) for k, v in net.named_buffers())
+    with pytest.raises(TransferCompatibilityError, match="brain encoder, memory or head"):
+        prepare_transfer(_artifact(donor), runner.compiled, net, parameter_policy="partial")
+
+
+def test_same_geometry_payload_vocabulary_change(donor, tmp_path, monkeypatch):
+    from townlet.universe.dto.token_spec import PAYLOAD_SCHEMAS
+
+    # Compile and validate a source fixture with an equal-width revision of the engine schema.
+    # Both universes pass the compiler's normal coherence checks under their respective vocabularies.
+    with monkeypatch.context() as different_engine:
+        features = PAYLOAD_SCHEMAS["effect"]
+        different_engine.setitem(PAYLOAD_SCHEMAS, "effect", (*features[:-2], features[-1], features[-2]))
+        pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
+        runner = _run(pack, tmp_path)
+        (path,) = (tmp_path / "checkpoints").rglob("*.pt")
+        artifact = _artifact((runner, path, read_training_run(runner.db_path).run_id))
+    net = donor[0].population.q_network
+    assert {k: p.shape for k, p in runner.population.q_network.named_parameters()} == {k: p.shape for k, p in net.named_parameters()}
+    with pytest.raises(TransferCompatibilityError, match="schema"):
+        prepare_transfer(artifact, donor[0].compiled, net, parameter_policy="strict_complete")
+
+
+def test_flat_encoder_refuses(donor):
+    from townlet.universe.compiler import UniverseCompiler
+
+    target = UniverseCompiler().compile(Path("configs/simple"), primary_level="L0_simple", use_cache=False)
+    with pytest.raises(ValueError, match=r"brain\.encoder\.type"):
+        prepare_transfer(_artifact(donor), target, donor[0].population.q_network, parameter_policy="partial")
+
+
+def test_changed_source_tensor_refuses_before_staging(donor, monkeypatch):
+    from townlet.training import transfer
+
+    artifact = _artifact(donor)
+    net = donor[0].population.q_network
+    before = {k: v.clone() for k, v in net.named_parameters()}
+    loader = transfer.load_token_network_state_by_type_with_policy
+
+    def change_original(*args, **kwargs):
+        next(iter(artifact._parameters.values())).fill_(73)
+        return loader(*args, **kwargs)
+
+    monkeypatch.setattr(transfer, "load_token_network_state_by_type_with_policy", change_original)
+    stage = prepare_transfer(artifact, donor[0].compiled, net, parameter_policy="strict_complete")
+    assert all(torch.equal(p, before[k]) for k, p in stage.online.named_parameters())
+    with pytest.raises(ValueError, match="parameter digest"):
+        prepare_transfer(artifact, donor[0].compiled, net, parameter_policy="partial")
+    assert all(torch.equal(p, before[k]) for k, p in net.named_parameters())
+
+
+def test_publication_owner_authorizes_exact_bytes(donor, tmp_path, monkeypatch):
+    from townlet.training.checkpoint_utils import persist_checkpoint_digest
+
+    runner, path, run_id = donor
+    unauthorized = tmp_path / path.name
+    original = path.read_bytes()
+    unauthorized.write_bytes(original)
+    persist_checkpoint_digest(unauthorized)
+
+    def must_not_load(*args, **kwargs):
+        pytest.fail("deserialized before validating the publication origin and digest")
+
+    monkeypatch.setattr(torch, "load", must_not_load)
+    with pytest.raises(ValueError, match="canonical publication"):
+        _artifact((runner, unauthorized, run_id))
+    try:
+        path.write_bytes(original + b"changed")
+        with pytest.raises(ValueError, match="publication digest"):
+            _artifact(donor)
+    finally:
+        path.write_bytes(original)
+        persist_checkpoint_digest(path)
+
+
+def test_replacement_during_verified_read_uses_original_bytes(donor, monkeypatch):
+    runner, path, _ = donor
+    original = path.read_bytes()
+    load = torch.load
+
+    def replace_and_load(snapshot, **kwargs):
+        assert kwargs["weights_only"] is True
+        path.write_bytes(b"replacement")
+        return load(snapshot, **kwargs)
+
+    monkeypatch.setattr(torch, "load", replace_and_load)
+    try:
+        artifact = _artifact(donor)
+        stage = prepare_transfer(artifact, runner.compiled, runner.population.q_network, parameter_policy="strict_complete")
+        assert stage.parameters.is_clean
+    finally:
+        path.write_bytes(original)
+
+
+def _occupied_target(tmp_path, *, pack_source=PACK):
+    pack = copytree(pack_source, tmp_path / "receiver", ignore=ignore_patterns(".compiled"))
+
+    def train(data):
+        data["run"]["identity"]["seed"] = 173
+        learner = data["learner"]
+        learner["replay"].update(batch_size=2, min_size=1)
+        learner["update"]["train_frequency"] = 1
+        learner["optimizer"]["schedule"] = {"type": "step_decay", "step_size": 1, "gamma": 0.8}
+        if learner["replay"]["type"] == "sequential_uniform":
+            learner["update"]["sequence_length"] = 1
+            with_priority(learner, alpha=0.6, beta=0.4, annealing=True, sampling_mode="successive_without_replacement")
+
+    mutate_level_documents(pack / "levels" / LEVEL, train)
+    runner = _run(pack, tmp_path, ticks=3, episodes=2)
+    population = runner.population
+    assert population.total_steps > 1
+    assert population.training_step_counter > 0
+    assert population.optimizer.state and population.scheduler.last_epoch > 0
+    assert population.replay_buffer.readiness(population._replay_request()).ready
+    return runner
+
+
+def _snapshot(population):
+    return copy.deepcopy(
+        {
+            "checkpoint": population.get_checkpoint_state(),
+            "online_buffers": dict(population.q_network.named_buffers()),
+            "target_buffers": dict(population.target_network.named_buffers()),
+            "hidden": population.rollout_hidden,
+            "fragments": population.current_episodes,
+            "selector": population.current_epsilons,
+        }
+    )
+
+
+def _verify_install(population, donor, before, report):
+    choices = {entry.owner: entry.disposition for entry in report.state}
+    assert len(choices) == len(report.state)
+    for owner in ("online_and_target_buffers", "world_and_lifetime_clocks", "epsilon_and_cadence", "process_rng", "replay_sampler"):
+        assert choices[owner] == "retained"
+    assert choices["target_network"] == "recopied" and choices["gradients"] == "reset"
+    for owner in ("replay_and_readiness", "optimizer_and_scheduler", "local_learner_clock", "rollout_and_hidden"):
+        assert choices[owner] == ("reset" if report.state_policy == "fresh_target" else "retained")
+    assert report.parameters.is_clean and all(head.disposition == "matched" for head in report.heads)
+    assert report.provenance.run_id == donor[2]
+    assert report.provenance.path == donor[1]
+    assert report.target.execution == population.env.universe.resume_hash_for_level(population.env.level_name)
+    assert report.source.execution == donor[0].compiled.resume_hash_for_level(donor[0].level_name)
+    source = dict(donor[0].population.q_network.named_parameters())
+    assert any(not torch.equal(before["checkpoint"]["q_network"][key], value) for key, value in source.items())
+    assert set(report.parameters.loaded_parameters) == source.keys()
+    for net, buffers in ((population.q_network, "online_buffers"), (population.target_network, "target_buffers")):
+        assert all(torch.equal(value, source[key]) for key, value in net.named_parameters())
+        assert population._same_replay_state(before[buffers], dict(net.named_buffers()))
+    assert population.total_steps == before["checkpoint"]["total_steps"]
+    assert population.clock_ledger.optimizer_updates == before["checkpoint"]["clock_ledger"]["optimizer_updates"]
+
+
+def _next_receiving_step(runner):
+    pop = runner.population
+    tick = pop.total_steps
+    reserve = runner.env.prepare_episode(batch_episode=pop.clock_ledger.completed_batch_episodes, release=runner.boundary_release)
+    pop.bind_episode_worlds(world_ids=reserve.world_ids, world_episode_seqs=reserve.world_episode_seqs)
+    pop.begin_batch_episode(reserve.batch_episode, runner.compiled.get_level(LEVEL).curriculum.curriculum.episode.time_limit)
+    record, receipt = pop.reset(reservation=reserve, retired_world_ids=())
+    curiosity = pop.exploration.begin_episode(accepted=record.accepted)
+    runner.env.activate_episode(accepted=record.accepted, population_receipt=receipt, curiosity_receipt=curiosity)
+    pop.step_population(runner.env)
+    assert pop.total_steps == tick + 1
+
+
+def test_fresh_target_transfer_has_no_history(donor, tmp_path):
+    runner = _occupied_target(tmp_path)
+    population = runner.population
+    before, source = _snapshot(population), _snapshot(donor[0].population)
+    report = transfer_artifact(population, _artifact(donor), parameter_policy="strict_complete", state_policy="fresh_target")
+    _verify_install(population, donor, before, report)
+    assert population._same_replay_state(source, _snapshot(donor[0].population))
+    assert population.training_step_counter == 0 and not population.optimizer.state
+    readiness = population.replay_buffer.readiness(population._replay_request())
+    assert not readiness.ready and readiness.retained_transitions == 0
+    assert population.scheduler.last_epoch == population._scheduler_initial_epoch
+    assert not any(population._optimizer_parameter_updates)
+    population.validate_native_checkpoint_data(population.get_checkpoint_state(), mode="completed_boundary")
+    _next_receiving_step(runner)
+
+
+def test_live_state_policy_is_explicit(donor, tmp_path):
+    runner = _occupied_target(tmp_path)
+    population = runner.population
+    replay = population.replay_buffer
+    before, source = _snapshot(population), _snapshot(donor[0].population)
+    with pytest.raises(ValueError, match="policy"):
+        population.env.transfer_artifact(population=population, source=_artifact(donor), parameter_policy="partial", state_policy="unknown")
+    assert population._same_replay_state(before, _snapshot(population))
+    report = transfer_artifact(population, _artifact(donor), parameter_policy="strict_complete", state_policy="retain_compatible")
+    _verify_install(population, donor, before, report)
+    assert population._same_replay_state(source, _snapshot(donor[0].population))
+    assert population.replay_buffer is replay
+    checkpoint = population.get_checkpoint_state()
+    for key in ("replay_buffer", "training_step_counter", "clock_ledger", "optimizer", "scheduler", "exploration_state"):
+        assert population._same_replay_state(checkpoint[key], before["checkpoint"][key])
+    population.validate_native_checkpoint_data(checkpoint, mode="completed_boundary")
+    _next_receiving_step(runner)
+
+
+@pytest.mark.parametrize("scope", ["shared", "per_world"])
+@pytest.mark.parametrize("state", ["fresh_target", "retain_compatible"])
+def test_live_recurrent_adaptive_provider_transfer(tmp_path, scope, state):
+    pack = copytree(PACK, tmp_path / "provider", ignore=ignore_patterns(".compiled"))
+    level = pack / "levels" / LEVEL
+    _change_yaml(
+        level / "drive.yaml",
+        lambda doc: doc["drive"].update(
+            intrinsic=declare_intrinsic("adaptive_rnd", scope=scope, base_weight=0.2, initial_weight=0.2).model_dump()
+        ),
+    )
+
+    def configure(data):
+        training = data["learner"]
+        training["replay"]["batch_size"] = 2
+        # A full window must fit inside an episode, or the declaration is refused at compile.
+        data["curriculum"]["episode"]["time_limit"] = 2
+        with_sequences(training, length=2, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
+
+    def recurrent(brain):
+        brain["brain"]["memory"] = {"type": "lstm", "hidden_size": 8, "num_layers": 1, "dropout": 0.0}
+
+    mutate_level_documents(level, configure)
+    _change_yaml(pack / "brain.yaml", recurrent)
+    donor = _run(pack, tmp_path / "donor", ticks=2)
+    (path,) = (tmp_path / "donor" / "checkpoints").rglob("*.pt")
+    origin = (donor, path, read_training_run(donor.db_path).run_id)
+    receiver = _occupied_target(tmp_path / "target", pack_source=pack)
+    pop = receiver.population
+
+    def native(snapshot):
+        bank = snapshot["checkpoint"]["exploration_state"]["bank"]
+        assert bank["descriptor"]["scope"] == scope
+        return bank["shared_backend"]["native"] if scope == "shared" else bank["worlds"][0]["backend"]["backend"]
+
+    before, source = _snapshot(pop), _snapshot(donor.population)
+    prior_replay = before["checkpoint"]["replay_buffer"]
+    assert (
+        pop.is_recurrent
+        and pop.use_per
+        and prior_replay["priority_state"]["completed_episodes"] == pop.clock_ledger.completed_batch_episodes
+    )
+    prior_provider = native(before)
+    service = prior_provider["rnd_state"]["predictor_service"]
+    pending = len(service["pending_observations"])
+    assert pending > 0 and prior_provider["survival_history"]
+    assert len(native(source)["rnd_state"]["predictor_service"]["pending_observations"]) != pending
+    rng = torch.get_rng_state()
+    expected_rng = rng
+    if state == "fresh_target" and scope == "shared":
+        reference = _occupied_target(tmp_path / "reference", pack_source=pack)
+        with torch.random.fork_rng(devices=[]):
+            torch.set_rng_state(rng)
+            reference.population.load_token_network_cross_universe(donor.population.q_network.state_dict())
+            expected_rng = torch.get_rng_state()
+        assert not torch.equal(expected_rng, rng)
+        torch.set_rng_state(rng)
+    report = transfer_artifact(pop, _artifact(origin), parameter_policy="strict_complete", state_policy=state)
+    _verify_install(pop, origin, before, report)
+    assert pop._same_replay_state(source, _snapshot(donor.population))
+    assert torch.equal(torch.get_rng_state(), expected_rng)
+    after = _snapshot(pop)
+    replay = after["checkpoint"]["replay_buffer"]
+    assert replay["priority_state"]["completed_episodes"] == pop.clock_ledger.completed_batch_episodes
+    readiness = pop.replay_buffer.readiness(pop._replay_request())
+    assert readiness.ready == (state == "retain_compatible")
+    provider = native(after)
+    decisions = {s.owner: s.disposition for s in report.state}
+    if state == "fresh_target":
+        assert decisions["provider_tails"] == decisions["provider_learning_and_annealing"] == "reset"
+        assert readiness.retained_transitions == 0
+        fresh_service = provider["rnd_state"]["predictor_service"]
+        assert len(fresh_service["pending_observations"]) == 0
+        assert fresh_service["admitted_rows"] == service["admitted_rows"]
+        assert fresh_service["dropped_rows"] == service["dropped_rows"] + pending
+        assert pop.clock_ledger.predictor_dropped_rows == before["checkpoint"]["clock_ledger"]["predictor_dropped_rows"] + pending
+        assert not provider["survival_history"] and provider["current_intrinsic_weight"] == provider["initial_intrinsic_weight"]
+        assert all(torch.count_nonzero(tensor) == 0 for tensor in pop.rollout_hidden)
+        assert all(not episode["observations"] for episode in pop.current_episodes)
+    else:
+        assert decisions["provider_tails"] == decisions["provider_learning_and_annealing"] == "retained"
+        assert pop._same_replay_state(after["checkpoint"]["exploration_state"], before["checkpoint"]["exploration_state"])
+        assert pop._same_replay_state(replay, prior_replay)
+        assert pop._same_replay_state(after["fragments"], before["fragments"])
+        assert pop._same_replay_state(after["hidden"], before["hidden"])
+    pop.validate_native_checkpoint_data(after["checkpoint"], mode="completed_boundary")
+    _next_receiving_step(receiver)

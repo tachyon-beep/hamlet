@@ -362,8 +362,8 @@ class TokenPublishContext:
     affordance_positions: torch.Tensor | None = None
     # `[C]` bool in compiled slot order: which declared affordances are DEPLOYED in this
     # level. Capacity is the declared affordance count; an undeployed instance is padding
-    # and publishes presence 0 (the compiler's own ruling — `deployment.positions` are
-    # per-instance payload inputs, not extra capacity).
+    # and publishes presence 0 (the compiler's own ruling — the arena's placement entries
+    # are per-instance payload inputs, not extra capacity).
     affordance_deployed: torch.Tensor | None = None
     vision_range: float | None = None  # None = full observability (pass-all)
     agent_slots: AgentSlotBatch | None = None
@@ -557,9 +557,9 @@ class AffordanceTokenPublisher:
             _require_input(ctx.positions, "AffordanceTokenPublisher", "positions")
             _require_input(ctx.affordance_positions, "AffordanceTokenPublisher", "affordance_positions")
             assert ctx.affordance_positions is not None
-            if tuple(ctx.affordance_positions.shape) != (capacity, dim):
+            if tuple(ctx.affordance_positions.shape) != (rows.shape[0], capacity, dim):
                 raise ValueError(
-                    f"AffordanceTokenPublisher: affordance_positions must be [{capacity}, {dim}] in compiled slot "
+                    f"AffordanceTokenPublisher: affordance_positions must be [{rows.shape[0]}, {capacity}, {dim}] in compiled slot "
                     f"order, got {tuple(ctx.affordance_positions.shape)}"
                 )
         if dim > 0:
@@ -567,7 +567,8 @@ class AffordanceTokenPublisher:
             assert ctx.positions is not None
             assert ctx.affordance_positions is not None
             entity_pos = ctx.affordance_positions
-            rows[:, :, self._pos0 : self._pos0 + dim] = self._substrate.normalize_positions(entity_pos)
+            normalized = self._substrate.normalize_positions(entity_pos.reshape(-1, dim))
+            rows[:, :, self._pos0 : self._pos0 + dim] = normalized.reshape_as(entity_pos)
             rows[:, :, self._ego0 : self._ego0 + dim] = self._substrate.egocentric_delta(ctx.positions, entity_pos)
             visible = self._substrate.visible(ctx.positions, entity_pos, ctx.vision_range)  # [N, C] bool
         else:
@@ -577,7 +578,7 @@ class AffordanceTokenPublisher:
         visible = visible & ctx.affordance_deployed.to(device=rows.device, dtype=torch.bool).unsqueeze(0)
         # Out of range => presence 0 AND payload zeroed (spec §3): an invisible token
         # must not leak its static identity.
-        rows *= visible.to(dtype=rows.dtype).unsqueeze(-1)
+        rows.masked_fill_(~visible.unsqueeze(-1), 0.0)
         rows[:, :, 0] = visible.to(dtype=rows.dtype)
 
 
@@ -624,7 +625,7 @@ class AgentTokenPublisher:
             payload[:, :, self._ego0 : self._ego0 + dim] = self._substrate.egocentric_delta(ctx.positions, batch.positions)
         else:
             visible = torch.ones((rows.shape[0], slots.shape[0]), dtype=torch.bool, device=rows.device)
-        payload *= visible.to(dtype=rows.dtype).unsqueeze(-1)
+        payload.masked_fill_(~visible.unsqueeze(-1), 0.0)
         payload[:, :, 0] = visible.to(dtype=rows.dtype)
         rows[:, slots, :] = payload
 
@@ -683,7 +684,7 @@ class ItemTokenPublisher:
             normalized = self._substrate.normalize_positions(batch.positions.reshape(num_worlds * k, dim))
             payload[:, :, self._pos0 : self._pos0 + dim] = normalized.view(num_worlds, k, dim)
             ego = self._substrate.egocentric_delta(ctx.positions, batch.positions)  # per-world entities: [N, K, D]
-            ego = ego * (~carried).to(dtype=ego.dtype).unsqueeze(-1)  # carried = on self = relative zero
+            ego = ego.masked_fill(carried.unsqueeze(-1), 0.0)  # carried = on self = relative zero
             payload[:, :, self._ego0 : self._ego0 + dim] = ego
         applicable = batch.owner_slot >= 0
         payload[:, :, self._carried] = carried.to(dtype=rows.dtype)
@@ -691,7 +692,7 @@ class ItemTokenPublisher:
             dtype=rows.dtype
         )
         payload[:, :, self._owner_applicable] = applicable.to(dtype=rows.dtype)
-        payload *= visible.to(dtype=rows.dtype).unsqueeze(-1)
+        payload.masked_fill_(~visible.unsqueeze(-1), 0.0)
         payload[:, :, 0] = visible.to(dtype=rows.dtype)
         rows[:, slots, :] = payload
 
@@ -764,7 +765,7 @@ class EffectTokenPublisher:
         # A slot inactive in this world must not leak the static identity of whatever
         # effect last occupied it (spec §3 presence ownership).
         active = active.to(device=rows.device, dtype=torch.bool)
-        payload *= active.to(dtype=rows.dtype).unsqueeze(-1)
+        payload.masked_fill_(~active.unsqueeze(-1), 0.0)
         payload[:, :, 0] = active.to(dtype=rows.dtype)
         rows[:, slots, :] = payload
 
@@ -1114,9 +1115,11 @@ class ItemArenaVariableElementPublisher:
         # Gather COPIES: no view of item_vfs survives this call (spec §6).
         values = item_vfs[source_rows, self._columns.unsqueeze(0)].to(dtype=torch.float32)  # [N, n]
         present_f = present.to(dtype=torch.float32)
-        lanes = self._normalizer.apply(values * present_f)  # [N, n, VALUE_BLOCK_WIDTH]
+        lanes = self._normalizer.apply(values.masked_fill(~present, 0.0))  # [N, n, VALUE_BLOCK_WIDTH]
         slots = self._slots
         # Each world reads its own arena rows; presence 0 zeroes the payload of dead or
         # hidden slots.
         rows[:, slots, 0] = present_f.to(dtype=rows.dtype)
-        rows[:, slots, self._value0 : self._value0 + VALUE_BLOCK_WIDTH] = lanes.to(dtype=rows.dtype) * present_f.unsqueeze(-1)
+        rows[:, slots, self._value0 : self._value0 + VALUE_BLOCK_WIDTH] = lanes.to(dtype=rows.dtype).masked_fill(
+            ~present.unsqueeze(-1), 0.0
+        )

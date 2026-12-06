@@ -74,7 +74,6 @@ def test_duplicate_action_registration_raises():
         costs={},
         effects={},
         delta=None,
-        teleport_to=None,
         enabled=True,
         description=None,
         icon=None,

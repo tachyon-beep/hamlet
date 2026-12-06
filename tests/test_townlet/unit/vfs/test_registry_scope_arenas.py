@@ -12,6 +12,7 @@ loops) and what retires the clone-per-read at the Task-10 swap (hamlet-c7084169f
 import pytest
 import torch
 
+from tests.test_townlet.helpers.registry_draws import registry_draws
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef
 
@@ -109,10 +110,10 @@ class TestWritesLandInArena:
     def test_lifetime_reset_restores_arena_values(self, registry):
         registry.set("t_scalar", torch.tensor([7.0, 7.0, 7.0]), writer="engine")
         registry.set("a_scalar", torch.tensor([9.0, 9.0, 9.0]), writer="engine")
-        registry.reset_tick_scoped()
+        registry.reset_tick_scoped(registry_draws(registry))
         assert registry.scope_arenas["global"].tensor[:, 4].tolist() == [0.0, 0.0, 0.0]  # tick lifetime restored
         assert registry.scope_arenas["agent"].tensor[:, 0].tolist() == [9.0, 9.0, 9.0]  # episode untouched
-        registry.reset_episode_scoped()
+        registry.reset_episode_scoped(registry_draws(registry))
         assert registry.scope_arenas["agent"].tensor[:, 0].tolist() == [0.5, 0.5, 0.5]
 
     def test_shape_and_dtype_refusals_unchanged(self, registry):

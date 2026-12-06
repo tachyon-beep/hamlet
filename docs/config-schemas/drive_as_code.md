@@ -15,7 +15,7 @@
 **When to Read**: Working with reward structures, A/B testing reward strategies, or configuring training runs
 
 **AI-Friendly Summary**:
-Drive As Code (DAC) is a declarative reward function compiler that extracts all reward logic from Python into composable YAML configurations. It enables researchers to A/B test reward structures without code changes. DAC compiles YAML specs into GPU-native computation graphs with three components: (1) **Extrinsic** strategies (9 types for base rewards), (2) **Intrinsic** exploration drives (RND, ICM, count-based), and (3) **Shaping** bonuses (11 types for behavioral incentives). Modifiers enable context-sensitive reward adjustment (e.g., crisis suppression). Final composition: `total_reward = extrinsic + (intrinsic × modifiers) + shaping`.
+Drive As Code (DAC) is a declarative reward function compiler that extracts all reward logic from Python into composable YAML configurations. It enables researchers to A/B test reward structures without code changes. DAC compiles YAML specs into GPU-native computation graphs with three components: (1) **Extrinsic** strategies (8 types for base rewards), (2) **Intrinsic** exploration drives (RND, ICM, count-based), and (3) **Shaping** bonuses (11 types for behavioral incentives). Modifiers enable context-sensitive reward adjustment (e.g., crisis suppression). Final composition: `total_reward = compose(extrinsic + (intrinsic × modifiers) + shaping)`, where `compose` is the optional tanh and clip of the `composition` block.
 
 **Reading Strategy**:
 - **Quick Reference**: Jump to "Field Reference" section for specific field documentation
@@ -62,14 +62,16 @@ drive_as_code → DriveAsCodeConfig → DACEngine → GPU Tensors
 
 **Components**:
 - **Modifiers**: Range-based multipliers for context-sensitive adjustment
-- **Extrinsic**: Base reward strategies (9 types)
+- **Extrinsic**: Base reward strategies (8 types)
 - **Intrinsic**: Exploration drives (RND, ICM, count-based, adaptive, none)
 - **Shaping**: Behavioral incentives (11 types)
-- **Composition**: Normalization, clipping, logging
+- **Composition**: Normalization (tanh), then clipping
 
 **Formula**:
 ```python
-total_reward = extrinsic + (intrinsic × effective_intrinsic_weight) + shaping
+total = extrinsic + intrinsic × runtime_intrinsic_scale × effective_intrinsic_weight + shaping
+total_reward = clip(tanh(total) if normalize else total)   # each step only when declared
+composition = total_reward − total  # published fourth component
 
 where:
     effective_intrinsic_weight = base_weight × modifier₁ × modifier₂ × ...
@@ -80,9 +82,7 @@ where:
 ## File Structure
 
 ```yaml
-drive_as_code:
-  version: "1.0"
-
+drive:
   modifiers:
     <modifier_name>:
       bar: <bar_id>              # OR variable: <vfs_variable>
@@ -108,11 +108,9 @@ drive_as_code:
 
   composition:
     normalize: <bool>
-    clip:
+    clip:                        # or `clip: null`
       min: <float>
       max: <float>
-    log_components: <bool>
-    log_modifiers: <bool>
 ```
 
 ---
@@ -120,18 +118,6 @@ drive_as_code:
 ## Field Reference
 
 ### Top-Level Fields
-
-#### `version` (string, REQUIRED)
-
-**Type**: `str`
-**Required**: Yes
-**Example**: `version: "1.0"`
-
-DAC schema version. Always "1.0" for current implementation.
-
-**Validation**: Must be "1.0"
-
----
 
 #### `modifiers` (dict, REQUIRED)
 
@@ -176,39 +162,29 @@ extrinsic:
   type: multiplicative
   base: 1.0
   bars: [energy, health]
+  apply_modifiers: []
 ```
 
 Base reward strategy configuration. Defines how to compute extrinsic rewards from meter values.
 
-**See**: "Extrinsic Strategies" section for all 9 strategy types
+**See**: "Extrinsic Strategies" section for all 8 strategy types
 
 **Validation**:
-- `type` must be one of 9 supported strategies
+- `type` must be one of 8 supported strategies; it selects that strategy's own schema
+- A field the selected strategy does not read is refused (for example `base_reward` on `additive_unweighted`, which reads `base`)
+- Every field of the selected strategy is required, including `apply_modifiers` (write `[]` for none)
 - Referenced bars must exist in bars.yaml
 - Referenced variables must exist in the canonical variables declaration
 
 ---
 
-#### `intrinsic` (IntrinsicStrategyConfig, REQUIRED)
+#### `intrinsic` (required)
 
-**Type**: `IntrinsicStrategyConfig`
-**Required**: Yes
-**Example**:
-```yaml
-intrinsic:
-  strategy: rnd
-  base_weight: 0.1
-  apply_modifiers: [energy_crisis]
-```
-
-Intrinsic curiosity/exploration configuration. Defines how to compute novelty-seeking rewards.
-
-**See**: "Intrinsic Strategies" section for all 5 strategy types
-
-**Validation**:
-- `strategy` must be one of 5 supported strategies
-- `base_weight` must be in [0.0, 1.0]
-- `apply_modifiers` must reference defined modifiers
+Declare one of `none`, `rnd`, `adaptive_rnd`, `icm`, or `count_based`.
+`none` accepts only `strategy: none`. Every curiosity strategy requires
+`base_weight`, `apply_modifiers`, `scope` (`shared` or `per_world`) and
+`initial_weight`, plus its own provider blocks below. Unselected fields are
+refused.
 
 ---
 
@@ -234,10 +210,32 @@ Behavioral shaping bonuses. Encourages specific agent behaviors without modifyin
 
 **Validation**:
 - Each bonus must have valid `type` field
-- Referenced affordances must exist in affordances.yaml
+- Referenced affordances must exist in the pack's affordance vocabulary **and be deployed on the level** (`training.enabled_affordances`). A bonus on an affordance the level does not deploy could never be paid and is refused (`DAC-REF-017`).
+- `timing_bonus` requires a level with active temporal mechanics (`stratum.temporal_support: enabled` and `curriculum.active_temporal: true`); without a clock it could never be paid and is refused (`DAC-REF-018`).
+- A `timing_bonus` hour at or past the level's resolved day length never comes and is refused (`DAC-REF-019`); a `diversity_bonus` asking for more unique affordances than the level deploys is refused (`DAC-REF-020`); `approach_reward` on an aspatial substrate, where every distance is zero, is refused (`DAC-REF-021`).
+- Every number in a drive must be finite: `.nan` and `.inf` are refused in any field.
 - Referenced bars/variables must exist
 
 ---
+
+#### `terminal_rewards`
+
+This field must be present exactly when a level authors [terminals](terminals.md).
+List each authored id once. A lowered lethal terminal cannot appear in the list.
+
+```yaml
+  terminal_rewards:
+    - {terminal: goal, value: "1.0 + 0.25 * bar.fuel"}
+    - {terminal: out_of_fuel, value: "-1.0"}
+```
+
+Each `value` is a numeric expression in the same read context as a terminal
+predicate. Unlike dense DAC strategies, it sees raw meters. On the firing step
+all ordinary reward components are zeroed, and the winning terminal's payment
+is delivered and published as `extrinsic` without normalize or clip.
+A lowered lethal terminal pays zero. Done lanes on later steps still pay zero.
+The composition residual for the terminal step accounts only for float32
+rounding. An episode time-limit truncation does not change the step reward.
 
 #### `composition` (CompositionConfig, REQUIRED)
 
@@ -248,20 +246,49 @@ Behavioral shaping bonuses. Encourages specific agent behaviors without modifyin
 composition:
   normalize: false
   clip: null
-  log_components: true
-  log_modifiers: true
 ```
 
-Reward composition settings. Controls how components are combined and logged.
+What happens to the composed total. The steps run in this order:
+
+1. `total = extrinsic + intrinsic + shaping`
+2. `normalize: true` replaces it with `tanh(total)`, a value in (-1, 1)
+3. `clip: {min: a, max: b}` then clamps it to `[a, b]`
+
+```yaml
+composition:
+  normalize: false
+  clip:
+    min: -1.0
+    max: 2.0     # a total of 5.0 is delivered as 2.0
+```
 
 **Fields**:
-- `normalize` (bool): Apply tanh normalization to total reward
-- `clip` (dict | null): Clip total reward to {min, max} range
-- `log_components` (bool): Log extrinsic/intrinsic/shaping separately to TensorBoard
-- `log_modifiers` (bool): Log modifier values each step
+- `normalize` (bool, required): Apply `tanh` to the total reward
+- `clip` (`{min, max}` | null, required): Clamp the total reward to the closed interval; `null` leaves it unclamped. `min` must be below `max`.
+
+The reported `extrinsic`, `intrinsic` and `shaping` components are the terms before
+composition. A fourth component, `composition`, carries what the two steps changed
+(delivered total minus the sum of the other three, including float32 rounding). The episode
+residual is derived from the independently accumulated delivered, extrinsic, intrinsic, and
+shaping columns, not from the sum of step residuals. Episode totals and replay prefixes use
+`math.fsum` over the eligible steps so cancellation does not lose small rewards.
+Episode sinks require the exact residual derived from their published totals, and recording
+metadata must also exactly match the totals recomputed from its frames. The step ledger's
+identity check allows float32 delivery roundoff at the scale of the largest term.
+The residual is visible in the run database, recordings and TensorBoard (`composition_reward`).
+A lane that is done on the tick keeps a total of 0, even when the clip interval excludes 0.
+
+Authored constants used in reward arithmetic must have magnitude at most 16,777,216 (2²⁴)
+to limit float32 overflow risk. Integer thresholds and times compared with runtime tensors
+must fit signed int64. Other numeric fields, such as count-provider settings, retain their own
+finite-value and range checks. DAC rejects non-finite components or delivered rewards before
+replay or telemetry receives them.
+
+Reward components are always logged; there is no switch for it in the drive (a logging
+switch here would move `drive_hash` without changing the reward).
 
 **Validation**:
-- All fields required (no defaults)
+- Both fields required (no defaults); any other key is refused
 
 ---
 
@@ -276,7 +303,11 @@ Range-based multipliers for contextual reward adjustment.
 - `variable` (string | null): VFS variable name to monitor (mutually exclusive with `bar`)
 - `ranges` (list[RangeConfig]): Range definitions with multipliers
 
+For a meter source, DAC uses the fraction of its declared range, `(value - min) / (max - min)`. A variable source supplies its engine-readable value directly.
+
 **Range Coverage**: Ranges must cover [0.0, 1.0] without gaps or overlaps.
+
+**Values outside [0.0, 1.0]**: A meter fraction is always inside the ranges. A variable source may not be: a value below the lowest range takes the lowest range's multiplier, and a value above the top range takes the top range's.
 
 ### RangeConfig
 
@@ -314,7 +345,9 @@ modifiers:
 
 ## Extrinsic Strategies
 
-DAC supports 9 extrinsic reward strategies. Each strategy defines how to compute base rewards from meter values.
+DAC supports 8 extrinsic reward strategies. Each strategy defines how to compute base rewards from meter values.
+
+`type` selects the strategy's schema. Every field listed for a strategy is required, and a field listed for a different strategy is refused. Every strategy takes `apply_modifiers` (list of modifier names, `[]` for none): the reward is multiplied by each listed modifier. A meter enters every formula as the fraction of its declared range.
 
 ### 1. multiplicative
 
@@ -323,9 +356,9 @@ DAC supports 9 extrinsic reward strategies. Each strategy defines how to compute
 **Use Case**: Compound survival incentive (all bars must be high)
 
 **Fields**:
-- `base` (float): Multiplicative base
-- `bars` (list[str]): Bar names to multiply
-- `apply_modifiers` (list[str], optional): Modifiers to apply
+- `base` (float): Multiplicative base. Zero is valid.
+- `bars` (list[str]): Bar names to multiply; an empty list leaves `base`
+- `apply_modifiers` (list[str]): Modifiers to apply
 
 **Example**:
 ```yaml
@@ -336,7 +369,7 @@ extrinsic:
   apply_modifiers: []
 ```
 
-**Pedagogical Note**: Creates "Low Energy Delirium" bug when intrinsic weight is high - agents learn to exploit low bars for exploration.
+**Pedagogical Note**: With a high intrinsic weight and no crisis suppression, this sets up the "Low Energy Delirium" condition: as the bars fall, novelty can dominate the reward. Whether trained agents exploit it is unmeasured.
 
 ---
 
@@ -349,15 +382,15 @@ extrinsic:
 **Use Case**: Fixes "Low Energy Delirium" - constant base prevents reward hacking
 
 **Fields**:
-- `base_reward` (float): Constant survival reward
+- `base_reward` (float): Constant survival reward. Zero is valid.
 - `bar_bonuses` (list[BarBonusConfig]): Bar-based bonuses
 - `variable_bonuses` (list[VariableBonusConfig]): VFS variable bonuses
-- `apply_modifiers` (list[str], optional): Modifiers to apply
+- `apply_modifiers` (list[str]): Modifiers to apply
 
 **BarBonusConfig**:
 - `bar` (string): Bar name
-- `center` (float): Neutral point (no bonus/penalty)
-- `scale` (float): Bonus magnitude
+- `center` (float in [0, 1]): Neutral point (no bonus/penalty)
+- `scale` (float > 0): Bonus magnitude
 
 **VariableBonusConfig**:
 - `variable` (string): VFS variable name
@@ -376,6 +409,7 @@ extrinsic:
       center: 0.5
       scale: 0.5
   variable_bonuses: []
+  apply_modifiers: []
 ```
 
 **Pedagogical Note**: This is the "fixed" strategy compared to multiplicative - demonstrates importance of reward structure design.
@@ -391,7 +425,7 @@ extrinsic:
 **Fields**:
 - `base` (float): Additive base
 - `bars` (list[str]): Bar names to sum
-- `apply_modifiers` (list[str], optional): Modifiers to apply
+- `apply_modifiers` (list[str]): Modifiers to apply
 
 **Example**:
 ```yaml
@@ -399,20 +433,21 @@ extrinsic:
   type: additive_unweighted
   base: 0.0
   bars: [energy, health, satiation]
+  apply_modifiers: []
 ```
 
 ---
 
 ### 4. weighted_sum
 
-**Formula**: `reward = Σ(weight_i × bar_i)`
+**Formula**: `reward = base + Σ(scale_i × bar_i)`
 
 **Use Case**: Different importance for different resources
 
 **Fields**:
 - `base` (float): Base value
-- `bar_bonuses` (list[BarBonusConfig]): Uses `scale` as weight, ignores `center`
-- `apply_modifiers` (list[str], optional): Modifiers to apply
+- `bar_bonuses` (list): Each entry is `bar` (string) and `scale` (float, the weight; negative for a penalty). There is no `center` here.
+- `apply_modifiers` (list[str]): Modifiers to apply
 
 **Example**:
 ```yaml
@@ -421,25 +456,24 @@ extrinsic:
   base: 0.0
   bar_bonuses:
     - bar: health
-      center: 0.0    # Ignored
       scale: 2.0     # Weight for health
     - bar: energy
-      center: 0.0
-      scale: 1.0     # Weight for energy
+      scale: -1.0    # Penalty proportional to energy
+  apply_modifiers: []
 ```
 
 ---
 
 ### 5. polynomial
 
-**Formula**: `reward = Σ(weight_i × bar_i^exponent_i)`
+**Formula**: `reward = base + Σ(scale_i × bar_i^center_i)`
 
 **Use Case**: Non-linear reward scaling
 
 **Fields**:
 - `base` (float): Base value
-- `bar_bonuses` (list[BarBonusConfig]): Uses `scale` as weight, `center` as exponent
-- `apply_modifiers` (list[str], optional): Modifiers to apply
+- `bar_bonuses` (list): Each entry is `bar` (string), `center` (float ≥ 0, the exponent) and `scale` (float, the weight; negative for a penalty)
+- `apply_modifiers` (list[str]): Modifiers to apply
 
 **Example**:
 ```yaml
@@ -450,20 +484,21 @@ extrinsic:
     - bar: energy
       center: 2.0    # Exponent (quadratic)
       scale: 1.0     # Weight
+  apply_modifiers: []
 ```
 
 ---
 
 ### 6. threshold_based
 
-**Formula**: `reward = base + Σ(bonus_i if bar_i ≥ threshold_i else 0)`
+**Formula**: `reward = base + Σ(scale_i if bar_i ≥ center_i else 0)`
 
-**Use Case**: Binary milestones (bonus when bar crosses threshold)
+**Use Case**: Binary milestones (bonus while a bar is at or above a threshold)
 
 **Fields**:
 - `base` (float): Base value
-- `bar_bonuses` (list[BarBonusConfig]): Uses `center` as threshold, `scale` as bonus
-- `apply_modifiers` (list[str], optional): Modifiers to apply
+- `bar_bonuses` (list): Each entry is `bar` (string), `center` (float in [0, 1], the threshold) and `scale` (float, the amount added; negative for a penalty)
+- `apply_modifiers` (list[str]): Modifiers to apply
 
 **Example**:
 ```yaml
@@ -474,22 +509,23 @@ extrinsic:
     - bar: energy
       center: 0.8    # Threshold
       scale: 5.0     # Bonus when energy ≥ 0.8
+  apply_modifiers: []
 ```
 
 ---
 
 ### 7. aggregation
 
-**Formula**: `reward = base + min(bars)` (simplified - always uses min)
+**Formula**: `reward = base + min(bars)`
 
 **Use Case**: Reward worst bar (bottleneck incentive)
 
 **Fields**:
 - `base` (float): Base value
-- `bars` (list[str]): Bars to aggregate
-- `apply_modifiers` (list[str], optional): Modifiers to apply
+- `bars` (list[str], at least one): Bars to aggregate
+- `apply_modifiers` (list[str]): Modifiers to apply
 
-**Note**: Current implementation hardcodes `min` operation. Future versions will support `max`, `mean`, `product`.
+The aggregation is always `min`; there is no operation field.
 
 **Example**:
 ```yaml
@@ -497,6 +533,7 @@ extrinsic:
   type: aggregation
   base: 0.0
   bars: [energy, health, satiation]
+  apply_modifiers: []
 ```
 
 ---
@@ -508,35 +545,25 @@ extrinsic:
 **Use Case**: Delegate reward computation to VFS (escape hatch for custom logic)
 
 **Fields**:
-- `variable` (string): VFS variable name
-- `apply_modifiers` (list[str], optional): Modifiers to apply
+- `variable` (string): The variable that holds the reward
+- `apply_modifiers` (list[str]): Modifiers to apply
 
 **Example**:
 ```yaml
 extrinsic:
   type: vfs_variable
   variable: custom_reward_function
+  apply_modifiers: []
 ```
 
-**Current variable boundary:** named reward inputs require a canonical global/agent
-scalar or boolean variable. Reward evaluation reads as engine; a hidden engine-readable
-variable can contribute without direct agent exposure. Static roles are required authored
-fields (see [variables](variables.md)). This older strategy example does not establish
-that the direct `variable` setting is consumed; see the documented strategy gaps.
+The variable must be a declared global or agent variable of type scalar or bool (see
+[variables](variables.md)); an undeclared name is refused at compile (`DAC-REF-016`). Shipped witness: `configs/test/drive_vfs_variable`.
+Reward evaluation reads as engine, so a hidden engine-readable variable can be the reward
+without being exposed to the agent. To add a weighted variable to a constant or to meter
+terms instead, use `variable_bonuses` on `constant_base_with_shaped_bonus`.
 
----
-
-### 9. hybrid
-
-**Formula**: `reward = Σ(weight_i × strategy_i)`
-
-**Use Case**: Weighted combination of multiple strategies
-
-**Status**: NOT YET IMPLEMENTED
-
-**Future Fields**:
-- `strategies` (list[ExtrinsicStrategyConfig]): Sub-strategies to combine
-- `weights` (list[float]): Weights for each sub-strategy
+There is no `hybrid` strategy. A base plus centred, weighted meters is
+`constant_base_with_shaped_bonus`.
 
 ---
 
@@ -548,13 +575,15 @@ DAC supports 5 intrinsic exploration strategies.
 
 **Method**: Novelty = prediction error between fixed random network and trained predictor
 
+**Normalization**: novelty is divided by the running root mean square of every novelty value the provider has scored during training (`sqrt(var + mean²)`), so a steady novelty level stays a steady reward of magnitude about 1. A provider that has scored nothing yet returns novelty unscaled.
+
 **Use Case**: State-space exploration, novelty-seeking
 
 **Fields**:
 - `strategy: rnd`
 - `base_weight` (float): Base intrinsic weight in [0.0, 1.0]
-- `apply_modifiers` (list[str], optional): Modifiers for contextual adjustment
-- `rnd_config` (dict, optional): RND-specific configuration
+- `apply_modifiers` (list[str]): Modifiers for contextual adjustment
+- `rnd_config` (required): RND predictor parameters (see "Provider parameter blocks")
 
 **Example**:
 ```yaml
@@ -562,12 +591,15 @@ intrinsic:
   strategy: rnd
   base_weight: 0.1
   apply_modifiers: [energy_crisis]
+  scope: per_world
+  initial_weight: 0.1
   rnd_config:
     feature_dim: 128
     learning_rate: 0.001
+    predictor_batch_size: 32
 ```
 
-**Pedagogical Note**: RND is the standard intrinsic strategy used in all curriculum levels.
+The shipped default curriculum uses adaptive RND.
 
 ---
 
@@ -577,13 +609,11 @@ intrinsic:
 
 **Use Case**: Action-conditioned exploration
 
-**Status**: Supported by schema but not yet implemented in DACEngine
-
 **Fields**:
 - `strategy: icm`
 - `base_weight` (float): Base intrinsic weight
-- `apply_modifiers` (list[str], optional): Modifiers
-- `icm_config` (dict, optional): ICM-specific configuration
+- `apply_modifiers` (list[str]): Modifiers
+- `icm_config` (required): ICM parameters (see "Provider parameter blocks")
 
 ---
 
@@ -593,13 +623,11 @@ intrinsic:
 
 **Use Case**: Tabular exploration, discrete state spaces
 
-**Status**: Supported by schema but not yet implemented in DACEngine
-
 **Fields**:
 - `strategy: count_based`
 - `base_weight` (float): Base intrinsic weight
-- `apply_modifiers` (list[str], optional): Modifiers
-- `count_config` (dict, optional): Count-based configuration
+- `apply_modifiers` (list[str]): Modifiers
+- `count_config` (required): Count-based parameters (see "Provider parameter blocks")
 
 ---
 
@@ -612,10 +640,10 @@ intrinsic:
 **Fields**:
 - `strategy: adaptive_rnd`
 - `base_weight` (float): Initial intrinsic weight
-- `apply_modifiers` (list[str], optional): Modifiers
-- `adaptive_config` (dict, optional): Adaptive annealing configuration
+- `apply_modifiers` (list[str]): Modifiers
+- `adaptive_config` (required alongside `rnd_config`): Annealing parameters (see "Provider parameter blocks")
 
-**Annealing Logic**: Weight decays when mean episode survival exceeds threshold (configured in training.yaml).
+**Annealing Logic**: Annealing uses the variance threshold and a survival gate declared in `adaptive_config`.
 
 **Example**:
 ```yaml
@@ -623,8 +651,15 @@ intrinsic:
   strategy: adaptive_rnd
   base_weight: 0.5
   apply_modifiers: []
+  scope: per_world
+  initial_weight: 0.1
+  rnd_config: {feature_dim: 128, learning_rate: 0.0001, predictor_batch_size: 32}
   adaptive_config:
-    threshold: 100.0  # Mean survival steps
+    threshold: 100.0
+    decay_rate: 0.995
+    min_weight: 0.01
+    min_survival_fraction: 0.4
+    survival_window: 100
 ```
 
 ---
@@ -637,16 +672,30 @@ intrinsic:
 
 **Fields**:
 - `strategy: none`
-- `base_weight: 0.0`
-- `apply_modifiers: []`
 
 **Example**:
 ```yaml
 intrinsic:
   strategy: none
-  base_weight: 0.0
-  apply_modifiers: []
 ```
+
+---
+
+### Provider parameter blocks
+
+The selected blocks are the only home for these values. All listed fields are
+required whenever their block applies.
+
+| Strategy | Block | Fields |
+|---|---|---|
+| `rnd`, `adaptive_rnd` | `rnd_config` | `feature_dim`, `learning_rate`, `predictor_batch_size` |
+| `adaptive_rnd` | `adaptive_config` | `threshold`, `decay_rate`, `min_weight`, `min_survival_fraction`, `survival_window` |
+| `count_based` | `count_config` | `quantization_width`, `max_entries` |
+| `icm` | `icm_config` | `feature_dim`, `hidden_dim`, `learning_rate`, `inverse_weight`, `forward_weight`, `predictor_batch_size` |
+
+Neural curiosity paces one predictor update per service tick and services its
+FIFO before admitting to a full queue. The queue holds the larger of a
+predictor batch or twice the number of worlds the predictor owns.
 
 ---
 
@@ -764,6 +813,8 @@ shaping:
 - `affordance` (string): Target affordance
 - `min_streak` (int): Minimum streak length for bonus
 
+The streak counts consecutive ticks on which the agent's interaction with the affordance succeeded. A tick with any other outcome (another action, another affordance, a failed interaction) resets it to zero, and the bonus is paid only on ticks where the streak is at least `min_streak`.
+
 **Example**:
 ```yaml
 shaping:
@@ -784,7 +835,7 @@ shaping:
 **Fields**:
 - `type: diversity_bonus`
 - `weight` (float): Bonus magnitude
-- `min_unique_affordances` (int): Minimum unique affordances for bonus
+- `min_unique_affordances` (int ≥ 1): Minimum unique affordances for bonus; at most the number the level deploys
 
 **Example**:
 ```yaml
@@ -808,10 +859,13 @@ shaping:
 - `time_ranges` (list[TimeRange]): Time windows with multipliers
 
 **TimeRange**:
-- `start_hour` (int): Start hour [0-23]
-- `end_hour` (int): End hour [0-23]
+- `start_hour` (int ≥ 0): Start hour, inside the level's day (`0 .. day_length - 1`)
+- `end_hour` (int ≥ 0): End hour, inside the level's day; a window whose start is after its end wraps past midnight
 - `affordance` (string): Affordance to reward
 - `multiplier` (float): Bonus multiplier for this window
+
+Requires a level with active temporal mechanics; on a level without a clock the bonus is
+refused at compile (`DAC-REF-018`).
 
 **Example**:
 ```yaml
@@ -923,189 +977,165 @@ shaping:
 
 ### L0_0_minimal (Temporal Credit Assignment)
 
-**Goal**: Single-resource temporal credit assignment
-
-**Strategy**: Multiplicative with energy only
+Only energy changes. Health stays at 1.0, so the multiplicative extrinsic term
+reduces to energy. The relatively high intrinsic weight has no crisis suppression.
 
 ```yaml
-drive_as_code:
-  version: "1.0"
-
+drive:
+  # Bug side of "Low Energy Delirium". Differs from L0_5 only in the three
+  # lesson knobs: extrinsic type, no energy_crisis suppression, base_weight.
   modifiers: {}
-
   extrinsic:
     type: multiplicative
     base: 1.0
-    bars: [energy]
-
-  intrinsic:
-    strategy: rnd
-    base_weight: 0.1
+    bars: [energy, health]      # health is pinned at 1.0 in this level
     apply_modifiers: []
-
+  intrinsic:
+    strategy: adaptive_rnd
+    base_weight: 0.5
+    apply_modifiers: []
+    scope: per_world
+    initial_weight: 1.0
+    rnd_config:
+      feature_dim: 128
+      learning_rate: 0.0001
+      predictor_batch_size: 256
+    adaptive_config:
+      threshold: 100.0
+      decay_rate: 0.995
+      min_weight: 0.01
+      min_survival_fraction: 0.4
+      survival_window: 100
   shaping: []
-
   composition:
     normalize: false
     clip: null
-    log_components: true
-    log_modifiers: true
 ```
-
-**Pedagogical Note**: "Low Energy Delirium" bug present - agents exploit low energy for exploration.
 
 ---
 
 ### L0_5_dual_resource (Multiple Resources)
 
-**Goal**: Fix "Low Energy Delirium" bug with constant base
-
-**Strategy**: Constant base with shaped bonuses
+The extrinsic reward has a constant base and bonuses for energy and health.
+The `energy_crisis` modifier zeros weighted intrinsic reward below 0.2 energy.
 
 ```yaml
-drive_as_code:
-  version: "1.0"
-
-  modifiers: {}
-
+drive:
+  # Fix side of "Low Energy Delirium". Differs from L0_0 only in the three
+  # lesson knobs: extrinsic type, energy_crisis suppression, base_weight.
+  modifiers:
+    energy_crisis:
+      bar: energy
+      ranges:
+      - name: range_0
+        min: 0.0
+        max: 0.2
+        multiplier: 0.0
+      - name: range_1
+        min: 0.2
+        max: 1.0
+        multiplier: 1.0
   extrinsic:
     type: constant_base_with_shaped_bonus
-    base_reward: 1.0
+    base_reward: 0.01
     bar_bonuses:
-      - bar: energy
-        center: 0.5
-        scale: 0.5
-      - bar: health
-        center: 0.5
-        scale: 0.5
-      - bar: satiation
-        center: 0.5
-        scale: 0.5
-      - bar: hygiene
-        center: 0.5
-        scale: 0.5
+    - bar: energy
+      center: 0.0
+      scale: 0.5
+    - bar: health
+      center: 0.0
+      scale: 0.5
     variable_bonuses: []
-
+    apply_modifiers: []
   intrinsic:
-    strategy: rnd
+    strategy: adaptive_rnd
     base_weight: 0.1
-    apply_modifiers: []
-
+    apply_modifiers:
+    - energy_crisis
+    scope: per_world
+    initial_weight: 1.0
+    rnd_config:
+      feature_dim: 128
+      learning_rate: 0.0001
+      predictor_batch_size: 256
+    adaptive_config:
+      threshold: 100.0
+      decay_rate: 0.995
+      min_weight: 0.01
+      min_survival_fraction: 0.4
+      survival_window: 100
   shaping: []
-
   composition:
     normalize: false
     clip: null
-    log_components: true
-    log_modifiers: true
 ```
 
-**Pedagogical Note**: Constant base prevents reward hacking - compare against L0_0 to demonstrate importance of reward structure.
+The clean A/B uses L0_0's world with L0_5's `drive.yaml` as the treatment, a one-file
+swap. The reward contrast is authored, but its effect on learned behaviour is unmeasured.
 
 ---
 
-### L1_full_observability (Full Observability Baseline)
+### L1, L2 and L3 (shared drive)
 
-**Goal**: Full observability baseline with multiplicative reward
-
-**Strategy**: Multiplicative (energy × health)
+`L1_full_observability`, `L2_partial_observability` and `L3_temporal_mechanics` ship one identical
+`drive.yaml`: a constant base with energy and health bonuses, `energy_crisis` suppression of the
+intrinsic term, and two shaping bonuses. The levels differ in world and curriculum, not in reward.
 
 ```yaml
-drive_as_code:
-  version: "1.0"
-
-  modifiers: {}
-
+drive:
+  modifiers:
+    energy_crisis:
+      bar: energy
+      ranges:
+      - name: range_0
+        min: 0.0
+        max: 0.2
+        multiplier: 0.0
+      - name: range_1
+        min: 0.2
+        max: 1.0
+        multiplier: 1.0
   extrinsic:
-    type: multiplicative
-    base: 1.0
-    bars: [energy, health]
-
-  intrinsic:
-    strategy: rnd
-    base_weight: 1.0  # Higher intrinsic weight
+    type: constant_base_with_shaped_bonus
+    base_reward: 0.01
+    bar_bonuses:
+    - bar: energy
+      center: 0.0
+      scale: 0.5
+    - bar: health
+      center: 0.0
+      scale: 0.5
+    variable_bonuses: []
     apply_modifiers: []
-
-  shaping: []
-
+  intrinsic:
+    strategy: adaptive_rnd
+    base_weight: 0.1
+    apply_modifiers:
+    - energy_crisis
+    scope: per_world
+    initial_weight: 1.0
+    rnd_config:
+      feature_dim: 128
+      learning_rate: 0.0001
+      predictor_batch_size: 256
+    adaptive_config:
+      threshold: 100.0
+      decay_rate: 0.995
+      min_weight: 0.01
+      min_survival_fraction: 0.4
+      survival_window: 100
+  shaping:
+  - type: approach_reward
+    weight: 0.01
+    target_affordance: EAT
+    max_distance: 5.0
+  - type: completion_bonus
+    weight: 0.1
+    affordance: SLEEP
   composition:
     normalize: false
     clip: null
-    log_components: true
-    log_modifiers: true
 ```
-
-**Pedagogical Note**: Higher intrinsic weight (1.0) encourages exploration in full observability.
-
----
-
-### L2_partial_observability (POMDP with LSTM)
-
-**Goal**: POMDP learning with partial observability
-
-**Strategy**: Multiplicative (energy × health)
-
-```yaml
-drive_as_code:
-  version: "1.0"
-
-  modifiers: {}
-
-  extrinsic:
-    type: multiplicative
-    base: 1.0
-    bars: [energy, health]
-
-  intrinsic:
-    strategy: rnd
-    base_weight: 0.1  # Lower intrinsic weight
-    apply_modifiers: []
-
-  shaping: []
-
-  composition:
-    normalize: false
-    clip: null
-    log_components: true
-    log_modifiers: true
-```
-
-**Pedagogical Note**: Lower intrinsic weight (0.1) - let extrinsic milestones drive learning in partial observability where exploration is harder.
-
----
-
-### L3_temporal_mechanics (Time-Based Dynamics)
-
-**Goal**: Time-based dynamics with day/night cycle
-
-**Strategy**: Multiplicative (energy × health)
-
-```yaml
-drive_as_code:
-  version: "1.0"
-
-  modifiers: {}
-
-  extrinsic:
-    type: multiplicative
-    base: 1.0
-    bars: [energy, health]
-
-  intrinsic:
-    strategy: rnd
-    base_weight: 1.0  # Higher for temporal exploration
-    apply_modifiers: []
-
-  shaping: []
-
-  composition:
-    normalize: false
-    clip: null
-    log_components: true
-    log_modifiers: true
-```
-
-**Pedagogical Note**: Higher intrinsic weight (1.0) encourages temporal exploration patterns.
 
 ---
 
@@ -1116,7 +1146,7 @@ drive_as_code:
 **Pattern**: Disable intrinsic curiosity when resources critically low
 
 ```yaml
-drive_as_code:
+drive:
   modifiers:
     energy_crisis:
       bar: energy
@@ -1134,11 +1164,15 @@ drive_as_code:
     type: multiplicative
     base: 1.0
     bars: [energy, health]
+    apply_modifiers: []
 
   intrinsic:
     strategy: rnd
     base_weight: 0.5
     apply_modifiers: [energy_crisis]  # Apply suppression
+    scope: per_world
+    initial_weight: 0.1
+    rnd_config: {feature_dim: 128, learning_rate: 0.0001, predictor_batch_size: 32}
 ```
 
 ---
@@ -1148,7 +1182,7 @@ drive_as_code:
 **Pattern**: Chain multiple modifiers for compound effects
 
 ```yaml
-drive_as_code:
+drive:
   modifiers:
     energy_crisis:
       bar: energy
@@ -1187,7 +1221,7 @@ drive_as_code:
 **Pattern**: Use VFS variables for custom logic
 
 ```yaml
-drive_as_code:
+drive:
   extrinsic:
     type: constant_base_with_shaped_bonus
     base_reward: 1.0
@@ -1197,11 +1231,15 @@ drive_as_code:
         weight: 2.0
       - variable: health_urgency
         weight: 2.0
+    apply_modifiers: []
 
   intrinsic:
     strategy: rnd
     base_weight: 0.1
     apply_modifiers: []
+    scope: per_world
+    initial_weight: 0.1
+    rnd_config: {feature_dim: 128, learning_rate: 0.0001, predictor_batch_size: 32}
 
   shaping:
     - type: vfs_variable
@@ -1223,7 +1261,7 @@ is fixed by compiler policy; access-role fields are not part of variable authori
 **Checks**:
 1. **Modifier references**: All bars/variables exist
 2. **Extrinsic references**: All bars/variables exist
-3. **Shaping references**: All affordances exist
+3. **Shaping references**: All affordances exist and are deployed on the level; `timing_bonus` only with a clock
 4. **Modifier coverage**: Ranges cover [0.0, 1.0] without gaps
 5. **Modifier self-references**: modifiers dict contains all referenced names
 
@@ -1233,7 +1271,14 @@ is fixed by compiler policy; access-role fields are not part of variable authori
 - `DAC-REF-003`: Extrinsic references undefined bar
 - `DAC-REF-004`: Extrinsic bar bonus references undefined bar
 - `DAC-REF-005`: Extrinsic variable bonus references undefined VFS variable
-- `DAC-REF-006`: Shaping bonus references undefined affordance
+- `DAC-REF-006` … `DAC-REF-009`: Shaping bonus (approach, completion, streak, timing) references undefined affordance
+- `DAC-REF-010` … `DAC-REF-015`: Shaping bonus references undefined bar or VFS variable
+- `DAC-REF-016`: Extrinsic `vfs_variable` references undefined VFS variable (the refusal names the spelling to use: a registry variable's bare id)
+- `DAC-REF-017`: Shaping bonus names an affordance the level does not deploy
+- `DAC-REF-018`: `timing_bonus` on a level without active temporal mechanics
+- `DAC-REF-019`: `timing_bonus` hour at or past the level's day length
+- `DAC-REF-020`: `diversity_bonus` needs more unique affordances than the level deploys
+- `DAC-REF-021`: `approach_reward` on an aspatial substrate
 
 ### Runtime Validation
 
@@ -1259,11 +1304,15 @@ extrinsic:
   type: multiplicative
   base: 1.0
   bars: [energy]
+  apply_modifiers: []
 
 intrinsic:
   strategy: rnd
   base_weight: 0.1
   apply_modifiers: []
+  scope: per_world
+  initial_weight: 0.1
+  rnd_config: {feature_dim: 128, learning_rate: 0.0001, predictor_batch_size: 32}
 
 shaping: []
 ```
@@ -1287,7 +1336,7 @@ Add comments explaining what behavior the config is intended to teach/demonstrat
 ```yaml
 # Pedagogical Goal: Demonstrate "Low Energy Delirium" bug
 # Teaching Moment: Compare against L0_5 to show importance of reward structure
-drive_as_code:
+drive:
   # ... config ...
 ```
 
@@ -1307,15 +1356,13 @@ uv run scripts/run_demo.py --config configs/L1_full_observability
 
 ---
 
-### 5. Log Components Separately
+### 5. Read the Component Breakdown
 
-Enable `log_components: true` to track extrinsic/intrinsic/shaping breakdown in TensorBoard.
-
-```yaml
-composition:
-  log_components: true  # Enables tensorboard logging
-  log_modifiers: true   # Log modifier multipliers
-```
+The extrinsic/intrinsic/shaping breakdown is always logged to TensorBoard
+(`Rewards/Extrinsic_Mean`, `Rewards/Intrinsic_Mean`, `Rewards/Shaping_Mean`,
+`Rewards/Composition_Mean`, `Rewards/Intrinsic_Weight_Mean`). `Composition` is what
+`composition.normalize` and `composition.clip` changed, so the four always sum to the
+delivered reward.
 
 ---
 

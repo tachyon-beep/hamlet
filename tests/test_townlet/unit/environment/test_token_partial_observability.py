@@ -14,8 +14,7 @@ def test_gridnd_4d_partial_observability_is_supported(config_pack_factory) -> No
         data["stratum"]["substrate"] = {
             "type": "gridnd",
             "gridnd": {
-                "dimension_sizes": [5, 5, 5, 5],
-                "boundary": "clamp",
+                "rank": 4,
                 "distance_metric": "manhattan",
                 "topology": "hypercube",
             },
@@ -23,11 +22,10 @@ def test_gridnd_4d_partial_observability_is_supported(config_pack_factory) -> No
 
     mutate_stratum_yaml(config_dir, set_gridnd)
     mutate_curriculum_yaml(config_dir, lambda data: data["curriculum"].update({"active_vision": "partial", "vision_range": 0.5}))
-    # GridND binds WAIT itself; the template's custom WAIT would shadow it and is refused.
-    actions_path = config_dir / "actions.yaml"
-    actions = yaml.safe_load(actions_path.read_text())
-    actions["actions"]["custom_actions"] = [action for action in actions["actions"]["custom_actions"] if action["name"] != "WAIT"]
-    actions_path.write_text(yaml.safe_dump(actions, sort_keys=False))
+    arena_path = config_dir / "levels" / "L0_test" / "arena.yaml"
+    arena = yaml.safe_load(arena_path.read_text())
+    arena["arena"]["axes"] = [{"size": 5, "boundary": "clamp"}] * 4
+    arena_path.write_text(yaml.safe_dump(arena, sort_keys=False))
 
     env = make_vectorized_env_from_pack(
         config_dir,

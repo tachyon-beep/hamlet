@@ -12,13 +12,6 @@ affordances:
       schedule:
       - start: 6
         end: 22
-    deployment:
-      type: fixed
-      positions:
-      - - 2
-        - 2
-      - - 5
-        - 5
     interactions:
       on_start:
       - modify: bar.satiation
@@ -35,13 +28,6 @@ affordances:
       energy: 0.0
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 0
-        - 0
-      - - 7
-        - 7
     interactions:
       on_start:
       - modify: bar.energy
@@ -62,11 +48,6 @@ affordances:
       schedule:
       - start: 9
         end: 17
-    deployment:
-      type: fixed
-      positions:
-      - - 4
-        - 4
     interactions:
       on_start:
       - modify: bar.money
@@ -82,11 +63,6 @@ affordances:
       money: 1.0
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 1
-        - 1
     interactions:
       on_start:
       - modify: bar.hygiene
@@ -104,11 +80,6 @@ affordances:
       satiation: 0.1
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 6
-        - 6
     interactions:
       on_start:
       - modify: bar.fitness
@@ -125,11 +96,6 @@ affordances:
       energy: 0.1
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 3
-        - 3
     interactions:
       on_start:
       - modify: bar.social
@@ -146,11 +112,6 @@ affordances:
       energy: 0.05
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 2
-        - 6
     interactions:
       on_start:
       - modify: bar.mood
@@ -165,11 +126,6 @@ affordances:
       energy: 0.01
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 2
-        - 2
     interactions:
       on_start:
       - modify: bar.satiation
@@ -184,11 +140,6 @@ affordances:
       energy: 0.02
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 1
-        - 1
     interactions:
       on_start:
       - modify: bar.hygiene
@@ -204,11 +155,6 @@ affordances:
       money: 2.0
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 5
-        - 1
     interactions:
       on_start:
       - modify: bar.hygiene
@@ -224,11 +170,6 @@ affordances:
       money: 3.0
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 2
-        - 2
     interactions:
       on_start:
       - modify: bar.satiation
@@ -245,11 +186,6 @@ affordances:
       energy: 0.15
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 4
-        - 2
     interactions:
       on_start:
       - modify: bar.hygiene
@@ -267,11 +203,6 @@ affordances:
       money: 5.0
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 6
-        - 2
     interactions:
       on_start:
       - modify: bar.mood
@@ -290,11 +221,6 @@ affordances:
       schedule:
       - start: 8
         end: 18
-    deployment:
-      type: fixed
-      positions:
-      - - 7
-        - 4
     interactions:
       on_start:
       - modify: bar.health

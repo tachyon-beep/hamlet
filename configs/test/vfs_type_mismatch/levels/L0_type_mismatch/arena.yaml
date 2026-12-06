@@ -1,0 +1,9 @@
+arena:
+  blocked: []
+  axes: [{size: 3, boundary: clamp}, {size: 3, boundary: clamp}]
+  zones: {}
+  placement:
+    resample: every_episode
+    affordances:
+      FOOD: {type: fixed, at: [1, 1]}
+  spawn: {type: random, zone: null, avoid_affordances: false}

@@ -1,0 +1,6 @@
+experiment:
+  version: "1.0"
+  experiment_name: "two_rooms"
+  metadata:
+    name: "Two rooms and a door"
+    description: "Spawn at home and cross the door to reach the job."

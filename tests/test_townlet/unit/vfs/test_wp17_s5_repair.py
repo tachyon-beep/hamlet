@@ -118,10 +118,10 @@ def _pack(
         advance["writes"] = writes
         _dump(pack / "actions.yaml", actions)
     if rules is not None:
-        _dump(pack / "transition_rules.yaml", {"version": "1.0", "transition_rules": rules})
+        _dump(pack / "transition_rules.yaml", {"transition_rules": {"version": "1.0", "transition_rules": rules}})
     if effects is not None:
         budget = {"global": 1, "agent": 1, "item": 1, "affordance": 0}
-        _dump(pack / "effects.yaml", {"version": "1.0", "max_active_effects": budget, "effect_definitions": effects})
+        _dump(pack / "effects.yaml", {"effects": {"version": "1.0", "max_active_effects": budget, "effect_definitions": effects}})
     if sleep_on_start is not None:
         path = pack / "levels" / LEVEL / "affordances.yaml"
         affordances = _yaml(path)
@@ -180,7 +180,7 @@ def test_item_state_may_reuse_a_reserved_name(tmp_path: Path) -> None:
 
 def test_the_namespace_refuses_a_reserved_variable_id() -> None:
     with pytest.raises(ValueError, match="reserved"):
-        Namespace(variables=[("intensity", "agent", "scalar")], meters=[], item_profiles={})
+        Namespace(variables=[("intensity", "agent", "scalar", ())], meters=[], item_profiles={})
 
 
 @pytest.mark.parametrize("entity", sorted(ENTITY_NAMES))
@@ -220,7 +220,7 @@ def _items_pack(tmp_path: Path, apple_on_pickup: list[dict], *, effects: list[di
     _dump(pack / "items.yaml", items)
     if effects is not None:
         payload = _yaml(pack / "effects.yaml")
-        payload["effect_definitions"] = effects
+        payload["effects"]["effect_definitions"] = effects
         _dump(pack / "effects.yaml", payload)
     return pack
 
@@ -271,7 +271,7 @@ def test_the_item_binding_is_the_intersection_with_one_type() -> None:
 
 
 def test_tick_resolves_as_the_engine_name_in_every_context() -> None:
-    namespace = Namespace(variables=[("tick", "global", "scalar")], meters=[], item_profiles={})
+    namespace = Namespace(variables=[("tick", "global", "scalar", ())], meters=[], item_profiles={})
     for context in (TRANSITION_WRITE, INTERACTION_PIPELINE, EFFECT_PIPELINE):
         assert namespace.resolve("tick", context).kind == SymbolKind.ENGINE
         with pytest.raises(SpellingError, match="'tick', the engine name, which is no state a write can change"):
@@ -347,7 +347,7 @@ def test_a_nested_interaction_refusal_cites_the_nested_command(tmp_path: Path) -
     (issue,) = _refusal(pack).issues
     assert "write 'public_state'" in issue.message and "on_start[1].then[0]" in issue.message
     affordances = pack / "levels" / LEVEL / "affordances.yaml"
-    assert issue.location == f"{affordances}:{_line_of(affordances, 'modify: public_state')}"
+    assert issue.location == f"{affordances}:{_line_of(affordances, 'value: vfs.public_state')}"
 
 
 def test_an_effect_refusal_cites_the_command(tmp_path: Path) -> None:
@@ -356,7 +356,7 @@ def test_an_effect_refusal_cites_the_command(tmp_path: Path) -> None:
     )
     (issue,) = _refusal(pack).issues
     assert "on_tick[1]" in issue.message
-    assert issue.location == f"{pack / 'effects.yaml'}:{_line_of(pack / 'effects.yaml', 'modify: public_state')}"
+    assert issue.location == f"{pack / 'effects.yaml'}:{_line_of(pack / 'effects.yaml', 'value: vfs.public_state')}"
 
 
 def test_a_bare_meter_interaction_target_names_the_meter_spelling(tmp_path: Path) -> None:

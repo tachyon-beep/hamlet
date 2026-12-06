@@ -1,25 +1,65 @@
-"""Prioritized Experience Replay buffer (Schaul et al. 2016).
+"""Prioritized replay with matching estimators and stable handles.
 
-CRIT-07: Updated to use RewardTensor DTO for explicit composition semantics.
+Physical-slot sample/update addresses the external NumPy
+stream. Qualified batches use persisted sampler configuration and monotonic
+IDs scoped to this buffer/checkpoint history. Only the current wire format may
+restore active rows.
 """
 
 from __future__ import annotations
 
+import copy
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from dataclasses import dataclass, fields
+from types import MappingProxyType
+from typing import Any
 
 import numpy as np
 import torch
 
-if TYPE_CHECKING:
-    from townlet.training.state import RewardTensor
+from townlet.exploration.rng_custody import RNGOperation, process_rng_domain
+from townlet.training import per_sampling
+from townlet.training.replay_contract import (
+    FlatReplayRequest,
+    HistoricalLegalityUnavailable,
+    PreparedReplay,
+    ReplayBatch,
+    ReplayCustody,
+    ReplayPrefix,
+    ReplayReadiness,
+    ReplayRequest,
+    SamplingReceipt,
+    StagedReplayData,
+    clone_transport,
+    replay_device_prepare,
+    replay_device_sample,
+    replay_local,
+    replay_mutation,
+    replay_read,
+    replay_row_selector,
+    validate_successor_masks,
+)
 
-
-PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 4
+PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 15
 PRIORITIZED_REPLAY_BUFFER_KIND = "prioritized"
-PRIORITIZED_REPLAY_BUFFER_STATE_KEYS = frozenset(
+
+
+def _per_tensor_spec(name: str, size: int, obs_dim: int) -> tuple[tuple[int, ...], torch.dtype]:
+    if name in ("observations", "next_observations"):
+        return (size, obs_dim), torch.float32
+    if name == "actions":
+        return (size,), torch.int64
+    if name == "dones":
+        return (size,), torch.bool
+    if name == "rewards":
+        return (size,), torch.float32
+    raise ValueError(f"Unknown PER tensor field {name!r}")
+
+
+_PER_TENSOR_FIELDS = ("observations", "actions", "rewards", "next_observations", "dones")
+_STORAGE_FIELDS = (*_PER_TENSOR_FIELDS, "next_action_masks", "legality_recorded")
+_PER_RING_STATE_KEYS = frozenset(
     {
         "replay_kind",
         "format_version",
@@ -28,161 +68,384 @@ PRIORITIZED_REPLAY_BUFFER_STATE_KEYS = frozenset(
         "beta",
         "beta_initial",
         "beta_annealing",
-        "observations",
-        "actions",
-        "rewards",
-        "rewards_extrinsic",
-        "rewards_intrinsic",
-        "rewards_shaping",
-        "next_observations",
-        "dones",
         "priorities",
         "max_priority",
         "position",
         "size_current",
+        *_PER_TENSOR_FIELDS,
     }
 )
-_PER_TENSOR_FIELDS = (
-    "observations",
-    "actions",
-    "rewards",
-    "rewards_extrinsic",
-    "rewards_intrinsic",
-    "rewards_shaping",
-    "next_observations",
-    "dones",
-)
+_PER_ROW_STATE_KEYS = _PER_RING_STATE_KEYS | {
+    "action_dim",
+    "legality_mode",
+    "next_action_masks",
+    "legality_recorded",
+}
+PRIORITIZED_REPLAY_BUFFER_STATE_KEYS = _PER_ROW_STATE_KEYS | {
+    "unit_ids",
+    "next_unit_id",
+    "sampling_mode",
+    "sampling_origin",
+    "sampling_objective_unit",
+    "sampling_weight_rule",
+    "sampling_rng",
+}
+_MAX_UNIT_COUNTER = 2**63 - 1
+_BIT_GENERATORS: dict[str, type[np.random.BitGenerator]] = {
+    "PCG64": np.random.PCG64,
+    "PCG64DXSM": np.random.PCG64DXSM,
+    "MT19937": np.random.MT19937,
+    "Philox": np.random.Philox,
+    "SFC64": np.random.SFC64,
+}
 
 
 @dataclass(frozen=True)
-class _PrioritizedRestoreCandidate:
-    beta: float
-    priorities: np.ndarray
-    max_priority: float
-    position: int
-    size_current: int
+class _SamplerConfiguration:
+    mode: str
+    origin: str
+    objective_unit: str
+    weight_rule: str
+    rng: np.random.Generator | None
+
+
+@dataclass(frozen=True, slots=True)
+class PrioritizedReplayBatch(ReplayBatch):
+    """A batch of flat delivered transitions."""
+
+    def __post_init__(self) -> None:
+        ReplayBatch.__post_init__(self)
+        if self.observations.ndim != 2:
+            raise ValueError("prioritized batches contain flat transition rows")
+
+
+@dataclass(frozen=True)
+class _PrioritizedRows:
     observations: torch.Tensor | None
     actions: torch.Tensor | None
     rewards: torch.Tensor | None
-    rewards_extrinsic: torch.Tensor | None
-    rewards_intrinsic: torch.Tensor | None
-    rewards_shaping: torch.Tensor | None
     next_observations: torch.Tensor | None
     dones: torch.Tensor | None
+    next_action_masks: torch.Tensor | None
+    legality_recorded: torch.Tensor | None
 
 
 @dataclass(frozen=True)
-class _ValidatedPrioritizedState:
+class _ValidatedPrioritizedState(_PrioritizedRows):
     beta: float
     priorities: np.ndarray
     max_priority: float
     position: int
     size_current: int
     obs_dim: int | None
-    observations: torch.Tensor | None
-    actions: torch.Tensor | None
-    rewards: torch.Tensor | None
-    rewards_extrinsic: torch.Tensor | None
-    rewards_intrinsic: torch.Tensor | None
-    rewards_shaping: torch.Tensor | None
-    next_observations: torch.Tensor | None
-    dones: torch.Tensor | None
+    action_dim: int | None
+    legality_mode: str
+    unit_ids: np.ndarray
+    next_unit_id: int
+    sampler: _SamplerConfiguration
 
 
-class PrioritizedReplayBuffer:
-    """Prioritized Experience Replay buffer with TD-error-based sampling.
+@dataclass(frozen=True)
+class _PrioritizedRestoreCandidate(_PrioritizedRows):
+    beta: float
+    priorities: np.ndarray
+    max_priority: float
+    position: int
+    size_current: int
+    action_dim: int | None
+    legality_mode: str
+    unit_ids: np.ndarray
+    next_unit_id: int
+    sampler: _SamplerConfiguration
 
-    Samples transitions proportional to their TD error (priority).
-    High TD-error transitions are sampled more frequently.
 
-    Reference: Schaul et al. 2016 - "Prioritized Experience Replay"
-    """
+@dataclass(frozen=True)
+class _NativePrioritizedPayload:
+    material: _PrioritizedRestoreCandidate
+    reverse: dict[int, int]
+    configuration: tuple[float, float, bool]
 
-    def __init__(
-        self,
-        capacity: int,
-        alpha: float,
-        beta: float,
-        beta_annealing: bool,
-        device: torch.device,
-    ):
-        """Initialize prioritized replay buffer.
 
-        Args:
-            capacity: Maximum number of transitions
-            alpha: Prioritization exponent (0=uniform, 1=full prioritization)
-            beta: Importance sampling exponent (anneals to 1.0)
-            beta_annealing: Whether to anneal beta to 1.0 over training
-            device: PyTorch device
-        """
-        self.capacity = capacity
-        self.alpha = alpha
-        self.beta = beta
-        self.beta_initial = beta  # CRIT-04: Store initial beta for annealing
-        self.beta_annealing = beta_annealing
-        self.device = device
+class PrioritizedReplayBuffer(ReplayCustody):
+    """Physical ring storage."""
 
-        # Storage tensors (initialized on first push)
+    _flat_wire_version = PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
+
+    def _init_custody(self, device: torch.device) -> None:
+        self._init_device_custody(device)
+
+    _local_cuda_contracts = MappingProxyType(
+        {
+            "push": "PRIORITIZED_REPLAY_BUFFER_PUSH_CUDA",
+            "push_recorded": "PRIORITIZED_REPLAY_BUFFER_PUSH_RECORDED_CUDA",
+            "declare_unconstrained_action_dim": "PRIORITIZED_REPLAY_BUFFER_DECLARE_UNCONSTRAINED_ACTION_DIM_CUDA",
+            "readiness": "PRIORITIZED_REPLAY_BUFFER_READINESS_CUDA",
+            "serialize": "PRIORITIZED_REPLAY_BUFFER_SERIALIZE_CUDA",
+            "validate_serialized": "PRIORITIZED_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA",
+            "update_priorities": "PRIORITIZED_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA",
+            "update_unit_priorities": "PRIORITIZED_REPLAY_BUFFER_UPDATE_UNIT_PRIORITIES_CUDA",
+        }
+    )
+
+    def _replay_children(self, value: object) -> tuple[object, ...]:
+        if isinstance(value, (_ValidatedPrioritizedState, _PrioritizedRestoreCandidate, _SamplerConfiguration, _NativePrioritizedPayload)):
+            return tuple(getattr(value, field.name) for field in fields(value))
+        return super()._replay_children(value)
+
+    def _replay_inventory(
+        self, route: str, args: tuple[Any, ...], kwargs: Mapping[str, Any]
+    ) -> tuple[torch.device | None, tuple[object, ...]]:
+        if route == "load_prepared":
+            return self._flat_install_inventory(self._replay_argument(args, kwargs, 0, "candidate"))
+        retained = tuple(getattr(self, name) for name in _STORAGE_FIELDS)
+        if route in ("push", "push_recorded"):
+            return self._push_inventory(route, args, kwargs, retained, size=self.size_current)
+        if route == "declare_unconstrained_action_dim":
+            width = kwargs.get("action_dim")
+            return (self.device, (self.actions,)) if self.action_dim is None and type(width) is int and width > 0 else (None, ())
+        if route in ("update_priorities", "update_unit_priorities"):
+            return None, (self._replay_argument(args, kwargs, 1, "td_errors"),)
+        if route == "readiness":
+            return None, (self.legality_recorded,)
+        if route == "serialize":
+            return None, (retained if self.size_current else ())
+        if route in ("validate_serialized", "prepare_serialized", "stage_native_restore"):
+            return self._transport_inventory(
+                self._replay_argument(args, kwargs, 0, "state"),
+                "prepare_serialized" if route == "stage_native_restore" else route,
+                kwargs.get("expected_obs_dim"),
+                count_field="size_current",
+            )
+        if route == "materialize_validated":
+            state = self._replay_argument(args, kwargs, 0, "state")
+            if not isinstance(state, _ValidatedPrioritizedState):
+                return None, ()
+            values = (state, *retained)
+            count = state.size_current
+            if isinstance(count, int) and not isinstance(count, bool) and count > 0:
+                return self.device, values
+            return None, values
+        if route in ("sample", "sample_batch"):
+            return self._sample_inventory(
+                route,
+                args,
+                kwargs,
+                retained,
+                size=self.size_current,
+                mode=self._sampler.mode,
+                with_replacement=route == "sample_batch" and self._sampler.mode == "independent_with_replacement",
+                strict=False,
+            )
+        return None, retained
+
+    def __init__(self, capacity: int, alpha: float, beta: float, beta_annealing: bool, device: torch.device):
+        self.capacity, self.alpha, self.beta = capacity, alpha, beta
+        self.beta_initial, self.beta_annealing, self.device = beta, beta_annealing, device
         self.observations: torch.Tensor | None = None
         self.actions: torch.Tensor | None = None
-        self.rewards: torch.Tensor | None = None  # Total reward
-        self.rewards_extrinsic: torch.Tensor | None = None  # DAC extrinsic component
-        self.rewards_intrinsic: torch.Tensor | None = None  # DAC intrinsic component (after modifiers)
-        self.rewards_shaping: torch.Tensor | None = None  # DAC shaping component
+        self.rewards: torch.Tensor | None = None
         self.next_observations: torch.Tensor | None = None
         self.dones: torch.Tensor | None = None
-
-        # Priorities (TD errors)
+        self.next_action_masks: torch.Tensor | None = None
+        self.legality_recorded: torch.Tensor | None = None
+        self.action_dim: int | None = None
+        self.legality_mode = "unconstrained"
         self.priorities = np.zeros(capacity, dtype=np.float32)
-        self.max_priority = 1.0  # Initial priority for new transitions
-        self.position = 0
-        self.size_current = 0
+        self.max_priority = 1.0
+        self.position = self.size_current = 0
+        self.unit_ids = np.full(capacity, -1, dtype=np.int64)
+        self.next_unit_id = 0
+        self._id_to_slot: dict[int, int] = {}
+        self._sampler = self._external_sampler("legacy-constructor")
+        self._installation_identity = object()
+        self._init_custody(device)
 
-    def push(
+    @staticmethod
+    def _external_sampler(origin: str) -> _SamplerConfiguration:
+        mode = per_sampling.SUCCESSIVE
+        return _SamplerConfiguration(mode, origin, "transition", per_sampling.WEIGHT_RULES[mode], None)
+
+    @replay_mutation
+    def configure_sampling(self, *, sampling_mode: str, rng: np.random.Generator, origin: str) -> None:
+        """Own an explicit configured Generator without advancing the caller's RNG."""
+        if not isinstance(rng, np.random.Generator):
+            raise ValueError("PER configure_sampling requires an explicit numpy.random.Generator")
+        state = {
+            "sampling_mode": sampling_mode,
+            "sampling_origin": origin,
+            "sampling_objective_unit": "transition",
+            "sampling_weight_rule": per_sampling.WEIGHT_RULES.get(sampling_mode) if isinstance(sampling_mode, str) else None,
+            "sampling_rng": {
+                "ownership": "owned_numpy_generator",
+                "bit_generator": type(rng.bit_generator).__name__,
+                "state": copy.deepcopy(rng.bit_generator.state),
+            },
+        }
+        sampler = self._validate_sampler(state)
+        self._sampler = sampler
+
+    @staticmethod
+    def _closed_mapping(value: object, keys: tuple[str, ...], field: str, *, prefix: ReplayPrefix) -> Mapping[str, Any]:
+        if prefix.planning and isinstance(value, Mapping):
+            for key in value:
+                prefix.opaque(key)
+        if not isinstance(value, Mapping) or set(value) != set(keys):
+            raise ValueError(f"PER {field} has an invalid closed key set")
+        return value
+
+    @classmethod
+    def _restore_generator(cls, kind: str, raw: object, *, prefix: ReplayPrefix) -> np.random.Generator:
+        """Validate known engine state, then install it on an off-side engine."""
+        if type(kind) is not str or kind not in _BIT_GENERATORS:
+            raise ValueError("PER sampling_rng bit_generator kind is unsupported")
+        keys: tuple[str, ...]
+        if kind == "MT19937":
+            keys = ("bit_generator", "state")
+        elif kind == "Philox":
+            keys = ("bit_generator", "state", "buffer", "buffer_pos", "has_uint32", "uinteger")
+        else:
+            keys = ("bit_generator", "state", "has_uint32", "uinteger")
+        state = cls._closed_mapping(raw, keys, "sampling_rng.state", prefix=prefix)
+        if type(state["bit_generator"]) is not str or state["bit_generator"] != kind:
+            raise ValueError("PER sampling_rng engine kind disagrees with its state")
+
+        def array(value: object, dtype: np.dtype, shape: tuple[int, ...], field: str) -> None:
+            if not isinstance(value, np.ndarray) or value.dtype != dtype or value.shape != shape:
+                raise ValueError(f"PER sampling_rng {field} dtype/shape is invalid")
+
+        if kind in ("PCG64", "PCG64DXSM"):
+            nested = cls._closed_mapping(state["state"], ("state", "inc"), "sampling_rng.state.state", prefix=prefix)
+            prefix.scalar(
+                nested["state"], lambda value: cls._require_int(value, "sampling_rng.state.state.state", minimum=0, maximum=2**128 - 1)
+            )
+            increment = prefix.scalar(
+                nested["inc"], lambda value: cls._require_int(value, "sampling_rng.state.state.inc", minimum=1, maximum=2**128 - 1)
+            )
+            if increment % 2 != 1:
+                raise ValueError("PER sampling_rng PCG increment must be odd")
+        elif kind == "MT19937":
+            nested = cls._closed_mapping(state["state"], ("key", "pos"), "sampling_rng.state.state", prefix=prefix)
+            array(nested["key"], np.dtype(np.uint32), (624,), "MT19937 key")
+            prefix.require(lambda: bool(np.any(nested["key"])), "PER sampling_rng MT19937 key cannot be all zero", (nested["key"],))
+            prefix.scalar(nested["pos"], lambda value: cls._require_int(value, "sampling_rng.state.state.pos", minimum=0, maximum=624))
+        elif kind == "Philox":
+            nested = cls._closed_mapping(state["state"], ("counter", "key"), "sampling_rng.state.state", prefix=prefix)
+            array(nested["counter"], np.dtype(np.uint64), (4,), "Philox counter")
+            array(nested["key"], np.dtype(np.uint64), (2,), "Philox key")
+            array(state["buffer"], np.dtype(np.uint64), (4,), "Philox buffer")
+            prefix.scalar(state["buffer_pos"], lambda value: cls._require_int(value, "sampling_rng.state.buffer_pos", minimum=0, maximum=4))
+        else:
+            nested = cls._closed_mapping(state["state"], ("state",), "sampling_rng.state.state", prefix=prefix)
+            array(nested["state"], np.dtype(np.uint64), (4,), "SFC64 state")
+        if kind != "MT19937":
+            prefix.scalar(state["has_uint32"], lambda value: cls._require_int(value, "sampling_rng.state.has_uint32", minimum=0, maximum=1))
+            prefix.scalar(
+                state["uinteger"], lambda value: cls._require_int(value, "sampling_rng.state.uinteger", minimum=0, maximum=2**32 - 1)
+            )
+        # Zero is an explicit restore-only placeholder, immediately replaced by
+        # the complete validated saved state. No draw uses this placeholder.
+        prefix.values.append(state)
+        prefix.finish()
+        engine = _BIT_GENERATORS[kind](0)
+        try:
+            engine.state = copy.deepcopy(dict(state))
+        except (ValueError, TypeError, OverflowError) as error:
+            raise ValueError(f"PER sampling_rng {kind} state is invalid") from error
+        return np.random.Generator(engine)
+
+    @classmethod
+    def _sampler_validation(cls, state: Mapping[str, Any], *, prefix: ReplayPrefix) -> _SamplerConfiguration:
+        mode, origin = state["sampling_mode"], state["sampling_origin"]
+        if type(mode) is not str or mode not in per_sampling.WEIGHT_RULES:
+            raise ValueError("PER sampling_mode is unsupported")
+        if type(origin) is not str or origin not in ("authored", "legacy-constructor"):
+            raise ValueError("PER sampling_origin is unsupported")
+        if type(state["sampling_objective_unit"]) is not str or state["sampling_objective_unit"] != "transition":
+            raise ValueError("PER sampling_objective_unit must be transition")
+        if type(state["sampling_weight_rule"]) is not str or state["sampling_weight_rule"] != per_sampling.WEIGHT_RULES[mode]:
+            raise ValueError("PER sampling_weight_rule contradicts sampling_mode")
+        descriptor = cls._closed_mapping(state["sampling_rng"], ("ownership", "bit_generator", "state"), "sampling_rng", prefix=prefix)
+        ownership = descriptor["ownership"]
+        if type(ownership) is not str:
+            raise ValueError("PER sampling_rng ownership must be a string")
+        if ownership == "numpy_global_legacy":
+            if (
+                mode != per_sampling.SUCCESSIVE
+                or origin != "legacy-constructor"
+                or descriptor["bit_generator"] is not None
+                or descriptor["state"] is not None
+            ):
+                raise ValueError("PER external-global sampler ownership/configuration contradicts its metadata")
+            rng = None
+        elif ownership == "owned_numpy_generator":
+            if origin != "authored":
+                raise ValueError("PER owned Generator requires authored sampling_origin")
+            rng = cls._restore_generator(descriptor["bit_generator"], descriptor["state"], prefix=prefix)
+        else:
+            raise ValueError("PER sampling_rng ownership is unsupported")
+        prefix.finish()
+        return _SamplerConfiguration(mode, origin, "transition", per_sampling.WEIGHT_RULES[mode], rng)
+
+    @classmethod
+    def _validate_sampler(cls, state: Mapping[str, Any]) -> _SamplerConfiguration:
+        return cls._sampler_validation(state, prefix=ReplayPrefix(planning=False))
+
+    @staticmethod
+    def _sampler_metadata(sampler: _SamplerConfiguration) -> dict[str, Any]:
+        descriptor: dict[str, Any] = {"ownership": "numpy_global_legacy", "bit_generator": None, "state": None}
+        if sampler.rng is not None:
+            descriptor = {
+                "ownership": "owned_numpy_generator",
+                "bit_generator": type(sampler.rng.bit_generator).__name__,
+                "state": copy.deepcopy(sampler.rng.bit_generator.state),
+            }
+        return {
+            "sampling_mode": sampler.mode,
+            "sampling_origin": sampler.origin,
+            "sampling_objective_unit": sampler.objective_unit,
+            "sampling_weight_rule": sampler.weight_rule,
+            "sampling_rng": descriptor,
+        }
+
+    @classmethod
+    def _clone_sampler(cls, sampler: _SamplerConfiguration) -> _SamplerConfiguration:
+        return cls._validate_sampler(cls._sampler_metadata(sampler))
+
+    @property
+    @replay_read
+    def installation_identity(self) -> object:
+        """Opaque local identity of the most recent successful replay installation."""
+        return self._installation_identity
+
+    @property
+    @replay_read
+    def retained_transitions(self) -> int:
+        return self.size_current
+
+    def _validate_push(
         self,
         observations: torch.Tensor,
         actions: torch.Tensor,
-        rewards: RewardTensor,  # CRIT-07: Now accepts RewardTensor
+        rewards: torch.Tensor,
         next_observations: torch.Tensor,
         dones: torch.Tensor,
-    ) -> None:
-        """Add batch of transitions to buffer with max priority.
-
-        CRIT-07: Now accepts RewardTensor instead of separate extrinsic/intrinsic.
-        MED-14: PER stores pre-composed rewards by design (from DAC). This is intentional,
-        not a limitation. Alternative design (storing components) would require per-sample
-        recomposition at training time, adding unnecessary overhead.
-
-        Args:
-            observations: [batch, obs_dim] observations
-            actions: [batch] actions
-            rewards: RewardTensor with pre-composed total rewards
-            next_observations: [batch, obs_dim] next observations
-            dones: [batch] done flags
-        """
-        if observations.ndim != 2 or observations.dtype is not torch.float32:
-            raise ValueError(
-                f"observations must be 2D with dtype torch.float32, got shape {tuple(observations.shape)} and dtype {observations.dtype}"
-            )
-        if next_observations.ndim != 2 or next_observations.dtype is not torch.float32:
-            raise ValueError(
-                "next_observations must be 2D with dtype torch.float32, "
-                f"got shape {tuple(next_observations.shape)} and dtype {next_observations.dtype}"
-            )
-        if actions.ndim != 1 or actions.dtype is not torch.int64:
-            raise ValueError(f"actions must be 1D with dtype torch.int64, got shape {tuple(actions.shape)} and dtype {actions.dtype}")
-        if rewards.total.ndim != 1 or rewards.total.dtype is not torch.float32:
-            raise ValueError(
-                f"rewards.total must be 1D with dtype torch.float32, got shape {tuple(rewards.total.shape)} and dtype {rewards.total.dtype}"
-            )
-        if dones.ndim != 1 or dones.dtype is not torch.bool:
-            raise ValueError(f"dones must be 1D with dtype torch.bool, got shape {tuple(dones.shape)} and dtype {dones.dtype}")
-
-        batch_size = observations.shape[0]
-        obs_dim = observations.shape[1]
+        *,
+        prefix: ReplayPrefix,
+    ) -> int:
+        if observations.ndim != 2 or observations.dtype != torch.float32 or observations.shape[1] < 1:
+            raise ValueError("observations must be 2D with dtype torch.float32 and positive observation width")
+        if next_observations.ndim != 2 or next_observations.dtype != torch.float32:
+            raise ValueError("next_observations must be 2D with dtype torch.float32")
+        if actions.ndim != 1 or actions.dtype != torch.int64:
+            raise ValueError("actions must be 1D with dtype torch.int64")
+        if not isinstance(rewards, torch.Tensor) or rewards.ndim != 1 or rewards.dtype != torch.float32:
+            raise ValueError("rewards must be 1D with dtype torch.float32")
+        if dones.ndim != 1 or dones.dtype != torch.bool:
+            raise ValueError("dones must be 1D with dtype torch.bool")
+        batch_size, obs_dim = observations.shape
         if batch_size > self.capacity:
             raise ValueError(f"batch_size ({batch_size}) exceeds buffer capacity ({self.capacity})")
-        if actions.shape[0] != batch_size or rewards.total.shape[0] != batch_size or dones.shape[0] != batch_size:
+        if actions.shape[0] != batch_size or rewards.shape[0] != batch_size or dones.shape[0] != batch_size:
             raise ValueError("PER transition batch tensors must have the same leading dimension.")
         if next_observations.shape != observations.shape:
             raise ValueError(
@@ -190,285 +453,338 @@ class PrioritizedReplayBuffer:
             )
         if self.observations is not None and obs_dim != self.observations.shape[1]:
             raise ValueError(f"observations obs_dim ({obs_dim}) != current buffer obs_dim ({self.observations.shape[1]})")
-        for field, tensor in (
+        prefix.require(lambda: not bool((actions < 0).any()), "actions must be nonnegative", (actions,))
+        for name, value in (
             ("observations", observations),
-            ("rewards.total", rewards.total),
             ("next_observations", next_observations),
+            ("rewards", rewards),
         ):
-            if not bool(torch.isfinite(tensor).all()):
-                raise ValueError(f"{field} must contain only finite values")
-        for field, component in (
-            ("rewards.extrinsic", rewards.extrinsic),
-            ("rewards.intrinsic", rewards.intrinsic),
-            ("rewards.shaping", rewards.shaping),
-        ):
-            if component is None:
-                continue
-            if component.ndim != 1 or component.shape[0] != batch_size or component.dtype is not torch.float32:
-                raise ValueError(f"{field} must have shape ({batch_size},) and dtype torch.float32")
-            if not bool(torch.isfinite(component).all()):
-                raise ValueError(f"{field} must contain only finite values")
+            prefix.require(lambda: bool(torch.isfinite(value).all()), f"{name} must contain only finite values", (value,))
+        return batch_size
 
-        # Initialize storage on first push
-        if self.observations is None:
-            self.observations = torch.zeros(self.capacity, obs_dim, device=self.device)
-            self.actions = torch.zeros(self.capacity, dtype=torch.long, device=self.device)
-            self.rewards = torch.zeros(self.capacity, device=self.device)
-            self.rewards_extrinsic = torch.zeros(self.capacity, device=self.device)
-            self.rewards_intrinsic = torch.zeros(self.capacity, device=self.device)
-            self.rewards_shaping = torch.zeros(self.capacity, device=self.device)
-            self.next_observations = torch.zeros(self.capacity, obs_dim, device=self.device)
-            self.dones = torch.zeros(self.capacity, dtype=torch.bool, device=self.device)
+    @replay_local(mutation=True, ordinary_serialization=False)
+    def push(
+        self, observations: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_observations: torch.Tensor, dones: torch.Tensor
+    ) -> None:
+        """Retain the explicitly unconstrained public adapter and legacy sample."""
+        masks = None
+        if self.action_dim is not None:
+            masks = torch.ones((*dones.shape, self.action_dim), dtype=torch.bool, device=dones.device)
+        self._push(observations, actions, rewards, next_observations, dones, masks)
 
-        # Mypy: guard attributes after allocation
-        assert self.observations is not None
-        assert self.actions is not None
-        assert self.rewards is not None
-        assert self.rewards_extrinsic is not None
-        assert self.rewards_intrinsic is not None
-        assert self.rewards_shaping is not None
-        assert self.next_observations is not None
-        assert self.dones is not None
+    @replay_local(mutation=True, ordinary_serialization=False)
+    def push_recorded(
+        self,
+        observations: torch.Tensor,
+        actions: torch.Tensor,
+        rewards: torch.Tensor,
+        next_observations: torch.Tensor,
+        dones: torch.Tensor,
+        next_action_masks: torch.Tensor,
+    ) -> None:
+        if not isinstance(next_action_masks, torch.Tensor) or next_action_masks.ndim != 2:
+            raise ValueError("next_action_masks must be a bool tensor of shape [batch, action_dim]")
+        validate_successor_masks(next_action_masks, dones, action_dim=next_action_masks.shape[1])
+        self._push(observations, actions, rewards, next_observations, dones, next_action_masks)
 
-        # Move tensors to device
-        observations = observations.to(self.device)
-        actions = actions.to(self.device)
-        next_observations = next_observations.to(self.device)
-        dones = dones.to(self.device)
+    @replay_local(mutation=True, ordinary_serialization=False)
+    def declare_unconstrained_action_dim(self, *, action_dim: int) -> None:
+        """Explicitly declare all actions legal for existing unconstrained live rows."""
+        self._require_int(action_dim, "action_dim", minimum=1, maximum=2**63 - 1)
+        if self.action_dim is not None:
+            if self.action_dim != action_dim:
+                raise ValueError("action_dim differs from current buffer vocabulary")
+            return
+        if self.actions is not None and bool((self.actions[: self.size_current] >= action_dim).any()):
+            raise ValueError("existing unconstrained actions exceed the supplied action vocabulary")
+        masks = torch.ones((self.capacity, action_dim), dtype=torch.bool, device=self._effective_replay_device)
+        recorded = torch.zeros(self.capacity, dtype=torch.bool, device=self._effective_replay_device)
+        recorded[: self.size_current].fill_(True)
+        self.next_action_masks, self.legality_recorded = masks, recorded
+        self.action_dim, self.legality_mode = action_dim, "recorded"
 
-        # CRIT-07: Use pre-composed total from RewardTensor
-        reward_totals = rewards.total.to(self.device)
+    @staticmethod
+    def _insertion_priority(maximum: float) -> np.float32:
+        """Validate the actual storage conversion, without changing saved metadata."""
+        if not math.isfinite(maximum) or maximum <= 0:
+            raise ValueError("PER max_priority must be finite and positive for insertion")
+        with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+            priority = np.float32(maximum)
+        if not np.isfinite(priority) or priority <= 0:
+            raise ValueError("PER max_priority must convert to a positive finite float32 insertion priority")
+        return priority
 
-        # Loop over batch and store each transition
-        for i in range(batch_size):
-            idx = self.position % self.capacity
+    def _push_commit_metadata(self, batch: int, *, prefix: ReplayPrefix) -> np.float32:
+        counter = self.next_unit_id
+        prefix.opaque(counter)
+        if counter > _MAX_UNIT_COUNTER - batch:
+            raise OverflowError("PER unit ID counter exhausted before insertion")
+        maximum = self.max_priority
+        prefix.opaque(maximum)
+        return self._insertion_priority(maximum)
 
-            # Direct tensor indexing (no list operations, no device churn)
-            self.observations[idx] = observations[i]
-            self.actions[idx] = actions[i]
-            self.rewards[idx] = reward_totals[i]  # CRIT-07: Use total from RewardTensor
-            self.next_observations[idx] = next_observations[i]
-            self.dones[idx] = dones[i]
-
-            # Store components if available
-            if rewards.extrinsic is not None:
-                self.rewards_extrinsic[idx] = rewards.extrinsic[i].to(self.device)
-            if rewards.intrinsic is not None:
-                self.rewards_intrinsic[idx] = rewards.intrinsic[i].to(self.device)
-            if rewards.shaping is not None:
-                self.rewards_shaping[idx] = rewards.shaping[i].to(self.device)
-
-            # Assign max priority to new transition
-            self.priorities[idx] = self.max_priority
-
-            self.position = (self.position + 1) % self.capacity
-            self.size_current = min(self.size_current + 1, self.capacity)
-
-    def sample(self, batch_size: int) -> dict:
-        """Sample batch with priority-based sampling.
-
-        MED-03: Current implementation uses O(n) np.random.choice sampling.
-        Future optimization: Use segment tree (sum-tree) for O(log n) sampling.
-        Reference: Schaul et al. 2016 Appendix B.2.1
-
-        Returns:
-            Batch dict with keys: observations, actions, rewards,
-            next_observations, dones, weights, indices
-
-        Raises:
-            ValueError: If batch_size exceeds buffer size or capacity
-        """
-        # LOW-16: Validate batch_size constraints
-        if batch_size <= 0:
-            raise ValueError(f"batch_size must be positive, got {batch_size}")
-        if batch_size > self.capacity:
-            raise ValueError(f"batch_size ({batch_size}) exceeds buffer capacity ({self.capacity})")
-
-        # Guard: buffer must have enough transitions
-        if self.size_current < batch_size:
-            raise ValueError(f"Buffer size ({self.size_current}) < batch_size ({batch_size})")
-
-        # MED-03: O(n) sampling - acceptable for buffer sizes < 1M, but could use segment tree for scale
-        # Compute sampling probabilities from priorities
-        priorities = self.priorities[: self.size_current]
-        probs = priorities**self.alpha
-        probs /= probs.sum()
-
-        # Sample indices
-        indices = np.random.choice(self.size_current, batch_size, p=probs, replace=False)
-
-        # Compute importance sampling weights
-        weights = (self.size_current * probs[indices]) ** (-self.beta)
-        weights /= weights.max()  # Normalize by max weight
-
-        # Mypy: guard attributes
-        assert self.observations is not None
-        assert self.actions is not None
-        assert self.rewards is not None
-        assert self.next_observations is not None
-        assert self.dones is not None
-
-        # Convert indices to tensor for vectorized gathering
-        indices_tensor = torch.tensor(indices, dtype=torch.long, device=self.device)
-
-        # Gather batch (direct tensor indexing, no stacking or device transfer)
-        batch = {
-            "observations": self.observations[indices_tensor],
-            "actions": self.actions[indices_tensor],
-            "rewards": self.rewards[indices_tensor],
-            "next_observations": self.next_observations[indices_tensor],
-            "dones": self.dones[indices_tensor],
-            "weights": torch.tensor(weights, dtype=torch.float32, device=self.device),
-            "indices": indices,
+    def _push(self, observations, actions, rewards, next_observations, dones, masks) -> None:
+        prefix = ReplayPrefix(planning=False)
+        batch_size = self._validate_push(observations, actions, rewards, next_observations, dones, prefix=prefix)
+        width = None
+        if masks is not None:
+            prefix.masks(masks, dones, action_dim=masks.shape[1])
+            width = masks.shape[1]
+        action_dim = self._push_action_dim(actions, width, size=self.size_current, prefix=prefix)
+        if not batch_size:
+            return
+        insertion_priority = self._push_commit_metadata(batch_size, prefix=prefix)
+        values = {
+            "observations": observations,
+            "actions": actions,
+            "rewards": rewards,
+            "next_observations": next_observations,
+            "dones": dones,
         }
+        values["legality_recorded"] = torch.full((batch_size,), masks is not None, dtype=torch.bool, device=dones.device)
+        if masks is not None:
+            values["next_action_masks"] = masks
+        moved = {name: value.detach().to(self._effective_replay_device).clone() for name, value in values.items()}
+        storage = {name: getattr(self, name) for name in _STORAGE_FIELDS}
+        for name, value in moved.items():
+            if storage[name] is None:
+                storage[name] = torch.zeros((self.capacity, *value.shape[1:]), dtype=value.dtype, device=self._effective_replay_device)
+        physical = (np.arange(batch_size, dtype=np.int64) + self.position) % self.capacity
+        indices = torch.from_numpy(physical.copy()).to(self._effective_replay_device)
+        priorities, unit_ids = self.priorities.copy(), self.unit_ids.copy()
+        priorities[physical] = insertion_priority
+        unit_ids[physical] = np.arange(self.next_unit_id, self.next_unit_id + batch_size, dtype=np.int64)
+        size = min(self.size_current + batch_size, self.capacity)
+        # A valid Python maximum may round upward when stored. Preserve it at
+        # restore, then cover all actual committed priorities after insertion.
+        maximum = max(self.max_priority, float(priorities[:size].max()))
+        reverse = self._id_to_slot.copy()
+        for slot in physical:
+            previous = int(self.unit_ids[slot])
+            if previous >= 0:
+                reverse.pop(previous)
+            reverse[int(unit_ids[slot])] = int(slot)
+        if action_dim is not None and self.action_dim is None and self.size_current:
+            storage["next_action_masks"][: self.size_current].fill_(True)
+            storage["legality_recorded"][: self.size_current].fill_(True)
+        for name, value in moved.items():
+            storage[name][indices] = value
+        for name, value in storage.items():
+            setattr(self, name, value)
+        self.priorities, self.unit_ids, self._id_to_slot = priorities, unit_ids, reverse
+        self.max_priority = maximum
+        self.next_unit_id += batch_size
+        self.position = (self.position + batch_size) % self.capacity
+        self.size_current = size
+        self.action_dim = action_dim
+        if action_dim is None:
+            self.legality_mode = "unconstrained"
+        else:
+            self.legality_mode = "recorded"
 
-        return batch
+    def _draw(self, batch_size: int) -> SamplingReceipt:
+        return per_sampling.sample_legacy_units(
+            self.priorities[: self.size_current].astype(np.float64), alpha=self.alpha, beta=self.beta, batch_size=batch_size
+        )
 
+    @replay_device_sample
+    def sample(self, batch_size: int, *, lineage: RNGOperation | None) -> dict:
+        """Global NumPy successive sampling with physical indices and float32 weights."""
+        if (
+            not isinstance(batch_size, (bool, np.bool_))
+            and isinstance(batch_size, (int, np.integer))
+            and batch_size > 0
+            and self.size_current < batch_size
+        ):
+            raise ValueError(f"Buffer size ({self.size_current}) < batch_size ({batch_size})")
+        receipt = per_sampling.sample_legacy_float32_units(
+            self.priorities[: self.size_current].astype(np.float64), alpha=self.alpha, beta=self.beta, batch_size=batch_size
+        )
+        indices = receipt.indices.copy()
+        # Retain the existing dictionary dtype without silently overflowing a
+        # mathematically valid float64 correction at this narrower boundary.
+        with np.errstate(over="ignore", under="ignore"):
+            weights = receipt.weights.astype(np.float32)
+        if not np.isfinite(weights).all() or np.any(weights <= 0):
+            position = int(np.flatnonzero(~np.isfinite(weights) | (weights <= 0))[0])
+            raise ValueError(f"PER legacy sample weight at physical index {indices[position]} is not positive finite representable float32")
+        selected = torch.tensor(indices, dtype=torch.long, device=self._effective_replay_device)
+        select_rows = replay_row_selector(selected, transport=False)
+        result: dict[str, torch.Tensor | np.ndarray] = {
+            name: select_rows(getattr(self, name)) for name in ("observations", "actions", "rewards", "next_observations", "dones")
+        }
+        result.update(weights=torch.tensor(weights, dtype=torch.float32, device=self._effective_replay_device), indices=indices)
+        if self.next_action_masks is not None:
+            assert self.legality_recorded is not None
+            result["next_action_masks"] = select_rows(self.next_action_masks)
+            result["legality_recorded"] = select_rows(self.legality_recorded)
+        return result
+
+    def _check_request(self, request: ReplayRequest) -> None:
+        if type(request) is not FlatReplayRequest:
+            raise ValueError("prioritized replay supports flat transition requests")
+        if not request.matches(sampling_mode=self._sampler.mode):
+            raise ValueError("PER request sampling_mode differs from configured mode; use configure_sampling explicitly")
+
+    @replay_local(mutation=False, ordinary_serialization=False)
+    def readiness(self, request: ReplayRequest) -> ReplayReadiness:
+        return self._readiness(request)
+
+    def _readiness(self, request: ReplayRequest) -> ReplayReadiness:
+        self._check_request(request)
+        qualified = (
+            self.action_dim is not None and self.legality_recorded is not None and bool(self.legality_recorded[: self.size_current].all())
+        )
+        if qualified:
+            sampleable = self.size_current
+        else:
+            sampleable = 0
+        if self.size_current < request.min_transitions:
+            return ReplayReadiness(False, self.size_current, sampleable, "warmup")
+        if not sampleable or (self._sampler.mode == per_sampling.SUCCESSIVE and sampleable < request.batch_size):
+            return ReplayReadiness(False, self.size_current, sampleable, "batch_unavailable")
+        return ReplayReadiness(True, self.size_current, sampleable, "ready")
+
+    @replay_device_sample
+    def sample_batch(self, request: ReplayRequest, *, lineage: RNGOperation | None) -> PrioritizedReplayBatch:
+        ready = self._readiness(request)
+        if not ready.ready:
+            raise ValueError(
+                f"prioritized replay unavailable: {ready.reason}; "
+                f"retained={ready.retained_transitions}, sampleable={ready.sampleable_units}"
+            )
+        if self._sampler.rng is None:
+            receipt = self._draw(request.batch_size)
+        else:
+            receipt = per_sampling.sample_units(
+                self.priorities[: self.size_current].astype(np.float64),
+                alpha=self.alpha,
+                beta=self.beta,
+                batch_size=request.batch_size,
+                mode=self._sampler.mode,
+                rng=self._sampler.rng,
+            )
+        indices, weights = receipt.indices, receipt.weights
+        selected = torch.tensor(indices, dtype=torch.int64, device=self._effective_replay_device)
+        select_rows = replay_row_selector(selected, transport=True)
+        return PrioritizedReplayBatch(
+            **{
+                name: select_rows(getattr(self, name))
+                for name in ("observations", "actions", "rewards", "next_observations", "dones", "next_action_masks", "legality_recorded")
+            },
+            loss_mask=torch.ones(request.batch_size, dtype=torch.bool, device=self._effective_replay_device),
+            lengths=torch.ones(request.batch_size, dtype=torch.int64, device=self._effective_replay_device),
+            unit_ids=torch.from_numpy(self.unit_ids[indices].copy()).to(self._effective_replay_device),
+            weights=torch.from_numpy(weights.copy()).to(self._effective_replay_device),
+            sampling=receipt,
+        )
+
+    @replay_local(mutation=True, ordinary_serialization=False)
     def update_priorities(self, indices: np.ndarray, td_errors: torch.Tensor) -> None:
-        """Update priorities for sampled transitions.
+        """Update immediate physical slots; durable callers use stable unit IDs."""
+        priorities, maximum = self._prepare_priority_update(indices, td_errors, stable=False)
+        self.priorities, self.max_priority = priorities, maximum
 
-        MED-08: The abs() call ensures priorities are positive even if callers
-        accidentally pass signed TD errors. This is defensive programming, not a bug.
-        Callers should pass absolute TD errors, but this guarantees correctness.
+    @replay_local(mutation=True, ordinary_serialization=False)
+    def update_unit_priorities(self, unit_ids: np.ndarray, td_errors: torch.Tensor) -> None:
+        """Reject retired IDs rather than updating a new occupant of their slot."""
+        priorities, maximum = self._prepare_priority_update(unit_ids, td_errors, stable=True)
+        self.priorities, self.max_priority = priorities, maximum
 
-        Args:
-            indices: Indices of sampled transitions
-            td_errors: TD errors (should be absolute values, but abs() ensures it)
-        """
-        td_errors_np = td_errors.detach().cpu().numpy()
+    def _prepare_priority_update(self, indices: np.ndarray, td_errors: torch.Tensor, *, stable: bool) -> tuple[np.ndarray, float]:
+        if stable:
+            field = "unit_ids"
+        else:
+            field = "indices"
+        if not isinstance(indices, np.ndarray) or indices.ndim != 1 or indices.dtype.kind not in "iu":
+            raise ValueError(f"PER {field} must be a one-dimensional integer array")
+        if stable and indices.dtype != np.int64:
+            raise ValueError("PER unit_ids must have dtype int64")
+        if not isinstance(td_errors, torch.Tensor) or td_errors.ndim != 1 or td_errors.shape != indices.shape or td_errors.is_complex():
+            raise ValueError(f"PER td_errors shape/length must match {field} and contain real values")
+        values = td_errors.detach().to(device="cpu", dtype=torch.float64).numpy()
+        if not np.isfinite(values).all():
+            position = int(np.flatnonzero(~np.isfinite(values))[0])
+            raise ValueError(f"PER td_errors at {field}[{position}]={indices[position]} is not finite")
+        slots = []
+        for position, raw in enumerate(indices):
+            index = int(raw)
+            if stable:
+                if index not in self._id_to_slot:
+                    raise ValueError(f"PER stale or unknown unit ID {index} at unit_ids[{position}]")
+                slots.append(self._id_to_slot[index])
+            else:
+                if not 0 <= index < self.size_current:
+                    raise ValueError(f"PER indices[{position}]={index} is outside the active physical slots")
+                slots.append(index)
+        with np.errstate(over="ignore", invalid="ignore"):
+            candidates = (np.abs(values) + 1e-6).astype(np.float32)
+        invalid = np.flatnonzero(~np.isfinite(candidates) | (candidates <= 0))
+        if invalid.size:
+            position = int(invalid[0])
+            raise ValueError(f"PER priority at {field}[{position}]={indices[position]} is not positive finite representable float32")
+        reduced: dict[int, float] = {}
+        for slot, priority in zip(slots, candidates, strict=True):
+            if slot in reduced:
+                reduced[slot] = max(reduced[slot], float(priority))
+            else:
+                reduced[slot] = float(priority)
+        priorities = self.priorities.copy()
+        for slot, priority in reduced.items():
+            priorities[slot] = priority
+        maximum = self.max_priority
+        if reduced:
+            maximum = max(maximum, max(reduced.values()))
+        return priorities, maximum
 
-        for idx, td_error in zip(indices, td_errors_np):
-            # MED-08: abs() is defensive - ensures positive priorities even if caller forgets
-            self.priorities[idx] = abs(td_error) + 1e-6  # Small epsilon to avoid zero priority
-
-        # float() is required, not cosmetic: ndarray.max() returns np.floating, and
-        # max(float, np.floating) widens to SupportsDunderLT | SupportsDunderGT.
-        self.max_priority = max(self.max_priority, float(self.priorities[: self.size_current].max()))
-
+    @replay_mutation
     def anneal_beta(self, total_steps: int, current_step: int) -> None:
-        """Anneal beta toward 1.0 over training.
-
-        Args:
-            total_steps: Total training steps
-            current_step: Current training step
-        """
         if self.beta_annealing:
-            # CRIT-03: Guard against zero division
             if total_steps <= 0:
                 return
             progress = min(current_step / total_steps, 1.0)
-            # CRIT-04: Use stored initial beta instead of hardcoded 0.4
             self.beta = self.beta_initial + (1.0 - self.beta_initial) * progress
 
+    @replay_read
     def size(self) -> int:
-        """Return current buffer size."""
         return self.size_current
 
+    @replay_read
     def __len__(self) -> int:
-        """Return current buffer size (required by VectorizedPopulation)."""
         return self.size_current
 
+    @replay_mutation
     def clear(self) -> None:
-        """Reset buffer to empty state and deallocate storage.
-
-        Resets size and position to 0, sets all storage tensors to None,
-        resets priorities array to zeros, and resets max_priority to 1.0.
-        Buffer can be reused after clearing.
-        """
-        self.size_current = 0
-        self.position = 0
-        self.observations = None
-        self.actions = None
-        self.rewards = None
-        self.rewards_extrinsic = None
-        self.rewards_intrinsic = None
-        self.rewards_shaping = None
-        self.next_observations = None
-        self.dones = None
-        self.priorities = np.zeros(self.capacity, dtype=np.float32)
+        """Clear active storage, keeping the current annealed beta."""
+        priorities = np.zeros(self.capacity, dtype=np.float32)
+        unit_ids = np.full(self.capacity, -1, dtype=np.int64)
+        reverse: dict[int, int] = {}
+        self.size_current = self.position = 0
+        for name in _STORAGE_FIELDS:
+            setattr(self, name, None)
+        self.action_dim, self.legality_mode = None, "unconstrained"
+        self.priorities, self.unit_ids, self._id_to_slot = priorities, unit_ids, reverse
         self.max_priority = 1.0
 
+    @replay_read
     def stats(self) -> dict[str, Any]:
-        """Return buffer statistics for introspection.
-
-        Returns:
-            Dictionary with keys:
-                - size: Current number of transitions stored
-                - capacity: Maximum buffer capacity
-                - occupancy_ratio: size / capacity (0.0 to 1.0)
-                - memory_bytes: Approximate memory usage in bytes (includes priorities)
-                - device: Device string (e.g., 'cpu', 'cuda:0')
-        """
-        # Calculate memory usage
-        memory_bytes = 0
+        memory_bytes = sum(value.numel() * value.element_size() for name in _STORAGE_FIELDS if (value := getattr(self, name)) is not None)
+        # Retain the old empty/unallocated memory report; allocated arrays include priorities.
         if self.observations is not None:
-            # All tensors are preallocated to capacity
-            assert self.actions is not None
-            assert self.rewards is not None
-            assert self.rewards_extrinsic is not None
-            assert self.rewards_intrinsic is not None
-            assert self.rewards_shaping is not None
-            assert self.next_observations is not None
-            assert self.dones is not None
-
-            memory_bytes = (
-                self.observations.element_size() * self.observations.numel()
-                + self.actions.element_size() * self.actions.numel()
-                + self.rewards.element_size() * self.rewards.numel()
-                + self.rewards_extrinsic.element_size() * self.rewards_extrinsic.numel()
-                + self.rewards_intrinsic.element_size() * self.rewards_intrinsic.numel()
-                + self.rewards_shaping.element_size() * self.rewards_shaping.numel()
-                + self.next_observations.element_size() * self.next_observations.numel()
-                + self.dones.element_size() * self.dones.numel()
-                + self.priorities.nbytes  # NumPy array
-            )
-
-        # Calculate occupancy ratio
-        occupancy_ratio = self.size_current / self.capacity if self.capacity > 0 else 0.0
-
+            memory_bytes += self.priorities.nbytes
         return {
             "size": self.size_current,
             "capacity": self.capacity,
-            "occupancy_ratio": occupancy_ratio,
+            "occupancy_ratio": self.size_current / self.capacity if self.capacity > 0 else 0.0,
             "memory_bytes": memory_bytes,
             "device": str(self.device),
         }
 
+    @replay_local(mutation=False, ordinary_serialization=True)
     def serialize(self) -> dict:
-        """Serialize the exact current prioritized replay artifact."""
-        if self.observations is None:
-            return {
-                "replay_kind": PRIORITIZED_REPLAY_BUFFER_KIND,
-                "format_version": PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
-                "capacity": self.capacity,
-                "alpha": self.alpha,
-                "beta": self.beta,
-                "beta_initial": self.beta_initial,
-                "beta_annealing": self.beta_annealing,
-                "observations": None,
-                "actions": None,
-                "rewards": None,
-                "rewards_extrinsic": None,
-                "rewards_intrinsic": None,
-                "rewards_shaping": None,
-                "next_observations": None,
-                "dones": None,
-                "priorities": self.priorities.copy(),
-                "max_priority": self.max_priority,
-                "position": self.position,
-                "size_current": self.size_current,
-            }
-
-        assert self.observations is not None
-        assert self.actions is not None
-        assert self.rewards is not None
-        assert self.rewards_extrinsic is not None
-        assert self.rewards_intrinsic is not None
-        assert self.rewards_shaping is not None
-        assert self.next_observations is not None
-        assert self.dones is not None
-
-        return {
+        """Keep physical ring rows aligned with capacity-length priorities and position."""
+        empty = self.size_current == 0
+        state = {
             "replay_kind": PRIORITIZED_REPLAY_BUFFER_KIND,
             "format_version": PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
             "capacity": self.capacity,
@@ -476,19 +792,23 @@ class PrioritizedReplayBuffer:
             "beta": self.beta,
             "beta_initial": self.beta_initial,
             "beta_annealing": self.beta_annealing,
-            "observations": self.observations[: self.size_current].cpu().clone(),
-            "actions": self.actions[: self.size_current].cpu().clone(),
-            "rewards": self.rewards[: self.size_current].cpu().clone(),
-            "rewards_extrinsic": self.rewards_extrinsic[: self.size_current].cpu().clone(),
-            "rewards_intrinsic": self.rewards_intrinsic[: self.size_current].cpu().clone(),
-            "rewards_shaping": self.rewards_shaping[: self.size_current].cpu().clone(),
-            "next_observations": self.next_observations[: self.size_current].cpu().clone(),
-            "dones": self.dones[: self.size_current].cpu().clone(),
             "priorities": self.priorities.copy(),
             "max_priority": self.max_priority,
             "position": self.position,
             "size_current": self.size_current,
+            "action_dim": None if empty else self.action_dim,
+            "legality_mode": "unconstrained" if empty else self.legality_mode,
+            "unit_ids": self.unit_ids.copy(),
+            "next_unit_id": self.next_unit_id,
+            **self._sampler_metadata(self._sampler),
         }
+        for name in _STORAGE_FIELDS:
+            value = getattr(self, name)
+            if empty or value is None:
+                state[name] = None
+            else:
+                state[name] = value[: self.size_current].detach().cpu().clone()
+        return state
 
     @staticmethod
     def _require_int(value: object, field: str, *, minimum: int, maximum: int) -> int:
@@ -508,7 +828,9 @@ class PrioritizedReplayBuffer:
         return result
 
     @staticmethod
-    def _require_tensor(state: Mapping[str, Any], field: str, *, dtype: torch.dtype, shape: tuple[int, ...]) -> torch.Tensor:
+    def _require_tensor(
+        state: Mapping[str, Any], field: str, *, dtype: torch.dtype, shape: tuple[int, ...], prefix: ReplayPrefix
+    ) -> torch.Tensor:
         value = state[field]
         if not isinstance(value, torch.Tensor):
             raise ValueError(f"PER checkpoint {field} must be a tensor; got {type(value).__name__}. Regenerate the checkpoint.")
@@ -516,64 +838,62 @@ class PrioritizedReplayBuffer:
             raise ValueError(f"PER checkpoint {field} dtype is {value.dtype}; expected {dtype}. Regenerate the checkpoint.")
         if tuple(value.shape) != shape:
             raise ValueError(f"PER checkpoint {field} shape is {tuple(value.shape)}; expected {shape}. Regenerate the checkpoint.")
-        if dtype.is_floating_point and not bool(torch.isfinite(value).all()):
-            raise ValueError(f"PER checkpoint {field} must contain only finite values. Regenerate the checkpoint.")
-        return value
-
-    def _validate_serialized(
-        self,
-        state: Mapping[str, Any],
-        *,
-        expected_obs_dim: int | None,
-    ) -> _ValidatedPrioritizedState:
-        if not isinstance(state, Mapping):
-            raise ValueError(f"Prioritized replay checkpoint payload must be a mapping; got {type(state).__name__}.")
-        format_version = state.get("format_version")
-        if type(format_version) is not int or format_version != PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION:
-            raise ValueError(
-                f"Cannot load PER checkpoint with format_version {format_version!r}; "
-                f"the exact current format_version is {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}. Regenerate the checkpoint."
+        if dtype.is_floating_point:
+            prefix.require(
+                lambda: bool(torch.isfinite(value).all()),
+                f"PER checkpoint {field} must contain only finite values. Regenerate the checkpoint.",
+                (value,),
             )
-        replay_kind = state.get("replay_kind")
-        if replay_kind != PRIORITIZED_REPLAY_BUFFER_KIND:
-            raise ValueError(
-                f"PER checkpoint replay_kind is {replay_kind!r}; expected {PRIORITIZED_REPLAY_BUFFER_KIND!r}. Regenerate the checkpoint."
-            )
-        state_keys = set(state)
-        if state_keys != PRIORITIZED_REPLAY_BUFFER_STATE_KEYS:
-            missing = sorted(PRIORITIZED_REPLAY_BUFFER_STATE_KEYS - state_keys)
-            unknown = sorted(state_keys - PRIORITIZED_REPLAY_BUFFER_STATE_KEYS)
-            raise ValueError(f"PER checkpoint key set mismatch: missing={missing}, unknown={unknown}. Regenerate the checkpoint.")
+        return prefix.tensor(value)
 
-        capacity = self._require_int(state["capacity"], "capacity", minimum=1, maximum=2**63 - 1)
+    @classmethod
+    def _validate_identity(cls, state: Mapping[str, Any], capacity: int, size: int, *, prefix: ReplayPrefix) -> tuple[np.ndarray, int]:
+        unit_ids = state["unit_ids"]
+        if not isinstance(unit_ids, np.ndarray) or unit_ids.dtype != np.int64 or unit_ids.shape != (capacity,):
+            raise ValueError("PER unit_ids must be a capacity-length int64 array")
+        counter = prefix.scalar(
+            state["next_unit_id"], lambda value: cls._require_int(value, "next_unit_id", minimum=0, maximum=_MAX_UNIT_COUNTER)
+        )
+        live = unit_ids[:size]
+        prefix.require(
+            lambda: not (np.any(live < 0) or np.any(live >= counter) or len(np.unique(live)) != size),
+            "PER live unit_ids must be unique nonnegative IDs strictly below next_unit_id",
+            (unit_ids,),
+        )
+        prefix.require(lambda: not bool(np.any(unit_ids[size:] != -1)), "PER inactive unit_ids must use -1", (unit_ids,))
+        if prefix.planning:
+            return unit_ids, counter
+        return unit_ids.copy(), counter
+
+    def _validate_checkpoint_ring(self, state: Mapping[str, Any], prefix: ReplayPrefix) -> tuple[int, float, int, int, np.ndarray, float]:
+        capacity = prefix.scalar(state["capacity"], lambda value: self._require_int(value, "capacity", minimum=1, maximum=2**63 - 1))
         if capacity != self.capacity:
             raise ValueError(
                 f"PER checkpoint capacity is {capacity}; current capacity is {self.capacity}. "
                 "Regenerate the checkpoint for this configuration."
             )
-        alpha = self._require_float(state["alpha"], "alpha", minimum=0.0, maximum=1.0)
+        alpha = prefix.scalar(state["alpha"], lambda value: self._require_float(value, "alpha", minimum=0.0, maximum=1.0))
         if alpha != self.alpha:
             raise ValueError(f"PER checkpoint alpha is {alpha}; current alpha is {self.alpha}. Regenerate the checkpoint.")
-        beta_initial = self._require_float(state["beta_initial"], "beta_initial", minimum=0.0, maximum=1.0)
-        if beta_initial != self.beta_initial:
+        initial = prefix.scalar(state["beta_initial"], lambda value: self._require_float(value, "beta_initial", minimum=0.0, maximum=1.0))
+        if initial != self.beta_initial:
             raise ValueError(
-                f"PER checkpoint beta_initial is {beta_initial}; current beta_initial is {self.beta_initial}. Regenerate the checkpoint."
+                f"PER checkpoint beta_initial is {initial}; current beta_initial is {self.beta_initial}. Regenerate the checkpoint."
             )
-        beta_annealing = state["beta_annealing"]
-        if type(beta_annealing) is not bool:
+        annealing = state["beta_annealing"]
+        if type(annealing) is not bool:
             raise ValueError("PER checkpoint beta_annealing must be a boolean. Regenerate the checkpoint.")
-        if beta_annealing != self.beta_annealing:
+        if annealing != self.beta_annealing:
             raise ValueError(
-                f"PER checkpoint beta_annealing is {beta_annealing}; current beta_annealing is {self.beta_annealing}. "
-                "Regenerate the checkpoint."
+                f"PER checkpoint beta_annealing is {annealing}; current beta_annealing is {self.beta_annealing}. Regenerate the checkpoint."
             )
-        beta = self._require_float(state["beta"], "beta", minimum=beta_initial, maximum=1.0)
-        if not beta_annealing and beta != beta_initial:
+        beta = prefix.scalar(state["beta"], lambda value: self._require_float(value, "beta", minimum=initial, maximum=1.0))
+        if not annealing and beta != initial:
             raise ValueError("PER checkpoint beta must equal beta_initial when beta annealing is disabled. Regenerate the checkpoint.")
-        size_current = self._require_int(state["size_current"], "size_current", minimum=0, maximum=self.capacity)
-        position = self._require_int(state["position"], "position", minimum=0, maximum=self.capacity - 1)
-        if size_current < self.capacity and position != size_current:
-            raise ValueError(f"PER checkpoint position is {position}; expected {size_current} before wrap. Regenerate the checkpoint.")
+        size = prefix.scalar(state["size_current"], lambda value: self._require_int(value, "size_current", minimum=0, maximum=capacity))
+        position = prefix.scalar(state["position"], lambda value: self._require_int(value, "position", minimum=0, maximum=capacity - 1))
+        if size < capacity and position != size:
+            raise ValueError(f"PER checkpoint position is {position}; expected {size} before wrap. Regenerate the checkpoint.")
         priorities = state["priorities"]
         if not isinstance(priorities, np.ndarray):
             raise ValueError(
@@ -581,178 +901,294 @@ class PrioritizedReplayBuffer:
             )
         if priorities.dtype != np.dtype(np.float32):
             raise ValueError(f"PER checkpoint priorities dtype is {priorities.dtype}; expected float32. Regenerate the checkpoint.")
-        if priorities.shape != (self.capacity,):
-            raise ValueError(
-                f"PER checkpoint priorities shape is {priorities.shape}; expected {(self.capacity,)}. Regenerate the checkpoint."
-            )
-        if not bool(np.isfinite(priorities).all()):
-            raise ValueError("PER checkpoint priorities must contain only finite values. Regenerate the checkpoint.")
-        if np.any(priorities[:size_current] <= 0.0) or np.any(priorities[size_current:] < 0.0):
-            raise ValueError("PER checkpoint priorities are outside the valid positive/zero ranges. Regenerate the checkpoint.")
-        max_priority = self._require_float(state["max_priority"], "max_priority", minimum=0.0, maximum=float("inf"))
-        if max_priority <= 0.0:
-            raise ValueError("PER checkpoint max_priority must be positive. Regenerate the checkpoint.")
-        if size_current and max_priority < float(priorities[:size_current].max()):
-            raise ValueError("PER checkpoint max_priority is below an active priority. Regenerate the checkpoint.")
-
-        if size_current == 0:
-            non_null = [field for field in _PER_TENSOR_FIELDS if state[field] is not None]
-            if non_null:
-                raise ValueError(f"Empty PER checkpoint tensor fields must be null; non-null={non_null}. Regenerate the checkpoint.")
-            return _ValidatedPrioritizedState(
-                beta,
-                priorities,
-                max_priority,
-                0,
-                0,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-            )
-
-        observations = state["observations"]
-        if not isinstance(observations, torch.Tensor) or observations.ndim != 2:
-            raise ValueError("PER checkpoint observations must be a 2D tensor. Regenerate the checkpoint.")
-        obs_dim = observations.shape[1]
-        if obs_dim <= 0:
-            raise ValueError("PER checkpoint observations obs_dim must be positive. Regenerate the checkpoint.")
-        if expected_obs_dim is not None and obs_dim != expected_obs_dim:
-            raise ValueError(
-                f"PER checkpoint obs_dim is {obs_dim}; expected current obs_dim {expected_obs_dim}. Regenerate the checkpoint."
-            )
-        if self.observations is not None and obs_dim != self.observations.shape[1]:
-            raise ValueError(
-                f"PER checkpoint obs_dim is {obs_dim}; current buffer obs_dim is {self.observations.shape[1]}. "
-                "Regenerate the checkpoint."
-            )
-        observations = self._require_tensor(state, "observations", dtype=torch.float32, shape=(size_current, obs_dim))
-        actions = self._require_tensor(state, "actions", dtype=torch.int64, shape=(size_current,))
-        rewards = self._require_tensor(state, "rewards", dtype=torch.float32, shape=(size_current,))
-        rewards_extrinsic = self._require_tensor(state, "rewards_extrinsic", dtype=torch.float32, shape=(size_current,))
-        rewards_intrinsic = self._require_tensor(state, "rewards_intrinsic", dtype=torch.float32, shape=(size_current,))
-        rewards_shaping = self._require_tensor(state, "rewards_shaping", dtype=torch.float32, shape=(size_current,))
-        next_observations = self._require_tensor(state, "next_observations", dtype=torch.float32, shape=(size_current, obs_dim))
-        dones = self._require_tensor(state, "dones", dtype=torch.bool, shape=(size_current,))
-
-        return _ValidatedPrioritizedState(
-            beta,
-            priorities,
-            max_priority,
-            position,
-            size_current,
-            obs_dim,
-            observations,
-            actions,
-            rewards,
-            rewards_extrinsic,
-            rewards_intrinsic,
-            rewards_shaping,
-            next_observations,
-            dones,
+        if priorities.shape != (capacity,):
+            raise ValueError(f"PER checkpoint priorities shape is {priorities.shape}; expected {(capacity,)}. Regenerate the checkpoint.")
+        prefix.require(
+            lambda: bool(np.isfinite(priorities).all()),
+            "PER checkpoint priorities must contain only finite values. Regenerate the checkpoint.",
+            (priorities,),
         )
+        prefix.require(
+            lambda: not (np.any(priorities[:size] <= 0) or np.any(priorities[size:] < 0)),
+            "PER checkpoint priorities are outside the valid positive/zero ranges. Regenerate the checkpoint.",
+            (priorities,),
+        )
+        maximum = prefix.scalar(
+            state["max_priority"], lambda value: self._require_float(value, "max_priority", minimum=0.0, maximum=float("inf"))
+        )
+        if maximum <= 0:
+            raise ValueError("PER checkpoint max_priority must be positive. Regenerate the checkpoint.")
+        prefix.require(
+            lambda: not (size and maximum < float(priorities[:size].max())),
+            "PER checkpoint max_priority is below an active priority. Regenerate the checkpoint.",
+            (priorities,),
+        )
+        return capacity, beta, size, position, priorities, maximum
+
+    def _serialized_validation(
+        self, state: Mapping[str, Any], *, expected_obs_dim: int | None, prefix: ReplayPrefix
+    ) -> _ValidatedPrioritizedState:
+        if not isinstance(state, Mapping):
+            raise ValueError(f"Prioritized replay checkpoint payload must be a mapping; got {type(state).__name__}.")
+        version = state.get("format_version")
+        if type(version) is not int or version != PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION:
+            prefix.scalar(version, lambda value: None)
+            raise ValueError(f"PER checkpoint requires current format_version {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}; got {version!r}")
+        expected_keys = PRIORITIZED_REPLAY_BUFFER_STATE_KEYS
+        kind = state.get("replay_kind")
+        prefix.opaque(kind)
+        if kind != PRIORITIZED_REPLAY_BUFFER_KIND:
+            raise ValueError(
+                f"PER checkpoint replay_kind is {state.get('replay_kind')!r}; expected 'prioritized'. Regenerate the checkpoint."
+            )
+        prefix.keys(state, expected_keys)
+        if set(state) != expected_keys:
+            raise ValueError(
+                f"PER checkpoint key set mismatch: missing={sorted(expected_keys - set(state))}, "
+                f"unknown={sorted(set(state) - expected_keys)}. Regenerate the checkpoint."
+            )
+        capacity, beta, size, position, priorities, maximum = self._validate_checkpoint_ring(state, prefix)
+        self._insertion_priority(maximum)
+        mode = state["legality_mode"]
+        if type(mode) is not str or mode not in ("unconstrained", "recorded"):
+            raise ValueError("PER checkpoint legality_mode is unsupported")
+        geometry = state["action_dim"]
+        if mode == "recorded":
+            prefix.scalar(geometry, lambda value: self._require_int(value, "action_dim", minimum=1, maximum=2**63 - 1))
+            if self.action_dim is not None and geometry != self.action_dim:
+                raise ValueError("PER checkpoint action_dim differs from current buffer vocabulary")
+        elif geometry is not None:
+            raise ValueError("Unconstrained PER cannot claim an action width")
+        tensors: dict[str, Any] = dict.fromkeys(_STORAGE_FIELDS)
+        obs_dim = None
+        if not size:
+            if any(state[name] is not None for name in _STORAGE_FIELDS):
+                raise ValueError("Empty PER checkpoint tensor fields must be null. Regenerate the checkpoint.")
+            if geometry is not None or mode != "unconstrained":
+                raise ValueError("Unallocated empty PER cannot claim captured action metadata")
+        else:
+            observations = state["observations"]
+            if not isinstance(observations, torch.Tensor) or observations.ndim != 2:
+                raise ValueError("PER checkpoint observations must be a 2D tensor. Regenerate the checkpoint.")
+            obs_dim = observations.shape[1]
+            if obs_dim <= 0:
+                raise ValueError("PER checkpoint observations obs_dim must be positive. Regenerate the checkpoint.")
+            prefix.opaque(expected_obs_dim)
+            if expected_obs_dim is not None and obs_dim != expected_obs_dim:
+                raise ValueError(
+                    f"PER checkpoint obs_dim is {obs_dim}; expected current obs_dim {expected_obs_dim}. Regenerate the checkpoint."
+                )
+            if self.observations is not None and obs_dim != self.observations.shape[1]:
+                raise ValueError(
+                    f"PER checkpoint obs_dim is {obs_dim}; current buffer obs_dim is {self.observations.shape[1]}. "
+                    "Regenerate the checkpoint."
+                )
+            for name in _PER_TENSOR_FIELDS:
+                shape, dtype = _per_tensor_spec(name, size, obs_dim)
+                tensors[name] = self._require_tensor(state, name, dtype=dtype, shape=shape, prefix=prefix)
+                if tensors[name].device != observations.device:
+                    raise ValueError("PER checkpoint row tensor devices must agree")
+            prefix.require(
+                lambda: not bool((tensors["actions"] < 0).any()), "PER checkpoint actions must be nonnegative", (tensors["actions"],)
+            )
+            recorded = self._require_tensor(state, "legality_recorded", dtype=torch.bool, shape=(size,), prefix=prefix)
+            if recorded.device != observations.device:
+                raise ValueError("PER checkpoint legality devices must agree with rows")
+            tensors["legality_recorded"] = recorded
+            if mode == "recorded":
+                assert geometry is not None
+                masks = self._require_tensor(state, "next_action_masks", dtype=torch.bool, shape=(size, geometry), prefix=prefix)
+                prefix.masks(masks, tensors["dones"], action_dim=geometry)
+                if not prefix.planning and not bool(recorded.all()):
+                    raise HistoricalLegalityUnavailable("current PER contains unrecorded successor legality")
+                prefix.values.append(recorded)
+                prefix.require(
+                    lambda: not bool((tensors["actions"] >= geometry).any()),
+                    "PER checkpoint actions exceed the declared vocabulary",
+                    (tensors["actions"],),
+                )
+                tensors["next_action_masks"] = masks
+            else:
+                if state["next_action_masks"] is not None:
+                    raise ValueError("Unconstrained PER cannot claim recorded masks or partial capture")
+                prefix.require(
+                    lambda: not bool(recorded.any()), "Unconstrained PER cannot claim recorded masks or partial capture", (recorded,)
+                )
+        unit_ids, counter = self._validate_identity(state, capacity, size, prefix=prefix)
+        sampler = self._sampler_validation(state, prefix=prefix)
+        prefix.finish()
+        return _ValidatedPrioritizedState(
+            **tensors,
+            beta=beta,
+            priorities=priorities.copy(),
+            max_priority=maximum,
+            position=position,
+            size_current=size,
+            obs_dim=obs_dim,
+            action_dim=geometry,
+            legality_mode=mode,
+            unit_ids=unit_ids,
+            next_unit_id=counter,
+            sampler=sampler,
+        )
+
+    def _validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ValidatedPrioritizedState:
+        return self._serialized_validation(state, expected_obs_dim=expected_obs_dim, prefix=ReplayPrefix(planning=False))
 
     def _materialize_serialized(self, state: _ValidatedPrioritizedState) -> _PrioritizedRestoreCandidate:
-        if state.size_current == 0:
-            return _PrioritizedRestoreCandidate(
-                state.beta,
-                state.priorities.copy(),
-                state.max_priority,
-                0,
-                0,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-            )
-
-        assert state.obs_dim is not None
-        assert state.observations is not None
-        assert state.actions is not None
-        assert state.rewards is not None
-        assert state.rewards_extrinsic is not None
-        assert state.rewards_intrinsic is not None
-        assert state.rewards_shaping is not None
-        assert state.next_observations is not None
-        assert state.dones is not None
-        candidate_observations = torch.zeros((self.capacity, state.obs_dim), dtype=torch.float32, device=self.device)
-        candidate_actions = torch.zeros(self.capacity, dtype=torch.int64, device=self.device)
-        candidate_rewards = torch.zeros(self.capacity, dtype=torch.float32, device=self.device)
-        candidate_rewards_extrinsic = torch.zeros(self.capacity, dtype=torch.float32, device=self.device)
-        candidate_rewards_intrinsic = torch.zeros(self.capacity, dtype=torch.float32, device=self.device)
-        candidate_rewards_shaping = torch.zeros(self.capacity, dtype=torch.float32, device=self.device)
-        candidate_next_observations = torch.zeros((self.capacity, state.obs_dim), dtype=torch.float32, device=self.device)
-        candidate_dones = torch.zeros(self.capacity, dtype=torch.bool, device=self.device)
-        candidate_observations[: state.size_current].copy_(state.observations.to(self.device))
-        candidate_actions[: state.size_current].copy_(state.actions.to(self.device))
-        candidate_rewards[: state.size_current].copy_(state.rewards.to(self.device))
-        candidate_rewards_extrinsic[: state.size_current].copy_(state.rewards_extrinsic.to(self.device))
-        candidate_rewards_intrinsic[: state.size_current].copy_(state.rewards_intrinsic.to(self.device))
-        candidate_rewards_shaping[: state.size_current].copy_(state.rewards_shaping.to(self.device))
-        candidate_next_observations[: state.size_current].copy_(state.next_observations.to(self.device))
-        candidate_dones[: state.size_current].copy_(state.dones.to(self.device))
+        if not isinstance(state, _ValidatedPrioritizedState):
+            raise ValueError("PER materialization requires validated replay state")
+        owned = clone_transport(
+            {
+                "replay_kind": PRIORITIZED_REPLAY_BUFFER_KIND,
+                "format_version": PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
+                "capacity": self.capacity,
+                "alpha": self.alpha,
+                "beta": state.beta,
+                "beta_initial": self.beta_initial,
+                "beta_annealing": self.beta_annealing,
+                "priorities": state.priorities,
+                "max_priority": state.max_priority,
+                "position": state.position,
+                "size_current": state.size_current,
+                "action_dim": state.action_dim,
+                "legality_mode": state.legality_mode,
+                "unit_ids": state.unit_ids,
+                "next_unit_id": state.next_unit_id,
+                **self._sampler_metadata(state.sampler),
+                **{name: getattr(state, name) for name in _STORAGE_FIELDS},
+            }
+        )
+        # A prior DTO is not authorization: validate a new owned snapshot against
+        # the current destination before preparing storage or issuing its token.
+        state = self._validate_serialized(owned, expected_obs_dim=state.obs_dim)
+        storage: dict[str, torch.Tensor | None] = {}
+        for name in _STORAGE_FIELDS:
+            value = getattr(state, name)
+            if value is None:
+                storage[name] = None
+            else:
+                allocated = torch.zeros((self.capacity, *value.shape[1:]), dtype=value.dtype, device=self._effective_replay_device)
+                allocated[: state.size_current].copy_(value.to(self._effective_replay_device))
+                storage[name] = allocated
         return _PrioritizedRestoreCandidate(
-            state.beta,
-            state.priorities.copy(),
-            state.max_priority,
-            state.position,
-            state.size_current,
-            candidate_observations,
-            candidate_actions,
-            candidate_rewards,
-            candidate_rewards_extrinsic,
-            candidate_rewards_intrinsic,
-            candidate_rewards_shaping,
-            candidate_next_observations,
-            candidate_dones,
+            **storage,
+            beta=state.beta,
+            priorities=state.priorities.copy(),
+            max_priority=state.max_priority,
+            position=state.position,
+            size_current=state.size_current,
+            action_dim=state.action_dim,
+            legality_mode=state.legality_mode,
+            unit_ids=state.unit_ids.copy(),
+            next_unit_id=state.next_unit_id,
+            sampler=self._clone_sampler(state.sampler),
         )
 
-    def _prepare_serialized(
-        self,
-        state: Mapping[str, Any],
-        *,
-        expected_obs_dim: int | None,
-    ) -> _PrioritizedRestoreCandidate:
-        validated = self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
-        return self._materialize_serialized(validated)
+    def _prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _PrioritizedRestoreCandidate:
+        return self._materialize_serialized(self._validate_serialized(state, expected_obs_dim=expected_obs_dim))
 
-    def validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int) -> _ValidatedPrioritizedState:
-        """Validate exact structure without allocating restore storage or mutating this buffer."""
+    @replay_local(mutation=False, ordinary_serialization=False)
+    def validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ValidatedPrioritizedState:
+        """Validate the current PER wire format without mutating live storage."""
         return self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
 
-    def materialize_validated(self, state: _ValidatedPrioritizedState) -> _PrioritizedRestoreCandidate:
-        """Materialize one restore candidate from already validated structure."""
+    @replay_device_prepare
+    def materialize_validated(self, state: _ValidatedPrioritizedState, *, lineage: RNGOperation | None) -> object:
         return self._materialize_serialized(state)
 
-    def prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _PrioritizedRestoreCandidate:
-        """Validate and materialize the one candidate that will be installed."""
+    @replay_device_prepare
+    def prepare_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None, lineage: RNGOperation | None) -> object:
         return self._prepare_serialized(state, expected_obs_dim=expected_obs_dim)
 
-    def load_prepared(self, candidate: _PrioritizedRestoreCandidate) -> None:
-        """Install a fully validated, already materialized restore candidate."""
-        self.beta = candidate.beta
-        self.priorities = candidate.priorities
-        self.max_priority = candidate.max_priority
-        self.position = candidate.position
-        self.size_current = candidate.size_current
-        self.observations = candidate.observations
-        self.actions = candidate.actions
-        self.rewards = candidate.rewards
-        self.rewards_extrinsic = candidate.rewards_extrinsic
-        self.rewards_intrinsic = candidate.rewards_intrinsic
-        self.rewards_shaping = candidate.rewards_shaping
-        self.next_observations = candidate.next_observations
-        self.dones = candidate.dones
+    def load_prepared(self, candidate: object, *, lineage: RNGOperation | None) -> None:
+        with self._device_operation("install", lineage, "load_prepared", (candidate,), {}, mutation=False) as lease:
+            if type(candidate) is not PreparedReplay:
+                raise ValueError("Prepared replay is foreign, fabricated or already consumed")
+            self._validate_replay(candidate, lease)
+            material = self._prepared_payload(candidate)
+            if not isinstance(material, _PrioritizedRestoreCandidate):
+                raise ValueError("PER installation requires a prepared restore candidate")
+            storage = {name: None if (value := getattr(material, name)) is None else value.detach().clone() for name in _STORAGE_FIELDS}
+            priorities, unit_ids = material.priorities.copy(), material.unit_ids.copy()
+            reverse = {int(unit): slot for slot, unit in enumerate(unit_ids[: material.size_current])}
+            sampler = self._clone_sampler(material.sampler)
 
-    def load_from_serialized(self, state: Mapping[str, Any]) -> None:
-        """Restore only after the complete exact-current artifact validates."""
-        self.load_prepared(self.prepare_serialized(state, expected_obs_dim=None))
+            installation_identity = object()
+
+            def publish() -> None:
+                for name, value in storage.items():
+                    setattr(self, name, value)
+                self.beta, self.priorities, self.max_priority = material.beta, priorities, material.max_priority
+                self.position, self.size_current = material.position, material.size_current
+                self.action_dim, self.legality_mode = material.action_dim, material.legality_mode
+                self.unit_ids, self.next_unit_id, self._id_to_slot = unit_ids, material.next_unit_id, reverse
+                self._sampler = sampler
+
+            self._validate_replay(candidate, lease)
+            self._publish_replay(candidate, publish)
+            self._installation_identity = installation_identity
+
+    def stage_native_restore(
+        self, state: Mapping[str, Any], *, expected_obs_dim: int, parent_plan: object, lineage: RNGOperation | None
+    ) -> StagedReplayData:
+        """Own complete PER storage and the reverse index before native publication."""
+        from townlet.population.vectorized import validate_native_population_data
+
+        validate_native_population_data(plan=parent_plan, owner=self)
+        with self._device_operation(
+            "prepare", lineage, "stage_native_restore", (state,), {"expected_obs_dim": expected_obs_dim}, mutation=False
+        ):
+            validate_native_population_data(plan=parent_plan, owner=self)
+            if (
+                not isinstance(state, Mapping)
+                or "format_version" not in state
+                or type(state["format_version"]) is not int
+                or state["format_version"] != PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
+            ):
+                raise ValueError(f"Native PER restore requires current format_version {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}")
+            material = self._prepare_serialized(state, expected_obs_dim=expected_obs_dim)
+            payload = _NativePrioritizedPayload(
+                material,
+                {int(unit): slot for slot, unit in enumerate(material.unit_ids[: material.size_current])},
+                (self.alpha, self.beta_initial, self.beta_annealing),
+            )
+            data = self._issue_native_replay_data(payload, parent_plan=parent_plan)
+        return data
+
+    def install_native_restore(
+        self, data: object, *, parent_plan: object, attempt: object, restored: object, lineage: RNGOperation | None
+    ) -> None:
+        """Assign preallocated PER state under the actual source-entered C finalizer."""
+        from townlet.environment.restore_attempt import validate_restore_finalizer
+
+        with self._owner_operation(mutation=False):
+            self._native_replay_payload(data, parent_plan=parent_plan)
+            validate_restore_finalizer(attempt=attempt, owner=self, restored=restored)
+        with self._device_operation("install", lineage, "install_native_restore", (data,), {}, mutation=False):
+            payload = self._native_replay_payload(data, parent_plan=parent_plan)
+            validate_restore_finalizer(attempt=attempt, owner=self, restored=restored)
+            if not isinstance(payload, _NativePrioritizedPayload) or not isinstance(data, StagedReplayData):
+                raise ValueError("Native PER installation requires its owned storage data")
+            if payload.configuration != (self.alpha, self.beta_initial, self.beta_annealing):
+                raise ValueError("Native PER configuration changed after staging")
+            material = payload.material
+
+            installation_identity = object()
+
+            def publish() -> None:
+                for name in _STORAGE_FIELDS:
+                    setattr(self, name, getattr(material, name))
+                self.beta, self.priorities, self.max_priority = material.beta, material.priorities, material.max_priority
+                self.position, self.size_current = material.position, material.size_current
+                self.action_dim, self.legality_mode = material.action_dim, material.legality_mode
+                self.unit_ids, self.next_unit_id, self._id_to_slot = material.unit_ids, material.next_unit_id, payload.reverse
+                self._sampler = material.sampler
+
+            self._publish_native_replay_data(data, publish)
+            self._installation_identity = installation_identity
+
+    def load_from_serialized(self, state: Mapping[str, Any], *, lineage: RNGOperation | None) -> None:
+        validated = self.validate_serialized(state, expected_obs_dim=None)
+        with process_rng_domain().hold_restore_membership(lineage=lineage):
+            self.load_prepared(self.materialize_validated(validated, lineage=lineage), lineage=lineage)

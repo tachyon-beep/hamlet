@@ -15,9 +15,12 @@ from __future__ import annotations
 import pytest
 import torch
 
+from tests.test_townlet.helpers.expression import expression_context
+from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.ast_nodes import OperatorType
 from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import FUNCTION_SPECS, VectorTypes
 from townlet.world.expression.history import TemporalHistory
 from townlet.world.expression.parser import ExpressionParser
@@ -153,13 +156,16 @@ def make_context() -> ExecutionContext:
         {"f": torch.zeros(BATCH), "b": torch.zeros(BATCH, dtype=torch.bool), "i": torch.zeros(BATCH, dtype=torch.long)},
         {},
     )
-    return ExecutionContext(
+    return expression_context(
+        Frame(BATCH, ()),
+        schema=SCHEMA,
         bars=bars,
         vfs=vfs,
         temporal={},
-        affordance_positions={"WORK": torch.tensor([2.0, 2.0])},
+        affordance_layout=AffordanceLayout(torch.tensor([[[2.0, 2.0]]]).expand(BATCH, -1, -1), {"WORK": 0}),
         agent_positions=POS.clone(),
         history=history,
+        rng=torch.Generator().manual_seed(0),
     )
 
 
@@ -182,8 +188,13 @@ def declared_class(declared: str) -> str:
 def check_and_evaluate(expression: str) -> tuple[str, torch.Tensor]:
     ast = ExpressionParser().parse(expression)
     declared = TypeChecker(SCHEMA).check(ast)
-    value = Evaluator(make_context()).evaluate(ast)
-    return declared, value
+    frame = Frame(BATCH, ())
+    evaluator = Evaluator(frame, make_context())
+    result = evaluator.evaluate(ast)
+    assert result.kind == declared
+    assert result.rank == int(declared in VectorTypes)
+    assert isinstance(result.value, torch.Tensor)
+    return declared, frame.settle(result.value, result.rank)
 
 
 def test_cases_cover_every_registered_function() -> None:
@@ -330,17 +341,17 @@ def _distance_values(expression: str, goal: torch.Tensor) -> torch.Tensor:
     ast = ExpressionParser().parse(expression)
     TypeChecker(SCHEMA).check(ast)
     context = make_context()
-    context.vfs["goal"] = goal
-    return Evaluator(context).evaluate(ast)
+    context.reads["goal"] = (context.reads["goal"][0], goal)
+    return Evaluator(context.frame, context).settled(ast)
 
 
 def test_nearest_measures_int_points_against_float_candidates_in_float() -> None:
     context = make_context()
-    context.vfs["sites"] = torch.tensor([[0.9, 0.9], [1.9, 1.9]]).expand(BATCH, 2, 2).clone()
+    context.reads["sites"] = (context.reads["sites"][0], torch.tensor([[0.9, 0.9], [1.9, 1.9]]).expand(BATCH, 2, 2).clone())
     ast = ExpressionParser().parse("nearest(ipos, sites)")
     TypeChecker(SCHEMA).check(ast)
     # ipos row (1,1) is 0.14 from (0.9,0.9); truncating the candidates to (0,0)/(1,1) would pick row 1.
-    assert torch.equal(Evaluator(context).evaluate(ast), torch.tensor([0, 0, 1]))
+    assert torch.equal(Evaluator(context.frame, context).settled(ast), torch.tensor([0, 0, 1]))
 
 
 @pytest.mark.parametrize(
@@ -368,11 +379,11 @@ def test_nearest_refuses_vector_candidates_at_type_check(candidates: str) -> Non
 
 def test_nearest_refuses_candidates_without_the_points_world_axis_at_evaluation() -> None:
     context = make_context()
-    context.vfs["sites"] = torch.tensor([[0.9, 0.9], [1.9, 1.9], [5.0, 5.0]])  # [K, D]: no per-world axis
+    context.reads["sites"] = (context.reads["sites"][0], torch.tensor([[0.9, 0.9], [1.9, 1.9], [5.0, 5.0]]))  # [K, D]: no per-world axis
     ast = ExpressionParser().parse("nearest(pos, sites)")
     TypeChecker(SCHEMA).check(ast)
-    with pytest.raises(ValueError, match="candidates are per world"):
-        Evaluator(context).evaluate(ast)
+    with pytest.raises(ValueError, match="does not fit frame"):
+        Evaluator(context.frame, context).settled(ast)
 
 
 @pytest.mark.parametrize(
@@ -390,13 +401,13 @@ def test_a_vecn_width_mismatch_is_a_named_error_at_evaluation(expression: str) -
     TypeChecker(SCHEMA).check(ast)
     name = expression.split("(")[0]
     with pytest.raises(ValueError, match=rf"Function '{name}' requires vectors of one width, got widths"):
-        Evaluator(make_context()).evaluate(ast)
+        Evaluator(Frame(BATCH, ()), make_context()).settled(ast)
 
 
-def test_a_result_built_only_from_literals_has_no_batch_axis() -> None:
+def test_a_result_built_only_from_literals_is_world_invariant() -> None:
     declared, value = check_and_evaluate("one_hot(2, 3)")
     assert declared == "vecNf"
-    assert torch.equal(value, torch.tensor([0.0, 0.0, 1.0]))
+    assert torch.equal(value, torch.tensor([[0.0, 0.0, 1.0]]).expand(BATCH, 3))
     declared, value = check_and_evaluate("one_hot(bar.i - 1, 3)")
     assert declared == "vecNf"
     assert tuple(value.shape) == (BATCH, 3)

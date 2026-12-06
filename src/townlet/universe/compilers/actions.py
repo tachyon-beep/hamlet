@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import torch
-
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.curriculum_config import EnabledActionsConfig
 from townlet.config.items_config import ItemsCatalogConfig, build_item_command_action_name
-from townlet.config.stratum_config import StratumConfig
-from townlet.config.training_v2_config import TrainingV2Config
-from townlet.environment.action_config import ActionConfig
-from townlet.environment.action_labels import PRESET_LABELS, CanonicalAction
-from townlet.substrate.factory import SubstrateFactory
+from townlet.environment.action_labels import PRESET_LABELS, CanonicalAction, directional_preset_labels
+from townlet.substrate.base import SpatialSubstrate
+from townlet.substrate.grid_geometry import DiscreteGridSubstrate
 from townlet.universe.dto import ActionMetadata, ActionSpaceMetadata, RuntimeAction, RuntimeActionSpace
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
@@ -24,14 +21,15 @@ class ActionCompiler:
 
     def build_action_space_metadata(
         self,
-        stratum: StratumConfig,
+        substrate: SpatialSubstrate,
         actions: ActionsConfig,
-        training: TrainingV2Config,
+        enabled_actions: EnabledActionsConfig | None,
         affordances: AffordancesV2Config,
         items: ItemsCatalogConfig | None,
         action_label_overrides: dict[int, str] | None,
         *,
         source_map: SourceMap | None,
+        level_name: str,
     ) -> ActionSpaceMetadata:
         """Build action space metadata using substrate actions + custom actions.
 
@@ -70,39 +68,35 @@ class ActionCompiler:
             )
             next_id += 1
 
-        substrate_actions_cfg = actions.actions.substrate_actions
         allow_interact = len(affordances.affordances) > 0
-        substrate_actions: list[ActionConfig] = []
-        substrate_names: set[str] = set()
 
-        allowed_names_raw = training.enabled_actions.custom if training.enabled_actions else None
+        allowed_names_raw = enabled_actions.custom if enabled_actions is not None else None
         custom_action_names = {custom.name for custom in actions.actions.custom_actions}
-        apply_global_filter = False
-        if allowed_names_raw is not None:
-            apply_global_filter = any(name not in custom_action_names for name in allowed_names_raw)
+        complete_set: frozenset[str] | None = None
+        if enabled_actions is not None:
+            complete_set = enabled_actions.complete_set(custom_action_names)
+        apply_global_filter = complete_set is not None
         allowed_names = set(allowed_names_raw) if allowed_names_raw is not None else None
 
-        if substrate_actions_cfg.inherit:
-            substrate = SubstrateFactory.build(stratum.stratum.substrate, torch.device("cpu"))
-            substrate_actions = substrate.get_default_actions()
-            substrate_names = {a.name for a in substrate_actions}
-            for action in substrate_actions:
-                enabled = True
-                if apply_global_filter and allowed_names is not None:
-                    enabled = action.name in allowed_names
-                if action.name == "INTERACT" and not allow_interact:
-                    enabled = False
-                movement_delta: tuple[float, ...] | None = None
-                if action.type == "movement" and action.delta is not None:
-                    movement_delta = tuple(float(d) for d in action.delta)
-                _add(
-                    action.name,
-                    action.type,
-                    "substrate",
-                    enabled,
-                    movement_delta=movement_delta,
-                    description=action.description or "",
-                )
+        substrate_actions = substrate.get_default_actions()
+        substrate_names = {a.name for a in substrate_actions}
+        for action in substrate_actions:
+            enabled = True
+            if complete_set is not None:
+                enabled = action.name in complete_set
+            if action.name == "INTERACT" and not allow_interact:
+                enabled = False
+            movement_delta: tuple[float, ...] | None = None
+            if action.type == "movement" and action.delta is not None:
+                movement_delta = tuple(float(d) for d in action.delta)
+            _add(
+                action.name,
+                action.type,
+                "substrate",
+                enabled,
+                movement_delta=movement_delta,
+                description=action.description or "",
+            )
 
         reserved_names: set[str] = {"INTERACT"}
         if items is not None:
@@ -181,39 +175,61 @@ class ActionCompiler:
                         enabled = name in allowed_names
                     _add(name, "interaction", "item", enabled)
 
-        label_config = actions.actions.labels
-        label_preset = label_config.preset
+        # Grid extent can make a movement unavailable without changing its action ID.
+        if isinstance(substrate, DiscreteGridSubstrate) and any(mode in {"clamp", "sticky"} for mode in substrate.boundaries):
+            if not any(
+                action.enabled and (action.movement_delta is None or substrate.movement_is_possible(action.movement_delta))
+                for action in entries
+            ):
+                raise CompilationError(
+                    CompilationStage.LEVELS.label,
+                    [
+                        CompilationMessage(
+                            code=ErrorCode.SUBSTRATE_ACTION_INCOMPATIBLE,
+                            message="Level has no legal action on its declared grid. Enable a usable action.",
+                            location=locate(source_map, f"levels/{level_name}/arena"),
+                        )
+                    ],
+                )
 
-        preset_label_map: dict[str, str] = {}
-        if label_preset and label_preset in PRESET_LABELS:
-            preset_labels_obj = PRESET_LABELS[label_preset]
-            for canonical_idx, label in preset_labels_obj.labels.items():
-                canonical_name = CanonicalAction(canonical_idx).name
-                if canonical_name == "MOVE_X_NEGATIVE":
-                    preset_label_map["LEFT"] = label
-                elif canonical_name == "MOVE_X_POSITIVE":
-                    preset_label_map["RIGHT"] = label
-                elif canonical_name == "MOVE_Y_NEGATIVE":
-                    preset_label_map["DOWN"] = label
-                elif canonical_name == "MOVE_Y_POSITIVE":
-                    preset_label_map["UP"] = label
-                elif canonical_name == "MOVE_Z_POSITIVE":
-                    preset_label_map["FORWARD"] = label
-                elif canonical_name == "MOVE_Z_NEGATIVE":
-                    preset_label_map["BACKWARD"] = label
-                elif canonical_name == "INTERACT":
-                    preset_label_map["INTERACT"] = label
-                elif canonical_name == "WAIT":
-                    preset_label_map["WAIT"] = label
+        if action_label_overrides:
+            unknown_ids = sorted(action_label_overrides.keys() - {entry.id for entry in entries})
+            if unknown_ids:
+                raise CompilationError(
+                    CompilationStage.LEVELS.label,
+                    [
+                        CompilationMessage(
+                            code=ErrorCode.ACTION_LABEL_UNKNOWN_ID,
+                            message=f"Action label override refers to unknown action ID {identifier} in the compiled action space.",
+                            location=locate(source_map, f"action_labels:custom[{identifier}]"),
+                        )
+                        for identifier in unknown_ids
+                    ],
+                )
+
+        label_preset = actions.actions.labels.preset
+        controls = directional_preset_labels(label_preset)
+        # UP_Z ascends, decreasing the stored Z coordinate. Math names the coordinate change.
+        ascend, descend = CanonicalAction.MOVE_Z_POSITIVE, CanonicalAction.MOVE_Z_NEGATIVE
+        if label_preset == "math":
+            ascend, descend = descend, ascend
+        preset_label_map = {
+            "LEFT": controls[CanonicalAction.MOVE_X_NEGATIVE],
+            "RIGHT": controls[CanonicalAction.MOVE_X_POSITIVE],
+            "UP": controls[CanonicalAction.MOVE_Y_POSITIVE],
+            "DOWN": controls[CanonicalAction.MOVE_Y_NEGATIVE],
+            "UP_Z": controls[ascend],
+            "DOWN_Z": controls[descend],
+        }
 
         complete_labels: dict[int, str] = {}
-        label_description = PRESET_LABELS[label_preset].description if label_preset and label_preset in PRESET_LABELS else "Custom labels"
-        label_domain = PRESET_LABELS[label_preset].domain if label_preset and label_preset in PRESET_LABELS else "custom"
+        label_description = PRESET_LABELS[label_preset].description
+        label_domain = PRESET_LABELS[label_preset].domain
 
         for entry in entries:
             if action_label_overrides and entry.id in action_label_overrides:
                 complete_labels[entry.id] = action_label_overrides[entry.id]
-            elif entry.name in preset_label_map:
+            elif entry.source == "substrate" and entry.type == "movement" and entry.name in preset_label_map:
                 complete_labels[entry.id] = preset_label_map[entry.name]
             else:
                 complete_labels[entry.id] = entry.name
@@ -238,7 +254,6 @@ class ActionCompiler:
                 costs=dict(action.costs),
                 effects={},
                 delta=action.movement_delta,
-                teleport_to=None,
                 description=action.description or None,
                 icon=None,
                 source_affordance=action.source_affordance,

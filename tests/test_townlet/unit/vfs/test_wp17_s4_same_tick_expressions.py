@@ -23,6 +23,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode, walk_to_affordances
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -88,7 +89,7 @@ def _pack(tmp_path: Path, *, declarations: list[dict], writes: list[dict], rules
     advance["writes"] = writes
     _dump(pack / "actions.yaml", actions)
     if rules is not None:
-        _dump(pack / "transition_rules.yaml", {"version": "1.0", "transition_rules": rules})
+        _dump(pack / "transition_rules.yaml", {"transition_rules": {"version": "1.0", "transition_rules": rules}})
     return pack
 
 
@@ -96,15 +97,9 @@ def _compile(pack: Path) -> CompiledUniverse:
     return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
 
 
-def _env(universe: CompiledUniverse, num_agents: int = 1) -> VectorizedHamletEnv:
-    env = VectorizedHamletEnv.from_universe(universe, level_name=LEVEL, num_agents=num_agents, device="cpu")
-    env.reset()
-    return env
-
-
-def _advance(env: VectorizedHamletEnv) -> None:
-    index = next(i for i, action in enumerate(env.action_space.actions) if action.name == "ADVANCE")
-    env.step(torch.full((env.num_agents,), index, dtype=torch.long))
+def _episode(universe: CompiledUniverse, num_agents: int = 1):
+    worlds = tuple(f"expression-world-{i}" for i in range(num_agents))
+    return start_named_action_episode(universe, level=LEVEL, worlds=worlds)
 
 
 def _read(env: VectorizedHamletEnv, name: str) -> list:
@@ -157,18 +152,18 @@ def test_r11a_bar_money_condition_sees_rich_on_the_same_tick_for_both_lifetimes(
             _write("hits_episode_lifetime", "1.0", condition="rich_ep"),
         ],
     )
-    env = _env(_compile(pack))
+    env, step = _episode(_compile(pack))
     for tick in range(1, 4):
-        _advance(env)
+        step("ADVANCE")
         assert _read(env, "hits_tick_lifetime") == [float(tick)]
         assert _read(env, "hits_episode_lifetime") == [float(tick)]
 
 
 def test_condition_reads_the_expression_on_the_state_the_write_sees(tmp_path: Path) -> None:
     """An earlier action phase moves the input; a later write gated on the expression sees it that tick."""
-    env = _env(_compile(_cash_pack(tmp_path)))
+    env, step = _episode(_compile(_cash_pack(tmp_path)))
     assert _read(env, "rich_e") == [False]  # what a stored read would see on tick 1
-    _advance(env)
+    step("ADVANCE")
     assert _read(env, "cash") == [1.0]
     assert _read(env, "hits_t") == [1.0]
     assert _read(env, "hits_e") == [1.0]
@@ -181,8 +176,8 @@ def test_nested_expression_variables_inline_recursively(tmp_path: Path) -> None:
     assert nested.condition == "very_rich"  # the authored text is the declaration's identity
     assert nested.condition_ast is not None
     assert read_paths(nested.condition_ast) == frozenset({"cash"})
-    env = _env(universe)
-    _advance(env)
+    env, step = _episode(universe)
+    step("ADVANCE")
     assert _read(env, "hits_nested") == [1.0]
 
 
@@ -203,10 +198,10 @@ def test_transition_rule_reads_an_expression_variable_on_the_same_tick(tmp_path:
             }
         ],
     }
-    env = _env(_compile(_cash_pack(tmp_path, rules=[rule])))
-    _advance(env)
+    env, step = _episode(_compile(_cash_pack(tmp_path, rules=[rule])))
+    step("ADVANCE")
     assert _read(env, "rule_hits") == [1.0]
-    _advance(env)
+    step("ADVANCE")
     assert _read(env, "rule_hits") == [2.0]
 
 
@@ -216,8 +211,8 @@ def test_inlining_survives_the_cache_round_trip(tmp_path: Path) -> None:
     cache = tmp_path / "universe.msgpack"
     universe.save_to_cache(cache)
     loaded = CompiledUniverse.load_from_cache(cache)
-    env = _env(loaded)
-    _advance(env)
+    env, step = _episode(loaded)
+    step("ADVANCE")
     assert _read(env, "hits_t") == [1.0]
     assert _read(env, "hits_nested") == [1.0]
 
@@ -253,10 +248,20 @@ def test_per_world_differential(tmp_path: Path) -> None:
             _write("hits_warm", "1.0", condition="warm"),
         ],
     )
-    env = _env(_compile(pack), num_agents=2)
-    env.vfs_registry.set("cash", torch.tensor([0.0, -5.0]), writer="engine")
-    env.vfs_registry.set("heat", torch.tensor([1.0, 0.0]), writer="engine")
-    _advance(env)
+    path = pack / "levels" / LEVEL / "affordances.yaml"
+    affordances = _yaml(path)
+    for affordance in affordances["affordances"]["affordances"]:
+        if affordance["name"] == "SLEEP":
+            affordance["interactions"]["on_start"].append({"modify": "heat", "value": "1.0"})
+        if affordance["name"] == "WORK":
+            affordance["interactions"]["on_start"].append({"modify": "cash", "value": "-5.0"})
+    _dump(path, affordances)
+    env, step = start_vector_action_episode(_compile(pack), level=LEVEL, worlds=("warm", "poor"))
+    walk_to_affordances(env, step, ("SLEEP", "WORK"))
+    step(torch.full((2,), env.action_ids["INTERACT"]))
+    assert _read(env, "cash") == [0.0, -5.0]
+    assert _read(env, "heat") == [1.0, 0.0]
+    step(torch.full((2,), env.action_ids["ADVANCE"]))
     assert _read(env, "hits_rich") == [1.0, 0.0]
     assert _read(env, "hits_warm") == [1.0, 0.0]
 
@@ -385,9 +390,9 @@ def test_episode_lifetime_history_read_compiles_and_reads_storage(tmp_path: Path
     (write,) = universe.get_level(LEVEL).transition_schedule.action_write_program.writes
     assert write.condition_ast is not None
     assert read_paths(write.condition_ast) == frozenset({"lagged"})
-    env = _env(universe)
+    env, step = _episode(universe)
     for _ in range(3):
-        _advance(env)
+        step("ADVANCE")
     assert _read(env, "hits")[0] <= 3.0
 
 

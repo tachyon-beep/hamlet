@@ -1,0 +1,9 @@
+arena:
+  bounds: [[0.0, 10.0]]
+  boundary: clamp
+  zones: {}
+  placement:
+    resample: every_episode
+    affordances:
+      Bed: {type: fixed, at: [0]}
+  spawn: {type: random, zone: null, avoid_affordances: false}

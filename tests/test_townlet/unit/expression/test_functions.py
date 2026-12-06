@@ -1,35 +1,31 @@
 import torch
 
+from tests.test_townlet.helpers.expression import expression_context
 from townlet.world.expression.ast_nodes import Constant, FunctionCall
-from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import FUNCTION_SPECS
 from townlet.world.expression.parser import ExpressionParser
 from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
 
 
-class DummyContext:
-    device = torch.device("cpu")
-
-    def get(self, name: str):
-        raise KeyError(name)
-
-
 def _eval(func: str, *consts: float | bool) -> torch.Tensor:
     args = [Constant(value=v) for v in consts]
-    node = FunctionCall(function_name=func, arguments=args)
-    return Evaluator(DummyContext()).evaluate(node)
+    node = FunctionCall(function_name=func, arguments=tuple(args))
+    context = expression_context(Frame(1, ()), bars={}, vfs={}, temporal={})
+    return Evaluator(context.frame, context).settled(node)
 
 
 def _eval_expr(expr: str, vfs: dict[str, torch.Tensor]) -> torch.Tensor:
     ast = ExpressionParser().parse(expr)
-    context = ExecutionContext(
+    context = expression_context(
+        Frame(next(iter(vfs.values())).shape[0], ()),
         bars={},
         vfs=vfs,
         temporal={},
         device=torch.device("cpu"),
     )
-    return Evaluator(context).evaluate(ast)
+    return Evaluator(context.frame, context).settled(ast)
 
 
 def test_numeric_functions_produce_float():
@@ -65,7 +61,7 @@ def test_count_where_and_threshold():
 
 def test_typechecker_unknown_function_raises():
     tc = TypeChecker(schema={"x": "float"})
-    bad_call = FunctionCall(function_name="not_a_function", arguments=[Constant(value=1.0)])
+    bad_call = FunctionCall(function_name="not_a_function", arguments=(Constant(value=1.0),))
     try:
         tc.visit_function_call(bad_call)
         assert False, "expected TypeCheckError"
@@ -75,10 +71,10 @@ def test_typechecker_unknown_function_raises():
 
 def test_typechecker_validates_signatures():
     tc = TypeChecker(schema={"x": "float", "y": "bool"})
-    ok_call = FunctionCall(function_name="sigmoid", arguments=[Constant(value=1.0)])
+    ok_call = FunctionCall(function_name="sigmoid", arguments=(Constant(value=1.0),))
     assert tc.visit_function_call(ok_call) == "float"
 
-    bad = FunctionCall(function_name="count_where", arguments=[Constant(value=1.0)])
+    bad = FunctionCall(function_name="count_where", arguments=(Constant(value=1.0),))
     try:
         tc.visit_function_call(bad)
         assert False, "expected TypeCheckError for non-bool arg"
@@ -134,11 +130,11 @@ def test_mask_tensor_operator_catalogue_evaluates_with_parser():
     vfs = {
         "value": torch.tensor([1.0, 2.0, 3.0]),
         "mask": torch.tensor([True, False, True]),
-        "idx": torch.tensor([2, 0]),
+        "idx": torch.tensor([2, 0, 1]),
         # Two worlds' vectors: gather/scatter index each world's element axis, never the batch.
-        "rows": torch.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]),
-        "base": torch.zeros(2, 3),
-        "updates": torch.tensor([9.0, 8.0]),
+        "rows": torch.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]),
+        "base": torch.zeros(3, 3),
+        "updates": torch.tensor([9.0, 8.0, 7.0]),
     }
 
     assert torch.allclose(_eval_expr("where(mask, value + 1.0, value - 1.0)", vfs), torch.tensor([2.0, 1.0, 4.0]))
@@ -146,11 +142,11 @@ def test_mask_tensor_operator_catalogue_evaluates_with_parser():
     assert torch.allclose(_eval_expr("masked_set(value, 0.0, mask)", vfs), torch.tensor([0.0, 2.0, 0.0]))
     assert torch.equal(_eval_expr("all(mask, value > 0.0)", vfs), torch.tensor([True, False, True]))
     assert torch.equal(_eval_expr("any(mask, value < 2.0)", vfs), torch.tensor([True, False, True]))
-    assert torch.allclose(_eval_expr("gather(rows, idx)", vfs), torch.tensor([3.0, 4.0]))
-    assert torch.allclose(_eval_expr("scatter(base, idx, updates)", vfs), torch.tensor([[0.0, 0.0, 9.0], [8.0, 0.0, 0.0]]))
+    assert torch.allclose(_eval_expr("gather(rows, idx)", vfs), torch.tensor([3.0, 4.0, 8.0]))
+    assert torch.allclose(_eval_expr("scatter(base, idx, updates)", vfs), torch.tensor([[0.0, 0.0, 9.0], [8.0, 0.0, 0.0], [0.0, 7.0, 0.0]]))
     assert torch.equal(
         _eval_expr("one_hot(idx, 3)", vfs),
-        torch.tensor([[0.0, 0.0, 1.0], [1.0, 0.0, 0.0]]),
+        torch.tensor([[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]),
     )
 
 

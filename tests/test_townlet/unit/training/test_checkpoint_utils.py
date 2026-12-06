@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
 import torch
 
+from tests.test_townlet.unit.demo.test_runner_vfs_hash import completed_runner as completed_runner
 from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
     DEMO_CHECKPOINT_KEYS,
@@ -22,8 +24,8 @@ from townlet.training.checkpoint_utils import (
     validate_demo_checkpoint_runtime_fields,
     verify_checkpoint_digest,
 )
-from townlet.training.state import PopulationCheckpoint
 from townlet.universe.compiler import UniverseCompiler
+from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext
 
 
 @pytest.fixture(scope="module")
@@ -32,9 +34,10 @@ def compiled_universe():
     return compiler.compile(Path("configs/test/model_config"), primary_level="L0_test")
 
 
-def test_demo_checkpoint_payload_requires_exact_current_key_set() -> None:
-    payload = {key: None for key in DEMO_CHECKPOINT_KEYS}
-    payload["version"] = CHECKPOINT_FORMAT_VERSION
+def test_demo_checkpoint_payload_requires_exact_current_key_set(completed_runner) -> None:
+    _, path = completed_runner
+    payload = torch.load(path, map_location="cpu", weights_only=False)
+    assert set(payload) == DEMO_CHECKPOINT_KEYS
     validate_demo_checkpoint_payload(payload)
 
     missing = dict(payload)
@@ -50,17 +53,16 @@ def test_demo_checkpoint_payload_requires_exact_current_key_set() -> None:
 
 def test_demo_checkpoint_runtime_fields_require_exact_bound_values() -> None:
     payload = {key: None for key in DEMO_CHECKPOINT_KEYS}
-    payload["substrate_metadata"] = {"position_dim": 2, "substrate_type": "Grid2DSubstrate"}
     payload["agent_ids"] = ["agent_0"]
     payload["epsilon"] = 0.25
     payload["completed_live_agent_steps"] = 123
     payload["vfs_persistent_state"] = {"season": torch.tensor(3.0)}
-    payload["vfs_random_state"] = {"seed": 42, "episode": 3}
+    payload["vfs_random_state"] = VFSRandomness(
+        context=VFSWorldContext(training_seed=42, world_ids=("checkpoint-test-world",), world_episode_seqs=(3,))
+    ).state()
 
     validate_demo_checkpoint_runtime_fields(
         payload,
-        position_dim=2,
-        substrate_type="Grid2DSubstrate",
         num_agents=1,
     )
 
@@ -69,18 +71,6 @@ def test_demo_checkpoint_runtime_fields_require_exact_bound_values() -> None:
     with pytest.raises(ValueError, match="epsilon must be a finite number"):
         validate_demo_checkpoint_runtime_fields(
             nonfinite,
-            position_dim=2,
-            substrate_type="Grid2DSubstrate",
-            num_agents=1,
-        )
-
-    wrong_substrate = dict(payload)
-    wrong_substrate["substrate_metadata"] = {"position_dim": 3, "substrate_type": "Grid2DSubstrate"}
-    with pytest.raises(ValueError, match="position_dim mismatch"):
-        validate_demo_checkpoint_runtime_fields(
-            wrong_substrate,
-            position_dim=2,
-            substrate_type="Grid2DSubstrate",
             num_agents=1,
         )
 
@@ -89,8 +79,6 @@ def test_demo_checkpoint_runtime_fields_require_exact_bound_values() -> None:
     with pytest.raises(ValueError, match="agent_ids length mismatch"):
         validate_demo_checkpoint_runtime_fields(
             wrong_agents,
-            position_dim=2,
-            substrate_type="Grid2DSubstrate",
             num_agents=1,
         )
 
@@ -99,8 +87,6 @@ def test_demo_checkpoint_runtime_fields_require_exact_bound_values() -> None:
     with pytest.raises(ValueError, match="completed_live_agent_steps must be a non-negative integer"):
         validate_demo_checkpoint_runtime_fields(
             invalid_steps,
-            position_dim=2,
-            substrate_type="Grid2DSubstrate",
             num_agents=1,
         )
 
@@ -110,8 +96,6 @@ def test_demo_checkpoint_runtime_fields_require_exact_bound_values() -> None:
         with pytest.raises(ValueError, match="vfs_persistent_state must be a dictionary of variable id to tensor"):
             validate_demo_checkpoint_runtime_fields(
                 invalid_persistent,
-                position_dim=2,
-                substrate_type="Grid2DSubstrate",
                 num_agents=1,
             )
 
@@ -121,8 +105,6 @@ def test_demo_checkpoint_runtime_fields_require_exact_bound_values() -> None:
         with pytest.raises(ValueError, match="vfs_random_state must be"):
             validate_demo_checkpoint_runtime_fields(
                 invalid_random,
-                position_dim=2,
-                substrate_type="Grid2DSubstrate",
                 num_agents=1,
             )
 
@@ -149,7 +131,7 @@ def test_attach_universe_metadata(compiled_universe) -> None:
     # None on a pack with no item arena — a value, not an absence.
     for key in PACK_HASH_KEYS:
         assert key in checkpoint
-        assert checkpoint[key] == getattr(compiled_universe, key)
+        assert checkpoint[key] == compiled_universe.family_hashes[key]
     assert compiled_universe.items_hash is None, "model_config grew an item arena; re-derive this pin"
     assert checkpoint["items_hash"] is None
 
@@ -165,47 +147,46 @@ def test_assert_checkpoint_identity_composes_all_legs(compiled_universe) -> None
     attach_universe_metadata(checkpoint, compiled_universe)
 
     # Honest A/A resumes.
-    assert assert_checkpoint_identity(checkpoint, compiled_universe, force_new_vfs=False) is True
+    assert assert_checkpoint_identity(checkpoint, compiled_universe) is True
 
     # Leg 1 — format version, checked FIRST: a wrong-format checkpoint may lack
     # vfs_hash entirely, so nothing downstream can be trusted to even be present.
     with pytest.raises(ValueError, match="Unsupported checkpoint version"):
-        assert_checkpoint_identity({"version": 2}, compiled_universe, force_new_vfs=False)
+        assert_checkpoint_identity({"version": 2}, compiled_universe)
 
-    # Leg 2 — VFS ABI. force_new_vfs=True is the ONLY False-returning branch.
+    # Leg 2 — VFS ABI.
     mismatched_vfs = dict(checkpoint)
     mismatched_vfs["vfs_hash"] = "deadbeef" * 8
     with pytest.raises(ValueError, match="vfs_hash mismatch"):
-        assert_checkpoint_identity(mismatched_vfs, compiled_universe, force_new_vfs=False)
-    assert assert_checkpoint_identity(mismatched_vfs, compiled_universe, force_new_vfs=True) is False
+        assert_checkpoint_identity(mismatched_vfs, compiled_universe)
 
     # Leg 3 — dimensions + content hashes are enforced through the composed gate.
     mismatched_drive = dict(checkpoint)
     mismatched_drive["drive_hash"] = "deadbeef" * 8
     with pytest.raises(ValueError, match="drive_hash mismatch"):
-        assert_checkpoint_identity(mismatched_drive, compiled_universe, force_new_vfs=False)
+        assert_checkpoint_identity(mismatched_drive, compiled_universe)
 
     # Leg 4 — the five pack-scope hashes, each a hard refusal through the composed gate.
     for key in PACK_HASH_KEYS:
         mismatched_pack = dict(checkpoint)
         mismatched_pack[key] = "deadbeef" * 8
         with pytest.raises(ValueError, match=f"{key} mismatch"):
-            assert_checkpoint_identity(mismatched_pack, compiled_universe, force_new_vfs=False)
+            assert_checkpoint_identity(mismatched_pack, compiled_universe)
         missing_pack = dict(checkpoint)
         del missing_pack[key]
         with pytest.raises(ValueError, match=f"missing {key}"):
-            assert_checkpoint_identity(missing_pack, compiled_universe, force_new_vfs=False)
+            assert_checkpoint_identity(missing_pack, compiled_universe)
 
     # Leg 5 — D5: primary_level. Missing raises (no-hidden-defaults); mismatch raises.
     missing_level = dict(checkpoint)
     del missing_level["primary_level"]
     with pytest.raises(ValueError, match="missing primary_level"):
-        assert_checkpoint_identity(missing_level, compiled_universe, force_new_vfs=False)
+        assert_checkpoint_identity(missing_level, compiled_universe)
 
     wrong_level = dict(checkpoint)
     wrong_level["primary_level"] = "L9_not_this_level"
     with pytest.raises(ValueError, match="primary_level mismatch"):
-        assert_checkpoint_identity(wrong_level, compiled_universe, force_new_vfs=False)
+        assert_checkpoint_identity(wrong_level, compiled_universe)
 
 
 def test_items_hash_none_versus_value_is_a_change(compiled_universe) -> None:
@@ -219,12 +200,12 @@ def test_items_hash_none_versus_value_is_a_change(compiled_universe) -> None:
     assert compiled_universe.items_hash is None, "model_config grew an item arena; re-derive this pin"
     checkpoint: dict[str, object] = {"version": CHECKPOINT_FORMAT_VERSION}
     attach_universe_metadata(checkpoint, compiled_universe)
-    assert assert_checkpoint_identity(checkpoint, compiled_universe, force_new_vfs=False) is True
+    assert assert_checkpoint_identity(checkpoint, compiled_universe) is True
 
     catalog_vanished = dict(checkpoint)
     catalog_vanished["items_hash"] = "deadbeef" * 8
     with pytest.raises(ValueError, match="items_hash mismatch: checkpoint=deadbeefdeadbeef..., current=None"):
-        assert_checkpoint_identity(catalog_vanished, compiled_universe, force_new_vfs=False)
+        assert_checkpoint_identity(catalog_vanished, compiled_universe)
 
     with_items = UniverseCompiler().compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
     assert with_items.items_hash is not None
@@ -294,19 +275,17 @@ def test_assert_checkpoint_vfs_hash_rejects_missing_and_mismatch(compiled_univer
     checkpoint: dict[str, object] = {}
     attach_universe_metadata(checkpoint, compiled_universe)
 
-    assert assert_checkpoint_vfs_hash(checkpoint, compiled_universe, force_new_vfs=False) is True
+    assert assert_checkpoint_vfs_hash(checkpoint, compiled_universe) is True
 
     missing = dict(checkpoint)
     del missing["vfs_hash"]
     with pytest.raises(ValueError, match="missing vfs_hash"):
-        assert_checkpoint_vfs_hash(missing, compiled_universe, force_new_vfs=False)
+        assert_checkpoint_vfs_hash(missing, compiled_universe)
 
     mismatched = dict(checkpoint)
     mismatched["vfs_hash"] = "deadbeef" * 8
-    with pytest.raises(ValueError, match="--force-new-vfs"):
-        assert_checkpoint_vfs_hash(mismatched, compiled_universe, force_new_vfs=False)
-
-    assert assert_checkpoint_vfs_hash(mismatched, compiled_universe, force_new_vfs=True) is False
+    with pytest.raises(ValueError, match="vfs_hash mismatch"):
+        assert_checkpoint_vfs_hash(mismatched, compiled_universe)
 
 
 def test_safe_torch_load_rejects_custom_objects_by_default(tmp_path: Path) -> None:
@@ -314,15 +293,7 @@ def test_safe_torch_load_rejects_custom_objects_by_default(tmp_path: Path) -> No
     custom Python objects. Demo / inference paths only get past this gate by
     passing allow_unsafe_pickle=True explicitly."""
     checkpoint_path = tmp_path / "legacy.pt"
-    legacy_checkpoint = PopulationCheckpoint(
-        generation=0,
-        num_agents=1,
-        agent_ids=["agent_0"],
-        curriculum_states={},
-        exploration_states={},
-        pareto_frontier=[],
-        metrics_summary={},
-    )
+    legacy_checkpoint = Fraction(0, 1)
     torch.save(legacy_checkpoint, checkpoint_path)
 
     with pytest.raises(RuntimeError) as excinfo:
@@ -335,21 +306,12 @@ def test_safe_torch_load_unsafe_opt_in_loads_custom_objects(tmp_path: Path, capl
     """When the caller explicitly opts in, the unsafe pickle path loads and
     emits a loud WARN."""
     checkpoint_path = tmp_path / "legacy.pt"
-    legacy_checkpoint = PopulationCheckpoint(
-        generation=1,
-        num_agents=1,
-        agent_ids=["agent_0"],
-        curriculum_states={},
-        exploration_states={},
-        pareto_frontier=[],
-        metrics_summary={},
-    )
+    legacy_checkpoint = Fraction(1, 3)
     torch.save(legacy_checkpoint, checkpoint_path)
 
     with caplog.at_level("WARNING", logger="townlet.training.checkpoint_utils"):
         loaded = safe_torch_load(checkpoint_path, allow_unsafe_pickle=True)
-    assert isinstance(loaded, PopulationCheckpoint)
-    assert loaded.generation == 1
+    assert loaded == Fraction(1, 3)
     assert any("allow_unsafe_pickle=True" in record.message for record in caplog.records)
 
 

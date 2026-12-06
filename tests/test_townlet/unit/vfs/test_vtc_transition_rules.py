@@ -9,7 +9,7 @@ from townlet.vfs.vtc import VTCTransitionRuleProgram, VTCWriteRefusalError, VTCW
 
 
 def _target(scope: VariableScope, var_type: str = "scalar") -> VTCWriteTarget:
-    return VTCWriteTarget(scope, var_type, meter=False, expression=None)
+    return VTCWriteTarget(scope, var_type, (), meter=False, expression=None)
 
 
 #: Declared scope and type of every state these rules write or read.

@@ -11,8 +11,10 @@ def test_gridnd_requires_minimum_4_dimensions():
     with pytest.raises(ValueError, match="GridND requires at least 4 dimensions"):
         GridNDSubstrate(
             dimension_sizes=[8, 8, 8],  # Only 3D
-            boundary="clamp",
+            boundaries=("clamp",) * 3,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
 
@@ -21,8 +23,10 @@ def test_gridnd_validates_positive_dimensions():
     with pytest.raises(ValueError, match="Dimension sizes must be positive"):
         GridNDSubstrate(
             dimension_sizes=[8, 8, 0, 8],  # Zero size
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
 
@@ -30,8 +34,10 @@ def test_gridnd_asymmetric_dimensions():
     """GridND should support different sizes per dimension."""
     substrate = GridNDSubstrate(
         dimension_sizes=[10, 5, 3, 7],  # Different sizes
-        boundary="clamp",
+        boundaries=("clamp",) * 4,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     assert substrate.position_dim == 4
@@ -43,19 +49,23 @@ def test_gridnd_warns_at_10_dimensions():
     with pytest.warns(UserWarning, match="10 dimensions"):
         substrate = GridNDSubstrate(
             dimension_sizes=[3] * 10,
-            boundary="clamp",
+            boundaries=("clamp",) * len([3] * 10),
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
-    assert substrate.action_space_size == 22  # 2*10 + 2
+    assert len(substrate.get_default_actions()) == 21  # 2*10 + 1
 
 
 def test_gridnd_movement_with_clamp_boundary():
     """Test movement with clamp boundary (hard walls)."""
     substrate = GridNDSubstrate(
         dimension_sizes=[5, 5, 5, 5],
-        boundary="clamp",
+        boundaries=("clamp",) * 4,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     # Agent at corner [0, 0, 0, 0]
@@ -73,8 +83,10 @@ def test_gridnd_movement_with_wrap_boundary():
     """Test movement with wrap boundary (toroidal)."""
     substrate = GridNDSubstrate(
         dimension_sizes=[5, 5, 5, 5],
-        boundary="wrap",
+        boundaries=("wrap",) * 4,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     # Agent at [0, 0, 0, 0]
@@ -91,8 +103,10 @@ def test_gridnd_distance_manhattan():
     """Test Manhattan distance in 4D."""
     substrate = GridNDSubstrate(
         dimension_sizes=[10, 10, 10, 10],
-        boundary="clamp",
+        boundaries=("clamp",) * 4,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     pos1 = torch.tensor([[0, 0, 0, 0]], dtype=torch.long)
@@ -108,8 +122,10 @@ def test_gridnd_distance_euclidean():
     """Test Euclidean distance in 4D."""
     substrate = GridNDSubstrate(
         dimension_sizes=[10, 10, 10, 10],
-        boundary="clamp",
+        boundaries=("clamp",) * 4,
         distance_metric="euclidean",
+        topology="hypercube",
+        blocked=(),
     )
 
     pos1 = torch.tensor([[0, 0, 0, 0]], dtype=torch.long)
@@ -121,54 +137,14 @@ def test_gridnd_distance_euclidean():
     assert torch.allclose(distance, torch.tensor([5.0]))
 
 
-def test_gridnd_neighbors_4d_interior():
-    """Test interior position has 8 neighbors (2*4) in 4D."""
-    substrate = GridNDSubstrate(
-        dimension_sizes=[10, 10, 10, 10],
-        boundary="clamp",
-        distance_metric="manhattan",
-    )
-
-    # Interior position
-    position = torch.tensor([5, 5, 5, 5], dtype=torch.long)
-    neighbors = substrate.get_valid_neighbors(position)
-
-    # Should have 8 neighbors (2*4 dimensions)
-    assert len(neighbors) == 8
-
-    # Verify each neighbor is ±1 in exactly one dimension
-    for neighbor in neighbors:
-        diff = torch.abs(neighbor - position).sum()
-        assert diff == 1, "Neighbor should differ by 1 in exactly one dimension"
-
-
-def test_gridnd_neighbors_4d_corner():
-    """Test corner position has fewer neighbors (clamp boundary)."""
-    substrate = GridNDSubstrate(
-        dimension_sizes=[5, 5, 5, 5],
-        boundary="clamp",
-        distance_metric="manhattan",
-    )
-
-    # Corner position [0, 0, 0, 0]
-    position = torch.tensor([0, 0, 0, 0], dtype=torch.long)
-    neighbors = substrate.get_valid_neighbors(position)
-
-    # Should have 4 neighbors (only positive directions)
-    assert len(neighbors) == 4
-
-    # All neighbors should be [1,0,0,0], [0,1,0,0], [0,0,1,0], [0,0,0,1]
-    for neighbor in neighbors:
-        assert (neighbor >= 0).all()
-        assert neighbor.sum() == 1  # Exactly one dimension = 1
-
-
 def test_gridnd_is_on_position():
     """Test exact position matching in N dimensions."""
     substrate = GridNDSubstrate(
         dimension_sizes=[10, 10, 10, 10],
-        boundary="clamp",
+        boundaries=("clamp",) * 4,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     agent_positions = torch.tensor(
@@ -200,9 +176,10 @@ def test_gridnd_stores_topology_when_provided():
 
     substrate = GridNDSubstrate(
         dimension_sizes=[5, 5, 5, 5],
-        boundary="clamp",
+        boundaries=("clamp",) * 4,
         distance_metric="manhattan",
         topology="hypercube",
+        blocked=(),
     )
     assert substrate.topology == "hypercube"
 
@@ -213,8 +190,10 @@ def test_gridnd_topology_defaults_to_hypercube():
 
     substrate = GridNDSubstrate(
         dimension_sizes=[5, 5, 5, 5],
-        boundary="clamp",
+        boundaries=("clamp",) * 4,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
     assert substrate.topology == "hypercube"
 
@@ -225,8 +204,10 @@ def test_gridnd_topology_attribute_exists():
 
     substrate = GridNDSubstrate(
         dimension_sizes=[5, 5, 5, 5, 5, 5, 5],
-        boundary="clamp",
+        boundaries=("clamp",) * 7,
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
     assert hasattr(substrate, "topology")
 
@@ -238,7 +219,9 @@ def test_gridnd_topology_is_hypercube_for_all_dimensions():
     for num_dims in [4, 5, 7, 10]:
         substrate = GridNDSubstrate(
             dimension_sizes=[5] * num_dims,
-            boundary="clamp",
+            boundaries=("clamp",) * len([5] * num_dims),
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
         assert substrate.topology == "hypercube"

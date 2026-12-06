@@ -7,7 +7,7 @@ from tests.test_townlet.unit.vfs.test_vtc_action_writes import _action, _write
 from townlet.vfs.schema import VariableScope
 from townlet.vfs.vtc import VTCWriteTarget, compile_vtc_action_writes, compile_vtc_transition_rules
 
-STATE_SCOPES = {"state": VTCWriteTarget(VariableScope.AGENT, "scalar", meter=False, expression=None)}
+STATE_SCOPES = {"state": VTCWriteTarget(VariableScope.AGENT, "scalar", (), meter=False, expression=None)}
 
 
 @pytest.mark.parametrize("composition,expression", [("overwrite", "state"), ("additive_delta", "0")])
@@ -60,7 +60,7 @@ def test_scalar_social_write_respects_active_selection(active, condition, attemp
                 writes=[dict(variable_id="state", expression="state", composition="overwrite")],
             )
         ],
-        {"state": VTCWriteTarget(VariableScope.GLOBAL, "scalar", meter=False, expression=None)},
+        {"state": VTCWriteTarget(VariableScope.GLOBAL, "scalar", (), meter=False, expression=None)},
     )
     # A global holds one row per world (S1): one world here.
     result = program.apply(

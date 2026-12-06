@@ -1,5 +1,7 @@
 """Expression parser using pyparsing."""
 
+from functools import lru_cache
+from threading import Lock
 from typing import cast
 
 from pyparsing import (
@@ -24,7 +26,6 @@ from townlet.world.expression import (
     Constant,
     FunctionCall,
     IfThenElse,
-    IndexAccess,
     OperatorType,
     PathAccess,
     UnaryOp,
@@ -34,6 +35,10 @@ from townlet.world.expression.references import EXPRESSION_KEYWORDS, IDENTIFIER_
 
 # Enable packrat parsing for performance
 ParserElement.enable_packrat()
+
+
+class BracketIndexError(ValueError):
+    """An expression used the removed postfix indexing syntax."""
 
 
 class ExpressionParser:
@@ -49,11 +54,8 @@ class ExpressionParser:
         BinaryOp(left=Variable("a"), op=ADD, right=Variable("b"))
     """
 
-    def __init__(self):
-        """Initialize parser with grammar rules."""
-        self._build_grammar()
-
-    def _build_grammar(self):
+    @staticmethod
+    def _build_grammar() -> ParserElement:
         """Build pyparsing grammar for expression language."""
 
         # Forward declaration for recursive grammar
@@ -106,7 +108,7 @@ class ExpressionParser:
 
         def make_function_call(tokens):
             func_name = tokens[0]
-            args = list(tokens[1:]) if len(tokens) > 1 else []
+            args = tuple(tokens[1:])
             return FunctionCall(function_name=func_name, arguments=args)
 
         function_call = (identifier + lparen + Optional(expression_ref + (comma + expression_ref)[...]) + rparen).set_parse_action(
@@ -115,7 +117,7 @@ class ExpressionParser:
 
         # Path access or variable
         def make_path_access(tokens):
-            segments = [str(t) for t in tokens]
+            segments = tuple(str(t) for t in tokens)
             if len(segments) == 1:
                 return Variable(name=segments[0])
             return PathAccess(segments=segments)
@@ -136,27 +138,15 @@ class ExpressionParser:
             if_kw.suppress() + expression_ref + then_kw.suppress() + expression_ref + else_kw.suppress() + expression_ref
         ).set_parse_action(make_if_then_else)
 
-        # Index access (array subscripting)
-        # inventory[0] → IndexAccess(Variable("inventory"), Constant(0))
-        lbracket = Suppress("[")
-        rbracket = Suppress("]")
+        def refuse_index() -> None:
+            raise BracketIndexError("uses bracket indexing, which is not part of the language: read element i with gather(x, i)")
 
-        # Primary expressions (before index access)
-        primary_base = constant | function_call | if_expression | path_or_variable
-
-        # Index access wraps primary (postfix operator)
-        def make_index_access(tokens):
-            result = tokens[0]
-            # Each [expr] creates a new IndexAccess wrapping the previous result
-            for i in range(1, len(tokens)):
-                index_expr = tokens[i]
-                result = IndexAccess(base=result, index=index_expr)
-            return result
-
-        primary_with_index = (primary_base + (lbracket + expression_ref + rbracket)[...]).set_parse_action(make_index_access)
-
-        # Update primary to include index access
-        primary = primary_with_index
+        # Reject even in infix lookahead, which can abandon a parenthesized operand
+        # before running ordinary parse actions.
+        bracket = Literal("[").set_parse_action(refuse_index, call_during_try=True)
+        primary = (
+            constant | function_call | if_expression | path_or_variable | (Suppress("(") + expression_ref + Suppress(")"))
+        ) + Optional(bracket)
 
         # Unary operator helpers
         def make_unaryop(tokens):
@@ -242,7 +232,7 @@ class ExpressionParser:
 
         # Bind forward reference
         expression_ref <<= expression_with_ops
-        self.expression = expression_with_ops
+        return expression_with_ops
 
     def parse(self, text: str) -> ASTNode:
         """Parse expression string into AST.
@@ -256,5 +246,17 @@ class ExpressionParser:
         Raises:
             ParseException: If text is not a valid expression
         """
-        result = self.expression.parse_string(text, parse_all=True)
-        return cast(ASTNode, result[0])
+        # Pyparsing shares its packrat cache across parses. Serialize the
+        # lookup as well as cache misses so concurrent callers intern one tree.
+        with _PARSE_LOCK:
+            return _parse_text(text)
+
+
+_GRAMMAR = ExpressionParser._build_grammar()
+_PARSE_LOCK = Lock()
+
+
+@lru_cache(maxsize=4096)
+def _parse_text(text: str) -> ASTNode:
+    result = _GRAMMAR.parse_string(text, parse_all=True)
+    return cast(ASTNode, result[0])

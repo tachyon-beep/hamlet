@@ -12,6 +12,8 @@ Scope patterns:
 import pytest
 import torch
 
+from tests.test_townlet.helpers.registry_draws import registry_draws
+
 
 class TestRegistryInitialization:
     """Test VariableRegistry initialization with different scopes."""
@@ -114,13 +116,13 @@ class TestRegistryInitialization:
         registry.set("episode_score", torch.tensor([7.0, 8.0]), writer="engine")
         registry.set("persistent_counter", torch.tensor([9.0, 4.0]), writer="engine")
 
-        registry.reset_tick_scoped()
+        registry.reset_tick_scoped(registry_draws(registry))
 
         assert registry.get("tick_flag", reader="engine").tolist() == [False, False]
         assert torch.equal(registry.get("episode_score", reader="engine"), torch.tensor([7.0, 8.0]))
         assert registry.get("persistent_counter", reader="engine").tolist() == [9.0, 4.0]
 
-        registry.reset_episode_scoped()
+        registry.reset_episode_scoped(registry_draws(registry))
 
         assert registry.get("tick_flag", reader="engine").tolist() == [False, False]
         assert torch.equal(registry.get("episode_score", reader="engine"), torch.tensor([1.0, 1.0]))

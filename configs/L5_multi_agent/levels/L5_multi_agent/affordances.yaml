@@ -7,13 +7,6 @@ affordances:
         money: 0.05
       opening_hours:
         enabled: false
-      deployment:
-        type: fixed
-        positions:
-          - - 0
-            - 0
-          - - 3
-            - 3
       interactions:
         on_start:
           - modify: bar.energy
@@ -31,11 +24,6 @@ affordances:
         schedule:
           - start: 0
             end: 24
-      deployment:
-        type: fixed
-        positions:
-          - - 2
-            - 2
       interactions:
         on_start:
           - modify: bar.money
@@ -50,13 +38,6 @@ affordances:
         money: 0.1
       opening_hours:
         enabled: false
-      deployment:
-        type: fixed
-        positions:
-          - - 0
-            - 1
-          - - 1
-            - 0
       interactions:
         on_start:
           - modify: bar.health
@@ -72,11 +53,6 @@ affordances:
         money: 0.03
       opening_hours:
         enabled: false
-      deployment:
-        type: fixed
-        positions:
-          - - 2
-            - 2
       interactions:
         on_start:
           - modify: bar.sustenance

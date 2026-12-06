@@ -11,16 +11,31 @@ import sqlite3
 
 import pytest
 
-from tests.test_townlet.helpers.config_builder import mutate_brain_yaml
+from tests.test_townlet.helpers.config_builder import mutate_arena_yaml, mutate_curriculum_yaml, mutate_level_documents
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.universe.errors import CompilationError
 
 LEVEL_NAME = "L0_test"
+RUNNER_WORLDS = WorldRosterDeclaration(tuple(f"runner-{idx}" for idx in range(8)))
 
 
 def _force_huber_loss(config_dir) -> None:
-    """Align agent loss with schema (huber requires huber_delta)."""
-    mutate_brain_yaml(config_dir, lambda brain: brain.update({"loss": {"type": "huber", "huber_delta": 1.0}}))
+    """Run the test learner with explicitly configured Huber loss."""
+    mutate_level_documents(
+        config_dir / "levels" / LEVEL_NAME,
+        lambda declarations: declarations["learner"].update(loss={"type": "huber", "huber_delta": 1.0}),
+    )
+
+
+def _use_two_affordances(pack) -> None:
+    # The pack's drive shapes on both, so retain both in the roster and in the arena.
+    names = ["EAT", "SLEEP"]
+    mutate_curriculum_yaml(pack, lambda doc: doc["curriculum"].update(enabled_affordances=names))
+    mutate_arena_yaml(
+        pack / "levels" / LEVEL_NAME,
+        lambda arena: arena["placement"].update(affordances={name: {"type": "random", "zone": None} for name in names}),
+    )
 
 
 class TestRunnerRecordingIntegration:
@@ -30,8 +45,7 @@ class TestRunnerRecordingIntegration:
         """Runner should have recorder attribute initialized to None."""
 
         def modifier(data: dict) -> None:
-            training = data["training"]
-            training["training_loop"]["max_episodes"] = 2
+            data["run"]["identity"]["episodes"] = 2
 
         config_dir = config_pack_factory(modifier=modifier)
         _force_huber_loss(config_dir)
@@ -44,6 +58,7 @@ class TestRunnerRecordingIntegration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=2,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             # Verify recorder attribute exists and starts as None
@@ -54,13 +69,13 @@ class TestRunnerRecordingIntegration:
         """Runner should load recording config when present."""
 
         def modifier(data: dict) -> None:
-            training = data["training"]
-            training["training_loop"]["max_episodes"] = 2
-            data["recording"] = {
+            data["run"]["identity"]["episodes"] = 2
+            data["run"]["envelope"]["recording"] = {
                 "enabled": True,
                 "output_dir": "recordings",
                 "max_queue_size": 100,
                 "compression": "lz4",
+                "criteria": {"periodic": {"enabled": True, "interval": 1}},
             }
 
         config_dir = config_pack_factory(modifier=modifier)
@@ -74,12 +89,13 @@ class TestRunnerRecordingIntegration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=2,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
             # Verify recording config is loaded
-            assert runner.training_config.recording is not None
-            assert runner.training_config.recording.enabled is True
-            assert runner.training_config.recording.output_dir == "recordings"
+            assert runner.level.run.envelope.recording is not None
+            assert runner.level.run.envelope.recording.enabled is True
+            assert runner.level.run.envelope.recording.output_dir == "recordings"
 
 
 class TestRunnerOrchestration:
@@ -94,13 +110,10 @@ class TestRunnerOrchestration:
         from townlet.demo.runner import DemoRunner
 
         def modifier(data: dict) -> None:
-            training = data["training"]
-            training["enabled_affordances"] = ["SLEEP"]
-            training["intrinsic"]["survival_window"] = 10
-            training["training_loop"]["max_episodes"] = 3
-            training["curriculum"]["strategy"] = "adversarial"
+            data["run"]["identity"]["episodes"] = 3
 
         config_dir = config_pack_factory(modifier=modifier)
+        _use_two_affordances(config_dir)
         _force_huber_loss(config_dir)
         # Create runner
         db_path = tmp_path / "test.db"
@@ -110,6 +123,7 @@ class TestRunnerOrchestration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=3,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         )
 
@@ -128,24 +142,20 @@ class TestRunnerOrchestration:
 
         assert episode_count == 3, f"Database should have 3 episode records, got {episode_count}"
 
-    def test_runner_checkpoint_save_at_interval(self, tmp_path, config_pack_factory, monkeypatch):
-        """Verify runner saves checkpoint every 100 episodes.
+    def test_runner_checkpoint_save_at_interval(self, tmp_path, config_pack_factory):
+        """Verify runner saves checkpoints at the authored interval.
 
         Critical integration test: Runner should automatically save checkpoints
-        at regular intervals (every 100 episodes) without manual intervention.
+        at the configured interval without manual intervention.
         """
         from townlet.demo.runner import DemoRunner
 
-        monkeypatch.setattr(DemoRunner, "CHECKPOINT_INTERVAL", 5)
-
         def modifier(data: dict) -> None:
-            training = data["training"]
-            training["enabled_affordances"] = ["SLEEP"]
-            training["intrinsic"]["survival_window"] = 10
-            training["training_loop"]["max_episodes"] = 15
-            training["curriculum"]["strategy"] = "adversarial"
+            data["run"]["identity"]["episodes"] = 15
+            data["run"]["envelope"]["checkpoint_interval"] = 5
 
         config_dir = config_pack_factory(modifier=modifier)
+        _use_two_affordances(config_dir)
         _force_huber_loss(config_dir)
         # Create runner
         checkpoint_dir = tmp_path / "checkpoints"
@@ -155,21 +165,24 @@ class TestRunnerOrchestration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=15,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         )
 
         # Run training
         runner.run()
 
-        # Verify: Checkpoint file exists at checkpoint_dir
-        checkpoints = list(checkpoint_dir.glob("checkpoint_ep*.pt"))
+        from townlet.training.checkpoint_utils import load_checkpoint_for_mode
+        from townlet.training.load_modes import publications, run_directory
 
-        # Should have checkpoints at interval episodes and final checkpoint
-        checkpoint_episodes = [int(cp.stem.replace("checkpoint_ep", "")) for cp in checkpoints]
-
-        assert 5 in checkpoint_episodes, f"Checkpoint should exist at episode 5, found: {checkpoint_episodes}"
-        assert 10 in checkpoint_episodes, f"Checkpoint should exist at episode 10, found: {checkpoint_episodes}"
-        assert 15 in checkpoint_episodes, f"Checkpoint should exist at final episode 15, found: {checkpoint_episodes}"
+        run_id = runner.training_run.run_id
+        paths = publications(run_directory(checkpoint_dir, run_id))
+        saved = [
+            load_checkpoint_for_mode(paths[seq], source_run_id=run_id, requested_mode="learned_fresh_episode")["checkpoint_boundary"]
+            for seq in sorted(paths)
+        ]
+        assert [boundary["next_episode"] for boundary in saved if boundary["save_reason"] == "periodic"] == [5, 10, 15]
+        assert saved[-1]["save_reason"] == "final" and saved[-1]["next_episode"] == 15
 
     def test_runner_database_logging_after_episode(self, tmp_path, config_pack_factory):
         """Verify runner logs episode metrics to database after each episode.
@@ -180,13 +193,10 @@ class TestRunnerOrchestration:
         from townlet.demo.runner import DemoRunner
 
         def modifier(data: dict) -> None:
-            training = data["training"]
-            training["enabled_affordances"] = ["SLEEP"]
-            training["intrinsic"]["survival_window"] = 10
-            training["training_loop"]["max_episodes"] = 5
-            training["curriculum"]["strategy"] = "adversarial"
+            data["run"]["identity"]["episodes"] = 5
 
         config_dir = config_pack_factory(modifier=modifier)
+        _use_two_affordances(config_dir)
         _force_huber_loss(config_dir)
 
         # Create runner
@@ -197,6 +207,7 @@ class TestRunnerOrchestration:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=5,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         )
 
@@ -239,89 +250,61 @@ class TestRunnerOrchestration:
 class TestRunnerAffordanceTransitions:
     """Test runner tracking of affordance transitions (Phase 2)."""
 
-    @pytest.mark.skip(reason="Flaky: depends on stochastic agent behavior to interact with affordances")
-    def test_runner_persists_transitions_to_database(self, tmp_path, config_pack_factory):
-        """Runner should persist affordance transitions to database after episode.
-
-        Integration test: When agent uses affordances in sequence (Bed → Hospital → Job),
-        runner should track transitions and save to database using insert_affordance_visits().
-
-        NOTE: This test is currently flaky because it depends on the agent randomly finding and
-        interacting with affordances during training. The implementation (runner.py lines 587-594)
-        is correct, but the test needs to be made more deterministic.
-        """
-        import random
-
-        import numpy as np
+    def test_runner_persists_transitions_to_database(self, tmp_path, config_pack_factory, monkeypatch):
+        """Walk to SLEEP and repeatedly interact, then compare the database with the executed sequence."""
         import torch
 
-        from townlet.demo.runner import DemoRunner
+        horizon = 20
 
-        # Seed all RNGs for deterministic affordance placement and agent behavior
-        torch.manual_seed(42)
-        np.random.seed(42)
-        random.seed(42)
+        def modifier(data):
+            data["run"]["identity"]["worlds"] = 1
+            data["curriculum"]["episode"]["time_limit"] = horizon
 
-        def modifier(data: dict) -> None:
-            env = data["environment"]
-            env["vision_range"] = 3
-            training = data["training"]
-            training["enabled_affordances"] = ["SLEEP"]
-            training_loop = training["training_loop"]
-            training_loop["max_steps_per_episode"] = 50
-            training_loop["max_episodes"] = 15
-            training["intrinsic"]["survival_window"] = 10
-            training["exploration"]["epsilon_start"] = 0.9
-            training["curriculum"]["strategy"] = "adversarial"
-
-        config_dir = config_pack_factory(modifier=modifier)
-        _force_huber_loss(config_dir)
-
-        # Create runner
-        db_path = tmp_path / "test.db"
-        checkpoint_dir = tmp_path / "checkpoints"
-        runner = DemoRunner(
-            config_dir=config_dir,
-            db_path=db_path,
-            checkpoint_dir=checkpoint_dir,
-            max_episodes=15,
+        pack = config_pack_factory(modifier=modifier)
+        _use_two_affordances(pack)
+        _force_huber_loss(pack)
+        with DemoRunner(
+            config_dir=pack,
+            db_path=tmp_path / "visits.db",
+            checkpoint_dir=tmp_path / "checkpoints",
+            max_episodes=1,
+            world_roster=WorldRosterDeclaration(("visitor",)),
             level_name=LEVEL_NAME,
-        )
+        ) as runner:
+            selected = []
+            load = runner.load_checkpoint
 
-        # Run training
-        runner.run()
+            def enter():
+                env = runner.env
+                moves = {tuple(action.delta): action.id for action in env.action_space.actions if action.type == "movement"}
 
-        # Verify: Database has affordance_visits records
-        conn = sqlite3.connect(str(db_path))
-        cursor = conn.cursor()
+                def walk_then_interact(q_values, state, action_masks, *, draws):
+                    dest = env.affordance_layout["SLEEP"].reshape(-1, 2)[0]
+                    dx, dy = (dest - env.positions[0]).sign().tolist()
+                    if dx:
+                        action = moves[(dx, 0)]
+                    elif dy:
+                        action = moves[(0, dy)]
+                    else:
+                        action = env.action_ids["INTERACT"]
+                    assert action_masks[0, action]
+                    selected.append(action)
+                    return torch.tensor([action], device=env.device)
 
-        # Debug: Check if any episodes completed and if agent is interacting
-        cursor.execute("SELECT COUNT(*), AVG(survival_time) FROM episodes")
-        episode_count, avg_survival = cursor.fetchone()
-        cursor.execute("SELECT episode_id, from_affordance, to_affordance FROM affordance_visits LIMIT 3")
-        sample_transitions = cursor.fetchall()
-        print(f"Debug: {episode_count} episodes, avg survival: {avg_survival}, sample transitions: {sample_transitions}")
+                monkeypatch.setattr(runner.exploration, "select_actions", walk_then_interact)
+                return load()
 
-        # Check that affordance_visits table has records
-        cursor.execute("SELECT COUNT(*) FROM affordance_visits")
-        transition_count = cursor.fetchone()[0]
-
-        # We should have at least 1 transition recorded across 15 episodes
-        # (Agent will use Bed multiple times, creating Bed→Bed transitions)
-        assert transition_count > 0, f"Expected at least 1 affordance transition recorded, got {transition_count}"
-
-        # Verify transition structure
-        cursor.execute("SELECT episode_id, from_affordance, to_affordance, visit_count FROM affordance_visits LIMIT 1")
-        record = cursor.fetchone()
-
-        if record is not None:
-            episode_id, from_aff, to_aff, count = record
-            assert isinstance(episode_id, int), "episode_id should be integer"
-            assert isinstance(from_aff, str), "from_affordance should be string"
-            assert isinstance(to_aff, str), "to_affordance should be string"
-            assert isinstance(count, int) and count > 0, "visit_count should be positive integer"
-
-        conn.close()
+            monkeypatch.setattr(runner, "load_checkpoint", enter)
+            runner.run()
+            assert len(selected) == horizon
+            interactions = selected.count(runner.env.action_ids["INTERACT"])
+            assert interactions >= 2
+            with sqlite3.connect(runner.db_path) as db:
+                rows = db.execute(
+                    "SELECT episode_id, from_affordance, to_affordance, visit_count "
+                    "FROM affordance_visits JOIN episodes USING (episode_id)"
+                ).fetchall()
+            assert rows == [(0, "SLEEP", "SLEEP", interactions - 1)]
 
 
 class TestRunnerConfigValidation:
@@ -349,6 +332,7 @@ class TestRunnerConfigValidation:
                 db_path=tmp_path / "test.db",
                 checkpoint_dir=tmp_path / "checkpoints",
                 max_episodes=1,
+                world_roster=RUNNER_WORLDS,
                 level_name=LEVEL_NAME,
             )
 
@@ -357,10 +341,9 @@ class TestRunnerConfigValidation:
         from townlet.demo.runner import DemoRunner
 
         def modifier(data: dict) -> None:
-            train = data["training"]
-            train["training_loop"] = {}
-            train["replay_buffer"] = {}
-            train["exploration"] = {}
+            data["learner"]["update"] = {}
+            data["learner"]["replay"] = {}
+            data["learner"]["behaviour"] = {}
 
         config_dir = config_pack_factory(modifier=modifier)
         _force_huber_loss(config_dir)
@@ -371,6 +354,7 @@ class TestRunnerConfigValidation:
                 db_path=tmp_path / "test.db",
                 checkpoint_dir=tmp_path / "checkpoints",
                 max_episodes=1,
+                world_roster=RUNNER_WORLDS,
                 level_name=LEVEL_NAME,
             )
 
@@ -378,15 +362,11 @@ class TestRunnerConfigValidation:
 class TestRunnerResourceCleanup:
     """Test runner resource cleanup and context manager protocol (QUICK-002)."""
 
-    def test_context_manager_cleanup_on_normal_exit(self, tmp_path, config_pack_factory):
+    def test_context_manager_cleanup_on_normal_exit(self, tmp_path, config_pack_factory, monkeypatch):
         from townlet.demo.runner import DemoRunner
 
-        def modifier(data: dict) -> None:
-            training = data["training"]
-            training["training_loop"]["max_episodes"] = 1
-            training["enabled_affordances"] = ["SLEEP"]
-
-        config_dir = config_pack_factory(modifier=modifier)
+        config_dir = config_pack_factory()
+        _use_two_affordances(config_dir)
         _force_huber_loss(config_dir)
         db_path = tmp_path / "test.db"
         checkpoint_dir = tmp_path / "checkpoints"
@@ -396,22 +376,27 @@ class TestRunnerResourceCleanup:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
-            assert runner.db is not None
-            assert runner.tb_logger is not None
+            assert not db_path.exists()
+            open_outputs = runner._open_training_outputs
+
+            def observe_open():
+                open_outputs()
+                assert runner.db.conn.execute("SELECT 1").fetchone()[0] == 1
+                assert runner.tb_logger is not None
+
+            monkeypatch.setattr(runner, "_open_training_outputs", observe_open)
+            runner.run()
 
         assert runner.db._closed is True, "Database connection should be closed after context exit"
 
     def test_idempotent_cleanup_safe_to_call_multiple_times(self, tmp_path, config_pack_factory):
         from townlet.demo.runner import DemoRunner
 
-        def modifier(data: dict) -> None:
-            training = data["training"]
-            training["training_loop"]["max_episodes"] = 1
-            training["enabled_affordances"] = ["SLEEP"]
-
-        config_dir = config_pack_factory(modifier=modifier)
+        config_dir = config_pack_factory()
+        _use_two_affordances(config_dir)
         _force_huber_loss(config_dir)
         db_path = tmp_path / "test.db"
         checkpoint_dir = tmp_path / "checkpoints"
@@ -421,9 +406,11 @@ class TestRunnerResourceCleanup:
             db_path=db_path,
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,
+            world_roster=RUNNER_WORLDS,
             level_name=LEVEL_NAME,
         ) as runner:
-            pass
+            assert not db_path.exists()
+            runner.run()
 
         runner._cleanup()
         runner._cleanup()
@@ -431,16 +418,14 @@ class TestRunnerResourceCleanup:
 
         assert runner.db._closed is True
 
-    def test_context_manager_cleanup_on_exception(self, tmp_path, config_pack_factory):
+    def test_context_manager_cleanup_on_exception(self, tmp_path, config_pack_factory, monkeypatch):
         from townlet.demo.runner import DemoRunner
 
         def modifier(data: dict) -> None:
-            training = data["training"]
-            training["training_loop"]["max_episodes"] = 1
-            training["enabled_affordances"] = ["SLEEP"]
-            training["curriculum"]["strategy"] = "adversarial"
+            data["run"]["identity"]["episodes"] = 1
 
         config_dir = config_pack_factory(modifier=modifier)
+        _use_two_affordances(config_dir)
         _force_huber_loss(config_dir)
         db_path = tmp_path / "test.db"
         checkpoint_dir = tmp_path / "checkpoints"
@@ -452,10 +437,19 @@ class TestRunnerResourceCleanup:
                 db_path=db_path,
                 checkpoint_dir=checkpoint_dir,
                 max_episodes=1,
+                world_roster=RUNNER_WORLDS,
                 level_name=LEVEL_NAME,
             ) as runner:
                 runner_ref = runner
-                raise RuntimeError("Intentional test exception")
+                open_outputs = runner._open_training_outputs
+
+                def fail_after_open():
+                    open_outputs()
+                    assert runner.db.conn.execute("SELECT 1").fetchone()[0] == 1
+                    raise RuntimeError("Intentional test exception")
+
+                monkeypatch.setattr(runner, "_open_training_outputs", fail_after_open)
+                runner.run()
 
         assert runner_ref is not None
         assert runner_ref.db._closed is True, "Database should be closed even after exception"
@@ -491,8 +485,11 @@ class TestDatabaseDefensiveChecks:
                 observation_schema_hash="abc123",
                 batch_episode_steps=100,
                 live_agent_transitions=100,
+                terminal_id=None,
+                terminal_outcome=None,
                 completion_reason="cap",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
         with pytest.raises(RuntimeError, match="Database connection is closed"):

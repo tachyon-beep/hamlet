@@ -28,40 +28,44 @@ class TestGridNDActionGeneration:
     """
 
     def test_get_default_actions_4d_count(self):
-        """4D grid should generate 10 actions (8 movement + INTERACT + WAIT).
+        """4D grid should generate 9 actions (8 movement + INTERACT).
 
         Coverage target: Action generation for 4D
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[5, 5, 5, 5],
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         actions = substrate.get_default_actions()
 
-        # 2*4 + 2 = 10 actions
-        assert len(actions) == 10, "4D should have 10 actions"
+        # 2*4 + 1 = 9 actions
+        assert len(actions) == 9, "4D should have 10 actions"
 
         # Verify action IDs are sequential
         for i, action in enumerate(actions):
             assert action.id == i, f"Action {i} should have id={i}"
 
     def test_get_default_actions_7d_count(self):
-        """7D grid should generate 16 actions (14 movement + INTERACT + WAIT).
+        """7D grid should generate 15 actions (14 movement + INTERACT).
 
         Coverage target: Action generation for 7D
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[3, 3, 3, 3, 3, 3, 3],
-            boundary="clamp",
+            boundaries=("clamp",) * 7,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         actions = substrate.get_default_actions()
 
-        # 2*7 + 2 = 16 actions
-        assert len(actions) == 16, "7D should have 16 actions"
+        # 2*7 + 1 = 15 actions
+        assert len(actions) == 15, "7D should have 16 actions"
 
     def test_get_default_actions_movement_naming(self):
         """Movement actions should be named DIM{N}_NEG and DIM{N}_POS.
@@ -70,8 +74,10 @@ class TestGridNDActionGeneration:
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[5, 5, 5, 5],
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         actions = substrate.get_default_actions()
@@ -102,8 +108,10 @@ class TestGridNDActionGeneration:
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[5, 5, 5, 5],
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         actions = substrate.get_default_actions()
@@ -121,31 +129,26 @@ class TestGridNDActionGeneration:
         assert actions[7].delta == [0, 0, 0, 1], "DIM3_POS delta incorrect"
 
     def test_get_default_actions_interact_and_wait(self):
-        """Last two actions should be INTERACT and WAIT.
+        """Last action should be INTERACT.
 
-        Coverage target: lines 265-298 (INTERACT and WAIT generation)
+        Coverage target: lines 265-298 (INTERACT generation)
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[5, 5, 5, 5],
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         actions = substrate.get_default_actions()
 
         # Second-to-last action: INTERACT
-        interact = actions[-2]
+        interact = actions[-1]
         assert interact.name == "INTERACT"
         assert interact.type == "interaction"
         assert interact.delta is None
         assert interact.costs == {}
-
-        # Last action: WAIT
-        wait = actions[-1]
-        assert wait.name == "WAIT"
-        assert wait.type == "passive"
-        assert wait.delta is None
-        assert wait.costs == {}
 
     def test_get_default_actions_costs_assigned(self):
         """All actions should have energy costs assigned.
@@ -154,8 +157,10 @@ class TestGridNDActionGeneration:
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[5, 5, 5, 5],
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         actions = substrate.get_default_actions()
@@ -180,8 +185,10 @@ class TestGridNDBoundaryEdgeCases:
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[5, 5, 5, 5],
-            boundary="bounce",
+            boundaries=("bounce",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         # Move beyond all lower boundaries
@@ -201,8 +208,10 @@ class TestGridNDBoundaryEdgeCases:
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[5, 5, 5, 5],
-            boundary="bounce",
+            boundaries=("bounce",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         # Move beyond upper boundaries (size=5, max index=4)
@@ -225,8 +234,10 @@ class TestGridNDBoundaryEdgeCases:
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[5, 5, 5, 5],
-            boundary="bounce",
+            boundaries=("bounce",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         # Extreme deltas that could exceed bounds even after bounce
@@ -246,8 +257,10 @@ class TestGridNDBoundaryEdgeCases:
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[5, 5, 5, 5],
-            boundary="sticky",
+            boundaries=("sticky",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         # At corner, try to move out in all dimensions
@@ -277,11 +290,13 @@ class TestGridNDInitializePositions:
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[10, 8, 6, 5],
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
-        positions = substrate.initialize_positions(num_agents=50, device=torch.device("cpu"), generator=None)
+        positions = substrate.initialize_positions(num_agents=50, device=torch.device("cpu"), generator=torch.Generator())
 
         assert positions.shape == (50, 4), "Should return [num_agents, N] shape"
         assert positions.dtype == torch.long, "Should be long tensor"
@@ -294,11 +309,13 @@ class TestGridNDInitializePositions:
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[10, 8, 6, 5],
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
-        positions = substrate.initialize_positions(num_agents=100, device=torch.device("cpu"), generator=None)
+        positions = substrate.initialize_positions(num_agents=100, device=torch.device("cpu"), generator=torch.Generator())
 
         # Check each dimension is within bounds
         for dim_idx, dim_size in enumerate([10, 8, 6, 5]):
@@ -320,8 +337,10 @@ class TestGridNDGetAllPositions:
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[3, 3, 3, 3],  # 3^4 = 81 positions
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         # Should not warn or error
@@ -343,8 +362,10 @@ class TestGridNDGetAllPositions:
         # Use a grid that exceeds 100,000 threshold but is below 10 million error threshold
         substrate_large = GridNDSubstrate(
             dimension_sizes=[20, 20, 20, 20],  # 20^4 = 160,000 positions
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         with pytest.warns(UserWarning, match="160,000 positions"):
@@ -359,8 +380,10 @@ class TestGridNDGetAllPositions:
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[101, 100, 100, 10],  # 101*100^2*10 = 10,100,000 (exceeds threshold)
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         with pytest.raises(MemoryError, match="10,100,000 positions"):
@@ -380,8 +403,10 @@ class TestGridNDDistanceEdgeCases:
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[10, 10, 10, 10],
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="chebyshev",
+            topology="hypercube",
+            blocked=(),
         )
 
         pos1 = torch.tensor([[0, 0, 0, 0]], dtype=torch.long)
@@ -399,8 +424,10 @@ class TestGridNDDistanceEdgeCases:
         """
         substrate = GridNDSubstrate(
             dimension_sizes=[10, 10, 10, 10],
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         # Multiple agents
@@ -431,8 +458,10 @@ class TestGridNDValidationEdgeCases:
         with pytest.raises(ValueError, match="exceeds limit"):
             GridNDSubstrate(
                 dimension_sizes=[5] * 101,  # 101 dimensions
-                boundary="clamp",
+                boundaries=("clamp",) * len([5] * 101),
                 distance_metric="manhattan",
+                topology="hypercube",
+                blocked=(),
             )
 
     def test_invalid_boundary_mode_raises_error(self):
@@ -443,8 +472,10 @@ class TestGridNDValidationEdgeCases:
         with pytest.raises(ValueError, match="boundary mode"):
             GridNDSubstrate(
                 dimension_sizes=[5, 5, 5, 5],
-                boundary="INVALID",
+                boundaries=("INVALID",) * 4,
                 distance_metric="manhattan",
+                topology="hypercube",
+                blocked=(),
             )
 
     def test_invalid_distance_metric_raises_error(self):
@@ -455,8 +486,10 @@ class TestGridNDValidationEdgeCases:
         with pytest.raises(ValueError, match="distance metric"):
             GridNDSubstrate(
                 dimension_sizes=[5, 5, 5, 5],
-                boundary="clamp",
+                boundaries=("clamp",) * 4,
                 distance_metric="INVALID",
+                topology="hypercube",
+                blocked=(),
             )
 
 
@@ -474,8 +507,10 @@ class TestGridNDNormalizePositions:
         # Even with "scaled" encoding, normalize should use relative
         substrate = GridNDSubstrate(
             dimension_sizes=[10, 10, 10, 10],
-            boundary="clamp",
+            boundaries=("clamp",) * 4,
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         positions = torch.tensor([[0, 0, 0, 0], [9, 9, 9, 9]], dtype=torch.long)

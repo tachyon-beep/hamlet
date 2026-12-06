@@ -223,7 +223,7 @@ def test_items_appearance_from_yaml():
     with open(appearance_path) as f:
         data = yaml.safe_load(f)
 
-    appearance = ItemsAppearanceConfig(**data)
+    appearance = ItemsAppearanceConfig.model_validate(data["items_appearance"])
 
     assert len(appearance.items) == 3
     assert appearance.items[0].item_type == "apple"

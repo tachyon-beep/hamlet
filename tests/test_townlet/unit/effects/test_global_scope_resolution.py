@@ -60,9 +60,11 @@ def test_effect_expression_reads_and_writes_global_tensor_whole():
     registry = _make_registry()
     context = _make_context(registry, target_index=1)
 
-    command = CommandNode(type=CommandType.MODIFY, path="grid", value_expr="grid + 1.0")
-    compiler = command_compiler({"grid": "float"})
-    compiler.compile_command(command)
+    values = torch.stack([torch.zeros(3, 3), torch.ones(3, 3)])
+    registry.set("grid", values, writer="engine")
+    command = CommandNode(type=CommandType.MODIFY, path="grid", value_expr="where(bar.energy > 0.5, grid, grid)")
+    compiler = command_compiler({"grid": "tensor2d", "bar.energy": "float"})
+    command = compiler.compile_command(command)
 
     CommandExecutor().execute(command, context)
 
@@ -77,9 +79,10 @@ def test_effect_expression_global_root_reads_global_tensor():
     registry = _make_registry()
     context = _make_context(registry, target_index=1)
 
-    command = CommandNode(type=CommandType.MODIFY, path="grid", value_expr="grid + 2.0")
-    compiler = command_compiler({"grid": "float"})
-    compiler.compile_command(command)
+    registry.set("grid", torch.stack([torch.zeros(3, 3), torch.full((3, 3), 2.0)]), writer="engine")
+    command = CommandNode(type=CommandType.MODIFY, path="grid", value_expr="grid")
+    compiler = command_compiler({"grid": "tensor2d", "bar.energy": "float"})
+    command = compiler.compile_command(command)
 
     CommandExecutor().execute(command, context)
 
@@ -93,8 +96,9 @@ def test_global_vfs_write_path_lands_in_the_contexts_world():
     registry = _make_registry()
     context = _make_context(registry, target_index=0)
 
-    command = CommandNode(type=CommandType.MODIFY, path="grid", value_expr="grid + 3.0")
-    command_compiler({"grid": "float"}).compile_command(command)
+    registry.set("grid", torch.stack([torch.full((3, 3), 3.0), torch.zeros(3, 3)]), writer="engine")
+    command = CommandNode(type=CommandType.MODIFY, path="grid", value_expr="grid")
+    command = command_compiler({"grid": "tensor2d", "bar.energy": "float"}).compile_command(command)
     CommandExecutor().execute(command, context)
 
     result = registry.get("grid", reader="engine")
@@ -111,11 +115,7 @@ def test_a_row_write_to_a_global_writes_the_whole_payload_of_one_world():
     registry = _make_registry()
     context = _make_context(registry, target_index=1)
 
-    command = CommandNode(type=CommandType.MODIFY, path="grid", value_expr="0.5")
-    compiler = command_compiler({"grid": "float"})
-    compiler.compile_command(command)
-
-    CommandExecutor().execute(command, context)
+    context.set_path("grid", torch.full((3, 3), 0.5))
 
     result = registry.get("grid", reader="engine")
     assert torch.equal(result[1], torch.full((3, 3), 0.5))
@@ -129,7 +129,7 @@ def test_target_vfs_write_to_agent_var_still_works():
 
     command = CommandNode(type=CommandType.MODIFY, path="mood", value_expr="0.7")
     compiler = command_compiler({"mood": "float"})
-    compiler.compile_command(command)
+    command = compiler.compile_command(command)
 
     CommandExecutor().execute(command, context)
 
@@ -166,7 +166,7 @@ def test_effect_writes_enforce_writable_by(path: str):
     )
 
     command = CommandNode(type=CommandType.MODIFY, path=path, value_expr="0.7")
-    command_compiler({path: "float"}).compile_command(command)
+    command = command_compiler({path: "float"}).compile_command(command)
 
     with pytest.raises(PermissionError, match="not allowed to write"):
         CommandExecutor().execute(command, context)

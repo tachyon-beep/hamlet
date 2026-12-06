@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.test_townlet._fixtures.command_namespace import command_symbols
+from tests.test_townlet._fixtures.lifecycle_programs import compile_effect_catalog
 from tests.test_townlet.unit.effects.test_bare_vfs_write import BARE_INCREMENT, LEVEL, _effect, _pack
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -41,7 +42,7 @@ def test_catalog_compile_error_carries_the_effect_id() -> None:
     recompiling each definition alone to find it."""
     from tests.test_townlet.unit.effects.test_bare_vfs_write import SCHEMA
     from townlet.config.effects_config import EffectsConfig
-    from townlet.effects.catalog import EffectCatalog, EffectCompileError
+    from townlet.universe.compilers.effects import EffectCompileError
     from townlet.world.expression.type_checker import TypeCheckError
 
     config = EffectsConfig(
@@ -52,7 +53,7 @@ def test_catalog_compile_error_carries_the_effect_id() -> None:
     schema = {**SCHEMA, "public_state": "float"}
 
     with pytest.raises(EffectCompileError) as refusal:
-        EffectCatalog.from_config(config, command_symbols(schema))
+        compile_effect_catalog(config, command_symbols(schema))
 
     assert refusal.value.effect_id == "global_probe"
     assert "Effect 'global_probe' failed to compile" in str(refusal.value)

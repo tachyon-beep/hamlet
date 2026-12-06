@@ -19,9 +19,9 @@ LEVEL = "L0_test"
 def _forked_pack(tmp_path: Path) -> Path:
     target = tmp_path / "forked"
     shutil.copytree(PACK, target)
-    brain = yaml.safe_load((target / "brain.yaml").read_text())
-    brain["architecture"]["feedforward"]["hidden_layers"] = [64, 64]
-    (target / "levels" / LEVEL / "brain.yaml").write_text(yaml.safe_dump(brain, sort_keys=False))
+    brain = yaml.safe_load((target / "brain.yaml").read_text())["brain"]
+    brain["encoder"]["hidden"] = [64, 64]
+    (target / "levels" / LEVEL / "brain.yaml").write_text(yaml.safe_dump({"brain": brain}, sort_keys=False))
     return target
 
 

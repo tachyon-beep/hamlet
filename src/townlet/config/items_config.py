@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any, Literal
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from townlet.config.effects_config import CommandConfig
@@ -27,7 +25,9 @@ class ItemCustomCommand(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(..., description="Action name for the custom verb (must be unique in action space)")
-    description: str | None = Field(default=None, description="Human readable description of the custom verb")
+    description: str | None = Field(
+        default=None, description="Human readable description of the custom verb", json_schema_extra={"identity": False}
+    )
     effects: list[dict[str, Any]] = Field(
         default_factory=list,
         description="Effects command list executed when this verb is invoked",
@@ -161,6 +161,7 @@ class ItemTypeConfig(BaseModel):
     )
 
     description: str | None = Field(
+        json_schema_extra={"identity": False},
         default=None,
         description="Human-readable description (metadata only)",
     )
@@ -209,6 +210,10 @@ class ItemsCatalogConfig(BaseModel):
 
     max_items_in_world: int = Field(..., description="Maximum items that can exist in world simultaneously", ge=0, le=1000)
 
+    @property
+    def has_arena(self) -> bool:
+        return self.max_items_in_world > 0 or self.max_items_per_agent > 0
+
     @field_validator("item_types")
     @classmethod
     def validate_unique_ids(cls, v: list[ItemTypeConfig]) -> list[ItemTypeConfig]:
@@ -231,31 +236,13 @@ class ItemsCatalogConfig(BaseModel):
         silently discarded. An empty `item_types` list with an empty arena declares no items at
         all and lowers to "no catalog" (`RawConfigsV21.from_declarations`).
         """
-        if self.item_types and self.max_items_in_world == 0 and self.max_items_per_agent == 0:
+        if self.item_types and not self.has_arena:
             raise ValueError(
                 f"items declares {len(self.item_types)} item type(s) but "
                 "max_items_in_world + max_items_per_agent × agents_per_world is 0: there is no item arena "
                 "for them. Give at least one capacity a positive value, or delete the item types."
             )
         return self
-
-    @classmethod
-    def from_yaml(cls, path: Path) -> ItemsCatalogConfig:
-        """Load items catalog from YAML file.
-
-        Args:
-            path: Path to items.yaml file
-
-        Returns:
-            ItemsCatalogConfig instance
-
-        Raises:
-            ValidationError: If YAML structure doesn't match schema
-            FileNotFoundError: If path doesn't exist
-        """
-        with open(path) as f:
-            data = yaml.safe_load(f)
-        return cls(**data["items"])
 
 
 class SpawnScheduleConfig(BaseModel):
@@ -331,6 +318,11 @@ class SpawnPlacementConfig(BaseModel):
         description="Scripted spawn events: list of {tick: int, position: [grid cell of the substrate's rank]}",
     )
 
+    def matches_grid_spacing(self, cell: tuple[int, ...]) -> bool:
+        """Whether a free cell falls on this grid placement's sampling lattice."""
+        spacing = self.grid_spacing
+        return spacing is None or all(coordinate % spacing == 0 for coordinate in cell)
+
 
 class ItemAppearanceRuleConfig(BaseModel):
     """Spawn rule for an item type in a specific level."""
@@ -364,7 +356,7 @@ class ItemAppearanceRuleConfig(BaseModel):
     )
 
     # Stored compiled expression AST (set by UniverseCompiler)
-    when_ast: Any | None = Field(default=None, exclude=True, repr=False)
+    when_ast: Any | None = Field(default=None, exclude=True, repr=False, json_schema_extra={"identity": False})
 
 
 class ItemsAppearanceConfig(BaseModel):

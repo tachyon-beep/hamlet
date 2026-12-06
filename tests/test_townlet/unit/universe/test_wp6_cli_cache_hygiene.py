@@ -202,11 +202,11 @@ def test_copied_pack_with_its_cache_is_a_miss_bound_to_the_copy(tmp_path: Path, 
 def test_fingerprint_and_git_sha_do_not_depend_on_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     pack = _pack(tmp_path)
     compiler = UniverseCompiler()
-    here = (compiler._build_cache_fingerprint(pack), compiler._get_git_sha())
+    here = (compiler._build_cache_fingerprint(DeclarationStore.discover(pack)), compiler._get_git_sha())
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     monkeypatch.chdir(elsewhere)
-    assert (compiler._build_cache_fingerprint(pack), compiler._get_git_sha()) == here
+    assert (compiler._build_cache_fingerprint(DeclarationStore.discover(pack)), compiler._get_git_sha()) == here
 
 
 def test_cache_hit_from_another_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -230,9 +230,9 @@ def test_uncommitted_source_edit_moves_provenance(tmp_path: Path, monkeypatch: p
     pack = _pack(tmp_path)
     compiler = UniverseCompiler()
 
-    before = compiler._build_cache_fingerprint(pack)
+    before = compiler._build_cache_fingerprint(DeclarationStore.discover(pack))
     module.write_text("X = 2\n")
-    after = compiler._build_cache_fingerprint(pack)
+    after = compiler._build_cache_fingerprint(DeclarationStore.discover(pack))
 
     assert before[0] == after[0], "config_hash is pack content only"
     assert before[1] != after[1], "an uncommitted source edit must move provenance"

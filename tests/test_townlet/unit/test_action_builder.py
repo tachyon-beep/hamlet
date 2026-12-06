@@ -16,7 +16,6 @@ def make_action(id: int, name: str, type: str, **overrides) -> ActionConfig:
         "name": name,
         "type": type,
         "delta": None,
-        "teleport_to": None,
         "costs": {},
         "effects": {},
         "enabled": True,

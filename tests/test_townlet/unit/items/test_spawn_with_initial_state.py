@@ -2,13 +2,13 @@
 
 import torch
 
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
     ItemInteractionsConfig,
     ItemsCatalogConfig,
     ItemTypeConfig,
 )
-from townlet.items.manager import ItemManager
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 from townlet.vfs.registry import VariableRegistry
 
@@ -87,9 +87,9 @@ def test_spawn_item_with_initial_state():
         ]
     )
 
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=vfs_registry.num_worlds,
+        world_context=item_world_context(vfs_registry.num_worlds),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",
@@ -169,9 +169,9 @@ def test_spawn_item_without_initial_state_uses_defaults():
         ]
     )
 
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=vfs_registry.num_worlds,
+        world_context=item_world_context(vfs_registry.num_worlds),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",

@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import inspect
+from pathlib import Path
 
 import torch
 
+from tests.test_townlet.helpers.manual_episode import create_world_environment
 from townlet.config.affordances_v2_config import ModulationParamConfig
+from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs import vtc, vtc_kernels
 
 
@@ -36,19 +39,18 @@ def test_vtc_generated_hot_paths_do_not_call_expression_interpreter(monkeypatch)
     active_mask = torch.tensor([True, True, False], device=device)
 
     passive_program = vtc.compile_vtc_passive_depletions(
-        [{"name": "energy", "depletion": {"passive": 0.1}, "bounds": {"min": 0.0, "max": 1.0}}]
+        [{"name": "energy", "recovery": {"natural": 0.0}, "depletion": {"passive": 0.1}, "bounds": {"min": 0.0, "max": 1.0}}]
     )
     passive = passive_program.apply(
         bars_state={"energy": torch.tensor([0.5, 0.05, 0.9], device=device)},
         active_mask=active_mask,
         device=device,
-        depletion_multiplier=2.0,
     )
-    assert torch.allclose(passive["energy"], torch.tensor([0.3, 0.0, 0.9], device=device))
+    assert torch.allclose(passive["energy"], torch.tensor([0.4, 0.0, 0.9], device=device))
 
     cascade_program = vtc.compile_vtc_threshold_cascades(
         [{"source": "satiation", "target": "energy", "threshold": 0.3, "strength": 0.006}],
-        [{"name": "energy", "depletion": {"passive": 0.0}, "bounds": {"min": 0.0, "max": 1.0}}],
+        [{"name": "energy", "recovery": {"natural": 0.0}, "depletion": {"passive": 0.0}, "bounds": {"min": 0.0, "max": 1.0}}],
     )
     cascade = cascade_program.apply(
         bars_state={
@@ -79,16 +81,22 @@ def test_vtc_generated_hot_paths_do_not_call_expression_interpreter(monkeypatch)
     )
     assert torch.allclose(multiplier, torch.tensor([0.75, 1.0, 0.0], device=device))
 
-    terminal_program = vtc.compile_vtc_terminal_conditions(
-        [{"name": "energy", "bounds": {"min": 0.0, "max": 1.0, "lethal_min": True, "lethal_max": False}}]
+
+def test_lowered_terminals_do_not_call_expression_interpreter(monkeypatch) -> None:
+    universe = UniverseCompiler().compile(Path("configs/aspatial_test"), primary_level="L0", use_cache=False)
+    env = create_world_environment(universe, level="L0", worlds=("a", "b", "c"), device="cpu")
+
+    def _raise_if_interpreted(*args: object, **kwargs: object) -> torch.Tensor:
+        raise AssertionError("lowered terminal called the expression interpreter")
+
+    monkeypatch.setattr(vtc.Evaluator, "evaluate", _raise_if_interpreted)
+    decision = env.level.terminal_program.apply(
+        bars={"energy": torch.tensor([0.0, 0.5, 0.0]), "health": torch.tensor([1.0, 0.0, 0.0])},
+        registry=env.vfs_registry,
+        active=torch.tensor([True, True, False]),
     )
-    dones = terminal_program.apply(
-        bars_state={"energy": torch.tensor([0.0, 0.5, 0.0], device=device)},
-        dones=torch.tensor([False, True, False], device=device),
-        active_mask=active_mask,
-        device=device,
-    )
-    assert torch.equal(dones, torch.tensor([True, True, False], device=device))
+    assert decision.winner.tolist() == [0, 1, -1]
+    assert decision.fired_all.tolist() == [[True, False], [False, True], [False, False]]
 
 
 def test_generated_vtc_programs_do_not_keep_interpreter_fallback_helpers() -> None:
@@ -113,7 +121,6 @@ def test_generated_vtc_programs_do_not_keep_interpreter_fallback_helpers() -> No
             "_coerce_rule_tensor",
             "_evaluate_tensor",
         },
-        vtc.VTCTerminalConditionProgram: {"_evaluate_bool_tensor"},
     }
 
     for program_cls, helper_names in forbidden_helpers.items():
@@ -127,12 +134,12 @@ def test_eager_vtc_kernels_match_hardcoded_tensor_baselines() -> None:
     active_mask = torch.tensor([True, True, False, True], device=device)
     energy = torch.tensor([0.5, 0.05, 0.9, 1.0], device=device)
 
-    hardcoded_passive = torch.where(active_mask, torch.clamp(energy - (0.1 * 2.0), min=0.0, max=1.0), energy)
+    hardcoded_passive = torch.where(active_mask, torch.clamp(energy - 0.1, min=0.0, max=1.0), energy)
     eager_passive = vtc_kernels.apply_passive_depletion(
         energy,
         active_mask,
         passive_rate=0.1,
-        depletion_multiplier=2.0,
+        recovery_rate=0.0,
         clamp_low=0.0,
         clamp_high=1.0,
     )

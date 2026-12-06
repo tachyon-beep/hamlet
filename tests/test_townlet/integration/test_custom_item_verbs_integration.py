@@ -6,12 +6,14 @@ from pathlib import Path
 import torch
 import yaml
 
+from tests.test_townlet.helpers.item_episode import place_agents_at_origin, place_start_item_at_origin
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 from townlet.config.items_config import build_item_command_action_name
 from townlet.universe.compiler import UniverseCompiler
 
 
-def test_custom_item_verbs_flow_from_config_to_runtime(tmp_path):
+def test_custom_item_verbs_flow_from_config_to_runtime(tmp_path, monkeypatch):
     """Custom item verbs should surface in action metadata, mask correctly, and execute effects."""
     source_pack = Path("configs/test/items_smoke")
     config_pack = tmp_path / "pack"
@@ -36,6 +38,8 @@ def test_custom_item_verbs_flow_from_config_to_runtime(tmp_path):
     ]
     items_path.write_text(yaml.safe_dump(data, sort_keys=False))
 
+    place_start_item_at_origin(config_pack, "L0_smoke", "apple")
+
     compiler = UniverseCompiler()
     universe = compiler.compile(config_pack, primary_level="L0_smoke", use_cache=False)
 
@@ -46,40 +50,25 @@ def test_custom_item_verbs_flow_from_config_to_runtime(tmp_path):
     assert inventory_action in action_names
 
     env = make_vectorized_env_from_pack(config_pack, level_name="L0_smoke", num_agents=1, device="cpu")
-    env.reset()
+    place_agents_at_origin(env, monkeypatch)
+    _, step = start_manual_episode(env)
     energy_idx = env.meter_name_to_index["energy"]
-    occupied_positions = {
-        tuple(int(coord) for coord in item.position) for item in env.item_manager.worlds[0].active.values() if item.position is not None
-    }
-    spawn_position = next(
-        (x, y) for x in range(env.substrate.width) for y in range(env.substrate.height) if (x, y) not in occupied_positions
-    )
-    env.positions[0] = torch.tensor(spawn_position, device=env.device)
-
-    item = env.item_manager.spawn_item(0, "apple", position=spawn_position, current_tick=0)
-    assert item is not None
 
     masks = env.get_action_masks()
     local_id = env.action_space.get_action_by_name(local_action).id
     assert bool(masks[0, local_id].item()) is True
 
     before = env.meters[0, energy_idx].item()
-    env.step(torch.tensor([local_id], device=env.device))
+    step(torch.tensor([local_id], device=env.device))
     after = env.meters[0, energy_idx].item()
     assert after < before
 
-    pickup = env.item_handler.handle_get_action(
-        agent_idx=0,
-        agent_position=torch.tensor(spawn_position, device=env.device),
-        current_tick=1,
-        meters=env.meters,
-    )
-    assert pickup is True
+    step(torch.tensor([env.action_ids["GET"]], device=env.device))
     masks = env.get_action_masks()
     inventory_id = env.action_space.get_action_by_name(inventory_action).id
     assert bool(masks[0, inventory_id].item()) is True
 
     before = env.meters[0, energy_idx].item()
-    env.step(torch.tensor([inventory_id], device=env.device))
+    step(torch.tensor([inventory_id], device=env.device))
     after = env.meters[0, energy_idx].item()
     assert after < before

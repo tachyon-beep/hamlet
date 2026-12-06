@@ -117,7 +117,7 @@ const glowIntensity = computed(() => {
 })
 
 // One generic ring colour for every affordance: presentation is never inferred from an
-// affordance's name (PDR-0025).
+// affordance's name.
 const progressColor = 'var(--color-warning)'
 </script>
 

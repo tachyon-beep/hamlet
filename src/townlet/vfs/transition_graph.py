@@ -24,7 +24,6 @@ DEFAULT_TRANSITION_PHASES = (
     "apply_threshold_cascades",
     "apply_transition_rules",
     "clamp_and_validate",
-    "evaluate_terminal_conditions",
 )
 
 DEFAULT_LAST_ACTION_PHASE = "apply_completion_bonuses"
@@ -77,11 +76,3 @@ class TransitionPhaseGraph:
             return index_by_phase[phase]
         except KeyError as exc:
             raise ValueError(f"Unknown transition phase '{phase}'") from exc
-
-    def to_canonical_payload(self) -> dict[str, object]:
-        """Return the deterministic phase graph payload used by provenance hashing."""
-        return {
-            "phases": list(self.ordered_phases),
-            "edges": [{"before": before, "after": after} for before, after in self.edges],
-            "last_action_phase": self.last_action_phase,
-        }

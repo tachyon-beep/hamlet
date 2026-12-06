@@ -14,6 +14,8 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import copy_config_pack
+from tests.test_townlet.helpers.expression import evaluate_profile
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode, walk_to_affordances
 from townlet.config.variables_config import VariablesConfig
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.vfs import VFSCompiler
@@ -51,16 +53,10 @@ def _pack_with(tmp_path: Path, declarations: list[dict]) -> Path:
     return pack
 
 
-def _env(pack: Path, num_agents: int = 2):
+def _episode(pack: Path):
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    env = universe.create_environment(num_agents=num_agents, level_name=LEVEL, device="cpu")
-    env.reset()
-    return universe, env
-
-
-def _advance(env) -> None:
-    ids = env.universe.get_level(LEVEL).runtime_action_space.action_ids
-    env.step(torch.full((env.num_agents,), ids["ADVANCE"], dtype=torch.long))
+    env, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))
+    return universe, env, step
 
 
 def test_agent_expression_compiles_against_a_global_and_tracks_engine_writes(tmp_path: Path):
@@ -73,15 +69,26 @@ def test_agent_expression_compiles_against_a_global_and_tracks_engine_writes(tmp
             _declaration("scaled_immutable", scope="agent", expression="public_state * immutable_scale"),
         ],
     )
-    universe, env = _env(pack)
+    path = pack / "levels" / LEVEL / "affordances.yaml"
+    data = yaml.safe_load(path.read_text())
+    values = {"SLEEP": "2.0", "WORK": "3.0"}
+    for affordance in data["affordances"]["affordances"]:
+        if affordance["name"] in values:
+            affordance["interactions"]["on_start"].append({"modify": "scale", "value": values[affordance["name"]]})
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("first", "second"))
+    advance = torch.full((2,), env.action_ids["ADVANCE"])
     assert {"scaled", "scaled_immutable"} <= universe.vfs_evaluation_marks["agent"]
 
-    _advance(env)  # public_state 0 -> 1 per agent
+    step(advance)  # public_state 0 -> 1 per agent
     assert torch.equal(env.vfs_registry.get("scaled", reader="engine"), torch.tensor([0.5, 0.5]))
     assert torch.equal(env.vfs_registry.get("scaled_immutable", reader="engine"), torch.tensor([0.5, 0.5]))
 
-    env.vfs_registry.set_engine_value("scale", torch.tensor([2.0, 3.0]))  # one value per world (S1)
-    _advance(env)  # public_state 1 -> 2 per agent, each read against its own world's global
+    walk_to_affordances(env, step, ("SLEEP", "WORK"))
+    step(torch.full((2,), env.action_ids["INTERACT"]))
+    assert env.vfs_registry.get("scale", reader="engine").tolist() == [2.0, 3.0]
+    step(advance)  # public_state 1 -> 2 per agent, each read against its own world's global
     assert torch.equal(env.vfs_registry.get("scaled", reader="engine"), torch.tensor([4.0, 6.0]))
     assert torch.equal(env.vfs_registry.get("scaled_immutable", reader="engine"), torch.tensor([1.0, 1.0]))
 
@@ -89,10 +96,9 @@ def test_agent_expression_compiles_against_a_global_and_tracks_engine_writes(tmp
 def test_global_expression_reading_an_agent_variable_refuses_at_compile(tmp_path: Path):
     """probe2 A `expr_global_reads_agent`: scope widening refuses by name, not as 'not found'."""
     pack = _pack_with(tmp_path, [_declaration("gb", scope="global", expression="public_state * 2.0")])
-    with pytest.raises(
-        CompilationError, match=r"'gb' is global-scope but its expression reads agent-scope variable\(s\) \['public_state'\]"
-    ):
+    with pytest.raises(CompilationError, match="cannot widen to per-agent state") as caught:
         UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    assert "gb" in str(caught.value) and "'public_state' names the variable 'public_state', declared scope 'agent'" in str(caught.value)
 
 
 def test_agent_expression_over_a_global_expression_reads_the_same_tick_value(tmp_path: Path):
@@ -104,9 +110,9 @@ def test_agent_expression_over_a_global_expression_reads_the_same_tick_value(tmp
             _declaration("clock_seen", scope="agent", expression="clock + 0.0 * public_state"),
         ],
     )
-    _, env = _env(pack)
+    _, env, step = _episode(pack)
     for _ in range(3):
-        _advance(env)
+        step("ADVANCE")
         clock = env.vfs_registry.get("clock", reader="engine")
         assert torch.equal(env.vfs_registry.get("clock_seen", reader="engine"), clock.expand(env.num_agents))
 
@@ -123,7 +129,18 @@ def test_evaluator_feeds_global_outputs_to_the_agent_profile_in_order():
         ],
     )
     compiler = VFSCompiler()
-    profiles = compiler.compile_profiles(config, {"energy": "float"})
+    from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace
+    from townlet.world.expression.checked import Origin, check_expr
+
+    namespace = Namespace(
+        variables=[(v.id, v.scope, v.type, tuple(v.shape or ())) for v in config.declarations], meters=("energy",), item_profiles={}
+    )
+    checked = {}
+    for i, v in enumerate(config.declarations):
+        key = f"variables:declarations[{i}].expression"
+        context = GLOBAL_EXPRESSION if v.scope == "global" else AGENT_EXPRESSION
+        checked[key] = check_expr(v.expression, Origin.synthetic("<test>", key), context, namespace)
+    profiles = compiler.compile_profiles(config, {"energy": "float"}, checked)
     marks = compiler.derive_evaluation_marks(config)
     assert marks == {"global": {"clock"}, "agent": {"is_night"}}
     assert profiles.global_profile is not None and profiles.agent_profile is not None
@@ -131,8 +148,12 @@ def test_evaluator_feeds_global_outputs_to_the_agent_profile_in_order():
     evaluator = VFSEvaluator(history_spec=None)
     bars = {"energy": torch.tensor([1.0, 1.0])}
     for tick, expected in ((0.0, False), (1.0, True)):
-        state = {"tick": torch.tensor(tick), "clock": torch.tensor(-1.0), "is_night": torch.tensor([False, False])}
-        state.update(evaluator.evaluate_global_profile(profiles.global_profile, bars, state, marks=marks["global"]))
-        assert state["clock"].item() == tick
-        agent_values = evaluator.evaluate_global_profile(profiles.agent_profile, bars, state, marks=marks["agent"])
+        state = {
+            "tick": torch.full((2,), tick, dtype=torch.float32),
+            "clock": torch.full((2,), -1.0),
+            "is_night": torch.tensor([False, False]),
+        }
+        state.update(evaluate_profile(evaluator, profiles.global_profile, bars, state, marks=marks["global"]))
+        assert state["clock"].tolist() == [tick, tick]
+        agent_values = evaluate_profile(evaluator, profiles.agent_profile, bars, state, marks=marks["agent"])
         assert torch.equal(agent_values["is_night"], torch.tensor([expected, expected]))

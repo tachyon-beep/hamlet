@@ -1,0 +1,6 @@
+experiment:
+  version: "1.0"
+  experiment_name: "two_zones"
+  metadata:
+    name: "Two-zone arena"
+    description: "Place a bed once per world at home, fix the job at work, and spawn at work each episode."

@@ -68,22 +68,22 @@ def test_switch_case_refuses_a_malformed_body_at_the_dto(case: dict, match: str)
 
 
 def test_switch_bodies_run_in_an_interaction(tmp_path: Path) -> None:
-    env = _env(_pack(tmp_path, sleep_on_start=[SWITCH]), num_agents=2)
-    env.step(torch.full((2,), env.action_ids["INTERACT"]))
+    env, step = _env(_pack(tmp_path, sleep_on_start=[SWITCH]), num_agents=2)
+    step(torch.full((2,), env.action_ids["INTERACT"]))
     assert _public_state(env) == [1.0, 1.0]  # case `0.0`
-    env.step(torch.full((2,), env.action_ids["INTERACT"]))
+    step(torch.full((2,), env.action_ids["INTERACT"]))
     assert _public_state(env) == [11.0, 11.0]  # default
 
 
 def test_switch_bodies_run_in_an_effect(tmp_path: Path) -> None:
-    env = _env(_pack(tmp_path, effects=[_effect("agent", [SWITCH])]), num_agents=2)
+    env, step = _env(_pack(tmp_path, effects=[_effect("agent", [SWITCH])]), num_agents=2)
     bars = {name: env.meters[:, index] for name, index in env.meter_name_to_index.items()}
     env.effect_manager.spawn_effect(
         "agent_probe", 0, 1.0, env.global_tick, bars=bars, vfs_registry=env.vfs_registry, item_manager=env.item_manager, world=0
     )
-    env.step(torch.full((2,), env.action_ids["WAIT"]))
+    step(torch.full((2,), env.action_ids["WAIT"]))
     assert _public_state(env) == [1.0, 0.0]
-    env.step(torch.full((2,), env.action_ids["WAIT"]))
+    step(torch.full((2,), env.action_ids["WAIT"]))
     assert _public_state(env) == [11.0, 0.0]
 
 

@@ -26,10 +26,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import torch
 import yaml
 
-from townlet.environment.vectorized_env import VectorizedHamletEnv
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
+from townlet.identity import identity, resolve_value
 from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
     PACK_HASH_KEYS,
@@ -38,7 +38,6 @@ from townlet.training.checkpoint_utils import (
 )
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
-from townlet.vfs.schema_hashes import canonical_expression_ast, compute_variables_hash
 from townlet.world.expression import ExpressionParser
 
 REPO = Path(__file__).resolve().parents[4]
@@ -57,7 +56,9 @@ COMPARED = frozenset(
         "curriculum_hash",
         "bars_hash",
         "affordances_hash",
-        "training_hash",
+        "items_appearance_hash",
+        "learner_hash",
+        "run_hash",
         "primary_level",
         *PACK_HASH_KEYS,
     }
@@ -146,20 +147,14 @@ def test_r8_every_semantic_edit_moves_vfs_hash_and_variables_hash_and_refuses_re
     base, mutated = _compile(base_pack), _compile(mutated_pack)
     moved = _moved(base, mutated)
 
-    # Both carriers move: the VFS identity (with its --force-new-vfs fork escape) and the
+    # Both carriers move: the VFS identity and the
     # pack-scope declaration content (a hard refusal, like every other pack hash).
     assert {"vfs_hash", "variables_hash"} <= moved, f"{line}: moved={sorted(moved)}"
 
     # The unedited pack resumes; the edited universe is refused through the composed gate.
-    assert assert_checkpoint_identity(_stamped(base), base, force_new_vfs=False) is True
+    assert assert_checkpoint_identity(_stamped(base), base) is True
     with pytest.raises(ValueError, match="mismatch"):
-        assert_checkpoint_identity(_stamped(base), mutated, force_new_vfs=False)
-
-
-def _step(env: VectorizedHamletEnv, action_name: str) -> torch.Tensor:
-    index = next(i for i, action in enumerate(env.action_space.actions) if action.name == action_name)
-    _, reward, _, _ = env.step(torch.full((env.num_agents,), index, dtype=torch.long))
-    return reward
+        assert_checkpoint_identity(_stamped(base), mutated)
 
 
 def test_r8_exposed_rewarded_expression_x1_to_x3_moves_hashes_and_changes_reward(tmp_path: Path) -> None:
@@ -178,10 +173,9 @@ def test_r8_exposed_rewarded_expression_x1_to_x3_moves_hashes_and_changes_reward
             lambda payload: payload["drive"]["extrinsic"]["variable_bonuses"].append({"variable": "bonus", "weight": 1.0}),
         )
         universe = _compile(pack)
-        env = VectorizedHamletEnv.from_universe(universe, level_name=LEVEL, num_agents=1, device="cpu")
-        env.reset()
-        _step(env, "ADVANCE")
-        reward = _step(env, "ADVANCE")
+        _, step = start_named_action_episode(universe, level=LEVEL, worlds=("reward-world",))
+        step("ADVANCE")
+        reward = step("ADVANCE").rewards
         outcomes[label] = (universe, reward.tolist())
 
     (x1, reward_x1), (x3, reward_x3) = outcomes["x1"], outcomes["x3"]
@@ -189,7 +183,7 @@ def test_r8_exposed_rewarded_expression_x1_to_x3_moves_hashes_and_changes_reward
     moved = _moved(x1, x3)
     assert {"vfs_hash", "variables_hash"} <= moved, f"moved={sorted(moved)}"
     with pytest.raises(ValueError, match="mismatch"):
-        assert_checkpoint_identity(_stamped(x1), x3, force_new_vfs=False)
+        assert_checkpoint_identity(_stamped(x1), x3)
 
 
 def test_removing_an_expression_moves_vfs_hash(tmp_path: Path) -> None:
@@ -319,15 +313,17 @@ def test_variables_hash_is_canonical_content_of_the_parsed_declaration(tmp_path:
     from townlet.universe.raw_configs_v21 import RawConfigsV21
 
     raw = RawConfigsV21.from_experiment_dir(universe.experiment_dir)
-    assert universe.variables_hash == compute_variables_hash(raw.variables)
+    from townlet.universe.compilers.expressions import resolve_expressions
+
+    checked = resolve_expressions(raw, raw.source_map, next(iter(raw.levels)))
+    assert universe.variables_hash == identity(
+        resolve_value(raw.variables, site="variables:", operands={k: v for k, v in checked.sites.items() if k.startswith("variables:")})
+    )
     assert len(universe.variables_hash) == 64
 
 
 def test_canonical_expression_ast_strips_positions_and_keeps_constant_types() -> None:
     parser = ExpressionParser()
-    assert canonical_expression_ast(parser.parse("x*1")) == canonical_expression_ast(parser.parse("( x ) * 1"))
-    assert canonical_expression_ast(parser.parse("x * 1")) != canonical_expression_ast(parser.parse("x * 3"))
-    assert canonical_expression_ast(parser.parse("1")) != canonical_expression_ast(parser.parse("1.0"))
-    payload = canonical_expression_ast(parser.parse("if a > b then max(a, 2) else -b"))
-    assert "line" not in str(payload) and "column" not in str(payload)
-    assert payload["node"] == "if" and payload["then"]["node"] == "call" and payload["else"]["node"] == "unary"
+    assert identity(parser.parse("x*1")) == identity(parser.parse("( x ) * 1"))
+    assert identity(parser.parse("x * 1")) != identity(parser.parse("x * 3"))
+    assert identity(parser.parse("1")) != identity(parser.parse("1.0"))

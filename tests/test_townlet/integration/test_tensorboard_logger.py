@@ -22,8 +22,22 @@ import pytest
 import torch
 import torch.nn as nn
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+from tensorboard.compat.proto.types_pb2 import DT_DOUBLE, DT_INT64
+from tensorboard.util.tensor_util import make_ndarray
 
 from townlet.training.tensorboard_logger import TensorBoardLogger
+
+
+def _chart_readings(events: EventAccumulator, tag: str, *, dtype: int) -> list[tuple[int, int | float]]:
+    assert tag not in events.Tags()["scalars"]
+    assert events.SummaryMetadata(tag).plugin_data.plugin_name == "scalars"
+    result = []
+    for event in events.Tensors(tag):
+        assert event.tensor_proto.dtype == dtype
+        value = make_ndarray(event.tensor_proto)
+        assert value.ndim == 0
+        result.append((event.step, value.item()))
+    return result
 
 
 def test_canonical_components_survival_and_reason_are_persisted_as_real_events(tmp_path: Path) -> None:
@@ -37,6 +51,7 @@ def test_canonical_components_survival_and_reason_are_persisted_as_real_events(t
             "extrinsic_reward": 2.0,
             "intrinsic_reward": 1.0,
             "shaping_reward": 2.0,
+            "composition_reward": 0.0,
             "curriculum_stage": 0,
         },
         {
@@ -47,9 +62,10 @@ def test_canonical_components_survival_and_reason_are_persisted_as_real_events(t
             "extrinsic_reward": 0.0,
             "intrinsic_reward": 0.0,
             "shaping_reward": 0.0,
+            "composition_reward": 0.0,
         },
     ]
-    with TensorBoardLogger(directory) as logger:
+    with TensorBoardLogger(directory, segment=0) as logger:
         logger.log_multi_agent_episode(episode=10, agents=agents)
     events = EventAccumulator(str(directory)).Reload()
     for data in agents:
@@ -61,18 +77,15 @@ def test_canonical_components_survival_and_reason_are_persisted_as_real_events(t
             ("Intrinsic_Reward", "intrinsic_reward"),
             ("Shaping_Reward", "shaping_reward"),
         ):
-            readings = events.Scalars(f"{prefix}/Episode/{suffix}")
-            assert len(readings) == 1
-            assert readings[0].step == 10
-            assert readings[0].value == pytest.approx(data[field])
+            dtype = DT_INT64 if field == "survival_time" else DT_DOUBLE
+            [(step, value)] = _chart_readings(events, f"{prefix}/Episode/{suffix}", dtype=dtype)
+            assert step == 10
+            assert value == (data[field] if dtype == DT_INT64 else pytest.approx(data[field]))
         reasons = events.Tensors(f"{prefix}/Episode/Completion_Reason/text_summary")
         assert len(reasons) == 1
         assert reasons[0].step == 10
         assert reasons[0].tensor_proto.string_val == [data["completion_reason"].encode()]
-    stage = events.Scalars("lane-0/Curriculum/Stage")
-    assert len(stage) == 1
-    assert stage[0].step == 10
-    assert stage[0].value == 0
+    assert _chart_readings(events, "lane-0/Curriculum/Stage", dtype=DT_INT64) == [(10, 0)]
 
 
 def test_bad_later_episode_row_writes_no_scalar_or_reason_events(tmp_path: Path) -> None:
@@ -85,9 +98,10 @@ def test_bad_later_episode_row_writes_no_scalar_or_reason_events(tmp_path: Path)
         "extrinsic_reward": 0.5,
         "intrinsic_reward": 0.5,
         "shaping_reward": 0.0,
+        "composition_reward": 0.0,
     }
     bad = {**good, "agent_id": "lane-1", "total_reward": 9.0}
-    with TensorBoardLogger(directory) as logger:
+    with TensorBoardLogger(directory, segment=0) as logger:
         with pytest.raises(ValueError, match="reward"):
             logger.log_multi_agent_episode(10, [good, bad])
         assert logger.episodes_logged == 0
@@ -103,6 +117,7 @@ class TestTensorBoardLoggerBasic:
         """Test logger initializes correctly with specified parameters."""
         log_dir = tmp_path / "tensorboard_logs"
         logger = TensorBoardLogger(
+            segment=0,
             log_dir=log_dir,
             flush_every=5,
             log_gradients=True,
@@ -124,20 +139,24 @@ class TestTensorBoardLoggerBasic:
         log_dir = tmp_path / "nested" / "log_dir"
         assert not log_dir.exists()
 
-        logger = TensorBoardLogger(log_dir=log_dir)
+        logger = TensorBoardLogger(segment=0, log_dir=log_dir)
         assert log_dir.exists()
 
         logger.close()
 
     def test_close_method(self, tmp_path: Path):
         """Test close() flushes and closes writer."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         # Log some data
         logger.log_episode(
             episode=1,
             survival_time=100,
             total_reward=50.0,
+            extrinsic_reward=50.0,
+            intrinsic_reward=0.0,
+            shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         # Close should not raise
@@ -145,12 +164,16 @@ class TestTensorBoardLoggerBasic:
 
     def test_flush_method(self, tmp_path: Path):
         """Test manual flush() method."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         logger.log_episode(
             episode=1,
             survival_time=100,
             total_reward=50.0,
+            extrinsic_reward=50.0,
+            intrinsic_reward=0.0,
+            shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         # Manual flush should not raise
@@ -164,7 +187,7 @@ class TestContextManager:
 
     def test_context_manager_enter_returns_self(self, tmp_path: Path):
         """Test __enter__ returns self for with statement."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         with logger as returned:
             assert returned is logger
@@ -173,11 +196,15 @@ class TestContextManager:
         """Test __exit__ calls close() automatically."""
         log_dir = tmp_path / "logs"
 
-        with TensorBoardLogger(log_dir=log_dir) as logger:
+        with TensorBoardLogger(segment=0, log_dir=log_dir) as logger:
             logger.log_episode(
                 episode=1,
                 survival_time=100,
                 total_reward=50.0,
+                extrinsic_reward=50.0,
+                intrinsic_reward=0.0,
+                shaping_reward=0.0,
+                composition_reward=0.0,
             )
             # Logger should close automatically on context exit
 
@@ -188,11 +215,15 @@ class TestContextManager:
         log_dir = tmp_path / "logs"
 
         try:
-            with TensorBoardLogger(log_dir=log_dir) as logger:
+            with TensorBoardLogger(segment=0, log_dir=log_dir) as logger:
                 logger.log_episode(
                     episode=1,
                     survival_time=100,
                     total_reward=50.0,
+                    extrinsic_reward=50.0,
+                    intrinsic_reward=0.0,
+                    shaping_reward=0.0,
+                    composition_reward=0.0,
                 )
                 raise ValueError("Test exception")
         except ValueError:
@@ -206,7 +237,7 @@ class TestEpisodeLogging:
 
     def test_log_episode_basic_metrics(self, tmp_path: Path):
         """Test logging basic episode metrics."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         logger.log_episode(
             episode=10,
@@ -217,6 +248,8 @@ class TestEpisodeLogging:
             curriculum_stage=2,
             epsilon=0.5,
             intrinsic_weight=0.8,
+            shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         assert logger.episodes_logged == 1
@@ -225,7 +258,7 @@ class TestEpisodeLogging:
 
     def test_log_episode_with_intrinsic_ratio(self, tmp_path: Path):
         """Test intrinsic ratio calculation (lines 113-117)."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         # Log episode with non-zero total_reward
         logger.log_episode(
@@ -235,6 +268,8 @@ class TestEpisodeLogging:
             extrinsic_reward=60.0,
             intrinsic_reward=40.0,
             curriculum_stage=2,
+            shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         # Intrinsic ratio should be calculated: 40.0 / 100.0 = 0.4
@@ -244,7 +279,7 @@ class TestEpisodeLogging:
 
     def test_log_episode_with_zero_total_reward(self, tmp_path: Path):
         """Test intrinsic ratio is not calculated when total_reward is 0."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         # Log episode with zero total_reward
         logger.log_episode(
@@ -253,6 +288,8 @@ class TestEpisodeLogging:
             total_reward=0.0,
             extrinsic_reward=0.0,
             intrinsic_reward=0.0,
+            shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         # Should not crash, intrinsic ratio branch not taken
@@ -262,19 +299,44 @@ class TestEpisodeLogging:
     def test_log_episode_auto_flush(self, tmp_path: Path):
         """Test automatic flush every N episodes."""
         logger = TensorBoardLogger(
+            segment=0,
             log_dir=tmp_path / "logs",
             flush_every=3,
         )
 
         # Log 2 episodes - should not flush
-        logger.log_episode(episode=1, survival_time=100, total_reward=50.0)
-        logger.log_episode(episode=2, survival_time=100, total_reward=50.0)
+        logger.log_episode(
+            episode=1,
+            survival_time=100,
+            total_reward=50.0,
+            extrinsic_reward=50.0,
+            intrinsic_reward=0.0,
+            shaping_reward=0.0,
+            composition_reward=0.0,
+        )
+        logger.log_episode(
+            episode=2,
+            survival_time=100,
+            total_reward=50.0,
+            extrinsic_reward=50.0,
+            intrinsic_reward=0.0,
+            shaping_reward=0.0,
+            composition_reward=0.0,
+        )
 
         assert logger.episodes_logged == 2
         assert logger.last_flush_episode == 0
 
         # Log 3rd episode - should trigger flush
-        logger.log_episode(episode=3, survival_time=100, total_reward=50.0)
+        logger.log_episode(
+            episode=3,
+            survival_time=100,
+            total_reward=50.0,
+            extrinsic_reward=50.0,
+            intrinsic_reward=0.0,
+            shaping_reward=0.0,
+            composition_reward=0.0,
+        )
 
         assert logger.episodes_logged == 3
         assert logger.last_flush_episode == 3
@@ -283,13 +345,17 @@ class TestEpisodeLogging:
 
     def test_log_episode_with_agent_id(self, tmp_path: Path):
         """Test logging with agent-specific prefix."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         logger.log_episode(
             episode=10,
             survival_time=150,
             total_reward=75.5,
             agent_id="agent_42",
+            extrinsic_reward=75.5,
+            intrinsic_reward=0.0,
+            shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         # Metrics should be logged with "agent_42/" prefix
@@ -299,7 +365,7 @@ class TestEpisodeLogging:
 
     def test_log_multi_agent_episode(self, tmp_path: Path):
         """Test multi-agent batch logging (lines 124-138)."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         agents_data = [
             {
@@ -309,6 +375,7 @@ class TestEpisodeLogging:
                 "extrinsic_reward": 30.0,
                 "intrinsic_reward": 20.0,
                 "shaping_reward": 0.0,
+                "composition_reward": 0.0,
                 "completion_reason": "cap",
                 "curriculum_stage": 2,
                 "epsilon": 0.5,
@@ -321,7 +388,8 @@ class TestEpisodeLogging:
                 "extrinsic_reward": 45.0,
                 "intrinsic_reward": 30.0,
                 "shaping_reward": 0.0,
-                "completion_reason": "retirement",
+                "composition_reward": 0.0,
+                "completion_reason": "cap",
                 "curriculum_stage": 3,
                 "epsilon": 0.3,
                 "intrinsic_weight": 0.6,
@@ -333,6 +401,7 @@ class TestEpisodeLogging:
                 "extrinsic_reward": 25.0,
                 "intrinsic_reward": 15.0,
                 "shaping_reward": 0.0,
+                "composition_reward": 0.0,
                 "completion_reason": "authored_terminal",
                 "curriculum_stage": 1,
                 "epsilon": 0.7,
@@ -350,95 +419,98 @@ class TestEpisodeLogging:
 
     def test_log_multi_agent_episode_with_missing_fields(self, tmp_path: Path):
         """Canonical multi-agent episodes reject absent lifecycle and reward fields."""
-        with TensorBoardLogger(tmp_path / "logs") as logger:
+        with TensorBoardLogger(tmp_path / "logs", segment=0) as logger:
             with pytest.raises(ValueError, match="total_reward"):
                 logger.log_multi_agent_episode(50, [{"agent_id": "agent_0", "survival_time": 100}])
             assert logger.episodes_logged == 0
 
 
+def stage_transition(*, lane, batch=1, reason="advance"):
+    """A transition payload for exercising the standalone logger contract."""
+    retreat = reason == "retreat"
+    return {
+        "agent_idx": lane,
+        "world_id": f"town-world-{lane}",
+        "world_episode_seq": batch,
+        "batch_episode": batch,
+        "from_stage": 2 if retreat else 1,
+        "to_stage": 1 if retreat else 2,
+        "steps_at_stage": 10,
+        "survival_rate": 0.1 if retreat else 1.0,
+        "learning_progress": -0.9 if retreat else 1.0,
+        "entropy": 0.1,
+        "reason": reason,
+    }
+
+
 class TestCurriculumTransitionLogging:
     """Test curriculum transition event logging."""
 
-    def test_log_curriculum_transitions_single_event(self, tmp_path: Path):
-        """Test logging a single curriculum transition event (lines 142-159)."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+    @pytest.mark.parametrize("lanes", [1, 2])
+    def test_completed_transitions_are_persisted_per_world(self, tmp_path: Path, lanes: int):
+        events = [stage_transition(lane=lane) for lane in range(lanes)]
+        assert len(events) == lanes
+        directory = tmp_path / "events"
+        with TensorBoardLogger(directory, segment=0) as logger:
+            logger.log_curriculum_transitions(episode=1, events=events)
+        recorded = EventAccumulator(str(directory)).Reload()
+        for event in events:
+            prefix = f"{event['world_id']}/Curriculum/"
+            for label, field in (
+                ("Stage", "to_stage"),
+                ("Survival_Rate", "survival_rate"),
+                ("Learning_Progress", "learning_progress"),
+                ("Entropy", "entropy"),
+            ):
+                dtype = DT_INT64 if label == "Stage" else DT_DOUBLE
+                [(step, value)] = _chart_readings(recorded, prefix + label, dtype=dtype)
+                assert step == event["batch_episode"]
+                assert value == (event[field] if dtype == DT_INT64 else pytest.approx(event[field]))
+            [entry] = recorded.Tensors(prefix + "Transition/text_summary")
+            text = entry.tensor_proto.string_val[0].decode()
+            assert "ADVANCE" in text and "1→2" in text
+            assert f"lane={event['agent_idx']}" in text and f"world_episode_seq={event['world_episode_seq']}" in text
 
-        events = [
-            {
-                "agent_id": "agent_0",
-                "from_stage": 2,
-                "to_stage": 3,
-                "survival_rate": 0.75,
-                "learning_progress": 0.85,
-                "entropy": 0.6,
-                "reason": "advance",
-                "steps_at_stage": 1500,
-            }
-        ]
+    def test_retreat_keeps_its_own_episode_and_negative_progress(self, tmp_path: Path):
+        directory = tmp_path / "events"
+        with TensorBoardLogger(directory, segment=0) as logger:
+            for batch, reason in ((1, "advance"), (2, "retreat")):
+                logger.log_curriculum_transitions(episode=batch, events=[stage_transition(lane=0, batch=batch, reason=reason)])
+        recorded = EventAccumulator(str(directory)).Reload()
+        prefix = "town-world-0/Curriculum/"
+        assert _chart_readings(recorded, prefix + "Stage", dtype=DT_INT64) == [(1, 2), (2, 1)]
+        progress = _chart_readings(recorded, prefix + "Learning_Progress", dtype=DT_DOUBLE)
+        assert [step for step, _ in progress] == [1, 2]
+        assert [value for _, value in progress] == pytest.approx([1.0, -0.9])
+        assert "RETREAT 2→1" in recorded.Tensors(prefix + "Transition/text_summary")[1].tensor_proto.string_val[0].decode()
 
-        logger.log_curriculum_transitions(episode=100, events=events)
+    @pytest.mark.parametrize("fault", ["world_id", "batch_episode", "entropy"])
+    def test_invalid_late_event_refuses_before_publication(self, tmp_path: Path, fault: str):
+        first, second = (stage_transition(lane=lane) for lane in range(2))
+        bad = {**second, fault: {"world_id": "", "batch_episode": 2, "entropy": float("nan")}[fault]}
+        directory = tmp_path / "events"
+        with TensorBoardLogger(directory, segment=0) as logger:
+            with pytest.raises(ValueError, match=fault):
+                logger.log_curriculum_transitions(episode=1, events=[first, bad])
+        tags = EventAccumulator(str(directory)).Reload().Tags()
+        assert tags["scalars"] == []
+        assert tags["tensors"] == []
 
-        # Should log Stage, Survival_Rate, Learning_Progress, Entropy scalars
-        # and text summary (if add_text available)
-
-        logger.close()
-
-    def test_log_curriculum_transitions_multiple_events(self, tmp_path: Path):
-        """Test logging multiple curriculum transition events."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
-
-        events = [
-            {
-                "agent_id": "agent_0",
-                "from_stage": 1,
-                "to_stage": 2,
-                "survival_rate": 0.72,
-                "learning_progress": 0.80,
-                "entropy": 0.5,
-                "reason": "advance",
-                "steps_at_stage": 1000,
-            },
-            {
-                "agent_id": "agent_1",
-                "from_stage": 3,
-                "to_stage": 2,
-                "survival_rate": 0.25,
-                "learning_progress": 0.30,
-                "entropy": 0.4,
-                "reason": "retreat",
-                "steps_at_stage": 800,
-            },
-        ]
-
-        logger.log_curriculum_transitions(episode=200, events=events)
-
-        logger.close()
-
-    def test_log_curriculum_transitions_without_agent_id(self, tmp_path: Path):
-        """Test curriculum transitions without agent_id (single agent scenario)."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
-
-        events = [
-            {
-                "from_stage": 2,
-                "to_stage": 3,
-                "survival_rate": 0.75,
-                "learning_progress": 0.85,
-                "entropy": 0.6,
-                "reason": "advance",
-                "steps_at_stage": 1500,
-            }
-        ]
-
-        logger.log_curriculum_transitions(episode=100, events=events)
-
-        # Should use "Curriculum/" prefix (no agent_id)
-
-        logger.close()
+    def test_world_tag_utf8_admission_precedes_all_writer_calls(self, tmp_path: Path):
+        first, last = (stage_transition(lane=lane) for lane in range(2))
+        directory = tmp_path / "events"
+        with TensorBoardLogger(directory, segment=0) as logger:
+            valid = {**first, "world_id": "世界"}
+            with pytest.raises(ValueError):
+                logger.log_curriculum_transitions(episode=1, events=[valid, {**last, "world_id": chr(0xD800)}])
+            logger.log_curriculum_transitions(episode=1, events=[valid, last])
+        data = EventAccumulator(str(directory)).Reload()
+        assert _chart_readings(data, "世界/Curriculum/Stage", dtype=DT_INT64) == [(valid["batch_episode"], valid["to_stage"])]
+        assert _chart_readings(data, last["world_id"] + "/Curriculum/Stage", dtype=DT_INT64) == [(last["batch_episode"], last["to_stage"])]
 
     def test_log_curriculum_transitions_empty_list(self, tmp_path: Path):
         """Test logging empty transition list (edge case)."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         # Empty list should not crash
         logger.log_curriculum_transitions(episode=100, events=[])
@@ -452,6 +524,7 @@ class TestTrainingStepLogging:
     def test_log_training_step_with_all_optional_fields(self, tmp_path: Path):
         """Test training step logging with all optional fields (lines 182-194)."""
         logger = TensorBoardLogger(
+            segment=0,
             log_dir=tmp_path / "logs",
             log_histograms=True,
         )
@@ -479,7 +552,7 @@ class TestTrainingStepLogging:
 
     def test_log_training_step_with_none_td_error(self, tmp_path: Path):
         """Test training step logging when td_error is None."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         logger.log_training_step(
             step=1000,
@@ -493,7 +566,7 @@ class TestTrainingStepLogging:
 
     def test_log_training_step_with_none_loss(self, tmp_path: Path):
         """Test training step logging when loss is None."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         logger.log_training_step(
             step=1000,
@@ -507,7 +580,7 @@ class TestTrainingStepLogging:
 
     def test_log_training_step_with_none_rnd_error(self, tmp_path: Path):
         """Test training step logging when rnd_prediction_error is None."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         logger.log_training_step(
             step=1000,
@@ -521,6 +594,7 @@ class TestTrainingStepLogging:
     def test_log_training_step_without_histograms(self, tmp_path: Path):
         """Test Q-value logging when log_histograms=False."""
         logger = TensorBoardLogger(
+            segment=0,
             log_dir=tmp_path / "logs",
             log_histograms=False,
         )
@@ -539,6 +613,7 @@ class TestTrainingStepLogging:
     def test_log_training_step_with_histograms_enabled(self, tmp_path: Path):
         """Test Q-value histogram and statistics logging."""
         logger = TensorBoardLogger(
+            segment=0,
             log_dir=tmp_path / "logs",
             log_histograms=True,
         )
@@ -557,7 +632,7 @@ class TestTrainingStepLogging:
 
     def test_log_training_step_with_agent_prefix(self, tmp_path: Path):
         """Test training step logging with agent-specific prefix."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         logger.log_training_step(
             step=1000,
@@ -575,7 +650,7 @@ class TestMeterLogging:
 
     def test_log_meters_basic(self, tmp_path: Path):
         """Test logging meter values."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         meters = {
             "health": 0.8,
@@ -602,7 +677,7 @@ class TestMeterLogging:
 
     def test_log_meters_with_default_agent_id(self, tmp_path: Path):
         """Test logging meters with default agent_id."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         meters = {
             "health": 0.8,
@@ -621,7 +696,7 @@ class TestMeterLogging:
 
     def test_log_meters_empty_dict(self, tmp_path: Path):
         """Test logging empty meter dict (edge case)."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         logger.log_meters(
             episode=10,
@@ -640,6 +715,7 @@ class TestNetworkStatsLogging:
     def test_log_network_stats_with_histograms(self, tmp_path: Path, cpu_device: torch.device):
         """Test network stats logging with histogram mode (lines 236-259)."""
         logger = TensorBoardLogger(
+            segment=0,
             log_dir=tmp_path / "logs",
             log_histograms=True,
             log_gradients=False,
@@ -668,6 +744,7 @@ class TestNetworkStatsLogging:
     def test_log_network_stats_with_gradients(self, tmp_path: Path, cpu_device: torch.device):
         """Test network stats logging with gradient tracking."""
         logger = TensorBoardLogger(
+            segment=0,
             log_dir=tmp_path / "logs",
             log_histograms=False,
             log_gradients=True,
@@ -698,6 +775,7 @@ class TestNetworkStatsLogging:
     def test_log_network_stats_with_optimizer(self, tmp_path: Path, cpu_device: torch.device):
         """Test network stats logging with optimizer (learning rate)."""
         logger = TensorBoardLogger(
+            segment=0,
             log_dir=tmp_path / "logs",
             log_histograms=False,
             log_gradients=False,
@@ -722,6 +800,7 @@ class TestNetworkStatsLogging:
     def test_log_network_stats_disabled(self, tmp_path: Path, cpu_device: torch.device):
         """Test network stats logging when both flags are False."""
         logger = TensorBoardLogger(
+            segment=0,
             log_dir=tmp_path / "logs",
             log_histograms=False,
             log_gradients=False,
@@ -743,6 +822,7 @@ class TestNetworkStatsLogging:
     def test_log_network_stats_with_target_network(self, tmp_path: Path, cpu_device: torch.device):
         """Test network stats logging with both Q-network and target network."""
         logger = TensorBoardLogger(
+            segment=0,
             log_dir=tmp_path / "logs",
             log_histograms=True,
         )
@@ -768,6 +848,7 @@ class TestNetworkStatsLogging:
     def test_log_network_stats_no_gradients(self, tmp_path: Path, cpu_device: torch.device):
         """Test network stats when network has no gradients."""
         logger = TensorBoardLogger(
+            segment=0,
             log_dir=tmp_path / "logs",
             log_gradients=True,
         )
@@ -794,7 +875,7 @@ class TestAffordanceUsageLogging:
 
     def test_log_affordance_usage_basic(self, tmp_path: Path):
         """Test logging affordance usage counts (lines 274-277)."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         affordance_counts = {
             "Bed": 15,
@@ -816,7 +897,7 @@ class TestAffordanceUsageLogging:
 
     def test_log_affordance_usage_with_agent_id(self, tmp_path: Path):
         """Test affordance usage logging with agent-specific prefix."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         affordance_counts = {
             "Bed": 10,
@@ -835,7 +916,7 @@ class TestAffordanceUsageLogging:
 
     def test_log_affordance_usage_empty_dict(self, tmp_path: Path):
         """Test logging empty affordance counts (edge case)."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         logger.log_affordance_usage(
             episode=100,
@@ -848,7 +929,7 @@ class TestAffordanceUsageLogging:
 
     def test_log_affordance_usage_zero_counts(self, tmp_path: Path):
         """Test logging affordance with zero visits."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         affordance_counts = {
             "Bed": 0,
@@ -871,7 +952,7 @@ class TestCustomMetricLogging:
 
     def test_log_custom_metric_basic(self, tmp_path: Path):
         """Test logging custom metric."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         logger.log_custom_metric(
             tag="Debug/StateEntropy",
@@ -885,7 +966,7 @@ class TestCustomMetricLogging:
 
     def test_log_custom_metric_with_agent_id(self, tmp_path: Path):
         """Test custom metric with agent-specific prefix."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         logger.log_custom_metric(
             tag="Debug/Exploration",
@@ -901,7 +982,7 @@ class TestCustomMetricLogging:
 
     def test_log_custom_metric_without_prefix(self, tmp_path: Path):
         """Test custom metric with default agent_id."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         logger.log_custom_metric(
             tag="Experiment/Metric",
@@ -915,9 +996,9 @@ class TestCustomMetricLogging:
 class TestHyperparameterLogging:
     """Test hyperparameter logging."""
 
-    def test_log_hyperparameters_basic(self, tmp_path: Path):
+    def test_log_in_stream_hparams_basic(self, tmp_path: Path):
         """Test logging hyperparameters and final metrics."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
         hparams = {
             "learning_rate": 0.00025,
@@ -932,15 +1013,15 @@ class TestHyperparameterLogging:
             "episodes_to_stage_5": 3000.0,
         }
 
-        logger.log_hyperparameters(hparams, metrics)
+        logger.log_in_stream_hparams(hparams=hparams, metrics=metrics, step=0)
 
         logger.close()
 
-    def test_log_hyperparameters_empty_dicts(self, tmp_path: Path):
+    def test_log_in_stream_hparams_empty_dicts(self, tmp_path: Path):
         """Test logging empty hyperparameters (edge case)."""
-        logger = TensorBoardLogger(log_dir=tmp_path / "logs")
+        logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
-        logger.log_hyperparameters({}, {})
+        logger.log_in_stream_hparams(hparams={}, metrics={}, step=0)
 
         logger.close()
 
@@ -952,7 +1033,7 @@ class TestStringLogDir:
         """Test logger initialization with string log_dir."""
         log_dir_str = str(tmp_path / "logs_as_string")
 
-        logger = TensorBoardLogger(log_dir=log_dir_str)
+        logger = TensorBoardLogger(segment=0, log_dir=log_dir_str)
 
         assert logger.log_dir == Path(log_dir_str)
 

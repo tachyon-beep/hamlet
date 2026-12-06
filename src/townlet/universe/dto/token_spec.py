@@ -42,6 +42,8 @@ from townlet.effects.affordance_identity import (
     AFFORDANCE_WRITE_TARGETS,
     AffordanceIdentityError,
     AffordanceMeterWrite,
+    EffectCommandReader,
+    MeterExpressionReader,
     extract_affordance_meter_writes,
     opening_hours_signature,
 )
@@ -55,6 +57,7 @@ if TYPE_CHECKING:
     from townlet.config.affordances_v2_config import AffordancesV2Config
     from townlet.config.items_config import ItemsCatalogConfig
     from townlet.effects.catalog import EffectCatalog
+    from townlet.effects.schema import CommandNode
     from townlet.universe.compiled import CompiledVFSProfiles
 
 # --------------------------------------------------------------------------- refusals
@@ -1221,23 +1224,23 @@ _IDENTITY_CARRIES: Final[Mapping[str, str]] = {
     "effect": "scope, duration and reapply policy — not what the effect writes",
 }
 
-#: Why the refusal is specific to set-pooling brains, per kind: variable and affordance
+#: Why the refusal is specific to token_set encoders, per kind: variable and affordance
 #: slots are compile-time static, so a flat brain reads them apart by position; effect
 #: slots are bound dynamically, so the flat-brain exemption rests only on the gate.
 _IDENTITY_WHY: Final[Mapping[str, str]] = {
     "variable": (
-        "This refusal is specific to set-pooling brains (architecture.type token_set or recurrent); a flat brain "
-        "(feedforward, dueling) tells these statically bound slots apart by position and compiles these declarations unchanged."
+        "This refusal is specific to brains with a token_set encoder (any memory or head); a flat_mlp "
+        "encoder tells these statically bound slots apart by position and compiles these declarations unchanged."
     ),
     "affordance": (
         "On this aspatial substrate affordance tokens carry no position lanes, so nothing at runtime separates them either. "
-        "This refusal is specific to set-pooling brains (architecture.type token_set or recurrent); a flat brain "
-        "(feedforward, dueling) tells these statically bound slots apart by position and compiles these declarations unchanged."
+        "This refusal is specific to brains with a token_set encoder (any memory or head); a flat_mlp "
+        "encoder tells these statically bound slots apart by position and compiles these declarations unchanged."
     ),
     "effect": (
         "The effect payload carries scope, duration and reapply policy, not what the effect writes, so a set encoder sees one "
-        "effect wherever either is active. This refusal is specific to set-pooling brains (architecture.type token_set or "
-        "recurrent); it is not applied to a flat brain (feedforward, dueling)."
+        "effect wherever either is active. This refusal is specific to brains with a token_set "
+        "encoder (any memory or head); it is not applied to a flat_mlp encoder."
     ),
 }
 
@@ -1251,6 +1254,7 @@ def token_identities(
     compiled_effect_catalog: EffectCatalog | None,
     compiled_vfs_profiles: CompiledVFSProfiles | None,
     vfs_variables: tuple[VariableDef, ...],
+    meter_writes: Mapping[str, tuple[AffordanceMeterWrite, ...]],
 ) -> tuple[TokenIdentity, ...]:
     """The static identity of every declaration whose token a set encoder could not tell from
     another's, in authored order: exposed variables (one per declaration; an item variable's
@@ -1270,7 +1274,7 @@ def token_identities(
                 continue
             signature = affordance_signature(
                 affordance=affordance,
-                effect_deltas=_affordance_meter_writes(affordance, compiled_effect_catalog),
+                effect_deltas=meter_writes[affordance.name],
                 meters=meters_by_name,
             )
             identities.append(TokenIdentity(TokenSubject("affordance", affordance.name, None), ("affordance", signature)))
@@ -1291,7 +1295,7 @@ def check_indistinguishability(identities: Iterable[TokenIdentity]) -> None:
     Two declarations of one kind with equal static identity would be pooled as the same
     token for every weight setting, so a set encoder cannot learn to tell them apart. A
     flat brain reads by slot position and does not need this check; the observation
-    compiler gates the call on the level's brain architecture.
+    compiler gates the call on the level's brain encoder.
     """
     seen: dict[tuple[object, ...], TokenIdentity] = {}
     for identity in identities:
@@ -1879,12 +1883,21 @@ def _fixed_payload(type_name: str, values: Mapping[str, float]) -> tuple[float, 
     return _float32_tuple(payload, field=f"Token type {type_name!r} fixed payload")
 
 
-def _affordance_meter_writes(
-    affordance: AffordanceParamConfig, compiled_effect_catalog: EffectCatalog | None
+def affordance_meter_writes(
+    affordance: AffordanceParamConfig,
+    compiled_effect_catalog: EffectCatalog | None,
+    commands_by_hook: Mapping[str, Sequence[CommandNode]],
+    read_effect: EffectCommandReader,
+    read_value: MeterExpressionReader,
 ) -> tuple[AffordanceMeterWrite, ...]:
-    """The affordance's reachable meter writes, with identity-extraction refusals owned by the affordance."""
     try:
-        return extract_affordance_meter_writes(affordance, effect_catalog=compiled_effect_catalog)
+        return extract_affordance_meter_writes(
+            affordance,
+            commands_by_hook=commands_by_hook,
+            effect_catalog=compiled_effect_catalog,
+            read_effect=read_effect,
+            read_value=read_value,
+        )
     except AffordanceIdentityError as exc:
         raise TokenSpecRefusalError(
             ErrorCode.TOKEN_SPEC, TokenSubject("affordance", exc.affordance_name, None), str(exc), related=None
@@ -1907,7 +1920,7 @@ def _effect_declarations(compiled_effect_catalog: EffectCatalog | None) -> tuple
     )
 
 
-def canonical_token_contexts(
+def lower_token_contexts(
     *,
     position_rank: int,
     meter_declarations: tuple[MeterDeclaration, ...],
@@ -1916,6 +1929,7 @@ def canonical_token_contexts(
     compiled_effect_catalog: EffectCatalog | None,
     compiled_vfs_profiles: CompiledVFSProfiles | None,
     vfs_variables: tuple[VariableDef, ...],
+    meter_writes: Mapping[str, tuple[AffordanceMeterWrite, ...]],
 ) -> tuple[tuple[TokenType, tuple[tuple[float, ...], ...], tuple[TokenContext, ...]], ...]:
     """Derive each type's immutable fixed payload table from persisted declarations."""
     rank = require_position_rank(position_rank, substrate_type="compiled TokenSpec")
@@ -1950,7 +1964,7 @@ def canonical_token_contexts(
                     affordance_static_features,
                     affordance_signature(
                         affordance=affordance,
-                        effect_deltas=_affordance_meter_writes(affordance, compiled_effect_catalog),
+                        effect_deltas=meter_writes[affordance.name],
                         meters=meters_by_name,
                     ),
                     strict=True,
@@ -2064,7 +2078,6 @@ __all__ = [
     "agent_capacity",
     "build_token_type",
     "canonical_token_bindings",
-    "canonical_token_contexts",
     "check_indistinguishability",
     "describe_variable",
     "effect_capacity",

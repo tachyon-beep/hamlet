@@ -11,7 +11,7 @@ from townlet.environment.action_config import ActionConfig
 from townlet.vfs.schema import VariableScope, WriteSpec
 from townlet.vfs.vtc import VTCWriteTarget, compile_vtc_affordance_occupancy
 
-OCCUPANCY = VTCWriteTarget(VariableScope.AFFORDANCE, "scalar", meter=False, expression=None)
+OCCUPANCY = VTCWriteTarget(VariableScope.AFFORDANCE, "scalar", (), meter=False, expression=None)
 
 
 def _write(
@@ -47,7 +47,6 @@ def _affordance_action(
         costs={},
         effects={},
         delta=None,
-        teleport_to=None,
         enabled=True,
         description=None,
         icon=None,
@@ -113,3 +112,27 @@ def test_vtc_affordance_capacity_claim_fills_first_free_slots_without_overalloca
         updated["slot_owner"],
         torch.tensor([[bed, [8.0, 0.0]], [bed, [1.0, -1.0]], [bed, [5.0, 6.0]], [bed, [-1.0, -1.0]]]),
     )
+
+
+def test_constant_affordance_claim_fills_only_the_claimed_rows_elements() -> None:
+    action = _affordance_action(
+        action_id=20,
+        name="CLAIM",
+        source_affordance="bed",
+        writes=[_write(variable_id="owner", expression="7.0", composition="claim_if_free")],
+    )
+    target = VTCWriteTarget(VariableScope.AFFORDANCE, "vecNf", (2,), meter=False, expression=None)
+    program = compile_vtc_affordance_occupancy([action], {"owner": target}, affordance_ids=["bed", "job"])
+    initial = torch.full((3, 2, 2), -1.0)
+    initial[1, 0] = torch.tensor([4.0, 5.0])
+    updated = program.apply(
+        actions=torch.tensor([20, 20, 0]),
+        vfs_state={"owner": initial},
+        bars_state={},
+        active_mask=torch.ones(3, dtype=torch.bool),
+        device=torch.device("cpu"),
+        draws=None,
+    ).values
+    expected = initial.clone()
+    expected[0, 0] = 7.0
+    assert torch.equal(updated["owner"], expected)

@@ -8,20 +8,19 @@ compile — no phase may compile green and then do nothing, or compile green and
 from __future__ import annotations
 
 import dataclasses
-import inspect
 import shutil
 from pathlib import Path
 from typing import Any
 
 import pytest
-import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.environment.vectorized_env import VectorizedHamletEnv
+from townlet.identity import identity
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
-from townlet.vfs.schema_hashes import canonical_transition_graph_schema, compute_transition_graph_hash
 from townlet.vfs.transition_graph import DEFAULT_TRANSITION_PHASES, TransitionPhaseGraph
 from townlet.vfs.transition_schedule import VTCTransitionSchedule
 
@@ -47,15 +46,8 @@ def _compile(pack: Path) -> CompiledUniverse:
     return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
 
 
-def _env(universe: CompiledUniverse) -> VectorizedHamletEnv:
-    env = VectorizedHamletEnv.from_universe(universe, level_name=LEVEL, num_agents=2, device="cpu")
-    env.reset()
-    return env
-
-
-def _step(env: VectorizedHamletEnv, action_name: str) -> None:
-    index = next(i for i, action in enumerate(env.action_space.actions) if action.name == action_name)
-    env.step(torch.full((env.num_agents,), index, dtype=torch.long))
+def _episode(universe: CompiledUniverse, level: str = LEVEL):
+    return start_named_action_episode(universe, level=level, worlds=("world-a", "world-b"))
 
 
 def _read(env: VectorizedHamletEnv, variable_id: str) -> list[float]:
@@ -101,12 +93,14 @@ def _transition_rule_pack(tmp_path: Path, phase: str, *, variable_id: str = "pub
             }
         ],
     }
-    (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": [rule]}, sort_keys=False))
+    (pack / "transition_rules.yaml").write_text(
+        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
+    )
     return pack
 
 
 def test_step_executes_every_graph_phase_once_in_graph_order(tmp_path: Path) -> None:
-    env = _env(_compile(_pack(tmp_path, "witness")))
+    env, step = _episode(_compile(_pack(tmp_path, "witness")))
     requested: list[str] = []
     run_phases = env.vtc_transition_runner.run_phases
 
@@ -115,7 +109,7 @@ def test_step_executes_every_graph_phase_once_in_graph_order(tmp_path: Path) -> 
         return run_phases(phases, context)
 
     env.vtc_transition_runner.run_phases = recording  # type: ignore[method-assign]
-    _step(env, "ADVANCE")
+    step("ADVANCE")
 
     assert tuple(requested) == GRAPH.ordered_phases
 
@@ -132,17 +126,17 @@ def test_action_write_applies_or_refuses_at_compile(tmp_path: Path, phase: str) 
         assert f"{pack / 'actions.yaml'}:" in message  # file:line origin
         return
 
-    env = _env(_compile(pack))
-    _step(env, "ADVANCE")
-    _step(env, "ADVANCE")
+    env, step = _episode(_compile(pack))
+    step("ADVANCE")
+    step("ADVANCE")
     assert _read(env, "public_state") == [2.0, 2.0]
 
 
 @pytest.mark.parametrize("phase", DEFAULT_TRANSITION_PHASES)
 def test_transition_rule_applies_at_every_phase(tmp_path: Path, phase: str) -> None:
-    env = _env(_compile(_transition_rule_pack(tmp_path, phase)))
-    _step(env, "WAIT")
-    _step(env, "WAIT")
+    env, step = _episode(_compile(_transition_rule_pack(tmp_path, phase)))
+    step("WAIT")
+    step("WAIT")
     assert _read(env, "public_state") == [2.0, 2.0]
 
 
@@ -164,35 +158,8 @@ def test_transition_graph_hash_carries_no_reward_program(tmp_path: Path) -> None
     schedule = level.transition_schedule
 
     assert "reward_component_program" not in {field.name for field in dataclasses.fields(VTCTransitionSchedule)}
-    assert "reward_component_program" not in inspect.signature(compute_transition_graph_hash).parameters
-
-    payload = canonical_transition_graph_schema(
-        schedule.phase_graph,
-        schedule.action_write_program,
-        affordance_gate_program=schedule.affordance_gate_program,
-        interaction_progress_program=schedule.interaction_progress_program,
-        terminal_condition_program=schedule.terminal_condition_program,
-        threshold_cascade_program=schedule.threshold_cascade_program,
-        modulation_program=schedule.modulation_program,
-        passive_depletion_program=schedule.passive_depletion_program,
-        transition_rule_program=schedule.transition_rule_program,
-        bounds_clamp_program=schedule.bounds_clamp_program,
-    )
-    assert payload["phase_graph"]["phases"] == list(DEFAULT_TRANSITION_PHASES)
-    assert not [rule for rule in payload["rules"] if str(rule.get("kind", "")).startswith("reward")]
-    assert {rule["phase"] for rule in payload["rules"]} <= set(DEFAULT_TRANSITION_PHASES)
-    assert level.transition_graph_hash == compute_transition_graph_hash(
-        schedule.phase_graph,
-        schedule.action_write_program,
-        affordance_gate_program=schedule.affordance_gate_program,
-        interaction_progress_program=schedule.interaction_progress_program,
-        terminal_condition_program=schedule.terminal_condition_program,
-        threshold_cascade_program=schedule.threshold_cascade_program,
-        modulation_program=schedule.modulation_program,
-        passive_depletion_program=schedule.passive_depletion_program,
-        transition_rule_program=schedule.transition_rule_program,
-        bounds_clamp_program=schedule.bounds_clamp_program,
-    )
+    assert schedule.phase_graph.ordered_phases == DEFAULT_TRANSITION_PHASES
+    assert level.transition_graph_hash == identity(schedule)
 
 
 def test_expressions_observe_transition_rule_writes_in_the_same_tick(tmp_path: Path) -> None:
@@ -215,8 +182,8 @@ def test_expressions_observe_transition_rule_writes_in_the_same_tick(tmp_path: P
         ]
 
     _edit_yaml(pack / "variables.yaml", edit)
-    env = _env(_compile(pack))
+    env, step = _episode(_compile(pack))
     for tick in range(1, 4):
-        _step(env, "WAIT")
+        step("WAIT")
         assert env.vfs_registry.get("gcount", reader="engine").tolist() == [float(tick)] * env.num_agents
         assert env.vfs_registry.get("gtwice", reader="engine").tolist() == [2.0 * tick] * env.num_agents

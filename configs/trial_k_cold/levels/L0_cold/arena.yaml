@@ -1,0 +1,10 @@
+arena:
+  blocked: []
+  axes: [{size: 7, boundary: clamp}, {size: 7, boundary: clamp}]
+  zones: {}
+  placement:
+    resample: every_episode
+    affordances:
+      WINTER_ONSET: {type: fixed, at: [0, 0]}
+      HEARTH: {type: fixed, at: [5, 3]}
+  spawn: {type: random, zone: null, avoid_affordances: false}

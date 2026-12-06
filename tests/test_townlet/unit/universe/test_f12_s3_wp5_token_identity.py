@@ -3,8 +3,7 @@
 VFS round-2 F12 (`r10_indistinguishable.py`): token-spec refusals used to leave the compiler
 as bare ``ValueError``s with no code, stage or ``file:line``. S3: the indistinguishability
 rule refused two parameter-identical exposed variables for every brain, although only a
-permutation-invariant token encoder (``token_set``, ``recurrent`` — both pool through
-``TokenSetEncoder``) cannot tell such tokens apart; a flat brain reads slots by position.
+permutation-invariant token encoder (``brain.encoder.type: token_set``) cannot tell such tokens apart; a flat brain reads slots by position.
 Compiler WP5 (C8, effects F15): the same check now covers affordances and catalogued effects.
 """
 
@@ -106,8 +105,6 @@ def _twin_affordances(pack: Path, *, level: str = LEVEL, original: str = "SLEEP"
         source = next(entry for entry in affordances if entry["name"] == original)
         twin = copy.deepcopy(source)
         twin["name"] = twin_name
-        if twin["deployment"]["positions"]:
-            twin["deployment"]["positions"] = [[6, 6]]
         affordances.append(twin)
 
     _edit(pack / "levels" / level / "affordances.yaml", add)
@@ -120,9 +117,13 @@ def _twin_affordances(pack: Path, *, level: str = LEVEL, original: str = "SLEEP"
     if enable:
 
         def deploy(payload: dict[str, Any]) -> None:
-            payload["training"]["enabled_affordances"].append(twin_name)
+            payload["curriculum"]["enabled_affordances"].append(twin_name)
 
-        _edit(pack / "levels" / level / "training.yaml", deploy)
+        level_dir = pack / "levels" / level
+        _edit(level_dir / "curriculum.yaml", deploy)
+        arena_path = level_dir / "arena.yaml"
+        if arena_path.exists():
+            _edit(arena_path, lambda doc: doc["arena"]["placement"]["affordances"].update({twin_name: {"type": "random", "zone": None}}))
 
 
 def _effect(effect_id: str, *, observable: bool = True) -> dict[str, Any]:
@@ -143,8 +144,8 @@ def _twin_effects(pack: Path, *, observable: bool = True) -> None:
     """Two catalogued effects identical in scope, duration and reapply policy."""
 
     def add(payload: dict[str, Any]) -> None:
-        payload["effect_definitions"] = [_effect("regen", observable=observable), _effect("second_wind", observable=observable)]
-        payload["max_active_effects"] = {"global": 0, "agent": 2, "item": 0, "affordance": 0}
+        payload["effects"]["effect_definitions"] = [_effect("regen", observable=observable), _effect("second_wind", observable=observable)]
+        payload["effects"]["max_active_effects"] = {"global": 0, "agent": 2, "item": 0, "affordance": 0}
 
     _edit(pack / "effects.yaml", add)
 
@@ -185,13 +186,13 @@ def test_r10_twin_variables_refuse_under_a_token_brain_with_code_and_both_locati
     # never tells the author to change a behavioural parameter to satisfy the compiler.
     assert "permutation-invariant" in message
     assert "scope, semantic type, normalization kind and bounds" in message
-    assert "feedforward, dueling" in message
+    assert "by position" in message
     assert "Add a distinguishing" not in message
 
 
 def test_r10_twin_variables_compile_under_a_flat_brain(tmp_path: Path) -> None:
     pack = _pack(tmp_path, token_brain=False)
-    assert BrainConfig.model_validate(_load(pack / "brain.yaml")).architecture.type == "dueling"
+    assert BrainConfig.model_validate(_load(pack / "brain.yaml")["brain"]).head.type == "dueling_q"
     _twin_variables(pack)
     universe = _compile(pack)
     level = universe.get_level(LEVEL)
@@ -213,34 +214,14 @@ def test_r10_twin_variables_compile_under_a_token_brain_once_one_parameter_diffe
     _compile(pack)
 
 
-@pytest.mark.parametrize(
-    ("architecture", "expected"),
-    [("feedforward", False), ("dueling", False), ("token_set", True), ("recurrent", True)],
-)
-def test_permutation_invariant_gate_follows_the_architecture_type(architecture: str, expected: bool) -> None:
-    payload = _load(TOKEN_BRAIN)
-    stream = {"hidden_layers": [32], "activation": "relu"}
-    architectures: dict[str, dict[str, Any]] = {
-        "feedforward": {"hidden_layers": [32], "activation": "relu", "dropout": 0.0, "layer_norm": False},
-        "dueling": {
-            "shared_layers": [32],
-            "value_stream": stream,
-            "advantage_stream": stream,
-            "activation": "relu",
-            "dropout": 0.0,
-            "layer_norm": False,
-        },
-        "token_set": {"token_embed_dim": 16, "q_head_hidden_dim": 32, "aggregator": {"type": "mean"}},
-        "recurrent": {
-            "token_embed_dim": 16,
-            "aggregator": {"type": "mean"},
-            "lstm": {"hidden_size": 32, "num_layers": 1, "dropout": 0.0},
-            "q_head_hidden_dim": 32,
-        },
-    }
-    payload["architecture"] = {"type": architecture, architecture: architectures[architecture]}
-    brain = BrainConfig.model_validate(payload)
-    assert reads_tokens_as_a_set(brain) is expected
+@pytest.mark.parametrize("memory", [{"type": "none"}, {"type": "lstm", "hidden_size": 4, "num_layers": 1, "dropout": 0.0}])
+@pytest.mark.parametrize("encoder", ["token_set", "flat_mlp"])
+def test_permutation_invariant_gate_follows_the_encoder(memory, encoder):
+    payload = _load(TOKEN_BRAIN)["brain"]
+    payload["memory"] = memory
+    if encoder == "flat_mlp":
+        payload["encoder"] = {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False}
+    assert reads_tokens_as_a_set(BrainConfig.model_validate(payload)) is (encoder == "token_set")
 
 
 # --------------------------------------------------------------------------- WP5: affordances and effects
@@ -277,7 +258,7 @@ def test_twin_affordances_on_an_aspatial_substrate_compile_when_the_twin_is_not_
     pack = _pack(tmp_path, token_brain=True, base=ASPATIAL_PACK)
     _twin_affordances(pack, level=ASPATIAL_LEVEL, original="Bed", twin_name="Cot", enable=False)
     universe = _compile(pack, level=ASPATIAL_LEVEL)
-    assert "Cot" not in universe.get_level(ASPATIAL_LEVEL).training.enabled_affordances
+    assert "Cot" not in universe.get_level(ASPATIAL_LEVEL).curriculum.curriculum.enabled_affordances
 
 
 def test_twin_affordances_on_an_aspatial_substrate_compile_under_a_flat_brain(tmp_path: Path) -> None:

@@ -27,6 +27,8 @@ class ExplorationStrategy(ABC):
         q_values: torch.Tensor,  # [batch, num_actions]
         agent_states: BatchedAgentState,
         action_masks: torch.Tensor | None = None,  # [batch, num_actions] bool
+        *,
+        draws: torch.Tensor,  # [batch, 2] per-row selection uniforms: explore, choice
     ) -> torch.Tensor:
         """
         Select actions for batch of agents (GPU).

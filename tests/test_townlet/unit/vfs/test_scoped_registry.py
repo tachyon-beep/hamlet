@@ -3,6 +3,7 @@
 import pytest
 import torch
 
+from tests.test_townlet.helpers.registry_draws import registry_draws
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef
 
@@ -46,7 +47,7 @@ def test_scoped_values_are_copies_and_checked_writes_reset(name: str) -> None:
     registry.set(name, value, writer="engine")
     value.zero_()
     assert torch.all(registry.get(name, reader="agent") == 8.0)
-    registry.reset_episode_scoped()
+    registry.reset_episode_scoped(registry_draws(registry))
     assert torch.all(registry.get(name, reader="engine") == (1.0 if name == "world" else 2.0))
 
 

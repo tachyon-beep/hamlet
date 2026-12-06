@@ -1,0 +1,11 @@
+environment:
+  version: '1.0'
+  meters:
+  - name: fuel
+    description: Fuel
+    range_type:
+      kind: minmax
+      clip: true
+  affordances: []
+  cascade_graph: []
+  modulation_graph: []

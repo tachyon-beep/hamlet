@@ -1,11 +1,118 @@
 """Test environment substrate integration (core functionality)."""
 
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import torch
 
+from tests.test_townlet.helpers.manual_episode import start_manual_episode, start_vector_action_episode
+from tests.test_townlet.regressions.fixtures.episode_lanes import build_compiled_parent, step_named_actions
 from townlet.substrate.grid2d import Grid2DSubstrate
+
+L0_DRIVES = [
+    ("L0_0_minimal", 0.5, 0.5),
+    ("L0_5_dual_resource", 0.0, 0.1),
+]
+
+
+@pytest.mark.parametrize("level,low_weight,normal_weight", L0_DRIVES)
+def test_l0_energy_crisis_changes_the_published_intrinsic_component(compile_universe, level, low_weight, normal_weight):
+    universe = compile_universe(Path("configs/default_curriculum"), primary_level=level)
+    worlds = tuple(f"reward-{i}" for i in range(universe.get_level(level).run.identity.worlds))
+    parent = build_compiled_parent(universe, worlds)
+    env = parent.env
+    energy = env.meter_name_to_index["energy"]
+    evaluate_profiles = env._evaluate_vfs_profiles
+
+    def force_energy():
+        env.meters[:, energy] = 0.5
+        env.meters[0, energy] = 0.15
+        evaluate_profiles()
+
+    with patch.object(env, "_evaluate_vfs_profiles", side_effect=force_energy):
+        parent.enter()
+    state = step_named_actions(parent, ("WAIT",) * len(worlds))
+    assert not env.dones.any()
+    assert env.meters[:2, energy].tolist() == pytest.approx([0.14, 0.49])
+
+    components = state.info["reward_components"]
+    raw = components["provider_intrinsic_raw"][:2]
+    scale = components["runtime_intrinsic_scale"][:2]
+    assert (raw > 0).all()
+    assert scale.tolist() == [1.0, 1.0]
+    assert components["intrinsic"][:2].tolist() == pytest.approx((raw * scale * raw.new_tensor([low_weight, normal_weight])).tolist())
+
+
+NEEDS_WORLDS = 8
+
+
+@pytest.mark.parametrize("level", ["L0_0_minimal", "L0_5_dual_resource"])
+def test_l0_needs_policy_survives_the_horizon_where_wait_only_dies(compile_universe, level):
+    """Feasibility, not strategy: a scripted needs policy lives to the time limit in every world; WAIT-only dies.
+
+    World 0 waits; the others each get their own affordance layout and run a needs policy over whichever of
+    SLEEP, DOCTOR, EAT and WORK the level deploys. A level whose meters kill at a fixed tick whatever the
+    policy, or whose survival hangs on one lucky layout, fails here.
+    """
+    universe = compile_universe(Path("configs/default_curriculum"), primary_level=level)
+    worlds = ("wait",) + tuple(f"needs-{index}" for index in range(NEEDS_WORLDS))
+    env, step = start_vector_action_episode(universe, level=level, worlds=worlds)
+    wait, interact = env.action_ids["WAIT"], env.action_ids["INTERACT"]
+    moves = {tuple(action.delta): action.id for action in env.action_space.actions if action.type == "movement"}
+    meter = env.meter_name_to_index
+    deployed = set(env.affordance_layout.slots)
+    # Commit to a need until it is met. Low energy pre-empts everything, since every action spends it,
+    # and WORK ends after one paid shift.
+    current: list[str | None] = [None] * len(worlds)
+    shift_start: list[float] = [0.0] * len(worlds)
+
+    def met(world: int, need: str, value: dict[str, float]) -> bool:
+        if need == "SLEEP":
+            return value["energy"] >= 0.95
+        if need == "DOCTOR":
+            return value["health"] >= 0.8 or value["money"] < 20
+        if need == "EAT":
+            return value["satiation"] >= 0.8 or value["money"] < 5
+        return value["money"] > shift_start[world]
+
+    def goal(world: int) -> str | None:
+        value = {name: env.meters[world, index].item() for name, index in meter.items()}
+        if value["energy"] < 0.5:
+            current[world] = "SLEEP"
+        need = current[world]
+        if need is not None and not met(world, need, value):
+            return need
+        current[world] = None
+        if value["energy"] < 0.7 or value["mood"] < 0.3:
+            current[world] = "SLEEP"
+        elif "DOCTOR" in deployed and value["health"] < 0.5 and value["money"] >= 20:
+            current[world] = "DOCTOR"
+        elif "EAT" in deployed and value["satiation"] < 0.5 and value["money"] >= 5:
+            current[world] = "EAT"
+        elif "WORK" in deployed and value["money"] < 30 and value["energy"] >= 0.85:
+            current[world] = "WORK"
+            shift_start[world] = value["money"]
+        return current[world]
+
+    def toward(world: int, name: str) -> int:
+        dx, dy = (env.affordance_layout[name][world] - env.positions[world]).sign().tolist()
+        return moves[(dx, 0)] if dx else moves[(0, dy)] if dy else interact
+
+    time_limit = env.level.curriculum.curriculum.episode.time_limit
+    wait_death = None
+    for tick in range(1, time_limit):
+        actions = [wait]
+        for world in range(1, len(worlds)):
+            need = goal(world)
+            actions.append(wait if need is None else toward(world, need))
+        result = step(torch.tensor(actions))
+        dead = [world for world in range(1, len(worlds)) if result.dones[world]]
+        assert not dead, f"needs policy died at tick {tick} in worlds {dead}"
+        if wait_death is None and result.dones[0]:
+            wait_death = tick
+
+    assert wait_death is not None, "WAIT-only never died within the level time limit"
 
 
 def test_env_loads_substrate_config(cpu_env_factory):
@@ -29,14 +136,14 @@ def test_env_substrate_accessible(cpu_env_factory):
     assert env.substrate.width == 8
 
 
-def test_env_initializes_positions_via_substrate(cpu_env_factory):
-    """Environment should use substrate.initialize_positions() in reset()."""
+def test_env_initializes_positions_within_arena(cpu_env_factory):
+    """Reset places all worlds within the compiled substrate."""
     env = cpu_env_factory(num_agents=5)
 
     # Reset environment
-    env.reset()
+    start_manual_episode(env)
 
-    # Positions should be initialized via substrate
+    # Spawn positions use the compiled substrate rank and dtype.
     assert env.positions.shape == (5, 2)  # [num_agents, position_dim]
     assert env.positions.dtype == torch.long
     assert env.positions.device == torch.device("cpu")
@@ -50,36 +157,35 @@ def test_env_applies_movement_via_substrate(cpu_env_factory):
     """Environment should use substrate.apply_movement() for boundary handling."""
     env = cpu_env_factory(num_agents=1)
 
-    env.reset()
+    _, step = start_manual_episode(env)
+    up = env.action_ids["UP"]
+    action = torch.tensor([up], dtype=torch.long, device=env.device)
+    x, y = env.positions[0].tolist()
+    for expected_y in range(y - 1, -1, -1):
+        step(action)
+        assert env.positions[0].tolist() == [x, expected_y]
 
-    # Place agent at top-left corner
-    env.positions = torch.tensor([[0, 0]], dtype=torch.long, device=torch.device("cpu"))
-
-    # Try to move up (action 0 = UP)
-    action = torch.tensor([0], dtype=torch.long, device=torch.device("cpu"))
-
-    env.step(action)
-
-    # Position should be clamped by substrate (boundary="clamp")
-    assert (env.positions[:, 0] >= 0).all()  # X within bounds
-    assert (env.positions[:, 1] >= 0).all()  # Y within bounds
+    assert not env.get_action_masks()[0, up]
+    with pytest.raises(ValueError, match="legal in the actual predecessor"):
+        step(action)
+    assert env.positions[0].tolist() == [x, 0]
 
 
-def test_env_randomizes_affordances_via_substrate(cpu_env_factory):
-    """Environment should use substrate.get_all_positions() for affordance placement."""
+def test_env_randomizes_affordances_within_arena(cpu_env_factory):
+    """Randomized affordances occupy distinct cells within the arena."""
     env = cpu_env_factory(num_agents=1)
 
-    # Randomize affordances
-    env.randomize_affordance_positions()
+    # The episode's reset draws its layout.
+    start_manual_episode(env)
 
     # All affordances should have valid positions within grid
-    for affordance_name, position in env.affordances.items():
-        assert position.shape == (2,)  # [x, y]
+    for affordance_name, position in env.affordance_layout.items():
+        assert position.shape == (1, 2)  # [x, y]
         assert (position >= 0).all()
         assert (position < 8).all()
 
     # Affordances should not overlap (each at unique position)
-    positions_list = [tuple(pos.tolist()) for pos in env.affordances.values()]
+    positions_list = [tuple(pos[0].tolist()) for _, pos in env.affordance_layout.items()]
     assert len(positions_list) == len(set(positions_list))  # All unique
 
 
@@ -114,7 +220,7 @@ def test_env_observation_dim_unchanged(cpu_env_factory, config_name):
     assert env.observation_dim == env.universe.metadata.observation_dim
 
     # Observation shape should match obs_dim
-    obs = env.reset()
+    obs, _ = start_manual_episode(env)
     assert obs.shape[1] == env.observation_dim
 
     # Verify substrate loaded correctly
@@ -125,8 +231,8 @@ def test_env_observation_dim_unchanged(cpu_env_factory, config_name):
 @pytest.mark.parametrize(
     "config_name,expected_grid_size",
     [
-        ("L0_0_minimal", 8),
-        ("L0_5_dual_resource", 8),  # All default curriculum levels share 8×8 grid
+        ("L0_0_minimal", 3),
+        ("L0_5_dual_resource", 7),
         ("L1_full_observability", 8),
         ("L2_partial_observability", 8),
         ("L3_temporal_mechanics", 8),
@@ -228,7 +334,7 @@ def test_action_masks_include_base_masking(cpu_env_factory):
 
     env = cpu_env_factory(num_agents=2)
 
-    env.reset()
+    start_manual_episode(env)
 
     # Mock the get_base_action_mask to verify it's being called
     with patch.object(env.action_space, "get_base_action_mask", wraps=env.action_space.get_base_action_mask) as mock_base_mask:

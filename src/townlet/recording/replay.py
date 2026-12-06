@@ -4,20 +4,43 @@ Replay manager for episode playback.
 Handles loading, decompressing, and streaming recorded episodes.
 """
 
+import hashlib
+import json
 import logging
-import math
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import lz4.frame  # type: ignore[import-untyped]
 import msgpack  # type: ignore[import-untyped]
 
-from townlet.recording.data_structures import finite_recording_reward, validate_recording_episode
+from townlet.environment.reward_ledger import accumulate
+from townlet.recording.codec import RecordingCodec
+from townlet.recording.data_structures import (
+    UnsupportedRecordingFormatError,
+    deserialize_metadata,
+    finite_recording_reward,
+    require_recording_format,
+    validate_recording_episode,
+)
+from townlet.recording.receipts import LEGACY_RECORDING_RUN
 
 if TYPE_CHECKING:
     from townlet.demo.database import DemoDatabase
 
 logger = logging.getLogger(__name__)
+
+
+def _verified_recording_bytes(recording: dict[str, Any], recordings_root: Path) -> bytes:
+    root = recordings_root.resolve(strict=True)
+    locator = Path(recording["file_path"])
+    if locator.is_absolute() or ".." in locator.parts:
+        raise ValueError("Recording index requires a safe relative locator")
+    path = (root / locator).resolve(strict=True)
+    if not path.is_relative_to(root):
+        raise ValueError("Recording falls outside the selected recordings directory")
+    data = path.read_bytes()
+    if len(data) != recording["compressed_size_bytes"] or hashlib.sha256(data).hexdigest() != recording["file_sha256"]:
+        raise ValueError("Recording bytes disagree with the published index")
+    return data
 
 
 class ReplayManager:
@@ -26,15 +49,25 @@ class ReplayManager:
     Loads episode data from disk and provides step-by-step playback control.
     """
 
-    def __init__(self, database: "DemoDatabase", recordings_base_dir: Path):
+    def __init__(self, database: "DemoDatabase | Path", recordings_base_dir: Path, *, run_id: str, lane: int):
         """Initialize replay manager.
 
         Args:
             database: Database instance for querying recordings
             recordings_base_dir: Base directory for recording files
         """
+        if not isinstance(run_id, str) or not run_id or type(lane) is not int or lane < 0:
+            raise ValueError("Replay requires a run identity and a nonnegative lane")
+        if run_id == LEGACY_RECORDING_RUN:
+            raise ValueError("Replay cannot select a generation for the reserved run identity")
+        self.run_id = run_id
+        self.lane = lane
         self.database = database
         self.recordings_base_dir = Path(recordings_base_dir)
+        if isinstance(database, Path):
+            self.metrics_path = database
+        else:
+            self.metrics_path = database.db_path
 
         # Current replay state
         self.episode_id: int | None = None
@@ -44,53 +77,79 @@ class ReplayManager:
         self.current_step_index: int = 0
         self.playing: bool = False
 
-    def load_episode(self, episode_id: int) -> bool:
-        """Load episode from database and decompress.
+    def _recording_rows(self, *, episode_id: int | None) -> list[dict[str, Any]]:
+        if not isinstance(self.database, Path):
+            if episode_id is not None:
+                record = self.database.get_scoped_recording(run_id=self.run_id, episode_id=episode_id, lane=self.lane)
+                return [] if record is None else [record]
+            return self.database.list_scoped_recordings(run_id=self.run_id, lane=self.lane)
 
-        Args:
-            episode_id: Episode ID to load
+        from townlet.demo.database import read_scoped_recordings
 
-        Returns:
-            True if episode loaded successfully, False otherwise
-        """
-        # Query database for recording metadata
-        recording = self.database.get_recording(episode_id)
-        if recording is None:
-            logger.error(f"Recording not found: episode {episode_id}")
-            return False
+        return [
+            row
+            for row in read_scoped_recordings(self.metrics_path, run_id=self.run_id, lane=self.lane)
+            if episode_id is None or row["episode_id"] == episode_id
+        ]
 
-        # Construct full file path
-        file_path = self.recordings_base_dir / recording["file_path"]
-        if not file_path.exists():
-            logger.error(f"Recording file not found: {file_path}")
-            return False
-
+    def _read_payload(self, recording: dict[str, Any]) -> dict:
+        encoded = _verified_recording_bytes(recording, self.recordings_base_dir)
         try:
-            # Read and decompress
-            compressed_data = file_path.read_bytes()
-            decompressed = lz4.frame.decompress(compressed_data)
-            episode_data = msgpack.unpackb(decompressed, raw=False)
+            decoded = RecordingCodec(recording["codec"]).decode(encoded)
+        except RuntimeError as exc:
+            raise ValueError("Recording could not be decoded") from exc
+        if len(decoded) != recording["file_size_bytes"]:
+            raise ValueError("Recording size differs from its index")
+        payload = require_recording_format(msgpack.unpackb(decoded, raw=False))
+        metadata = payload.get("metadata")
+        if not isinstance(metadata, dict) or any(metadata.get(key) != recording[key] for key in ("terminal_id", "terminal_outcome")):
+            raise ValueError("Recording terminal identity differs from its index")
+        return payload
 
+    def read_episode(self, episode_id: int) -> dict | None:
+        """Read without installing. Report format refusal separately from absent or invalid data."""
+        try:
+            rows = self._recording_rows(episode_id=episode_id)
+            if not rows:
+                logger.error("Recording not found: episode %s", episode_id)
+                return None
+            recording = rows[0]
+            episode_data = self._read_payload(recording)
             validate_recording_episode(episode_data, expected_episode_id=episode_id)
-
-            # Install only fully validated local candidates
-            self.episode_id = episode_id
-            self.metadata = episode_data["metadata"]
-            self.steps = episode_data["steps"]
-            self.affordances = episode_data["affordances"]
-            self.current_step_index = 0
-            self.playing = False
-
-            logger.info(
-                f"Loaded episode {episode_id}: {len(self.steps)} steps, "
-                f"survival={self.metadata['survival_steps']}, "
-                f"reward={self.metadata['total_reward']:.1f}"
-            )
-            return True
-
+            if episode_data["metadata"] != json.loads(recording["metadata_json"]) or len(episode_data["steps"]) != recording["frame_count"]:
+                raise ValueError("Recording content differs from its published metadata")
+            return dict(episode_data)
+        except UnsupportedRecordingFormatError:
+            raise
         except Exception as e:
             logger.error(f"Failed to load episode {episode_id}: {e}")
+            return None
+
+    def install(self, episode_id: int, episode_data: dict) -> None:
+        """Install a candidate returned by read_episode for this episode."""
+        self.episode_id = episode_id
+        self.metadata = episode_data["metadata"]
+        self.steps = episode_data["steps"]
+        self.affordances = episode_data["affordances"]
+        self.current_step_index = 0
+        self.playing = False
+        logger.info(
+            f"Loaded episode {episode_id}: {len(self.steps)} steps, "
+            f"survival={self.metadata['survival_steps']}, "
+            f"reward={self.metadata['total_reward']:.1f}"
+        )
+
+    def load_episode(self, episode_id: int) -> bool:
+        """Read, validate and install one episode; False (installing nothing) when it is absent or invalid."""
+        try:
+            episode_data = self.read_episode(episode_id)
+        except UnsupportedRecordingFormatError as exc:
+            logger.error("Failed to load episode %s: %s", episode_id, exc)
             return False
+        if episode_data is None:
+            return False
+        self.install(episode_id, episode_data)
+        return True
 
     def get_current_step(self) -> dict | None:
         """Get current step data.
@@ -224,16 +283,29 @@ class ReplayManager:
         Returns:
             List of recording metadata dicts
         """
-        return self.database.list_recordings(
-            stage=stage,
-            reason=reason,
-            min_reward=min_reward,
-            max_reward=max_reward,
-            limit=limit,
-        )
+        rows = self._recording_rows(episode_id=None)
+        selected: list[dict[str, Any]] = []
+        for row in sorted(rows, key=lambda item: item["episode_id"], reverse=True):
+            if 0 <= limit <= len(selected):
+                break
+            if reason is not None and row["recording_reason"] != reason:
+                continue
+            if min_reward is not None and row["total_reward"] < min_reward:
+                continue
+            if max_reward is not None and row["total_reward"] > max_reward:
+                continue
+            payload = self._read_payload(row)
+            metadata = json.loads(row["metadata_json"])
+            if payload.get("metadata") != metadata:
+                raise ValueError("Recording content differs from its published metadata")
+            summary = deserialize_metadata(metadata)
+            if stage is not None and summary.curriculum_stage != stage:
+                continue
+            selected.append({**metadata, **row})
+        return selected
 
 
 def inclusive_recording_reward_prefix(steps: list[dict], index: int) -> float:
     if type(index) is not int or not 0 <= index < len(steps):
         raise ValueError("No selected replay frame")
-    return finite_recording_reward(math.fsum(finite_recording_reward(row["reward"]) for row in steps[: index + 1]))
+    return accumulate(finite_recording_reward(row["reward"]) for row in steps[: index + 1])

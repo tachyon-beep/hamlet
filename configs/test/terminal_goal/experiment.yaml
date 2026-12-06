@@ -1,0 +1,6 @@
+experiment:
+  version: '1.0'
+  experiment_name: terminal_goal
+  metadata:
+    name: Terminal goal
+    description: Aspatial success and failure witness

@@ -1,11 +1,12 @@
 """
 Unified Server Orchestrator
 
-Coordinates training, inference, and frontend in a single process.
+Coordinates training and the live viewer.
 
 Architecture:
 - Training runs in background thread
-- Inference server runs in separate thread (FastAPI/uvicorn)
+- The viewer is an InferenceSession: a spawned child owns the policy, viewer worlds and
+  RNG and serves the public websocket
 - Frontend runs as subprocess (npm run dev)
 
 Author: Hamlet Project
@@ -15,16 +16,26 @@ Date: November 2, 2025
 import logging
 import re
 import shutil
+import stat
 import threading
 import time
 from datetime import datetime
+from multiprocessing.process import BaseProcess
 from pathlib import Path
+from types import MappingProxyType
 
-from townlet.config.training_v2_config import TrainingV2Config, load_training_v2_config
+from townlet.config.resolved_launch import ResolvedLaunch, resolve_launch
+from townlet.config.run_config import RunConfig
+from townlet.config.world_roster import WorldRosterDeclaration
 
 # Import DemoRunner at module level to avoid Python 3.13 atexit threading issues
 # (importing TensorBoard/TensorFlow in background threads triggers atexit registration errors)
+from townlet.demo.inference_worker import InferenceSession
+from townlet.demo.run_identity import read_training_run, training_event_directory
 from townlet.demo.runner import DemoRunner
+from townlet.universe.error_codes import ErrorCode
+from townlet.universe.errors import CompilationError, CompilationMessage
+from townlet.universe.stages import CompilationStage
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +46,7 @@ class UnifiedServer:
 
     Components:
     1. Training Thread: Runs DemoRunner in background
-    2. Inference Thread: Runs LiveInferenceServer (FastAPI WebSocket)
+    2. Inference Session: a spawned child owning LiveInferenceServer (FastAPI WebSocket)
     3. Frontend Subprocess: Runs Vue dev server (npm run dev)
 
     All components coordinate for graceful shutdown on SIGINT/SIGTERM.
@@ -48,44 +59,82 @@ class UnifiedServer:
         checkpoint_dir: str | None = None,
         inference_port: int = 8766,
         level_name: str = "L1_full_observability",
-        force_new_vfs: bool = False,
+        *,
+        world_roster: WorldRosterDeclaration,
+        metrics_db: Path | None = None,
+        rewind_to_sequence: int | None = None,
     ):
         """
         Initialize unified server.
 
         Args:
-            config_dir: Experiment root directory containing v2.1 configs
-                (experiment.yaml, stratum.yaml, environment.yaml, actions.yaml, brain.yaml, levels/*)
+            config_dir: Authored experiment root or direct levels/<name> directory.
             total_episodes: Total number of episodes to train
             checkpoint_dir: Directory for checkpoints (auto-generated if None)
             inference_port: Port for inference WebSocket server
-            force_new_vfs: Start a fresh run branch instead of resuming an incompatible VFS checkpoint.
+            world_roster: Explicit authored world identities in requested lane order.
+            rewind_to_sequence: Discard later checkpoints and outputs before resuming.
         """
-        self.config_dir = Path(config_dir)
-        self.training_config_path = self.config_dir / "levels" / level_name / "training.yaml"
-        if not self.training_config_path.exists():
-            raise FileNotFoundError(f"Training config not found: {self.training_config_path}")
+        if not isinstance(world_roster, WorldRosterDeclaration):
+            raise TypeError("UnifiedServer requires an explicit WorldRosterDeclaration")
+        self.world_roster = world_roster
+        entry = Path(config_dir).resolve()
+        if entry.parent.name == "levels":
+            if level_name != entry.name:
+                raise CompilationError(
+                    CompilationStage.PREFLIGHT.label,
+                    [
+                        CompilationMessage(
+                            code=ErrorCode.DECLARATION_SCOPE,
+                            message=f"Direct-level input selects '{entry.name}', conflicting with explicit level '{level_name}'.",
+                            location=f"{entry}:1",
+                        )
+                    ],
+                )
+            self.config_dir = entry.parent.parent
+            self.level_name = entry.name
+        else:
+            self.config_dir = entry
+            self.level_name = level_name
+        self._install_resolved_launch(resolve_launch(entry, level_name=level_name))
         self.total_episodes = total_episodes
+        # This is the required constructor request, not evidence of a CLI flag.
+        self.launch_request = MappingProxyType({"total_episodes": total_episodes})
         self.checkpoint_dir = Path(checkpoint_dir) if checkpoint_dir else None
+        self.metrics_db = metrics_db
+        self.rewind_to_sequence = rewind_to_sequence
         self.inference_port = inference_port
-        self.level_name = level_name
-        self.force_new_vfs = force_new_vfs
-        self._training_config: TrainingV2Config | None = None
 
         # Component handles (initialized in start())
         self.training_thread: threading.Thread | None = None
-        self.inference_thread: threading.Thread | None = None
+        self.inference_session: InferenceSession | None = None
 
         # Shutdown coordination
         self.shutdown_requested = False
         self.training_completed_normally = False  # Track normal vs error completion
+        self._training_error: Exception | None = None
+        self._training_admission = threading.Event()
+        self._file_handler: logging.FileHandler | None = None
         self._shutdown_lock = threading.Lock()
+        self._cleanup_started = False
 
         logger.debug(
             f"UnifiedServer initialized with config_dir={self.config_dir}, "
-            f"training_config={self.training_config_path}, "
+            f"run_config={self.run_config_path}, "
             f"level={self.level_name}, episodes={total_episodes}, port={inference_port}"
         )
+
+    def _install_resolved_launch(self, resolved: ResolvedLaunch) -> None:
+        """Install the selected launch and its actual run declaration origin."""
+        origin = resolved.declaration_origins[f"levels/{resolved.level_name}/run"]
+        source_path, separator, source_line = origin.rpartition(":")
+        if not separator or not source_line.isdecimal() or int(source_line) < 1 or not Path(source_path).is_absolute():
+            raise ValueError("Resolved run origin must contain an absolute declaration path and authored line")
+        self.config_dir = resolved.root
+        self.level_name = resolved.level_name
+        self.run_config_path = Path(source_path)
+        self.run_config_origin = origin
+        self.resolved_launch = resolved
 
     def _persist_config_snapshot(self, run_root: Path) -> None:
         """
@@ -113,6 +162,7 @@ class UnifiedServer:
         It starts training, inference, and frontend, then blocks
         until a shutdown signal is received.
         """
+        self._install_resolved_launch(resolve_launch(self.config_dir, level_name=self.level_name))
         logger.info("Starting unified server components...")
 
         try:
@@ -123,13 +173,10 @@ class UnifiedServer:
                 self.checkpoint_dir = base_dir / "checkpoints"
                 logger.info(f"Auto-generated checkpoint dir: {self.checkpoint_dir}")
 
-            # Ensure checkpoint directory exists
-            self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
-            # Persist a snapshot of the configuration for provenance
-            self._persist_config_snapshot(self.checkpoint_dir.parent)
-
-            # Add file logging to run directory
-            self._setup_file_logging(self.checkpoint_dir.parent)
+            if self.metrics_db is None:
+                self.metrics_db = self.checkpoint_dir.parent / "metrics.db"
+            if self.shutdown_requested:
+                return
 
             # Phase 2: Start training thread
             logger.info("[Training] Starting background training...")
@@ -140,38 +187,18 @@ class UnifiedServer:
             )
             self.training_thread.start()
             logger.info("[Training] Thread started")
+            self._training_admission.wait()
 
             # Phase 3: Start inference server in background
-            logger.info("[Inference] Starting WebSocket server...")
-            self.inference_thread = threading.Thread(
-                target=self._run_inference,
-                name="InferenceThread",
-                daemon=True,  # Daemon so it dies with main process
-            )
-            self.inference_thread.start()
-            logger.info(f"[Inference] Server starting on port {self.inference_port}")
-
-            # Display helpful commands
-            tensorboard_dir = self.checkpoint_dir.parent / "tensorboard"
-            logger.info("=" * 60)
-            logger.info("✅ Training + Inference servers operational")
-            logger.info("=" * 60)
-            logger.info("")
-            logger.info("📊 To view live visualization (optional):")
-            logger.info("   Terminal 2:")
-            logger.info("   $ cd frontend && npm run dev -- --host 0.0.0.0")
-            logger.info("   Then open: http://localhost:5173")
-            logger.info("")
-            logger.info("📈 To view training metrics (optional):")
-            logger.info("   Terminal 3:")
-            logger.info(f"   $ tensorboard --logdir {tensorboard_dir} --bind_all")
-            logger.info("   Then open: http://localhost:6006")
-            logger.info("")
-            logger.info(f"💾 Checkpoints: {self.checkpoint_dir}")
-            logger.info(f"🔌 Inference port: {self.inference_port}")
-            logger.info("")
-            logger.info("Press Ctrl+C to stop gracefully")
-            logger.info("=" * 60)
+            if not self.shutdown_requested:
+                logger.info("[Inference] Starting WebSocket server...")
+                self._start_inference()
+                training_run = read_training_run(self.metrics_db)
+                tensorboard_dir = training_event_directory(self.metrics_db, run_id=training_run.run_id)
+                logger.info("Live viewer WebSocket: ws://localhost:%s/ws", self.inference_port)
+                logger.info("Frontend: cd frontend && npm run dev -- --host 0.0.0.0")
+                logger.info("Training metrics: tensorboard --logdir %s --bind_all", tensorboard_dir)
+                logger.info("Press Ctrl+C to stop gracefully")
 
             # Block until shutdown requested
             while not self.shutdown_requested:
@@ -183,48 +210,27 @@ class UnifiedServer:
                         logger.warning("[Training] Thread died unexpectedly!")
                         self.shutdown_requested = True
 
-                # Check if inference thread died unexpectedly
-                if self.inference_thread and not self.inference_thread.is_alive():
-                    logger.warning("[Inference] Thread died unexpectedly!")
-                    self.shutdown_requested = True
-
-        except KeyboardInterrupt:
-            # Shouldn't reach here (signal handler calls stop())
-            # But handle just in case
-            logger.info("KeyboardInterrupt received in start()")
+                process = self.inference_process
+                if process is not None and process.exitcode is not None and not self.shutdown_requested:
+                    raise RuntimeError(f"Live inference process exited unexpectedly with status {process.exitcode}")
+        finally:
             self.stop()
-            raise
 
+        if self._training_error is not None:
+            raise RuntimeError("Training failed during the demo") from self._training_error
         logger.info("UnifiedServer.start() exiting")
 
-    def _load_training_config(self) -> TrainingV2Config:
-        """Load and cache the v2.1 training config for this level."""
-        if self._training_config is not None:
-            return self._training_config
-
-        self._training_config = load_training_v2_config(self.training_config_path.parent)
-        return self._training_config
+    def _load_run_config(self) -> RunConfig:
+        """Read the selected run declaration from the admitted pack."""
+        return self.resolved_launch.compiled.get_level(self.level_name).run
 
     def _determine_run_directory(self, timestamp: str) -> Path:
-        """
-        Determine the base run directory for auto-generated checkpoints.
-
-        Prefers explicit output_subdir specified in config; falls back to
-        explicit training run naming. No implicit defaults are applied.
-        """
-        training_cfg = self._load_training_config()
-        run_metadata = training_cfg.run_metadata
-        if run_metadata is None:
-            raise ValueError(
-                "run_metadata.output_subdir is required in training config; " "no defaults or inference are applied for run folder naming."
-            )
-
-        output_subdir = run_metadata.output_subdir
-
-        level_name = self._sanitize_folder_name(str(output_subdir))
+        """Determine the run directory from the launch envelope."""
+        output_subdir = self._load_run_config().envelope.output_subdir
+        level_name = self._sanitize_folder_name(output_subdir)
         if not level_name:
             raise ValueError(
-                "run_metadata.output_subdir is present but empty after sanitisation; "
+                "run.envelope.output_subdir is present but empty after sanitisation; "
                 "provide a non-empty value to name the run directory."
             )
 
@@ -249,8 +255,12 @@ class UnifiedServer:
         """
         log_file = run_dir / "training.log"
 
-        # Create file handler with same format as console
-        file_handler = logging.FileHandler(log_file, mode="a", encoding="utf-8")
+        # Preflight opens the append handle before any sink changes. A judged reopen that repairs
+        # an interrupted publication skips preflight, so open it here in that case.
+        if self._file_handler is None:
+            self._open_training_log(log_file)
+        file_handler = self._file_handler
+        assert file_handler is not None
         file_handler.setLevel(logging.INFO)
 
         # Use same format as console logging
@@ -266,6 +276,31 @@ class UnifiedServer:
 
         logger.info(f"📝 Logging to file: {log_file}")
 
+    def _prepare_training_outputs(self) -> None:
+        assert self.metrics_db is not None
+        self._persist_config_snapshot(self.metrics_db.parent)
+        self._setup_file_logging(self.metrics_db.parent)
+        self._training_admission.set()
+
+    def _preflight_training_outputs(self) -> None:
+        assert self.metrics_db is not None
+        log = self.metrics_db.parent / "training.log"
+        try:
+            mode = log.lstat().st_mode
+        except FileNotFoundError:
+            # A first launch names a fresh timestamped run directory; nothing exists to protect yet.
+            log.parent.mkdir(parents=True, exist_ok=True)
+            self._open_training_log(log)
+            return
+        if not stat.S_ISREG(mode):
+            raise ValueError(f"Expected a regular training log: {log}")
+        self._open_training_log(log)
+
+    def _open_training_log(self, log: Path) -> None:
+        # Hold the append handle before admission changes any sink: an unwritable log must
+        # refuse while the run is still untouched, not after a rewind has cut it.
+        self._file_handler = logging.FileHandler(log, mode="a", encoding="utf-8")
+
     def stop(self) -> None:
         """
         Gracefully stop all components.
@@ -278,27 +313,20 @@ class UnifiedServer:
         5. Wait for all to exit cleanly
         """
         with self._shutdown_lock:
-            if self.shutdown_requested:
+            if self._cleanup_started:
                 logger.debug("Shutdown already in progress")
                 return
 
+            self._cleanup_started = True
             self.shutdown_requested = True
 
         logger.info("Initiating graceful shutdown...")
 
-        # Stop inference server
-        if self.inference_thread and self.inference_thread.is_alive():
-            logger.info("[Inference] Stopping WebSocket server...")
-
-            # Shut down uvicorn server gracefully
-            if hasattr(self, "_inference_uvicorn_server"):
-                self._inference_uvicorn_server.should_exit = True
-
-            self.inference_thread.join(timeout=10)
-            if self.inference_thread.is_alive():
-                logger.warning("[Inference] Thread did not stop within timeout!")
-            else:
-                logger.info("[Inference] Thread stopped successfully")
+        # Stop inference session (idempotent; reaps a failed child too)
+        session = self.inference_session
+        if session is not None:
+            session.close()
+            logger.info("[Inference] Viewer stopped (status %s)", self.inference_process.exitcode if self.inference_process else None)
 
         # Stop training thread last (may need to finish episode)
         if self.training_thread and self.training_thread.is_alive():
@@ -315,7 +343,7 @@ class UnifiedServer:
         logger.info("All components stopped successfully")
 
         # Close file handler
-        if hasattr(self, "_file_handler") and self._file_handler:
+        if self._file_handler is not None:
             self._file_handler.close()
             logging.getLogger().removeHandler(self._file_handler)
 
@@ -332,105 +360,56 @@ class UnifiedServer:
             # Type narrowing: checkpoint_dir is guaranteed to be set by start()
             assert self.checkpoint_dir is not None, "checkpoint_dir must be set by start() before calling _run_training()"
 
-            # Create database path (sibling to checkpoints)
-            db_path = self.checkpoint_dir.parent / "metrics.db"
+            assert self.metrics_db is not None, "training requires an admitted metrics run"
 
             # Create DemoRunner (v2.1: config_dir is experiment root, level selection handled
             # by training config or external orchestrator; default to first level name here
             # is handled inside DemoRunner or by caller).
             # Call DemoRunner directly with typed arguments
-            self.runner = DemoRunner(
+            with DemoRunner(
                 config_dir=str(self.config_dir),
                 level_name=self.level_name,
-                db_path=str(db_path),
+                db_path=self.metrics_db,
                 checkpoint_dir=str(self.checkpoint_dir),
                 max_episodes=self.total_episodes,
-                force_new_vfs=self.force_new_vfs,
-            )
-
-            logger.info("[Training] Starting training loop...")
-            self.runner.run()
+                world_roster=self.world_roster,
+                rewind_to_sequence=self.rewind_to_sequence,
+            ) as runner:
+                self.runner = runner
+                runner.on_outputs_preflight = self._preflight_training_outputs
+                runner.on_outputs_admitted = self._prepare_training_outputs
+                if self.shutdown_requested:
+                    return
+                logger.info("[Training] Starting training loop...")
+                runner.run()
             logger.info("[Training] Training loop completed normally")
 
             # Mark as normal completion
             self.training_completed_normally = True
-            self.shutdown_requested = True  # Trigger shutdown
 
         except Exception as e:
+            self._training_error = e
             logger.error(f"[Training] Error in training thread: {e}")
             logger.exception("Full traceback:")
-            # Set shutdown flag so main thread knows we died (with error)
+        finally:
             self.shutdown_requested = True
+            self._training_admission.set()
 
-    def _run_inference(self) -> None:
-        """
-        Inference server thread entry point.
+    @property
+    def inference_process(self) -> BaseProcess | None:
+        """The viewer session's child process, once started."""
+        return None if self.inference_session is None else self.inference_session.process
 
-        Runs LiveInferenceServer with uvicorn.
-        """
-        import asyncio
-
-        import uvicorn
-
-        from townlet.demo.live_inference import LiveInferenceServer
-
-        try:
-            # Silence noisy inference logging so training output stays readable.
-            inference_logger = logging.getLogger("townlet.demo.live_inference")
-            inference_logger.setLevel(logging.WARNING)
-            inference_logger.propagate = False
-
-            logger.info("[Inference] Initializing LiveInferenceServer...")
-
-            # Type narrowing: checkpoint_dir is guaranteed to be set by start()
-            assert self.checkpoint_dir is not None, "checkpoint_dir must be set by start() before calling _run_inference()"
-
-            # Use the same checkpoint directory as training
-            self.inference_server = LiveInferenceServer(
-                checkpoint_dir=self.checkpoint_dir,
-                level_name=self.level_name,
-                port=self.inference_port,
-                step_delay=0.2,  # 5 steps/sec
-                total_episodes=self.total_episodes,
-                config_dir=self.config_dir,
-            )
-
-            logger.info(f"[Inference] Starting uvicorn on 0.0.0.0:{self.inference_port}...")
-
-            # Create uvicorn server with proper async support
-            config = uvicorn.Config(
-                app=self.inference_server.app,
-                host="0.0.0.0",
-                port=self.inference_port,
-                log_level="warning",
-            )
-            server = uvicorn.Server(config)
-
-            # Run in asyncio event loop (allows clean shutdown)
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-
-            # Store server for shutdown signal
-            self._inference_uvicorn_server = server
-
-            try:
-                loop.run_until_complete(server.serve())
-            finally:
-                loop.close()
-
-            # WS-1 task 5: uvicorn (pinned 0.46.0, verified) returns NORMALLY from
-            # serve() when lifespan startup fails — e.g. the identity guard rejecting
-            # the checkpoint during startup(). Without this check, a dead inference
-            # server logs "stopped normally" and training continues for hours.
-            if not server.started:
-                raise RuntimeError("Inference server failed to start (lifespan startup error); see logs above for the cause.")
-
-            logger.info("[Inference] Server stopped normally")
-
-        except Exception as e:
-            logger.error(f"[Inference] Error in inference thread: {e}")
-            logger.exception("Full traceback:")
-            self.shutdown_requested = True
+    def _start_inference(self) -> None:
+        """Spawn the viewer child and return at once; the main loop watches its exit status."""
+        if self.checkpoint_dir is None or self.metrics_db is None:
+            raise RuntimeError("Inference requires an admitted checkpoint directory and metrics run")
+        session = InferenceSession(
+            self.checkpoint_dir, self.config_dir, self.level_name, self.total_episodes, self.inference_port, self.metrics_db
+        )
+        # Published before spawning, so a concurrent stop() reaps the child whatever state it is in.
+        self.inference_session = session
+        session.start()
 
     def _start_frontend(self) -> None:
         """

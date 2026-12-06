@@ -26,7 +26,7 @@ The compiled target has three major declarative subsystems:
 
 | subsystem | question it answers | authored in | authoritative doc |
 | --- | --- | --- | --- |
-| **Strata** | *Where can things be?* — substrate type, topology, boundaries, distance metric, position encoding | `stratum.yaml` | `STRATA.md`; `src/townlet/config/stratum_config.py` |
+| **Strata** | *Where can things be?* — substrate type, topology, boundaries, distance metric, position encoding | `stratum.yaml` and level `arena.yaml` | `STRATA.md`; `src/townlet/config/stratum_config.py` |
 | **UAC — Universe as Code** | *What exists, and how does it change?* — variables, observations, items, effects, affordances, actions, transitions, rewards, terminal conditions | everything else in the pack (§3) | this doc as router; `VFS.md`; `docs/config-schemas/` |
 | **BAC — Brain as Code** | *How do agents think?* — network architecture, optimizer, loss; and as target state, behaviour contract and think-loop graph | `brain.yaml` | `BAC.md` |
 
@@ -91,7 +91,7 @@ the conventional filenames that `configs/default_curriculum` uses:
 ```
 configs/<pack>/
 ├── experiment.yaml         # experiment:  pack identity / metadata              (required)
-├── stratum.yaml            # stratum:     substrate, topology, boundaries       (required)
+├── stratum.yaml            # stratum:     substrate family, rank, metric and movement       (required)
 ├── environment.yaml        # environment: meters, cascade/modulation graph,
 │                           #              affordance registry                   (required)
 ├── variables.yaml          # variables:   the one registry-variable roster and
@@ -102,10 +102,13 @@ configs/<pack>/
 ├── effects.yaml            # bare effect_definitions                            (optional)
 ├── transition_rules.yaml   # bare transition_rules                              (optional)
 └── levels/<level>/
+    ├── arena.yaml          # arena:       extent and boundaries (spatial levels only)
     ├── bars.yaml           # bars:        meters, depletion, cascades, terminal bounds
     ├── affordances.yaml    # affordances: interactable world actions
     ├── drive.yaml          # drive:       DAC reward specification
-    ├── training.yaml       # training:    hyperparameters (not part of the world)
+    ├── learner.yaml        # learner:     algorithm, optimization, update and replay
+    ├── run.yaml            # run:         run identity and output envelope
+    ├── evaluation.yaml     # evaluation:  held-out protocol
     └── curriculum.yaml     # curriculum:  vision + temporal switches
 ```
 
@@ -113,8 +116,9 @@ Constraints worth stating because they are easy to get wrong:
 
 - **Required means a required declaration, not a required file.** The required pack families
   are `experiment`, `stratum`, `environment`, `actions`, `brain` and `variables`. Every level
-  requires `curriculum`, `bars`, `affordances`, `drive` and `training`
-  (`REQUIRED_PACK` / `REQUIRED_LEVEL` in `universe/declarations.py`). A missing one, a duplicate
+  requires `curriculum`, `bars`, `affordances`, `drive`, `learner`, `run` and
+  `evaluation`. Spatial levels require `arena`, which aspatial levels refuse.
+  A missing one, a duplicate
   one (with both `file:line` origins), or an unknown shape is a compile error.
 - **Scope is enforced.** A pack-only family found under `levels/<level>/` (for example
   `variables`, `stratum`, `effects` or `items`) is refused with `DECLARATION_SCOPE`. The only
@@ -180,7 +184,7 @@ The compiler-side implications are noted in `COMPILER.md` §Forward.
 | --- | --- | --- |
 | meters/bars, depletion, "physics are data" | VFS variables + VTC programs (`VTCPassiveDepletionProgram`, `VTCBoundsClampProgram`) | `docs/config-schemas/bars.md`, `VFS.md` §11–13 |
 | `cascades.yaml`, cross-meter dynamics, modulations | VTC (`VTCThresholdCascadeProgram`, `VTCModulationProgram`) | `VFS.md` §14 |
-| terminal conditions, end-of-life | `VTCTerminalConditionProgram`; scoring → DAC | `VFS.md`, `docs/config-schemas/drive_as_code.md` |
+| terminal conditions, end-of-life | Level `CompiledTerminals` after expression evaluation, lowered lethal bounds first. DAC publishes the winning payment. | [Terminals](../config-schemas/terminals.md), [DAC](../config-schemas/drive_as_code.md) |
 | affordances, costs, effects, multi-tick | `affordances.yaml` + VTC action writes, occupancy, interaction progress | `docs/config-schemas/affordances.md`, `docs/config-schemas/effects.md` (both carry staleness banners) |
 | `reward_model`, episodic scoring | **deleted** → DAC (`drive.yaml`, compiled to GPU graphs, `drive_hash`) | `docs/config-schemas/drive_as_code.md` |
 | observability levels | compiled `TokenSpec`: declared exposure + normalization; `active_vision: partial` zeroes out-of-range spatial tokens without changing the width | `VFS.md` §8, `docs/config-schemas/variables.md` (current Cut B contract) |
@@ -281,6 +285,4 @@ natural carrier, so any design here follows the token migration rather than prec
   drive_as_code, effects, enabled_actions, expressions, items, presentation, training,
   transition_rules, variables
   (⚠ stale, 2025-11), vfs-profiles
-- **Oracle discipline** (what behaviour is frozen): `docs/oracle/ORACLE.md`,
-  `docs/oracle/known-divergences.md`
 - **Status**: `README.md` — authoritative over this document where they disagree

@@ -1,7 +1,12 @@
 curriculum:
-  version: "1.0"
 
   active_vision: global
   vision_range: 1.0
   active_temporal: false
   day_length: null
+  episode:
+    time_limit: 100
+  enabled_affordances:
+    - FOOD
+  enabled_actions:
+    custom: []

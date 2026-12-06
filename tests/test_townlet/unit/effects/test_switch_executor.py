@@ -26,12 +26,12 @@ def test_switch_executes_matching_case():
     compiler = command_compiler(schema)
     compiled = compiler.compile_command(switch_node)
 
-    context = ExecutionContext(bars={"energy": torch.tensor(0.0)})
+    context = ExecutionContext(target_index=0, bars={"energy": torch.tensor([0.0])})
     executor = CommandExecutor()
 
     executor.execute(compiled, context)
 
-    assert torch.allclose(context.bars["energy"], torch.tensor(5.0))
+    assert torch.allclose(context.bars["energy"], torch.tensor([5.0]))
 
 
 def test_switch_executes_default_when_no_match():
@@ -47,9 +47,9 @@ def test_switch_executes_default_when_no_match():
     compiler = command_compiler(schema)
     compiled = compiler.compile_command(switch_node)
 
-    context = ExecutionContext(bars={"energy": torch.tensor(0.0)})
+    context = ExecutionContext(target_index=0, bars={"energy": torch.tensor([0.0])})
     executor = CommandExecutor()
 
     executor.execute(compiled, context)
 
-    assert torch.allclose(context.bars["energy"], torch.tensor(7.0))
+    assert torch.allclose(context.bars["energy"], torch.tensor([7.0]))

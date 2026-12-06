@@ -55,11 +55,11 @@ def test_compile_rejects_invalid_yaml_in_level_file(tmp_path: Path) -> None:
 
 def test_compile_rejects_grid_capacity_exceeded(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
-    stratum_path = config_dir / "stratum.yaml"
-    stratum = _load_yaml(stratum_path)
-    stratum["stratum"]["substrate"]["grid"]["width"] = 2
-    stratum["stratum"]["substrate"]["grid"]["height"] = 2
-    _write_yaml(stratum_path, stratum)
+    arena_path = config_dir / "levels" / "L0_test" / "arena.yaml"
+    arena = _load_yaml(arena_path)
+    for axis in arena["arena"]["axes"]:
+        axis["size"] = 2
+    _write_yaml(arena_path, arena)
 
     with pytest.raises((CompilationError, ValueError), match="Grid capacity exceeded"):
         UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
@@ -67,12 +67,12 @@ def test_compile_rejects_grid_capacity_exceeded(tmp_path: Path) -> None:
 
 def test_compile_rejects_unknown_enabled_affordance(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
-    training_path = config_dir / "levels" / "L0_test" / "training.yaml"
+    training_path = config_dir / "levels" / "L0_test" / "curriculum.yaml"
     training = _load_yaml(training_path)
-    training["training"]["enabled_affordances"].append("BOGUS_JOB")
+    training["curriculum"]["enabled_affordances"].append("BOGUS_JOB")
     _write_yaml(training_path, training)
 
-    with pytest.raises((CompilationError, ValueError), match="Invalid enabled_affordances"):
+    with pytest.raises((CompilationError, ValueError), match=r"Invalid curriculum\.enabled_affordances"):
         UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
 
 

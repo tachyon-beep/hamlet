@@ -7,11 +7,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-import townlet.environment.vectorized_env as vectorized_env_module
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.manual_episode import create_world_environment
 from townlet.substrate.grid2d import Grid2DSubstrate
 from townlet.universe.compiler import UniverseCompiler
-from townlet.vfs.namespace import EFFECT_PIPELINE, ItemBinding
 
 
 @pytest.mark.parametrize("config_name", ["configs/default_curriculum/levels/L0_0_minimal"])
@@ -45,7 +44,7 @@ def test_vectorized_env_avoids_runtime_yaml_reads(monkeypatch, config_name: str)
 
     monkeypatch.setattr(Path, "open", guarded_open, raising=False)
 
-    env = compiled.create_environment(num_agents=1, level_name=level_name, device="cpu")
+    env = create_world_environment(compiled, worlds=("runtime",), level=level_name, device="cpu")
     assert env.observation_dim == compiled.metadata.observation_dim
 
 
@@ -90,73 +89,31 @@ def test_vectorized_env_uses_compiled_vfs_variables_without_profile_synthesis(tm
     assert compiled_variable_ids.count("day_count") == 1
     assert compiled_variable_ids.count("motivation") == 1
 
-    env = compiled.create_environment(num_agents=1, level_name=PRIMARY_LEVEL_NAME, device="cpu")
+    env = create_world_environment(compiled, worlds=("runtime",), level=PRIMARY_LEVEL_NAME, device="cpu")
 
     runtime_variable_ids = [var.id for var in env.vfs_variables]
     assert runtime_variable_ids == compiled_variable_ids
 
 
-def test_vectorized_env_builds_the_command_namespace_from_the_compiled_roster(tmp_path: Path) -> None:
-    """The environment's command namespace is the compiler's, built from the same compiled products (S5)."""
-    experiment_dir = prepare_config_dir(tmp_path, name="experiment")
-    profiles = {
-        "variables": {
-            "version": "1.0",
-            "item_profiles": [],
-            "declarations": [
-                {
-                    "readable_by": ["engine", "agent"],
-                    "writable_by": ["engine"],
-                    "id": "day_count",
-                    "scope": "global",
-                    "type": "scalar",
-                    "lifetime": "persistent",
-                    "semantic_type": "custom",
-                    "initial_value": 0,
-                    "exposed_to": [],
-                },
-                {
-                    "readable_by": ["engine", "agent"],
-                    "writable_by": ["engine"],
-                    "id": "motivation",
-                    "scope": "agent",
-                    "type": "scalar",
-                    "lifetime": "episode",
-                    "semantic_type": "custom",
-                    "initial_value": 0.5,
-                    "exposed_to": [],
-                },
-            ],
-        }
-    }
-    (experiment_dir / "variables.yaml").write_text(yaml.dump(profiles))
+def test_vectorized_env_uses_level_programs_without_parsing_or_lowering(monkeypatch: pytest.MonkeyPatch) -> None:
+    from townlet.effects.compiler import CommandCompiler
+    from townlet.effects.parser import CommandParser
+    from townlet.universe.compiled import CompiledUniverse
 
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
-    env = compiled.create_environment(num_agents=1, level_name=PRIMARY_LEVEL_NAME, device="cpu")
-
-    schema = env.command_symbols.namespace.schema(EFFECT_PIPELINE)
-    assert schema["day_count"] == "float"
-    assert schema["motivation"] == "float"
-
-
-def test_vectorized_env_passes_its_command_symbols_to_item_manager(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Item interaction compilation receives the environment's command symbols."""
     compiled = UniverseCompiler().compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
+    restored = CompiledUniverse.from_dict(compiled.to_dict())
 
-    captured: dict[str, object] = {}
-    original_item_manager = vectorized_env_module.ItemManager
+    def unexpected(*args, **kwargs):
+        pytest.fail("environment construction called the command frontend")
 
-    class CapturingItemManager(original_item_manager):
-        def __init__(self, *args, symbols=None, **kwargs):
-            captured["symbols"] = symbols
-            super().__init__(*args, symbols=symbols, **kwargs)
-
-    monkeypatch.setattr(vectorized_env_module, "ItemManager", CapturingItemManager)
-
-    env = compiled.create_environment(num_agents=1, level_name="L0_smoke", device="cpu")
-
-    assert captured["symbols"] is env.command_symbols
-    assert "item.durability" in env.command_symbols.namespace.schema(EFFECT_PIPELINE.with_item(ItemBinding.of_profile("medical")))
+    monkeypatch.setattr(CommandParser, "parse_command", unexpected)
+    monkeypatch.setattr(CommandCompiler, "compile_at", unexpected)
+    for universe in (compiled, restored):
+        env = create_world_environment(universe, worlds=("runtime",), level="L0_smoke", device="cpu")
+        level = universe.get_level("L0_smoke")
+        assert env.item_manager is not None
+        assert env.item_manager.catalog is level.interactions.items
+        assert env.affordance_engine.compiled_affordances is level.interactions.affordances
 
 
 def test_vectorized_env_uses_compiled_runtime_action_space_without_substrate_rebuild(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -169,7 +126,7 @@ def test_vectorized_env_uses_compiled_runtime_action_space_without_substrate_reb
 
     monkeypatch.setattr(Grid2DSubstrate, "get_default_actions", fail_get_default_actions)
 
-    env = compiled.create_environment(num_agents=1, level_name="L0", device="cpu")
+    env = create_world_environment(compiled, worlds=("runtime",), level="L0", device="cpu")
 
     assert env.action_space.action_dim == runtime_action_space.action_dim
     assert env.action_ids == runtime_action_space.action_ids

@@ -51,8 +51,7 @@ def test_for_each_all_agents():
     # Compile nested modify command
     schema = {"bar.energy": "float"}
     compiler = command_compiler(schema)
-    for body_cmd in command.body:
-        compiler.compile_command(body_cmd)
+    command = compiler.compile_command(command)
 
     bars = {"energy": torch.tensor([0.2, 0.3, 0.4])}
     context = ExecutionContext(
@@ -69,9 +68,8 @@ def test_for_each_all_agents():
     # S1: the pipeline runs in agent 0's world, whose only agent is agent 0.
     assert bars["energy"].tolist() == pytest.approx([0.3, 0.3, 0.4])
 
-    # A context bound to no world iterates every world's agent.
-    executor.execute(command, context.copy(self_index=None))
-    assert bars["energy"].tolist() == pytest.approx([0.4, 0.4, 0.5])
+    with pytest.raises(ValueError, match="no bound world"):
+        executor.execute(command, context.copy(self_index=None))
 
 
 def test_for_each_unknown_collection_raises():
@@ -119,8 +117,7 @@ def test_for_each_collection_expression_executes():
     # Compile nested modify command
     schema = {"bar.energy": "float"}
     compiler = command_compiler(schema)
-    for body_cmd in command.body:
-        compiler.compile_command(body_cmd)
+    command = compiler.compile_command(command)
 
     bars = {"energy": torch.tensor([0.0, 5.0])}
     context = ExecutionContext(
@@ -147,7 +144,7 @@ def test_for_each_empty_collection_noop():
         iterator="item",
         body=[CommandNode(type=CommandType.MODIFY, path="bar.health", value_expr="0.0")],
     )
-    command_compiler({"bar.health": "float"}).compile_command(command.body[0])
+    command = command_compiler({"bar.health": "float"}).compile_command(command)
 
     bars = {"health": torch.tensor([0.5, 0.6])}
     context = ExecutionContext(
@@ -167,11 +164,13 @@ def test_for_each_empty_collection_noop():
 
 def test_for_each_iteration_cap_raises():
     """for_each enforces collection size cap to prevent runaway iteration."""
+    from townlet.world.expression.ast_nodes import Constant
+
     executor = CommandExecutor()
 
     command = CommandNode(
         type=CommandType.FOR_EACH,
-        collection="all_agents",
+        collection_ast=Constant(value=1),
         iterator="agent",
         body=[],
     )
@@ -180,14 +179,17 @@ def test_for_each_iteration_cap_raises():
     context = ExecutionContext(
         bars=bars,
         vfs_registry=None,
-        self_index=None,  # bound to no world: every world's agent
+        self_index=0,
         target_index=None,
         effect_manager=DummyEffectManager(),
         item_manager=DummyItemManager(),
     )
 
-    with pytest.raises(RuntimeError):
-        executor.execute(command, context)
+    from unittest.mock import patch
+
+    with patch("townlet.effects.collections.MAX_COLLECTION_SIZE", 0):
+        with pytest.raises(RuntimeError, match="exceeds cap"):
+            executor.execute(command, context)
 
 
 def test_for_each_inventory_items_skips_empty_and_uses_ints():
@@ -208,8 +210,7 @@ def test_for_each_inventory_items_skips_empty_and_uses_ints():
 
     schema = {"item.durability": "float"}
     compiler = command_compiler(schema, item=True)
-    for body_cmd in command.body:
-        compiler.compile_command(body_cmd)
+    command = compiler.compile_command(command)
 
     bars = {"health": torch.tensor([0.5, 0.5, 0.5])}
     # Inventory slots: agent 0 has items 2 and -1 (empty)
@@ -226,7 +227,8 @@ def test_for_each_inventory_items_skips_empty_and_uses_ints():
     class DummyVFS:
         def __init__(self):
             self.values = {"durability": torch.tensor([5.0, 6.0, 7.0])}
-            self.variables = {"durability": SimpleNamespace(scope="item")}
+            self.variables = {}
+            self.item_profiles = {"default": SimpleNamespace(variables=[SimpleNamespace(name="durability", type="scalar")])}
             self.item_profile_map = {"default": {"durability": 0}}
 
         def read_item(self, profile_name, name, vfs_index, *, reader):

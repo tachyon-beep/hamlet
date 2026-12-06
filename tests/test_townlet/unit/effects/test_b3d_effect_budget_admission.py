@@ -8,14 +8,19 @@ budget is not admitted in that world, the refusal is telemetry, and no other wor
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import torch
+import yaml
 
+from tests.test_townlet.helpers.item_episode import place_agents_at_origin, place_start_item_at_origin
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 from townlet.config.effects_config import EffectScope
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.manager import EffectManager, SpawnRefusal
+from townlet.vfs.random_draws import VFSWorldContext
 
 MODEL_PACK = Path("configs/reference/model_pack")
 LEVEL = "L0_demo"
@@ -40,7 +45,7 @@ def _manager(**budget: int) -> EffectManager:
         effects={"stacker": _effect("stacker", "stack"), "renewer": _effect("renewer", "renew")},
         max_active_effects={"global": 0, "agent": 1, "item": 0, "affordance": 0} | budget,
     )
-    return EffectManager(catalog=catalog, device="cpu")
+    return EffectManager(catalog=catalog, device="cpu", world_ids=("first", "second"), training_seed=16)
 
 
 def test_a_stack_beyond_the_budget_is_refused_in_that_world_only() -> None:
@@ -77,31 +82,43 @@ def test_reset_clears_the_refusal_record() -> None:
     manager = _manager(agent=0)
     assert manager.spawn_effect("stacker", 0, 1.0, current_step=0) is None
     assert len(manager.spawn_refusals) == 1
-    manager.reset()
+    manager.reset(VFSWorldContext(training_seed=16, world_ids=("first", "second"), world_episode_seqs=(1, 1)))
     assert manager.spawn_refusals == []
 
 
-def test_an_overflowing_world_does_not_kill_the_batch(tmp_path: Path) -> None:
+def test_an_overflowing_world_does_not_kill_the_batch(tmp_path: Path, monkeypatch) -> None:
     """model_pack L0_demo: `agent: 1`, `ate_food` stacks. Two spawns in world 0 used to raise
     TokenCapacityError at publish for all worlds."""
-    env = make_vectorized_env_from_pack(MODEL_PACK, level_name=LEVEL, num_agents=2, device=torch.device("cpu"))
-    env.reset()
+    pack = tmp_path / "model-pack"
+    shutil.copytree(MODEL_PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
+    place_start_item_at_origin(pack, LEVEL, "apple")
+    training_path = pack / "levels" / LEVEL / "curriculum.yaml"
+    training = yaml.safe_load(training_path.read_text())
+    # Adding item actions makes this a complete action set. Keep the grid connected.
+    training["curriculum"]["enabled_actions"]["custom"].extend(["UP", "DOWN", "LEFT", "RIGHT", "GET", "USE_SLOT_0"])
+    training_path.write_text(yaml.safe_dump(training, sort_keys=False))
+    env = make_vectorized_env_from_pack(pack, level_name=LEVEL, num_agents=2, device="cpu")
+    place_agents_at_origin(env, monkeypatch)
+    _, step = start_manual_episode(env)
     manager = env.effect_manager
     assert manager is not None
-    bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
-    spawn = dict(bars=bars, vfs_registry=env.vfs_registry, item_manager=env.item_manager, world=0)
-    assert manager.spawn_effect("ate_food", 0, 1.0, env.global_tick, **spawn) is not None
-    assert manager.spawn_effect("ate_food", 0, 1.0, env.global_tick, **spawn) is None
-    meters_world1 = env.meters[1].clone()
-
     wait = env.action_ids["WAIT"]
-    obs, _rewards, _dones, info = env.step(torch.tensor([wait, wait]))
+    use_apple = torch.tensor([env.action_ids["USE_SLOT_0"], wait])
+    step(torch.tensor([env.action_ids["GET"], wait]))
+    step(use_apple)
+    assert len(manager.effects_in_world(0)) == 1 and manager.spawn_refusals == []
+    meters_world1 = env.meters[1].clone()
+    overflow = step(use_apple)
+    assert overflow.info["effect_spawn_refusals"] == (
+        {"world": 0, "effect_id": "ate_food", "scope": "agent", "key": 0, "budget": 1, "live": 1, "step": manager.spawn_refusals[0].step},
+    )
+    result = step(torch.tensor([wait, wait]))
 
-    assert obs.shape[0] == 2
+    assert result.observations.shape[0] == 2
     assert len(manager.effects_in_world(0)) == 1
     assert manager.effects_in_world(1) == []
     refusals = [refusal for refusal in manager.spawn_refusals if refusal.effect_id == "ate_food"]
     assert [refusal.world for refusal in refusals] == [0]
-    assert info["effect_spawn_refusals"] == ()  # the refusal happened before this step
+    assert result.info["effect_spawn_refusals"] == ()  # the refusal happened before this step
     # World 1 only depleted passively; nothing from world 0's overflow reached it.
     assert torch.all(env.meters[1] <= meters_world1)

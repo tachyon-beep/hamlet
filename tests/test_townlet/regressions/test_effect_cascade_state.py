@@ -4,7 +4,8 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemInteractionsConfig, ItemsCatalogConfig, ItemTypeConfig
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.compiler import CommandCompiler
@@ -106,6 +107,8 @@ def _services(
     manager = EffectManager(
         catalog=EffectCatalog(effects=effects, max_active_effects={"global": 0, "agent": 2, "item": 2, "affordance": 0}),
         command_executor=CommandExecutor(),
+        world_ids=("first", "second"),
+        training_seed=16,
     )
     catalog = ItemsCatalogConfig(
         version="1.0",
@@ -126,9 +129,9 @@ def _services(
         max_items_per_agent=3,
         max_items_in_world=max_items,
     )
-    items = ItemManager(
+    items = make_item_manager(
         catalog=catalog,
-        num_worlds=registry.num_worlds,
+        world_context=item_world_context(registry.num_worlds),
         substrate=make_grid2d_substrate(),
         items_per_world=max_items,
         device="cpu",

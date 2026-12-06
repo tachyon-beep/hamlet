@@ -1,15 +1,9 @@
 # Video Export - Usage Guide
 
-> **Partly out of date.** `python -m townlet.recording {export,batch}` works as described. The
-> `live_inference --db/--recordings` flags shown below do not exist. The recording subsystem is
-> expected to be removed once its intent is captured elsewhere.
->
-> Checked against `src/townlet/` on 2026-10-31. Example paths of the form `configs/<name>.yaml`
-> predate config packs and are dead: use a pack directory and level, for example
-> `configs/default_curriculum` and `L1_full_observability`.
-
-
-Export recorded episodes to high-quality MP4 videos suitable for YouTube streaming.
+Export recorded episodes to MP4. Set `RUN_ID` to the training run ID and
+`RECORDINGS_ROOT` to that run's checkpoint namespace (`checkpoints/run-…/`).
+Do not append the current recording output directory. The index resolves paths
+from the namespace, including recordings from earlier sink locations.
 
 ## Quick Start
 
@@ -17,8 +11,9 @@ Export recorded episodes to high-quality MP4 videos suitable for YouTube streami
 
 ```bash
 python -m townlet.recording export 500 \
-  --database demo_level2_5.db \
-  --recordings recordings/ \
+  --run-id "$RUN_ID" --lane 0 \
+  --database runs/l1-demo/metrics.db \
+  --recordings "$RECORDINGS_ROOT" \
   --output episode_500.mp4 \
   --fps 60 \
   --dpi 150
@@ -28,8 +23,9 @@ python -m townlet.recording export 500 \
 
 ```bash
 python -m townlet.recording batch \
-  --database demo_level2_5.db \
-  --recordings recordings/ \
+  --run-id "$RUN_ID" --lane 0 \
+  --database runs/l1-demo/metrics.db \
+  --recordings "$RECORDINGS_ROOT" \
   --output-dir videos/ \
   --stage 2 \
   --min-reward 200.0 \
@@ -45,8 +41,9 @@ python -m townlet.recording batch \
 
 ```bash
 python -m townlet.recording export <episode_id> \
+  --run-id "$RUN_ID" --lane 0 \
   --database <db_path> \
-  --recordings <recordings_dir> \
+  --recordings "$RECORDINGS_ROOT" \
   --output <output.mp4> \
   [--fps 30] \
   [--speed 1.0] \
@@ -58,7 +55,8 @@ python -m townlet.recording export <episode_id> \
 
 - `episode_id`: Episode ID to export (required)
 - `--database`: Path to demo database (required)
-- `--recordings`: Base directory for recordings (required)
+- `--run-id` and `--lane`: Scope of the indexed recording (both required)
+- `--recordings`: Checkpoint run namespace for DemoRunner recordings (required)
 - `--output`: Output MP4 file path (required)
 - `--fps`: Frames per second (default: 30)
 - `--speed`: Playback speed multiplier (default: 1.0, 2.0 = 2x speed)
@@ -69,8 +67,9 @@ python -m townlet.recording export <episode_id> \
 
 ```bash
 python -m townlet.recording batch \
+  --run-id "$RUN_ID" --lane 0 \
   --database <db_path> \
-  --recordings <recordings_dir> \
+  --recordings "$RECORDINGS_ROOT" \
   --output-dir <output_dir> \
   [--stage <stage>] \
   [--reason <reason>] \
@@ -87,7 +86,7 @@ python -m townlet.recording batch \
 **Filter Arguments**:
 
 - `--stage`: Filter by curriculum stage (e.g., 2)
-- `--reason`: Filter by recording reason (e.g., "periodic_100")
+- `--reason`: Filter by recording reason (e.g., "periodic")
 - `--min-reward`: Minimum reward threshold
 - `--max-reward`: Maximum reward threshold
 - `--limit`: Maximum number of videos to export (default: 100)
@@ -104,8 +103,9 @@ python -m townlet.recording batch \
 
 ```bash
 python -m townlet.recording export 500 \
-  --database demo.db \
-  --recordings recordings/ \
+  --run-id "$RUN_ID" --lane 0 \
+  --database runs/l1-demo/metrics.db \
+  --recordings "$RECORDINGS_ROOT" \
   --output episode_500.mp4 \
   --dpi 120 \
   --fps 60
@@ -119,8 +119,9 @@ python -m townlet.recording export 500 \
 
 ```bash
 python -m townlet.recording export 500 \
-  --database demo.db \
-  --recordings recordings/ \
+  --run-id "$RUN_ID" --lane 0 \
+  --database runs/l1-demo/metrics.db \
+  --recordings "$RECORDINGS_ROOT" \
   --output episode_500.mp4 \
   --dpi 150 \
   --fps 60
@@ -134,8 +135,9 @@ python -m townlet.recording export 500 \
 
 ```bash
 python -m townlet.recording export 500 \
-  --database demo.db \
-  --recordings recordings/ \
+  --run-id "$RUN_ID" --lane 0 \
+  --database runs/l1-demo/metrics.db \
+  --recordings "$RECORDINGS_ROOT" \
   --output episode_500.mp4 \
   --dpi 80 \
   --fps 30
@@ -179,8 +181,9 @@ python -m townlet.recording export 500 \
 
 ```bash
 python -m townlet.recording batch \
-  --database demo_level2.db \
-  --recordings recordings/ \
+  --run-id "$RUN_ID" --lane 0 \
+  --database runs/l1-demo/metrics.db \
+  --recordings "$RECORDINGS_ROOT" \
   --output-dir videos/stage_2/ \
   --stage 2 \
   --limit 50
@@ -190,8 +193,9 @@ python -m townlet.recording batch \
 
 ```bash
 python -m townlet.recording batch \
-  --database demo_level2.db \
-  --recordings recordings/ \
+  --run-id "$RUN_ID" --lane 0 \
+  --database runs/l1-demo/metrics.db \
+  --recordings "$RECORDINGS_ROOT" \
   --output-dir videos/top_performers/ \
   --min-reward 300.0 \
   --limit 20
@@ -201,31 +205,23 @@ python -m townlet.recording batch \
 
 ```bash
 python -m townlet.recording batch \
-  --database demo_level2.db \
-  --recordings recordings/ \
+  --run-id "$RUN_ID" --lane 0 \
+  --database runs/l1-demo/metrics.db \
+  --recordings "$RECORDINGS_ROOT" \
   --output-dir videos/failures/ \
   --max-reward 50.0 \
   --limit 20
 ```
 
-### 4. Export Pre-Transition Episodes
+### 4. Export Periodic Recordings
 
 ```bash
 python -m townlet.recording batch \
-  --database demo_level2.db \
-  --recordings recordings/ \
-  --output-dir videos/transitions/ \
-  --reason "stage_2_pre_transition"
-```
-
-### 5. Export Periodic Checkpoints
-
-```bash
-python -m townlet.recording batch \
-  --database demo_level2.db \
-  --recordings recordings/ \
+  --run-id "$RUN_ID" --lane 0 \
+  --database runs/l1-demo/metrics.db \
+  --recordings "$RECORDINGS_ROOT" \
   --output-dir videos/checkpoints/ \
-  --reason "periodic_100" \
+  --reason "periodic" \
   --limit 10
 ```
 
@@ -332,15 +328,8 @@ ffmpeg -version
 
 Episode wasn't recorded. List available recordings:
 
-```bash
-# Start inference server with replay support
-python -m townlet.demo.live_inference \
-  checkpoints/ 8766 0.2 10000 configs/townlet.yaml \
-  --db demo.db \
-  --recordings recordings/
-```
-
-Then check available episodes in frontend or query database directly.
+Start the inference server in replay mode (see [REPLAY_USAGE.md](REPLAY_USAGE.md)), then check
+the available episodes in the frontend, or query the database directly.
 
 ### Video quality is poor
 
@@ -388,29 +377,29 @@ Or reduce FPS:
 
 ### 1. Record Episodes During Training
 
-Make sure recording is enabled in your config:
+Make sure recording is enabled in the level's `run.yaml`:
 
 ```yaml
-recording:
-  enabled: true
-  recordings_dir: "recordings"
-  criteria:
-    periodic:
+run:
+  envelope:
+    recording:
       enabled: true
-      interval: 100
-    stage_transitions:
-      enabled: true
-    performance:
-      enabled: true
-      top_percentile: 10.0
+      output_dir: recordings
+      max_queue_size: 1000
+      compression: lz4
+      criteria:
+        periodic:
+          enabled: true
+          interval: 100
 ```
 
 ### 2. Batch Export After Training
 
 ```bash
 python -m townlet.recording batch \
-  --database demo_level2_5.db \
-  --recordings recordings/ \
+  --run-id "$RUN_ID" --lane 0 \
+  --database runs/l1-demo/metrics.db \
+  --recordings "$RECORDINGS_ROOT" \
   --output-dir videos/stream_content/ \
   --min-reward 200.0 \
   --limit 50 \

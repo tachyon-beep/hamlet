@@ -1,12 +1,13 @@
 """Optimizer factory for building optimizers from configuration.
 
-Builds PyTorch optimizers and learning rate schedulers from BrainConfig specifications.
+Builds PyTorch optimizers and learning rate schedulers from learner declarations.
 """
 
 from collections.abc import Iterator
 
 import torch.nn as nn
 import torch.optim as optim
+from torch import Tensor
 from torch.optim.lr_scheduler import (
     CosineAnnealingLR,
     ExponentialLR,
@@ -14,7 +15,19 @@ from torch.optim.lr_scheduler import (
     StepLR,
 )
 
-from townlet.config.brain_config import OptimizerConfig, ScheduleConfig
+from townlet.config.learner_config import OptimizerConfig, ScheduleConfig
+
+
+class _HoldingCosineLR(CosineAnnealingLR):
+    """One cosine descent to `eta_min` over `T_max` optimizer updates, then held there.
+
+    The parent keeps following the cosine past `T_max`, so the rate climbs back to its start.
+    """
+
+    def get_lr(self) -> list[float | Tensor]:
+        if self.last_epoch >= self.T_max:
+            return [self.eta_min for _ in self.base_lrs]
+        return super().get_lr()
 
 
 class OptimizerFactory:
@@ -25,38 +38,10 @@ class OptimizerFactory:
         config: OptimizerConfig,
         parameters: Iterator[nn.Parameter],
     ) -> tuple[optim.Optimizer, LRScheduler | None]:
-        """Build optimizer and optional scheduler from configuration.
-
-        Args:
-            config: Optimizer configuration (includes schedule)
-            parameters: Network parameters to optimize
-
-        Returns:
-            Tuple of (optimizer, scheduler or None)
-
-        Example:
-            >>> config = OptimizerConfig(
-            ...     type="adam",
-            ...     learning_rate=0.001,
-            ...     adam_beta1=0.9,
-            ...     adam_beta2=0.999,
-            ...     adam_eps=1e-8,
-            ...     weight_decay=0.0,
-            ...     schedule=ScheduleConfig(type="step_decay", step_size=100, gamma=0.1),
-            ... )
-            >>> optimizer, scheduler = OptimizerFactory.build(config, network.parameters())
-            >>> isinstance(optimizer, torch.optim.Adam)
-            True
-            >>> isinstance(scheduler, StepLR)
-            True
-        """
+        """Build the declared optimizer and its optional learning-rate scheduler."""
         # Build optimizer (store in variable instead of returning immediately)
         optimizer: optim.Optimizer
         if config.type == "adam":
-            # Type assertions: validator ensures these are not None
-            assert config.adam_beta1 is not None
-            assert config.adam_beta2 is not None
-            assert config.adam_eps is not None
             optimizer = optim.Adam(
                 parameters,
                 lr=config.learning_rate,
@@ -66,10 +51,6 @@ class OptimizerFactory:
             )
 
         elif config.type == "adamw":
-            # Type assertions: validator ensures these are not None
-            assert config.adam_beta1 is not None
-            assert config.adam_beta2 is not None
-            assert config.adam_eps is not None
             optimizer = optim.AdamW(
                 parameters,
                 lr=config.learning_rate,
@@ -79,9 +60,6 @@ class OptimizerFactory:
             )
 
         elif config.type == "sgd":
-            # Type assertions: validator ensures these are not None
-            assert config.sgd_momentum is not None
-            assert config.sgd_nesterov is not None
             optimizer = optim.SGD(
                 parameters,
                 lr=config.learning_rate,
@@ -91,9 +69,6 @@ class OptimizerFactory:
             )
 
         elif config.type == "rmsprop":
-            # Type assertions: validator ensures these are not None
-            assert config.rmsprop_alpha is not None
-            assert config.rmsprop_eps is not None
             optimizer = optim.RMSprop(
                 parameters,
                 lr=config.learning_rate,
@@ -126,7 +101,7 @@ class OptimizerFactory:
 
         Example:
             >>> optimizer = torch.optim.Adam(network.parameters(), lr=0.001)
-            >>> schedule = ScheduleConfig(type="step_decay", step_size=100, gamma=0.1)
+            >>> schedule = StepDecayScheduleConfig(type="step_decay", step_size=100, gamma=0.1)
             >>> scheduler = OptimizerFactory._build_scheduler(schedule, optimizer)
             >>> isinstance(scheduler, StepLR)
             True
@@ -134,26 +109,18 @@ class OptimizerFactory:
         if schedule_config.type == "constant":
             return None
         elif schedule_config.type == "step_decay":
-            # Type assertions: validator ensures these are not None
-            assert schedule_config.step_size is not None
-            assert schedule_config.gamma is not None
             return StepLR(
                 optimizer,
                 step_size=schedule_config.step_size,
                 gamma=schedule_config.gamma,
             )
         elif schedule_config.type == "cosine":
-            # Type assertions: validator ensures these are not None
-            assert schedule_config.t_max is not None
-            assert schedule_config.eta_min is not None
-            return CosineAnnealingLR(
+            return _HoldingCosineLR(
                 optimizer,
                 T_max=schedule_config.t_max,
                 eta_min=schedule_config.eta_min,
             )
         elif schedule_config.type == "exponential":
-            # Type assertions: validator ensures gamma is not None
-            assert schedule_config.gamma is not None
             return ExponentialLR(
                 optimizer,
                 gamma=schedule_config.gamma,

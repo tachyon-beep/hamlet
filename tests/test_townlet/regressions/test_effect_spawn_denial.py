@@ -56,14 +56,18 @@ def _setup(policy: str) -> tuple[EffectManager, VariableRegistry, dict[str, torc
     manager = EffectManager(
         catalog=EffectCatalog(effects={effect.id: effect}, max_active_effects={"global": 0, "agent": 0, "item": 3, "affordance": 0}),
         command_executor=CommandExecutor(),
+        world_ids=("first", "second"),
+        training_seed=16,
     )
     return manager, registry, {"energy": torch.full((2,), 3.0)}
 
 
+def _authored_write(path: str, value: str) -> CommandNode:
+    return CommandNode(type=CommandType.MODIFY, path=path, value_expr=value)
+
+
 def _write(path: str, value: str) -> CommandNode:
-    return command_compiler({"item.charge": "float", "bar.energy": "float"}, item=True).compile_command(
-        CommandNode(type=CommandType.MODIFY, path=path, value_expr=value)
-    )
+    return command_compiler({"item.charge": "float", "bar.energy": "float"}, item=True).compile_command(_authored_write(path, value))
 
 
 def _pipeline_with_denial() -> list[CommandNode]:
@@ -78,7 +82,7 @@ def _pipeline_with_denial() -> list[CommandNode]:
                 sample_distribution="uniform",
                 sample_params={"min": 0.0, "max": 1.0},
             ),
-            CommandNode(type=CommandType.DELAY, delay_ticks_expr="2", delay_commands=[_write("bar.energy", "7.0")]),
+            CommandNode(type=CommandType.DELAY, delay_ticks_expr="2", delay_commands=[_authored_write("bar.energy", "7.0")]),
             CommandNode(type=CommandType.MODIFY, path="item.charge", value_expr="2.0"),
         ]
     )
@@ -93,13 +97,14 @@ def test_denied_item_spawn_cannot_leave_a_live_effect(entry: str) -> None:
             manager.spawn_effect("charging", 1, 1.0, 0, bars=bars, vfs_registry=registry)
         else:
             command = _engine_spawn("charging", "1 + 0")
-            CommandExecutor().execute(command, ExecutionContext(bars=bars, vfs_registry=registry, effect_manager=manager))
+            context = ExecutionContext(bars=bars, vfs_registry=registry, effect_manager=manager, self_index=registry.item_world(1))
+            CommandExecutor().execute(command, context)
     # A later tick must not execute the rejected effect's otherwise permitted hook.
     manager.tick(bars, registry, current_step=1)
     assert torch.equal(bars["energy"], torch.full((2,), 3.0))
     assert manager.get_all_active_effects() == []
     assert manager.item_effects == {}
-    assert manager.next_instance_id == 0
+    assert manager.next_instance_ids == [0, 0]
 
 
 @pytest.mark.parametrize(
@@ -128,7 +133,7 @@ def test_denied_reapplication_preserves_existing_effect_and_all_state(policy: st
     assert manager.scheduler.pending == before_pending
     assert asdict(existing) == before_effect
     assert manager.get_all_active_effects() == [existing]
-    assert manager.next_instance_id == 1
+    assert manager.next_instance_ids == [1, 0]
 
 
 def test_item_spawn_authorizes_the_resolved_profile() -> None:
@@ -152,11 +157,11 @@ def test_reapplication_does_not_authorize_unused_spawn_hook(policy: str) -> None
     assert reapplied is existing
     assert existing.duration_remaining == (5 if policy == "renew" else 2)
     assert existing.intensity == (1.0 if policy == "renew" else 1.5)
-    assert manager.next_instance_id == 1
+    assert manager.next_instance_ids == [1, 0]
 
 
 def _engine_spawn(effect_id: str, target_expr: str) -> CommandNode:
-    """An engine-built spawn on a fixed item row (these tests run in a context bound to no world).
+    """An engine-built spawn on a fixed item row in the pipeline's world.
 
     An authored constant target is refused at compile (S1: a row is one world's entity), so
     the node is built with its target AST directly, as an engine caller would.
@@ -202,7 +207,7 @@ def test_descendant_denial_restores_parent_reapplication_and_aliases(policy: str
     pipeline = [
         _write("bar.energy", "9.0"),
         command_compiler({"bar.energy": "float"}).compile_command(
-            CommandNode(type=CommandType.DELAY, delay_ticks_expr="2", delay_commands=[_write("bar.energy", "7.0")])
+            CommandNode(type=CommandType.DELAY, delay_ticks_expr="2", delay_commands=[_authored_write("bar.energy", "7.0")])
         ),
         _child_spawn("where(uniform(0.0, 1.0) > -1.0, 1, 0)"),
     ]
@@ -220,7 +225,7 @@ def test_descendant_denial_restores_parent_reapplication_and_aliases(policy: str
     assert manager.scheduler.pending == {4: pending_list}
     assert manager.scheduler.pending[4] is pending_list
     assert asdict(existing) == before_effect
-    assert manager.next_instance_id == 1
+    assert manager.next_instance_ids == [1, 0]
     assert torch.equal(torch.get_rng_state(), before_rng)
 
 
@@ -231,7 +236,13 @@ def test_denied_top_level_dynamic_target_preserves_rng() -> None:
     with pytest.raises(PermissionError, match="sealed"):
         CommandExecutor().execute(
             _child_spawn("where(uniform(0.0, 1.0) > -1.0, 1, 0)"),
-            ExecutionContext(bars=bars, vfs_registry=registry, effect_manager=manager),
+            ExecutionContext(
+                bars=bars,
+                vfs_registry=registry,
+                effect_manager=manager,
+                self_index=registry.item_world(1),
+                rng=torch.Generator().manual_seed(0),
+            ),
         )
     assert torch.equal(torch.get_rng_state(), before_rng)
     assert manager.get_all_active_effects() == []
@@ -253,7 +264,9 @@ def test_successful_cascade_uses_prior_writes_and_samples_target_once() -> None:
     # The target is sampled once, from the effect's world stream (S1), not the global one.
     assert torch.equal(torch.get_rng_state(), global_rng)
     world = manager.get_all_active_effects()[0].world
-    reference = EffectManager(catalog=manager.catalog).world_rng(world, torch.device("cpu"))
+    reference = EffectManager(catalog=manager.catalog, world_ids=("first", "second"), training_seed=16).world_rng(
+        world, torch.device("cpu")
+    )
     torch.rand((), generator=reference)
     assert torch.equal(manager.world_rngs[world].get_state(), reference.get_state())
 
@@ -267,7 +280,8 @@ def test_successful_cascade_with_disabled_item_service(entry: str) -> None:
     manager.catalog.effects["charging"].on_spawn = [_child_spawn("0")]
     if entry == "context":
         command = CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="charging", target=0, intensity=1.0)
-        CommandExecutor().execute(command, ExecutionContext(bars=bars, vfs_registry=registry, effect_manager=manager))
+        context = ExecutionContext(bars=bars, vfs_registry=registry, effect_manager=manager, self_index=registry.item_world(0))
+        CommandExecutor().execute(command, context)
     else:
         manager.spawn_effect("charging", 0, 1.0, 0, bars=bars, vfs_registry=registry, item_manager=NullItemManager())
     assert registry.read_item("writable", "charge", 0, reader="engine") == 4.0
@@ -286,4 +300,4 @@ def test_compiled_switch_cascade_denial_preserves_parent_state() -> None:
         manager.spawn_effect("charging", 1, 1.0, 0, bars=bars, vfs_registry=registry)
     assert torch.equal(bars["energy"], torch.full((2,), 3.0))
     assert manager.get_all_active_effects() == []
-    assert manager.next_instance_id == 0
+    assert manager.next_instance_ids == [0, 0]

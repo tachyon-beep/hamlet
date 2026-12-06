@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
@@ -61,9 +61,9 @@ class VariableDeclaration(BaseModel):
     type: VariableType
     lifetime: VariableLifetime
     semantic_type: SemanticType
-    readable_by: list[Literal["engine", "agent"]]
-    writable_by: list[Literal["engine"]]
-    exposed_to: list[Literal["agent"]]
+    readable_by: list[Literal["engine", "agent"]] = Field(json_schema_extra={"identity_unordered": True})
+    writable_by: list[Literal["engine"]] = Field(json_schema_extra={"identity_unordered": True})
+    exposed_to: list[Literal["agent"]] = Field(json_schema_extra={"identity_unordered": True})
     profile: str | None = None
     dims: StrictInt | None = None
     shape: list[StrictInt] | None = None
@@ -72,7 +72,7 @@ class VariableDeclaration(BaseModel):
     initial_value_params: dict[str, Any] | None = None
     expression: str | None = None
     normalization: NormalizationSpec | None = None
-    description: str | None = None
+    description: Annotated[str | None, Field(json_schema_extra={"identity": False})] = None
 
     @model_validator(mode="after")
     def validate_contract(self) -> VariableDeclaration:
@@ -224,8 +224,8 @@ class VariablesConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     version: Literal["1.0"]
-    item_profiles: list[str]
-    declarations: list[VariableDeclaration]
+    item_profiles: list[str] = Field(json_schema_extra={"identity_unordered": True})
+    declarations: list[VariableDeclaration] = Field(json_schema_extra={"identity_unordered": True})
 
     @model_validator(mode="after")
     def validate_roster(self) -> VariablesConfig:

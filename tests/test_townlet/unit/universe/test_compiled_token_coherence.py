@@ -6,6 +6,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+import msgpack
 import pytest
 
 import townlet.universe.compiled as compiled_module
@@ -16,7 +17,6 @@ from townlet.universe.token_hashes import (
     compute_token_layout_hash,
     compute_token_type_schema_hash,
 )
-from townlet.vfs.schema_hashes import compute_expression_schema_hash, compute_vfs_hash
 
 
 @pytest.fixture(scope="module")
@@ -76,14 +76,6 @@ def _rehash_primary_token_artifact(payload: dict[str, Any]) -> None:
     level["token_type_schema_hash"] = compute_token_type_schema_hash(spec)
     level["layout_hash"] = compute_token_layout_hash(spec)
     level["observation_schema_hash"] = compute_observation_schema_hash(spec)
-    profiles = compiled_module._deserialize_vfs_profiles(payload["compiled_vfs_profiles"])
-    level["vfs_hash"] = compute_vfs_hash(
-        level["variable_schema_hash"],
-        level["observation_schema_hash"],
-        level["action_schema_hash"],
-        level["transition_graph_hash"],
-        compute_expression_schema_hash(global_profile=profiles.global_profile, agent_profile=profiles.agent_profile),
-    )
 
 
 def test_load_rejects_token_rank_tampering_against_persisted_grid2d_substrate(
@@ -155,7 +147,7 @@ def test_load_rejects_effect_catalog_tampering_used_by_affordance(compiled_token
     payload = deepcopy(compiled_token_payload)
     payload["compiled_effect_catalog"]["effects"]["business_cycle"]["on_tick"][0]["path"] = "bar.energy"
 
-    with pytest.raises(ValueError, match=r"affordance.*slot (?:bindings|context)"):
+    with pytest.raises(ValueError, match=r"compiled_effect_catalog.*on_tick.*disagrees with its declaration"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -244,7 +236,7 @@ def test_load_rejects_effect_budget_change_against_stale_bindings(
     payload = deepcopy(compiled_token_payload)
     payload["compiled_effect_catalog"]["max_active_effects"]["global"] = 2
 
-    with pytest.raises(ValueError, match="effect.*slot bindings"):
+    with pytest.raises(ValueError, match=r"compiled_effect_catalog\.max_active_effects"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -267,7 +259,7 @@ def test_load_rejects_effect_scope_block_order_tampering_even_with_recomputed_ha
     effect_type["capacity"] = 2
     _rehash_primary_token_artifact(payload)
 
-    with pytest.raises(ValueError, match="effect.*slot bindings"):
+    with pytest.raises(ValueError, match=r"compiled_effect_catalog\.max_active_effects"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -383,6 +375,12 @@ def test_valid_compiled_token_artifact_still_round_trips(compiled_token_payload:
     assert restored.metadata.primary_level == "L0_simple"
 
 
+def test_default_token_scope_round_trips_as_messagepack(compiled_items_payload: dict[str, Any], tmp_path: Path) -> None:
+    path = tmp_path / "universe.msgpack"
+    path.write_bytes(msgpack.packb(compiled_items_payload, use_bin_type=True))
+    assert CompiledUniverse.load_from_cache(path).to_dict() == compiled_items_payload
+
+
 @pytest.fixture
 def static_access_payload(tmp_path: Path) -> dict[str, Any]:
     from tests.test_townlet.integration.test_canonical_variable_runtime import _compile, _pack, _variable
@@ -406,7 +404,7 @@ def test_load_refuses_bidirectional_ordinary_policy_disagreement(static_access_p
         else payload["compiled_vfs_profiles"]["agent_profile"]["variables"][0]
     )
     variable[field] = ["engine", "agent"] if field == "readable_by" else ["engine"]
-    with pytest.raises(ValueError, match="policy coherence"):
+    with pytest.raises(ValueError, match=r"vfs_variables|compiled_vfs_profiles"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -417,7 +415,7 @@ def test_load_refuses_ordinary_profile_roster_loss(static_access_payload: dict[s
         _level(payload)["vfs_variables"] = [v for v in _level(payload)["vfs_variables"] if v["id"] != "hidden"]
     else:
         payload["compiled_vfs_profiles"]["agent_profile"]["variables"].clear()
-    with pytest.raises(ValueError, match="policy coherence"):
+    with pytest.raises(ValueError, match=r"vfs_variables|compiled_vfs_profiles"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -426,27 +424,14 @@ def test_load_refuses_hidden_item_policy_with_stale_hash(static_access_payload: 
     payload = deepcopy(static_access_payload)
     item = payload["compiled_vfs_profiles"]["item_profiles"]["default_item"]["variables"][0]
     item[field] = ["engine", "agent"] if field == "readable_by" else ["engine"]
-    with pytest.raises(ValueError, match="variable_schema_hash"):
+    with pytest.raises(ValueError, match=r"compiled_vfs_profiles\.item_profiles\.default_item"):
         CompiledUniverse.from_dict(payload)
 
 
 def test_load_refuses_item_profile_key_identity_disagreement(static_access_payload: dict[str, Any]) -> None:
     payload = deepcopy(static_access_payload)
     payload["compiled_vfs_profiles"]["item_profiles"]["default_item"]["profile_name"] = "wrong"
-    with pytest.raises(ValueError, match="profile.*identity"):
-        CompiledUniverse.from_dict(payload)
-
-
-def test_load_refuses_hidden_item_policy_even_if_variable_hash_is_refreshed(static_access_payload: dict[str, Any]) -> None:
-    from townlet.vfs.schema_hashes import compute_variable_schema_hash
-
-    payload = deepcopy(static_access_payload)
-    item = payload["compiled_vfs_profiles"]["item_profiles"]["default_item"]["variables"][0]
-    item["writable_by"] = ["engine"]
-    profiles = compiled_module._deserialize_vfs_profiles(payload["compiled_vfs_profiles"])
-    definitions = tuple(compiled_module.VariableDef(**v) for v in _level(payload)["vfs_variables"])
-    _level(payload)["variable_schema_hash"] = compute_variable_schema_hash(definitions, profiles.item_profiles)
-    with pytest.raises(ValueError, match="vfs_hash"):
+    with pytest.raises(ValueError, match=r"compiled_vfs_profiles.*profile_name"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -469,14 +454,14 @@ def test_load_refuses_duplicate_profile_variable_identity(static_access_payload:
     if scope == "item_profiles":
         profile = profile["default_item"]
     profile["variables"].append(deepcopy(profile["variables"][0]))
-    with pytest.raises(ValueError, match="(?:policy coherence|duplicate variable identity)"):
+    with pytest.raises(ValueError, match=r"compiled_vfs_profiles.*variables"):
         CompiledUniverse.from_dict(payload)
 
 
 def test_load_does_not_accept_deleted_whole_item_profile_with_stale_identity(static_access_payload: dict[str, Any]) -> None:
     payload = deepcopy(static_access_payload)
     payload["compiled_vfs_profiles"]["item_profiles"].clear()
-    with pytest.raises(ValueError, match="variable_schema_hash"):
+    with pytest.raises(ValueError, match=r"compiled_vfs_profiles\.item_profiles\.default_item"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -496,7 +481,7 @@ def test_load_refuses_same_entity_profile_metadata_disagreement(static_access_pa
         variable["lifetime"] = "persistent"
     else:
         variable["normalization"]["max"] = 20.0
-    with pytest.raises(ValueError, match=f"policy coherence.*{field}"):
+    with pytest.raises(ValueError, match=rf"(?:vfs_variables|compiled_vfs_profiles).*{field}"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -514,7 +499,7 @@ def test_load_refuses_same_entity_profile_dimension_disagreement(tmp_path: Path,
     )
     variable["dims"] = 3
     variable["default" if side == "registry" else "initial_value"] = [1.0, 2.0, 3.0]
-    with pytest.raises(ValueError, match="policy coherence.*dims"):
+    with pytest.raises(ValueError, match=r"(?:vfs_variables|compiled_vfs_profiles).*(?:dims|initial_value)"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -532,7 +517,7 @@ def test_load_refuses_same_entity_profile_tensor_shape_disagreement(tmp_path: Pa
         else payload["compiled_vfs_profiles"]["agent_profile"]["variables"][0]
     )
     variable["shape"] = [2, 3]
-    with pytest.raises(ValueError, match="policy coherence.*shape"):
+    with pytest.raises(ValueError, match=r"(?:vfs_variables|compiled_vfs_profiles).*shape"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -555,3 +540,23 @@ def test_load_accepts_scalar_expression_spelling_and_lowered_tensor_initializer(
     assert next(v for v in _level(payload)["vfs_variables"] if v["id"] == "matrix")["initial_value_mode"] is None
     assert payload["compiled_vfs_profiles"]["agent_profile"]["variables"][0]["initial_value_mode"] == "zeros"
     CompiledUniverse.from_dict(payload)
+
+
+def test_load_rechecks_token_set_indistinguishability(tmp_path: Path) -> None:
+    from tests.test_townlet._fixtures.brain_configs import token_brain
+    from tests.test_townlet.integration.test_canonical_variable_runtime import _compile, _pack, _variable
+    from townlet.identity import identity
+
+    public = _variable("first")
+    public.update(exposed_to=["agent"], normalization={"kind": "minmax", "min": 0.0, "max": 10.0, "clip": True})
+    payload = _compile(_pack(tmp_path, [public, {**public, "id": "second"}])).to_dict()
+    assert _level(payload)["brain"]["encoder"]["type"] == "flat_mlp"
+
+    brain = token_brain(embed_dim=16, head_width=32, aggregator={"type": "mean"}, row_encoder=None)
+    for key in ("brain_hash", "pack_brain_hash", "authored_brain_hash"):
+        payload[key] = identity(brain)
+    payload["pack_brain"] = _level(payload)["brain"] = brain.model_dump(mode="json")
+    _level(payload)["brain_hash"] = payload["brain_hash"]
+
+    with pytest.raises(ValueError, match=r"token_spec.*cannot be rebuilt:[\s\S]*TOKEN-IDENTITY"):
+        CompiledUniverse.from_dict(payload)

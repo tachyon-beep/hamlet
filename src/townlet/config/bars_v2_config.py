@@ -13,12 +13,9 @@ Structure:
       cascades: [...]    # How meter relationships behave
 """
 
-from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
-
-from townlet.config.base import format_validation_error, load_yaml_section
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 __all__ = [
     "MeterDepletionConfig",
@@ -27,7 +24,6 @@ __all__ = [
     "MeterConfig",
     "CascadeParamConfig",
     "BarsV2Config",
-    "load_bars_v2_config",
 ]
 
 
@@ -191,28 +187,3 @@ class BarsV2Config(BaseModel):
     def meter_count(self) -> int:
         """Number of meters in this bars config."""
         return len(self.meters)
-
-
-def load_bars_v2_config(config_dir: Path) -> BarsV2Config:
-    """Load and validate bars configuration (v2.1 format).
-
-    Args:
-        config_dir: Directory containing bars.yaml (curriculum level)
-
-    Returns:
-        Validated BarsV2Config
-
-    Raises:
-        FileNotFoundError: If bars.yaml not found
-        ValueError: If validation fails (with helpful error message)
-
-    Example:
-        >>> config = load_bars_v2_config(Path("configs/default_curriculum/levels/L1_full_observability"))
-        >>> print(f"Loaded {len(config.meters)} meters, {len(config.cascades)} cascades")
-        Loaded 8 meters, 5 cascades
-    """
-    try:
-        data = load_yaml_section(config_dir, "bars.yaml", "bars")
-        return BarsV2Config(**data)
-    except ValidationError as e:
-        raise ValueError(format_validation_error(e, "bars.yaml")) from e

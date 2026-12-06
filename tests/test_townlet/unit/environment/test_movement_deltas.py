@@ -15,8 +15,6 @@ class TestMovementDeltasFromActionConfig:
             device_override=cpu_device,
         )
 
-        env.reset()
-
         # Get UP action from substrate defaults
         substrate_actions = env.substrate.get_default_actions()
         up_action = next(a for a in substrate_actions if a.name == "UP")
@@ -35,8 +33,6 @@ class TestMovementDeltasFromActionConfig:
             num_agents=1,
             device_override=cpu_device,
         )
-
-        env.reset()
 
         # Verify all movement actions
         substrate_actions = env.substrate.get_default_actions()
@@ -61,8 +57,6 @@ class TestMovementDeltasFromActionConfig:
             num_agents=1,
             device_override=cpu_device,
         )
-
-        env.reset()
 
         # Get non-movement actions (INTERACT and WAIT have no movement delta)
         substrate_actions = env.substrate.get_default_actions()

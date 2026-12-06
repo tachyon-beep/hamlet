@@ -52,7 +52,13 @@ def _manager(*, interrupt: bool) -> tuple[EffectManager, dict[str, torch.Tensor]
         effects={"first": _global("first", "a", on_interrupt=on_interrupt), "second": _global("second", "b", on_interrupt=on_interrupt)},
         max_active_effects={"global": 4, "agent": 0, "item": 0, "affordance": 0},
     )
-    manager = EffectManager(catalog=catalog, command_executor=CommandExecutor(), scheduler=Scheduler(time_enabled=True))
+    manager = EffectManager(
+        catalog=catalog,
+        command_executor=CommandExecutor(),
+        scheduler=Scheduler(time_enabled=True),
+        world_ids=("first", "second"),
+        training_seed=16,
+    )
     bars = {"a": torch.zeros(2), "b": torch.zeros(2)}
     return manager, bars
 
@@ -77,3 +83,18 @@ def test_cancelling_an_effect_without_on_interrupt_still_cancels_its_delayed_wor
     bars = _run(interrupt=False)
     assert bars["a"].tolist() == [0.0, 0.0]
     assert bars["b"].tolist() == [5.0, 0.0]
+
+
+def test_effect_identity_and_delayed_work_are_world_local() -> None:
+    baseline, bars = _manager(interrupt=False)
+    expected = baseline.spawn_effect("second", 1, 1.0, 0, bars=bars, vfs_registry=None, world=1)
+
+    manager, bars = _manager(interrupt=False)
+    first = manager.spawn_effect("first", 0, 1.0, 0, bars=bars, vfs_registry=None, world=0)
+    second = manager.spawn_effect("second", 1, 1.0, 0, bars=bars, vfs_registry=None, world=1)
+    assert second.instance_id == expected.instance_id
+    manager.cancel_effect(first.instance_id, bars=bars, vfs_registry=None, current_step=0)
+    for step in range(4):
+        manager.tick(bars=bars, vfs_registry=None, current_step=step)
+    assert bars["a"].tolist() == [0.0, 0.0]
+    assert bars["b"].tolist() == [0.0, 5.0]

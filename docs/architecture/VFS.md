@@ -466,7 +466,7 @@ parse. A multi-agent world is a future declared parameter (agents per world), no
 reinterpretation of an existing scope. `global` is world state, one value per world (VFS
 WP13): registry storage is `[num_worlds, *payload]` with `num_worlds == num_agents`, so world
 `i` is agent `i`'s. The axis is engine-internal; authors read a global as one value in their
-world, and the expression shape proof labels it `scalar`. Interactions and agent-scoped
+world, and the checked expression records its leading row shape as `Expr.rows == "scalar"`. Interactions and agent-scoped
 effects write their own world's row; item-scoped effects write their item's world (items are
 per world); a global- or affordance-scoped effect lives in the world whose event spawned it and
 writes that row only; transition rules and effects mask a global row by its own agent's activity; the token publisher, DAC and
@@ -911,10 +911,10 @@ payload. It does not allocate an inactive field block or activity mask.
 
 The compiled level carries two observation identities:
 
-- `token_type_schema_hash` covers the token payload schemas and their closed vocabularies. Token
-  set and recurrent networks use it as their observation compatibility contract.
+- `token_type_schema_hash` covers the token payload schemas and their closed vocabularies. Brains
+  with `encoder.type: token_set` use it as their observation compatibility contract.
 - `layout_hash` covers universe-specific capacities, slot bindings and compact serialization.
-  Flat feedforward and dueling networks use it because each input dimension is positional.
+  Brains with `encoder.type: flat_mlp` use it because each input dimension is positional.
 
 Checkpoints also compare `vfs_hash`, brain identity and the other compiled content hashes. A
 schema mismatch refuses before network or optimizer state mutates.
@@ -1212,7 +1212,7 @@ Registry Updates + Rewards + Dones + Telemetry
 
 The phase graph is the executed schedule (corrected 2026-10-24, WP1 of
 `docs/remediation/vfs.md`): `DEFAULT_TRANSITION_PHASES` (`vfs/transition_graph.py`) lists
-exactly the fourteen phases `VectorizedHamletEnv.step()` runs, in order, and no others.
+exactly the thirteen phases `VectorizedHamletEnv.step()` runs, in order, and no others.
 
 ```text
 0. ingest_actions
@@ -1228,14 +1228,14 @@ exactly the fourteen phases `VectorizedHamletEnv.step()` runs, in order, and no 
 10. apply_threshold_cascades
 11. apply_transition_rules
 12. clamp_and_validate
-13. evaluate_terminal_conditions
 ```
 
 Execution order materially changes the world, so the graph (phases, edges and
 `last_action_phase`) is hashed into `transition_graph_hash`.
 
 `step()` runs phases 0-8 in one runner call with the tick's actions, then 9, then 10, then
-the scheduled-effects tick, then 11-12, then profile expressions, then 13. Every phase is
+the scheduled-effects tick, then 11-12. Profile expressions and terminal checks follow
+outside the phase graph. Every phase is
 requested exactly once (`tests/test_townlet/unit/vfs/test_phase_graph_truth.py` pins this
 against the recorded runner calls).
 
@@ -1258,7 +1258,7 @@ Transition rules apply at any phase; an unknown phase name is refused with its
 `threshold_cascades`) are illustrative and would be refused; author the canonical names.
 
 **Expressions run after the transition phases.** Profile evaluation happens after
-`clamp_and_validate` and before `evaluate_terminal_conditions`, so expressions read this
+`clamp_and_validate` and before [terminal checks](../config-schemas/terminals.md), so expressions read this
 tick's action writes, effect writes and transition-rule writes. A transition write that
 reads an expression variable sees the previous tick's value (`variables.md`, "Transition
 phases and evaluation order").
@@ -1733,18 +1733,19 @@ meters (this rule reads `bar.health`, writes `bar.mood` with a delta, and runs i
 threshold-cascade phase):
 
 ```yaml
-version: "1.0"
 transition_rules:
-  - id: "low_health_hits_mood"
-    phase: "apply_threshold_cascades"
-    condition: "bar.health < 0.2"
-    writes:
-      - variable_id: "bar.mood"
-        effect: null
-        expression: "-0.010 * ((0.2 - bar.health) / 0.2)"
-        composition: "additive_delta"
-        condition: null
-        clamp: [0.0, 1.0]
+  version: "1.0"
+  transition_rules:
+    - id: "low_health_hits_mood"
+      phase: "apply_threshold_cascades"
+      condition: "bar.health < 0.2"
+      writes:
+        - variable_id: "bar.mood"
+          effect: null
+          expression: "-0.010 * ((0.2 - bar.health) / 0.2)"
+          composition: "additive_delta"
+          condition: null
+          clamp: [0.0, 1.0]
 ```
 
 Transition-rule example, in the shipped `transition_rules` grammar
@@ -1756,18 +1757,19 @@ the rule's reads are derived from its ASTs, and it has no `kind` — S8, 2026-10
 *Illustrative names: `public_reputation`, `was_observed`, `chosen_action`, `STEAL` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `STEAL` is an identifier like any other, not an action literal).*
 
 ```yaml
-version: "1.0"
 transition_rules:
-  - id: "seen_stealing_damages_reputation"
-    phase: "apply_transition_rules"
-    condition: "was_observed and chosen_action == STEAL"
-    writes:
-      - variable_id: "public_reputation"
-        effect: "reputation_delta"
-        expression: "-0.15"
-        composition: "additive_delta"
-        condition: null
-        clamp: [0.0, 1.0]
+  version: "1.0"
+  transition_rules:
+    - id: "seen_stealing_damages_reputation"
+      phase: "apply_transition_rules"
+      condition: "was_observed and chosen_action == STEAL"
+      writes:
+        - variable_id: "public_reputation"
+          effect: "reputation_delta"
+          expression: "-0.15"
+          composition: "additive_delta"
+          condition: null
+          clamp: [0.0, 1.0]
 ```
 
 A rule gated on meters (the condition reads them as `bar.health` and `bar.mood`; one spelling
@@ -1776,18 +1778,19 @@ per reference, VFS round-2 S5):
 *Illustrative names: `public_reputation`, `chosen_action`, `CALL_AMBULANCE` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `CALL_AMBULANCE` is an identifier like any other, not an action literal).*
 
 ```yaml
-version: "1.0"
 transition_rules:
-  - id: "ambulance_abuse_social_penalty"
-    phase: "apply_transition_rules"
-    condition: "chosen_action == CALL_AMBULANCE and bar.health >= 0.7 and bar.mood >= 0.8"
-    writes:
-      - variable_id: "public_reputation"
-        effect: "reputation_delta"
-        expression: "-0.10"
-        composition: "additive_delta"
-        condition: null
-        clamp: [0.0, 1.0]
+  version: "1.0"
+  transition_rules:
+    - id: "ambulance_abuse_social_penalty"
+      phase: "apply_transition_rules"
+      condition: "chosen_action == CALL_AMBULANCE and bar.health >= 0.7 and bar.mood >= 0.8"
+      writes:
+        - variable_id: "public_reputation"
+          effect: "reputation_delta"
+          expression: "-0.10"
+          composition: "additive_delta"
+          condition: null
+          clamp: [0.0, 1.0]
 ```
 
 ### 14.4 Modulation rules are narrower than transition rules
@@ -1892,7 +1895,7 @@ represent abstract software-defined needs. (A Python factory for these declarati
 `vfs/dynamic_needs.py`, had no caller and was deleted in VFS WP6.)
 Option 2 is authored through ordinary exposed profile variables. A `tensor2d` variable such
 as `need_tokens` in `configs/test/token_set_smoke/variables.yaml` compiles to
-`variable_element` tokens. `TokenSetQNetwork` consumes the compiled roster and pools the mixed
+`variable_element` tokens. `TokenSetEncoder` consumes the compiled roster and pools the mixed
 typed set, so no dynamic-need-specific factory or parallel token layout is needed.
 
 
@@ -2050,18 +2053,19 @@ no source affordance); a rule naming one fails at parse. The former compile-gree
 *Illustrative names: `public_reputation`, `was_observed`, `chosen_action`, `HELP` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `HELP` is an identifier like any other, not an action literal).*
 
 ```yaml
-version: "1.0"
 transition_rules:
-  - id: "observed_help_raises_reputation"
-    phase: "apply_transition_rules"
-    condition: "chosen_action == HELP"
-    writes:
-      - variable_id: "public_reputation"
-        effect: "reputation_delta"
-        condition: "was_observed"
-        expression: "0.05"
-        composition: "additive_delta"
-        clamp: [0.0, 1.0]
+  version: "1.0"
+  transition_rules:
+    - id: "observed_help_raises_reputation"
+      phase: "apply_transition_rules"
+      condition: "chosen_action == HELP"
+      writes:
+        - variable_id: "public_reputation"
+          effect: "reputation_delta"
+          condition: "was_observed"
+          expression: "0.05"
+          composition: "additive_delta"
+          clamp: [0.0, 1.0]
 ```
 
 ---
@@ -2300,8 +2304,7 @@ resume) and `LiveInferenceServer` (serving) — route through the shared
 `assert_checkpoint_identity()` (`training/checkpoint_utils.py:224`), which composes the
 format-version check, `assert_checkpoint_vfs_hash()` (`:197`), the dimension/field-UUID/
 `drive_hash`/`brain_hash`/per-level content-hash checks, and the `primary_level` equality
-check. A `vfs_hash` mismatch fails resume unless the caller explicitly requests a new VFS
-branch with `force_new_vfs`; every other identity mismatch fails loudly with no override.
+check. Every identity mismatch, `vfs_hash` included, fails loudly with no override.
 
 ---
 
@@ -2575,18 +2578,19 @@ Prefer explicit rules (`transition_rules.yaml`):
 *Illustrative names: `public_reputation`, `was_observed` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles.*
 
 ```yaml
-version: "1.0"
 transition_rules:
-  - id: "public_help_increases_reputation"
-    phase: "apply_transition_rules"
-    condition: "was_observed"
-    writes:
-      - variable_id: "public_reputation"
-        effect: "reputation_delta"
-        expression: "0.05"
-        composition: "additive_delta"
-        condition: null
-        clamp: [0.0, 1.0]
+  version: "1.0"
+  transition_rules:
+    - id: "public_help_increases_reputation"
+      phase: "apply_transition_rules"
+      condition: "was_observed"
+      writes:
+        - variable_id: "public_reputation"
+          effect: "reputation_delta"
+          expression: "0.05"
+          composition: "additive_delta"
+          condition: null
+          clamp: [0.0, 1.0]
 ```
 
 This keeps social meaning inspectable and teachable.

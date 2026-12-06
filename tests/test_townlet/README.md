@@ -1,32 +1,6 @@
 # Townlet Test Suite
 
-This directory contains the primary automated tests for the `townlet` package. The suite is much larger than the old refactoring-era notes in this file implied, so the counts below are intentionally tied to reproducible commands.
-
-## Current Snapshot
-
-Measured on 2026-05-16 from the repository root:
-
-| Measure | Current value | Evidence command |
-|---|---:|---|
-| Tests collected | 2,895 | `uv run pytest --collect-only -q tests/test_townlet --no-cov` |
-| Tests selected by default | 2,862 | same command; the `slow` filter that deselected 33 of these **no longer exists** (2026-08-16, `hamlet-a0832f9004`) — today every collected test is selected |
-| Test files | 284 | `find tests/test_townlet -type f -name 'test_*.py' \| wc -l` |
-| Coverage artifact | 19% line coverage | `uv run python -m coverage report --rcfile=pyproject.toml` |
-| Coverage denominator | 18,558 statements, 6,916 branches | same coverage report |
-
-The 19% coverage number is measured from the existing local `.coverage` artifact. It is not proof that a fresh full test run currently passes or produces identical coverage. The repo currently has no `--cov-fail-under` threshold configured in `pyproject.toml`.
-
-## Collection Breakdown
-
-| Area | Collected | Selected by default | Notes |
-|---|---:|---:|---|
-| `unit/` | 2,420 | 2,420 | Component and DTO tests |
-| `integration/` | 407 | 374 | the 33 `slow`-deselected tests in this 2026-05-16 count now run by default — the marker is gone |
-| `properties/` | 49 | 49 | Hypothesis/property tests |
-| `performance/` | 11 | 11 | Includes benchmark-marked tests; `benchmark` is not registered in `pyproject.toml` |
-| `test_curriculum/` | 8 | 8 | Curriculum-stage tests outside the main `unit/` tree |
-| `special/` | 0 | 0 | Directory currently contains no collected tests |
-| **Total** | **2,895** | **2,862** | Default selection is controlled by `pyproject.toml` |
+This directory contains the primary automated tests for the `townlet` package.
 
 ## Layout
 

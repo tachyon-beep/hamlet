@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.substrate.aspatial import AspatialSubstrate
 from townlet.substrate.continuous import Continuous2DSubstrate
@@ -23,13 +24,17 @@ def test_metadata_includes_grid2d_topology():
     substrate = Grid2DSubstrate(
         width=8,
         height=8,
-        boundary="clamp",
+        boundaries=("clamp",) * 2,
         distance_metric="manhattan",
         topology="square",
+        enable_diagonals=True,
+        blocked=(),
     )
 
     # Mock the server just enough to test _build_substrate_metadata
     server = LiveInferenceServer(
+        source_run_id="viewer-test-run",
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir="",
         port=8766,
         step_delay=0.2,
@@ -41,11 +46,10 @@ def test_metadata_includes_grid2d_topology():
 
     metadata = server._build_substrate_metadata()
 
-    assert metadata["type"] == "grid2d"
+    assert metadata["kind"] == "grid"
     assert metadata["topology"] == "square"
-    assert metadata["position_dim"] == 2
-    assert metadata["width"] == 8
-    assert metadata["height"] == 8
+    assert metadata["rank"] == 2
+    assert metadata["sizes"] == [8, 8]
 
 
 def test_metadata_includes_grid3d_topology():
@@ -54,12 +58,16 @@ def test_metadata_includes_grid3d_topology():
         width=8,
         height=8,
         depth=3,
-        boundary="clamp",
+        boundaries=("clamp",) * 3,
         distance_metric="manhattan",
         topology="cubic",
+        enable_diagonals=True,
+        blocked=(),
     )
 
     server = LiveInferenceServer(
+        source_run_id="viewer-test-run",
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir="",
         port=8766,
         step_delay=0.2,
@@ -71,22 +79,25 @@ def test_metadata_includes_grid3d_topology():
 
     metadata = server._build_substrate_metadata()
 
-    assert metadata["type"] == "grid3d"
+    assert metadata["kind"] == "grid"
     assert metadata["topology"] == "cubic"
-    assert metadata["position_dim"] == 3
-    assert metadata["depth"] == 3
+    assert metadata["rank"] == 3
+    assert metadata["sizes"] == [8, 8, 3]
 
 
 def test_metadata_includes_gridnd_topology():
     """WebSocket metadata should include topology for GridND."""
     substrate = GridNDSubstrate(
         dimension_sizes=[5, 5, 5, 5, 5, 5, 5],
-        boundary="clamp",
+        boundaries=("clamp",) * 7,
         distance_metric="manhattan",
         topology="hypercube",
+        blocked=(),
     )
 
     server = LiveInferenceServer(
+        source_run_id="viewer-test-run",
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir="",
         port=8766,
         step_delay=0.2,
@@ -98,10 +109,10 @@ def test_metadata_includes_gridnd_topology():
 
     metadata = server._build_substrate_metadata()
 
-    assert metadata["type"] == "gridnd"
+    assert metadata["kind"] == "grid"
     assert metadata["topology"] == "hypercube"
-    assert metadata["position_dim"] == 7
-    assert metadata["dimension_sizes"] == [5, 5, 5, 5, 5, 5, 5]
+    assert metadata["rank"] == 7
+    assert metadata["sizes"] == [5, 5, 5, 5, 5, 5, 5]
 
 
 def test_metadata_omits_topology_for_continuous():
@@ -119,6 +130,8 @@ def test_metadata_omits_topology_for_continuous():
     )
 
     server = LiveInferenceServer(
+        source_run_id="viewer-test-run",
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir="",
         port=8766,
         step_delay=0.2,
@@ -130,9 +143,9 @@ def test_metadata_omits_topology_for_continuous():
 
     metadata = server._build_substrate_metadata()
 
-    assert metadata["type"] == "continuous2d"
+    assert metadata["kind"] == "continuous"
     assert "topology" not in metadata  # Should be omitted, not None
-    assert metadata["position_dim"] == 2
+    assert metadata["rank"] == 2
 
 
 def test_metadata_omits_topology_for_aspatial():
@@ -140,6 +153,8 @@ def test_metadata_omits_topology_for_aspatial():
     substrate = AspatialSubstrate()
 
     server = LiveInferenceServer(
+        source_run_id="viewer-test-run",
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir="",
         port=8766,
         step_delay=0.2,
@@ -151,9 +166,9 @@ def test_metadata_omits_topology_for_aspatial():
 
     metadata = server._build_substrate_metadata()
 
-    assert metadata["type"] == "aspatial"
+    assert metadata["kind"] == "aspatial"
     assert "topology" not in metadata  # Should be omitted, not None
-    assert metadata["position_dim"] == 0
+    assert metadata["rank"] == 0
 
 
 def test_metadata_topology_respects_substrate_attribute():
@@ -162,12 +177,16 @@ def test_metadata_topology_respects_substrate_attribute():
     substrate = Grid2DSubstrate(
         width=8,
         height=8,
-        boundary="clamp",
+        boundaries=("clamp",) * 2,
         distance_metric="manhattan",
-        topology="square",  # Explicitly provided
+        topology="square",
+        enable_diagonals=True,  # Explicitly provided,
+        blocked=(),
     )
 
     server = LiveInferenceServer(
+        source_run_id="viewer-test-run",
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
         checkpoint_dir="",
         port=8766,
         step_delay=0.2,

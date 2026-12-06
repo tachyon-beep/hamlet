@@ -26,32 +26,12 @@ __all__ = [
 
 
 def _apply_config_overrides(config_data: dict[str, Any], overrides: dict[str, Any] | None) -> None:
-    """Merge section overrides into config_data in-place."""
-
-    if not overrides:
-        return
-
-    for section, updates in overrides.items():
-        if section in config_data:
-            current = config_data.get(section) or {}
-            current.update(updates)
-            config_data[section] = current
-            continue
-
-        # Convenience: allow top-level overrides for training.* keys without nesting
-        training = config_data.get("training")
-        if isinstance(training, dict):
-            current = training.get(section) or {}
-            if isinstance(updates, dict):
-                current.update(updates)
-            else:
-                current = updates
-            training[section] = current
-            config_data["training"] = training
-            continue
-
-        # Fallback: add new top-level section
-        config_data[section] = updates
+    """Recursively apply overrides in their native declaration families."""
+    for key, value in (overrides or {}).items():
+        if isinstance(value, dict) and isinstance(config_data.get(key), dict):
+            _apply_config_overrides(config_data[key], value)
+        else:
+            config_data[key] = value
 
 
 @pytest.fixture(scope="session")

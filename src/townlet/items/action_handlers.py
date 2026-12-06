@@ -322,6 +322,7 @@ class ItemActionHandler:
         slot_idx: int,
         agent_position: torch.Tensor,  # [position_dim]
         current_tick: int,
+        meters: torch.Tensor,
     ) -> bool:
         """Handle DROP_SLOT_N action (drop item from inventory).
 
@@ -353,4 +354,12 @@ class ItemActionHandler:
                 position=agent_position,
             )
 
+        self._execute_interaction(
+            item_type=item.item_type,
+            agent_idx=agent_idx,
+            interaction="on_drop",
+            meters=meters,
+            item_vfs_index=item.vfs_index,
+            current_tick=current_tick,
+        )
         return True

@@ -1,12 +1,28 @@
 """Adaptive intrinsic exploration with variance-based annealing."""
 
-from typing import Any
+from __future__ import annotations
+
+import math
+from copy import deepcopy
+from dataclasses import dataclass
+from typing import Any, Literal
 
 import torch
 
 from townlet.exploration.base import ExplorationStrategy
-from townlet.exploration.rnd import RNDExploration
+from townlet.exploration.rnd import PredictorServiceCounters, PredictorServiceReceipt, RNDExploration
+from townlet.exploration.world_curiosity_state import ServiceClock, WorldRNGState
 from townlet.training.state import BatchedAgentState
+
+
+@dataclass
+class _PreparedAdaptive:
+    owner: object
+    attributes: dict[str, Any]
+    consumed: bool
+
+
+ADAPTIVE_STATE_SCHEMA = "adaptive-intrinsic-state-v5"
 
 
 class AdaptiveIntrinsicExploration(ExplorationStrategy):
@@ -35,6 +51,10 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         epsilon_min: float = 0.01,
         epsilon_decay: float = 0.995,
         device: torch.device = torch.device("cpu"),
+        *,
+        rng: WorldRNGState | None,
+        service_clock_unit: Literal["vector_tick", "world_eligible_admission"],
+        cardinality: int,
     ):
         """Initialize adaptive intrinsic exploration.
 
@@ -55,6 +75,17 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
             epsilon_decay: Epsilon decay rate
             device: Device for tensors
         """
+        self._validate_config(
+            {
+                "initial_intrinsic_weight": initial_intrinsic_weight,
+                "min_intrinsic_weight": min_intrinsic_weight,
+                "variance_threshold": variance_threshold,
+                "min_survival_fraction": min_survival_fraction,
+                "max_episode_length": max_episode_length,
+                "survival_window": survival_window,
+                "decay_rate": decay_rate,
+            }
+        )
         # RND instance (composition)
         self.rnd = RNDExploration(
             obs_dim=obs_dim,
@@ -65,6 +96,9 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
             epsilon_min=epsilon_min,
             epsilon_decay=epsilon_decay,
             device=device,
+            rng=rng,
+            service_clock_unit=service_clock_unit,
+            cardinality=cardinality,
         )
 
         # Annealing parameters
@@ -82,11 +116,56 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         # Survival tracking
         self.survival_history: list[float] = []
 
+    @staticmethod
+    def _validate_config(config: dict[str, Any]) -> None:
+        for name, value in config.items():
+            if name in {"max_episode_length", "survival_window"}:
+                if type(value) is not int or value <= 0:
+                    raise ValueError(f"Adaptive {name} must be a positive exact integer")
+                if name == "survival_window" and value < 2:
+                    raise ValueError("Adaptive survival_window must be at least 2: a variance needs two survivals")
+            elif isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+                raise ValueError(f"Adaptive {name} must be a finite nonnegative scalar")
+        if config["min_intrinsic_weight"] > config["initial_intrinsic_weight"]:
+            raise ValueError("Adaptive minimum weight exceeds initial weight")
+        if config["min_survival_fraction"] > 1 or config["decay_rate"] > 1:
+            raise ValueError("Adaptive survival fraction and decay rate must be in [0,1]")
+        try:
+            int(config["min_survival_fraction"] * config["max_episode_length"])
+        except (OverflowError, ValueError) as error:
+            raise ValueError("Adaptive derived survival threshold is not representable") from error
+
+    def _config(self) -> dict[str, Any]:
+        return {
+            "initial_intrinsic_weight": self.initial_intrinsic_weight,
+            "min_intrinsic_weight": self.min_intrinsic_weight,
+            "variance_threshold": self.variance_threshold,
+            "min_survival_fraction": self.min_survival_fraction,
+            "max_episode_length": self.max_episode_length,
+            "survival_window": self.survival_window,
+            "decay_rate": self.decay_rate,
+        }
+
+    @property
+    def service_clock_unit(self) -> Literal["vector_tick", "world_eligible_admission"]:
+        return self.rnd.service_clock_unit
+
+    def predictor_service_counters(self) -> PredictorServiceCounters:
+        return self.rnd.predictor_service_counters()
+
+    def admit_and_service_at(self, observations: torch.Tensor, *, clock: ServiceClock) -> PredictorServiceReceipt:
+        return self.rnd.admit_and_service_at(observations, clock=clock)
+
+    def admit_and_service(self, observations: torch.Tensor, *, vector_tick: int) -> PredictorServiceReceipt:
+        return self.rnd.admit_and_service(observations, vector_tick=vector_tick)
+
     def select_actions(
         self,
         q_values: torch.Tensor,
         agent_states: BatchedAgentState,
         action_masks: torch.Tensor | None = None,
+        *,
+        draws: torch.Tensor,
     ) -> torch.Tensor:
         """Select actions using epsilon-greedy with action masking (delegates to RND).
 
@@ -98,7 +177,7 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         Returns:
             actions: [batch] selected actions
         """
-        return self.rnd.select_actions(q_values, agent_states, action_masks)
+        return self.rnd.select_actions(q_values, agent_states, action_masks, draws=draws)
 
     def compute_intrinsic_rewards(
         self,
@@ -137,50 +216,32 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         Args:
             survival_time: Number of steps agent survived this episode
         """
-        self.survival_history.append(survival_time)
-
-        # Keep only recent window
-        if len(self.survival_history) > self.survival_window:
-            self.survival_history = self.survival_history[-self.survival_window :]
-
-        # Check for annealing
-        if self.should_anneal():
-            self.anneal_weight()
-
-    def should_anneal(self) -> bool:
-        """Check if variance is below threshold AND performance is good.
-
-        Returns:
-            True if agent performance is consistent enough to reduce exploration
-
-        Note:
-            Uses incremental window checking (min 10 episodes) to avoid abrupt
-            behavior changes when hitting full window size. This provides smoother
-            annealing onset and earlier feedback on performance consistency.
-        """
-        # Need minimum data for reliable variance calculation
-        if len(self.survival_history) < 10:
-            return False
-
-        # Use whatever recent data we have (up to window size)
-        # This allows incremental checking instead of waiting for full window
-        window_size = min(self.survival_window, len(self.survival_history))
-        recent_survivals = torch.tensor(
-            self.survival_history[-window_size:],
-            dtype=torch.float32,
+        self._history_decision(self.survival_history)
+        prospective = [*self.survival_history, survival_time][-self.survival_window :]
+        anneal = self._history_decision(prospective)
+        weight = (
+            max(self.current_intrinsic_weight * self.decay_rate, self.min_intrinsic_weight) if anneal else self.current_intrinsic_weight
         )
-        variance = torch.var(recent_survivals).item()
-        mean_survival = torch.mean(recent_survivals).item()
+        self.survival_history, self.current_intrinsic_weight = prospective, weight
 
-        # DEFENSIVE: Only anneal if BOTH low variance AND good performance
-        # Low variance + low survival = "consistently failing" (NOT ready to anneal)
-        # Low variance + high survival = "consistently succeeding" (ready to anneal)
-        return variance < self.variance_threshold and mean_survival > self.min_survival_for_annealing
-
-    def anneal_weight(self) -> None:
-        """Reduce intrinsic weight via exponential decay."""
-        new_weight = self.current_intrinsic_weight * self.decay_rate
-        self.current_intrinsic_weight = max(new_weight, self.min_intrinsic_weight)
+    def _history_decision(self, history: list[float]) -> bool:
+        if type(history) is not list or len(history) > self.survival_window:
+            raise ValueError("Adaptive history must be an owned list within the selected window")
+        for value in history:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+                raise ValueError("Adaptive survival history requires finite nonnegative scalars")
+        try:
+            values = torch.tensor(history, dtype=torch.float32)
+        except (RuntimeError, OverflowError) as error:
+            raise ValueError("Adaptive history cannot be represented for variance computation") from error
+        if not torch.isfinite(values).all().item():
+            raise ValueError("Adaptive history is not finite in float32")
+        if len(history) < self.survival_window:
+            return False
+        variance, mean = torch.var(values).item(), torch.mean(values).item()
+        if not math.isfinite(variance) or not math.isfinite(mean):
+            raise ValueError("Adaptive history variance/mean is nonfinite")
+        return variance < self.variance_threshold and mean > self.min_survival_for_annealing
 
     def get_intrinsic_weight(self) -> float:
         """Get current intrinsic weight (for logging/visualization)."""
@@ -191,36 +252,89 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         self.rnd.decay_epsilon()
 
     def checkpoint_state(self) -> dict[str, Any]:
-        """Return serializable state for checkpoint saving.
+        """Current native snapshot with independent nested tensors and history."""
+        return deepcopy(
+            {
+                "schema": ADAPTIVE_STATE_SCHEMA,
+                "rnd_state": self.rnd.checkpoint_state(),
+                **self._config(),
+                "current_intrinsic_weight": self.current_intrinsic_weight,
+                "min_survival_for_annealing": self.min_survival_for_annealing,
+                "survival_history": self.survival_history,
+            }
+        )
 
-        Returns:
-            Dict with RND state, intrinsic weight, and survival history
-        """
-        return {
-            "rnd_state": self.rnd.checkpoint_state(),
-            "current_intrinsic_weight": self.current_intrinsic_weight,
-            "min_intrinsic_weight": self.min_intrinsic_weight,
-            "variance_threshold": self.variance_threshold,
-            "min_survival_fraction": self.min_survival_fraction,
-            "max_episode_length": self.max_episode_length,
-            "survival_window": self.survival_window,
-            "decay_rate": self.decay_rate,
-            "survival_history": self.survival_history,
-        }
+    def validate_state(self, state: dict[str, Any]) -> None:
+        self.prepare_state(state)
+
+    def with_restore_configuration(self, state: dict[str, Any]) -> AdaptiveIntrinsicExploration:
+        """Configure independently owned nested Adam without installing learning."""
+        try:
+            owned = deepcopy(state)
+            if type(owned) is not dict or owned.keys() != self.checkpoint_state().keys() or owned["schema"] != ADAPTIVE_STATE_SCHEMA:
+                raise ValueError("Adaptive restore configuration requires complete current native state")
+            candidate = deepcopy(self)
+            candidate.rnd = self.rnd.with_restore_configuration(owned["rnd_state"])
+            candidate.validate_state(owned)
+            return candidate
+        except (KeyError, TypeError, RuntimeError, AttributeError, OverflowError) as error:
+            raise ValueError("Adaptive restore configuration is malformed") from error
+
+    def prepare_state(self, state: dict[str, Any]) -> _PreparedAdaptive:
+        """Validate all outer semantics before preparing nested learned state."""
+        try:
+            state = deepcopy(state)
+            if not isinstance(state, dict) or state.keys() != self.checkpoint_state().keys() or state["schema"] != ADAPTIVE_STATE_SCHEMA:
+                raise ValueError("Adaptive requires complete current native state")
+            config = {name: state[name] for name in self._config()}
+            self._validate_config(config)
+            if config != self._config():
+                raise ValueError("Adaptive checkpoint configuration differs from destination")
+            threshold = state["min_survival_for_annealing"]
+            if type(threshold) is not int or threshold != int(config["min_survival_fraction"] * config["max_episode_length"]):
+                raise ValueError("Adaptive derived survival threshold is inconsistent")
+            weight = state["current_intrinsic_weight"]
+            if (
+                isinstance(weight, bool)
+                or not isinstance(weight, (int, float))
+                or not math.isfinite(weight)
+                or not self.min_intrinsic_weight <= weight <= self.initial_intrinsic_weight
+            ):
+                raise ValueError("Adaptive current weight is outside configured bounds")
+            self._history_decision(state["survival_history"])
+            candidate = deepcopy(self)
+            candidate.rnd.load_state(state["rnd_state"])
+            candidate.current_intrinsic_weight = weight
+            candidate.survival_history = state["survival_history"]
+            return _PreparedAdaptive(self, candidate.__dict__, False)
+        except (KeyError, TypeError, RuntimeError, AttributeError, OverflowError) as error:
+            raise ValueError("Adaptive checkpoint is malformed") from error
+
+    def prepare_learning_reset(self, *, fresh: AdaptiveIntrinsicExploration) -> _PreparedAdaptive:
+        """Reset owned adaptive learning while retaining the inner service lifetime."""
+        if type(fresh) is not AdaptiveIntrinsicExploration or fresh is self:
+            raise ValueError("Adaptive reset requires a distinct actual adaptive factory candidate")
+        self.validate_state(self.checkpoint_state())
+        fresh.validate_state(fresh.checkpoint_state())
+        if self._config() != fresh._config() or self.device != fresh.device:
+            raise ValueError("Adaptive reset candidate differs from retained authored configuration")
+        if fresh.survival_history or fresh.current_intrinsic_weight != fresh.initial_intrinsic_weight:
+            raise ValueError("Adaptive reset candidate must have fresh history and initial weight")
+        prepared_rnd = self.rnd.prepare_learning_reset(fresh=fresh.rnd)
+        candidate = deepcopy(self)
+        # The nested handle is bound to the old inner owner. Its already-owned
+        # attributes become the off-side inner candidate without touching live state.
+        candidate.rnd.__dict__ = prepared_rnd.attributes
+        prepared_rnd.consumed = True
+        candidate.survival_history = []
+        candidate.current_intrinsic_weight = self.initial_intrinsic_weight
+        return _PreparedAdaptive(self, candidate.__dict__, False)
+
+    def install_state(self, prepared: _PreparedAdaptive) -> None:
+        if type(prepared) is not _PreparedAdaptive or prepared.owner is not self or prepared.consumed:
+            raise ValueError("Adaptive prepared state belongs to another destination or was consumed")
+        prepared.consumed = True
+        self.__dict__ = prepared.attributes
 
     def load_state(self, state: dict[str, Any]) -> None:
-        """Restore from checkpoint.
-
-        Args:
-            state: Dict from checkpoint_state()
-        """
-        self.rnd.load_state(state["rnd_state"])
-        self.current_intrinsic_weight = state["current_intrinsic_weight"]
-        self.min_intrinsic_weight = state["min_intrinsic_weight"]
-        self.variance_threshold = state["variance_threshold"]
-        self.survival_window = state["survival_window"]
-        self.decay_rate = state["decay_rate"]
-        self.min_survival_fraction = state["min_survival_fraction"]
-        self.max_episode_length = state["max_episode_length"]
-        self.min_survival_for_annealing = int(self.min_survival_fraction * self.max_episode_length)
-        self.survival_history = state["survival_history"]
+        self.install_state(self.prepare_state(state))

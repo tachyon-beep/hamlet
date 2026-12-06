@@ -17,6 +17,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.determinism import seed_all
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -77,7 +78,9 @@ def _pack(
     payload["variables"]["declarations"] += declarations
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": rules}, sort_keys=False))
+        (pack / "transition_rules.yaml").write_text(
+            yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
+        )
     if advance_writes is not None:
         actions_path = pack / "actions.yaml"
         actions = yaml.safe_load(actions_path.read_text())
@@ -106,8 +109,8 @@ def _reg(env, var_id: str) -> torch.Tensor:
 
 
 def _manhattan(env, name: str) -> torch.Tensor:
-    target = env.affordances[name].to(dtype=torch.float32)
-    return (env.positions.to(dtype=torch.float32) - target.unsqueeze(0)).abs().sum(dim=-1)
+    target = env.affordance_layout[name].to(dtype=torch.float32)
+    return (env.positions.to(dtype=torch.float32) - target).abs().sum(dim=-1)
 
 
 def _variable_rows(env, observation: torch.Tensor) -> tuple[torch.Tensor, int, list[str]]:
@@ -135,15 +138,21 @@ def spatial_universe(tmp_path_factory: pytest.TempPathFactory):
     return _compile(_pack(tmp_path_factory.mktemp("spatial"), declarations))
 
 
+def _episode(universe):
+    worlds = tuple(f"spatial-expression-{i}" for i in range(N))
+    env = create_world_environment(universe, level=LEVEL, worlds=worlds, device="cpu")
+    observation, step = start_manual_episode(env)
+    return env, observation, step
+
+
 def test_the_first_observation_after_reset_carries_the_distance_to_food(spatial_universe) -> None:
     seed_all(3)
-    env = spatial_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    observation = env.reset()
+    env, observation, advance = _episode(spatial_universe)
     expected = _manhattan(env, "SLEEP")
     assert torch.equal(_reg(env, "food_dist"), expected)
     assert torch.equal(_reg(env, "near_food"), expected <= 2.0)
     assert torch.equal(_reg(env, "nearest_care"), torch.minimum(expected, _manhattan(env, "DOCTOR")))
-    diff = env.positions.to(dtype=torch.float32) - env.affordances["SLEEP"].to(dtype=torch.float32).unsqueeze(0)
+    diff = env.positions.to(dtype=torch.float32) - env.affordance_layout["SLEEP"].to(dtype=torch.float32)
     assert torch.allclose(_reg(env, "euclid"), diff.pow(2).sum(dim=-1).sqrt())
     rows, value_lane, slots = _variable_rows(env, observation)
     slot = slots.index("food_dist")
@@ -153,13 +162,15 @@ def test_the_first_observation_after_reset_carries_the_distance_to_food(spatial_
 
 def test_moving_the_agent_changes_the_observed_distance(spatial_universe) -> None:
     seed_all(3)
-    env = spatial_universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    env.reset()
-    movement = [index for index, action in enumerate(env.action_space.actions) if action.name not in {"WAIT", "ADVANCE", "INTERACT"}]
+    env, observation, advance = _episode(spatial_universe)
+    movement = [action.id for action in env.action_space.actions if action.type == "movement"]
     moved = False
     for step in range(6):
         before = env.positions.clone()
-        observation, _, _, _ = env.step(torch.full((N,), movement[step % len(movement)], dtype=torch.long))
+        options = movement[step % len(movement) :] + movement[: step % len(movement)]
+        masks = env.get_action_masks()[:, options]
+        actions = torch.tensor(options)[masks.long().argmax(dim=1)]
+        observation = advance(actions).observations
         expected = _manhattan(env, "SLEEP")
         assert torch.equal(_reg(env, "food_dist"), expected), step
         rows, value_lane, slots = _variable_rows(env, observation)
@@ -194,12 +205,11 @@ def test_vector_functions_read_declared_vectors_in_expressions_rules_and_writes(
         }
     ]
     universe = _compile(_pack(tmp_path, declarations, advance_writes=advance))
-    env = universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, observation, advance = _episode(universe)
     assert torch.equal(_reg(env, "apart"), torch.full((N,), 5.0))  # euclidean by default
     assert torch.equal(_reg(env, "close"), torch.ones(N, dtype=torch.bool))
     assert torch.equal(_reg(env, "second"), torch.full((N,), 2.0))
-    env.step(torch.full((N,), _action(env, "ADVANCE"), dtype=torch.long))
+    advance(torch.full((N,), _action(env, "ADVANCE"), dtype=torch.long))
     assert torch.equal(_reg(env, "far_agent"), torch.full((N,), 7.0))
 
 
@@ -241,8 +251,7 @@ def test_an_agent_expression_over_world_state_only_refuses_and_names_scope_globa
 def test_a_stacked_function_joins_a_literal_with_a_per_agent_argument(tmp_path: Path) -> None:
     """`mean(bar.energy, 0.5)` is each agent's mean; the runtime broadcasts, so the proof joins."""
     universe = _compile(_pack(tmp_path, [_decl("half", expression="mean(bar.energy, 0.5)")]))
-    env = universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, observation, advance = _episode(universe)
     assert torch.allclose(_reg(env, "half"), (env.meters[:, env.meter_name_to_index["energy"]] + 0.5) / 2.0)
 
 
@@ -264,8 +273,7 @@ def test_a_rule_reads_a_position_expression_variable_by_its_stored_value(tmp_pat
         )
     )
     seed_all(3)
-    env = universe.create_environment(num_agents=N, level_name=LEVEL, device="cpu")
-    env.reset()
+    env, observation, advance = _episode(universe)
     shown = _reg(env, "food_dist").clone()
-    env.step(torch.full((N,), _action(env, "WAIT"), dtype=torch.long))
+    advance(torch.full((N,), _action(env, "WAIT"), dtype=torch.long))
     assert torch.equal(_reg(env, "seen"), shown)

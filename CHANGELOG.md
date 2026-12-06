@@ -8,6 +8,13 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 First public pre-release, version 0.1.0.
 
-Development before this point is recorded in git history, including the numbered product
-decision records (PDRs) that other documents cite. An earlier, incomplete changelog covering
-November 2025 was removed because it no longer described the code; it is in git history too.
+- A universe compiler that turns a YAML config pack (variables, meters, affordances, effects,
+  items, actions, arena, drive, terminals, brain and learner) into one frozen, hash-carrying
+  `CompiledUniverse`.
+- A vectorized PyTorch runtime: N independent worlds per batch, token observations, grid,
+  N-dimensional, continuous and aspatial substrates, and partial observability.
+- Declarative rewards (drive as code) with extrinsic, intrinsic and shaping terms.
+- DQN-family learners with feedforward, token-set and recurrent brains, checkpointing with
+  exact resume, and a live Vue viewer.
+
+Development before this release is recorded in git history.

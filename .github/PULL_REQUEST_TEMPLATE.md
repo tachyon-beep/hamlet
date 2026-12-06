@@ -1,28 +1,25 @@
 ## Summary
 
-What this changes and why, in a sentence or two. Link the issue it closes, if any.
+What this changes, in a sentence or two. Link the issue it closes, if any.
 
-## Changes
+## Why
 
--
+The problem it solves or what it lets a config pack express.
 
-## Config and compatibility
+## How tested
 
-- [ ] No config pack or schema changes
-- [ ] Changes a declaration schema: shipped packs and `docs/config-schemas/` are updated in this PR
+The commands you ran and anything you checked by hand.
 
-Townlet has no backwards-compatibility contract before 1.0. Old configs should fail loudly, so
-describe what now fails rather than adding a migration path.
+## Checklist
 
-## Checks
-
-- [ ] `uv run ruff check .` and `uv run black --check src tests`
-- [ ] `uv run mypy src/townlet --show-error-codes`
-- [ ] `uv run python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.txt --ratchet .defaults-ratchet`
-- [ ] `uv run python scripts/validate_compiler_cli.py`
-- [ ] `uv run pytest -n auto`
-- [ ] Frontend changes: `npm test` and `npm run build` in `frontend/`
-
-## Notes for reviewers
-
-Anything you want looked at closely, known limitations, or screenshots for viewer changes.
+- [ ] Local gate passes (the CI Lint, Tests and Config Validation jobs):
+  ```bash
+  uv run ruff check .
+  uv run black --check src tests
+  uv run mypy src/townlet --show-error-codes
+  uv run python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.txt --ratchet .defaults-ratchet
+  uv run python scripts/validate_compiler_cli.py
+  uv run pytest -n auto --dist worksteal
+  ```
+- [ ] Configs still validate (shipped packs updated if a declaration schema changed)
+- [ ] Docs updated if behaviour changed (including `docs/config-schemas/` for schema changes)

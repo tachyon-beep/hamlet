@@ -11,6 +11,7 @@ import json
 import math
 import os
 import queue
+import random
 import shutil
 import sqlite3
 import subprocess
@@ -24,23 +25,27 @@ import lz4.frame
 import msgpack
 import pytest
 import torch
+from tensorboard.compat.proto.types_pb2 import DT_DOUBLE, DT_INT64
 
 from scripts.l2_baseline import cmd_curves
 from scripts.l2_token_regression import write_training_curves
 from tests.test_townlet.regressions.fixtures.episode_lanes import LEVEL_NAME
-from tests.test_townlet.regressions.test_episode_lane_sinks import events_for, run_lane_runner
+from tests.test_townlet.regressions.test_episode_lane_sinks import chart_value, events_for, run_lane_runner
 from townlet.demo.database import DemoDatabase
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.runner import DemoRunner
-from townlet.recording.data_structures import EpisodeEndMarker, RecordedStep
-from townlet.recording.recorder import RecordingWriter
+from townlet.recording.data_structures import RECORDING_FORMAT_VERSION, EpisodeEndMarker, EpisodeMetadata, RecordedStep
+from townlet.recording.recorder import RecordingWriter, _Boundary, _Capture
 from townlet.recording.replay import ReplayManager
+from townlet.training.checkpoint_utils import persist_checkpoint_digest
+from townlet.training.load_modes import checkpoint_path, run_directory, select_latest_checkpoint
 
 REWARD_FIELDS = {
     "reward": "total_reward",
     "extrinsic_reward": "extrinsic_reward",
     "intrinsic_reward": "intrinsic_reward",
     "shaping_reward": "shaping_reward",
+    "composition_reward": "composition_reward",
 }
 CURVE_HEADER = (
     "episode,survival_steps_agent0,batch_episode_steps,live_agent_transitions,"
@@ -81,6 +86,14 @@ def persisted_run(tmp_path_factory: pytest.TempPathFactory):
     run_dir = root / "run"
     accepted: list[RecordedStep | EpisodeEndMarker] = []
     dequeued: list[RecordedStep | EpisodeEndMarker] = []
+    published_sizes: dict[int, tuple[int, int]] = {}
+    insert = DemoDatabase.insert_scoped_recording
+
+    def observe_insert(database: DemoDatabase, **fields: Any) -> int:
+        index_id = insert(database, **fields)
+        published_sizes[index_id] = fields["compressed_size"], fields["file_size"]
+        return index_id
+
     original_put, original_get = queue.Queue._put, queue.Queue._get
     source_root = Path(__file__).resolve().parents[3]
     source_paths = {
@@ -97,20 +110,38 @@ def persisted_run(tmp_path_factory: pytest.TempPathFactory):
         },
     }
 
+    def recording_entry(item: Any) -> RecordedStep | EpisodeEndMarker | None:
+        if isinstance(item, _Capture):
+            return item.frame
+        if isinstance(item, _Boundary):
+            return item.marker
+        if isinstance(item, (RecordedStep, EpisodeEndMarker)):
+            return item
+        return None
+
+    def describe_entry(item: Any) -> dict[str, Any]:
+        observed = recording_entry(item)
+        if observed is not None:
+            return {"kind": type(item).__name__, "data": asdict(observed)}
+        return {"kind": type(item).__name__, "repr": repr(item)}
+
     def put(real_queue: queue.Queue, item: Any) -> None:
         original_put(real_queue, item)
-        if isinstance(item, (RecordedStep, EpisodeEndMarker)):
-            accepted.append(item)
+        observed = recording_entry(item)
+        if observed is not None:
+            accepted.append(observed)
 
     def get(real_queue: queue.Queue) -> Any:
         item = original_get(real_queue)
-        if isinstance(item, (RecordedStep, EpisodeEndMarker)):
-            dequeued.append(item)
+        observed = recording_entry(item)
+        if observed is not None:
+            dequeued.append(observed)
         return item
 
     try:
         with pytest.MonkeyPatch.context() as monkeypatch:
             monkeypatch.chdir(root)
+            monkeypatch.setattr(DemoDatabase, "insert_scoped_recording", observe_insert)
             monkeypatch.setattr(queue.Queue, "_put", put)
             monkeypatch.setattr(queue.Queue, "_get", get)
             runner, ticks, _ = run_lane_runner(run_dir, episodes=2, budget=None, cap=None, end_ticks=(2, 5), real_dac=True, recording=True)
@@ -121,15 +152,22 @@ def persisted_run(tmp_path_factory: pytest.TempPathFactory):
         with closing(sqlite3.connect(runner.db_path)) as connection:
             connection.row_factory = sqlite3.Row
             episodes = [dict(row) for row in connection.execute("SELECT * FROM episodes ORDER BY episode_id")]
-            recordings = [dict(row) for row in connection.execute("SELECT * FROM episode_recordings ORDER BY episode_id")]
+        run_id = runner.training_run.run_id
+        with DemoDatabase(runner.db_path) as reopened:
+            recordings = reopened.list_scoped_recordings(run_id=run_id, lane=0)
+            assert reopened.list_scoped_recordings(run_id=run_id, lane=1) == []
         payloads = []
         files = []
         for recording in recordings:
-            path = runner.checkpoint_dir / recording["file_path"]
+            path = runner.recordings_root / recording["file_path"]
+            assert path.resolve().is_relative_to(run_directory(runner.checkpoint_dir, run_id).resolve())
             files.append({"path": str(path), "exists": path.is_file()})
             if path.is_file():
                 compressed = path.read_bytes()
                 serialized = lz4.frame.decompress(compressed)
+                assert recording["recording_reason"] == "periodic"
+                assert (recording["compressed_size_bytes"], recording["file_size_bytes"]) == (len(compressed), len(serialized))
+                assert published_sizes[recording["index_id"]] == (len(compressed), len(serialized))
                 payloads.append(msgpack.unpackb(serialized, raw=False))
                 files[-1].update(
                     sha256=hashlib.sha256(compressed).hexdigest(), compressed_size=len(compressed), serialized_size=len(serialized)
@@ -137,7 +175,7 @@ def persisted_run(tmp_path_factory: pytest.TempPathFactory):
         outcome.update(
             accepted=[{"kind": type(item).__name__, "data": asdict(item)} for item in accepted],
             dequeued=[{"kind": type(item).__name__, "data": asdict(item)} for item in dequeued],
-            outstanding=[{"kind": type(item).__name__, "data": asdict(item)} for item in outstanding],
+            outstanding=[describe_entry(item) for item in outstanding],
             buffered=[asdict(item) for item in recorder.writer.episode_buffer],
             writer_alive=recorder.writer_thread.is_alive(),
             files=files,
@@ -173,11 +211,23 @@ def persisted_run(tmp_path_factory: pytest.TempPathFactory):
             shutil.copytree(root, Path(evidence_dir) / root.name)
 
 
+def _episode_rewards_from_frames(steps: list[dict]) -> dict[str, float]:
+    totals = {
+        metadata_key: math.fsum(row[frame_key] for row in steps)
+        for frame_key, metadata_key in REWARD_FIELDS.items()
+        if metadata_key != "composition_reward"
+    }
+    totals["composition_reward"] = math.fsum(
+        (totals["total_reward"], -totals["extrinsic_reward"], -totals["intrinsic_reward"], -totals["shaping_reward"])
+    )
+    return totals
+
+
 def _assert_payload_ledger(data: dict, ticks: list[dict], action_ids: dict[str, int]) -> None:
     """Independent semantic proof; structural validation cannot infer true eligibility."""
     metadata = data["metadata"]
     observed = [item for item in ticks if item["episode"] == metadata["episode_id"] and bool(item["active"][0])]
-    assert data["version"] == 2
+    assert data["version"] == RECORDING_FORMAT_VERSION
     assert metadata["completion_reason"] == "authored_terminal"
     assert len(data["steps"]) == metadata["survival_steps"] == len(observed) == 2
     usage = Counter(int(item["actions"][0]) for item in observed)
@@ -188,12 +238,13 @@ def _assert_payload_ledger(data: dict, ticks: list[dict], action_ids: dict[str, 
         assert frame["done"] == bool(tick["dones"][0])
         assert frame["meters"] == pytest.approx(tick["meters"][0].tolist())
         assert frame["reward"] == pytest.approx(float(tick["rewards"][0]), rel=1e-5, abs=1e-6)
-        for name in ("extrinsic", "intrinsic", "shaping"):
+        for name in ("extrinsic", "intrinsic", "shaping", "composition"):
             assert frame[f"{name}_reward"] == pytest.approx(float(tick["components"][name][0]), rel=1e-5, abs=1e-6)
-    for frame_key, metadata_key in REWARD_FIELDS.items():
-        assert metadata[metadata_key] == pytest.approx(math.fsum(frame[frame_key] for frame in data["steps"]), rel=1e-5, abs=1e-6)
+    for metadata_key, expected in _episode_rewards_from_frames(data["steps"]).items():
+        assert metadata[metadata_key] == expected
     assert data["steps"][0]["reward"] > 0.0
     assert data["steps"][0]["shaping_reward"] > 0.0
+    assert data["steps"][0]["composition_reward"] < 0.0
     assert data["steps"][1]["reward"] == 0.0
 
 
@@ -213,19 +264,32 @@ def test_ordinary_two_episode_files_index_sql_and_tb_match_actual_eligible_ledge
         assert payload["metadata"] == queued["metadata"]
         assert payload["steps"] == queued["steps"]
         _assert_payload_ledger(payload, run.ticks, run.runner.env.action_ids)
+        # The runner records its own level's arena (the two-size probe covers a non-8x8 level).
+        assert payload["metadata"]["substrate"]["sizes"] == [axis.size for axis in run.runner.level.arena.arena.axes] == [8, 8]
         observed = [item for item in run.ticks if item["episode"] == episode]
+        layout = observed[0]["layout"]
+        assert not torch.equal(layout[0], layout[1])
+        expected_layout = {name: layout[0, slot].tolist() for name, slot in run.runner.env.affordance_slots.items()}
+        assert payload["affordances"] == payload["metadata"]["affordance_layout"] == expected_layout
         assert torch.stack([item["active"] for item in observed]).sum(dim=0).tolist() == [2, 5]
-        assert row["survival_time"] == recording["survival_steps"] == 2
+        assert row["survival_time"] == recording["frame_count"] == 2
         assert row["batch_episode_steps"] == 5
         assert row["live_agent_transitions"] == 7
         assert row["completion_reason"] == recording["completion_reason"] == "authored_terminal"
-        path = run.runner.checkpoint_dir / recording["file_path"]
-        assert recording["compressed_size_bytes"] == len(path.read_bytes())
-        assert recording["file_size_bytes"] == len(lz4.frame.decompress(path.read_bytes()))
-        for metadata_key in (*REWARD_FIELDS.values(), "timestamp", "curriculum_stage", "epsilon", "intrinsic_weight"):
+        assert (recording["run_id"], recording["lane"], recording["episode_id"], recording["generation"]) == (
+            run.runner.training_run.run_id,
+            0,
+            episode,
+            0,
+        )
+        assert json.loads(recording["metadata_json"]) == payload["metadata"]
+        assert recording["final_done"] == int(payload["steps"][-1]["done"])
+        assert recording["codec"] == "lz4"
+        assert recording["file_sha256"] == hashlib.sha256((run.runner.recordings_root / recording["file_path"]).read_bytes()).hexdigest()
+        for metadata_key in REWARD_FIELDS.values():
             assert recording[metadata_key] == pytest.approx(payload["metadata"][metadata_key], rel=1e-5, abs=1e-6)
         for agent in range(2):
-            assert accumulator.Scalars(f"agent_{agent}/Episode/Survival_Time")[episode].value == (2, 5)[agent]
+            assert chart_value(accumulator, f"agent_{agent}/Episode/Survival_Time", episode=episode, dtype=DT_INT64) == (2, 5)[agent]
             for frame_key, metadata_key in REWARD_FIELDS.items():
                 values = [
                     float(item["rewards"][agent] if frame_key == "reward" else item["components"][frame_key.removesuffix("_reward")][agent])
@@ -234,7 +298,9 @@ def test_ordinary_two_episode_files_index_sql_and_tb_match_actual_eligible_ledge
                 ]
                 total = math.fsum(values)
                 tag = "Total" if frame_key == "reward" else frame_key.removesuffix("_reward").title()
-                assert accumulator.Scalars(f"agent_{agent}/Episode/{tag}_Reward")[episode].value == pytest.approx(total, rel=1e-5, abs=1e-6)
+                assert chart_value(accumulator, f"agent_{agent}/Episode/{tag}_Reward", episode=episode, dtype=DT_DOUBLE) == pytest.approx(
+                    total, rel=1e-5, abs=1e-6
+                )
                 if agent == 0:
                     assert row[metadata_key] == pytest.approx(total, rel=1e-5, abs=1e-6)
 
@@ -245,7 +311,8 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
 ) -> None:
     run = persisted_run
     with DemoDatabase(run.runner.db_path) as database:
-        replay = ReplayManager(database, run.runner.checkpoint_dir)
+        run_id = run.runner.training_run.run_id
+        replay = ReplayManager(database, run.runner.recordings_root, run_id=run_id, lane=0)
         for episode, payload in enumerate(run.payloads):
             assert replay.load_episode(episode)
             assert replay.steps == payload["steps"]
@@ -266,6 +333,8 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
             self.messages.append(copy.deepcopy(message))
 
     server = LiveInferenceServer(
+        world_roster=run.runner.world_roster,
+        source_run_id=run.runner.training_run.run_id,
         checkpoint_dir=run.runner.checkpoint_dir,
         level_name=LEVEL_NAME,
         port=8766,
@@ -273,7 +342,7 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
         total_episodes=2,
         config_dir=run.runner.config_dir,
         db_path=run.runner.db_path,
-        recordings_dir=run.runner.checkpoint_dir,
+        recordings_dir=run.runner.recordings_root,
     )
     client = Transport()
     server.clients.add(client)
@@ -302,11 +371,14 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
                 assert update["replay_metadata"]["completion_reason"] == payload["metadata"]["completion_reason"]
                 for name in REWARD_FIELDS.values():
                     assert update["replay_metadata"][name] == payload["metadata"][name]
-                if frame["q_values"]:
-                    assert update["q_values"] == frame["q_values"]
-                for name in ("time_of_day", "interaction_progress"):
-                    if frame[name] is not None:
-                        assert update[name] == frame[name]
+                assert update["q_values"] == (frame["q_values"] or [])
+                assert update["step_reward"] == frame["reward"]
+                assert update["temporal"] == {
+                    "time_of_day": frame["time_of_day"],
+                    "interaction_progress": frame["interaction_progress"],
+                    "agent_age": index + 1,
+                    "lifetime_progress": None,
+                }
             await server._handle_command(client, {"command": "reset"})
             assert client.messages[-1]["replay_metadata"]["current_step"] == 0
             assert client.messages[-1]["cumulative_reward"] == pytest.approx(payload["steps"][0]["reward"])
@@ -314,8 +386,66 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
     finally:
         await server.shutdown()
         assert server.replay_manager is not None
-        server.replay_manager.database.close()
         assert server._qvalue_log_file is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "field", ("completed_live_agent_steps", "vfs_random_state", "completed_boundary_key", "manifest_digest", "world_episode_seqs")
+)
+async def test_observer_refuses_contradictory_completed_checkpoint_before_publication(persisted_run, tmp_path, monkeypatch, field):
+    runner = persisted_run.runner
+    publication = select_latest_checkpoint(runner.checkpoint_dir, run_id=runner.training_run.run_id)
+    assert publication is not None and publication.next_episode == 2
+    source = publication.path
+    payload = torch.load(source, map_location="cpu", weights_only=False)
+    assert payload["native_boundary"]["kind"] == "COMPLETED"
+    if field == "completed_live_agent_steps":
+        payload[field] += 1
+        expected = "continuation fields"
+    elif field == "vfs_random_state":
+        payload[field] = copy.deepcopy(payload[field])
+        payload[field]["world_episode_seqs"][0] += 1
+        expected = "VFS context disagrees"
+    elif field == "completed_boundary_key":
+        payload["native_boundary"]["world_state"][field] += 1
+        expected = "completed checkpoint disagrees with last world closure"
+    elif field == "manifest_digest":
+        payload["native_boundary"]["world_state"][field] = "0" * 64
+        expected = "world snapshot declaration"
+    else:
+        payload["population_state"]["vector_step_progress"]["accepted_identity"][field][0] += 1
+        expected = "disagree with the last closed world episode"
+    path = checkpoint_path(tmp_path, run_id=runner.training_run.run_id, sequence=publication.sequence)
+    path.parent.mkdir()
+    torch.save(payload, path)
+    persist_checkpoint_digest(path)
+
+    monkeypatch.chdir(tmp_path)
+    server = LiveInferenceServer(
+        world_roster=runner.world_roster,
+        source_run_id=runner.training_run.run_id,
+        checkpoint_dir=tmp_path,
+        level_name=LEVEL_NAME,
+        port=8766,
+        step_delay=0.01,
+        total_episodes=2,
+        config_dir=runner.config_dir,
+    )
+    try:
+        server._initialize_components()
+        weights = copy.deepcopy(server.population.q_network.state_dict())
+        vfs = server.env.vfs_random_state()
+        python_rng, torch_rng = random.getstate(), torch.get_rng_state()
+        with pytest.raises(ValueError, match=expected):
+            await server._check_and_load_checkpoint()
+        assert server.current_checkpoint_path is None
+        assert server.env.vfs_random_state() == vfs
+        assert random.getstate() == python_rng and torch.equal(torch.get_rng_state(), torch_rng)
+        for key, tensor in server.population.q_network.state_dict().items():
+            assert torch.equal(tensor, weights[key])
+    finally:
+        await server.shutdown()
 
 
 def test_both_real_exporters_use_same_run_and_actual_fourteen_transition_metadata(persisted_run: PersistedRun) -> None:
@@ -339,19 +469,53 @@ def test_both_real_exporters_use_same_run_and_actual_fourteen_transition_metadat
     assert json.loads((run_dir / "meta.json").read_text())["realized_live_agent_steps"] == 14
 
 
+def _publish_replay_copy(run: PersistedRun, root: Path, compressed: bytes, metadata: dict) -> tuple[Path, Path]:
+    """Publish a copy with its own exact locator and digest in an isolated database."""
+    run_id = run.runner.training_run.run_id
+    relative = Path(run.recordings[0]["file_path"])
+    target = root / "checkpoints" / relative
+    target.parent.mkdir(parents=True)
+    target.write_bytes(compressed)
+    db_path = root / "demo.db"
+    with DemoDatabase(db_path) as database:
+        with database.recording_publication(run_id=run_id, episode_id=0, lane=0, legacy=False) as generation:
+            database.insert_scoped_recording(
+                run_id=run_id,
+                lane=0,
+                sequence=run.recordings[0]["sequence"],
+                generation=generation,
+                file_path=str(relative),
+                legacy_file_path=None,
+                codec="lz4",
+                file_sha256=hashlib.sha256(compressed).hexdigest(),
+                frame_count=metadata["survival_steps"],
+                final_done=bool(run.recordings[0]["final_done"]),
+                metadata=EpisodeMetadata(**metadata),
+                legacy=False,
+                reason="periodic",
+                file_size=len(lz4.frame.decompress(compressed)),
+                compressed_size=len(compressed),
+            )
+    return db_path, target
+
+
 @pytest.mark.parametrize(
     "corruption", ["schema", "reason", "missing_component", "nan", "sum", "phantom", "consistent_phantom", "raw_intrinsic"]
 )
 def test_copied_real_artifact_corruption_is_refused_or_detected_against_ledger(persisted_run: PersistedRun, corruption: str) -> None:
     run = persisted_run
     assert run.runner.env is not None
-    original = run.runner.checkpoint_dir / run.recordings[0]["file_path"]
+    run_id = run.runner.training_run.run_id
+    original = run.runner.recordings_root / run.recordings[0]["file_path"]
     original_digest = hashlib.sha256(original.read_bytes()).hexdigest()
     _assert_payload_ledger(_unpack(original), run.ticks, run.runner.env.action_ids)
     root = run.root / f"corruption-{corruption}"
-    target = root / "checkpoints" / run.recordings[0]["file_path"]
-    target.parent.mkdir(parents=True)
-    shutil.copy2(run.runner.db_path, root / "demo.db")
+    clean = root / "clean"
+    clean_db, _ = _publish_replay_copy(run, clean, original.read_bytes(), run.payloads[0]["metadata"])
+    with DemoDatabase(clean_db) as database:
+        replay = ReplayManager(database, clean / "checkpoints", run_id=run_id, lane=0)
+        assert replay.load_episode(0)
+        assert replay.steps == run.payloads[0]["steps"]
     data = copy.deepcopy(_unpack(original))
     semantic = corruption in {"consistent_phantom", "raw_intrinsic"}
     if corruption == "schema":
@@ -378,14 +542,17 @@ def test_copied_real_artifact_corruption_is_refused_or_detected_against_ledger(p
         delta = raw - frame["intrinsic_reward"]
         frame["intrinsic_reward"] = raw
         frame["reward"] += delta
-        data["metadata"]["intrinsic_reward"] += delta
-        data["metadata"]["total_reward"] += delta
-    target.write_bytes(lz4.frame.compress(msgpack.packb(data, use_bin_type=True)))
-    with DemoDatabase(root / "demo.db") as database:
-        replay = ReplayManager(database, root / "checkpoints")
+        data["metadata"].update(_episode_rewards_from_frames(data["steps"]))
+    corrupt_root = root / "corrupted"
+    compressed = lz4.frame.compress(msgpack.packb(data, use_bin_type=True))
+    metadata = data["metadata"] if semantic else run.payloads[0]["metadata"]
+    copied_db_path, target = _publish_replay_copy(run, corrupt_root, compressed, metadata)
+    with DemoDatabase(copied_db_path) as database:
+        replay = ReplayManager(database, corrupt_root / "checkpoints", run_id=run_id, lane=0)
         loaded = replay.load_episode(0)
         if semantic:
             assert loaded
+            assert replay.steps == data["steps"]
             with pytest.raises(AssertionError):
                 _assert_payload_ledger(_unpack(target), run.ticks, run.runner.env.action_ids)
         else:
@@ -393,3 +560,34 @@ def test_copied_real_artifact_corruption_is_refused_or_detected_against_ledger(p
             assert replay.episode_id is None and not replay.steps and replay.metadata is None
     assert hashlib.sha256(original.read_bytes()).hexdigest() == original_digest
     (root / "outcome.json").write_text(json.dumps({"reader_loaded": loaded, "independent_ledger_detected": semantic}) + "\n")
+
+
+@pytest.mark.asyncio
+async def test_training_and_viewer_inspect_latest_numeric_sequence(persisted_run, tmp_path, monkeypatch):
+    runner = persisted_run.runner
+    # Distinct invalid versions identify which artifact each loader verified and read.
+    for sequence, version in ((99999, 2), (100000, 3)):
+        path = checkpoint_path(tmp_path, run_id=runner.training_run.run_id, sequence=sequence)
+        path.parent.mkdir(exist_ok=True)
+        torch.save({"version": version}, path)
+        persist_checkpoint_digest(path)
+    monkeypatch.setattr(runner, "checkpoint_dir", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    server = LiveInferenceServer(
+        world_roster=runner.world_roster,
+        source_run_id=runner.training_run.run_id,
+        checkpoint_dir=tmp_path,
+        level_name=LEVEL_NAME,
+        port=8766,
+        step_delay=0.01,
+        total_episodes=2,
+        config_dir=runner.config_dir,
+    )
+    try:
+        server._initialize_components()
+        with pytest.raises(ValueError, match="Unsupported checkpoint version: 3"):
+            await server._check_and_load_checkpoint()
+        with pytest.raises(ValueError, match="Unsupported checkpoint version: 3"):
+            runner.load_checkpoint()
+    finally:
+        await server.shutdown()

@@ -29,35 +29,17 @@ PRODUCTION_CONFIG_PACKS = {
 # VALID DTO PARAMETERS (realistic values from production configs)
 # ==============================================================================
 
-VALID_TRAINING_PARAMS = {
-    "device": "cuda",
-    "max_episodes": 5000,
-    "train_frequency": 4,
-    "batch_size": 64,
-    "max_grad_norm": 10.0,
-    "epsilon_start": 1.0,
-    "epsilon_decay": 0.995,
-    "epsilon_min": 0.01,
-    "sequence_length": 8,
-    # target_update_frequency, use_double_dqn managed by brain.yaml
-}
-
 VALID_ENVIRONMENT_PARAMS = {
     "partial_observability": False,
     "vision_range": 8,
     "enable_temporal_mechanics": False,
     "enabled_affordances": [],  # Explicit empty list deploys no affordances.
-    "randomize_affordances": True,
-}
-
-VALID_POPULATION_PARAMS = {
-    "num_agents": 1,
-    "mask_unused_obs": False,
-    # learning_rate, gamma, replay_buffer_capacity, network_type managed by brain.yaml
 }
 
 VALID_CURRICULUM_PARAMS = {
-    "version": "1.0",
+    "episode": {"time_limit": 1000},
+    "enabled_affordances": [],
+    "enabled_actions": None,
     "active_vision": "global",
     "vision_range": 0.5,
     "active_temporal": False,
@@ -65,9 +47,10 @@ VALID_CURRICULUM_PARAMS = {
 }
 
 VALID_EXPLORATION_PARAMS = {
-    "epsilon_start": 1.0,
-    "epsilon_end": 0.01,
-    "epsilon_decay": 0.995,
+    "type": "epsilon_greedy",
+    "start": 1.0,
+    "end": 0.01,
+    "decay": 0.995,
 }
 
 VALID_BAR_PARAMS = {
@@ -104,18 +87,16 @@ def make_valid_params(base_params: dict[str, Any], **overrides) -> dict[str, Any
     """Create valid parameters with optional overrides.
 
     Args:
-        base_params: Base parameter dict (e.g., VALID_TRAINING_PARAMS)
+        base_params: Base parameter dict (e.g., VALID_EXPLORATION_PARAMS)
         **overrides: Parameter overrides
 
     Returns:
         Merged parameter dict
 
     Example:
-        >>> params = make_valid_params(VALID_TRAINING_PARAMS, device="cpu")
-        >>> params["device"]
-        'cpu'
-        >>> params["max_episodes"]
-        5000
+        >>> params = make_valid_params(VALID_EXPLORATION_PARAMS, start=0.5)
+        >>> params["start"]
+        0.5
     """
     return {**base_params, **overrides}
 
@@ -125,15 +106,15 @@ def make_temp_yaml(tmp_path: Path, section: str, data: dict[str, Any]) -> Path:
 
     Args:
         tmp_path: pytest tmp_path fixture
-        section: Section name (e.g., "training", "bars")
+        section: Section name (e.g., "curriculum", "bars")
         data: Data to write to section
 
     Returns:
         Path to created YAML file
 
     Example:
-        >>> path = make_temp_yaml(tmp_path, "training", VALID_TRAINING_PARAMS)
-        >>> # Creates tmp_path/training.yaml with training: {...}
+        >>> path = make_temp_yaml(tmp_path, "curriculum", VALID_CURRICULUM_PARAMS)
+        >>> # Creates tmp_path/curriculum.yaml with curriculum: {...}
     """
     import yaml
 

@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import torch
 
+from townlet.vfs.namespace import Namespace, ReadContext, bind_reads
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.storage_dtype import storage_dtype, to_storage_dtype
+from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import REQUIRES_HISTORY, REQUIRES_POSITIONS, unserved_requirement
 from townlet.world.expression.history import TemporalHistory
 
@@ -74,8 +77,12 @@ class VFSEvaluator:
         marks: set[str],
         device: torch.device = torch.device("cpu"),
         agent_positions: torch.Tensor | None = None,
-        affordance_positions: dict[str, torch.Tensor] | None = None,
+        affordance_layout: AffordanceLayout | None = None,
         draws: DrawInstant | None = None,
+        *,
+        frame: Frame,
+        namespace: Namespace,
+        read_context: ReadContext,
     ) -> dict[str, torch.Tensor]:
         """Evaluate global VFS profile expressions.
 
@@ -86,7 +93,7 @@ class VFSEvaluator:
             marks: Variable names to evaluate, plus their in-profile dependencies
             device: PyTorch device
             agent_positions: ``[worlds, D]`` agent positions, for the position functions
-            affordance_positions: deployed affordance positions by name, likewise
+            affordance_layout: compiled affordance layout, likewise
             draws: this instant's counter-based draws (``townlet.vfs.random_draws``); each
                 variable draws from its own sites (``var:<id>``), one value per world row.
                 None only when no evaluated expression samples: a draw never falls through
@@ -125,18 +132,10 @@ class VFSEvaluator:
                 "without the instant's draws"
             )
 
-        # Build execution context
-        context = ExecutionContext(
-            bars=bars,
-            vfs=vfs_state.copy(),  # Copy so we can update during evaluation
-            temporal={},
-            affordance_positions=affordance_positions,
-            agent_positions=agent_positions,
-            device=device,
-            history=self._history,
-        )
-
-        evaluator = Evaluator(context)
+        symbols = namespace.entries(read_context)
+        reads = bind_reads(frame, symbols, vfs_state | {f"bar.{name}": value for name, value in bars.items()})
+        context = ExecutionContext(frame, reads, device, agent_positions, affordance_layout, self._history, None, None)
+        evaluator = Evaluator(frame, context)
         result = {}
 
         # Evaluate variables in topological order (profile.variables already sorted)
@@ -154,8 +153,8 @@ class VFSEvaluator:
             if var.ast is None:
                 # Report the runtime value (a static initialised by `initial_value_mode` has
                 # no literal initial_value); write-back skips statics either way.
-                if var.name in context.vfs:
-                    result[var.name] = context.vfs[var.name]
+                if var.name in vfs_state:
+                    result[var.name] = vfs_state[var.name]
                 continue
 
             # Evaluate, then settle the DSL result into the variable's storage dtype: a
@@ -167,13 +166,13 @@ class VFSEvaluator:
             else:
                 context.draws = None
             value = to_storage_dtype(
-                evaluator.evaluate(var.ast),
+                evaluator.settled_live(var.ast, site=f"profile {var.name}", live=None),
                 torch.float32 if var.type == "float" else storage_dtype(var.type),
                 f"Expression variable '{var.name}'",
             )
 
             # Store result and update context so later variables can reference this one
             result[var.name] = value
-            context.vfs[var.name] = value
+            context.reads[var.name] = (symbols[var.name], value)
 
         return result

@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 import torch
 
+from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 
 
@@ -41,12 +42,18 @@ def gridnd_env(
     from townlet.universe.compiler import UniverseCompiler
 
     universe = UniverseCompiler().compile(gridnd_4d_config_pack, primary_level="L0_test", use_cache=False)
-    return VectorizedHamletEnv.from_universe(
-        universe,
-        level_name="L0_test",
-        num_agents=1,
-        device=cpu_device,
-    )
+    return create_world_environment(universe, level="L0_test", worlds=("four-dimensional",), device=cpu_device)
+
+
+def _walk(env, step, destination):
+    moves = {tuple(action.delta): action.id for action in env.action_space.actions if action.type == "movement"}
+    for axis in range(env.substrate.position_dim):
+        distance = int(destination[axis] - env.positions[0, axis])
+        delta = [0] * env.substrate.position_dim
+        delta[axis] = 1 if distance > 0 else -1
+        for _ in range(abs(distance)):
+            assert not step(torch.tensor([moves[tuple(delta)]], device=env.device)).dones.item()
+    assert torch.equal(env.positions[0], destination)
 
 
 class TestGridNDActions:
@@ -55,21 +62,19 @@ class TestGridNDActions:
     def test_interact_mask_uses_nd_index(self, gridnd_env: VectorizedHamletEnv) -> None:
         """INTERACT mask should live at index 2 * position_dim for GridND."""
         env = gridnd_env
-        env.reset()
+        _, step = start_manual_episode(env)
 
         interact_idx = 2 * env.substrate.position_dim
 
         # Find a position that is guaranteed to be off all affordances.
-        occupied_positions = {tuple(pos.tolist()) for pos in env.affordances.values()}
-        candidate_position_tensor = None
-        for candidate in itertools.product(*(range(size) for size in env.substrate.dimension_sizes)):
-            if candidate not in occupied_positions:
-                candidate_position_tensor = torch.tensor(candidate, dtype=env.positions.dtype, device=env.device)
-                break
-
-        assert candidate_position_tensor is not None, "Expected at least one free cell in GridND test config"
-
-        env.positions[0] = candidate_position_tensor
+        occupied_positions = {tuple(pos[0].tolist()) for _, pos in env.affordance_layout.items()}
+        cells = itertools.product(*(range(size) for size in env.substrate.dimension_sizes))
+        start = env.positions[0].tolist()
+        nearest_free = min(
+            (cell for cell in cells if cell not in occupied_positions),
+            key=lambda cell: sum(abs(x - y) for x, y in zip(cell, start, strict=True)),
+        )
+        _walk(env, step, env.positions.new_tensor(nearest_free))
         action_masks = env.get_action_masks()
 
         assert not action_masks[0, interact_idx], "INTERACT should be masked off-affordance at index 2 * position_dim"
@@ -77,7 +82,7 @@ class TestGridNDActions:
     def test_execute_actions_supports_high_dim_movements(self, gridnd_env: VectorizedHamletEnv) -> None:
         """_execute_actions should handle ± movements for every GridND axis."""
         env = gridnd_env
-        env.reset()
+        _, step = start_manual_episode(env)
 
         dim_sizes = env.substrate.dimension_sizes
         last_dim = env.substrate.position_dim - 1
@@ -87,12 +92,12 @@ class TestGridNDActions:
             dtype=env.positions.dtype,
             device=env.device,
         )
-        env.positions[0] = start_position.clone()
+        _walk(env, step, start_position)
 
         positive_action_index = env.substrate.position_dim + last_dim  # D{last_dim}_POS
         actions = torch.tensor([positive_action_index], device=env.device)
 
-        env.step(actions)
+        step(actions)
 
         expected_position = start_position.clone()
         expected_position[last_dim] = min(dim_sizes[last_dim] - 1, start_position[last_dim].item() + 1)

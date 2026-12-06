@@ -23,7 +23,7 @@ import torch
 
 import townlet.environment.token_publishers as token_publishers
 from townlet.agent.token_input import TokenInputAssembler
-from townlet.config.affordances_v2_config import AffordanceParamConfig, DeploymentConfig, OpeningHoursConfig
+from townlet.config.affordances_v2_config import AffordanceParamConfig, OpeningHoursConfig
 from townlet.effects.affordance_identity import AffordanceMeterWrite
 from townlet.environment.observation_encoder import TokenObservationEncoder, _split_variable_element_slots, build_token_observation_encoder
 from townlet.environment.token_publishers import (
@@ -78,7 +78,15 @@ DEVICE = torch.device("cpu")
 
 
 def _substrate(boundary: str = "clamp") -> Grid2DSubstrate:
-    return Grid2DSubstrate(width=8, height=8, boundary=boundary, distance_metric="manhattan")
+    return Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=(boundary,) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
 
 def _payload(type_name: str, values: dict[str, float] | None = None) -> tuple[float, ...]:
@@ -583,7 +591,6 @@ def _affordance(name: str, interaction_type: str, duration_ticks: int | None = N
         costs_per_tick={},
         interactions={"on_start": [], "per_tick": [], "on_completion": [], "on_early_exit": [], "on_failure": []},
         opening_hours=OpeningHoursConfig(enabled=False),
-        deployment=DeploymentConfig(type="fixed", positions=[[0, 0]]),
     )
 
 
@@ -634,7 +641,7 @@ class TestAffordanceTokenPublisher:
     def _ctx(self, positions, vision_range=None):
         return TokenPublishContext(
             positions=positions,
-            affordance_positions=torch.tensor([[2, 3], [7, 7]]),
+            affordance_positions=torch.tensor([[[2, 3], [7, 7]]]).expand(len(positions), -1, -1),
             affordance_deployed=torch.tensor([True, True]),
             vision_range=vision_range,
         )
@@ -695,10 +702,10 @@ class TestAffordanceTokenPublisher:
         publisher = self._publisher()
         ctx = TokenPublishContext(
             positions=torch.tensor([[0, 0]]),
-            affordance_positions=torch.tensor([[2, 3]]),
+            affordance_positions=torch.tensor([[[2, 3]]]),
             affordance_deployed=torch.tensor([True, True]),
         )
-        with pytest.raises(ValueError, match=r"affordance_positions must be \[2, 2\]"):
+        with pytest.raises(ValueError, match=r"affordance_positions must be \[1, 2, 2\]"):
             publisher.publish(_rows(2, "affordance", batch=1), ctx)
 
     def test_an_undeployed_declaration_is_absent_for_every_observer(self):
@@ -707,7 +714,7 @@ class TestAffordanceTokenPublisher:
         rows = _rows(2, "affordance", batch=1)
         ctx = TokenPublishContext(
             positions=torch.tensor([[2, 3]]),
-            affordance_positions=torch.tensor([[2, 3], [7, 7]]),
+            affordance_positions=torch.tensor([[[2, 3], [7, 7]]]),
             affordance_deployed=torch.tensor([True, False]),
         )
         publisher.publish(rows, ctx)
@@ -776,6 +783,25 @@ class TestItemTokenPublisher:
     def _publisher(self, capacity: int = 2):
         schema = _dynamic_type("item", capacity)
         return ItemTokenPublisher(schema, _layout(schema), _substrate(), owner_slot_capacity=2)
+
+    def test_extra_union_column_in_world_zero_does_not_flip_absent_sign_bits(self):
+        publisher = self._publisher()
+        control = _rows(2, "item")
+        treatment = _rows(2, "item")
+        positions = torch.tensor([[3, 3], [3, 3]])
+        base = _item_batch([0], [[3, 3]], [0], [[False], [False]], [-1])
+        extra = _item_batch(
+            [0, 1],
+            [[3, 3], [0, 0]],
+            [0, 1],
+            [[False, False], [False, False]],
+            [-1, -1],
+            active=[[True, True], [True, False]],
+        )
+        publisher.publish(control, TokenPublishContext(positions=positions, item_slots=base))
+        publisher.publish(treatment, TokenPublishContext(positions=positions, item_slots=extra))
+        assert not torch.equal(control[0], treatment[0])
+        assert torch.equal(control[1].view(torch.int32), treatment[1].view(torch.int32))
 
     def test_dynamic_presence_toggles_and_payload_fills(self):
         publisher = self._publisher()
@@ -1453,7 +1479,7 @@ def _full_ctx(registry_positions=None) -> TokenPublishContext:
         positions=registry_positions if registry_positions is not None else torch.tensor([[0, 0], [4, 4]]),
         velocities=torch.zeros((2, 2)),
         meters=torch.tensor([[0.8, 25.0], [0.2, 100.0]]),
-        affordance_positions=torch.tensor([[2, 3], [7, 7]]),
+        affordance_positions=torch.tensor([[[2, 3], [7, 7]]]).expand(2, -1, -1),
         affordance_deployed=torch.tensor([True, True]),
     )
 

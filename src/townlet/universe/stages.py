@@ -20,7 +20,7 @@ class CompilationStage(Enum):
     SYMBOLS = (4, "Build symbol table")
     RESOLVE = (5, "Resolve references")
     SHARED = (6, "Enrich shared schemas and effects")
-    LEVELS = (7, "Compile levels and optimization data")
+    LEVELS = (7, "Compile levels")
     EMIT = (8, "Emit compiled universe")
 
     def __init__(self, number: int, description: str) -> None:

@@ -15,6 +15,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import copy_config_pack
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -68,7 +69,7 @@ def _pack(tmp_path: Path, declarations: list[dict], headers: dict, *, rules: dic
     payload["variables"]["declarations"].extend(declarations)
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(yaml.safe_dump(rules, sort_keys=False))
+        (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"transition_rules": rules}, sort_keys=False))
     return pack
 
 
@@ -96,11 +97,9 @@ def test_expression_over_a_rule_written_global_static_tracks_it(tmp_path: Path):
     """probe2 F `mas_control`: the single remaining path reads the static's runtime value."""
     pack = _pack(tmp_path, _GLOBAL_COUNTER, {}, rules=_INCREMENT_GCOUNT)
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    env = universe.create_environment(num_agents=2, level_name=LEVEL, device="cpu")
-    env.reset()
-    wait = universe.get_level(LEVEL).runtime_action_space.action_ids["WAIT"]
+    env, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))
     for tick in range(1, 4):
-        env.step(torch.full((env.num_agents,), wait, dtype=torch.long))
+        step("WAIT")
         gcount = env.vfs_registry.get("gcount", reader="engine")
         assert gcount.tolist() == [float(tick)] * env.num_agents  # every world's rule advanced
         assert torch.equal(env.vfs_registry.get("gtwice", reader="engine"), gcount * 2.0)

@@ -33,8 +33,11 @@ class TestGrid3DBoundaryEdgeCases:
             width=5,
             height=5,
             depth=5,
-            boundary="bounce",
+            boundaries=("bounce",) * 3,
             distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         # Agent at center, move forward past boundary
@@ -58,8 +61,11 @@ class TestGrid3DBoundaryEdgeCases:
             width=5,
             height=5,
             depth=5,
-            boundary="bounce",
+            boundaries=("bounce",) * 3,
             distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         # Agent near front, move backward past boundary
@@ -80,8 +86,11 @@ class TestGrid3DBoundaryEdgeCases:
             width=5,
             height=5,
             depth=5,
-            boundary="sticky",
+            boundaries=("sticky",) * 3,
             distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         # Agent at corner [0, 0, 0]
@@ -105,8 +114,11 @@ class TestGrid3DBoundaryEdgeCases:
             width=5,
             height=5,
             depth=5,
-            boundary="wrap",
+            boundaries=("wrap",) * 3,
             distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         # Agent at edge, move beyond in all axes
@@ -133,8 +145,11 @@ class TestGrid3DMovementEdgeCases:
             width=5,
             height=5,
             depth=5,
-            boundary="clamp",
+            boundaries=("clamp",) * 3,
             distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         positions = torch.tensor([[2, 2, 2]], dtype=torch.long)
@@ -158,8 +173,11 @@ class TestGrid3DMovementEdgeCases:
             width=5,
             height=5,
             depth=5,
-            boundary="clamp",
+            boundaries=("clamp",) * 3,
             distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         # Test all 6 boundary clamping scenarios
@@ -193,8 +211,11 @@ class TestGrid3DDistanceMetrics:
             width=10,
             height=10,
             depth=10,
-            boundary="clamp",
+            boundaries=("clamp",) * 3,
             distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         pos1 = torch.tensor([[1, 2, 3]], dtype=torch.long)
@@ -214,8 +235,11 @@ class TestGrid3DDistanceMetrics:
             width=10,
             height=10,
             depth=10,
-            boundary="clamp",
+            boundaries=("clamp",) * 3,
             distance_metric="euclidean",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         pos1 = torch.tensor([[0, 0, 0]], dtype=torch.long)
@@ -235,8 +259,11 @@ class TestGrid3DDistanceMetrics:
             width=10,
             height=10,
             depth=10,
-            boundary="clamp",
+            boundaries=("clamp",) * 3,
             distance_metric="chebyshev",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
         )
 
         pos1 = torch.tensor([[1, 2, 3]], dtype=torch.long)
@@ -246,67 +273,3 @@ class TestGrid3DDistanceMetrics:
 
         # max(|1-4|, |2-6|, |3-5|) = max(3, 4, 2) = 4
         assert distance.item() == 4, "Chebyshev should return max component in 3D"
-
-
-class TestGrid3DGetValidNeighbors:
-    """Test 3D neighbor calculation (6-connected in 3D)."""
-
-    def test_get_valid_neighbors_interior_6_connected(self):
-        """Interior position should have 6 neighbors in 3D.
-
-        Grid3D has 6-connected neighbors (±X, ±Y, ±Z).
-        Coverage target: 6-connected neighbor generation
-        """
-        substrate = Grid3DSubstrate(
-            width=5,
-            height=5,
-            depth=5,
-            boundary="clamp",
-            distance_metric="manhattan",
-        )
-
-        position = torch.tensor([2, 2, 2], dtype=torch.long)
-        neighbors = substrate.get_valid_neighbors(position)
-
-        # Should have 6 neighbors (clamp mode, interior position)
-        assert len(neighbors) == 6, "Interior 3D position should have 6 neighbors"
-
-        # Expected neighbors: [1,2,2], [3,2,2], [2,1,2], [2,3,2], [2,2,1], [2,2,3]
-        neighbor_coords = [n.tolist() for n in neighbors]
-        expected = [
-            [1, 2, 2],  # -X
-            [3, 2, 2],  # +X
-            [2, 1, 2],  # -Y
-            [2, 3, 2],  # +Y
-            [2, 2, 1],  # -Z
-            [2, 2, 3],  # +Z
-        ]
-
-        for exp in expected:
-            assert exp in neighbor_coords, f"Expected neighbor {exp} not found"
-
-    def test_get_valid_neighbors_corner_3d_clamp(self):
-        """Corner position in 3D should have only 3 neighbors with clamp.
-
-        Coverage target: Boundary filtering for 3D corners
-        """
-        substrate = Grid3DSubstrate(
-            width=5,
-            height=5,
-            depth=5,
-            boundary="clamp",
-            distance_metric="manhattan",
-        )
-
-        # Corner at [0, 0, 0]
-        position = torch.tensor([0, 0, 0], dtype=torch.long)
-        neighbors = substrate.get_valid_neighbors(position)
-
-        # Only +X, +Y, +Z are valid
-        assert len(neighbors) == 3, "Corner should have 3 neighbors (clamp mode)"
-
-        neighbor_coords = [n.tolist() for n in neighbors]
-        expected = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
-
-        for exp in expected:
-            assert exp in neighbor_coords, f"Expected neighbor {exp} not found"

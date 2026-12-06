@@ -37,7 +37,7 @@ def test_on_interrupt_executes_when_replaced():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor)
+    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
 
     bars = {"mood": torch.tensor([1.0])}
 
@@ -96,7 +96,7 @@ def test_on_interrupt_executes_on_merge():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor)
+    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
     bars = {"mood": torch.tensor([1.0])}
 
     # Spawn first instance
@@ -150,7 +150,7 @@ def test_on_interrupt_executes_on_manual_cancel():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor)
+    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
     bars = {"mood": torch.tensor([1.0])}
 
     # Spawn effect
@@ -203,7 +203,7 @@ def test_on_interrupt_not_called_for_other_policies():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor)
+    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
     bars = {"mood": torch.tensor([1.0])}
 
     # Spawn first buff
@@ -265,7 +265,7 @@ def test_on_interrupt_skips_on_despawn():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor)
+    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
     bars = {"mood": torch.tensor([1.0]), "health": torch.tensor([1.0])}
 
     # Spawn first focus effect
@@ -333,7 +333,9 @@ def test_interrupt_reason_set_in_context():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=capturing_executor)
+    manager = EffectManager(
+        catalog=catalog, device="cpu", command_executor=capturing_executor, world_ids=("first", "second"), training_seed=16
+    )
     bars = {"mood": torch.tensor([1.0])}
 
     # Spawn first effect
@@ -393,7 +395,7 @@ def test_on_interrupt_with_multiple_commands():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor)
+    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
     bars = {"mood": torch.tensor([1.0]), "health": torch.tensor([1.0])}
 
     # Spawn first effect

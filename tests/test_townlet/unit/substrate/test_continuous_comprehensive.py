@@ -24,7 +24,6 @@ BASE_CONT_ARGS = dict(
     movement_delta=0.5,
     interaction_radius=1.0,
     distance_metric="euclidean",
-    action_discretization=BASE_ACTION_DISC,
 )
 
 
@@ -38,6 +37,7 @@ def make_cont1d(**overrides):
 def make_cont2d(**overrides):
     params = dict(min_x=0.0, max_x=10.0, min_y=0.0, max_y=10.0)
     params.update(BASE_CONT_ARGS)
+    params["action_discretization"] = BASE_ACTION_DISC
     params.update(overrides)
     return Continuous2DSubstrate(**params)
 
@@ -64,7 +64,6 @@ class TestContinuousActionGeneration:
                     movement_delta=0.5,
                     interaction_radius=1.0,
                     distance_metric="euclidean",
-                    action_discretization={"num_directions": 8, "num_magnitudes": 3},
                 ),
                 3,  # LEFT, RIGHT, INTERACT
                 ["LEFT", "RIGHT"],
@@ -100,7 +99,6 @@ class TestContinuousActionGeneration:
                     movement_delta=0.5,
                     interaction_radius=1.0,
                     distance_metric="euclidean",
-                    action_discretization={"num_directions": 8, "num_magnitudes": 3},
                 ),
                 7,  # 6 movement axes + INTERACT
                 ["UP", "DOWN", "LEFT", "RIGHT"],
@@ -244,54 +242,6 @@ class TestContinuousChebyshevDistance:
         assert torch.allclose(distance, torch.tensor([4.0])), "Chebyshev should return max component in 3D"
 
 
-class TestContinuousGetValidNeighbors:
-    """Test get_valid_neighbors() raises NotImplementedError.
-
-    Coverage target: lines 356-392 (error path)
-    """
-
-    def test_get_valid_neighbors_raises_not_implemented_1d(self):
-        """1D continuous should raise NotImplementedError for get_valid_neighbors.
-
-        Continuous spaces have infinite neighbors, so enumeration is not meaningful.
-        Coverage target: lines 389-392
-        """
-        substrate = make_cont1d()
-
-        position = torch.tensor([5.0], dtype=torch.float32)
-
-        with pytest.raises(NotImplementedError) as exc_info:
-            substrate.get_valid_neighbors(position)
-
-        error_msg = str(exc_info.value).lower()
-        assert "continuous" in error_msg
-        assert "positions" in error_msg or "neighbors" in error_msg
-
-    def test_get_valid_neighbors_raises_not_implemented_2d(self):
-        """2D continuous should raise NotImplementedError for get_valid_neighbors.
-
-        Coverage target: lines 389-392
-        """
-        substrate = make_cont2d()
-
-        position = torch.tensor([5.0, 5.0], dtype=torch.float32)
-
-        with pytest.raises(NotImplementedError):
-            substrate.get_valid_neighbors(position)
-
-    def test_get_valid_neighbors_raises_not_implemented_3d(self):
-        """3D continuous should raise NotImplementedError for get_valid_neighbors.
-
-        Coverage target: lines 389-392
-        """
-        substrate = make_cont3d()
-
-        position = torch.tensor([5.0, 5.0, 5.0], dtype=torch.float32)
-
-        with pytest.raises(NotImplementedError):
-            substrate.get_valid_neighbors(position)
-
-
 class TestContinuousNormalizePositions:
     """Test normalize_positions() method.
 
@@ -342,52 +292,3 @@ class TestContinuousNormalizePositions:
         # Min should map to 0, center to 0.5, max to 1
         expected = torch.tensor([[0.0, 0.0], [0.5, 0.5], [1.0, 1.0]], dtype=torch.float32)
         assert torch.allclose(normalized, expected), "Should handle negative bounds correctly"
-
-
-class TestContinuousCoordinateSemantics:
-    """Test coordinate_semantics property.
-
-    Coverage target: lines 114-117 (coordinate_semantics property)
-    """
-
-    def test_coordinate_semantics_1d(self):
-        """1D should return X: position semantics.
-
-        Coverage target: lines 116 (1D case)
-        """
-        substrate = make_cont1d()
-
-        semantics = substrate.coordinate_semantics
-
-        assert "X" in semantics
-        assert semantics["X"] == "position"
-
-    def test_coordinate_semantics_2d(self):
-        """2D should return X: horizontal, Y: vertical semantics.
-
-        Coverage target: lines 116 (2D case)
-        """
-        substrate = make_cont2d()
-
-        semantics = substrate.coordinate_semantics
-
-        assert "X" in semantics
-        assert "Y" in semantics
-        assert semantics["X"] == "horizontal"
-        assert semantics["Y"] == "vertical"
-
-    def test_coordinate_semantics_3d(self):
-        """3D should return X, Y, Z semantics.
-
-        Coverage target: lines 116 (3D case)
-        """
-        substrate = make_cont3d()
-
-        semantics = substrate.coordinate_semantics
-
-        assert "X" in semantics
-        assert "Y" in semantics
-        assert "Z" in semantics
-        assert semantics["X"] == "horizontal"
-        assert semantics["Y"] == "vertical"
-        assert semantics["Z"] == "depth"

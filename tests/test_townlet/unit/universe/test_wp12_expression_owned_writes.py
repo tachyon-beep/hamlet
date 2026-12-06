@@ -97,7 +97,9 @@ def test_transition_rule_write_to_an_expression_variable_refuses_at_compile(tmp_
             }
         ],
     }
-    (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": [rule]}, sort_keys=False))
+    (pack / "transition_rules.yaml").write_text(
+        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
+    )
     _assert_cites_both_origins(_refusal(pack), pack, "transition_rules.yaml")
 
 
@@ -117,9 +119,11 @@ def test_effect_write_to_an_expression_variable_refuses_at_compile(tmp_path: Pat
     (pack / "effects.yaml").write_text(
         yaml.safe_dump(
             {
-                "version": "1.0",
-                "effect_definitions": [effect],
-                "max_active_effects": {"global": 0, "agent": 1, "item": 0, "affordance": 0},
+                "effects": {
+                    "version": "1.0",
+                    "effect_definitions": [effect],
+                    "max_active_effects": {"global": 0, "agent": 1, "item": 0, "affordance": 0},
+                }
             },
             sort_keys=False,
         )

@@ -4,6 +4,7 @@ This test file demonstrates that RND raw MSE values need normalization
 to be comparable in magnitude to extrinsic rewards.
 """
 
+import pytest
 import torch
 
 from townlet.exploration.rnd import RNDExploration
@@ -23,6 +24,9 @@ class TestRNDNormalization:
         device = torch.device("cpu")
 
         rnd = RNDExploration(
+            cardinality=256,
+            rng=None,
+            service_clock_unit="vector_tick",
             obs_dim=obs_dim,
             embed_dim=embed_dim,
             device=device,
@@ -58,17 +62,16 @@ class TestRNDNormalization:
             f"extrinsic ({typical_extrinsic}). Should be normalized to comparable magnitude."
         )
 
-    def test_normalized_rewards_have_unit_variance_after_warmup(self):
-        """Test that normalized intrinsic rewards have ~unit variance after warmup.
-
-        This test SHOULD FAIL initially (no normalization implemented).
-        After fix, normalized rewards should have variance close to 1.0.
-        """
+    def test_normalized_rewards_have_unit_magnitude_after_warmup(self):
+        """Normalized intrinsic rewards have a mean square near 1 after warmup (the divisor is the running RMS)."""
         obs_dim = 29
         embed_dim = 128
         device = torch.device("cpu")
 
         rnd = RNDExploration(
+            cardinality=256,
+            rng=None,
+            service_clock_unit="vector_tick",
             obs_dim=obs_dim,
             embed_dim=embed_dim,
             device=device,
@@ -87,16 +90,10 @@ class TestRNDNormalization:
         test_observations = torch.randn(100, obs_dim, device=device)
         normalized_rewards = rnd.compute_intrinsic_rewards(test_observations)
 
-        variance = normalized_rewards.var().item()
+        mean_square = (normalized_rewards**2).mean().item()
 
-        print("\\nNormalized reward statistics:")
-        print(f"  Mean: {normalized_rewards.mean().item():.6f}")
-        print(f"  Variance: {variance:.6f}")
-        print(f"  Std: {normalized_rewards.std().item():.6f}")
-
-        # After normalization, variance should be reasonably close to 1.0
-        # (Note: variance may be < 1.0 if predictor learns well during warmup)
-        assert 0.3 < variance < 2.0, f"Normalized rewards should have variance ~1.0, got {variance:.6f}"
+        # Below 1.0 when the predictor has learned during warmup.
+        assert 0.3 < mean_square < 2.0, f"Normalized rewards should have mean square ~1.0, got {mean_square:.6f}"
 
     def test_normalization_is_persistent_across_checkpoints(self):
         """Test that normalization statistics are saved/loaded correctly."""
@@ -105,7 +102,9 @@ class TestRNDNormalization:
         device = torch.device("cpu")
 
         # Create RND and warmup
-        rnd1 = RNDExploration(obs_dim=obs_dim, embed_dim=embed_dim, device=device)
+        rnd1 = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=obs_dim, embed_dim=embed_dim, device=device
+        )
 
         for _ in range(5):
             observations = torch.randn(100, obs_dim, device=device)
@@ -116,7 +115,9 @@ class TestRNDNormalization:
         checkpoint = rnd1.checkpoint_state()
 
         # Create new RND and load checkpoint
-        rnd2 = RNDExploration(obs_dim=obs_dim, embed_dim=embed_dim, device=device)
+        rnd2 = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=obs_dim, embed_dim=embed_dim, device=device
+        )
         rnd2.load_state(checkpoint)
 
         # Compute rewards on same observations
@@ -127,6 +128,46 @@ class TestRNDNormalization:
         # Rewards should be identical (normalization stats preserved)
         # THIS ASSERTION SHOULD FAIL IF checkpoint_state/load_state don't include norm stats
         torch.testing.assert_close(rewards1, rewards2, rtol=1e-5, atol=1e-5, msg="Normalized rewards should match after checkpoint load")
+
+
+class TestRNDConstantNovelty:
+    """A predictor that is not learning sees the same novelty every call; so must the reward."""
+
+    def test_constant_novelty_normalizes_to_a_constant(self):
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=29, embed_dim=128, device=torch.device("cpu")
+        )
+        observations = torch.randn(2, 29)
+        with torch.no_grad():
+            novelty = ((rnd.fixed_network(observations) - rnd.predictor_network(observations)) ** 2).mean(dim=1)
+        # Every batch is the same two samples, so their root mean square is the running scale.
+        expected = novelty / (novelty**2).mean().sqrt()
+
+        rewards = [rnd.compute_intrinsic_rewards(observations, update_stats=True) for _ in range(1000)]
+
+        torch.testing.assert_close(rewards[0], expected, rtol=1e-4, atol=0)
+        torch.testing.assert_close(rewards[-1], expected, rtol=1e-4, atol=0)
+
+    def test_one_constant_sample_normalizes_to_one(self):
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=29, embed_dim=128, device=torch.device("cpu")
+        )
+        observation = torch.randn(1, 29)
+
+        rewards = [rnd.compute_intrinsic_rewards(observation, update_stats=True).item() for _ in range(1000)]
+
+        assert rewards[0] == pytest.approx(1.0, rel=1e-4)
+        assert rewards[-1] == pytest.approx(1.0, rel=1e-4)
+
+    def test_a_provider_without_statistics_returns_novelty_unscaled(self):
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=29, embed_dim=128, device=torch.device("cpu")
+        )
+        observations = torch.randn(3, 29)
+        with torch.no_grad():
+            novelty = ((rnd.fixed_network(observations) - rnd.predictor_network(observations)) ** 2).mean(dim=1)
+
+        torch.testing.assert_close(rnd.compute_intrinsic_rewards(observations, update_stats=False), novelty)
 
 
 class TestAdaptiveIntrinsicDoubleWeighting:
@@ -145,6 +186,9 @@ class TestAdaptiveIntrinsicDoubleWeighting:
         device = torch.device("cpu")
 
         adaptive = AdaptiveIntrinsicExploration(
+            cardinality=256,
+            rng=None,
+            service_clock_unit="vector_tick",
             obs_dim=obs_dim,
             embed_dim=embed_dim,
             initial_intrinsic_weight=0.7,
@@ -155,11 +199,6 @@ class TestAdaptiveIntrinsicDoubleWeighting:
 
         # Get rewards from adaptive
         adaptive_rewards = adaptive.compute_intrinsic_rewards(observations)
-
-        # Reset RND statistics to same state
-        adaptive.rnd.reward_rms.mean = 0.0
-        adaptive.rnd.reward_rms.var = 1.0
-        adaptive.rnd.reward_rms.count = 1e-4
 
         # Get raw RND rewards (should be same because adaptive doesn't apply weight)
         raw_rnd_rewards = adaptive.rnd.compute_intrinsic_rewards(observations)

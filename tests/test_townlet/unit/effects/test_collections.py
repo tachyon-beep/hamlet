@@ -26,7 +26,9 @@ class MockContext:
     effect_manager: Any = None
     world: int | None = None
 
-    def world_row(self) -> int | None:
+    def world_row(self) -> int:
+        if self.world is None:
+            raise ValueError("no bound world")
         return self.world
 
 
@@ -40,10 +42,11 @@ def test_all_agents_is_the_agents_of_the_pipelines_world():
     assert resolve_collection("all_agents", ctx) == [3]
 
 
-def test_all_agents_from_a_context_bound_to_no_world_iterates_every_world():
+def test_all_agents_refuses_a_context_with_no_world():
     ctx = MockContext(bars={"energy": torch.zeros(5)})
 
-    assert resolve_collection("all_agents", ctx) == [0, 1, 2, 3, 4]
+    with pytest.raises(ValueError, match="no bound world"):
+        resolve_collection("all_agents", ctx)
 
 
 def test_nearby_agents_is_not_a_collection():
@@ -191,6 +194,8 @@ def test_resolve_collection_raises_for_unknown_type():
 def test_resolve_collection_raises_for_exceeding_max_count():
     """resolve_collection raises when collection exceeds max_count."""
     ctx = MockContext(bars={"energy": torch.zeros(100)})
+    from unittest.mock import patch
 
-    with pytest.raises(RuntimeError, match="exceeds cap"):
-        resolve_collection("all_agents", ctx, max_count=10)
+    with patch.dict(COLLECTION_RESOLVERS, {"large": lambda **_: list(range(20))}):
+        with pytest.raises(RuntimeError, match="exceeds cap"):
+            resolve_collection("large", ctx, max_count=10)

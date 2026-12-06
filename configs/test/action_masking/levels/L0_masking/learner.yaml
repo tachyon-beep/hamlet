@@ -1,0 +1,31 @@
+learner:
+  algorithm:
+    type: dqn
+    gamma: 0.99
+    double: true
+    target_sync_updates: 200
+  optimizer:
+    type: adam
+    learning_rate: 0.0005
+    weight_decay: 0.0
+    schedule:
+      type: constant
+    adam_beta1: 0.9
+    adam_beta2: 0.999
+    adam_eps: 1.0e-08
+  loss:
+    type: smooth_l1
+  replay:
+    type: uniform
+    capacity: 1000
+    batch_size: 32
+    min_size: 64
+  update:
+    train_frequency: 4
+    max_grad_norm: 5.0
+    sequence_length: null
+  behaviour:
+    type: epsilon_greedy
+    start: 1.0
+    end: 0.1
+    decay: 0.95

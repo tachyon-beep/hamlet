@@ -1,0 +1,10 @@
+actions:
+  version: "1.0"
+
+  custom_actions:
+    - name: WAIT
+      description: "Do nothing (pass turn)"
+      enabled_by_default: true
+
+  labels:
+    preset: cardinal

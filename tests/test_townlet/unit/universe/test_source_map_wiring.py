@@ -44,11 +44,13 @@ def test_build_pack_source_map_records_cascade_lines() -> None:
     bars_doc = yaml.safe_load(Path("configs/test/model_config/levels/L0_test/bars.yaml").read_text())
     cascades = bars_doc["bars"]["cascades"]
     assert cascades, "test pack must declare at least one cascade"
-    key = f"levels/L0_test/bars:{cascades[0]['source']}->{cascades[0]['target']}"
+    key = "levels/L0_test/bars:cascades[0].target"
 
-    located = source_map.lookup(key)
-    assert located is not None
-    assert re.search(r"bars\.yaml:\d+$", located)
+    origin = source_map.lookup_origin(key)
+    assert origin is not None
+    assert origin.pointer == "cascades[0].target"
+    assert origin.line is not None
+    assert origin.path.read_text().splitlines()[origin.line - 1].strip() == f"target: {cascades[0]['target']}"
 
 
 def test_dac_reference_error_carries_drive_line(tmp_path: Path) -> None:

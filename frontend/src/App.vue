@@ -2,7 +2,7 @@
   <div class="app">
     <!-- ✅ Semantic HTML: header with role="banner" -->
     <header class="header" role="banner">
-      <h1>HAMLET - DRL Visualization</h1>
+      <h1>Townlet - Live Viewer</h1>
     </header>
 
     <!-- ✅ Semantic HTML: main with role="main" -->
@@ -45,9 +45,9 @@
 
       <!-- ✅ Semantic HTML: region for grid visualization -->
       <div class="grid-container" role="region" aria-label="Simulation grid">
-        <!-- ✅ Time of day bar (top-left) - always shown when connected (cycles naturally) -->
+        <!-- Time of day is shown only when the frame contains a clock reading. -->
         <TimeOfDayBar
-          v-if="isConnected"
+          v-if="isConnected && store.temporalEnabled"
           :time-of-day="store.timeOfDay"
           :current-step="store.currentStep"
         />
@@ -97,18 +97,8 @@
           class="grid-wrapper"
           :style="{ transform: `scale(${store.gridZoom})` }"
         >
-          <!-- Substrate-based renderer dispatch -->
-          <Grid
-            v-if="store.substrateType === 'grid2d' || store.substrateType === 'grid3d'"
-            :grid-width="store.gridWidth"
-            :grid-height="store.gridHeight"
-            :agents="store.agents"
-            :affordances="store.affordances"
-            :heat-map="store.heatMap"
-            :substrate="store.substrateMetadata"
-          />
           <AspatialView
-            v-else-if="store.substrateType === 'aspatial'"
+            v-if="store.substrateMetadata?.kind === 'aspatial'"
             :meters="store.agentMeters"
             :meter-metadata="store.meterMetadata"
             :presentation="store.presentation"
@@ -117,9 +107,14 @@
             :last-action="store.lastAction"
             :last-affordance="currentAffordanceType"
           />
+          <Grid
+            v-else
+            :grid="store.grid"
+            :heat-map="store.heatMap"
+            :substrate="store.substrateMetadata"
+          />
 
-          <!-- Spatial-only overlays (only for grid substrates) -->
-          <template v-if="store.substrateType === 'grid2d' || store.substrateType === 'grid3d'">
+          <template v-if="store.grid">
             <!-- Interaction progress ring overlay (temporal mechanics) -->
             <InteractionProgressRing
               v-if="store.agents && store.agents.length > 0 && store.interactionProgress > 0"
@@ -132,7 +127,7 @@
             <NoveltyHeatmap
               v-if="store.rndMetrics && store.rndMetrics.novelty_map"
               :novelty-map="store.rndMetrics.novelty_map"
-              :grid-size="store.gridWidth"
+              :grid-size="store.grid.width"
               :cell-size="75"
             />
           </template>
@@ -275,7 +270,7 @@ watch(() => store.currentEpisode, (newEpisode, oldEpisode) => {
 
 // Watch for critical meter events. "Critical" is a declared fact (a lethal bound within
 // reach — see isMeterCritical); the message is built from the declared cascades. Nothing
-// here knows a meter's name (PDR-0025). With no metadata (server predates the contract),
+// here knows a meter's name. With no metadata (server predates the contract),
 // no events fire.
 watch(() => store.agentMeters, (newMeters) => {
   if (!newMeters || !newMeters.agent_0) return

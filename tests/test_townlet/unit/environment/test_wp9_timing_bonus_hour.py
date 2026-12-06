@@ -14,6 +14,7 @@ from pathlib import Path
 import torch
 import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
 from townlet.universe.compiler import UniverseCompiler
 
 REPO = Path(__file__).resolve().parents[4]
@@ -36,31 +37,37 @@ def _env(tmp_path: Path, *, timing_bonus: bool):
         )
         drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
-    return universe.create_environment(num_agents=1, level_name=LEVEL, device="cpu")
+    return start_vector_action_episode(universe, level=LEVEL, worlds=("worker",))
 
 
-def _shaping_per_step(env) -> list[tuple[int, float]]:
-    """(hour the action was taken at, shaping reward) for INTERACT on WORK at hours 8..10."""
-    actions = {action.name: index for index, action in enumerate(env.action_space.actions)}
-    torch.manual_seed(0)
-    env.reset()
+def _shaping_per_step(env, step) -> list[tuple[int, float]]:
     out = []
-    for _ in range(11):
+
+    def record(actions):
         acted_hour = env.time_of_day
-        action = actions["WAIT"]
-        if acted_hour in (8, 9, 10):
-            env.positions[0] = env.affordances["WORK"].to(env.positions.dtype)
-            for meter in ("energy", "mood"):
-                env.meters[0, env.meter_name_to_index[meter]] = 1.0
-            action = actions["INTERACT"]
-        _obs, _reward, _done, info = env.step(torch.tensor([action], device=env.device))
-        out.append((acted_hour, float(info["reward_components"]["shaping"][0])))
+        result = step(actions)
+        out.append((acted_hour, float(result.info["reward_components"]["shaping"][0])))
+        if acted_hour in (9, 10):
+            assert result.info["successful_interactions"] == {0: "WORK"}
+        return result
+
+    walk_to_affordances(env, record, ("WORK",))
+    assert env.time_of_day <= 8
+    while len(out) < 11:
+        action = "INTERACT" if env.time_of_day in (9, 10) else "WAIT"
+        record(torch.tensor([env.action_ids[action]], device=env.device))
     return out
 
 
+def _paired_trace(tmp_path, *, timing_bonus):
+    with torch.random.fork_rng(devices=[]):
+        torch.default_generator.manual_seed(0)
+        return _shaping_per_step(*_env(tmp_path, timing_bonus=timing_bonus))
+
+
 def test_timing_bonus_steps_and_rewards_the_acted_hour(tmp_path):
-    base = _shaping_per_step(_env(tmp_path, timing_bonus=False))
-    with_bonus = _shaping_per_step(_env(tmp_path, timing_bonus=True))
+    base = _paired_trace(tmp_path, timing_bonus=False)
+    with_bonus = _paired_trace(tmp_path, timing_bonus=True)
     assert [hour for hour, _ in base] == [hour for hour, _ in with_bonus] == list(range(11))
     deltas = {hour: round(bonus - plain, 6) for (hour, plain), (_, bonus) in zip(base, with_bonus, strict=True)}
     # WORK succeeds at 9 and 10 (opens 9..17), but the window is hour 9 only: the bonus lands

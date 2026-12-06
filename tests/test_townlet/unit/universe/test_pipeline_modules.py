@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -13,7 +12,6 @@ from townlet.universe.declarations import DeclarationStore
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
 from townlet.universe.loaders.v21 import load_v21_configs
-from townlet.universe.validation.feasibility import grid_capacity_for_substrate
 from townlet.universe.validation.references import build_symbol_table, resolve_references
 from townlet.universe.validation.semantics import select_primary_level, validate_v21_semantics
 
@@ -35,7 +33,7 @@ def test_load_v21_configs_returns_raw_configs(tmp_path: Path) -> None:
 
 def test_load_v21_configs_loads_root_optional_artifacts(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
-    (config_dir / "action_labels.yaml").write_text(yaml.safe_dump({"custom": {0: "PORT"}}))
+    (config_dir / "action_labels.yaml").write_text(yaml.safe_dump({"action_labels": {"custom": {0: "PORT"}}}))
 
     raw = load_v21_configs(config_dir)
 
@@ -269,9 +267,9 @@ def test_validate_v21_semantics_rejects_affordance_interaction_with_unknown_mete
 
 def test_validate_v21_semantics_rejects_unknown_enabled_affordance(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
-    training_path = config_dir / "levels" / "L0_test" / "training.yaml"
+    training_path = config_dir / "levels" / "L0_test" / "curriculum.yaml"
     training_doc = yaml.safe_load(training_path.read_text())
-    training_doc["training"]["enabled_affordances"].append("BOGUS_JOB")
+    training_doc["curriculum"]["enabled_affordances"].append("BOGUS_JOB")
     training_path.write_text(yaml.safe_dump(training_doc, sort_keys=False))
 
     raw = load_v21_configs(config_dir)
@@ -287,7 +285,7 @@ def test_validate_v21_semantics_has_no_fallback_for_required_training_fields(tmp
     """
     config_dir = _copy_experiment(tmp_path)
     raw = load_v21_configs(config_dir)
-    del raw.levels["L0_test"].training.enabled_affordances
+    del raw.levels["L0_test"].curriculum.curriculum.enabled_affordances
 
     with pytest.raises(AttributeError, match="enabled_affordances"):
         validate_v21_semantics(raw, config_dir, source_map=None)
@@ -295,19 +293,13 @@ def test_validate_v21_semantics_has_no_fallback_for_required_training_fields(tmp
 
 def test_validate_v21_semantics_rejects_grid_capacity_exceeded(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
-    stratum_path = config_dir / "stratum.yaml"
-    stratum_doc = yaml.safe_load(stratum_path.read_text())
-    stratum_doc["stratum"]["substrate"]["grid"]["width"] = 2
-    stratum_doc["stratum"]["substrate"]["grid"]["height"] = 2
-    stratum_path.write_text(yaml.safe_dump(stratum_doc, sort_keys=False))
+    arena_path = config_dir / "levels" / "L0_test" / "arena.yaml"
+    arena = yaml.safe_load(arena_path.read_text())
+    for axis in arena["arena"]["axes"]:
+        axis["size"] = 2
+    arena_path.write_text(yaml.safe_dump(arena))
 
     raw = load_v21_configs(config_dir)
 
     with pytest.raises(CompilationError, match="GRID_CAPACITY_EXCEEDED"):
         validate_v21_semantics(raw, config_dir, source_map=None)
-
-
-def test_grid_capacity_for_gridnd_substrate() -> None:
-    substrate = SimpleNamespace(type="gridnd", gridnd=SimpleNamespace(dimension_sizes=[2, 3, 5]))
-
-    assert grid_capacity_for_substrate(substrate) == 30

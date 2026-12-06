@@ -13,10 +13,15 @@ live mask.
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
+import pytest
 import torch
+import yaml
 
+from tests.test_townlet.helpers.item_episode import place_agents_at_origin, place_start_item_at_origin
+from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 from townlet.determinism import seed_all
 
@@ -28,22 +33,25 @@ def _env(num_agents: int):
     seed_all(5)
     env = make_vectorized_env_from_pack(ITEMS_SMOKE, level_name=LEVEL, num_agents=num_agents, device=torch.device("cpu"))
     seed_all(5)
-    env.reset()
+    start_manual_episode(env)
     return env
 
 
-def _free_cell(env, world: int) -> tuple[int, int]:
-    occupied = {tuple(item.position) for item in env.item_manager.items_in_world(world)}
-    return next((x, y) for x in range(5) for y in range(5) if (x, y) not in occupied)
-
-
-def _carry(env, item_type: str, world: int):
-    position = _free_cell(env, world)
-    item = env.item_manager.spawn_item(world, item_type, position, current_tick=0)
-    assert item is not None
-    env.positions[world] = torch.tensor(position, dtype=env.positions.dtype)
-    assert env.item_handler.handle_get_action(agent_idx=world, agent_position=env.positions[world], current_tick=0, meters=env.meters)
-    return item
+def _medkit_episode(tmp_path, monkeypatch, duration):
+    pack = tmp_path / "pack"
+    shutil.copytree(ITEMS_SMOKE, pack, ignore=shutil.ignore_patterns(".compiled"))
+    place_start_item_at_origin(pack, LEVEL, "medkit")
+    catalog = pack / "items.yaml"
+    document = yaml.safe_load(catalog.read_text())
+    medkit = next(item for item in document["items"]["item_types"] if item["id"] == "medkit")
+    medkit["duration"] = duration
+    # A held item can end one world's episode without touching the other lane.
+    medkit["interactions"]["on_use"].append({"modify": "bar.energy", "value": "0.0"})
+    catalog.write_text(yaml.safe_dump(document, sort_keys=False))
+    env = make_vectorized_env_from_pack(pack, level_name=LEVEL, num_agents=2, device="cpu")
+    place_agents_at_origin(env, monkeypatch)
+    _, step = start_manual_episode(env)
+    return env, step
 
 
 def _action(env, name: str) -> int:
@@ -55,34 +63,42 @@ def test_the_manager_owns_the_inventory_the_env_and_handler_use() -> None:
     assert env.item_inventory is env.item_manager.inventory is env.item_handler.inventory
 
 
-def test_an_item_that_expires_while_held_leaves_its_slot_and_using_the_slot_is_harmless() -> None:
-    env = _env(2)
-    medkit = _carry(env, "medkit", world=1)
-    slot = int((env.item_inventory.slots[1] == medkit.instance_id).nonzero()[0])
-    medkit.duration_remaining = 0  # expires at the next item tick
-
+def test_an_item_that_expires_while_held_leaves_its_slot_and_using_the_slot_is_harmless(tmp_path, monkeypatch) -> None:
+    env, step = _medkit_episode(tmp_path, monkeypatch, duration=2)
+    (medkit,) = env.item_manager.items_in_world(1)
     wait = _action(env, "WAIT")
-    env.step(torch.tensor([wait, wait]))
+    step(torch.tensor([wait, _action(env, "GET")]))
+    slot = int((env.item_inventory.slots[1] == medkit.instance_id).nonzero()[0])
+    step(torch.tensor([wait, wait]))
+    assert medkit.duration_remaining == 0
+    step(torch.tensor([wait, wait]))
     assert medkit.instance_id not in env.item_manager.live_items
     assert int(env.item_inventory.slots[1, slot]) == -1
     assert medkit.instance_id not in env.item_inventory.items
 
-    # The emptied slot is a no-op to use, not a crash of every world.
-    env.step(torch.tensor([wait, _action(env, f"USE_SLOT_{slot}")]))
+    use = _action(env, f"USE_SLOT_{slot}")
+    assert not env.get_action_masks()[1, use]
+    with pytest.raises(ValueError, match="manual actions must be legal"):
+        step(torch.tensor([wait, use]))
+    assert not env.item_handler.handle_use_slot_action(agent_idx=1, slot_idx=slot, current_tick=env.global_tick, meters=env.meters)
+    step(torch.tensor([wait, wait]))
 
 
-def test_a_done_worlds_items_neither_age_nor_expire() -> None:
-    env = _env(2)
-    frozen = _carry(env, "medkit", world=0)
-    ticking = _carry(env, "medkit", world=1)
-    frozen.duration_remaining = ticking.duration_remaining = 2
-    env.dones[0] = True
-
-    wait = _action(env, "WAIT")
+def test_a_done_worlds_items_neither_age_nor_expire(tmp_path, monkeypatch) -> None:
+    env, step = _medkit_episode(tmp_path, monkeypatch, duration=4)
+    (frozen,) = env.item_manager.items_in_world(0)
+    (ticking,) = env.item_manager.items_in_world(1)
+    get, wait = _action(env, "GET"), _action(env, "WAIT")
+    step(torch.tensor([get, get]))
+    assert int(env.item_inventory.slots[0, 0]) == frozen.instance_id
+    assert int(env.item_inventory.slots[1, 0]) == ticking.instance_id
+    death = step(torch.tensor([_action(env, "USE_SLOT_0"), wait]))
+    assert death.dones.tolist() == [True, False]
+    remaining = frozen.duration_remaining
+    assert remaining > 0
     for _ in range(3):
-        env.step(torch.tensor([wait, wait]))
-
-    assert frozen.instance_id in env.item_manager.live_items and frozen.duration_remaining == 2
+        step(torch.tensor([wait, wait]))
+    assert frozen.instance_id in env.item_manager.live_items and frozen.duration_remaining == remaining
     assert ticking.instance_id not in env.item_manager.live_items
 
 
