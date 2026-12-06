@@ -5,7 +5,6 @@ This test suite demonstrates the P1 bug where the hardcoded movement_mask
 with fewer than 4 movement actions.
 
 Bug Location: src/townlet/environment/vectorized_env.py:595
-See: docs/bugs/movement-mask-dynamic-action-spaces.md
 """
 
 import torch

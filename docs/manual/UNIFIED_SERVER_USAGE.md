@@ -49,3 +49,8 @@ runs/l1-demo/
 ```
 
 When recording is enabled, the recorder writes below the same run’s checkpoint directory. If the viewer reports no checkpoints, check the selected metrics database and checkpoint root and confirm that training has published a file with its sidecar. If the WebSocket port is occupied, choose an available port with `--inference-port` and point the frontend at that port. Press Ctrl+C in the supervisor terminal to request shutdown.
+
+## Security
+
+The inference server listens on all interfaces with no authentication. Run it on a trusted
+network. See [SECURITY.md](../../SECURITY.md).

@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
-"""L2 pre-raster baseline harness (token-obs unit 3, hamlet-fa6bb6da4a).
+"""L2 feedforward training baseline harness.
 
-Freezes the shipped-L2 feedforward training baseline BEFORE the token cut kills the
-raster observation path (spec §6 unit 3). Reversal trigger 1 reads this baseline
-forever: token networks must reach >= 80% of its final greedy survival within the
-same env-step budget (seed-level IQM).
-
-Phase-0 constraint: src/townlet/ is FROZEN. This script only drives shipped code.
-Greedy evaluation of any brain family is scripts/evaluate_policy.py.
+Trains the shipped L2 level headlessly at a chosen seed and extracts survival curves, so
+later observation or network changes can be compared against a fixed, reproducible
+baseline at the same env-step budget. It only drives shipped code. Greedy evaluation of
+any brain family is scripts/evaluate_policy.py.
 
 Subcommands:
   train  --seed N --episodes E --world-roster <json> [--run-root runs/l2_baseline]

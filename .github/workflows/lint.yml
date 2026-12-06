@@ -21,7 +21,9 @@ jobs:
           python-version: "3.13"
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v1
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
 
       - name: Install dependencies
         run: uv sync --all-extras
@@ -58,8 +60,8 @@ jobs:
 
       - name: No-Defaults Linter - Enforce no unauthorized defaults
         run: |
-          echo "Running no-defaults linter - all defaults must be whitelisted, and the whitelisted count may only fall"
-          python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.txt --ratchet .defaults-ratchet
+          echo "Running no-defaults linter - all defaults must be whitelisted, and the whitelisted count must match .defaults-ratchet"
+          uv run python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.txt --ratchet .defaults-ratchet
           if [ $? -ne 0 ]; then
             echo "❌ Unauthorized defaults found. See error output above."
             exit 1

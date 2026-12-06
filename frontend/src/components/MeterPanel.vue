@@ -6,7 +6,7 @@
     </div>
 
     <!--
-      One flat list in compiled index order (PDR-0025). Every rendering decision below comes
+      One flat list in compiled index order. Every rendering decision below comes
       from the meter's declared metadata or the pack's declared presentation — never from
       the meter's name.
     -->

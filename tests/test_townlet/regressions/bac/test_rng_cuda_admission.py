@@ -2375,8 +2375,11 @@ def inherited_pid_child(queue: Any, ordinary_output: str) -> None:
     queue.put(("cuda core inherited pid gates fail closed", os.getpid(), os.getppid(), qualified))
 
 
-def test_isolated_inherited_pid_gate_refusal(tmp_path: Path) -> None:
+def test_isolated_inherited_pid_gate_refusal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert hasattr(os, "fork") and Path("/proc/self/task").is_dir(), "Linux fork guard prerequisite unavailable; UNRUN"
+    # The child forks from a single OS thread. Without this, importing torch starts an OpenMP pool in the
+    # spawned child whenever the ambient environment does not already pin the thread count.
+    monkeypatch.setenv("OMP_NUM_THREADS", "1")
     before = ambient_snapshot()
     parent_pid = os.getpid()
     qualified = bootstrap._qualification_active()

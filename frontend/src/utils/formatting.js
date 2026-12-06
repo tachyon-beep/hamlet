@@ -3,8 +3,8 @@
  *
  * Reusable, pure formatting functions for consistent display.
  *
- * Presentation is DECLARED, honest by default, and never inferred from a variable's name
- * (PDR-0025). Nothing in this module takes a meter or affordance name to decide how a value
+ * Presentation is DECLARED, honest by default, and never inferred from a variable's name.
+ * Nothing in this module takes a meter or affordance name to decide how a value
  * looks: every meter function is driven by the meter's declared metadata (`bounds`,
  * `lethal_min` / `lethal_max`, `cascades_to`, sent on the `connected` message) plus an
  * optional presentation entry from the pack's `presentation.yaml`. Absent a declaration, the

@@ -29,12 +29,9 @@ ENV/
 env/
 .venv/
 
-# UV
+# UV (uv.lock is tracked: it makes the environment reproducible)
 .uv/
-# uv.lock is DELIBERATELY tracked. Townlet is an application, not a library: the
-# lockfile is the only artifact that makes an environment reproducible, and a
-# project whose spine is content-addressed provenance cannot ship without one.
-# It was ignored here until 2026-08-11.
+.uv-cache/
 
 # IDEs
 .vscode/
@@ -52,9 +49,12 @@ htmlcov/
 .tox/
 .nox/
 .hypothesis/
+.benchmarks/
+.pt-basetemp/
 
 # Type checking
 .mypy_cache/
+.ruff_cache/
 .dmypy.json
 dmypy.json
 .pytype/
@@ -86,33 +86,19 @@ models/
 *.pth
 *.ckpt
 
-# MLflow
-mlruns/
-test_mlruns/
-
-# Oracle / Differential harness
-.oracle/
+# Compiled universe caches
+**/.compiled/
 
 # Data
 data/
 *.csv
-!.claude/skills/**/*.json
-# WARNING: this `*.json` is GLOBAL despite sitting under "# Data". It is the root
-# cause WS-0 (hamlet-8eeaba1461) is chasing: it silently excluded the frontend's
-# package metadata from version control, which is why hamlet-d892e161c0 reads as
-# "package.json is missing" rather than "package.json was never committable".
-# The negation above shows someone hit this before and patched one case instead
-# of the rule. Narrowing it fully is WS-0's call — it also catches .mcp.json and
-# the plan review artifacts, which need their own triage.
+# JSON is treated as run output by default; track a specific file with a negation.
 *.json
 # Dependency manifests are never data. These MUST be tracked.
 !frontend/package.json
 !frontend/package-lock.json
 !package.json
 !package-lock.json
-# Project-level Claude Code settings are policy, not data: they carry the PDR-0101 merge
-# permission and the session hooks. Tracked deliberately (2026-09-02); settings.local.json stays ignored.
-!.claude/settings.json
 *.pkl
 *.pickle
 
@@ -127,7 +113,7 @@ data/
 *.log
 
 # Frontend
-frontend/node_modules/
+node_modules/
 frontend/dist/
 frontend/.vite/
 
@@ -135,8 +121,6 @@ frontend/.vite/
 docs/_build/
 site/
 .worktrees/
-
-test_migration_checkpoints/*
 
 # DO NOT
 *.backup
@@ -147,22 +131,23 @@ test_migration_checkpoints/*
 *.msgpack
 
 tmp/
-tmp_4m_debug/
-tmp_sim_4m/
 
-# Local analysis state
-.weft/
-# Wardline scan artifacts
-.wardline/
-findings.jsonl
-
-# Local MCP configuration can contain credentials
+# Local developer-tool state and MCP configs (may embed tokens); never commit
+.filigree/
+loomweave.yaml
 .mcp.json
+.codex/
+.codex-attachments/
+.aws/
 
 # Claude Code agent worktrees (transient; never track)
 .claude/worktrees/
 
-# Product evidence records are versioned even where they are csv/json (M4 baselines, PDR-0141)
-!docs/product/baselines/**
+# Internal working material: reviews, plans, archived docs, product records. Kept locally, not published.
+internal/
 
-# Ephemeral BAC qualification writer lock
+# Agent instructions and agent settings are local to the maintainer's machine, not published.
+/CLAUDE.md
+/AGENTS.md
+/frontend/CLAUDE.md
+/.claude/

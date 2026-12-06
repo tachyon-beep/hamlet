@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""M4 equal-step L2 token feedforward/recurrent engineering check.
+"""Equal-step L2 token-network regression check (feedforward and recurrent cells).
 
-The frozen denominator is ``docs/product/baselines/2026-08-l2-preraster``.
-Every candidate cell uses representative seed 45 and that baseline run's exact
-summed-live-agent transition budget. Seed 45 is the shortest and lowest-scoring
-member of the frozen cohort, so it is the strictest cheap deterministic engineering
-check. A vector environment step is indivisible: if its live lanes would exceed the
-remaining budget, training stops before that step and records the shortfall. A run
-is budget-compliant when that conservative shortfall is at most ``num_agents - 1``;
-exact equality is reported separately.
+Each candidate cell trains L2 at representative seed 45 under the exact summed
+live-agent transition budget of the reference L2 baseline run, and reports greedy
+survival against that baseline. Seed 45 is the shortest and lowest-scoring member of
+the reference cohort, so it is the strictest cheap deterministic check. A vector
+environment step is indivisible: if its live lanes would exceed the remaining budget,
+training stops before that step and records the shortfall. A run is budget-compliant
+when that conservative shortfall is at most ``num_agents - 1``; exact equality is
+reported separately.
 
 Brain widths are never synthesized here. ``--brain-template`` is a required,
 complete ``brain.yaml`` whose architecture and aggregator must match the cell.

@@ -1,6 +1,6 @@
-# HAMLET Reference Model Pack (runnable example)
+# Townlet Reference Model Pack (runnable example)
 
-This is a runnable reference pack for the current compiler. Its canonical `variables` declaration replaces the historical profile language in `../config-complete.yaml`; that dated design sketch is not a supported schema. Filenames below are transport conventions.
+This is a runnable reference pack for the current compiler. Filenames below are transport conventions.
 
 Layout:
 

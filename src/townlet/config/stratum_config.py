@@ -114,7 +114,7 @@ class AspatialConfig(BaseModel):
 class SubstrateConfig(BaseModel):
     """Substrate configuration (spatial or aspatial)."""
 
-    # "grid3d" was deleted from this Literal (WS-7 first knockdown): it never
+    # "grid3d" was deleted from this Literal: it never
     # had a SubstrateFactory branch, so it could only compile toward a
     # guaranteed factory crash. The working 3-D path is type: grid with
     # topology: cubic (Grid3DSubstrate).

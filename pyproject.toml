@@ -1,20 +1,22 @@
 [project]
 name = "townlet"
 version = "0.1.0"
-description = "A pedagogical Deep Reinforcement Learning environment designed to trick students into learning graduate-level RL"
+description = "Deep reinforcement-learning environments authored as configuration: declare a world in YAML, compile it, and train on it with PyTorch"
 readme = "README.md"
 requires-python = ">=3.13"
 license = { text = "MIT" }
 authors = [
-    { name = "John", email = "john@foundryside.dev" }
+    { name = "John Morrissey", email = "john@foundryside.dev" }
 ]
 keywords = [
     "reinforcement-learning",
     "deep-learning",
     "machine-learning",
-    "ai",
-    "education",
     "drl",
+    "game-design",
+    "simulation",
+    "yaml",
+    "config-driven",
     "q-learning",
     "lstm",
     "pomdp",
@@ -24,16 +26,16 @@ keywords = [
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
-    "Intended Audience :: Education",
+    "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
-    "Operating System :: OS Independent",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3 :: Only",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
-    "Topic :: Education",
     "Topic :: Scientific/Engineering",
-    "Framework :: Pytest",
+    "Topic :: Games/Entertainment :: Simulation",
     "Typing :: Typed",
 ]
 # Every entry below is imported somewhere in src/, tests/ or scripts/. Floors are
@@ -41,7 +43,7 @@ classifiers = [
 # floor is a claim about compatibility that nothing verifies.
 dependencies = [
     "numpy>=2.4.4",
-    "torch>=2.11.0,<2.12",  # upper bound: triton 3.7.0 segfaults inside pytest (issue hamlet-74197422b3)
+    "torch>=2.11.0,<2.12",  # upper bound: triton 3.7.0 segfaults inside pytest
     "tensorboard>=2.20.0",  # no direct import: required by torch.utils.tensorboard.SummaryWriter
     "fastapi>=0.136.1",
     "uvicorn[standard]>=0.46.0",
@@ -74,9 +76,8 @@ dev = [
     "vulture>=2.16",
     "pytest-xdist>=3.6",
 ]
-# Consumed only by src/townlet/recording/. That subsystem is slated for removal
-# once its intent is captured (issue hamlet-16ae192d42) — delete this extra in
-# the same change. msgpack/lz4 are not repeated here: they are runtime deps.
+# Consumed only by src/townlet/recording/. msgpack and lz4 are not repeated here:
+# they are runtime dependencies.
 recording = [
     "ffmpeg-python>=0.2.0", # Video export
     "pillow>=12.2.0",       # Image manipulation
@@ -97,7 +98,7 @@ target-version = ['py313']
 [tool.ruff]
 line-length = 140
 target-version = "py313"
-# Review probe scripts frozen as they ran, not maintained code.
+# Review probe scripts kept as they ran, not maintained code.
 extend-exclude = ["rereview-2026-10-31"]
 
 [tool.ruff.lint]

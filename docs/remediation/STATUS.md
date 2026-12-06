@@ -230,7 +230,7 @@ had no CI run. The first one will be the PR's. Do not read the absence of a red 
   rises *or falls* without the file being lowered. Lower `.defaults-ratchet` whenever the count
   drops.
 - **Never branch on a variable's name (PDR-0045).**
-- **Work only in `src/townlet/`.** Never edit `.oracle/`.
+- **Work only in `src/townlet/`.**
 - **Merging.** Run `gh pr merge <n> --merge` as a plain command, never in a `;`/`&&` compound.
   Autonomous merge to `main` is allowed under PDR-0101 once every CI row at the tip is green and
   the README is re-verified. Tags, releases and `gh pr close` escalate to the owner.
@@ -254,8 +254,9 @@ had no CI run. The first one will be the PR's. Do not read the absence of a red 
   to the fix diff only. A refusal-only fix that the coordinator has mutation-checked needs none.
 - **Packages that touch disjoint files may run in parallel** (the briefs name file ownership).
   They merge one at a time; a later merge reruns the gate on the combined tree.
-- **The standing probe battery** (`/home/john/hamlet-bac-salvage/parity/`) runs once per merge as
-  one scripted command. Write a new probe only for a new claim.
+- **Validation is ordinary professional engineering.** The test suite can be as rigorous as it needs to be;
+  nothing is hoarded around it (no evidence trees, kept logs or provenance records). Per merge: CI green, a
+  review sized to the risk, and a small smoke. Run deep probes only when a change targets that property.
 - **Every defect a review finds routes to a fix round** before the next package builds on it.
 
 ### 4.2 Severity bar
@@ -288,8 +289,6 @@ uv run python scripts/gen_expression_functions_doc.py --check
 Invariants checked alongside the gate:
 - **`token_type_schema_hash` starts with `de093a6e9f59924e` on every compilable shipped level.**
   It is the transfer contract; any change that moves it is wrong.
-- If a shipped pack's files change, run `uv run python scripts/regen_frozen_live_inputs.py` and
-  commit the inventory diff. The drift test pins input digests.
 
 ---
 
@@ -706,7 +705,6 @@ The detail is in the commit messages and the lens closure tables.
 | `docs/remediation/rereview-2026-10-31/BRIEF.md` | The re-review bar, scope and method |
 | `docs/remediation/rereview-2026-10-31/<lens>/REVIEW.md` | Each lens's full record: findings, known-item classification, closure tables |
 | `docs/remediation/rereview-2026-10-31/<lens>/probes/*.py` | The lens probes used for the green call |
-| `scripts/regen_frozen_live_inputs.py` | Regenerates the pinned input digests after a pack change |
 
 About the probes:
 - They are frozen evidence, excluded from ruff.

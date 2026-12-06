@@ -344,33 +344,6 @@ def test_an_underspecified_meter_type_is_a_compile_error(tmp_path: Path) -> None
         MeterConfig(name="m", description="d", range_type={"kind": "normalized"})  # deleted member
 
 
-def test_the_reference_config_meters_parse_against_the_current_schema() -> None:
-    """`configs/reference/config-complete.yaml` calls itself the authoritative reference and
-    is reachable by no gate.
-
-    `scripts/validate_compiler_cli.py` only descends directories containing an
-    `experiment.yaml`, so a loose reference YAML is never validated — and the per-meter cut
-    initially left one meter on the deleted `unbounded` member because the migration matched
-    a bare value and that line carried a trailing comment. An author copying the block got a
-    parse error from a file whose whole job is to be copied.
-
-    This pins the meters block specifically, not the whole file: the file is a documentation
-    artifact with deliberate omissions elsewhere.
-    """
-    import yaml as _yaml
-
-    from townlet.config.environment_config import MeterConfig
-
-    reference = Path("configs/reference/config-complete.yaml")
-    data = _yaml.safe_load(reference.read_text())
-    meters = data["environment"]["meters"]
-    assert meters, "the reference config must declare meters"
-
-    for raw in meters:
-        parsed = MeterConfig(**raw)
-        assert parsed.range_type.kind, f"{parsed.name} must declare a range_type kind"
-
-
 # --------------------------------------------------------------------------------------
 # The clamp_and_validate phase (hamlet-f46e2b381a — the architecture half)
 # --------------------------------------------------------------------------------------

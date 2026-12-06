@@ -1,55 +1,38 @@
 # Episode Replay System - Usage Guide
 
-> ⚠️ **Recovered from archive 2026-08-26 — accurate subsystem, stale config paths.**
->
-> The subsystem this document describes **does ship** (module paths verified against
-> `src/townlet/` on 2026-08-26). It is recovered because it is the only operator
-> documentation for that surface.
->
-> **Known wrong:** every example config path of the form `configs/<name>.yaml` is dead.
-> That flat layout was replaced by config *packs* — pack-root shared files plus
-> `levels/<level>/` overrides, e.g. `configs/default_curriculum/levels/L1_full_observability/`.
-> See `CLAUDE.md` §"Configuration System". Translate paths as you read; do not copy the
-> example invocations verbatim. The old `live_inference` CLI flags
-> `--db` and `--recordings` shown below are no longer exposed. Code that
-> enables replay through `LiveInferenceServer` supplies `db_path` and
-> `recordings_dir`. For DemoRunner recordings, `recordings_dir` is the
-> checkpoint run namespace (`checkpoints/run-…/`), regardless of the
-> currently configured recording sink.
-
-
 ## Quick Start
+
+Below, `RUN_ID` is the training run ID and `RECORDINGS_ROOT` is that run's checkpoint namespace
+(for example `runs/l1-demo/checkpoints/run-<digest>/`).
 
 ### 1. Start Inference Server with Replay Support
 
-```bash
-cd /home/john/hamlet
+Replay mode has no command-line flag. Start the viewer from Python with `run_server`, passing a
+database and a recordings directory. The paths below follow the run layout in
+[UNIFIED_SERVER_USAGE.md](UNIFIED_SERVER_USAGE.md):
 
-# Start server with replay enabled
-python -m townlet.demo.live_inference \
-  checkpoints_level2_5 \
-  8766 \
-  0.2 \
-  10000 \
-  configs/townlet_level_2_5_temporal.yaml \
-  --db demo_level2_5.db \
-  --recordings "$RECORDINGS_ROOT"
+```python
+from townlet.demo.live_inference import run_server
+
+run_server(
+    "runs/l1-demo/checkpoints",  # checkpoint root (live inference mode)
+    port=8766,
+    step_delay=0.2,  # 5 steps/sec
+    config_dir="configs/default_curriculum",
+    level_name="L1_full_observability",
+    source_db_path="runs/l1-demo/metrics.db",
+    db_path="runs/l1-demo/metrics.db",  # enables replay
+    recordings_dir="runs/l1-demo/checkpoints/run-<digest>",  # checkpoint run namespace
+)
 ```
 
-**Arguments**:
-
-1. `checkpoints_level2_5` - Checkpoint directory (for live inference mode)
-2. `8766` - WebSocket port
-3. `0.2` - Step delay (5 steps/sec)
-4. `10000` - Total episodes
-5. `configs/townlet_level_2_5_temporal.yaml` - Training config
-6. `--db demo_level2_5.db` - **Database path (enables replay)**
-7. `--recordings "$RECORDINGS_ROOT"` - **Checkpoint run namespace**
+For recordings made during training, `recordings_dir` is the run's checkpoint namespace
+(`checkpoints/run-<digest>/`), wherever the recording sink was configured to write.
 
 ### 2. Connect Frontend
 
 ```bash
-cd /home/john/hamlet/frontend
+cd frontend
 npm run dev
 # Open http://localhost:5173
 ```
@@ -64,7 +47,7 @@ npm run dev
   "type": "list_recordings",
   "filters": {
     "stage": 2,              // Optional: filter by curriculum stage
-    "reason": "periodic_100", // Optional: filter by recording reason
+    "reason": "periodic", // Optional: filter by recording reason
     "min_reward": 100.0,      // Optional: minimum reward
     "max_reward": 500.0,      // Optional: maximum reward
     "limit": 50               // Optional: max results (default 100)
@@ -80,7 +63,7 @@ npm run dev
       "survival_steps": 50,
       "total_reward": 123.4,
       "curriculum_stage": 2,
-      "recording_reason": "periodic_100",
+      "recording_reason": "periodic",
       "timestamp": 1699123456.78,
       "file_path": "recordings/run-…/lane-0/episode_000100.msgpack.lz4",
       "file_size_bytes": 8192,
@@ -355,7 +338,7 @@ Switch by loading a replay. Return to live inference by loading a checkpoint.
 
 ### "Replay not available (no database)"
 
-Server wasn't started with `--db` and `--recordings` arguments. Restart with replay parameters.
+The server was started without `db_path` and `recordings_dir`. Restart it with both (see Quick Start).
 
 ### "Recording not found"
 
@@ -402,20 +385,14 @@ ws.send(JSON.stringify({
 
 ### Query by Recording Reason
 
-Recording reasons include:
-
-- `periodic_100` - Every 100th episode
-- `stage_2_pre_transition` - Before stage transition
-- `top_10.0pct` - Top 10% reward
-- `bottom_10.0pct` - Bottom 10% reward (failures)
-- `stage_2_first_5` - First 5 episodes at stage 2
+The recorder selects episodes by the periodic criterion only, so every recording's reason is
+`periodic`:
 
 ```javascript
-// Find all stage transition recordings
 ws.send(JSON.stringify({
   type: "list_recordings",
   filters: {
-    reason: "stage_2_pre_transition"
+    reason: "periodic"
   }
 }));
 ```
@@ -454,7 +431,7 @@ Want to export episodes to MP4 for YouTube or offline viewing? See **VIDEO_EXPOR
 # Export single episode
 python -m townlet.recording export 500 \
   --run-id "$RUN_ID" --lane 0 \
-  --database demo.db \
+  --database runs/l1-demo/metrics.db \
   --recordings "$RECORDINGS_ROOT" \
   --output episode_500.mp4 \
   --fps 60 \

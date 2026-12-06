@@ -37,7 +37,7 @@ Other dated architecture descriptions below are not a current symbol inventory.
 - **Outputs**: an immutable `CompiledUniverse` carrying canonical DTOs, each level's compiled
   `TokenSpec`, rich metadata and the declared provenance hashes.
 - **Consumers**: `VectorizedHamletEnv` (runtime), `DemoRunner` / the training pipeline,
-  checkpoint utilities, the live-inference server, and the differential oracle harness.
+  checkpoint utilities and the live-inference server.
 - **Out of scope**: substrate implementations themselves (`STRATA.md`), and a standalone brain
   compiler — the brain rides *inside* the artifact as a validated `BrainConfig` plus
   `brain_hash`, not as an artifact of its own (`BAC.md` §2.4).
@@ -111,8 +111,8 @@ move. `metadata.provenance_id` additionally binds the pack path and toolchain (�
 - **`TokenSpec`** (`dto/token_spec.py`) — the compiled token observation: seven engine token
   types with fixed payload widths, per-universe capacities and slot bindings. `total_dims` is
   the flat width, `census` the per-type counts, `row_layout()` the per-row layout. It replaced
-  `ObservationSpec`, `ObservationField` and `ObservationActivity` (deleted at the token cut,
-  DIV-008); there is no activity mask.
+  `ObservationSpec`, `ObservationField` and `ObservationActivity` (deleted at the token cut);
+  there is no activity mask.
 - **`OptimizationData`** — tensors and lookup tables consumed by the runtime.
 
 ---
@@ -299,7 +299,7 @@ compiles and discards, so `.compiled/` never appears. Every CLI refusal exits 1 
 `[CODE] file:line - message` diagnostic, never a traceback. `scripts/validate_compiler_cli.py` iterates every pack in `configs/`.
 
 The CLI is wired into CI via `.github/workflows/config-validation.yml`. **Caveat: no workflow
-has ever run on `project-recovery`** (issue `hamlet-2100105c9a`) — the gates that actually
+has ever run on `project-recovery`** — the gates that actually
 hold on the recovery branches are run locally, by hand.
 
 ### Testing
@@ -343,9 +343,8 @@ DTO. The period must be finite, positive and integral; inactive levels remain ex
 Invalid targets and duplicated coupled clock facts fail with their origins. This is a narrow
 front-end reference, not a redesign of runtime clocks.
 
-See [the full authoring contract](../config-schemas/declarations.md),
-[the Cut A plan](../plans/2026-10-01-declaration-store-cut-a.md), and
-[PDR-0117](../product/decisions/0117-files-are-transport-declarations-are-the-unit.md).
+See [the full authoring contract](../config-schemas/declarations.md) and
+PDR-0117.
 
 ### Remaining boundaries
 

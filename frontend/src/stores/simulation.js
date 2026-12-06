@@ -55,7 +55,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   // Agent meters
   const agentMeters = ref({})
 
-  // Observer metadata (PDR-0025) — static per universe, sent on `connected`.
+  // Observer metadata — static per universe, sent on `connected`.
   // meterMetadata: declared bounds / lethality / cascades per meter, in compiled index order.
   // presentation: the pack's opt-in presentation.yaml as JSON, or null (the honest default).
   const meterMetadata = ref([])
@@ -217,7 +217,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       // ✅ Set error state for UI feedback
       connectionError.value = {
         title: 'Connection Failed',
-        message: `Could not connect to ${connectionMode} server. Please check if the backend server is running on port 8765.`
+        message: `Could not connect to ${connectionMode} server. Please check if the backend server is running on port 8766.`
       }
       isConnecting.value = false  // ✅ Stop loading state
     }
@@ -270,7 +270,7 @@ export const useSimulationStore = defineStore('simulation', () => {
         if (message.auto_checkpoint_mode !== undefined) {
           autoCheckpointMode.value = message.auto_checkpoint_mode
         }
-        // Observer metadata (PDR-0025). Missing = server predates the contract → render nothing.
+        // Observer metadata. Missing = server predates the contract → render nothing.
         meterMetadata.value = Array.isArray(message.meters) ? message.meters : []
         presentation.value = message.presentation ?? null
         break

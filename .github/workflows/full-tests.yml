@@ -2,17 +2,7 @@ name: Full Test Suite
 
 on:
   workflow_dispatch:
-  # Restored at the merge to `main` (PDR-0043 reversal trigger 2). It was deleted
-  # while the recovery lived on a branch: the scheduler reads this file from the
-  # DEFAULT branch, so a cron enabled then would have kept running against a `main`
-  # frozen at f0a9ae8a, ~160 commits behind the branch. This workflow had never
-  # passed — every scheduled run since 2025-11-03 was red, the last 64 of them
-  # against that untouched `main` — until GitHub's dormancy rule disabled it, so
-  # re-enabling it from the branch would only have resumed that stream against the
-  # wrong tree. `main` now carries the recovery, so the nightly tests something
-  # someone is working on again. Since a725bf66 this job and the per-push Tests job
-  # run the same `uv run pytest` — the `slow` marker is gone — and differ only
-  # in trigger.
+  # Nightly run of the same suite as the Tests workflow, against the default branch.
   schedule:
     - cron: "0 6 * * *"
 
@@ -32,7 +22,9 @@ jobs:
           python-version: "3.13"
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v1
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
 
       - name: Install dependencies
         run: uv sync --all-extras
@@ -42,8 +34,5 @@ jobs:
           echo "Running universe compiler validation before pytest to catch invalid configs early"
           uv run python scripts/validate_compiler_cli.py
 
-      # No marker deselection exists any more (hamlet-a0832f9004 / hamlet-6f98e38a36):
-      # the default `uv run pytest` IS the complete suite. This job differs from
-      # tests.yml only in WHEN it runs — nightly against the default branch.
-      - name: Run the complete test suite
+      - name: Run test suite
         run: uv run pytest -n auto --dist worksteal

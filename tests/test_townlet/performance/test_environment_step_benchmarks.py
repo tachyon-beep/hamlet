@@ -1,8 +1,7 @@
 """Benchmarks for environment step overhead (baseline vs VFS/items/effects).
 
-These benchmarks parameterise across population scale so the
-hot-path report (docs/performance/runtime-hot-paths.md) can compare
-vectorisation candidates across realistic agent counts.
+These benchmarks parameterise across population scale so hot-path
+measurements can compare vectorisation candidates across realistic agent counts.
 """
 
 from __future__ import annotations

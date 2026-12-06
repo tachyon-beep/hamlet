@@ -17,7 +17,7 @@ python scripts/validate_compiler_cli.py
 ```
 
 To validate one pack, call the compiler CLI directly:
-`python -m townlet.universe validate <pack>`.
+`python -m townlet.universe validate <pack> --primary-level <level>`.
 
 ### `no_defaults_lint.py`
 
@@ -35,11 +35,6 @@ See [README-no-defaults-lint.md](README-no-defaults-lint.md).
 Renders the function table in `docs/config-schemas/expressions.md` from the registry;
 `--check` fails when the document has drifted.
 
-### `regen_frozen_live_inputs.py`
-
-Regenerates the pinned input digests after a shipped pack's files change. Commit the
-inventory diff.
-
 ---
 
 ## Training
@@ -48,7 +43,7 @@ inventory diff.
 
 **Unified demo server** for training, inference, and live visualization.
 
-Single-command interface for running HAMLET training with live inference server.
+Single-command interface for running Townlet training with a live inference server.
 
 ```bash
 # Start training + inference (then run frontend separately)
@@ -75,10 +70,7 @@ inference takes the same database path through `--source-db`.
 
 ---
 
-## Evaluation and evidence
+## Evaluation and benchmarks
 
 - `evaluate_policy.py` — evaluate one published checkpoint under a declared evaluation view.
 - `benchmark_compact_token_observation.py` — CPU benchmark for token observation encoding.
-- `audit_declaration_census.py` — perturb each closed-vocabulary declaration and record what
-  the compiler notices.
-- `check_epistemic_access.py` — behaviour comparison against an explicit parent tree.

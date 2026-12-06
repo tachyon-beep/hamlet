@@ -139,7 +139,7 @@ if TYPE_CHECKING:
 # `vfs_observation_fields`, `vfs_observation_spec` and `effect_observation_slots` blocks are
 # DELETED and the `token_spec` block is the artifact's only observation product;
 # `observation_schema_hash` is REDEFINED over the TokenSpec (token-obs spec §5) and therefore
-# `vfs_hash` moves on every pack (registered as DIV-008). A 1.21 cache describes an entirely
+# `vfs_hash` moves on every pack. A 1.21 cache describes an entirely
 # different observation ABI whose stored hashes would silently mis-gate a checkpoint; the bump
 # makes it the "recompile the config pack" error.
 # 1.23: meter token payloads replace their hard-coded minmax identity with the meter's required

@@ -2,7 +2,7 @@
   <div class="app">
     <!-- ✅ Semantic HTML: header with role="banner" -->
     <header class="header" role="banner">
-      <h1>HAMLET - DRL Visualization</h1>
+      <h1>Townlet - Live Viewer</h1>
     </header>
 
     <!-- ✅ Semantic HTML: main with role="main" -->
@@ -270,7 +270,7 @@ watch(() => store.currentEpisode, (newEpisode, oldEpisode) => {
 
 // Watch for critical meter events. "Critical" is a declared fact (a lethal bound within
 // reach — see isMeterCritical); the message is built from the declared cascades. Nothing
-// here knows a meter's name (PDR-0025). With no metadata (server predates the contract),
+// here knows a meter's name. With no metadata (server predates the contract),
 // no events fire.
 watch(() => store.agentMeters, (newMeters) => {
   if (!newMeters || !newMeters.agent_0) return

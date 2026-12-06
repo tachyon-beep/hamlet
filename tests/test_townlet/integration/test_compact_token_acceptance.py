@@ -79,7 +79,7 @@ class _SubstrateCase:
 
 SUBSTRATE_CASES = (
     _SubstrateCase("grid2d", Path("configs/default_curriculum"), "L1_full_observability", 2, 118, 14),
-    _SubstrateCase("grid3d", Path("configs/differential/div003_cubic_partial"), "L2_partial_observability", 3, 152, 14),
+    _SubstrateCase("grid3d", Path("configs/test/substrate_variants/cubic_partial"), "L2_partial_observability", 3, 152, 14),
     _SubstrateCase("aspatial", Path("configs/aspatial_test"), "L0", 0, 19, 1),
 )
 

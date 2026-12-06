@@ -1,70 +1,27 @@
 ---
-name: Feature Request
-about: Suggest a new feature or enhancement
-title: '[FEATURE] '
+name: Feature request
+about: Something you want to declare in a config pack and cannot
+title: ''
 labels: enhancement
 assignees: ''
 ---
 
-## Feature Description
+## What you want to declare in YAML
 
-A clear and concise description of the feature you'd like to see.
+The declaration you wish you could write. A snippet is the most useful thing here.
 
-## Motivation / Use Case
-
-**What problem does this solve?**
-
-Describe the problem or limitation you're experiencing that this feature would address.
-
-**Why is this important?**
-
-Explain why this feature would be valuable for HAMLET users or students learning RL.
-
-## Proposed Solution
-
-**How should this feature work?**
-
-Describe your proposed implementation or behavior. Be as specific as possible.
-
-```python
-# If applicable, show pseudocode or example usage
-env = VectorizedHamletEnv(config)
-result = env.your_proposed_feature()
+```yaml
+# The config you would like to write
 ```
 
-## Alternatives Considered
+## What it lets a designer express
 
-What alternative solutions or features have you considered? Why is your proposed solution better?
+The mechanic, observation, reward or experiment this makes possible, in a sentence or two.
 
-## Pedagogical Value (if applicable)
+## What stops you today
 
-**How does this help students learn RL?**
+What you tried in config, and where it fails or needs Python.
 
-Since HAMLET is a pedagogical project, explain how this feature contributes to the learning experience:
+## Alternatives
 
-- Does it create interesting failure modes?
-- Does it demonstrate RL concepts more clearly?
-- Does it enable new curriculum levels?
-
-## Implementation Details (optional)
-
-If you have ideas about implementation:
-
-- Which files/modules would be affected?
-- Are there any dependencies or prerequisites?
-- Would this be a breaking change?
-
-## Related Issues/PRs
-
-Link any related issues or pull requests.
-
-## Additional Context
-
-Add any other context, screenshots, research papers, or examples about the feature request here.
-
-## Checklist
-
-- [ ] I have searched existing issues to avoid duplicates
-- [ ] I have clearly described the use case and motivation
-- [ ] I have considered alternative approaches
-- [ ] I have thought about pedagogical implications (if applicable)
+Workarounds you have found, if any.

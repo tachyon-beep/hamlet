@@ -5,26 +5,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-INVENTORY = ROOT / "docs/product/evidence/static-epistemic-access/frozen-live-inputs.json"
-
-
-def test_regen_frozen_live_inputs_help_does_not_regenerate():
-    before = INVENTORY.read_bytes()
-    result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts/regen_frozen_live_inputs.py"), "--help"], capture_output=True, text=True, cwd=ROOT
-    )
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.startswith("usage:")
-    assert "inventory regenerated" not in result.stdout
-    assert INVENTORY.read_bytes() == before
-
-
-def test_regen_frozen_live_inputs_refuses_unknown_arguments():
-    result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts/regen_frozen_live_inputs.py"), "--dry-run"], capture_output=True, text=True, cwd=ROOT
-    )
-    assert result.returncode == 2
-    assert "inventory regenerated" not in result.stdout
 
 
 def test_run_demo_puts_this_checkouts_source_tree_on_the_path():

@@ -1,11 +1,10 @@
-"""WS-7 determinism regression: same seed, same trace (hamlet-834108b55a).
+"""Determinism regression: same seed, same trace.
 
 Two pins:
 
 1. **Trace determinism** — `seed_all(s)` followed by env construction, reset, and 40
    steps of torch-drawn random actions produces a bit-identical observation/reward
-   trace across runs. This is the by-hand experiment from the issue (verified
-   2026-08-11), formalized so the differential harness can rely on it.
+   trace across runs.
 
 2. **Placement is independent of Python's global `random` state.** Perturb that
    stream between two otherwise-identical runs of 45 worlds in a crowded grid.
@@ -91,13 +90,11 @@ requires_cuda = pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA n
 
 @requires_cuda
 def test_same_seed_produces_identical_trace_cuda(universe: CompiledUniverse) -> None:
-    """GPU tensor-kernel determinism (WS-7 content 1, previously untested).
+    """GPU tensor-kernel determinism.
 
     The VTC kernels are unconditionally on the step path, so this trace exercises
-    the eager tensor path on CUDA. Bit-identical means the differential
-    harness may trust GPU traces; if this ever fails, the harness must run CPU-side
-    (or the offending kernels need deterministic variants) — that is a finding, not
-    test noise.
+    the eager tensor path on CUDA. If this ever fails, the offending kernels need
+    deterministic variants — that is a finding, not test noise.
     """
     assert _trace_hash(universe, 42, device="cuda") == _trace_hash(universe, 42, device="cuda")
 

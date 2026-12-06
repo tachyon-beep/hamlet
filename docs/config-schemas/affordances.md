@@ -172,6 +172,6 @@ affordances:
 
 ## See Also
 
-- [The Universe Compiler](../architecture/COMPILER.md) - Full compiler pipeline documentation (design history: `../architecture/archive/COMPILER_ARCHITECTURE.md`)
-- [Training Configuration](./training.md) - Training hyperparameters and reward strategies
+- [The Universe Compiler](../architecture/COMPILER.md) - Full compiler pipeline documentation 
+- [Learner configuration](./learner.md) - algorithm, optimizer, loss, replay and update
 - [Variables Reference](./variables.md) - VFS configuration guide

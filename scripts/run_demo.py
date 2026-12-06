@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-"""
-Unified Demo Server Entry Point
+"""Train on one level of a config pack and serve the live viewer's WebSocket backend.
 
-Single-command interface for running Hamlet training, inference, and frontend together.
-
-Usage (v2.1 hierarchical configs):
-    python run_demo.py --world-roster world-roster.json --config configs/default_curriculum --level L1_full_observability --episodes 10000
-
-Author: Hamlet Project
-Date: November 2, 2025
+Usage:
+    python scripts/run_demo.py --world-roster world-roster.json --config configs/default_curriculum \
+        --level L1_full_observability --episodes 10000 --inference-port 8766
 """
 
 import argparse
@@ -33,7 +28,7 @@ logger = logging.getLogger(__name__)
 def parse_args() -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(
-        description="Unified Hamlet Demo Server - Training, Inference, and Visualization",
+        description="Townlet training with a live inference server for the viewer",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -67,7 +62,7 @@ Note:
         "--config",
         type=str,
         required=True,
-        help="Path to v2.1 experiment directory (e.g., configs/default_curriculum)",
+        help="Config pack directory (e.g., configs/default_curriculum)",
     )
 
     parser.add_argument(

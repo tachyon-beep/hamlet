@@ -43,7 +43,7 @@ export const tokens = {
     chartGrid: '#3a3a4e',              // Chart grid lines
 
     // No per-meter or per-affordance colours: presentation is declared in the pack's
-    // presentation.yaml, never keyed on a variable's name (PDR-0025).
+    // presentation.yaml, never keyed on a variable's name.
 
     // Mode-specific colors
     modeInference: '#3b82f6',          // Blue

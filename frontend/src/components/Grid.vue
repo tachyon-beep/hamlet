@@ -241,7 +241,7 @@ onUnmounted(() => {
 })
 
 // Declared icon (payload, else presentation.yaml) or the name-derived abbreviation —
-// never a lookup table (PDR-0025).
+// never a lookup table.
 const store = useSimulationStore()
 function getAffordanceGlyph(affordance) {
   return affordanceGlyph(affordance.type, store.presentation, affordance.icon)
@@ -363,7 +363,7 @@ function getHeatColor(intensity) {
 }
 
 .affordance {
-  /* One generic look for every affordance: colour is not inferred from the name (PDR-0025). */
+  /* One generic look for every affordance: colour is not inferred from the name. */
   fill: var(--color-bg-tertiary);
   stroke: var(--color-info);
   stroke-width: 2;

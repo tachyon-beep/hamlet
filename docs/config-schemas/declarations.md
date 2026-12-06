@@ -271,5 +271,4 @@ pointer within the declaration. Validation uses those origins after fragment mer
 reports independent declaration errors together. Meter names use the expression identifier
 grammar, and expressions with excessively deep parsed trees are refused at their source.
 
-See the [compiler architecture](../architecture/COMPILER.md) and
-[PDR-0117](../product/decisions/0117-files-are-transport-declarations-are-the-unit.md).
+See the [compiler architecture](../architecture/COMPILER.md).

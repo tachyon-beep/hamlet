@@ -26,7 +26,7 @@ REPO = Path(__file__).resolve().parents[4]
 TRANSFER_PACKS = (
     (REPO / "configs" / "default_curriculum", "L1_full_observability"),
     (REPO / "configs" / "aspatial_test", "L0"),
-    (REPO / "configs" / "differential" / "div003_cubic_partial", "L2_partial_observability"),
+    (REPO / "configs" / "test" / "substrate_variants" / "cubic_partial", "L2_partial_observability"),
     (REPO / "configs" / "test" / "token_transfer_a", "L0_transfer"),
     (REPO / "configs" / "test" / "token_transfer_b", "L0_transfer"),
     (REPO / "configs" / "test" / "token_transfer_c", "L0_transfer"),

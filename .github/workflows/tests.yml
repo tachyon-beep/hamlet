@@ -21,7 +21,9 @@ jobs:
           python-version: "3.13"
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v1
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
 
       - name: Install dependencies
         run: uv sync --all-extras
@@ -32,7 +34,7 @@ jobs:
           uv run python scripts/validate_compiler_cli.py
 
       # One worker per runner CPU; worksteal rebalances the uneven integration tests.
-      - name: Run fast test suite
+      - name: Run test suite
         env:
           PYTEST_ADDOPTS: ""
         run: uv run pytest -n auto --dist worksteal

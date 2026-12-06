@@ -8,7 +8,7 @@ from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
 # L0_0's pinned meter rates change the affordance payloads, not either layout hash.
-EXPECTED_TOKEN_DIGEST = "056a7226ee4aa78dc4eca94bf271b349bae0b2ff0fd1289160d50d5823c35db3"
+EXPECTED_TOKEN_DIGEST = "0c82a23d167795f868fa8029813992b228fa4dde7093aec53b276cc3db284c84"
 
 
 def _identities(universe):

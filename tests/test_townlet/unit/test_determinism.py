@@ -1,4 +1,4 @@
-"""WS-7 determinism: the single seeding door (hamlet-834108b55a).
+"""Determinism: the single seeding door.
 
 The runtime touches three RNG streams — torch (network init, sampling, randperm),
 Python `random` (sequential replay buffer), and numpy (prioritized replay buffer).

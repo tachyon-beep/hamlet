@@ -1,413 +1,114 @@
-# Contributing to HAMLET
+# Contributing to Townlet
 
-Thank you for your interest in contributing to HAMLET! This document provides guidelines and instructions for contributing to this pedagogical Deep Reinforcement Learning project.
+Thanks for your interest. Townlet is a pre-release project maintained by one person, so please
+open an issue to discuss anything larger than a small fix before you write the code.
 
-## Table of Contents
+By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-- [Code of Conduct](#code-of-conduct)
-- [Getting Started](#getting-started)
-- [Development Setup](#development-setup)
-- [Development Workflow](#development-workflow)
-- [Testing](#testing)
-- [Code Style](#code-style)
-- [Documentation](#documentation)
-- [Pull Request Process](#pull-request-process)
-- [Reporting Issues](#reporting-issues)
+## Setting up
 
-## Code of Conduct
-
-This project adheres to a Code of Conduct that all contributors are expected to follow. Please read [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before contributing.
-
-## Getting Started
-
-### Prerequisites
-
-- **Python 3.13+** required
-- **uv** package manager ([installation guide](https://github.com/astral-sh/uv))
-- **CUDA-capable GPU** optional but recommended for training
-- **Node.js 18+** required for frontend development
-
-### First-Time Setup
+You need Python 3.13 or newer and [uv](https://github.com/astral-sh/uv). A CUDA GPU is optional.
+The viewer in `frontend/` also needs Node.js 20.19 or newer (Vite 7).
 
 ```bash
-# Clone the repository
 git clone https://github.com/tachyon-beep/hamlet
 cd hamlet
-
-# Install dependencies
-uv sync
-
-# Install development dependencies
-uv sync --extra dev
-
-# Install recording system dependencies (optional)
-uv sync --extra recording
-
-# Run tests to verify setup
-uv run pytest
+uv sync --all-extras
 ```
 
-## Development Setup
+Development needs both extras: `dev` (pytest, Ruff, Black, mypy) and `recording`, which mypy
+needs to type-check `src/townlet/recording/`. `--all-extras` installs both.
 
-### Python Environment
-
-We use `uv` for fast, reliable dependency management:
-
-```bash
-# Create/sync virtual environment
-uv sync
-
-# Add a new dependency
-uv pip install <package>
-
-# Update pyproject.toml to reflect new dependency
-# (edit [project.dependencies] or [project.optional-dependencies])
-```
-
-### Frontend Setup
+For the viewer:
 
 ```bash
 cd frontend
-npm install
-npm run dev  # Start development server on http://localhost:5173
+npm ci
+npm test
 ```
 
-### IDE Configuration
+## Running training and the viewer
 
-**VS Code**: Recommended extensions:
+See [README.md](README.md) for validating a config pack, running training and starting the live
+viewer.
 
-- Python (Microsoft)
-- Pylance
-- Ruff
-- Vetur or Volar (for Vue)
+## The local gate
 
-**PyCharm**: Configure pytest as test runner, enable Ruff integration
-
-## Development Workflow
-
-### 1. Create a Branch
+Run the same checks as the CI Lint, Tests and Config Validation jobs before you open a pull
+request:
 
 ```bash
-git checkout -b feature/your-feature-name
-# or
-git checkout -b fix/bug-description
+uv run ruff check .
+uv run black --check src tests
+uv run mypy src/townlet --show-error-codes
+uv run python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.txt --ratchet .defaults-ratchet
+uv run python scripts/validate_compiler_cli.py
+uv run pytest -n auto --dist worksteal
 ```
 
-### 2. Make Changes
-
-- Write clear, focused commits
-- Follow code style guidelines (see below)
-- Add tests for new functionality
-- Update documentation as needed
-
-### 3. Test Your Changes
-
-```bash
-# Run full test suite
-uv run pytest
-
-# Run specific test file
-uv run pytest tests/test_townlet/test_your_feature.py
-
-# Run with coverage
-uv run pytest --cov=townlet --cov-report=term-missing
-
-# Skip slow tests during development
-uv run pytest -m "not slow"
-```
-
-### 4. Submit Pull Request
-
-See [Pull Request Process](#pull-request-process) below.
-
-## Testing
-
-### Test Organization
-
-- **Unit tests**: `tests/test_townlet/unit/` - Test individual components
-- **Integration tests**: `tests/test_townlet/integration/` - Test component interactions
-- **Recording tests**: `tests/test_townlet/recording/` - Test episode recording system
-
-### Writing Tests
-
-```python
-import pytest
-import torch
-
-def test_your_feature():
-    """Test description following numpy docstring format."""
-    # Arrange
-    input_data = torch.tensor([1.0, 2.0, 3.0])
-
-    # Act
-    result = your_function(input_data)
-
-    # Assert
-    assert result.shape == (3,)
-    assert torch.allclose(result, expected_output)
-
-# Mark slow tests (>5 seconds)
-@pytest.mark.slow
-def test_training_loop():
-    ...
-
-# Mark integration tests
-@pytest.mark.integration
-def test_full_training_cycle():
-    ...
-
-# Skip tests requiring GPU when unavailable
-@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA not available")
-def test_gpu_acceleration():
-    ...
-```
-
-### Test Markers
-
-- `@pytest.mark.slow` - Tests taking >5 seconds
-- `@pytest.mark.gpu` - Tests requiring CUDA/GPU
-- `@pytest.mark.integration` - Integration tests
-- `@pytest.mark.e2e` - End-to-end tests
-
-### Running Marked Tests
-
-```bash
-# Skip slow tests (default behavior)
-uv run pytest -m "not slow"
-
-# Run only integration tests
-uv run pytest -m integration
-
-# Run GPU tests only
-uv run pytest -m gpu
-```
-
-## Code Style
-
-### Python Code Style
-
-We enforce code style with **Ruff** and **Black**:
-
-```bash
-# Format code with Black
-uv run black src/ tests/
-
-# Lint with Ruff
-uv run ruff check src/
-
-# Type check with mypy
-uv run mypy src/townlet
-```
-
-### Style Guidelines
-
-- **Line length**: 140 characters (configured in pyproject.toml)
-- **Imports**: Sorted with isort (via Ruff)
-- **Type hints**: Encouraged but not required (mypy lenient mode)
-- **Docstrings**: NumPy style for public APIs
-- **Naming**:
-  - Classes: `PascalCase`
-  - Functions/variables: `snake_case`
-  - Constants: `UPPER_SNAKE_CASE`
-  - Private: `_leading_underscore`
-
-### Example Code Style
-
-```python
-"""Module docstring explaining purpose."""
-
-import torch
-import torch.nn as nn
-from typing import Optional
-
-class SimpleQNetwork(nn.Module):
-    """Q-network for full observability environments.
-
-    Parameters
-    ----------
-    obs_dim : int
-        Observation space dimension
-    action_dim : int
-        Action space dimension
-    hidden_dim : int, optional
-        Hidden layer size, by default 256
-    """
-
-    def __init__(self, obs_dim: int, action_dim: int, hidden_dim: int = 256):
-        super().__init__()
-        self.network = nn.Sequential(
-            nn.Linear(obs_dim, hidden_dim),
-            nn.ReLU(),
-            nn.Linear(hidden_dim, action_dim),
-        )
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Forward pass through Q-network.
-
-        Parameters
-        ----------
-        x : torch.Tensor
-            Observation tensor of shape (batch_size, obs_dim)
-
-        Returns
-        -------
-        torch.Tensor
-            Q-values of shape (batch_size, action_dim)
-        """
-        return self.network(x)
-```
-
-## Documentation
-
-### Adding Documentation
-
-- **Code**: Add docstrings to public classes, functions, and modules
-- **Architecture**: Add design docs to `docs/architecture/`
-- **User guides**: Add how-to docs to `docs/manual/`
-- **Research**: Add design exploration to `docs/research/`
-- **Teachable moments**: Add pedagogical insights to `docs/teachable_moments/`
-
-### Documentation Style
-
-- Use **Markdown** for all documentation
-- Include **code examples** where appropriate
-- Keep docs **concise and focused**
-- Update the relevant README when adding new docs
-
-### Updating README
-
-When adding major features, update:
-
-- Main `README.md` with high-level overview
-- `docs/README.md` to reference new documentation
-- `CHANGELOG.md` to document changes
-
-## Pull Request Process
-
-### Before Submitting
-
-1. **Run full test suite**: `uv run pytest`
-2. **Check code style**: `uv run black src/ tests/ && uv run ruff check src/`
-3. **Run type checker**: `uv run mypy src/townlet`
-4. **Update CHANGELOG.md**: Add entry under `[Unreleased]`
-5. **Update documentation**: If adding features or changing APIs
-6. **Rebase on main**: `git pull --rebase origin main`
-
-### PR Title Format
-
-Use conventional commit style:
-
-- `feat: Add recurrent network support for POMDP`
-- `fix: Correct reward calculation in temporal mechanics`
-- `docs: Update training level specifications`
-- `refactor: Simplify observation encoding logic`
-- `test: Add integration tests for curriculum progression`
-- `chore: Update dependencies in pyproject.toml`
-
-### PR Description Template
-
-```markdown
-## Summary
-Brief description of changes (1-2 sentences)
-
-## Motivation
-Why are these changes needed? Link to issue if applicable.
-
-## Changes
-- Bullet list of specific changes
-- Keep focused and atomic
-
-## Testing
-- [ ] Added unit tests
-- [ ] Added integration tests (if applicable)
-- [ ] All tests pass locally
-- [ ] Tested manually (describe if relevant)
-
-## Documentation
-- [ ] Updated relevant documentation
-- [ ] Updated CHANGELOG.md
-- [ ] Added docstrings to new code
-
-## Checklist
-- [ ] Code follows style guidelines (Black + Ruff)
-- [ ] Type hints added where appropriate
-- [ ] No breaking changes (or documented if unavoidable)
-- [ ] Commits are clean and well-described
-```
-
-### Review Process
-
-1. **Automated checks** run on all PRs (lint, tests, type checking)
-2. **Code review** by maintainer(s)
-3. **Discussion** and iteration if needed
-4. **Approval** and merge once checks pass and review approved
-
-## Reporting Issues
-
-### Bug Reports
-
-Use the bug report template (`.github/ISSUE_TEMPLATE/bug_report.md`) and include:
-
-- **Environment**: Python version, OS, CUDA version
-- **Steps to reproduce**: Minimal example
-- **Expected behavior**: What should happen
-- **Actual behavior**: What actually happens
-- **Error messages**: Full traceback if applicable
-
-### Feature Requests
-
-Use the feature request template (`.github/ISSUE_TEMPLATE/feature_request.md`) and include:
-
-- **Use case**: What problem does this solve?
-- **Proposed solution**: How should it work?
-- **Alternatives considered**: Other approaches
-- **Pedagogical value**: How does this help students learn RL? (if applicable)
-
-### Questions
-
-For questions about usage or architecture:
-
-- Check existing documentation in `docs/`
-- Search existing issues and discussions
-- Open a discussion (not an issue) for general questions
-
-## Development Philosophy
-
-HAMLET follows a **research-driven pedagogical** approach:
-
-### Core Principles
-
-1. **UNIVERSE_AS_CODE**: All game mechanics configurable via YAML
-2. **Teachable Moments**: Preserve "interesting failures" as learning opportunities
-3. **Research-Driven**: Explore design space before implementing
-4. **Progressive Complexity**: Build from simple (L0) to complex (L3)
-5. **No Black Boxes**: Students should understand every component
-
-### When to Research vs. TDD
-
-- **Research first** when:
-  - Multiple viable approaches with unclear tradeoffs
-  - Architectural decisions with long-term impact
-  - Novel RL techniques or curriculum design
-
-- **TDD directly** when:
-  - Requirements are clear
-  - Single obvious approach
-  - Bug fixes or incremental improvements
-
-See `docs/methods/RESEARCH-PLAN-REVIEW-LOOP.md` for detailed methodology.
-
-## Getting Help
-
-- **Documentation**: Start with `docs/README.md`
-- **Architecture**: Read `docs/architecture/TOWNLET_HLD.md`
-- **Issues**: Search existing issues or open a new one
-- **Discussions**: Use GitHub Discussions for open-ended questions
+`-n auto` runs the suite in parallel through pytest-xdist. The test suite also checks that the
+expression function table in `docs/config-schemas/expressions.md` matches the code; if you change
+an expression function, regenerate the table with
+`uv run python scripts/gen_expression_functions_doc.py` (or check it with `--check`).
+
+The full suite takes several minutes, so while iterating run the part you are changing, for
+example `uv run pytest tests/test_townlet/unit/universe/`.
+
+### Pytest markers
+
+Defined in `pyproject.toml`:
+
+- `gpu`: needs CUDA; these tests skip when CUDA is unavailable.
+- `integration`: integration tests.
+- `e2e`: end-to-end tests.
+- `perf`: wall-clock ratio asserts. Deselected by default; run them with
+  `uv run pytest -m perf --no-cov`.
+
+Tests live under `tests/test_townlet/`. Test mechanics and contracts, not whether an agent learns
+a particular strategy.
+
+## Design rules
+
+A pull request that breaks these will be asked to change.
+
+- **Configuration over code.** If a feature can only be used by editing Python, it is not
+  finished. Prefer adding declarative surface to the config schema over special-casing the
+  engine.
+- **Never branch on a variable's name.** Behaviour that differs per variable must come from a
+  declared parameter, never from checks like `if name == "money"`.
+- **No hidden defaults.** Every behavioural parameter is set explicitly in config. The config
+  DTOs in `src/townlet/config/` use `extra="forbid"`, so unknown keys fail at parse time.
+  `scripts/no_defaults_lint.py` enforces the rule. The few remaining whitelisted defaults are
+  counted in `.defaults-ratchet`, and the check fails if the count rises **or falls**: when you
+  remove a default, lower the number in `.defaults-ratchet` in the same commit.
+- **No backwards compatibility before 1.0.** Breaking changes are expected. Delete old code paths
+  rather than keeping fallbacks, aliases or migration shims, and let old configs fail loudly with
+  a clear error.
+- **Work in `src/townlet/`.** It is the only source tree.
+
+## Where the docs live
+
+- [docs/README.md](docs/README.md): map of the documentation and how far each part can be
+  trusted.
+- [docs/architecture/HLD.md](docs/architecture/HLD.md): high-level design.
+- [docs/config-schemas/](docs/config-schemas/): reference for every config declaration.
+
+Update `docs/config-schemas/` when you change a declaration schema, and update the shipped packs
+under `configs/` so they still validate.
+
+## Pull requests
+
+- Keep each pull request small and focused on one logical change.
+- Use [Conventional Commits](https://www.conventionalcommits.org/) for commit subjects and the PR
+  title, for example `fix(vfs): reject writes to immutable variables`.
+- Fill in the pull request template.
+- CI (Lint, Tests and Config Validation) must be green before a pull request is merged.
+
+## Reporting bugs and security issues
+
+Use the issue templates for bugs and feature requests, and a plain issue for questions. Report
+security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the MIT License (see [LICENSE](LICENSE)).
-
----
-
-Thank you for contributing to HAMLET! Your efforts help students learn graduate-level RL in an intuitive, hands-on way.
+Contributions are accepted under the [MIT License](LICENSE).

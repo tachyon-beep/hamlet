@@ -197,7 +197,7 @@ class TestTransferContractAcrossPacks:
     def test_type_schema_is_cross_rank_while_compact_layout_is_rank_specific(self):
         authorities = (
             (Path("configs/trial002_money_log_gdp"), "L0_simple", 2),
-            (Path("configs/differential/div003_cubic_partial"), "L2_partial_observability", 3),
+            (Path("configs/test/substrate_variants/cubic_partial"), "L2_partial_observability", 3),
             (Path("configs/aspatial_test"), "L0", 0),
         )
         levels = tuple(

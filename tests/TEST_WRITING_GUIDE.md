@@ -459,8 +459,6 @@ def test_full_training_loop():
 
 - **builders.py source**: `tests/test_townlet/builders.py`
 - **Example refactoring**: `tests/test_townlet/unit/recording/test_recorder.py`
-- **Remediation plan**: `docs/quick/QUICK-004-TEST-REMEDIATION.md`
-- **Test suite assessment**: `TEST_SUITE_ASSESSMENT.md`
 
 ---
 

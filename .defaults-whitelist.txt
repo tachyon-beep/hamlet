@@ -196,10 +196,6 @@ src/townlet/world/expression/type_checker.py:*
 # plumbing) at file/module level. Stale entries for 12 deleted files pruned in
 # the same pass.
 
-# Oracle differential harness (WS-7) - verification instrument: CLI arg
-# defaults, trace IO plumbing. No authored config flows through it.
-src/townlet/oracle/**:*
-
 # Universe compiler stage modules - internal derivation and accumulator
 # patterns (compiler.py / compiled.py / symbol_table.py are already
 # whitelisted above; the compilers/ split postdates the ledger).

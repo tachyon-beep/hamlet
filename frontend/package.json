@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Live-inference visualization for HAMLET / Townlet (Vue 3 + Pinia + Vite).",
+  "description": "Live-inference viewer for Townlet (Vue 3 + Pinia + Vite).",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
